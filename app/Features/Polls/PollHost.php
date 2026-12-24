@@ -15,6 +15,7 @@ use App\Features\GroupTalk\TalkReactionSurface;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\Reactions\ReactionSurface;
+use App\Features\Timeline\ReplyWindow;
 use App\Features\Timeline\TimelineReactionSurface;
 use App\LinkCard\CardContext;
 use App\Models\Diary;
@@ -127,7 +128,7 @@ final class PollHost
             GroupEventComment::class => route('group.events.show', ['event' => $host->group_event_id, ...self::page($host, GroupEventCommentThread::SIZE)]),
             Diary::class => route('diary.show', $host->getKey()),
             DiaryComment::class => route('diary.show', ['diary' => $host->diary_id, ...self::page($host, DiaryCommentThread::SIZES[0], 'number')]),
-            default => route('timeline.show', $host->in_reply_to_id ?? $host->getKey()),
+            default => ReplyWindow::page($host),
         };
 
         return $host instanceof GroupMessage ? $url : $url.'#poll-'.$poll->getKey();

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { type ReactNode, useEffect } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { LoadOlder } from './load-older';
+import { LoadBothWays, LoadOlder } from './load-older';
 import { fakeT } from '@/lib/test-i18n';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
@@ -19,13 +19,14 @@ const scroll = vi.hoisted(() => ({
 }));
 
 vi.mock('@inertiajs/react', () => ({
-    InfiniteScroll: ({ children, next, ...rest }: { children: ReactNode; next: (slot: Slot) => ReactNode }) => {
+    InfiniteScroll: ({ children, previous, next, ...rest }: { children: ReactNode; previous?: (slot: Slot) => ReactNode; next: (slot: Slot) => ReactNode }) => {
         scroll.props = rest;
         useEffect(() => {
             scroll.mounts += 1;
         }, []);
         return (
             <div>
+                {previous?.(scroll.slot)}
                 {children}
                 {next(scroll.slot)}
             </div>
@@ -146,4 +147,18 @@ test('a new generation remounts the list, an unchanged one does not', () => {
         </LoadOlder>,
     );
     expect(scroll.mounts).toBe(2);
+});
+
+test('a list read both ways has a control at each end, and is told which element holds its rows', () => {
+    scroll.slot = { fetch: () => {}, loading: false, hasMore: true };
+    const items = { current: null };
+    const { container } = render(
+        <LoadBothWays data="replies" generation="g1" items={items} earlier={{ label: 'Earlier', end: 'No earlier' }} later={{ label: 'Later', end: 'No later' }}>
+            rows
+        </LoadBothWays>,
+    );
+
+    expect(container.textContent).toBe('EarlierrowsLater');
+    expect(scroll.props).toMatchObject({ data: 'replies', manual: true, preserveUrl: true, itemsElement: items });
+    expect(scroll.props).not.toHaveProperty('onlyNext');
 });

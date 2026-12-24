@@ -20,6 +20,7 @@ use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\NotificationTargetType;
 use App\Features\Notifications\Queries\ListNotificationCenterRows;
 use App\Features\Notifications\ReactionRowActors;
+use App\Features\Timeline\ReplyWindow;
 use App\Features\Timeline\TimelineAccess;
 use App\Models\Diary;
 use App\Models\DirectMessageRecipient;
@@ -379,9 +380,9 @@ class NotificationFeedSerializer
     }
 
     /**
-     * A deleted post — or a thread the recipient can no longer view — counts as gone. A thread has
-     * one address, so a row about a reply opens the root; the whole thread is one audience, which
-     * is also what the clearance is read against.
+     * A deleted post — or a thread the recipient can no longer view — counts as gone. A row
+     * about a reply opens its thread at that reply; the whole thread is one audience, which is also
+     * what the clearance is read against.
      */
     private static function timelineUrl(DatabaseNotification $row, int $postId): ?string
     {
@@ -394,7 +395,7 @@ class NotificationFeedSerializer
         $viewer = Member::find($row->notifiable_id);
 
         return $viewer !== null && TimelineAccess::canView($viewer, $root)
-            ? '/timeline/'.$root->getKey()
+            ? ReplyWindow::address($post, absolute: false)
             : null;
     }
 

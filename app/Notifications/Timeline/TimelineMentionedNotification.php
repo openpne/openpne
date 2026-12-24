@@ -3,6 +3,7 @@
 namespace App\Notifications\Timeline;
 
 use App\Features\Member\MemberDisplayName;
+use App\Features\Timeline\ReplyWindow;
 use App\Features\Timeline\TimelineNotificationEligibility;
 use App\Mail\Template\MailTemplate;
 use App\Models\Member;
@@ -55,7 +56,7 @@ class TimelineMentionedNotification extends Notification implements FeatureNotif
         return $this->mailFromTemplate(MailTemplate::TimelineMentionNotified, [
             'member_name' => MemberDisplayName::of($this->author),
             'body' => $this->post->body,
-            'url' => route('timeline.show', ['timelinePost' => $this->threadRootId()]),
+            'url' => ReplyWindow::address($this->post),
         ]);
     }
 
@@ -69,11 +70,5 @@ class TimelineMentionedNotification extends Notification implements FeatureNotif
             // link, so a row keeps pointing at what was actually written.
             'post_id' => $this->post->getKey(),
         ];
-    }
-
-    /** A thread has one address — the top-level post's permalink (see TimelineController::show). */
-    private function threadRootId(): int
-    {
-        return (int) ($this->post->in_reply_to_id ?? $this->post->getKey());
     }
 }

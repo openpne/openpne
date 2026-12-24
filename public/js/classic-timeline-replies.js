@@ -1,7 +1,7 @@
 /*
  * The OpenPNE 3 inline reply layer for the Classic timeline (timelineTemplate's comment block):
- * open a row's comment box in place, post into it, and pull the earlier comments a row's tail left
- * out. Everything it touches ships as a working link or a working form, so a browser that never runs
+ * open a row's comment box in place, post into it, and pull the comments before (and, on a thread's
+ * page, after) the ones it shows. Everything it touches ships as a working link or a working form, so a browser that never runs
  * this — or a fetch that fails — reaches the same places by ordinary navigation.
  *
  * Every lookup is row-local. The OpenPNE 3 ids repeat: two home gadgets both draw the viewer's own
@@ -53,9 +53,16 @@
         return fallback;
     }
 
+    /** The query of the URL a Link header names under $rel, which is the next window's place; null when it names none. */
+    function windowQuery(linkHeader, rel) {
+        var match = new RegExp('<[^>?]*(\\?[^>]*)>\\s*;\\s*rel="?' + rel + '"?').exec(linkHeader || '');
+
+        return match ? match[1] : null;
+    }
+
     // `node --test` evaluates this file with a `module` in scope for the pure half, and without one for the DOM half.
     if (typeof module !== 'undefined') {
-        module.exports = { bodyLength: bodyLength, canSubmit: canSubmit, errorText: errorText, clearsBox: clearsBox };
+        module.exports = { bodyLength: bodyLength, canSubmit: canSubmit, errorText: errorText, clearsBox: clearsBox, windowQuery: windowQuery };
 
         return;
     }
@@ -88,25 +95,10 @@
         document.dispatchEvent(new CustomEvent(INSERTED, { detail: { root: root } }));
     }
 
-    /**
-     * Each list counts its own changes. A reply posted while the earlier comments were still on
-     * their way bumps the count, and the older list that then arrives is thrown away rather than
-     * drawn over the reply that just landed.
-     */
-    function generation(comments) {
-        return parseInt(comments.getAttribute('data-generation') || '0', 10);
-    }
-
-    function bumpGeneration(comments) {
-        comments.setAttribute('data-generation', String(generation(comments) + 1));
-    }
-
-    // A reaction answered while the earlier comments were on their way: that list is older too.
-    document.addEventListener('classic-reactions:changed', function (event) {
-        var comments = event.target.closest('.timeline-post-comments');
-        if (comments) {
-            bumpGeneration(comments);
-        }
+    // Ids deleted on this page, so an answer that arrives late does not bring one back (classic-timeline-dialogs.js).
+    var deleted = {};
+    document.addEventListener('classic-timeline:deleted', function (event) {
+        deleted[event.detail.id] = true;
     });
 
     /** The comment box of the row an element sits in, or null when that row has none. */
@@ -232,7 +224,6 @@
                     throw errorText(status, data, form.getAttribute('data-error-text'));
                 }
                 form.insertAdjacentHTML('beforebegin', data.html);
-                bumpGeneration(comments);
                 if (clearsBox(sent, input.value)) {
                     input.value = '';
                 }
@@ -253,6 +244,24 @@
             });
     });
 
+    /** The rows of an answer that the list can take: not deleted on this page, not already in it. */
+    function replyRows(html, comments) {
+        var holder = document.createElement('div');
+        var rows = [];
+        var node;
+        var id;
+        holder.innerHTML = html;
+        while ((node = holder.firstElementChild)) {
+            holder.removeChild(node);
+            id = node.getAttribute('data-timeline-id');
+            if (id && !deleted[id] && !comments.querySelector('[data-timeline-id="' + id + '"]')) {
+                rows.push(node);
+            }
+        }
+
+        return rows;
+    }
+
     document.addEventListener('click', function (event) {
         var link = event.target.closest ? event.target.closest('.timeline-comment-loadmore') : null;
         if (!link || !plainClick(event)) {
@@ -270,7 +279,7 @@
             return; // one fetch per control
         }
         link.setAttribute('data-pending', 'true');
-        var asked = generation(comments);
+        var later = link.classList.contains('timeline-comment-loadlater');
         var loader = link.querySelector('.timeline-comment-loader');
         if (loader) loader.style.display = 'inline';
         comments.setAttribute('aria-busy', 'true');
@@ -287,38 +296,119 @@
                     throw new Error('unexpected response');
                 }
 
-                return response.text();
+                return response.text().then(function (html) {
+                    return { html: html, next: windowQuery(response.headers.get('Link'), later ? 'next' : 'prev') };
+                });
             })
-            .then(function (html) {
+            .then(function (page) {
                 link.removeAttribute('data-pending');
                 if (loader) loader.style.display = 'none';
                 comments.setAttribute('aria-busy', 'false');
-                if (generation(comments) !== asked) {
-                    return; // a reply landed meanwhile; this list is older than what is shown
-                }
-                var rows = comments.querySelectorAll('.timeline-post-comment');
-                var form = comments.querySelector('[data-timeline-reply]');
+                var shown = comments.querySelectorAll('.timeline-post-comment');
+                var before = later ? comments.querySelector('[data-timeline-reply]') : shown[0] || comments.querySelector('[data-timeline-reply]');
+                var rows = replyRows(page.html, comments);
                 var i;
                 for (i = 0; i < rows.length; i += 1) {
-                    comments.removeChild(rows[i]);
+                    comments.insertBefore(rows[i], before);
                 }
-                if (form) {
-                    form.insertAdjacentHTML('beforebegin', html);
+                if (page.next) {
+                    link.setAttribute('data-replies-url', url.split('?')[0] + page.next);
+                    link.setAttribute('href', link.getAttribute('href').split('?')[0] + page.next);
                 } else {
-                    comments.insertAdjacentHTML('beforeend', html);
+                    link.style.display = 'none';
                 }
-                link.style.display = 'none';
+                if (rows.length) comments.setAttribute('data-grown', '');
                 announceInserted(comments);
             })
             .catch(function () {
                 // The control stays, and its next click is the link it always was: the thread page
-                // holds the same list, and a second fetch would only fail the same way.
+                // draws the same replies, and a second fetch would only fail the same way.
                 link.removeAttribute('data-pending');
                 link.setAttribute('data-failed', 'true');
                 if (loader) loader.style.display = 'none';
                 comments.setAttribute('aria-busy', 'false');
             });
     });
+
+    /**
+     * The thread's own page draws one window again on Back or a reload, not all that was read in here,
+     * and a form on it comes back to the address it was sent from. So once more has been read in, the
+     * address names the reply being read, and the history entry says where in the view it stood.
+     */
+    var thread = document.querySelector('[data-timeline-thread]');
+
+    function setPlace(address, place) {
+        // The page was longer when the browser noted its offset, so an entry with a place of its own does without it.
+        window.history.scrollRestoration = place ? 'manual' : 'auto';
+        window.history.replaceState(Object.assign({}, window.history.state, { timelinePlace: place }), '', address);
+    }
+
+    function keepPlace(row) {
+        // Back at the top the post is what is read, and a reply in the address would take the reader off it.
+        if (!row && window.scrollY === 0) {
+            if (window.location.search) setPlace(window.location.pathname, null);
+
+            return;
+        }
+        if (!thread.hasAttribute('data-grown')) {
+            return;
+        }
+        var rows = thread.querySelectorAll('.timeline-post-comment');
+        var i;
+        for (i = 0; !row && i < rows.length; i += 1) {
+            if (rows[i].getBoundingClientRect().bottom > 0) {
+                row = rows[i];
+            }
+        }
+        row = row || rows[rows.length - 1];
+        if (row) {
+            setPlace(window.location.pathname + '?reply=' + row.getAttribute('data-timeline-id'), {
+                id: row.getAttribute('data-timeline-id'),
+                top: row.getBoundingClientRect().top,
+            });
+        }
+    }
+
+    function threadReply(id) {
+        return thread.querySelector('.timeline-post-comment[data-timeline-id="' + id + '"]');
+    }
+
+    function goToPlace(place) {
+        var row = threadReply(place.id);
+        if (row) window.scrollBy(0, row.getBoundingClientRect().top - place.top);
+    }
+
+    if (thread) {
+        var settling;
+        window.addEventListener('scroll', function () {
+            clearTimeout(settling);
+            settling = setTimeout(keepPlace, 200, null);
+        }, { passive: true });
+        // Whatever leaves the page, before the scroll has settled or from a row further down than the first in view.
+        ['click', 'submit'].forEach(function (type) {
+            window.addEventListener(type, function (event) {
+                var target = event.target.closest ? event.target : null;
+                if (target && !event.defaultPrevented && (type === 'submit' || (target.closest('a[href]') && plainClick(event)))) {
+                    keepPlace(target.closest('.timeline-post-comment'));
+                }
+            });
+        });
+
+        var kept = window.history.state && window.history.state.timelinePlace;
+        var asked = /[?&]reply=(\d+)/.exec(window.location.search);
+        if (kept) {
+            goToPlace(kept);
+            window.addEventListener('load', function () {
+                goToPlace(kept);
+                // After the load is over, or the browser goes to its old offset now. From here on its own is good again.
+                setTimeout(setPlace, 0, window.location.href, null);
+            });
+        } else if (asked && !window.location.hash && window.scrollY === 0) {
+            // A login on the way keeps the address and drops its fragment.
+            var landed = threadReply(asked[1]);
+            if (landed) landed.scrollIntoView();
+        }
+    }
 
     document.addEventListener(INSERTED, function (event) {
         apply(event.detail && event.detail.root ? event.detail.root : document);

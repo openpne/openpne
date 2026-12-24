@@ -17,7 +17,7 @@ const load = (path) => {
     return script.exports;
 };
 
-const { bodyLength, canSubmit, errorText, clearsBox } = load('public/js/classic-timeline-replies.js');
+const { bodyLength, canSubmit, errorText, clearsBox, windowQuery } = load('public/js/classic-timeline-replies.js');
 const compose = load('public/js/classic-timeline-compose.js');
 
 const GRIN = '\u{1F600}';
@@ -216,23 +216,63 @@ test('only a press beyond the dialog box closes it, not one on its padding', () 
     delete confirmDialog.getBoundingClientRect;
 });
 
-test('a reaction answered while the earlier comments are on their way leaves that list undrawn', async () => {
+test('the next window is read from the Link header, each direction for itself', () => {
+    const header = '<http://site.test/timeline/1/replies?replies=before-5>; rel="prev", <http://site.test/timeline/1/replies?replies=after-9>; rel="next"';
+    assert.equal(windowQuery(header, 'prev'), '?replies=before-5');
+    assert.equal(windowQuery(header, 'next'), '?replies=after-9');
+    assert.equal(windowQuery('<http://site.test/timeline/1/replies?replies=after-9>; rel="next"', 'prev'), null);
+    assert.equal(windowQuery(null, 'prev'), null);
+});
+
+test('earlier comments go above the ones shown, which stay as they are, and the control moves on to the next window', async () => {
     const comments = document.querySelector('.timeline-post-comments');
-    const row = document.createElement('div');
-    row.className = 'timeline-post-comment';
-    row.innerHTML = '<div class="like" data-reactions="timelinePost-2"></div>';
-    comments.prepend(row);
-    let answer;
-    window.fetch = () => new Promise((resolve) => { answer = resolve; });
+    const row = (id) => `<div class="timeline-post-comment" data-timeline-id="${id}"></div>`;
+    comments.insertAdjacentHTML('afterbegin', row(30));
+    const shown = comments.firstElementChild;
+    const ids = () => [...comments.querySelectorAll('.timeline-post-comment')].map((node) => node.getAttribute('data-timeline-id'));
+    const answer = async (html, link) => {
+        let respond;
+        let asked;
+        window.fetch = (url) => new Promise((resolve) => { asked = url; respond = resolve; });
+        click(loadMore);
+        // Deleted in another copy of the row while the answer is on its way.
+        document.dispatchEvent(new CustomEvent('classic-timeline:deleted', { detail: { id: '21' } }));
+        respond({ ok: true, redirected: false, headers: new Headers({ 'Content-Type': 'text/html', ...link }), text: () => Promise.resolve(html) });
+        await new Promise((resolve) => setTimeout(resolve, 0));
 
-    click(loadMore);
-    row.querySelector('.like').dispatchEvent(new Event('classic-reactions:changed', { bubbles: true }));
-    answer({ ok: true, redirected: false, headers: new Headers({ 'Content-Type': 'text/html' }), text: () => Promise.resolve('<div class="timeline-post-comment">older</div>') });
-    await new Promise((resolve) => setTimeout(resolve, 0));
+        return asked;
+    };
+    loadMore.setAttribute('data-replies-url', '/timeline/1/replies?replies=before-30');
 
-    assert.equal(comments.querySelector('.timeline-post-comment'), row);
-    assert.equal(loadMore.hasAttribute('data-pending'), false);
-    row.remove();
+    await answer(row(20) + row(21) + row(22), { Link: '<http://site.test/timeline/1/replies?replies=before-20>; rel="prev", <http://site.test/timeline/1/replies?replies=after-22>; rel="next"' });
+
+    assert.deepEqual(ids(), ['20', '22', '30']);
+    assert.equal(comments.querySelector('[data-timeline-id="30"]'), shown);
+    assert.equal(loadMore.getAttribute('href'), '/timeline/1?replies=before-20');
+    assert.notEqual(loadMore.style.display, 'none');
+
+    // The start of the thread: nothing before it is named, and the control has done its work.
+    assert.equal(await answer(row(10), { Link: '<http://site.test/timeline/1/replies?replies=after-10>; rel="next"' }), '/timeline/1/replies?replies=before-20');
+    assert.deepEqual(ids(), ['10', '20', '22', '30']);
+    assert.equal(loadMore.style.display, 'none');
+
+    for (const node of comments.querySelectorAll('.timeline-post-comment')) node.remove();
     window.fetch = () => new Promise(() => {});
 });
 
+test('later comments go below the ones shown, above the box', async () => {
+    const comments = document.querySelector('.timeline-post-comments');
+    comments.insertAdjacentHTML('afterbegin', '<div class="timeline-post-comment" data-timeline-id="30"></div>');
+    comments.insertAdjacentHTML('afterend', '<a class="timeline-comment-loadmore timeline-comment-loadlater" href="/timeline/1?replies=after-30" data-replies-url="/timeline/1/replies?replies=after-30">後</a>');
+    window.fetch = () => Promise.resolve({ ok: true, redirected: false, headers: new Headers({ 'Content-Type': 'text/html', Link: '<http://site.test/timeline/1/replies?replies=before-40>; rel="prev"' }), text: () => Promise.resolve('<div class="timeline-post-comment" data-timeline-id="40"></div>') });
+
+    click(comments.nextElementSibling);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.deepEqual([...comments.children].map((node) => node.getAttribute('data-timeline-id')), ['30', '40', null]);
+    assert.equal(comments.nextElementSibling.style.display, 'none');
+
+    comments.nextElementSibling.remove();
+    for (const node of comments.querySelectorAll('.timeline-post-comment')) node.remove();
+    window.fetch = () => new Promise(() => {});
+});
