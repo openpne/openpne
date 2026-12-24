@@ -71,7 +71,7 @@ final class PanelOperationRecorder
     public function called(Action $action): void
     {
         if ($action instanceof DeleteBulkAction && isset($this->deleting[$action])) {
-            $this->recordBulkDelete($action, $this->deleting[$action]['ids']);
+            $this->recordDeletedTogether($action->getModel(), $this->deleting[$action]['ids']);
 
             return;
         }
@@ -154,6 +154,26 @@ final class PanelOperationRecorder
         }
     }
 
+    /**
+     * The same for several of one kind, recorded together: also those that went before one that failed.
+     *
+     * @param  class-string<Model>  $model
+     * @param  list<int>  $ids
+     * @param  Closure(): mixed  $delete
+     * @return int how many went
+     */
+    public function deletingTogether(string $model, array $ids, Closure $delete): int
+    {
+        $ids = $this->present($model, $ids);
+        try {
+            $delete();
+        } finally {
+            $count = $this->recordDeletedTogether($model, $ids);
+        }
+
+        return $count;
+    }
+
     /** @param  array<string, mixed>  $described */
     private function recordDelete(Model $record, array $described): void
     {
@@ -164,15 +184,19 @@ final class PanelOperationRecorder
         }, PanelActor::current(), ...$described);
     }
 
-    /** @param  list<int>  $ids */
-    private function recordBulkDelete(DeleteBulkAction $action, array $ids): void
+    /**
+     * @param  class-string<Model>  $model
+     * @param  list<int>  $ids
+     */
+    private function recordDeletedTogether(string $model, array $ids): int
     {
-        $model = $action->getModel();
         $count = count($ids) - count($this->present($model, $ids));
 
         if ($count > 0) {
             ($this->record)(AdminOperationType::FilesDeleted, PanelActor::current(), subject: AdminOperationSubject::ofClass($model), details: ['count' => $count]);
         }
+
+        return $count;
     }
 
     /**
