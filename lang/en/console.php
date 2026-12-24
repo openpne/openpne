@@ -151,6 +151,7 @@ return [
         'key_refused' => 'APP_KEY could not be set in :path: what was written did not read back. Run this command again.',
         'env_mismatch' => '.env was not written: :key did not read back as answered. Run this command again.',
         'env_written' => 'Wrote :path, readable by this account alone.',
+        'push_keys_failed' => 'The keys for push notifications could not be made on this host, so the site starts without them. "Push notifications" in docs/installing.md says how to add them later.',
         'run_again' => 'proc_open is disabled on this host, so this command cannot go on with the settings it has just written. Run the same command again to continue.',
         'db_failed' => 'The database does not answer: :reason',
         'db_server_old' => 'The database server is :server, and OpenPNE runs on :minimum or later only. Change the DB_ settings in :path to SQLite, MySQL :mysql_minimum or later, or MariaDB :mariadb_minimum or later, then run this command again.',

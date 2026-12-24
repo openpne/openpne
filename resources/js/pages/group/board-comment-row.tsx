@@ -41,7 +41,7 @@ export function BoardCommentRow({
     });
 
     return (
-        <li ref={row} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'px-4 py-4 outline-none sm:px-5')}>
+        <li ref={row} id={`comment-${comment.id}`} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'scroll-mt-below-place-3 px-4 py-4 outline-none sm:px-5')}>
             {((reactions.onToggle !== undefined && reactions.chips.length === 0) || comment.deletable) && (
                 <RevealBar>
                     {/* With chips the add button stands at their end; two of the same name on one row would be one too many. */}

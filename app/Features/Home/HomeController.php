@@ -9,8 +9,10 @@ use App\Features\Diary\Queries\ListRecentDiaries;
 use App\Features\Diary\Queries\RecentMemberDiaries;
 use App\Features\DirectMessage\Queries\CountUnreadDirectMessages;
 use App\Features\Group\Queries\PendingJoinRequestCounts;
+use App\Features\GroupEvent\Queries\JoinedEventsAhead;
 use App\Features\Home\Actions\PublishDueHomeIssue;
 use App\Features\Home\Queries\AdjacentHomeIssues;
+use App\Features\Home\Queries\FirstSteps;
 use App\Features\Home\Queries\JoinedGroupActivity;
 use App\Features\Home\Queries\RecentPosts;
 use App\Features\Home\Queries\ShowHomeIssue;
@@ -127,6 +129,8 @@ class HomeController extends Controller
 
         return Inertia::render('home/issue', [
             ...$page,
+            'firstSteps' => $this->firstSteps($viewer, $now, ModernHome::Issue),
+            'joinedEvents' => $this->joinedEvents($viewer, $now, ModernHome::Issue),
             'birthdays' => HomeSerializer::birthdays($birthdays($viewer, $now), $now),
             'notice' => $notice,
         ]);
@@ -167,7 +171,7 @@ class HomeController extends Controller
                 && ! ($friendOn && $viewer->friendships()->exists())
                 && ! ($groupOn && $viewer->groupMemberships()->exists()),
             $reactions($viewer, TimelinePost::class, $timeline->map(fn (TimelinePost $post): int => (int) $post->getKey())->all()),
-        ), 'notice' => $this->notice(ModernHome::WhatsNew)]);
+        ), 'firstSteps' => $this->firstSteps($viewer, CarbonImmutable::now(), ModernHome::WhatsNew), 'joinedEvents' => $this->joinedEvents($viewer, CarbonImmutable::now(), ModernHome::WhatsNew), 'notice' => $this->notice(ModernHome::WhatsNew)]);
     }
 
     /**
@@ -190,6 +194,33 @@ class HomeController extends Controller
         $html = MarkdownText::renderOperator($body)->toHtml();
 
         return trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
+    }
+
+    /**
+     * Only on the page `/` serves, as the notice is (docs/internals/home-issues.md, "First steps").
+     *
+     * @return list<string>
+     */
+    private function firstSteps(Member $viewer, CarbonImmutable $now, ModernHome $page): array
+    {
+        return app(SnsSettingService::class)->get(SnsSettingKey::ModernHome) === $page
+            ? app(FirstSteps::class)($viewer, $now)
+            : [];
+    }
+
+    /**
+     * The viewer's own events, only on the page `/` serves, as the notice is
+     * (docs/internals/home-issues.md, "The reader's events").
+     *
+     * @return list<array>
+     */
+    private function joinedEvents(Member $viewer, CarbonImmutable $now, ModernHome $page): array
+    {
+        if (app(SnsSettingService::class)->get(SnsSettingKey::ModernHome) !== $page || ! Feature::GroupEvent->enabled()) {
+            return [];
+        }
+
+        return app(JoinedEventsAhead::class)($viewer, $now)->map([HomeSerializer::class, 'activityEntry'])->values()->all();
     }
 
     /** Rows shown on the community activity page — the dashboard digest's full "View all" target. */

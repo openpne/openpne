@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Polls;
 
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Polls\Queries\PollReader;
 use App\LinkCard\LinkUrl;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -189,5 +190,19 @@ class DrawnPollTest extends PollTestCase
         $add(6);
 
         $this->assertSame($few, array_map($cost, $pages));
+    }
+
+    public function test_a_very_long_thread_asks_for_its_polls_once(): void
+    {
+        $posts = array_map(fn (int $id): TimelinePost => (new TimelinePost)->forceFill(['id' => $id]), range(1, 1500));
+        $reader = app(PollReader::class);
+        array_walk($posts, fn (TimelinePost $post) => $reader->note($post));
+
+        DB::enableQueryLog();
+        foreach ($posts as $post) {
+            $reader->of($post, $this->author);
+        }
+
+        $this->assertCount(1, array_filter(DB::getQueryLog(), fn (array $query): bool => str_contains($query['query'], 'from "polls"') || str_contains($query['query'], 'from `polls`')));
     }
 }

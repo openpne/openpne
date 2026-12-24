@@ -5,25 +5,16 @@ namespace App\Features\Group\Serializers;
 use App\Features\Group\GroupRole;
 use App\Features\Group\Queries\CategoryGroups;
 use App\Features\GroupEvent\Serializers\GroupEventSerializer;
-use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\GroupTopic\Serializers\GroupTopicSerializer;
 use App\Features\Home\Serializers\PageSections;
 use App\Files\CoverRungs;
-use App\Files\FileOwners;
-use App\Files\PostAttachments;
 use App\LinkCard\BodyAttachments;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupMember;
-use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
-use Generator;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Everything arrives already decided: the controller resolves the viewer's role, the read gates and
@@ -78,9 +69,8 @@ final class GroupPageSerializer
             'talkPreview' => $talkPreview,
             'talkUnread' => $talkUnread,
             'about' => $about,
-            // The board collections are null exactly when their read gate refused, so they are the
-            // gate the picture sources ask as well — a source whose rows may not be read is not read.
-            'recentPhotos' => self::photos($viewer, $group, $canViewTalk, $recentTopics !== null, $recentEvents !== null),
+            // The board collections are null exactly when their read gate refused.
+            'recentPhotos' => GroupPhotoSerializer::strip($viewer, $group, ['talk' => $canViewTalk, 'topic' => $recentTopics !== null, 'event' => $recentEvents !== null]),
         ];
     }
 
@@ -121,106 +111,5 @@ final class GroupPageSerializer
             'href' => "/groups/{$related->getKey()}",
             'memberCount' => $related->members_count,
         ])->values()->all();
-    }
-
-    /**
-     * Each source is read only behind the gate its own screen is behind.
-     *
-     * @return list<array{source: string, href: string, image: array}>
-     */
-    private static function photos(Member $viewer, Group $group, bool $talkReadable, bool $topicsReadable, bool $eventsReadable): array
-    {
-        $groupId = $group->getKey();
-        $parents = [];
-
-        if ($talkReadable) {
-            foreach (self::photoParents($group->messages()) as $message) {
-                $parents[] = [
-                    'source' => 'talk',
-                    'at' => $message->created_at,
-                    'id' => $message->getKey(),
-                    // The talk screen's own deep link, so the tile lands on the message rather than
-                    // at the foot of the conversation.
-                    'href' => "/groups/{$groupId}/talk?m={$message->getKey()}",
-                    'images' => self::readableImages($viewer, $message, PostAttachments::partition($message->images)['images'], GroupMessageSerializer::image(...)),
-                ];
-            }
-        }
-
-        if ($topicsReadable) {
-            foreach (self::photoParents($group->topics()) as $topic) {
-                $parents[] = [
-                    'source' => 'topic',
-                    'at' => $topic->created_at,
-                    'id' => $topic->getKey(),
-                    'href' => "/topics/{$topic->getKey()}",
-                    'images' => self::readableImages($viewer, $topic, PostAttachments::partition($topic->images)['images'], GroupTopicSerializer::image(...)),
-                ];
-            }
-        }
-
-        if ($eventsReadable) {
-            foreach (self::photoParents($group->events()) as $event) {
-                $parents[] = [
-                    'source' => 'event',
-                    'at' => $event->created_at,
-                    'id' => $event->getKey(),
-                    'href' => "/events/{$event->getKey()}",
-                    'images' => self::readableImages($viewer, $event, PostAttachments::partition($event->images)['images'], GroupEventSerializer::image(...)),
-                ];
-            }
-        }
-
-        return PageSections::photosFromParents($parents);
-    }
-
-    /**
-     * Ordered by when it was posted, not when it was last touched — a comment on an old topic does
-     * not make its pictures new.
-     *
-     * @param  HasMany<GroupMessage|GroupTopic|GroupEvent, Group>  $parents
-     * @return Collection<int, GroupMessage|GroupTopic|GroupEvent>
-     */
-    private static function photoParents(HasMany $parents): Collection
-    {
-        return $parents->whereHas('pictures')
-            ->with('images.file')
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->limit(PageSections::PHOTOS)
-            ->get()
-            ->each(fn (Model $parent) => $parent->setRelation('group', $parents->getParent()));
-    }
-
-    /**
-     * Every candidate is asked again here, per file, through the policy that guards the bytes: one
-     * that refuses or is gone is left out in silence, with nothing in the payload saying so. Lazy on
-     * purpose — photosFromParents walks this only as far as the cap reaches.
-     *
-     * @param  Collection<int, Model>  $images
-     * @param  callable(mixed): array  $shape
-     * @return Generator<int, array>
-     */
-    private static function readableImages(Member $viewer, Model $parent, Collection $images, callable $shape): Generator
-    {
-        app(FileOwners::class)->note($parent);
-
-        foreach ($images as $image) {
-            $file = $image->file;
-
-            if ($file === null || $file->related_entity_id !== $parent->getKey()) {
-                continue;
-            }
-            // FilePolicy authorizes against the owner the file declares, so a file belonging elsewhere
-            // could pass the Gate on that owner's terms; instanceof absorbs the legacy morph aliases.
-            $ownerClass = Relation::getMorphedModel($file->related_entity_type ?? '');
-            if ($ownerClass === null || ! $parent instanceof $ownerClass) {
-                continue;
-            }
-
-            if (Gate::forUser($viewer)->allows('view', $file)) {
-                yield $shape($image);
-            }
-        }
     }
 }

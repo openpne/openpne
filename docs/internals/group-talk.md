@@ -248,7 +248,10 @@ comes from the foot of the live window.
 `group_talk_mention` is sent by every site.
 `group_talk_new_message` — one per message to the room — only where asked for:
 `group_talk_notify_default` ([`GroupTalkNotifyDefault`](../../app/Features/GroupTalk/GroupTalkNotifyDefault.php))
-is its web default and its mail default is off ([notifications.md](notifications.md#the-per-member-catalog)).
+is its web default, `all` on a new site and mentions only where no row is stored, and its mail default
+is off ([notifications.md](notifications.md#the-per-member-catalog)). Each message costs a job per
+member of the room, about 3 s for 1,000 members without a push, which a site with no worker spends in
+the request's process after the response. The administrator can put the setting back.
 The broadcast audience is
 [`GroupTalkBroadcastRecipients`](../../app/Features/GroupTalk/Queries/GroupTalkBroadcastRecipients.php);
 the members the message mentioned are left out because they get the mention instead.

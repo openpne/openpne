@@ -7,7 +7,7 @@ const allOpen = { talk: true, topic: true, event: true };
 
 const allOn = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, friend: true, mcp: true, reactions: true, block: true, uploadFile: true, stickers: true, polls: true };
 
-const group = (section: 'talk' | 'topic' | 'event' | 'members', open = allOpen): ChromeScope => ({
+const group = (section: 'talk' | 'topic' | 'event' | 'photo' | 'members', open = allOpen): ChromeScope => ({
     kind: 'group',
     id: 7,
     name: 'Cyclists',
@@ -16,7 +16,7 @@ const group = (section: 'talk' | 'topic' | 'event' | 'members', open = allOpen):
     open,
 });
 
-test("a group's sections run top, talk, topics, events, members, each to its own list", () => {
+test("a group's sections run top, talk, topics, events, photos, members, each to its own list", () => {
     assert.deepEqual(
         placeSections(group('talk'), 'group/talk/index', allOn).map(({ key, href }) => [key, href]),
         [
@@ -24,6 +24,7 @@ test("a group's sections run top, talk, topics, events, members, each to its own
             ['talk', '/groups/7/talk'],
             ['topic', '/groups/7/topics'],
             ['event', '/groups/7/events'],
+            ['photo', '/groups/7/photos'],
             ['members', '/groups/7/members'],
         ],
     );
@@ -38,7 +39,7 @@ test('a board the viewer may not open is not offered, while the top and the memb
     );
     assert.deepEqual(
         placeSections(group('members', { talk: true, topic: false, event: true }), 'community/members', allOn).map(({ key }) => key),
-        ['top', 'talk', 'event', 'members'],
+        ['top', 'talk', 'event', 'photo', 'members'],
     );
 });
 
@@ -51,6 +52,7 @@ test("the section's own list is the page itself; a screen deeper inside marks it
     assert.deepEqual(current('topic', 'group/topic/index'), [['topic', 'page']]);
     assert.deepEqual(current('topic', 'group/topic/show'), [['topic', 'true']]);
     assert.deepEqual(current('event', 'group/event/members'), [['event', 'true']]);
+    assert.deepEqual(current('photo', 'group/photos'), [['photo', 'page']]);
     assert.deepEqual(current('members', 'community/members'), [['members', 'page']]);
     assert.deepEqual(current('members', 'community/pending'), [['members', 'true']]);
 });
@@ -107,7 +109,7 @@ test("a member's lists and the screens under them mark their section, and a conv
 test('every tile names itself in words, and the top is the same word in every place', () => {
     assert.deepEqual(
         placeSections(group('talk'), 'group/talk/index', allOn).map(({ label }) => label.key),
-        ['Top page', 'Talk', '%Topics%', 'Events', 'Members'],
+        ['Top page', 'Talk', '%Topics%', 'Events', 'Photos', 'Members'],
     );
     assert.deepEqual(
         placeSections(member('diary'), 'diary/show', allOn).map(({ label }) => label.key),

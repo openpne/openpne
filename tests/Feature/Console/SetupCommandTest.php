@@ -30,7 +30,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\PendingCommand;
+use Minishlink\WebPush\VAPID;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Concerns\FakesDatabaseServer;
 use Tests\TestCase;
 
@@ -49,8 +51,8 @@ class SetupCommandTest extends TestCase
 
     private string $connection;
 
-    /** @var array{interactive: bool, spawn: bool, hide: bool, code: int, spawned: list<array{list<string>, array<string, string>, mixed}>} */
-    private array $hostState = ['interactive' => true, 'spawn' => true, 'hide' => true, 'code' => 0, 'spawned' => []];
+    /** @var array{interactive: bool, spawn: bool, hide: bool, pushKeys: bool, code: int, spawned: list<array{list<string>, array<string, string>, mixed}>} */
+    private array $hostState = ['interactive' => true, 'spawn' => true, 'hide' => true, 'pushKeys' => true, 'code' => 0, 'spawned' => []];
 
     /** @var array<string, array{mixed, mixed, string|false}> */
     private array $shell = [];
@@ -86,6 +88,11 @@ class SetupCommandTest extends TestCase
             public function hidesTypedInput(): bool
             {
                 return $this->state['hide'];
+            }
+
+            public function pushKeys(): array
+            {
+                return $this->state['pushKeys'] ? parent::pushKeys() : throw new RuntimeException('Unable to create the key');
             }
 
             public function spawn(array $command, array $environment, string $directory, mixed $lock): int
@@ -168,6 +175,12 @@ class SetupCommandTest extends TestCase
         ], array_intersect_key($env, array_flip(['APP_ENV', 'APP_DEBUG', 'LOG_LEVEL', 'APP_URL', 'APP_NAME', 'APP_TIMEZONE',
             'DB_CONNECTION', 'DB_DATABASE', 'DB_JOURNAL_MODE', 'DB_SYNCHRONOUS', 'QUEUE_CONNECTION', 'MAIL_MAILER'])));
         $this->assertSame(32, strlen((string) base64_decode(substr((string) $env['APP_KEY'], strlen('base64:')), true)));
+        // The library refuses a key of another length.
+        $this->assertSame(['subject', 'publicKey', 'privateKey'], array_keys(VAPID::validate([
+            'subject' => self::URL,
+            'publicKey' => (string) $env['OPENPNE_VAPID_PUBLIC_KEY'],
+            'privateKey' => (string) $env['OPENPNE_VAPID_PRIVATE_KEY'],
+        ])));
         $this->assertSame(0o600, fileperms($this->layout->envFile) & 0o777);
         $this->assertSame(0o700, fileperms($data) & 0o777);
         $this->assertSame(SiteLayout::DENY, file_get_contents($data.'/.htaccess'));
@@ -519,6 +532,23 @@ class SetupCommandTest extends TestCase
 
         $this->assertFileExists($this->layout->envFile);
         $this->assertSame([], $this->hostState['spawned']);
+    }
+
+    public function test_a_host_whose_php_cannot_make_push_keys_is_set_up_without_them(): void
+    {
+        $this->sqliteState['extension'] = true;
+        $this->hostState['pushKeys'] = false;
+
+        $this->answerSite($this->runSetup())
+            ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server'])
+            ->expectsChoice('Background work', 'deferred', $this->queueChoices())
+            ->expectsOutputToContain('The keys for push notifications could not be made on this host')
+            ->assertSuccessful();
+
+        $env = EnvFile::read((string) file_get_contents($this->layout->envFile));
+        $this->assertArrayNotHasKey('OPENPNE_VAPID_PUBLIC_KEY', $env);
+        $this->assertArrayNotHasKey('OPENPNE_VAPID_PRIVATE_KEY', $env);
+        $this->assertCount(1, $this->hostState['spawned']);
     }
 
     public function test_the_first_process_fails_when_the_one_it_started_does(): void

@@ -5,7 +5,7 @@ import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { UserText } from '@/components/user-text';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
 import { Polls } from '@/components/polls/poll';
@@ -43,6 +43,7 @@ interface ShowProps extends PageProps {
     thread: EventThread;
     canComment: boolean;
     canEdit: boolean;
+    canCopy: boolean;
     canDelete: boolean;
     joinPending: boolean;
     isParticipant: boolean;
@@ -56,7 +57,7 @@ interface ShowProps extends PageProps {
 export default function GroupEventShow() {
     const t = useT();
     const confirm = useConfirm();
-    const { group, event, thread, canComment, canEdit, canDelete, joinPending, isParticipant, roster, isFull, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { group, event, thread, canComment, canEdit, canCopy, canDelete, joinPending, isParticipant, roster, isFull, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const eventReactions = useReactions(eventReactionEndpoints, renderGeneration);
     const bodyReactions = rowReactions(event.id, event.reactions, reactionVocabulary, canComment ? eventReactions : null);
 
@@ -84,13 +85,13 @@ export default function GroupEventShow() {
     };
 
     return (
-        <PostHere value={canComment ? postComment(`/events/${event.id}/comments`, { comment: '1' }) : null}>
+        <PostHere value={canComment && !form.processing && !rsvpSending ? postComment(`/events/${event.id}/comments`, { comment: '1' }) : null}>
             <Head title={event.name} />
 
             <Heading variant="page">{event.name}</Heading>
 
             <Panel bodyClassName="space-y-3">
-                <PostByline author={event.author} at={event.createdAt} edited={Boolean(event.editedAt)} menu={<RowMenu items={[...(canEdit ? [{ label: t('Edit'), icon: Pencil, href: `/events/${event.id}/edit` }] : []), ...(canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteEvent() }] : [])]} />} />
+                <PostByline author={event.author} at={event.createdAt} edited={Boolean(event.editedAt)} menu={<RowMenu items={[...(canEdit ? [{ label: t('Edit'), icon: Pencil, href: `/events/${event.id}/edit` }] : []), ...(canCopy ? [{ label: t('Create from this event'), icon: Copy, href: `/groups/${group.id}/events/new?copy_of=${event.id}` }] : []), ...(canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteEvent() }] : [])]} />} />
 
                 <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
                     <dt className="text-muted-foreground">{t('Open date')}</dt>

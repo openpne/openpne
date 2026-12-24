@@ -122,8 +122,8 @@ It asks for the language of its questions, then says what the host lacks, if any
 there until it is put right. Then it asks for the site's address (`https://` and the domain), the
 site's name, the time zone, the database, mail (later, or the host's SMTP server) and the background
 work: on a shared host, keep the answer it offers, that nothing can be kept running. It writes
-`.env` and makes `~/openpne/openpne-data/` beside the site, for the SQLite database and the
-backups.
+`.env`, with keys for [push notifications](installing.md#8-push-notifications-optional) in it, and
+makes `~/openpne/openpne-data/` beside the site, for the SQLite database and the backups.
 
 Then it shows what to set in the control panel, and waits:
 

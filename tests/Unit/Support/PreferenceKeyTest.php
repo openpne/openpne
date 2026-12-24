@@ -42,6 +42,8 @@ class PreferenceKeyTest extends TestCase
         $this->assertNotContains(PreferenceKey::AutoplayAnimations, PreferenceKey::upgradableCases());
         $this->assertNull(PreferenceKey::RowActionsHint->op3SourceName());
         $this->assertNotContains(PreferenceKey::RowActionsHint, PreferenceKey::upgradableCases());
+        $this->assertNull(PreferenceKey::FirstSteps->op3SourceName());
+        $this->assertNotContains(PreferenceKey::FirstSteps, PreferenceKey::upgradableCases());
     }
 
     public function test_preferred_surface_is_tri_state(): void

@@ -276,6 +276,32 @@ talked in are read over the days the first issue reaches back, up to now.
 The posts are rows with no lead, above the welcome. The band leaves out the 06:00 update, which would
 be untrue of a list that changes with every post.
 
+## First steps
+
+For 30 days after joining, the page `/` serves opens with what a member has yet to do: a profile
+image, a self-introduction, a group to join
+([`FirstSteps`](../../app/Features/Home/Queries/FirstSteps.php)). A line goes once it is done, whichever
+way it was done, and the × puts the whole card away for good. A line is left out where there is nothing to do it
+with: no such field to write in, groups switched off, or none on the site. A request to join that waits
+for an answer counts as done.
+
+While the card is there the welcome panel, which greets the members of a new site, is not, so that a page has
+one greeting.
+
+## The reader's events
+
+Above the birthdays the page `/` serves, the front page or the digest, lists the events the reader
+is taking part in, soonest first, from today on
+([`JoinedEventsAhead`](../../app/Features/GroupEvent/Queries/JoinedEventsAhead.php)). **It is read live
+and is no part of the issue**, which is one page for everybody and could not hold an event of a
+members-only group. An issue's own calendar may list the same event: that one tells everyone what is
+on, this one what the reader said yes to.
+
+An event stays until its day is over, as a start time says nothing of the end. A roster row outlives
+membership of the group, so an event is listed only while the reader may read its board, which a
+member who left a members-only group may not. An event has no place in the list until its member joins it,
+the organizer included.
+
 ## Today's birthdays
 
 Under the band the front page names the members whose birthday is today. **They are read live and are

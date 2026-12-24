@@ -127,7 +127,7 @@ function PushSection() {
             <div className="space-y-2">
                 <Heading as="h3" variant="minor">{t('This device')}</Heading>
                 {iosGuidance ? (
-                    <p className="text-sm text-muted-foreground">{t('To get push notifications on iPhone or iPad, add this site to your Home Screen first.')}</p>
+                    <p className="text-sm text-muted-foreground">{t('To get push notifications on iPhone or iPad, add this site to your Home Screen first. Choose “Share” (it may be inside the “…” button), then “Add to Home Screen”, and open the site from the new icon.')}</p>
                 ) : permission === 'unsupported' ? (
                     <p className="text-sm text-muted-foreground">{t('This browser cannot receive push notifications.')}</p>
                 ) : permission === 'denied' ? (

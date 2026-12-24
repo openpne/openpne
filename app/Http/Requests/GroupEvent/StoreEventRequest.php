@@ -5,14 +5,21 @@ namespace App\Http\Requests\GroupEvent;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Polls\PollDraft;
+use App\Files\CopiedUpload;
+use App\Files\PostImages;
 use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Models\Group;
+use App\Models\GroupEvent;
+use App\Models\GroupEventImage;
 use App\Models\Member;
 use App\Rules\MaxBytes;
+use App\Rules\PostUpload;
 use App\Support\BodyFormat;
 use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
@@ -25,6 +32,11 @@ class StoreEventRequest extends FormRequest
     // Bytes, not characters, equal to the TEXT column MySQL enforces at insert, so no migrated value
     // is locked out of re-editing.
     private const BODY_MAX_BYTES = 65535;
+
+    private ?GroupEvent $copySource = null;
+
+    /** @var list<CopiedUpload>|null */
+    private ?array $copies = null;
 
     public function authorize(): bool
     {
@@ -74,8 +86,17 @@ class StoreEventRequest extends FormRequest
             // whole day, so a time component would shift the join window.
             'application_deadline' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
             'capacity' => ['nullable', 'integer', 'min:0'],
-            // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3.
-            'format' => ['sometimes', Rule::in([BodyFormat::Plain->value, BodyFormat::Markdown->value])],
+            // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3, and on what is
+            // made from one. The form names it, so the body keeps it when that event has gone since.
+            'format' => ['sometimes', Rule::in([
+                BodyFormat::Plain->value,
+                BodyFormat::Markdown->value,
+                ...($this->has('copy_of') ? [BodyFormat::Op3->value] : []),
+            ])],
+            // The event this one is made from, and the attachments of it that the form still showed.
+            'copy_of' => ['sometimes', 'integer'],
+            'copy_images' => ['sometimes', 'array'],
+            'copy_images.*' => ['integer'],
             ...PostImageRules::rules(),
             ...PollRules::rules(),
         ];
@@ -96,6 +117,14 @@ class StoreEventRequest extends FormRequest
             if ($openDate && $deadline && strtotime((string) $deadline) > strtotime((string) $openDate)) {
                 $validator->errors()->add('application_deadline', __('The application deadline must be on or before the open date.'));
             }
+            if ($this->copiedImages()->count() + count((array) $this->file('images', [])) > PostImages::MAX_IMAGES) {
+                $validator->errors()->add('images', __('An event can have at most :max attachments.', ['max' => PostImages::MAX_IMAGES]));
+
+                return;
+            }
+            foreach ($this->copies() as $copy) {
+                (new PostUpload)->validate('images', $copy, fn (string $message) => $validator->errors()->add('images', $message));
+            }
         });
     }
 
@@ -114,6 +143,45 @@ class StoreEventRequest extends FormRequest
             format: isset($v['format']) ? BodyFormat::from($v['format']) : null,
             open_time: array_key_exists('open_time', $v) ? (string) $v['open_time'] : null,
         );
+    }
+
+    /**
+     * The attachments of the new event: those kept from the one it is made from, then the uploads.
+     *
+     * @return list<UploadedFile>
+     */
+    public function attachments(): array
+    {
+        return [...$this->copies(), ...array_values($this->file('images', []))];
+    }
+
+    /** @return list<CopiedUpload> */
+    private function copies(): array
+    {
+        return $this->copies ??= $this->copiedImages()
+            ->map(fn (GroupEventImage $image) => $image->file === null ? null : CopiedUpload::of($image->file))
+            ->filter()->values()->all();
+    }
+
+    /**
+     * Null also when the event has been deleted or hidden since the form was opened: what the member
+     * wrote is then posted without its attachments.
+     */
+    private function copySource(): ?GroupEvent
+    {
+        $group = $this->route('group');
+
+        return $this->copySource ??= $group instanceof Group
+            ? GroupEventAccess::copySource($group, $this->user(), $this->input('copy_of'))
+            : null;
+    }
+
+    /** @return Collection<int, GroupEventImage> */
+    private function copiedImages(): Collection
+    {
+        $ids = array_filter((array) $this->input('copy_images', []), is_numeric(...));
+
+        return $this->copySource()?->images->load('file')->whereIn('id', $ids)->values() ?? new Collection;
     }
 
     /** @return array<string, string> */

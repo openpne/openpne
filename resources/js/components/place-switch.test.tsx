@@ -109,6 +109,7 @@ test('the name says whether the sections are open, and opening lands on the curr
         '/groups/7/talk',
         '/groups/7/topics',
         '/groups/7/events',
+        '/groups/7/photos',
         '/groups/7/members',
     ]);
 });

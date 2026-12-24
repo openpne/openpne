@@ -31,6 +31,9 @@ enum PreferenceKey: string
     /** Whether the first-use hint for a row's actions is still to be shown (App\Support\RowActionsHint); default Shown. */
     case RowActionsHint = 'row_actions_hint';
 
+    /** Whether a new member's home still offers what to do first (App\Support\FirstStepsCard); default Shown. */
+    case FirstSteps = 'first_steps';
+
     /** Whether an administrator's Classic pages carry the administrator's bar (App\Support\ClassicAdminBar); default Shown. */
     case ClassicAdminBar = 'classic_admin_bar';
 
@@ -45,6 +48,7 @@ enum PreferenceKey: string
             self::PushDelivery => null,
             self::AutoplayAnimations => null,
             self::RowActionsHint => null,
+            self::FirstSteps => null,
             self::ClassicAdminBar => null,
         };
     }
@@ -66,7 +70,7 @@ enum PreferenceKey: string
      * Visibility keys carry a concrete fallback; PreferredSurface is tri-state, so its default is
      * null — "no member choice, defer to SurfaceResolver's mode default".
      */
-    public function default(): Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|ClassicAdminBar|null
+    public function default(): Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|ClassicAdminBar|null
     {
         return match ($this) {
             self::DiaryDefaultVisibility => Visibility::Members,
@@ -78,12 +82,13 @@ enum PreferenceKey: string
             self::PushDelivery => PushDelivery::Enabled,
             self::AutoplayAnimations => Autoplay::On,
             self::RowActionsHint => RowActionsHint::Shown,
+            self::FirstSteps => FirstStepsCard::Shown,
             self::ClassicAdminBar => ClassicAdminBar::Shown,
         };
     }
 
     /** Decode the stored string `value` to the typed value; an absent/invalid value is the default. */
-    public function decode(?string $value): Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|ClassicAdminBar|null
+    public function decode(?string $value): Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|ClassicAdminBar|null
     {
         return match ($this) {
             self::DiaryDefaultVisibility, self::AgeVisibility => $this->decodeVisibility($value),
@@ -95,12 +100,13 @@ enum PreferenceKey: string
             self::AutoplayAnimations => $value === null ? Autoplay::On : (Autoplay::tryFrom($value) ?? Autoplay::Off),
             // A corrupt row shows the hint once more: the only value ever written is Dismissed.
             self::RowActionsHint => $value === null ? RowActionsHint::Shown : (RowActionsHint::tryFrom($value) ?? RowActionsHint::Shown),
+            self::FirstSteps => $value === null ? FirstStepsCard::Shown : (FirstStepsCard::tryFrom($value) ?? FirstStepsCard::Shown),
             self::ClassicAdminBar => $value === null ? ClassicAdminBar::Shown : (ClassicAdminBar::tryFrom($value) ?? ClassicAdminBar::Shown),
         };
     }
 
     /** Encode a typed value to the stored string `value`. */
-    public function encode(Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|ClassicAdminBar $value): string
+    public function encode(Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|ClassicAdminBar $value): string
     {
         return (string) $value->value;
     }

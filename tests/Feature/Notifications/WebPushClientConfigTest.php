@@ -8,6 +8,7 @@ use App\Outbound\PushClientFactory;
 use GuzzleHttp\Client;
 use Minishlink\WebPush\WebPush;
 use NotificationChannels\WebPush\WebPushChannel;
+use Psr\Log\LoggerInterface;
 use ReflectionProperty;
 use Tests\TestCase;
 
@@ -56,6 +57,14 @@ class WebPushClientConfigTest extends TestCase
         $this->assertSame('', $config['proxy']);
         // What the config does own still lands.
         $this->assertSame(7, $config['timeout']);
+    }
+
+    public function test_what_the_library_notices_about_this_php_is_logged_instead_of_thrown(): void
+    {
+        // The notice itself needs a PHP with neither gmp nor bcmath, which no test run has.
+        $webPush = (new ReflectionProperty(WebPushChannel::class, 'webPush'))->getValue($this->app->make(WebPushChannel::class));
+
+        $this->assertInstanceOf(LoggerInterface::class, (new ReflectionProperty(WebPush::class, 'logger'))->getValue($webPush));
     }
 
     /**

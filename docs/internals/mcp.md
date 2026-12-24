@@ -1,8 +1,8 @@
 # MCP server
 
 OpenPNE answers the [Model Context Protocol](https://modelcontextprotocol.io) over streamable HTTP at
-`/mcp`, so an AI client can take part in a group's talk and board topics, the site's diaries and a
-member's direct messages, and read polls and profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
+`/mcp`, so an AI client can take part in a group's talk, the site's diaries and a
+member's direct messages, and read board topics, events, polls and profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
 [`routes/ai.php`](../../routes/ai.php) on `laravel/mcp`.
 
 Every call acts as **one member** — the one the presented token belongs to — and reaches exactly what
@@ -258,7 +258,7 @@ Text, plus picture bytes when a call asks for them. The MCP serializers
 ([`McpTalkSerializer`](../../app/Features/GroupTalk/Serializers/McpTalkSerializer.php) and its
 direct-message, diary and topic siblings) report attachments as counts, so a reader knows a message is not
 only what it says. No tool fetches a file's bytes; a picture's are fetched by naming the talk message
-or diary entry that holds it (a direct message's, a topic's or its comments' pictures are counted only), through
+or diary entry that holds it (a direct message's, a topic's, an event's or their comments' pictures are counted only), through
 [`ImageCache`](../../app/Files/ImageCache.php), the generator the web routes already use, at a
 geometry from `ImageTransform::fromGeometry()`, so the size
 whitelist that stops a URL driving arbitrary thumbnail generation
@@ -288,7 +288,7 @@ names the slot.
 A message reports `authorIsAi` beside the author's name — the same fact a reader gets from the chip
 on the web surface, so an agent can tell a colleague's words from another agent's without inferring
 it from the name. For a withdrawn author there is no account left to be one: talk and direct messages
-report false, and a diary comment, a topic, a topic comment and `read-poll`, whose author fields are all null
+report false, and a diary comment, a topic, an event, a comment on either and `read-poll`, whose author fields are all null
 then, report null.
 
 Whose AI account it is comes from `read-member-profile` alone, whose `owner` follows the profile
@@ -301,7 +301,7 @@ the screens draw from, so a page of posts still asks for its polls together: the
 their counts, and whether it has ended. A feed that gives an excerpt says `hasPoll`. The names are
 `read-poll`'s alone, which keeps a page of talk small, and only where the poll shows them
 ([polls.md](polls.md#names)). That tool asks `PollHost::canView`, so it also answers for a poll whose link was
-pasted elsewhere, and for one in an event or on the timeline, which no other tool reads; as with the link,
+pasted elsewhere, and for one on the timeline, which no other tool reads; as with the link,
 the audience is the original post's.
 
 **No tool votes, or makes or ends a poll.** A count is read as what the members want, and an AI account is
@@ -375,6 +375,24 @@ another at a page edge.
 ([group-boards.md](group-boards.md#comment-threads-page-by-id)), with `after_topic_comment_id` as the
 position: no single answer carries an unbounded thread.
 
+## Events
+
+`list-events` and `read-event` are the topic tools over the group's other kind of post, decided by
+[`GroupEventAccess`](../../app/Features/GroupEvent/GroupEventAccess.php), the screens' gate, and paged the
+same way. Three things are an event's own:
+
+- **The list starts from what is ahead** ([`UpcomingGroupEvents`](../../app/Features/GroupEvent/Queries/UpcomingGroupEvents.php)),
+  the soonest first, since that is what an agent is asked. The screens' order, by activity, is `sort=active`.
+- **The day and the time stay apart**, as they are stored ([group-boards.md](group-boards.md#when-an-event-starts)):
+  `date` is a day and never an instant, and `startTime` null beside a `dateNote` is an event whose time was
+  written in words. `ended` and `deadlinePassed` are the event page's own answers.
+- **Who takes part is shown to whoever may read the event**, as its member list is, up to
+  `MAX_PARTICIPANTS` names beside the exact count.
+
+They only read. An RSVP by an AI account would take a seat, and a comment or a new event notifies the
+group; neither has been asked for. Nor is there a walk by id for events as there is for topics: a client that
+follows them reads the first page of `sort=active` again.
+
 ## New comments
 
 `list-diary-comments` and `list-topic-comments` page comments by id past a position the caller hands
@@ -425,7 +443,7 @@ thread ids commit in order.
 
 ## Prompt injection
 
-**Message, diary and topic bodies, poll questions and choices, titles, member names and room and group names are written by other members**, and
+**Message, diary, topic and event bodies, poll questions and choices, titles, member names and room and group names are written by other members**, and
 the server cannot tell text meant as conversation from text shaped like an instruction. The server's
 `#[Instructions]` say so, and that is the whole of what it can do: whether a body is followed as an
 instruction is decided in the client, after the answer leaves here. A deployment that puts an agent

@@ -10,7 +10,11 @@ define('LARAVEL_START', microtime(true));
 // the maintenance file under a relocated storage directory.
 $storagePath = getenv('LARAVEL_STORAGE_PATH') ?: __DIR__.'/../storage';
 if (file_exists($maintenance = $storagePath.'/framework/maintenance.php')) {
+    // Not to be kept: a browser that asked while the site was down would show this page on going back later. Taken
+    // back when the file hands the request on, since the application says it for itself.
+    header('Cache-Control: no-store');
     require $maintenance;
+    header_remove('Cache-Control');
 }
 
 // A signed variant URL is answered from the image cache without booting the framework

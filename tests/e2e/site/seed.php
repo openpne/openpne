@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 // Rows for the browser tests, made through the real actions. Prints JSON.
-//   seed.php member <name>    one member, who can sign in
-//   seed.php long-names       a member with long names on every screen, and those screens
+//   seed.php member <name>             one member, who can sign in
+//   seed.php admin <name>              one who can also open the admin panel
+//   seed.php group <name> <id> [<id>…]  a group, run by the first member and joined by the others
+//   seed.php long-names                a member with long names on every screen, and those screens
 
 use App\Features\Diary\Actions\CreateComment;
 use App\Features\Diary\Actions\CreateDiary;
@@ -26,6 +28,7 @@ use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Data\TimelinePostFormData;
@@ -55,6 +58,23 @@ if (($argv[1] ?? '') === 'member') {
 }
 
 $run = static fn (string $action, mixed ...$arguments): mixed => app($action)(...$arguments);
+$group = static fn (Member $founder, string $name): Group => $run(CreateGroup::class, $founder, new GroupFormData($name, "{$name}です。", JoinPolicy::Open, null, true, TopicReadAccess::Everyone, TopicPostAuthority::Members));
+
+if (($argv[1] ?? '') === 'admin') {
+    $administrator = $member($argv[2]);
+    $run(GrantAdministrator::class, $administrator);
+    echo json_encode($signIn($administrator));
+    exit(0);
+}
+
+if (($argv[1] ?? '') === 'group') {
+    $made = $group(Member::findOrFail($argv[3]), $argv[2]);
+    foreach (array_slice($argv, 4) as $joining) {
+        $run(JoinGroup::class, Member::findOrFail($joining), $made);
+    }
+    echo json_encode($made->id);
+    exit(0);
+}
 
 $reader = $member('山田花子');
 // Without a space to break at, and with a word longer than a phone is wide.
@@ -71,9 +91,7 @@ $run(SendFriendRequest::class, $member('はじめましてよろしくお願い�
 
 $long = '写真とカメラと旅の思い出をゆっくり語り合うための大人の集まり';
 $url = 'https://example.com/a/very/long/address/that/has/no/place/to/break/at/all.html';
-$groups = array_map(static function (string $name) use ($run, $friends): Group {
-    return $run(CreateGroup::class, $friends[0], new GroupFormData($name, "{$name}です。", JoinPolicy::Open, null, true, TopicReadAccess::Everyone, TopicPostAuthority::Members));
-}, [$long, 'International_Photography_and_Travel_Enthusiasts_Association', '読書会']);
+$groups = array_map(static fn (string $name): Group => $group($friends[0], $name), [$long, 'International_Photography_and_Travel_Enthusiasts_Association', '読書会']);
 
 // A date of another year is the longest one a row carries.
 $lastYear = now()->setDate(now()->year - 1, 12, 28);

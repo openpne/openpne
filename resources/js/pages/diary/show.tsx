@@ -89,7 +89,7 @@ export default function DiaryShow() {
     };
 
     return (
-        <PostHere value={auth.user ? postComment(`/diary/${diary.id}/comment/create`) : null}>
+        <PostHere value={auth.user && !form.processing ? postComment(`/diary/${diary.id}/comment/create`) : null}>
             <Head title={diary.label} />
             {diary.title === '' ? <h1 className="sr-only">{diary.label}</h1> : <Heading variant="page">{diary.title}</Heading>}
 

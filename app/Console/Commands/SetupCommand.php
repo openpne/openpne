@@ -364,7 +364,21 @@ class SetupCommand extends Command
             'database' => $this->text('queue_database'),
         ], 'deferred');
 
-        return $values;
+        return $values + $this->pushKeys();
+    }
+
+    /** @return array<string, string> none where this PHP cannot make them, as a site runs without push */
+    private function pushKeys(): array
+    {
+        try {
+            $keys = $this->host->pushKeys();
+        } catch (Throwable) {
+            $this->say('push_keys_failed');
+
+            return [];
+        }
+
+        return ['OPENPNE_VAPID_PUBLIC_KEY' => $keys['publicKey'], 'OPENPNE_VAPID_PRIVATE_KEY' => $keys['privateKey']];
     }
 
     /** @return array<string, string> */

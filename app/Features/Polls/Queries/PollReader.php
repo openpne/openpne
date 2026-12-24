@@ -27,7 +27,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  */
 final class PollReader
 {
-    private const MAX_PENDING = 1000;
+    /** Well above a page: a timeline thread is drawn whole, however many replies it has. */
+    private const MAX_PENDING = 20_000;
 
     /** @var array<string, Poll|null> by "type:id" of the post, null for one without a poll */
     private array $ofPost = [];
