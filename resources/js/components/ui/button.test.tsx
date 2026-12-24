@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 // The class set each axis stands for, written as the base, a variant, a size and the extras a call
 // site used to add by hand, compared as a set since cn() may reorder.
 const BASE =
-    'inline-flex items-center justify-center gap-2 max-w-full shrink-0 rounded-field text-center text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]';
+    'inline-flex items-center justify-center gap-2 max-w-full shrink-0 rounded-field text-center text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 data-held:cursor-progress data-held:opacity-50 active:scale-[0.98]';
 const OLD = {
     default: 'bg-primary text-primary-foreground hover:bg-primary/90',
     secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
