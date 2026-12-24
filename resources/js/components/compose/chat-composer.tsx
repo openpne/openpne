@@ -1,4 +1,4 @@
-import { ChartColumn, Paperclip, SendHorizontal, Sticker as StickerIcon } from 'lucide-react';
+import { ChartColumn, ChevronRight, Paperclip, SendHorizontal, Sticker as StickerIcon } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { BLEED_EDGES } from '@/components/card';
@@ -49,6 +49,9 @@ function nextConversionEnd(form: HTMLFormElement): Promise<void> {
  *
  * A sticker goes alone, leaving the picked files. One made of the words in the field takes them along as
  * a send does; one made of an offered word leaves the draft as it is.
+ *
+ * On a phone the buttons before the field give it their room while it is written in, folded into one that
+ * brings them back until the next key. Never with the sticker panel open, since one of them closes it.
  */
 export function ChatComposer({
     onSend,
@@ -92,8 +95,10 @@ export function ChatComposer({
     const [tab, setTab] = useState<StickerTab>('words');
     // Stands until the field is written in: whichever was touched last, a word or the field, is what the looks show.
     const [picked, setPicked] = useState<string | null>(null);
+    const [folded, setFolded] = useState(false);
     const panelId = useId();
     const panelButton = useRef<HTMLButtonElement>(null);
+    const tools = useRef<HTMLDivElement>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const converting = useRef(false);
     useComposerHeight(form);
@@ -183,6 +188,7 @@ export function ChatComposer({
             return;
         }
         setBody('');
+        setFolded(false);
         await deliver(
             async () => {
                 await (poll === null ? onSend(body, images) : onSend(body, images, undefined, poll));
@@ -258,6 +264,16 @@ export function ChatComposer({
         }
     };
 
+    const unfold = () => {
+        flushSync(() => setFolded(false));
+        // The pressed button is gone. The field keeps the focus and the phone its keyboard; from elsewhere it goes on to what came out.
+        if (document.activeElement !== form.current?.querySelector('textarea')) {
+            tools.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+        }
+    };
+
+    // A lone button would only trade places with the one that folds it.
+    const folds = folded && (stickers !== null || takesPoll);
     const imageError = imageErrorIn(fieldErrors);
     // The server's verdict first: it explains why the message was refused, which a cap note does not.
     const attachmentNote = imageError || capNote;
@@ -355,45 +371,65 @@ export function ChatComposer({
             <div className="flex items-end gap-2">
                 {/* The button is the whole control: the input carries no label and no tab stop of its own. */}
                 <input ref={fileInput} type="file" multiple onChange={attach} tabIndex={-1} aria-hidden className="sr-only" />
-                <Tip label={t('Attach a file')}>
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        tone="muted"
-                        onClick={() => fileInput.current?.click()}
-                        disabled={sending || images.length >= MAX_POST_IMAGES}
-                        className="shrink-0"
-                    >
-                        <Paperclip className="size-5" aria-hidden />
-                    </Button>
-                </Tip>
-                {stickers !== null && (
-                    <Tip label={t('Stickers')}>
+                {folds && (
+                    <Tip label={t('Show the buttons')}>
                         <Button
-                            ref={panelButton}
                             variant="ghost"
                             size="icon"
                             tone="muted"
-                            aria-expanded={panelOpen}
-                            aria-controls={panelOpen ? panelId : undefined}
-                            onClick={() => setPanelOpen(!panelOpen)}
-                            className="-ml-2 shrink-0"
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={unfold}
+                            className="-mx-2 shrink-0 sm:hidden"
                         >
-                            <StickerIcon className="size-5" aria-hidden />
+                            <ChevronRight className="size-5" aria-hidden />
                         </Button>
                     </Tip>
                 )}
-                {takesPoll && (
-                    <Tip label={t('Attach a poll')}>
-                        <Button variant="ghost" size="icon" tone="muted" onClick={() => setWritingPoll(true)} disabled={sending} className="-ml-2 shrink-0">
-                            <ChartColumn className="size-5" aria-hidden />
+                <div ref={tools} className={cn('flex shrink-0', folds && 'max-sm:hidden')}>
+                    <Tip label={t('Attach a file')}>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            tone="muted"
+                            onClick={() => fileInput.current?.click()}
+                            disabled={sending || images.length >= MAX_POST_IMAGES}
+                            className="shrink-0"
+                        >
+                            <Paperclip className="size-5" aria-hidden />
                         </Button>
                     </Tip>
-                )}
+                    {stickers !== null && (
+                        <Tip label={t('Stickers')}>
+                            <Button
+                                ref={panelButton}
+                                variant="ghost"
+                                size="icon"
+                                tone="muted"
+                                aria-expanded={panelOpen}
+                                aria-controls={panelOpen ? panelId : undefined}
+                                onClick={() => {
+                                    setFolded(false);
+                                    setPanelOpen(!panelOpen);
+                                }}
+                                className="shrink-0"
+                            >
+                                <StickerIcon className="size-5" aria-hidden />
+                            </Button>
+                        </Tip>
+                    )}
+                    {takesPoll && (
+                        <Tip label={t('Attach a poll')}>
+                            <Button variant="ghost" size="icon" tone="muted" onClick={() => setWritingPoll(true)} disabled={sending} className="shrink-0">
+                                <ChartColumn className="size-5" aria-hidden />
+                            </Button>
+                        </Tip>
+                    )}
+                </div>
                 <div className="min-w-0 flex-1">
                     {field(body, (next) => {
                         setBody(next);
                         setPicked(null);
+                        setFolded(next !== '' && !panelOpen);
                     })}
                 </div>
                 <Tip label={t('Send')}>

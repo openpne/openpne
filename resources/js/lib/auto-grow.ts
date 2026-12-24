@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 /**
  * Hold a textarea at the height of its own text, so a chat bar rests one line tall and grows with
@@ -32,9 +32,33 @@ export function useAutoGrow(field: RefObject<HTMLTextAreaElement | null>, value:
             return;
         }
         held.current = true;
-        // Measured from nothing: an already-set height is a floor the content can never shrink under.
-        element.style.height = 'auto';
-        // The box is border-box, so scrollHeight — the padding box — is short by the two borders.
-        element.style.height = `${element.scrollHeight + element.offsetHeight - element.clientHeight}px`;
+        fit(element);
     }, [enabled, field, value]);
+
+    // The same text wraps anew when its width changes: buttons beside it come or go, or the phone is turned.
+    useEffect(() => {
+        const element = field.current;
+        if (!enabled || element === null || typeof ResizeObserver === 'undefined') {
+            return;
+        }
+        let width = element.offsetWidth;
+        const observer = new ResizeObserver(() => {
+            if (element.offsetWidth !== width) {
+                width = element.offsetWidth;
+                if (element.value !== '') {
+                    fit(element);
+                }
+            }
+        });
+        observer.observe(element);
+
+        return () => observer.disconnect();
+    }, [enabled, field]);
+}
+
+function fit(element: HTMLTextAreaElement): void {
+    // Measured from nothing: an already-set height is a floor the content can never shrink under.
+    element.style.height = 'auto';
+    // The box is border-box, so scrollHeight — the padding box — is short by the two borders.
+    element.style.height = `${element.scrollHeight + element.offsetHeight - element.clientHeight}px`;
 }
