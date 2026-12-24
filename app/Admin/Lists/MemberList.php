@@ -24,7 +24,7 @@ final class MemberList extends AdminList
 
     protected function query(): Builder
     {
-        return Member::query()->withExists('passkeys')->with('inviter');
+        return Member::query()->withExists('passkeys')->with(['inviter', 'owner']);
     }
 
     protected function searches(): array
@@ -49,6 +49,9 @@ final class MemberList extends AdminList
                 ? $query->whereNotNull('admin_granted_at')
                 : $query->whereNull('admin_granted_at')),
             ListFilter::yesNo('login_rejected', __('Login rejected'), fn (Builder $query, bool $yes) => $query->where('is_login_rejected', $yes)),
+            ListFilter::yesNo('ai_account', __('AI account'), fn (Builder $query, bool $yes) => $yes
+                ? $query->whereNotNull('owner_member_id')
+                : $query->whereNull('owner_member_id')),
             ListFilter::fromLink(self::MEMBER_FILTER, 'ID', IdSearch::exact()),
         ];
     }
@@ -61,6 +64,7 @@ final class MemberList extends AdminList
             'email' => $record->email,
             'isAdministrator' => $record->isAdministrator(),
             'isLoginRejected' => (bool) $record->is_login_rejected,
+            'aiOwner' => $record->isAiAccount() ? AdminOperationText::member($record->owner, (int) $record->owner_member_id) : null,
             'hasTwoFactor' => ListedSecondFactor::held($record),
             'createdAt' => self::time($record->created_at),
             'lastLoginAt' => self::time($record->last_login_at),

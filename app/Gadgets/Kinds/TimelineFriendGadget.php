@@ -16,12 +16,12 @@ class TimelineFriendGadget extends TimelineListGadget
 
     public function label(): string
     {
-        return __('%Activity% %Friend%');
+        return __('%Activity%, %friends%');
     }
 
     public function description(): string
     {
-        return __('Recent %activity% posts from you and your %friends%.');
+        return __('The %activity% of you and your %friends%, where members post, reply and read on to older posts.');
     }
 
     public function component(): string

@@ -14,12 +14,12 @@ class TimelineAllGadget extends TimelineListGadget
 
     public function label(): string
     {
-        return __('%Activity% All');
+        return __('%Activity%, whole SNS');
     }
 
     public function description(): string
     {
-        return __('Recent %activity% posts from every member.');
+        return __('The %activity% of every member, where members post, reply and read on to older posts.');
     }
 
     public function component(): string
