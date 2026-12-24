@@ -119,7 +119,8 @@ code writing: the old comment path bumped `updated_at` only, and the new one nee
 `open_date` is a day, and `open_time` is the optional time of day beside it, on the site's clock
 ([runtime.md](runtime.md#site-timezone)). They are two columns because the day decides more than the
 display: the join window and the deadline each run to the end of a day
-([`GroupEvent`](../../app/Models/GroupEvent.php)), and a time inside `open_date` would move them.
+([`GroupEvent`](../../app/Models/GroupEvent.php)), and a time inside `open_date` would move them. The
+time is stored as `H:i` text and not as a TIME, which MySQL answers with seconds and SQLite as written.
 
 OpenPNE 3 had no field for the time, so its members wrote it in the free text beside the date
 (`open_date_comment`). An upgraded event keeps that text as written and no `open_time`: nothing reads a

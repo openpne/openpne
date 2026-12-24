@@ -112,7 +112,10 @@ Stories are four separate queries merged into one band. The merged order is **sc
 the newer one, then the higher id**, and rank 1 is the lead. Newcomers and new groups are newest-first
 and carry no score.
 
-The calendar is soonest-first, an event without a start time ahead of the others of its day, and runs from the **publish day's own midnight** to seven days out.
+The calendar is soonest-first, an event without a start time ahead of the others of its day, and runs
+from the **publish day's own midnight** to seven days out. Which events it holds is settled at
+publishing; their order is taken again at each reading, since a row shows the event's day and time as
+they are now.
 `open_date` is a date, not an instant, so bounding it at the 06:00 publishing time would drop the
 day's own events — and an event today is still ahead of the reader, whose join window runs to the day
 after it ([`GroupEvent::isClosed`](../../app/Models/GroupEvent.php)).

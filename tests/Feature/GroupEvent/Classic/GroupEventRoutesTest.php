@@ -203,6 +203,8 @@ class GroupEventRoutesTest extends TestCase
         // A form opened before the site had the field sends none.
         $this->post(route('group.events.update', $event), $this->eventPayload())->assertSessionHasNoErrors();
         $this->assertSame('07:05', $event->fresh()->open_time);
+        // As stored: an engine that adds seconds would sort a copied site's events wrongly.
+        $this->assertSame('07:05', DB::table('group_events')->where('id', $event->getKey())->value('open_time'));
 
         $this->post(route('group.events.update', $event), $this->eventPayload(['open_time' => '']))->assertSessionHasNoErrors();
         $this->assertNull($event->fresh()->open_time);

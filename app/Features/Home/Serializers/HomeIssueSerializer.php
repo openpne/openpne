@@ -319,7 +319,7 @@ final class HomeIssueSerializer
             ...self::section('newGroups', $hydrated->items(HomeIssueSection::NewGroups),
                 fn (array $items): array => PageSections::groups(self::sourcesOf($items))),
             ...self::section('upcomingEvents', $hydrated->items(HomeIssueSection::UpcomingEvents),
-                fn (array $items): array => array_map(self::upcomingEvent(...), $items)),
+                self::calendar(...)),
         ];
     }
 
@@ -474,12 +474,24 @@ final class HomeIssueSerializer
         ];
     }
 
-    private static function upcomingEvent(HydratedItem $hydrated): array
+    /**
+     * Soonest first by what the events say now: a day or a time changed since publishing moves the row,
+     * as the row shows the new one. The order is UpcomingEventCandidates'.
+     *
+     * @param  list<HydratedItem>  $items
+     * @return list<array>
+     */
+    private static function calendar(array $items): array
     {
-        /** @var GroupEvent $event */
-        $event = $hydrated->source;
-
-        return HomeSerializer::activityEntry($event);
+        return self::sourcesOf($items)
+            ->sortBy(fn (GroupEvent $event): array => [
+                $event->open_date->getTimestamp(),
+                $event->open_time ?? '',
+                $event->id,
+            ])
+            ->map(HomeSerializer::activityEntry(...))
+            ->values()
+            ->all();
     }
 
     /**

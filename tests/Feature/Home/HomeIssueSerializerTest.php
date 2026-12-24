@@ -575,6 +575,28 @@ class HomeIssueSerializerTest extends TestCase
         $this->assertSame('event', $row['kind']);
     }
 
+    /** A row moved to another day or time after publishing would otherwise stand out of order. */
+    public function test_the_calendar_is_in_the_order_the_events_have_now(): void
+    {
+        $day = $this->now()->startOfDay()->addDays(3);
+        $published = [
+            'evening' => ['open_date' => $day, 'open_time' => '18:30'],
+            'tomorrow' => ['open_date' => $day->addDay(), 'open_time' => '07:00'],
+            'untimed' => ['open_date' => $day, 'open_time' => null],
+            'morning' => ['open_date' => $day, 'open_time' => '09:00'],
+            'second morning' => ['open_date' => $day, 'open_time' => '09:00'],
+        ];
+        $rank = 0;
+        foreach ($published as $name => $when) {
+            $this->feature(HomeIssueSection::UpcomingEvents, GroupEvent::factory()->create(['name' => $name, ...$when]), ++$rank);
+        }
+
+        $this->assertSame(
+            ['untimed', 'morning', 'second morning', 'evening', 'tomorrow'],
+            array_column($this->page()['issue']['upcomingEvents'], 'name'),
+        );
+    }
+
     // --- the colophon and the pager ---
 
     /**
