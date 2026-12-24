@@ -84,7 +84,10 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
     const list = useRef<HTMLElement>(null);
 
     // The list is longer than most windows, and a page loaded in full starts it from its top.
-    useEffect(() => list.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' }), []);
+    useEffect(() => {
+        // Nothing returned: newer browsers answer with a promise, which React would call as a clean-up.
+        void list.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' });
+    }, []);
 
     return (
         <nav ref={list} aria-label={t('Menu')} className="space-y-4 text-sm">
