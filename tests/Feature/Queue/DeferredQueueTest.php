@@ -11,10 +11,14 @@ use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Notifications\Friend\FriendRequestedNotification;
 use App\Queue\Broadcast;
+use App\Queue\StoredDeliveries;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\NotificationSending;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
@@ -33,7 +37,7 @@ class DeferredQueueTest extends TestCase
         config(['queue.default' => 'deferred']);
     }
 
-    public function test_a_broadcast_sends_each_notification_as_it_goes_and_holds_none(): void
+    public function test_a_broadcast_holds_none_of_its_notifications_in_memory(): void
     {
         [$author, $reader] = Member::factory()->count(4)->create()->all();
         $held = [];
@@ -43,9 +47,9 @@ class DeferredQueueTest extends TestCase
 
         $this->publish($author);
 
-        // One mail for each of the three others, with nothing but the running broadcast held at any of them.
+        // One mail for each of the three others, with nothing but the callback now running held at any of them.
         $this->assertCount(3, $held);
-        $this->assertSame([max($held)], array_values(array_unique($held)));
+        $this->assertLessThanOrEqual(1, max($held));
         $this->assertSame(3, DB::table('notifications')->count());
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $reader->getKey()]);
     }
@@ -92,6 +96,128 @@ class DeferredQueueTest extends TestCase
         Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'The mail server refused it.');
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $first->getKey()]);
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $second->getKey()]);
+        $this->assertSame([$first->getKey()], $this->waiting(), 'the one that failed is kept for another try');
+    }
+
+    public function test_a_broadcast_leaves_its_mails_to_the_process_that_is_sending(): void
+    {
+        $sent = $this->recordMails();
+        [$author, $first, $second] = Member::factory()->count(3)->create()->all();
+        $sending = Cache::lock('deferred-deliveries', 60);
+        $sending->get();
+
+        $this->publish($author);
+
+        $this->assertSame([], $sent());
+        $this->assertSame([$first->getKey(), $second->getKey()], $this->waiting());
+        $this->assertSame(3 - 1, DB::table('notifications')->count(), 'the rows wait for nobody');
+
+        $sending->release();
+        $this->actingAs($first)->get(route('unread.counts'))->assertOk();
+
+        $this->assertSame([$first->getKey(), $second->getKey()], $sent());
+        $this->assertSame([], $this->waiting());
+        $this->assertTrue(Cache::lock('deferred-deliveries', 60)->get(), 'released again');
+    }
+
+    public function test_deliveries_a_stopped_process_was_at_are_sent_later_and_once(): void
+    {
+        $sent = $this->recordMails();
+        [$author, $reader] = Member::factory()->count(2)->create()->all();
+        $sending = Cache::lock('deferred-deliveries', 60);
+        $sending->get();
+        $this->publish($author);
+        $sending->release();
+        app(StoredDeliveries::class)->queue()->pop('deferred-mail');
+
+        // Taken a moment ago: whoever took it may still be sending it.
+        $this->actingAs($reader)->get(route('unread.counts'))->assertOk();
+        $this->assertSame([], $sent());
+
+        $this->travel(91)->seconds();
+        $this->actingAs($reader)->get(route('unread.counts'))->assertOk();
+        $this->actingAs($reader)->get(route('unread.counts'))->assertOk();
+        $this->assertSame([$reader->getKey()], $sent());
+    }
+
+    public function test_a_delivery_that_keeps_failing_is_given_up(): void
+    {
+        Exceptions::fake();
+        [$author, $reader] = Member::factory()->count(2)->create()->all();
+        $tries = 0;
+        Event::listen(function (NotificationSending $event) use (&$tries): void {
+            if ($event->channel === 'mail') {
+                $tries++;
+
+                throw new RuntimeException('The mail server is down.');
+            }
+        });
+
+        $this->publish($author);
+        foreach (range(1, 5) as $ignored) {
+            $this->travel(61)->seconds();
+            $this->actingAs($reader)->get(route('unread.counts'))->assertOk();
+        }
+
+        $this->assertSame(3, $tries);
+        $this->assertSame([], $this->waiting());
+    }
+
+    public function test_pushes_go_ahead_of_mails(): void
+    {
+        config(['webpush.vapid.public_key' => 'BPublic', 'webpush.vapid.private_key' => 'private', 'webpush.vapid.subject' => 'https://pne.example']);
+        $order = [];
+        Event::listen(function (NotificationSending $event) use (&$order): bool {
+            $order[] = class_basename($event->channel);
+
+            return false;
+        });
+        [$author, $reader] = Member::factory()->count(3)->create()->all();
+        $reader->updatePushSubscription('https://push.example/1', str_repeat('p', 87), str_repeat('a', 22), 'aes128gcm');
+        $sending = Cache::lock('deferred-deliveries', 60);
+        $sending->get();
+        $this->publish($author);
+        $this->publish($author);
+        $sending->release();
+
+        app(StoredDeliveries::class)->send();
+
+        $this->assertSame(['WebPushChannel', 'WebPushChannel', 'mail', 'mail', 'mail', 'mail'], $order);
+    }
+
+    public function test_a_site_closed_for_an_update_sends_nothing_more(): void
+    {
+        // Not the file, which the tests running beside this one would see.
+        config(['app.maintenance' => ['driver' => 'cache', 'store' => 'array']]);
+        $sent = $this->recordMails();
+        [$author] = Member::factory()->count(4)->create()->all();
+        Event::listen(function (NotificationSent $event): void {
+            if ($event->channel === 'mail') {
+                app()->maintenanceMode()->activate([]);
+            }
+        });
+
+        $this->publish($author);
+
+        $this->assertCount(1, $sent());
+        $this->assertCount(2, $this->waiting());
+    }
+
+    /** Jobs an earlier `database` setting left in its queue are months old, and nobody wants them now. */
+    public function test_jobs_of_another_queue_are_left_alone(): void
+    {
+        $sent = $this->recordMails();
+        [$author, $reader] = Member::factory()->count(2)->create()->all();
+        config(['queue.default' => 'database']);
+        $reader->notify(new FriendRequestedNotification($author));
+        config(['queue.default' => 'deferred']);
+        $old = DB::table('jobs')->count();
+        $this->assertGreaterThan(0, $old);
+
+        $this->publish($author);
+
+        $this->assertSame([$reader->getKey()], $sent());
+        $this->assertSame($old, DB::table('jobs')->count());
     }
 
     public function test_the_mail_templates_are_read_once_for_a_whole_broadcast(): void
@@ -108,6 +234,29 @@ class DeferredQueueTest extends TestCase
         $this->publish($author);
 
         $this->assertSame(1, $reads);
+    }
+
+    /** @return Closure(): list<int> the members mailed so far */
+    private function recordMails(): Closure
+    {
+        $mailed = [];
+        Event::listen(function (NotificationSent $event) use (&$mailed): void {
+            if ($event->channel === 'mail') {
+                $mailed[] = $event->notifiable->getKey();
+            }
+        });
+
+        return function () use (&$mailed): array {
+            return $mailed;
+        };
+    }
+
+    /** @return list<int> the members whose stored delivery waits */
+    private function waiting(): array
+    {
+        return DB::table('jobs')->orderBy('id')->pluck('payload')
+            ->map(fn (string $payload): int => (int) unserialize(json_decode($payload, true)['data']['command'])->notifiables->sole()->getKey())
+            ->all();
     }
 
     private function publish(Member $author): void
