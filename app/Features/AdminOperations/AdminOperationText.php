@@ -126,7 +126,7 @@ final class AdminOperationText
             return null;
         }
 
-        $page = collect(AdminApp::SETTINGS)->first(static fn (string $settings): bool => class_basename($settings) === $screen, 'App\\Filament\\Pages\\'.$screen);
+        $page = collect(AdminApp::SCREENS)->first(static fn (string $class): bool => class_basename($class) === $screen, 'App\\Filament\\Pages\\'.$screen);
 
         return class_exists($page) ? $page::getNavigationLabel() : null;
     }

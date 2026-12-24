@@ -22,9 +22,9 @@ final class TimelineSettings extends SettingsScreen
         return __('%Activity% settings');
     }
 
-    public static function group(): SettingGroup
+    public static function groups(): array
     {
-        return SettingGroup::Timeline;
+        return [SettingGroup::Timeline];
     }
 
     public function sections(): array

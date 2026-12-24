@@ -26,7 +26,7 @@ class AdminIdentityTest extends TestCase
 
     public function test_panel_browser_title_carries_the_admin_brand(): void
     {
-        $html = $this->actingAsAdmin()->get('/admin/banner-images')->assertOk()->getContent();
+        $html = $this->actingAsAdmin()->get('/admin/branding-settings')->assertOk()->getContent();
 
         $this->assertSame(1, preg_match('/<title>(.*?)<\/title>/s', $html, $title));
         $this->assertStringContainsString(sns_name(), $title[1]);

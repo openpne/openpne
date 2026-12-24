@@ -6,6 +6,7 @@ namespace App\Features\GroupEvent\Serializers;
 
 use App\Features\Group\Serializers\McpBoardSerializer;
 use App\Features\Polls\Serializers\McpPollSerializer;
+use App\Features\Reactions\Serializers\McpReactionSerializer;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\Member;
@@ -57,9 +58,11 @@ class McpGroupEventSerializer
     /**
      * @param  Collection<int, Member>  $participants  in the order they joined, at most MAX_PARTICIPANTS
      * @param  Collection<int, GroupEventComment>  $comments  ascending by id, at most one page
+     * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions  the event's own
+     * @param  array<int, list<array{emoji: string, count: int, mine: bool}>>  $commentReactions  keyed by comment id
      * @return array<string, mixed>
      */
-    public static function detail(GroupEvent $event, Collection $participants, Collection $comments, bool $hasMoreComments, ?int $after, Member $viewer): array
+    public static function detail(GroupEvent $event, Collection $participants, Collection $comments, bool $hasMoreComments, ?int $after, Member $viewer, array $reactions, array $commentReactions): array
     {
         $event->loadCount(['comments', 'participants', 'pictures', 'nonPictures']);
 
@@ -82,7 +85,8 @@ class McpGroupEventSerializer
             'fileCount' => (int) $event->non_pictures_count,
             ...McpBoardSerializer::author($event->member),
             ...McpBoardSerializer::times($event),
-            'comments' => $comments->map(fn (GroupEventComment $comment): array => McpBoardSerializer::comment($comment, $viewer))->values()->all(),
+            'reactions' => McpReactionSerializer::chips($reactions),
+            'comments' => $comments->map(fn (GroupEventComment $comment): array => McpBoardSerializer::comment($comment, $viewer, $commentReactions[$comment->getKey()] ?? []))->values()->all(),
             'hasMoreComments' => $hasMoreComments,
             // Unchanged when nothing came back, so the caller can hand it straight back.
             'lastEventCommentId' => $comments->isEmpty() ? $after : (int) $comments->last()->getKey(),
@@ -157,6 +161,7 @@ class McpGroupEventSerializer
             'fileCount' => $schema->integer()->required(),
             ...McpBoardSerializer::authorSchema($schema),
             ...McpBoardSerializer::timesSchema($schema),
+            'reactions' => McpReactionSerializer::schema($schema)->required(),
             'comments' => $schema->array()->items($schema->object(McpBoardSerializer::commentProperties($schema)))->required(),
             'hasMoreComments' => $schema->boolean()->required(),
             'lastEventCommentId' => $schema->integer()->nullable()->required(),

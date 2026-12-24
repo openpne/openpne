@@ -564,6 +564,81 @@ class ImageCacheCommandTest extends TestCase
         $this->app->forgetInstance(ImageCache::class);
     }
 
+    public function test_prune_deletes_what_no_view_reads_again_and_nothing_else(): void
+    {
+        $file = app(FileUploader::class)->store(UploadedFile::fake()->image('a.png', 700, 700));
+        $legacy = File::factory()->create(['type' => 'image/png', 'name' => 'm_1_abc/x.png']);
+        $disk = Storage::disk('image_cache');
+        $canonical = ImageTransform::raw()->cacheKey($file->name, 'png');
+        $current = dirname($canonical);
+        $generation = dirname($current);
+        $sibling = str_ends_with($current, '-noexif') ? substr($current, 0, -7) : "{$current}-noexif";
+        $kept = [$canonical, "{$current}/w320_h320.webp", "{$sibling}/w320_h320.webp", "{$current}/.tmp-now"];
+        $gone = ["{$file->name}/g1/gd-q75/w_h.png", "{$file->name}/g1/gd-q75/w320_h320.png", "{$generation}/other-q85/w_h.failed", ImageTransform::directory($legacy->name).'/g1/gd-q75/w_h.png', "{$current}/.tmp-old"];
+        foreach (array_diff([...$kept, ...$gone], [$canonical]) as $path) {
+            $disk->put($path, 'x');
+        }
+        touch($disk->path("{$current}/.tmp-old"), now()->subDays(2)->getTimestamp());
+        touch($disk->path($canonical), now()->subYear()->getTimestamp());
+
+        $this->artisan('openpne:image-cache', ['action' => 'prune', '--dry-run' => true])->expectsOutputToContain('Would prune 5 file(s), 0.0 MB.')->assertSuccessful();
+        $disk->assertExists([...$kept, ...$gone]);
+
+        $this->artisan('openpne:image-cache', ['action' => 'prune'])->expectsOutputToContain('Pruned 5 file(s), 0.0 MB.')->assertSuccessful();
+        $disk->assertExists($kept);
+        $disk->assertMissing([...$gone, "{$file->name}/g1", "{$generation}/other-q85", ImageTransform::directory($legacy->name).'/g1']);
+    }
+
+    public function test_prune_by_age_takes_the_canonical_alone_and_the_next_view_makes_it_again(): void
+    {
+        $file = app(FileUploader::class)->store(UploadedFile::fake()->image('a.png', 700, 700));
+        $young = app(FileUploader::class)->store(UploadedFile::fake()->image('b.png', 8, 8));
+        $lost = app(FileUploader::class)->store(UploadedFile::fake()->image('c.png', 8, 8));
+        $refused = $this->stored('image/png', 'not an image at all');
+        $cache = app(ImageCache::class);
+        $variant = ImageTransform::fromGeometry('w320_h320');
+        $cache->bytes($file, $variant, 'webp');
+        $this->assertThrows(fn () => $cache->canonical($refused));
+        // The stored bytes of this one are gone, so its canonical is all there is.
+        app(FileStorage::class)->delete($lost);
+        $disk = Storage::disk('image_cache');
+        foreach ([$file, $lost, $refused] as $old) {
+            foreach ($disk->allFiles(ImageTransform::directory($old->name)) as $path) {
+                touch($disk->path($path), now()->subDays(31)->getTimestamp());
+            }
+        }
+
+        $this->artisan('openpne:image-cache', ['action' => 'prune'])->expectsOutputToContain('Pruned 0 file(s)')->assertSuccessful();
+        $this->artisan('openpne:image-cache', ['action' => 'prune', '--days' => '32'])->expectsOutputToContain('Pruned 0 file(s)')->assertSuccessful();
+        $this->artisan('openpne:image-cache', ['action' => 'prune', '--days' => '30'])->expectsOutputToContain('Pruned 1 file(s)')->assertSuccessful();
+
+        $this->assertSame([false, true, true], [$cache->hasCanonical($file), $cache->hasCanonical($young), $cache->hasCanonical($lost)]);
+        $this->assertNotNull($cache->refusal($refused));
+        $disk->assertExists($variant->cacheKey($file->name, 'webp'));
+
+        $this->assertNotSame('', $cache->canonical($file));
+        $this->artisan('openpne:image-cache', ['action' => 'prune', '--days' => '30'])->expectsOutputToContain('Pruned 0 file(s)')->assertSuccessful();
+    }
+
+    public function test_prune_refuses_days_that_are_not_a_count(): void
+    {
+        foreach (['0', '-1', 'x', '', null, '36501', '1000000000000000', '99999999999999999999'] as $days) {
+            $this->artisan('openpne:image-cache', ['action' => 'prune', '--days' => $days])->expectsOutputToContain('is not a number of days from 1 to 36500')->assertFailed();
+        }
+    }
+
+    public function test_the_options_of_prune_are_refused_with_any_other_action(): void
+    {
+        $file = $this->stored('image/png', ImageBytes::png());
+
+        foreach (['status', 'warm', 'rebuild'] as $action) {
+            foreach (['--dry-run' => true, '--days' => '30'] as $option => $value) {
+                $this->artisan('openpne:image-cache', ['action' => $action, $option => $value])->expectsOutputToContain('for prune only')->assertFailed();
+            }
+        }
+        $this->assertFalse(app(ImageCache::class)->hasCanonical($file));
+    }
+
     private function stored(string $type, string $bytes): File
     {
         $file = File::factory()->create(['type' => $type, 'byte_size' => strlen($bytes)]);

@@ -57,7 +57,7 @@ final class ImageSourceLimit
     }
 
     /** pixelsFor() for this very process, or PHP_INT_MAX where its memory_limit does not bound a decode: it has none, or a system libgd allocates outside it. */
-    public static function heldPixels(?string $memoryLimit = null, ?bool $bundledGd = null, ?bool $opcache = null): int
+    public static function heldPixels(?string $memoryLimit = null, ?bool $bundledGd = null, ?bool $opcache = null, ?int $sourceBytes = null): int
     {
         $bytes = @ini_parse_quantity($memoryLimit ?? (string) ini_get('memory_limit'));
 
@@ -65,7 +65,7 @@ final class ImageSourceLimit
             return PHP_INT_MAX;
         }
 
-        return max(0, self::pixelsFor($bytes, $opcache ?? (extension_loaded('Zend OPcache') && filter_var(ini_get('opcache.enable'), FILTER_VALIDATE_BOOLEAN))));
+        return max(0, self::pixelsFor($bytes, $opcache ?? (extension_loaded('Zend OPcache') && filter_var(ini_get('opcache.enable'), FILTER_VALIDATE_BOOLEAN)), $sourceBytes));
     }
 
     /** The memory_limit, in whole megabytes, that pixelsFor() answers $pixels or more for. */

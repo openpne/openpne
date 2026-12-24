@@ -6,11 +6,11 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\Groups\GroupListScreen;
 use App\Admin\Items\GroupCategories;
+use App\Admin\Settings\Screens\GroupSettings;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Group\JoinPolicy;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
-use App\Filament\Pages\GroupSettings;
 use App\Models\AdminOperation;
 use App\Models\File;
 use App\Models\Group;

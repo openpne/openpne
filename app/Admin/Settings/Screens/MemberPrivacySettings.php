@@ -23,9 +23,9 @@ final class MemberPrivacySettings extends SettingsScreen
         return __('Member privacy settings');
     }
 
-    public static function group(): SettingGroup
+    public static function groups(): array
     {
-        return SettingGroup::Privacy;
+        return [SettingGroup::Privacy];
     }
 
     public function sections(): array

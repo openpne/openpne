@@ -174,6 +174,8 @@ class PublishOnReadTest extends TestCase
         Exceptions::fake();
         $previous = $this->publishedOn('2026-08-25');
         $this->story(CarbonImmutable::parse(self::BOUNDARY)->subHour());
+        // The site's names and settings are in the cache before the failure, as on a site in use.
+        $this->actingAs($this->viewer)->get('/notifications')->assertOk();
         $failed = false;
         DB::beforeExecuting(function (string $query) use (&$failed): void {
             if (str_contains($query, 'insert into') && str_contains($query, 'home_issues')) {

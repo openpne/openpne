@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Writes only over an absent or blank row: saving the Home & notice settings page writes '' for an
- * untouched notice, and a completed site never reaches this. The smartphone home's boxes, where
+ * Writes only over an absent or blank row: the Home & notice settings page writes '' for an
+ * emptied notice, and a completed site never reaches this. The smartphone home's boxes, where
  * chosen() takes them, win over the PC home's top ones: phones are served Modern, and those are
  * what a phone member read.
  */

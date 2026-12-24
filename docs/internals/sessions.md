@@ -81,6 +81,12 @@ are is in [security.md](security.md#session-lifetime).
   is answered as a guest's. A session that predates the stamp starts its clock at its next request.
   This check runs on every driver.
 
+- **A request that changed nothing does not store the session.** The pages open in browsers ask for news every few
+  seconds, and each would update its row, which on SQLite shuts out every other write. When the data is what the
+  handler read, it leaves it alone, so a request begun before another one stored something does not put the old
+  session back over it. It brings `last_activity`, the member, the address and the browser up to date when one of
+  the last three differs, and otherwise every two minutes, or every tenth of the idle limit when that is shorter:
+  a session can end that much early. With `SESSION_ENCRYPT` the data differs each time, so every request stores it.
 - **Expired rows go a few thousand at a time.** The framework collects garbage before a page is
   answered, on 2 requests in 100, so the handler's `gc()` bounds what one run deletes, oldest first,
   and a larger backlog takes several runs. That run can delete the very row the request came with: a

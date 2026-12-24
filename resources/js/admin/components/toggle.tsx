@@ -6,19 +6,26 @@ interface Props {
     help?: string | null;
     on: boolean;
     error?: string;
+    disabled?: boolean;
     onChange: (value: boolean) => void;
 }
 
 /** A switch on a line of its own, with its name before it. */
-export function Toggle({ label, help, on, error, onChange }: Props) {
+export function Toggle({ label, help, on, error, disabled, onChange }: Props) {
     const id = useId();
     const note = error ?? help;
 
     return (
         <div>
-            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 text-sm">
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 text-sm has-disabled:cursor-not-allowed has-disabled:opacity-50">
                 {label}
-                <Switch on={on} aria-invalid={error ? true : undefined} aria-describedby={note ? `${id}-note` : undefined} onChange={onChange} />
+                <Switch
+                    on={on}
+                    disabled={disabled}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={note ? `${id}-note` : undefined}
+                    onChange={onChange}
+                />
             </label>
             {note && (
                 <p
@@ -35,6 +42,7 @@ export function Toggle({ label, help, on, error, onChange }: Props) {
 
 interface SwitchProps {
     on: boolean;
+    disabled?: boolean;
     onChange: (value: boolean) => void;
     className?: string;
     'aria-label'?: string;
@@ -49,7 +57,7 @@ export function Switch({ on, onChange, className, ...aria }: SwitchProps) {
             <input
                 type="checkbox"
                 role="switch"
-                className="peer absolute inset-0 size-full cursor-pointer opacity-0"
+                className="peer absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
                 checked={on}
                 {...aria}
                 onChange={(event) => onChange(event.target.checked)}

@@ -31,9 +31,9 @@ abstract class FeatureFlagUpgrade extends UpgradeStep
 
     /**
      * The rows this step owns in the shared target: its own keys, switched off. The '0' scope also
-     * keeps the admin Features page out of the count — its first save materializes every key,
-     * enabled ones included — and verify is the pre-switchover gate, so an operator disabling
-     * something between the run and the check is outside its window.
+     * keeps a unit switched back on from the admin Features page out of the count; verify is the
+     * pre-switchover gate, so an operator disabling something between the run and the check is outside
+     * its window.
      */
     public function targetFilter(): ?string
     {

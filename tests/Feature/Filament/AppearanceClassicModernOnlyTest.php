@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\BannerSettings;
-use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\ThemeSettings;
-use App\Filament\Resources\BannerImages\BannerImageResource;
+use App\Admin\Items\BannerImages;
+use App\Admin\Settings\Screens\BannerSettings;
+use App\Admin\Settings\Screens\DesignSettings;
+use App\Admin\Settings\Screens\ThemeSettings;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -22,7 +22,7 @@ class AppearanceClassicModernOnlyTest extends TestCase
 
     private const PAGES = [DesignSettings::class, BannerSettings::class, ThemeSettings::class];
 
-    private const RESOURCES = [BannerImageResource::class];
+    private const RESOURCES = [BannerImages::class];
 
     protected function setUp(): void
     {

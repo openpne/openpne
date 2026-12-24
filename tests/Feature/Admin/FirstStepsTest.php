@@ -8,12 +8,12 @@ use App\Admin\Dashboard\Dashboard;
 use App\Admin\Groups\GroupListScreen;
 use App\Admin\Members\InviteMembers;
 use App\Admin\Settings\Screens\RegistrationSettings;
+use App\Admin\Settings\Screens\SnsBaseSettings;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\RegistrationMode;
 use App\Features\Group\Actions\CreateDefaultGroup;
 use App\Features\Group\GroupRole;
 use App\Features\Group\JoinPolicy;
-use App\Filament\Pages\SnsBaseSettings;
 use App\Http\Middleware\SetLocale;
 use App\Models\AdminOperation;
 use App\Models\Group;
@@ -22,7 +22,6 @@ use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class FirstStepsTest extends TestCase
@@ -82,10 +81,8 @@ class FirstStepsTest extends TestCase
         config(['app.name' => 'OpenPNE', 'mail.from.address' => 'hello@example.com']);
         $this->assertCount(2, $this->steps());
 
-        Livewire::test(SnsBaseSettings::class)
-            ->fillForm([SnsSettingKey::SnsName->value => 'Harbor', SnsSettingKey::AdminMailAddress->value => 'owner@site.test'])
-            ->call('save')
-            ->assertHasNoFormErrors();
+        $this->put(SnsBaseSettings::getUrl(), [SnsSettingKey::SnsName->value => 'Harbor', SnsSettingKey::AdminMailAddress->value => 'owner@site.test'])
+            ->assertSessionHasNoErrors();
 
         $this->assertSame([], $this->steps());
     }

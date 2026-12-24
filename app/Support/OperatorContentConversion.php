@@ -32,17 +32,6 @@ final class OperatorContentConversion
     public function __construct(private readonly string $retry = 'run `php artisan openpne:convert-operator-html` again') {}
 
     /**
-     * A stored Markdown value marks it converted, so an admin save leaves a blank one nobody stored absent for this conversion.
-     *
-     * @param  bool  $storedWhenShown  whether one was stored when the form was filled, not when it is saved: a blank
-     *                                 shown before the conversion ran must not replace what the conversion wrote
-     */
-    public static function savesMarkdown(bool $storedWhenShown, string $value, string $blank = ''): bool
-    {
-        return $storedWhenShown || $value !== $blank;
-    }
-
-    /**
      * @param  list<string>  $tables  the subset of TABLES to convert
      * @param  bool  $force  rewrite Markdown that is already stored
      * @param  bool  $dryRun  convert and report without writing

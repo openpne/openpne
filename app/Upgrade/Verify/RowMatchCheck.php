@@ -58,7 +58,9 @@ final class RowMatchCheck
         $keys = implode(', ', array_map(static fn (string $key): string => "`s`.`{$key}`", $match->keys));
 
         if ($match->same !== null) {
-            $rows = array_values(array_filter(DB::select("SELECT `s`.* {$from} ORDER BY {$keys}"), function (object $row) use ($step, $match): bool {
+            // Each column by name: MySQL before 8.0.22 prepares `s`.* and then cannot find the ORDER BY's column.
+            $all = implode(', ', array_map(static fn (string $name): string => "`s`.`{$name}`", $compared));
+            $rows = array_values(array_filter(DB::select("SELECT {$all} {$from} ORDER BY {$keys}"), function (object $row) use ($step, $match): bool {
                 $target = DB::table($step->targetTable())->where(array_intersect_key((array) $row, array_flip($match->keys)))->first();
 
                 return $target === null || ! ($match->same)($row, $target);
