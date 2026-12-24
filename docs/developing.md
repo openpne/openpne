@@ -23,6 +23,10 @@ it):
 composer test-frontend
 ```
 
+`ReleasedNamesTest` fails when something the last release had is gone: a page's address, an AI tool or one of its
+arguments, an id or class of Classic, a command or option, a setting read from `.env`. Members' links, sites' CSS and
+other programs may hold those names. The message says how to remove one on purpose.
+
 ## Browser tests
 
 `tests/e2e` drives the main screens in a real Chromium: registering, writing, joining, talking, searching,

@@ -4,6 +4,7 @@ namespace Tests\Feature\Compat;
 
 use App\Models\Group;
 use App\Models\Member;
+use App\Support\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -19,6 +20,16 @@ class Op3RetiredScreenRedirectTest extends TestCase
         $this->get('/message/smtChain?id=5')->assertRedirect('/login');
         $this->get('/message/sendToFriend/id/5')->assertRedirect('/login');
         $this->get('/friend/link/id/5')->assertRedirect('/login');
+    }
+
+    public function test_a_members_photo_page_lands_on_the_profile_with_friends_switched_off_too(): void
+    {
+        $member = Member::factory()->create();
+        $this->setSnsSetting(Feature::Friend->settingKey(), false);
+
+        $this->actingAs(Member::factory()->create())->get("/friend/showImage/{$member->id}")
+            ->assertRedirect(route('member.profile.show', ['member' => $member->id]));
+        $this->get('/friend/showImage/x')->assertNotFound();
     }
 
     public function test_the_confirmation_center_lands_on_the_friend_requests_by_default(): void

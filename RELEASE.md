@@ -15,6 +15,9 @@ digit. A release tagged any other way is invisible to them.
    lists the files; a public method that went or changed its arguments counts too. The paths of
    `.agents/skills/updating-openpne/SKILL.md`, `docs/updating-with-an-agent.md` and the names of the
    release's files stay as they are: the copy of the skill in every installed site leads there.
+   In the same commit, `RELEASED_NAMES_OF=<version> php artisan test --filter=ReleasedNamesTest` adds the
+   addresses, AI tools, Classic ids and classes, commands and settings the release has to
+   `tests/Fixtures/released-names`. From then on, a change that removes one has to say why in its `removed.txt`.
 2. **Cut `release/<version>` from `main`** at the commit the release should contain. `main` moves
    on; the branch is what gets reviewed and released. One release is in progress at a time. The
    branch takes changes only through pull requests: cutting it again means deleting it first.

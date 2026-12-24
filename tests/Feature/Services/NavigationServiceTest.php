@@ -98,6 +98,7 @@ class NavigationServiceTest extends TestCase
     {
         $this->makeNav('secure_global', '@homepage', '@homepage', ['en' => 'Unconverted'], 0); // not normalized
         $this->makeNav('secure_global', '/friend/showImage', 'friend/showImage', ['en' => 'Photos'], 1); // no route (unported OpenPNE 3 screen)
+        $this->makeNav('secure_global', '/friend/showImage/5', 'friend/showImage?id=5', ['en' => 'Photos of 5'], 2); // only a redirect
 
         $items = app(NavigationService::class)->visibleEntries('secure_global', 'en');
 
