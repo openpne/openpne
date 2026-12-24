@@ -61,4 +61,33 @@ class TermTranslatorTest extends TestCase
 
         $this->assertSame('フレンド', __('%Friend%'));
     }
+
+    public function test_a_replacement_that_reads_as_a_term_placeholder_comes_out_as_written(): void
+    {
+        $this->app->setLocale('ja');
+
+        $this->assertSame('「%friend%」の検索 (フレンド)', $this->line('「:keyword」の検索 (%friend%)', ['keyword' => '%friend%']));
+        $this->assertSame('%friend%を1件', trans_choice($this->added(':namesを:count件'), 1, ['names' => '%friend%']));
+    }
+
+    public function test_an_array_of_lines_still_takes_its_replacements(): void
+    {
+        Lang::addLines(['_test.lines' => ['first' => 'Hello, :name']], 'ja');
+        $this->app->setLocale('ja');
+
+        $this->assertSame(['first' => 'Hello, Mia'], __('_test.lines', ['name' => 'Mia']));
+    }
+
+    /** @param array<string, string> $replace */
+    private function line(string $text, array $replace): string
+    {
+        return __($this->added($text), $replace);
+    }
+
+    private function added(string $text): string
+    {
+        Lang::addLines(['_test.replaced' => $text], 'ja');
+
+        return '_test.replaced';
+    }
 }
