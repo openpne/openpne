@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp\Support;
 
+use App\Features\Polls\Queries\PollReader;
 use Generator;
 use Laravel\Mcp\Server\Methods\CallTool;
 use Laravel\Mcp\Server\ServerContext;
@@ -16,6 +17,9 @@ final class CheckedCallTool extends CallTool
 {
     public function handle(JsonRpcRequest $request, ServerContext $context): Generator|JsonRpcResponse
     {
+        // Scoped to a request, which each call is one of; the container under test outlives it.
+        app()->forgetInstance(PollReader::class);
+
         $response = parent::handle($request, $context);
 
         $result = $response instanceof JsonRpcResponse ? ($response->toArray()['result'] ?? null) : null;

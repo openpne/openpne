@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp;
 
+use App\Features\Polls\Actions\CreatePoll;
+use App\Features\Polls\PollDraft;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
@@ -22,6 +24,7 @@ use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
 use App\Mcp\Tools\ReadDirectMessagesTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
+use App\Mcp\Tools\ReadPollTool;
 use App\Mcp\Tools\ReadTalkMessageImagesTool;
 use App\Mcp\Tools\ReadTalkMessagesTool;
 use App\Mcp\Tools\ReadTopicTool;
@@ -35,6 +38,7 @@ use App\Models\GroupMember;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
+use App\Models\Poll;
 use App\Support\Feature;
 use App\Support\Visibility;
 use Closure;
@@ -46,7 +50,7 @@ class ToolDeclarationTest extends McpTestCase
     {
         parent::setUp();
 
-        foreach ([Feature::DirectMessage, Feature::Reactions] as $feature) {
+        foreach ([Feature::DirectMessage, Feature::Reactions, Feature::Polls] as $feature) {
             $this->setSnsSetting($feature->settingKey(), true);
         }
     }
@@ -153,6 +157,8 @@ class ToolDeclarationTest extends McpTestCase
         $group = $this->group();
         GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => $me->getKey()]);
         $message = $this->say($group, $other, 'Hello room');
+        CreatePoll::in($message, new PollDraft('Which day?', ['Sat', 'Sun']));
+        $poll = Poll::query()->sole();
         $diary = Diary::factory()->create(['member_id' => $other->getKey(), 'visibility' => Visibility::Members]);
         DiaryComment::factory()->create(['diary_id' => $diary->getKey(), 'created_at' => now()->subMinutes(5)]);
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey()]);
@@ -163,7 +169,7 @@ class ToolDeclarationTest extends McpTestCase
         Sanctum::actingAs($me, [McpAbilities::READ, McpAbilities::WRITE]);
 
         foreach ($this->cases() as $class => $arguments) {
-            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'diary', 'topic', 'other')))
+            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'other')))
                 ->assertHasNoErrors();
         }
     }
@@ -192,6 +198,7 @@ class ToolDeclarationTest extends McpTestCase
             ListTopicsTool::class => fn (array $f): array => [],
             ReadTopicTool::class => fn (array $f): array => ['topic_id' => $f['topic']->getKey()],
             ListTopicCommentsTool::class => fn (array $f): array => [],
+            ReadPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey()],
             ReadMemberProfileTool::class => fn (array $f): array => [],
         ];
     }

@@ -30,7 +30,9 @@ class ListDiaryCommentsTool extends DiaryTool
         ]);
         $after = isset($validated['after_diary_comment_id']) ? (int) $validated['after_diary_comment_id'] : null;
 
-        return Response::structured(McpDiarySerializer::commentFeed($feed($this->member($request), $after), $after));
+        $member = $this->member($request);
+
+        return Response::structured(McpDiarySerializer::commentFeed($feed($member, $after), $after, $member));
     }
 
     /** @return array<string, int> */

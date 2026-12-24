@@ -31,8 +31,9 @@ class ReadTopicTool extends GroupTopicTool
             'after_topic_comment_id' => ['sometimes', 'nullable', 'integer', 'min:0'],
         ]);
 
+        $member = $this->member($request);
         $topic = $show((int) $validated['topic_id']);
-        if ($topic === null || ! GroupTopicAccess::canViewTopic($topic, $this->member($request))) {
+        if ($topic === null || ! GroupTopicAccess::canViewTopic($topic, $member)) {
             return $this->refused();
         }
 
@@ -50,6 +51,7 @@ class ReadTopicTool extends GroupTopicTool
             $rows->take(GroupTopicCommentThread::SIZE),
             $rows->count() > GroupTopicCommentThread::SIZE,
             $after,
+            $member,
         )]);
     }
 

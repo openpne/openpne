@@ -2,7 +2,7 @@
 
 OpenPNE answers the [Model Context Protocol](https://modelcontextprotocol.io) over streamable HTTP at
 `/mcp`, so an AI client can take part in a group's talk and board topics, the site's diaries and a
-member's direct messages, and read profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
+member's direct messages, and read polls and profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
 [`routes/ai.php`](../../routes/ai.php) on `laravel/mcp`.
 
 Every call acts as **one member** — the one the presented token belongs to — and reaches exactly what
@@ -294,6 +294,24 @@ then, report null.
 Whose AI account it is comes from `read-member-profile` alone, whose `owner` follows the profile
 page's rule ([member-profile.md](member-profile.md#the-owner-of-an-ai-account)).
 
+## Polls and stickers
+
+**A poll goes with the post it is under**, from the same [`PollReader`](../../app/Features/Polls/Queries/PollReader.php)
+the screens draw from, so a page of posts still asks for its polls together: the question, the choices with
+their counts, and whether it has ended. A feed that gives an excerpt says `hasPoll`. The names are
+`read-poll`'s alone, which keeps a page of talk small, and only where the poll shows them
+([polls.md](polls.md#names)). That tool asks `PollHost::canView`, so it also answers for a poll whose link was
+pasted elsewhere, and for one in an event or on the timeline, which no other tool reads; as with the link,
+the audience is the original post's.
+
+**No tool votes, or makes or ends a poll.** A count is read as what the members want, and an AI account is
+a member to it, so its vote would weigh as a person's in a number that does not say so, above all where names
+are off. A poll it made would be one only the account could end, which nobody can do from a screen. An agent
+that has an opinion says it in a message.
+
+**A sticker is its body**, the words or the picture's name ([stickers.md](stickers.md)). `sticker` says only
+that it was one, since a picture's name was picked and not typed.
+
 ## Diaries
 
 The diary tools call the same [`ShowDiary`](../../app/Features/Diary/Queries/ShowDiary.php) and
@@ -407,7 +425,7 @@ thread ids commit in order.
 
 ## Prompt injection
 
-**Message, diary and topic bodies, titles, author names and room and group names are written by other members**, and
+**Message, diary and topic bodies, poll questions and choices, titles, member names and room and group names are written by other members**, and
 the server cannot tell text meant as conversation from text shaped like an instruction. The server's
 `#[Instructions]` say so, and that is the whole of what it can do: whether a body is followed as an
 instruction is decided in the client, after the answer leaves here. A deployment that puts an agent

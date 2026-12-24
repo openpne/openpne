@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\GroupTopic\Serializers;
 
+use App\Features\Polls\Serializers\McpPollSerializer;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
@@ -62,6 +63,7 @@ class McpGroupTopicSerializer
             'title' => $topic->name,
             'excerpt' => BodyRenderer::excerpt($topic->body, $topic->format),
             'commentCount' => (int) $topic->comments_count,
+            'hasPoll' => McpPollSerializer::has($topic),
             ...self::author($topic->member),
             ...self::times($topic),
         ];
@@ -71,7 +73,7 @@ class McpGroupTopicSerializer
      * @param  Collection<int, GroupTopicComment>  $comments  ascending by id, at most one page
      * @return array<string, mixed>
      */
-    public static function detail(GroupTopic $topic, Collection $comments, bool $hasMoreComments, ?int $after): array
+    public static function detail(GroupTopic $topic, Collection $comments, bool $hasMoreComments, ?int $after, Member $viewer): array
     {
         $topic->loadCount(['comments', 'pictures', 'nonPictures']);
 
@@ -80,25 +82,27 @@ class McpGroupTopicSerializer
             ...self::group($topic),
             'title' => $topic->name,
             'body' => BodyRenderer::plainText($topic->body, $topic->format),
+            'poll' => McpPollSerializer::of($topic, $viewer),
             'commentCount' => (int) $topic->comments_count,
             'imageCount' => (int) $topic->pictures_count,
             'fileCount' => (int) $topic->non_pictures_count,
             ...self::author($topic->member),
             ...self::times($topic),
-            'comments' => $comments->map([self::class, 'comment'])->values()->all(),
+            'comments' => $comments->map(fn (GroupTopicComment $comment): array => self::comment($comment, $viewer))->values()->all(),
             'hasMoreComments' => $hasMoreComments,
             // Unchanged when nothing came back, so the caller can hand it straight back.
             'lastTopicCommentId' => $comments->isEmpty() ? $after : (int) $comments->last()->getKey(),
         ];
     }
 
-    /** @return array{id: int, number: int, body: string, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string} */
-    public static function comment(GroupTopicComment $comment): array
+    /** @return array{id: int, number: int, body: string, poll: array<string, mixed>|null, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string} */
+    public static function comment(GroupTopicComment $comment, Member $viewer): array
     {
         return [
             'id' => (int) $comment->getKey(),
             'number' => (int) $comment->number,
             'body' => $comment->body,
+            'poll' => McpPollSerializer::of($comment, $viewer),
             'imageCount' => (int) $comment->pictures_count,
             'fileCount' => (int) $comment->non_pictures_count,
             ...self::author($comment->member),
@@ -141,11 +145,11 @@ class McpGroupTopicSerializer
      * @param  array{rows: Collection<int, GroupTopicComment>, hasMore: bool}  $page  rows loaded with `topic.group`
      * @return array{comments: list<array<string, mixed>>, hasMore: bool, lastTopicCommentId: int|null}
      */
-    public static function commentFeed(array $page, ?int $after): array
+    public static function commentFeed(array $page, ?int $after, Member $viewer): array
     {
         return [
             'comments' => $page['rows']->map(fn (GroupTopicComment $comment) => [
-                ...self::comment($comment),
+                ...self::comment($comment, $viewer),
                 'topicId' => (int) $comment->group_topic_id,
                 'topicTitle' => $comment->topic->name,
                 ...self::group($comment->topic),
@@ -165,6 +169,7 @@ class McpGroupTopicSerializer
                 'title' => $schema->string()->required(),
                 'excerpt' => $schema->string()->required(),
                 'commentCount' => $schema->integer()->required(),
+                'hasPoll' => $schema->boolean()->required()->description('Whether a poll goes with it, which read-topic shows.'),
                 ...self::authorSchema($schema),
                 ...self::timesSchema($schema),
             ]))->required(),
@@ -182,6 +187,7 @@ class McpGroupTopicSerializer
             ...self::groupSchema($schema),
             'title' => $schema->string()->required(),
             'body' => $schema->string()->required(),
+            'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
             'commentCount' => $schema->integer()->required(),
             'imageCount' => $schema->integer()->required(),
             'fileCount' => $schema->integer()->required(),
@@ -215,6 +221,7 @@ class McpGroupTopicSerializer
             'id' => $schema->integer()->required(),
             'number' => $schema->integer()->required(),
             'body' => $schema->string()->required(),
+            'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
             'imageCount' => $schema->integer()->required(),
             'fileCount' => $schema->integer()->required(),
             ...self::authorSchema($schema),

@@ -26,7 +26,8 @@ class ReadDiaryTool extends DiaryTool
     {
         $validated = $request->validate(['diary_id' => ['required', 'integer', 'min:1']]);
 
-        $diary = $show($this->member($request), (int) $validated['diary_id']);
+        $member = $this->member($request);
+        $diary = $show($member, (int) $validated['diary_id']);
         if ($diary === null) {
             return $this->refused();
         }
@@ -34,7 +35,7 @@ class ReadDiaryTool extends DiaryTool
         // Deliberately unpaged: a page of a diary's comments would leave a reader asking for the rest.
         $comments = $diary->comments()->with('member')->withCount(['pictures', 'nonPictures'])->orderBy('number')->orderBy('id')->get();
 
-        return Response::structured(['diary' => McpDiarySerializer::detail($diary, $comments)]);
+        return Response::structured(['diary' => McpDiarySerializer::detail($diary, $comments, $member)]);
     }
 
     /**

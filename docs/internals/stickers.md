@@ -9,8 +9,8 @@ Modern sends them. The sections before Pictures are about words.
 
 `group_messages.sticker` and `direct_messages.sticker` hold the
 [`StickerLook`](../../app/Features/Stickers/StickerLook.php), null for ordinary words. The words stay
-in `body`, so search, excerpts, replies, notifications, mails, the MCP tools and Classic need nothing
-of their own: they show the words.
+in `body`, so search, excerpts, replies, notifications, mails and Classic need nothing of their own:
+they show the words. The MCP tools add only that it was a sticker ([mcp.md](mcp.md#polls-and-stickers)).
 
 A look's value is stored, so a case is neither renamed nor removed. A look the screen does not know is
 drawn as its words.

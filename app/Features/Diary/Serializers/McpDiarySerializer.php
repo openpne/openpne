@@ -6,8 +6,10 @@ namespace App\Features\Diary\Serializers;
 
 use App\Features\Diary\DiaryTitle;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Polls\Serializers\McpPollSerializer;
 use App\Models\Diary;
 use App\Models\DiaryComment;
+use App\Models\Member;
 use App\Support\BodyRenderer;
 use App\Support\Stream\StreamPage;
 use App\Support\Visibility;
@@ -24,7 +26,7 @@ use Illuminate\Support\Collection;
 class McpDiarySerializer
 {
     /**
-     * @return array{diaryId: int, title: string, excerpt: string, visibility: string, commentCount: int, imageCount: int, fileCount: int, authorId: int, authorName: string, authorIsAi: bool, createdAt: string}
+     * @return array{diaryId: int, title: string, excerpt: string, visibility: string, commentCount: int, imageCount: int, fileCount: int, hasPoll: bool, authorId: int, authorName: string, authorIsAi: bool, createdAt: string}
      */
     public static function summary(Diary $diary): array
     {
@@ -35,6 +37,7 @@ class McpDiarySerializer
             // A slug, never the stored int: Open is 0, and a raw 0 reads as "no audience".
             'visibility' => $diary->visibility->slug(),
             ...self::counts($diary),
+            'hasPoll' => McpPollSerializer::has($diary),
             ...self::author($diary),
             'createdAt' => $diary->created_at->toIso8601String(),
         ];
@@ -45,19 +48,20 @@ class McpDiarySerializer
      * entries with the account.
      *
      * @param  Collection<int, DiaryComment>  $comments
-     * @return array{diaryId: int, title: string, body: string, visibility: string, commentCount: int, imageCount: int, fileCount: int, authorId: int, authorName: string, authorIsAi: bool, createdAt: string, comments: list<array<string, mixed>>}
+     * @return array{diaryId: int, title: string, body: string, poll: array<string, mixed>|null, visibility: string, commentCount: int, imageCount: int, fileCount: int, authorId: int, authorName: string, authorIsAi: bool, createdAt: string, comments: list<array<string, mixed>>}
      */
-    public static function detail(Diary $diary, Collection $comments): array
+    public static function detail(Diary $diary, Collection $comments, Member $viewer): array
     {
         return [
             'diaryId' => (int) $diary->getKey(),
             'title' => DiaryTitle::own($diary),
             'body' => BodyRenderer::plainText($diary->body, $diary->format),
+            'poll' => McpPollSerializer::of($diary, $viewer),
             'visibility' => $diary->visibility->slug(),
             ...self::counts($diary),
             ...self::author($diary),
             'createdAt' => $diary->created_at->toIso8601String(),
-            'comments' => $comments->map([self::class, 'comment'])->values()->all(),
+            'comments' => $comments->map(fn (DiaryComment $comment): array => self::comment($comment, $viewer))->values()->all(),
         ];
     }
 
@@ -65,9 +69,9 @@ class McpDiarySerializer
      * A comment carries no format column — OpenPNE 3 has none either — so its body is already the
      * plain text it is stored as.
      *
-     * @return array{id: int, number: int, body: string, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string}
+     * @return array{id: int, number: int, body: string, poll: array<string, mixed>|null, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string}
      */
-    public static function comment(DiaryComment $comment): array
+    public static function comment(DiaryComment $comment, Member $viewer): array
     {
         $author = $comment->member;
 
@@ -75,6 +79,7 @@ class McpDiarySerializer
             'id' => (int) $comment->getKey(),
             'number' => (int) $comment->number,
             'body' => $comment->body,
+            'poll' => McpPollSerializer::of($comment, $viewer),
             'imageCount' => (int) ($comment->pictures_count ?? $comment->loadCount('pictures')->pictures_count),
             'fileCount' => (int) ($comment->non_pictures_count ?? $comment->loadCount('nonPictures')->non_pictures_count),
             // Null for a withdrawn author (the FK sets it null), which is a fact about the row rather
@@ -147,11 +152,11 @@ class McpDiarySerializer
      * @param  array{rows: Collection<int, DiaryComment>, hasMore: bool}  $page  rows loaded with `diary`
      * @return array{comments: list<array<string, mixed>>, hasMore: bool, lastDiaryCommentId: int|null}
      */
-    public static function commentFeed(array $page, ?int $after): array
+    public static function commentFeed(array $page, ?int $after, Member $viewer): array
     {
         return [
             'comments' => $page['rows']->map(fn (DiaryComment $comment) => [
-                ...self::comment($comment),
+                ...self::comment($comment, $viewer),
                 'diaryId' => (int) $comment->diary_id,
                 'diaryTitle' => DiaryTitle::label($comment->diary),
             ])->values()->all(),
@@ -178,6 +183,7 @@ class McpDiarySerializer
             'diaryId' => $schema->integer()->required(),
             'title' => $schema->string()->required()->description('Empty when the entry was posted without one.'),
             'excerpt' => $schema->string()->required(),
+            'hasPoll' => $schema->boolean()->required()->description('Whether a poll goes with it, which read-diary shows.'),
             ...self::entrySchema($schema),
         ]);
     }
@@ -188,6 +194,7 @@ class McpDiarySerializer
             'diaryId' => $schema->integer()->required(),
             'title' => $schema->string()->required()->description('Empty when the entry was posted without one.'),
             'body' => $schema->string()->required(),
+            'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
             ...self::entrySchema($schema),
             'comments' => $schema->array()->items(self::commentSchema($schema))->required(),
         ]);
@@ -234,6 +241,7 @@ class McpDiarySerializer
             'id' => $schema->integer()->required(),
             'number' => $schema->integer()->required(),
             'body' => $schema->string()->required(),
+            'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
             'imageCount' => $schema->integer()->required(),
             'fileCount' => $schema->integer()->required(),
             'authorId' => $schema->integer()->nullable()->required(),
