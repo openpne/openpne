@@ -63,7 +63,7 @@ class McpTalkSerializer
     /**
      * A word's or a picture's name in place of its face, whose image a bearer client cannot fetch.
      *
-     * @param  list<array{emoji: string, count: int, mine: bool, face?: array{name: string, color: string|null, imageUrl: string|null}}>  $chips
+     * @param  list<array{emoji: string, count: int, mine: bool, face?: array{name: string, color: string|null, textColor: string|null, imageUrl: string|null}}>  $chips
      * @return list<array{emoji: string, count: int, mine: bool, name?: string}>
      */
     public static function reactions(array $chips): array

@@ -22,7 +22,7 @@ final class ReactionVocabulary
      * What a page offers to add: empty while the reactions unit is off, which every surface reads as
      * "draw no add control". The request rule keeps all(), since the gate closes the write routes.
      *
-     * @return list<array{emoji: string, effect: string, face?: array{name: string, color: string|null, imageUrl: string|null}}>
+     * @return list<array{emoji: string, effect: string, face?: array{name: string, color: string|null, textColor: string|null, imageUrl: string|null}}>
      */
     public static function offered(): array
     {
