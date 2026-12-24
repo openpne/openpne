@@ -334,6 +334,84 @@ test('a link destination with a space or an unpaired parenthesis is saved so tha
     assert.equal(roundTrip('[a](https://e.com/a_(b))'), '[a](https://e.com/a_(b))');
 });
 
+// The server's side of each row is checked by tests/Unit/Support/EditorBlockSavesTest.php.
+const blockSaves = JSON.parse(readFileSync(new URL('./block-saves.json', import.meta.url), 'utf8')) as {
+    name: string;
+    blocks?: JSONContent[];
+    open?: string;
+    saved: string;
+}[];
+
+for (const row of blockSaves) {
+    test(`block save: ${row.name}`, () => {
+        if (row.open !== undefined) {
+            parseMarkdown(editor, row.open);
+        } else {
+            editor.commands.setContent({ type: 'doc', content: row.blocks });
+        }
+        assert.equal(serializeMarkdown(editor), row.saved);
+        parseMarkdown(editor, row.saved);
+        assert.equal(serializeMarkdown(editor), row.saved);
+    });
+}
+
+/** Numbers between 0 and 1 that are the same at every run, so that a failure can be repeated. */
+function seededRandom(seed: number): () => number {
+    let state = seed;
+    return () => {
+        state = (state * 48271) % 2147483647;
+        return state / 2147483647;
+    };
+}
+
+test('text typed into any block opens again as the same text', () => {
+    // prettier-ignore
+    const pieces = [
+        '東京', 'です。', 'abc', ' ', ' ', '\u3000', '\t', '1', '1.', '1. ', '12) ', '- ', '+ ', '* ', '-', '+', '*', '#', '# ', '## ', '> ', '=', '---', '===',
+        '***', '```', '~~~', '|', '|---|', '\\', '`', '_', '**', '~~', '[', ']', '(', ')', '[x] ', '<b>', '</b>', '<br>', '<!-- x -->', '&amp;', '&#42;',
+        'a.', 'i. ', '!', '![', '](', 'https://example.com/a_b', 'm(_ _)m', '>_<', '(*^_^*)', '\\(^o^)/', '5*3*2', 'snake_case_name', '👍',
+    ];
+    const random = seededRandom(1);
+    const pick = <T,>(from: T[]): T => from[Math.floor(random() * from.length)]!;
+    const some = <T,>(most: number, make: () => T): T[] => Array.from({ length: 1 + Math.floor(random() * most) }, make);
+    const line = (): JSONContent[] => [{ type: 'text', text: some(5, () => pick(pieces)).join('') }];
+    const paragraph = (): JSONContent => ({ type: 'paragraph', content: some(3, line).flatMap((text, i) => (i > 0 ? [{ type: 'hardBreak' }, ...text] : text)) });
+    const row = (cell: string): JSONContent => ({ type: 'tableRow', content: [0, 1].map(() => ({ type: cell, content: [paragraph()] })) });
+    const item = (depth: number) => (): JSONContent => ({ type: 'listItem', content: [paragraph(), ...(random() < 0.3 ? [block(depth - 1)] : [])] });
+    const block = (depth: number): JSONContent => {
+        const kind = depth > 0 ? Math.floor(random() * 10) : 0;
+        switch (kind) {
+            case 4:
+                return { type: 'heading', attrs: { level: 1 + Math.floor(random() * 6) }, content: line() };
+            case 5:
+                return { type: 'bulletList', content: some(3, item(depth)) };
+            case 6:
+                return { type: 'orderedList', attrs: { start: Math.floor(random() * 12) }, content: some(3, item(depth)) };
+            case 7:
+                return { type: 'blockquote', content: some(2, () => block(depth - 1)) };
+            case 8:
+                return { type: 'codeBlock', content: [{ type: 'text', text: some(3, () => line()[0]!.text).join('\n') }] };
+            case 9:
+                return { type: 'table', content: [row('tableHeader'), row('tableCell')] };
+            default:
+                return paragraph();
+        }
+    };
+    const shown = () => editor.getText().replace(/\s+/g, ' ').trim();
+
+    for (let round = 0; round < 1500; round++) {
+        const doc = { type: 'doc', content: some(3, () => block(2)) };
+        editor.commands.setContent(doc);
+        const typed = shown();
+        const first = serializeMarkdown(editor);
+        parseMarkdown(editor, first);
+        assert.equal(shown(), typed, `round ${round}: ${JSON.stringify(first)}`);
+        const second = serializeMarkdown(editor);
+        parseMarkdown(editor, second);
+        assert.equal(serializeMarkdown(editor), second, `round ${round}: ${JSON.stringify(first)}`);
+    }
+});
+
 test('a body of many marks opens in reasonable time', () => {
     const started = performance.now();
     parseMarkdown(editor, 'a**b*c~~'.repeat(4000) + 'あ**「い」**'.repeat(2000));

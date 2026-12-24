@@ -175,6 +175,37 @@ class GroupUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertFalse((new UpgradeVerifier(new InsertSelectCompiler, $steps))->verify(new RunOptions, $out)->failed(), implode("\n", $lines));
     }
 
+    public function test_a_membership_or_an_application_held_twice_lands_once(): void
+    {
+        [$admin, $member, $applicant, $accepted] = $this->activeMembers(4);
+        $this->seedGroup(100, 'Tokyo Runners', categoryId: null);
+        foreach ([[$member, 0], [$admin, 0], [$admin, 0], [$member, 0], [$applicant, 1], [$applicant, 1], [$accepted, 1], [$accepted, 0]] as $i => [$who, $isPre]) {
+            $this->seedGroupMember(1000 + $i, 100, $who->id, isPre: $isPre);
+        }
+        // OpenPNE 3 wrote the role beside whichever of the two rows it found.
+        $this->seedPosition(1, 100, $admin->id, groupMemberId: 1002, name: 'admin');
+
+        $steps = [new GroupCategoryUpgrade, new GroupUpgrade, new GroupMemberUpgrade, new GroupJoinRequestUpgrade];
+        $lines = [];
+        $out = function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        };
+        $this->assertTrue((new UpgradeRunner(new InsertSelectCompiler, $steps))->run(new RunOptions, $out), implode("\n", $lines));
+
+        $this->assertSame(
+            [
+                1000 => [$member->id, GroupRole::Member->value],
+                1001 => [$admin->id, GroupRole::Admin->value],
+                1007 => [$accepted->id, GroupRole::Member->value],
+            ],
+            DB::table('group_members')->orderBy('id')->get()->mapWithKeys(static fn (object $row): array => [$row->id => [$row->member_id, $row->role]])->all(),
+        );
+        $this->assertSame([$applicant->id], DB::table('group_join_requests')->pluck('member_id')->all());
+
+        $lines = [];
+        $this->assertFalse((new UpgradeVerifier(new InsertSelectCompiler, $steps))->verify(new RunOptions, $out)->failed(), implode("\n", $lines));
+    }
+
     public function test_preserves_the_top_image_file_id(): void
     {
         // FileUpgrade keeps file.id, so the community's top-image link resolves; GroupUpgrade

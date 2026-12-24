@@ -114,7 +114,7 @@ class StoreEventRequest extends FormRequest
         $validator->after(function (Validator $validator): void {
             $openDate = $this->input('open_date');
             $deadline = $this->input('application_deadline');
-            if ($openDate && $deadline && strtotime((string) $deadline) > strtotime((string) $openDate)) {
+            if ($openDate && $deadline && ! $validator->errors()->hasAny(['open_date', 'application_deadline']) && strtotime($deadline) > strtotime($openDate)) {
                 $validator->errors()->add('application_deadline', __('The application deadline must be on or before the open date.'));
             }
             if ($this->copiedImages()->count() + count((array) $this->file('images', [])) > PostImages::MAX_IMAGES) {
