@@ -99,7 +99,14 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
     );
 }
 
-const isCurrent = (row: NavigationRow, here: string): boolean => row.url !== null && new URL(row.url, window.location.origin).pathname === here;
+const pathOf = (row: NavigationRow): string | null => (row.url === null ? null : new URL(row.url, window.location.origin).pathname);
+
+/** On the row's page, or on one under it: a form opened from its list. The dashboard's address stands before every other. */
+const isCurrent = (row: NavigationRow, here: string): boolean => {
+    const path = pathOf(row);
+
+    return path !== null && (path === here || (path !== '/admin' && here.startsWith(`${path}/`)));
+};
 
 /** As in Filament's sidebar, a row's children show while it or one of them is the page, or while nothing else would lead to them. */
 const isOpen = (row: NavigationRow, here: string): boolean =>
@@ -131,7 +138,7 @@ function Rows({ rows, here, onNavigate }: { rows: NavigationRow[]; here: string;
                                     'flex min-h-10 items-center gap-2 rounded-field px-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
                                     current && 'bg-muted text-primary',
                                 )}
-                                aria-current={current ? 'page' : undefined}
+                                aria-current={current ? (pathOf(row) === here ? 'page' : 'true') : undefined}
                                 onClick={onNavigate}
                                 {...(row.newTab && { target: '_blank', rel: 'noopener' })}
                             >

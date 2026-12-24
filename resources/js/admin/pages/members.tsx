@@ -39,7 +39,7 @@ const NEEDS_PROOF: Operation[] = ['grant-administrator', 'remove-second-factor']
 /** Asks the server, as this page may have been open for long: either goes on, or to the entry, which comes back here. The operation itself is checked again. */
 const afterProof = (goOn: () => void) => router.post('/admin/members/proof', {}, { preserveState: true, preserveScroll: true, onSuccess: goOn });
 
-export default function MembersPage({ title, links, list, export: exporter }: Props) {
+export default function MembersPage({ title, note, links, list, export: exporter }: Props) {
     const t = useT();
     const [exporting, setExporting] = useState<number[] | 'all' | null>(null);
     const openExport = (which: number[] | 'all') => afterProof(() => setExporting(which));
@@ -56,7 +56,7 @@ export default function MembersPage({ title, links, list, export: exporter }: Pr
 
     return (
         <>
-            <ScreenHead title={title} links={links}>
+            <ScreenHead title={title} note={note} links={links}>
                 <Button variant="outline" size="sm" onClick={() => openExport('all')}>
                     <Download className="size-4" aria-hidden />
                     {t('Export as CSV')}

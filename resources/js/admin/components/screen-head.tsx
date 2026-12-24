@@ -8,25 +8,29 @@ import { Heading } from '@/components/ui/heading';
 export interface ScreenProps {
     title: string;
     url: string;
+    note: string | null;
     links: ScreenRow[];
 }
 
 /** The title of a screen, the screens it leads to, and as children what it does itself. */
-export function ScreenHead({ title, links, children }: Pick<ScreenProps, 'title' | 'links'> & { children?: ReactNode }) {
+export function ScreenHead({ title, note, links, children }: Pick<ScreenProps, 'title' | 'note' | 'links'> & { children?: ReactNode }) {
     return (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-2">
             <Head title={title} />
-            <Heading>{title}</Heading>
-            {(links.length > 0 || children) && (
-                <div className="flex flex-wrap items-center gap-2">
-                    {links.map((screen) => (
-                        <ScreenLink key={screen.url} screen={screen} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                            {screen.label}
-                        </ScreenLink>
-                    ))}
-                    {children}
-                </div>
-            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <Heading>{title}</Heading>
+                {(links.length > 0 || children) && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {links.map((screen) => (
+                            <ScreenLink key={screen.url} screen={screen} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                                {screen.label}
+                            </ScreenLink>
+                        ))}
+                        {children}
+                    </div>
+                )}
+            </div>
+            {note && <p className="text-sm text-muted-foreground">{note}</p>}
         </div>
     );
 }

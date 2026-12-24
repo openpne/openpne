@@ -13,6 +13,7 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * The admin screens served by Inertia (resources/js/admin.tsx), beside the Filament panel that holds the
@@ -40,25 +41,22 @@ final class AdminApp
     /** @return array<string, class-string<SettingsScreen>> by the last part of the address */
     public static function settings(): array
     {
-        return array_combine(array_map(static fn (string $screen): string => $screen::slug(), self::SETTINGS), self::SETTINGS);
+        return self::bySlug(self::SETTINGS);
     }
 
     /** Whether a URL opens a screen of this app, so that a visit can swap it in. */
     public static function serves(string $url): bool
     {
-        return in_array(strtok($url, '?#'), array_map(static fn (string $screen): string => $screen::getUrl(), self::SCREENS), true);
+        $path = Str::after((string) strtok($url, '?#'), url('/admin').'/');
+
+        return array_any(self::SCREENS, static fn (string $screen): bool => $screen::serves($path));
     }
 
     /** Whether a request is this app's to answer: for one of its screens, or for an operation, whose address is under the screen's. */
     public static function answers(Request $request): bool
     {
-        foreach (self::SCREENS as $screen) {
-            if ($request->is('admin/'.$screen::slug()) || (! $request->isMethod('GET') && $request->is('admin/'.$screen::slug().'/*'))) {
-                return true;
-            }
-        }
-
-        return false;
+        return self::serves($request->url())
+            || (! $request->isMethod('GET') && array_any(self::SCREENS, static fn (string $screen): bool => $request->is('admin/'.$screen::slug().'/*')));
     }
 
     /** @return list<NavigationItem> this app's rows of the panel's sidebar */
@@ -69,6 +67,7 @@ final class AdminApp
             ->group($screen::getNavigationGroup(...))
             ->sort($screen::getNavigationSort())
             ->icon($screen::getNavigationIcon())
+            ->visible($screen::canAccess(...))
             ->url($screen::getUrl(...)), self::SCREENS);
     }
 
@@ -115,6 +114,17 @@ final class AdminApp
                 'badge' => $item->getBadge(),
                 'children' => self::rows($item->getChildItems()),
             ])->all());
+    }
+
+    /**
+     * @template TScreen of Screen
+     *
+     * @param  list<class-string<TScreen>>  $screens
+     * @return array<string, class-string<TScreen>>
+     */
+    private static function bySlug(array $screens): array
+    {
+        return array_combine(array_map(static fn (string $screen): string => $screen::slug(), $screens), $screens);
     }
 
     private static function text(string|Htmlable|null $label): string

@@ -88,6 +88,7 @@ class HandleInertiaRequests extends Middleware
                 ],
                 'locale' => $locale,
                 'timezone' => config('app.timezone'),
+                'imageUpload' => fn () => ImageUploadPolicy::shared(),
                 'terms' => fn () => $this->termsForClient($locale),
             ];
         }

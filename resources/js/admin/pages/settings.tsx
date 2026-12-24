@@ -1,7 +1,8 @@
 import { useForm } from '@inertiajs/react';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { SettingControl, type SettingField, type SettingValue } from '@/admin/components/setting-control';
+import { useSaveKey } from '@/admin/use-save-key';
 import { Button } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
@@ -22,24 +23,14 @@ export default function SettingsPage(props: Props) {
     return <SettingsForm key={props.url} {...props} />;
 }
 
-function SettingsForm({ title, url, links, sections }: Props) {
+function SettingsForm({ title, url, note, links, sections }: Props) {
     const t = useT();
     // Only what was changed here, so a save leaves the rest as another tab or administrator has set it since.
     const form = useForm<Record<string, SettingValue>>({});
     const formRef = useRef<HTMLFormElement>(null);
     useUnsavedGuard(Object.keys(form.data).length > 0);
 
-    useEffect(() => {
-        const save = (event: KeyboardEvent) => {
-            if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 's') {
-                event.preventDefault();
-                formRef.current?.requestSubmit();
-            }
-        };
-        window.addEventListener('keydown', save);
-
-        return () => window.removeEventListener('keydown', save);
-    }, []);
+    useSaveKey(formRef);
 
     const change = (field: SettingField, value: SettingValue) => {
         const changes = { ...form.data, [field.name]: value };
@@ -51,7 +42,7 @@ function SettingsForm({ title, url, links, sections }: Props) {
 
     return (
         <div className="max-w-3xl space-y-4">
-            <ScreenHead title={title} links={links} />
+            <ScreenHead title={title} note={note} links={links} />
             <form
                 ref={formRef}
                 className="space-y-4"

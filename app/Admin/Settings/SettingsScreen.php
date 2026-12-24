@@ -22,7 +22,7 @@ abstract class SettingsScreen extends Screen
     /** @return list<SettingSection> which together hold every setting of the group */
     abstract public function sections(): array;
 
-    final public static function getNavigationGroup(): string
+    public static function getNavigationGroup(): string
     {
         return __('Settings');
     }
@@ -77,8 +77,13 @@ abstract class SettingsScreen extends Screen
             }
         }, attempts: static::SAVE_ATTEMPTS);
 
-        app(SnsSettingService::class)->clearCache();
+        $this->clearCaches();
         $before->record(static::class, $actor);
+    }
+
+    protected function clearCaches(): void
+    {
+        app(SnsSettingService::class)->clearCache();
     }
 
     /** @return list<SettingField> */

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { Toggle } from '@/admin/components/toggle';
 import { Field, RadioCardGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { RadioCard } from '@/components/ui/radio-card';
@@ -27,7 +27,7 @@ interface Props {
 export function SettingControl({ field, value, error, onChange }: Props) {
     switch (field.kind) {
         case 'toggle':
-            return <Toggle field={field} on={value === true} error={error} onChange={onChange} />;
+            return <Toggle label={field.label} help={field.help} on={value === true} error={error} onChange={onChange} />;
         case 'number':
             return (
                 <Field label={field.label} help={field.help} error={error} required>
@@ -64,48 +64,4 @@ export function SettingControl({ field, value, error, onChange }: Props) {
                 </div>
             );
     }
-}
-
-function Toggle({ field, on, error, onChange }: { field: Common; on: boolean; error?: string; onChange: (value: boolean) => void }) {
-    const id = useId();
-    const note = error ?? field.help;
-
-    return (
-        <div>
-            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 text-sm">
-                {field.label}
-                <span className="relative inline-flex shrink-0">
-                    <input
-                        type="checkbox"
-                        role="switch"
-                        className="peer sr-only"
-                        checked={on}
-                        aria-invalid={error ? true : undefined}
-                        aria-describedby={note ? `${id}-note` : undefined}
-                        onChange={(event) => onChange(event.target.checked)}
-                        onKeyDown={(event) => {
-                            // On a switch Enter would send the form.
-                            if (event.key === 'Enter') {
-                                event.preventDefault();
-                                onChange(!on);
-                            }
-                        }}
-                    />
-                    <span
-                        aria-hidden
-                        className="h-6 w-11 rounded-full bg-field-border transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-background after:shadow after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background"
-                    />
-                </span>
-            </label>
-            {note && (
-                <p
-                    id={`${id}-note`}
-                    role={error ? 'alert' : undefined}
-                    className={error ? 'text-xs text-destructive' : 'pr-14 text-xs text-muted-foreground'}
-                >
-                    {note}
-                </p>
-            )}
-        </div>
-    );
 }

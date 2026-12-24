@@ -33,6 +33,9 @@ final class SettingsController extends Controller
 
     private function screen(string $slug): SettingsScreen
     {
-        return app(AdminApp::settings()[$slug]);
+        $screen = AdminApp::settings()[$slug];
+        abort_unless($screen::canAccess(), 403);
+
+        return app($screen);
     }
 }

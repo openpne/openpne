@@ -45,9 +45,22 @@ abstract class Screen
         return static::$navigationIcon;
     }
 
+    /** One that does not open is refused by its address as well as left out of the sidebar. */
     public static function canAccess(): bool
     {
         return true;
+    }
+
+    /** Whether the address under /admin, without the slash before it, is this screen or one of its pages. */
+    public static function serves(string $path): bool
+    {
+        return $path === static::slug();
+    }
+
+    /** A line under the title. */
+    public function note(): ?string
+    {
+        return null;
     }
 
     /** @return list<class-string> screens to link to from the head of this one, of this app or Filament's */
@@ -62,6 +75,7 @@ abstract class Screen
         return [
             'title' => static::getNavigationLabel(),
             'url' => static::getUrl(),
+            'note' => $this->note(),
             'links' => array_values(array_map(
                 AdminApp::link(...),
                 array_filter($this->links(), static fn (string $screen): bool => $screen::canAccess()),
