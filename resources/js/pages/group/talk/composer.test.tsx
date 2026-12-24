@@ -449,11 +449,45 @@ test('an empty field left gives the buttons their room back, and a draft keeps i
     expect(fold()).not.toBeNull();
 });
 
+test('a draft touched beside the buttons stays as it is wrapped until the next key', () => {
+    mount({ takesPoll: true });
+    const field = screen.getByRole('textbox', { name: 'Message' });
+    const fold = () => screen.queryByRole('button', { name: 'Show the buttons' });
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: 'Saturday?' } });
+    fireEvent.click(fold()!);
+
+    act(() => field.blur());
+    act(() => field.focus());
+    fireEvent.click(field);
+    expect(fold()).toBeNull();
+
+    fireEvent.change(field, { target: { value: 'Saturday? At' } });
+    expect(fold()).not.toBeNull();
+});
+
+test('a refused text back in a field nobody is in leaves the buttons out', async () => {
+    mount({ takesPoll: true, onSend: () => Promise.reject(new SendFailed({}, 500)) });
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' });
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: 'Hi' } });
+    act(() => field.blur());
+
+    await act(async () => fireEvent.submit(field.closest('form')!));
+    expect(field.value).toBe('Hi');
+    expect(screen.queryByRole('button', { name: 'Show the buttons' })).toBeNull();
+});
+
 test('reached with Tab from an empty field, the folding button stays and hands the focus on', () => {
     mount({ takesPoll: true });
     const fold = () => screen.queryByRole('button', { name: 'Show the buttons' });
     act(() => screen.getByRole('textbox', { name: 'Message' }).focus());
 
+    act(() => fold()!.focus());
+    act(() => fold()!.blur());
+    expect(fold()).toBeNull();
+
+    act(() => screen.getByRole('textbox', { name: 'Message' }).focus());
     act(() => fold()!.focus());
     fireEvent.click(fold()!);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Attach a file' }));

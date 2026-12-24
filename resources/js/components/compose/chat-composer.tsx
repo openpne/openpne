@@ -54,8 +54,9 @@ function nextConversionEnd(form: HTMLFormElement): Promise<void> {
  * a send does; one made of an offered word leaves the draft as it is.
  *
  * On a phone the buttons before the field give it their room from the moment it is touched, folded into one
- * that brings them back until the field is touched or typed in again. Left empty, the field gives the room
- * back; left with a draft it keeps it, so the text does not wrap anew. Never with the sticker panel open,
+ * that brings them back until the field is typed in again, or touched while empty: a draft wrapping anew
+ * under the finger would put the caret elsewhere. Left empty, the field gives the room back; left with a
+ * draft it keeps it. Never with the sticker panel open,
  * since one of them closes it.
  */
 export function ChatComposer({
@@ -198,6 +199,10 @@ export function ChatComposer({
         // At once: a key pressed before a later render would write the field's old value over the text.
         flushSync(() => {
             setBody(text + since);
+            // Nobody is in the field, and the buttons may be under a finger.
+            if (document.activeElement !== field) {
+                setWriting(false);
+            }
             onPutBack?.(text.length);
         });
         field?.setSelectionRange(caret[0] + text.length, caret[1] + text.length);
@@ -294,6 +299,12 @@ export function ChatComposer({
         const field = form.current?.querySelector('textarea');
         if (document.activeElement !== field) {
             (tools.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? field)?.focus();
+        }
+    };
+
+    const touchField = () => {
+        if (body === '') {
+            setWriting(true);
         }
     };
 
@@ -467,12 +478,12 @@ export function ChatComposer({
                 <div
                     onFocus={() => {
                         setInField(true);
-                        setWriting(true);
+                        touchField();
                     }}
                     // Reached with Tab from an empty field, the button that brings the others out must not vanish under the focus.
                     onBlur={(event) => setInField(event.relatedTarget !== null && event.relatedTarget === unfolder.current)}
                     // Touched again after the buttons were brought out, it has the focus already.
-                    onClick={() => setWriting(true)}
+                    onClick={touchField}
                     className="min-w-0 flex-1"
                 >
                     {field(body, (next) => {
