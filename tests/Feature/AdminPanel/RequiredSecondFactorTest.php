@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\AdminPanel;
 
 use App\Auth\AdminEntry;
+use App\Http\Middleware\LoadAdminRealmInFull;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -84,6 +85,19 @@ class RequiredSecondFactorTest extends TestCase
         $this->post('/admin/locale/session', [], ['Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Mode' => 'cors'])->assertForbidden();
 
         $this->get('/')->assertOk();
+    }
+
+    public function test_the_admin_app_leads_there_as_well_and_saves_nothing(): void
+    {
+        $this->actingAsAdmin();
+        $visit = ['X-Inertia' => 'true', LoadAdminRealmInFull::ADMIN_APP => '1'];
+
+        $this->get('/admin/diary-settings')->assertRedirect(route('member.admin_entry'));
+        $this->get('/admin/members', $visit)->assertStatus(409)->assertHeader('X-Inertia-Location', route('member.admin_entry'));
+        $this->put('/admin/diary-settings', ['diary_search_enabled' => false], $visit)
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', route('member.admin_entry'));
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'diary_search_enabled']);
     }
 
     public function test_modern_leads_to_its_own_settings(): void
