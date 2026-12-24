@@ -13,6 +13,8 @@ import GroupCategoryFormPage from '@/admin/pages/group-category-form';
 import InviteMembersPage from '@/admin/pages/invite-members';
 import ItemsPage from '@/admin/pages/items';
 import LookPage from '@/admin/pages/look';
+import MailTemplateFormPage from '@/admin/pages/mail-template-form';
+import MailTemplatesPage from '@/admin/pages/mail-templates';
 import MembersPage from '@/admin/pages/members';
 import NavigationFormPage from '@/admin/pages/navigation-form';
 import PostsPage from '@/admin/pages/posts';
@@ -38,6 +40,8 @@ const pages = {
     'theme-settings': ThemeSettingsPage,
     'banner-settings': BannerSettingsPage,
     'cache-tools': CacheToolsPage,
+    'mail-templates': MailTemplatesPage,
+    'mail-template-form': MailTemplateFormPage,
     dashboard: DashboardPage,
     'invite-members': InviteMembersPage,
     members: MembersPage,

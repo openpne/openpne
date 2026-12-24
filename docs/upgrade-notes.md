@@ -11,6 +11,8 @@ the rest. Class names leave out the leading `App\`.
 
 ## 4.0.0-alpha.6
 
+- **Coming from 4.0.0-alpha.4**, the merge reports a conflict in `tests/Feature/Design/CustomizingCssEndpointTest.php` also where the
+  site did not touch it. Take the release's file.
 - **Thirteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,
   `MemberPrivacySettings`, `SitePolicySettings`, `HtmlInsertionSettings`,
   `FeatureSettings`, `TimelineSettings`, `DiarySettings`, `GroupSettings`, `StickerSettings`, `ImageSettings`,
@@ -48,6 +50,8 @@ the rest. Class names leave out the leading `App\`.
   with a tab for each kind, topic and event comments included. `Filament\Resources\` `Diaries`, `DiaryComments`, `GroupTopics`
   and `GroupEvents` are gone: the query, search, order and row are in `Admin\Content\ContentList`, the columns in
   `resources/js/admin/pages/posts.tsx`. The old addresses lead to the tab.
+- **Mail templates are no longer a Filament page**: `Filament\Pages\MailTemplateSettings` is `Admin\Mail\MailTemplateSettings`, with
+  its pages in `resources/js/admin/pages` (`mail-templates.tsx`, `mail-template-form.tsx`), and what its test mail did is `Admin\Mail\TestMail`.
 - **The logo and color, home and notice, and login page settings are one screen with a preview**, `Admin\Look\LookScreen`,
   drawn by `resources/js/admin/pages/look.tsx`. `Filament\Pages\BrandingSettings`, `LandingPageSettings` and
   `LoginScreenSettings` are gone, and their addresses lead there. What a joined group's row opens (`modern_group_list`)

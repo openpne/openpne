@@ -183,7 +183,7 @@ function Reaction({ name, emoji, face, effect }: NonNullable<ItemRow['reaction']
     );
 }
 
-const Mark = ({ className, children }: { className: string; children: string }) => (
+export const Mark = ({ className, children }: { className: string; children: string }) => (
     <span className={cn('rounded-full px-2 py-0.5 text-xs text-foreground', className)}>{children}</span>
 );
 

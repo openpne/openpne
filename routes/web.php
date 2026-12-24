@@ -8,6 +8,7 @@ use App\Admin\Http\FreshProof;
 use App\Admin\Http\InvitesController;
 use App\Admin\Http\ItemsController;
 use App\Admin\Http\LookController;
+use App\Admin\Http\MailTemplatesController;
 use App\Admin\Http\MembersController;
 use App\Admin\Http\SettingsController;
 use App\Admin\Http\SurfaceModeController;
@@ -216,6 +217,12 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
     Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
         Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
         Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
+    });
+    Route::prefix('/admin/mail-template-settings')->name('admin.mail_templates')->group(function () {
+        Route::get('/', [MailTemplatesController::class, 'index']);
+        Route::post('/test', [MailTemplatesController::class, 'test'])->name('.test');
+        Route::get('/{template}/edit', [MailTemplatesController::class, 'edit'])->name('.edit');
+        Route::put('/{template}', [MailTemplatesController::class, 'update'])->name('.update');
     });
     Route::get('/admin/cache-tools', [CacheToolsController::class, 'show'])->name('admin.cache_tools');
     Route::post('/admin/cache-tools/clear', [CacheToolsController::class, 'clear'])->name('admin.cache_tools.clear');

@@ -8,6 +8,7 @@ use App\Admin\Content\ContentScreen;
 use App\Admin\Dashboard\Dashboard;
 use App\Admin\Items\ItemsScreen;
 use App\Admin\Look\LookScreen;
+use App\Admin\Mail\MailTemplateSettings;
 use App\Admin\Members\InviteMembers;
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Settings\FormScreen;
@@ -36,6 +37,7 @@ final class AdminApp
         ...self::ITEMS,
         LookScreen::class,
         ...self::SETTINGS,
+        MailTemplateSettings::class,
         CacheTools::class,
     ];
 
@@ -88,7 +90,7 @@ final class AdminApp
     public static function savesSettings(Request $request): bool
     {
         return $request->is('admin/'.LookScreen::slug(), 'admin/'.LookScreen::slug().'/*')
-            || $request->isMethod('PUT') && array_any(self::SETTINGS, static fn (string $screen): bool => $request->is('admin/'.$screen::slug(), 'admin/'.$screen::slug().'/*'));
+            || $request->isMethod('PUT') && array_any([...self::SETTINGS, MailTemplateSettings::class], static fn (string $screen): bool => $request->is('admin/'.$screen::slug(), 'admin/'.$screen::slug().'/*'));
     }
 
     /** Whether a URL opens a screen of this app, so that a visit can swap it in. */
