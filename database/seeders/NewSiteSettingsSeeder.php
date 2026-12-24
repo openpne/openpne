@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Features\GroupTalk\GroupTalkNotifyMode;
 use App\Support\SnsSettingKey;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -20,11 +21,14 @@ class NewSiteSettingsSeeder extends Seeder
             return;
         }
 
-        $off = [SnsSettingKey::FeatureBlockEnabled, SnsSettingKey::TimelineNewPostMailDefault, SnsSettingKey::DiaryNewPostMailDefault];
-
         DB::table('sns_settings')->insertOrIgnore(array_map(
-            static fn (SnsSettingKey $key): array => ['key' => $key->value, 'value' => $key->encode(false)],
-            $off,
+            static fn (array $setting): array => ['key' => $setting[0]->value, 'value' => $setting[0]->encode($setting[1])],
+            [
+                [SnsSettingKey::FeatureBlockEnabled, false],
+                [SnsSettingKey::TimelineNewPostMailDefault, false],
+                [SnsSettingKey::DiaryNewPostMailDefault, false],
+                [SnsSettingKey::GroupTalkNotifyDefault, GroupTalkNotifyMode::All->value],
+            ],
         ));
     }
 }

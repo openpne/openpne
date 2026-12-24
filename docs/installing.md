@@ -601,12 +601,14 @@ in the admin panel sends one to your own address, and says why when the mail ser
 
 ## 8. Push notifications (optional)
 
-A site without this step has no push notifications: members are offered no push settings, and
-nothing is sent. With it, members can have their notifications delivered to a phone or a desktop
-browser as well. It is switched on by whoever runs the server, in the `.env` of step 2: the admin
-panel has no setting for it, and members make their own choices once it is on (below).
+With push notifications, members can have their notifications delivered to a phone or a desktop
+browser as well. They are switched on by two keys in the `.env` of step 2, by whoever runs the
+server: the admin panel has no setting for them, and members make their own choices once they are on
+(below). Without the keys, members are offered no push settings, and nothing is sent.
 
-Generate the site's keys:
+`php artisan openpne:setup` makes the keys when it writes a new `.env`; then there is nothing to do
+here. A site set up by hand, or before setup did so, has them only if someone put them there. If no
+line of `.env` starts with `OPENPNE_VAPID_PUBLIC_KEY=`, generate the site's keys:
 
 ```bash
 php artisan webpush:vapid --show
@@ -634,7 +636,8 @@ sent in the process of the request that caused it, after the response, and count
 request's `max_execution_time` ([runtime.md](internals/runtime.md#queue)). The server sends it
 straight to the push service of the member's browser, over HTTPS on port 443: the proxy variables of
 the environment (`HTTPS_PROXY` and the like) are not used, so the server has to reach the push
-services without one.
+services without one. Where it cannot, nothing arrives, and each push is waited for until it times
+out: empty both lines to switch push notifications off.
 
 Members then turn push notifications on themselves, one device at a time: from the notifications
 page, or with "Subscribe this device" under "Push notifications" in their notification settings.

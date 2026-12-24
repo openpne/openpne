@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Setup;
 
+use Minishlink\WebPush\VAPID;
+
 /** What openpne:setup asks of the PHP it runs under. */
 class SetupHost
 {
@@ -22,6 +24,16 @@ class SetupHost
     public function hidesTypedInput(): bool
     {
         return function_exists('shell_exec');
+    }
+
+    /**
+     * Throws where OpenSSL cannot make them, as on a host whose openssl.cnf PHP cannot read.
+     *
+     * @return array{publicKey: string, privateKey: string}
+     */
+    public function pushKeys(): array
+    {
+        return VAPID::createVapidKeys();
     }
 
     /**

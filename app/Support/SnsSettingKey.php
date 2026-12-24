@@ -496,8 +496,8 @@ enum SnsSettingKey: string
             self::ModernHome => ModernHome::Issue,
             self::ModernGroupList => ModernGroupList::Talk,
             self::HomeNotice => '',
-            // The quiet end: an OSS site notifies about being named and nothing else until an
-            // operator asks for more.
+            // The quiet end, for the sites that were running before; a new site stores the other
+            // (NewSiteSettingsSeeder).
             self::GroupTalkNotifyDefault => GroupTalkNotifyMode::Mentions->value,
             self::GroupTopicCommentReply, self::GroupEventCommentReply => false,
             self::ImageUploadBrowserShrink => true,
