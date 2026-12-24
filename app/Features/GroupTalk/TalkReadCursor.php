@@ -57,6 +57,12 @@ final class TalkReadCursor
         return self::whereBehind(self::membership($groupId, $memberId), $at, $messageId)->exists();
     }
 
+    /** @return Builder the memberships of the group whose cursor has not reached the position */
+    public static function behind(int $groupId, CarbonImmutable $at, int $messageId): Builder
+    {
+        return self::whereBehind(DB::table('group_members')->where('group_id', $groupId), $at, $messageId);
+    }
+
     /**
      * @param  Builder  $membership  the membership query to narrow
      */

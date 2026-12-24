@@ -233,8 +233,16 @@ the friend unit is on
 ([feature-toggles.md](feature-toggles.md#what-a-disabled-unit-does-not-change)). This is what
 `dependOnNot` in
 [`NotificationKindDefinition`](../../app/Notifications/Settings/NotificationKindDefinition.php) stands
-for. Each recipient gets exactly one notification carrying its decided channels, so the `database` feed
-row is never duplicated per channel.
+for. Each recipient gets at most one feed row and one mail.
+
+**The feed rows are written first, many at a time**, by
+[`BroadcastFanout`](../../app/Notifications/BroadcastFanout.php), which every broadcast below goes through. It walks
+the audience once for the rows; then nudges the members who have a device, reading their rows again so that one
+already read is left alone; then, only where somebody wants a mail, walks the audience a second time, as it is
+by then, and notifies each on the `mail` channel alone. Written one by one through the `database` channel, the rows of 2,000 members held a PHP
+process for 20 seconds or more, and a shared host has a handful of them: a few posts at the same time and no page opened. Now it is under a
+second. What this gives up: a broadcast's row fires neither `NotificationSending` nor `NotificationSent`, and
+`shouldSend()` is not asked about it, so whatever keeps a member out has to be in the audience query.
 
 `BroadcastDiaryPosted`, [`BroadcastTimelinePosted`](../../app/Jobs/BroadcastTimelinePosted.php) and
 [`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) load only the choices that differ from the defaults
@@ -244,7 +252,7 @@ On the `database` queue the jobs of one chunk are committed together
 ([`JobTable`](../../app/Queue/JobTable.php)). Committed one by one, each waits for the disk: 20,199
 recipients took 16.8 s on MySQL 8.4 with its default settings and take 8.2 s now, and on a slower disk
 the broadcast would pass the worker's 60 s limit, after which it is retried from its first recipient
-and never reaches its last. A chunk whose connection is lost before its commit is queued once more, since
+and never reaches its last (measured when the rows were queued as well). A chunk whose connection is lost before its commit is queued once more, since
 nothing of it was stored. `sync` and `deferred` send inside the loop, so there no transaction is open.
 
 The members already in a comment thread are read at once too
@@ -269,7 +277,7 @@ minus the member who made the change and anyone who can no longer open the event
 free text beside the date count as part of it, since OpenPNE 3's form takes the time in that text; the title, body, deadline
 and capacity announce nothing, nor does a change to an event that was over and still is.
 [`UpdateEvent`](../../app/Features/GroupEvent/Actions/UpdateEvent.php) compares with the row it locked,
-and the notification compares again at delivery, so one whose change has been put back by then is not
+and the broadcast and each mail compare again, so one whose change has been put back by then is not
 sent (the save that put it back sends its own). Whoever joined after the change is not told. The mail
 shows the values before the change beside the ones at delivery; the feed row and the push quote what
 changed, as it is now, instead of the event's text. **A block does not narrow this one**: whoever
@@ -389,13 +397,13 @@ event filtered to `channel === 'database'`
 ([`SendWebPushNudge`](../../app/Listeners/Notifications/SendWebPushNudge.php)): a feed row having been
 written is the eligibility, which means every catalog opt-in, fan-out rule and feature gate above has
 already decided, and a notification added later is pushed without being told about push — unless it
-writes its row in a way of its own: reaction rows are never pushed, and event participation rows call
-the listener's `push()` themselves.
+writes its row in a way of its own: reaction rows are never pushed, and event participation rows and
+[broadcasts](#broadcast-fan-out) call the listener's `push()` themselves.
 [`NotificationChannel`](../../app/Notifications/Settings/NotificationChannel.php) stays closed at
 web + mail, and the **web** opt-in gates both the row and the push. The nudge sends on
 `WebPushChannel`, so it cannot re-enter the filter. The listener's guards are ordered
-config → subscription probe → member toggle, since most members have no device and the probe is what
-keeps a member-wide fan-out at one query per recipient.
+config → subscription probe → member toggle, since most members have no device; a broadcast asks the first two for a
+whole chunk at once.
 
 The payload ([`WebPushNudge`](../../app/Notifications/Push/WebPushNudge.php)) carries as its title
 the same sentence the feed row renders (`NotificationKindLabel`), as its body a preview of what the

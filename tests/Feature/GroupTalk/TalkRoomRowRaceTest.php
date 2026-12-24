@@ -2,13 +2,15 @@
 
 namespace Tests\Feature\GroupTalk;
 
+use App\Features\GroupTalk\GroupTalkNotifyMode;
 use App\Features\GroupTalk\GroupTalkRoomNotificationRows;
+use App\Jobs\BroadcastGroupMessagePosted;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Member;
-use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Support\SnsSettingKey;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -17,8 +19,8 @@ use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
 
 /**
- * Both deliveries are the real queued notification; the inner one runs whole on a second connection,
- * as another worker would, between the outer one's insert and its replace.
+ * Both broadcasts are the real job; the inner one runs whole on a second connection, as another
+ * worker would, between the outer one's insert and its replace.
  */
 class TalkRoomRowRaceTest extends TestCase
 {
@@ -34,6 +36,7 @@ class TalkRoomRowRaceTest extends TestCase
 
         $this->openSecondConnection();
         $this->setSnsSetting(SnsSettingKey::FeatureGroupTalkEnabled, true);
+        $this->setSnsSetting(SnsSettingKey::GroupTalkNotifyDefault, GroupTalkNotifyMode::All->value);
     }
 
     protected function tearDown(): void
@@ -55,7 +58,7 @@ class TalkRoomRowRaceTest extends TestCase
     }
 
     #[DataProvider('orders')]
-    public function test_two_deliveries_racing_for_one_room_leave_the_newer_messages_row(bool $newerInside): void
+    public function test_two_broadcasts_racing_for_one_room_leave_the_newer_messages_row(bool $newerInside): void
     {
         $group = Group::factory()->create();
         $author = $this->memberOf($group);
@@ -65,15 +68,15 @@ class TalkRoomRowRaceTest extends TestCase
         [$outer, $inner] = $newerInside ? [$older, $newer] : [$newer, $older];
 
         $inserted = 0;
-        DatabaseNotification::created(function () use (&$inserted, $reader, $author, $inner): void {
-            if (++$inserted === 1) {
-                $this->onSecondConnection(fn () => $this->deliver($reader, $author, $inner));
+        DB::listen(function (QueryExecuted $query) use (&$inserted, $inner): void {
+            if (str_starts_with($query->sql, 'insert into `notifications`') && ++$inserted === 1) {
+                $this->onSecondConnection(fn () => $this->broadcast($inner));
             }
         });
 
-        $this->deliver($reader, $author, $outer);
+        $this->broadcast($outer);
 
-        $this->assertSame(2, $inserted, 'both deliveries must have written their row');
+        $this->assertSame(2, $inserted, 'both broadcasts must have written their row');
         $this->assertSame(
             [(int) $newer->getKey()],
             app(GroupTalkRoomNotificationRows::class)
@@ -91,8 +94,8 @@ class TalkRoomRowRaceTest extends TestCase
         return $member;
     }
 
-    private function deliver(Member $reader, Member $author, GroupMessage $message): void
+    private function broadcast(GroupMessage $message): void
     {
-        $reader->notify(new GroupTalkMessagePostedNotification($author, $message, ['database']));
+        app()->call([new BroadcastGroupMessagePosted((int) $message->getKey()), 'handle']);
     }
 }

@@ -5,12 +5,14 @@ namespace App\Jobs;
 use App\Features\Timeline\Queries\TimelinePostedRecipients;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
+use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Notifications\BroadcastFanout;
 use App\Notifications\Settings\BroadcastChoices;
 use App\Notifications\Settings\NotificationKind;
 use App\Notifications\Timeline\TimelinePostedNotification;
 use App\Queue\Broadcast;
-use App\Queue\JobTable;
+use Closure;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -29,15 +31,13 @@ class BroadcastTimelinePosted implements Broadcast, ShouldQueue
     use Queueable;
     use SerializesModels;
 
-    private const CHUNK = 1000;
-
     /** @param list<int> $mentionedMemberIds the members the post named, snapshotted at dispatch time */
     public function __construct(
         public readonly int $postId,
         public readonly array $mentionedMemberIds = [],
     ) {}
 
-    public function handle(TimelinePostedRecipients $recipients, MailTemplateService $templates): void
+    public function handle(BroadcastFanout $fanout, TimelinePostedRecipients $recipients, MailTemplateService $templates): void
     {
         // Saves the audience walk only; the send gate itself is the notification's shouldSend().
         if (! TimelinePostedNotification::feature()->enabled()) {
@@ -50,40 +50,31 @@ class BroadcastTimelinePosted implements Broadcast, ShouldQueue
             return;
         }
 
-        $audience = $recipients->viewers($post);
-        if ($audience === null) {
+        if ($recipients->viewers($post) === null) {
             return; // a private post has no audience
         }
-
-        // The subtracted set is the mention snapshot the event carried, never one re-derived here, so
-        // each member gets exactly one of the two notifications.
-        $audience->whereNotIn('id', $this->mentionedMemberIds);
 
         $author = $post->member;
         $friendIds = NotificationKind::TimelineNewPostOnlyFriends->isAvailable() ? $recipients->friendIds($author)->flip() : collect();
         // The shared posting template is admin-toggleable; resolved once per broadcast, not per recipient.
         $mailEnabled = $templates->isEnabled(MailTemplate::TimelinePostingNotified);
 
-        $audience->select('id', 'email', 'locale', 'owner_member_id')
-            ->chunkById(self::CHUNK, function (EloquentCollection $members) use ($post, $author, $friendIds, $mailEnabled): void {
+        $fanout->run(
+            // The subtracted set is the mention snapshot the event carried, never one re-derived here, so
+            // each member gets exactly one of the two notifications.
+            fn () => $recipients->viewers($post)->whereNotIn('id', $this->mentionedMemberIds),
+            function (EloquentCollection $members) use ($friendIds, $mailEnabled): Closure {
                 $choices = BroadcastChoices::among($members->pluck('id'), [NotificationKind::TimelineNewPost, NotificationKind::TimelineNewPostOnlyFriends]);
 
-                JobTable::commitTogether(function () use ($members, $choices, $post, $author, $friendIds, $mailEnabled): void {
-                    foreach ($members as $member) {
-                        $kinds = $friendIds->has($member->getKey())
-                            ? [NotificationKind::TimelineNewPost, NotificationKind::TimelineNewPostOnlyFriends]
-                            : [NotificationKind::TimelineNewPost];
-                        $channels = $choices->channelsFor((int) $member->getKey(), $kinds, canMail: $mailEnabled && $member->email !== null);
-                        if ($channels === []) {
-                            continue;
-                        }
-
-                        $member->notify(
-                            (new TimelinePostedNotification($post, $author, $channels))
-                                ->locale($member->locale ?? (string) config('app.locale')),
-                        );
-                    }
-                });
-            });
+                return fn (Member $member): array => $choices->channelsFor(
+                    (int) $member->getKey(),
+                    $friendIds->has($member->getKey())
+                        ? [NotificationKind::TimelineNewPost, NotificationKind::TimelineNewPostOnlyFriends]
+                        : [NotificationKind::TimelineNewPost],
+                    canMail: $mailEnabled && $member->email !== null,
+                );
+            },
+            fn (array $channels) => new TimelinePostedNotification($post, $author, $channels),
+        );
     }
 }

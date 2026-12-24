@@ -9,6 +9,17 @@ The newest is first. Read every section between the release the site runs and th
 These are the parts a site's own code is likely to use, not a full list: step 4 of the update finds
 the rest. Class names leave out the leading `App\`.
 
+## 4.0.0-alpha.6
+
+- **A broadcast** (a new post, diary, topic, event, comment on a board or talk message, and an event's changed
+  date or place) writes its notification rows itself, through `Notifications\BroadcastFanout`. For these rows
+  the framework's `NotificationSending` and `NotificationSent` events no longer fire, and `shouldSend()` and
+  `toDatabase()` are not asked; `toArray()` still makes the row. A listener of the site's own that waited for those rows, or a
+  condition it added to `shouldSend()`, belongs in the audience query of the broadcast or in its job.
+  `Features\Group\GroupNewPostFanout::run()` takes a closure that makes the audience instead of the audience.
+- **`Listeners\GroupTalk\KeepOneGroupTalkRoomRow`** is gone, and
+  `Features\GroupTalk\GroupTalkRoomNotificationRows::keepNewest()` takes a list of members.
+
 ## 4.0.0-alpha.5
 
 - **`Features\GroupEvent\Actions\ToggleParticipation`** is `SetParticipation`, which takes a third

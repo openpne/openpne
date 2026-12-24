@@ -43,8 +43,8 @@ class DeferredQueueTest extends TestCase
 
         $this->publish($author);
 
-        // One mail and one row for each of the three others, with nothing but the running broadcast held at any of them.
-        $this->assertCount(6, $held);
+        // One mail for each of the three others, with nothing but the running broadcast held at any of them.
+        $this->assertCount(3, $held);
         $this->assertSame([max($held)], array_values(array_unique($held)));
         $this->assertSame(3, DB::table('notifications')->count());
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $reader->getKey()]);

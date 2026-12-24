@@ -8,14 +8,17 @@ use App\Models\Member;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * `data` is a TEXT column and no index covers `type`, so the SQL narrows by the notifiable index and
- * the group is matched in PHP. `markRead()` runs in a request, and inside the posting transaction,
+ * `data` is a TEXT column, so the SQL narrows by the member and the type and the group is matched in PHP. `markRead()` runs in a request, and inside the posting transaction,
  * so it reads only unread rows; `keepNewest()` needs the read ones too and runs in the queued job.
  */
 class GroupTalkRoomNotificationRows
 {
+    /** The keys are uuids, which bind one parameter each; SQLite before 3.32 takes 999 in one statement. */
+    private const DELETE_CHUNK = 500;
+
     /** @return Collection<int, DatabaseNotification> the member's rows for this room */
     public function rowsFor(int $memberId, int $groupId, bool $unreadOnly = false): Collection
     {
@@ -30,25 +33,44 @@ class GroupTalkRoomNotificationRows
     }
 
     /**
-     * Run after the new row is written, so a lost listener or a vetoed send can never leave the member
-     * with nothing. The rank is read off the rows alone, so racing deliveries all spare the same one
+     * Run after the new rows are written, so a failure here can never leave a member with nothing. The
+     * rank is read off the rows alone, so racing deliveries all spare the same one
      * (docs/internals/group-talk.md, "What talk notifies").
+     *
+     * @param  list<int>  $memberIds
      */
-    public function keepNewest(int $memberId, int $groupId): void
+    public function keepNewest(array $memberIds, int $groupId): void
     {
-        $rows = $this->rowsFor($memberId, $groupId);
-        $newest = $rows
-            ->sort(static fn (DatabaseNotification $a, DatabaseNotification $b): int => self::messageId($a) <=> self::messageId($b)
-                ?: strcmp($a->getKey(), $b->getKey()))
-            ->last();
+        $newest = [];
+        $older = [];
 
-        $ids = $rows
-            ->reject(static fn (DatabaseNotification $row): bool => $row->is($newest))
-            ->map(static fn (DatabaseNotification $row): string => $row->getKey())
-            ->all();
+        // The one index that holds the type; without it every row these members ever got is fetched to look.
+        $rows = DB::table('notifications')
+            ->forceIndex('notifications_notifiable_unread_type_index')
+            ->where('notifiable_type', (new Member)->getMorphClass())
+            ->whereIntegerInRaw('notifiable_id', $memberIds)
+            ->where('type', GroupTalkMessagePostedNotification::class)
+            ->get(['id', 'notifiable_id', 'data']);
 
-        if ($ids !== []) {
-            DatabaseNotification::query()->whereKey($ids)->delete();
+        foreach ($rows as $row) {
+            $data = json_decode((string) $row->data, true);
+            if ((int) ($data['group_id'] ?? 0) !== $groupId) {
+                continue;
+            }
+
+            $memberId = (int) $row->notifiable_id;
+            $rank = [(int) ($data['message_id'] ?? 0), (string) $row->id];
+            $held = $newest[$memberId] ?? null;
+            if ($held !== null) {
+                $older[] = min($held, $rank)[1];
+            }
+            $newest[$memberId] = $held === null ? $rank : max($held, $rank);
+        }
+
+        // In one order, so that two messages of a room announced at once do not wait for each other's rows.
+        sort($older);
+        foreach (array_chunk($older, self::DELETE_CHUNK) as $ids) {
+            DB::transaction(fn (): int => DB::table('notifications')->whereIn('id', $ids)->delete(), attempts: 3);
         }
     }
 
@@ -61,10 +83,5 @@ class GroupTalkRoomNotificationRows
         if ($ids !== []) {
             DatabaseNotification::query()->whereKey($ids)->update(['read_at' => now()]);
         }
-    }
-
-    private static function messageId(DatabaseNotification $row): int
-    {
-        return (int) ($row->data['message_id'] ?? 0);
     }
 }

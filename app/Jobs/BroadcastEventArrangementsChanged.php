@@ -44,9 +44,13 @@ class BroadcastEventArrangementsChanged implements Broadcast, ShouldQueue
         if ($event === null || $event->group === null) {
             return;
         }
+        // Put back since: the save that did so sends its own.
+        if ($this->previous->changeTo(EventArrangements::of($event)) === null) {
+            return;
+        }
 
         $fanout->run(
-            $recipients->query($event, $this->editorId, $this->changedAt),
+            fn () => $recipients->query($event, $this->editorId, $this->changedAt),
             null,
             NotificationKind::GroupEventArrangementsChanged,
             $templates->isEnabled(MailTemplate::GroupEventArrangementsChanged),

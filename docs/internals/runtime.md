@@ -264,14 +264,15 @@ the deferred work with the request: a timeout there is fatal and takes the remai
 
 **A notification queued by a deferred job is sent there and then**
 ([`DeferredQueue`](../../app/Queue/DeferredQueue.php)). The framework would hold it until that job
-ends, and a broadcast queues one per recipient and channel: at about 10,000 recipients they filled a
+ends, and a broadcast queues one per member it mails or pushes to: at about 10,000 recipients they filled a
 128 MB process before the first was sent, and nobody heard of the post. A job that announces to an
 audience ([`Broadcast`](../../app/Queue/Broadcast.php)) runs behind the request's other jobs, so that
 the member a post names and its link card do not wait for the last recipient. Each delivery renews
 `max_execution_time`, so the limit is not spent by the size of the audience; where the host disables
 `set_time_limit()`, fixes the limit (`php_admin_value`), or stops a long process itself, the
-recipients not yet reached stay unnotified. A broadcast still holds one PHP process until its last recipient, which takes minutes on
-a site of thousands of members, so such a site is better served by a worker or by cron.
+recipients not yet reached get no mail or push. The rows of the notification page are written many at a time and first,
+in about a second for 2,000 members. The mails and the pushes go one by one, and the broadcast holds one PHP process until the last, which takes minutes
+where thousands are mailed; such a site is better served by a worker or by cron.
 
 A delayed job runs at once on `deferred` as on `sync`, so only a worker waits a delay. `sync` itself
 — every job inside the request, a failing job failing the request — is kept for tests. A host with
