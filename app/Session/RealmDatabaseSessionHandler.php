@@ -7,6 +7,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Session\DatabaseSessionHandler;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -20,6 +21,12 @@ class RealmDatabaseSessionHandler extends DatabaseSessionHandler
     public const GC_ROWS = 5000;
 
     private const GC_STATEMENT_ROWS = 500;
+
+    /** How far `last_activity` may fall behind a session in use. Longer than the pages' slowest poll, a minute. */
+    private const TOUCH_AFTER_SECONDS = 120;
+
+    /** @var array{id: string, data: string, row: object}|null what the last read() found */
+    private ?array $read = null;
 
     public function __construct(
         ConnectionInterface $connection,
@@ -37,13 +44,45 @@ class RealmDatabaseSessionHandler extends DatabaseSessionHandler
      */
     public function read($sessionId): string|false
     {
-        $data = parent::read($sessionId);
-
-        if ($data === '') {
-            $this->exists = false;
-        }
+        $row = $this->getQuery()->find($sessionId);
+        $data = isset($row->payload) && ! $this->expired($row) ? (string) base64_decode($row->payload) : '';
+        $this->exists = $data !== '';
+        $this->read = $this->exists ? ['id' => $sessionId, 'data' => $data, 'row' => $row] : null;
 
         return $data;
+    }
+
+    /**
+     * A request that changed nothing leaves the row alone, but for `last_activity` now and then: the pages
+     * open in browsers ask for news all day, and each would write. It never writes the data, so a request begun
+     * before another one stored something does not put the old session back over it.
+     */
+    public function write($sessionId, $data): bool
+    {
+        if ($this->read === null || $this->read['id'] !== $sessionId || $this->read['data'] !== $data) {
+            $this->read = null;
+
+            return parent::write($sessionId, $data);
+        }
+
+        $row = $this->read['row'];
+        $about = Arr::except($this->getDefaultPayload($data), 'payload');
+        $same = collect($about)->except('last_activity')
+            ->every(fn (mixed $value, string $column): bool => (string) $value === (string) ($row->{$column} ?? ''));
+
+        if (! $same || $this->touchAfter($row) <= $about['last_activity'] - (int) $row->last_activity) {
+            $this->performUpdate($sessionId, $about);
+        }
+
+        return true;
+    }
+
+    /** A tenth of the idle limit at most, or a short one would end while the session is in use. */
+    private function touchAfter(object $row): int
+    {
+        $minutes = $this->memberMinutes !== null && isset($row->user_id) ? $this->memberMinutes : $this->minutes;
+
+        return min(self::TOUCH_AFTER_SECONDS, $minutes * 6);
     }
 
     protected function expired($session)

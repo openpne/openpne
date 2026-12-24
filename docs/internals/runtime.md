@@ -376,6 +376,13 @@ again through a session that names no collation.
 Elsewhere in these internals, MySQL also means MariaDB 10.11 or later unless a passage says
 otherwise.
 
+### Connection limits
+
+Each request holds one connection from its first query to its end. A server that allows the account fewer than
+the site has PHP processes (`max_user_connections`, or `max_connections` for everyone) refuses the rest, so
+[`PatientConnector`](../../app/Database/PatientConnector.php) asks again for up to 3 seconds before the request
+fails.
+
 ### Table definition cache
 
 A MySQL server that holds many sites' databases needs `table_definition_cache` larger than
