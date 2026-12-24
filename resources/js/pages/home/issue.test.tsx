@@ -536,3 +536,24 @@ test('a page still open the day after no longer calls them today’s', () => {
 
     expect(screen.queryByRole('heading', { name: "Today's birthdays" })).toBeNull();
 });
+
+test("the reader's events are headed by their day, with or without an issue", () => {
+    const event = (id: number, openDate: string, openTime: string | null = null) => ({ ...brief('event', id), openDate, openTime });
+    const joinedEvents = [event(61, '2026-08-28', '19:00'), event(62, '2026-08-29'), event(63, '2026-09-05')];
+
+    for (const issue of [issueOf(), null]) {
+        arrive({ issue, joinedEvents });
+        const panel = screen.getByRole('link', { name: 'event 61' }).closest('ul') as HTMLElement;
+        expect(screen.getByRole('heading', { name: 'Your upcoming events' })).toBeTruthy();
+
+        expect(Array.from(panel.querySelectorAll('time')).map((time) => time.textContent)).toEqual(['Today 19:00', 'Tomorrow', 'Sat, Sep 5']);
+        expect(linksIn(panel).map((link) => link.split(' -> ')[1])).toEqual(['/events/61', '/events/62', '/events/63']);
+        cleanup();
+    }
+
+    // Past midnight in Tokyo, still the 28th in UTC.
+    vi.setSystemTime(new Date('2026-08-28T15:30:00Z'));
+    arrive({ issue: issueOf(), joinedEvents });
+    expect(screen.queryByText('Today 19:00')).toBeNull();
+    expect(screen.getByText('Today')).toBeTruthy();
+});
