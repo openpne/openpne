@@ -7,7 +7,11 @@ namespace Tests\Feature\Mail;
 use App\Mail\Template\MailTemplateRenderer;
 use App\Mail\Template\UnsupportedMailTemplateSyntaxException;
 use InvalidArgumentException;
+use ReflectionProperty;
 use Tests\TestCase;
+use Twig\Environment;
+use Twig\Extension\SandboxExtension;
+use Twig\Sandbox\SecurityError;
 
 class MailTemplateRendererTest extends TestCase
 {
@@ -50,6 +54,33 @@ class MailTemplateRendererTest extends TestCase
     {
         $this->assertRejected('{% if 8 is constant("E_NOTICE") %}yes{% else %}no{% endif %}');
         $this->assertRejected('{{ constant("E_NOTICE") }}');
+    }
+
+    /** Asked of the policy for everything the installed Twig knows, so that an update of Twig cannot add to what a template may use. */
+    public function test_the_policy_allows_nothing_of_twig_beyond_what_a_template_needs(): void
+    {
+        $twig = (new ReflectionProperty(MailTemplateRenderer::class, 'twig'))->getValue($this->renderer());
+        $this->assertInstanceOf(Environment::class, $twig);
+        $policy = $twig->getExtension(SandboxExtension::class)->getSecurityPolicy();
+
+        $allowed = [];
+        foreach ([array_keys($twig->getTokenParsers()), array_keys($twig->getFilters()), array_keys($twig->getFunctions()), array_keys($twig->getTests())] as $kind => $names) {
+            $this->assertNotEmpty($names);
+            $allowed[$kind] = array_values(array_filter($names, function (string $name) use ($policy, $kind): bool {
+                $use = [[], [], [], []];
+                $use[$kind] = [$name];
+                try {
+                    $policy->checkSecurity(...$use);
+                } catch (SecurityError) {
+                    return false;
+                }
+
+                return true;
+            }));
+            sort($allowed[$kind]);
+        }
+
+        $this->assertSame([['app_url_for', 'for', 'if'], ['date', 'default', 'encoding'], ['app_url_for'], []], $allowed);
     }
 
     public function test_app_url_for_maps_to_canonical_urls_and_drops_id_type(): void

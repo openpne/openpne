@@ -167,6 +167,20 @@ class KnownConfigNamesTest extends TestCase
         }
     }
 
+    /** A name a step stopped reading, still listed as copied, would be left behind without a warning. */
+    public function test_a_name_listed_as_copied_by_a_subquery_step_is_read_by_it(): void
+    {
+        $listed = fn (array $dispositions, string $step): array => array_keys(array_filter($dispositions, fn (string $where): bool => str_ends_with($where, ", {$step}.") || str_contains($where, ", {$step}. ")));
+
+        foreach ([
+            [new MemberUpgrade, 'member_config', $listed(StepRegistry::memberConfigDispositions(), 'MemberUpgrade')],
+            [new GroupUpgrade, 'community_config', $listed(StepRegistry::communityConfigDispositions(), 'GroupUpgrade')],
+        ] as [$step, $table, $names]) {
+            $this->assertNotEmpty($names);
+            $this->assertSame([], array_values(array_diff($names, self::configNamesReadBy($step, $table))), $step::class.' does not read a name listed as its own');
+        }
+    }
+
     /**
      * The `name = '…'` literals a step's column expressions read from one KV table. Each
      * `{{src:table}}` token opens a subquery, so the names between one token and the next belong to

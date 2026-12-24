@@ -94,8 +94,13 @@ the rest. Class names leave out the leading `App\`.
 - **`radix-ui`**, which brings every Radix component, is replaced by the packages of the six in use
   (`@radix-ui/react-dialog` and so on). A site that uses another one adds its package, and imports it as
   `import * as Tabs from '@radix-ui/react-tabs'`.
+- **`Outbound\OutboundTimeout::seconds()`** is `Outbound\OutboundLimit::of()`, with the same arguments; it now reads the size limits as well.
 - **`concurrently`** is gone: `composer dev` runs Laravel's `php artisan dev`, which starts the same four processes
   and leaves the others running when one stops. It asks npm for its runner at each start, so it needs the network.
+- **The serializers of the MCP tools** for diaries, topics and events (`McpDiarySerializer`, `McpGroupTopicSerializer`,
+  `McpGroupEventSerializer`, `McpBoardSerializer`) take the reactions of the post and of its comments as their last arguments.
+  `McpTalkSerializer::reactions()` and `reactionsSchema()` are `chips()` and `schema()` of
+  `Features\Reactions\Serializers\McpReactionSerializer`.
 - **An author can take a link card off a post**: `LinkCard\BodyAttachments::for()` also returns `linkCardControl`, and the `LinkCard`
   component in `resources/js/components/link-card.tsx` takes it as the prop `control` (null for no button). Code that draws
   `linkCard` relations by itself has to ask `hidesLinkCard()` first.

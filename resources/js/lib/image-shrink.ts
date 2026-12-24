@@ -16,6 +16,16 @@ function heldWhole(width: number, height: number, whole: { side: number; pixels:
     return Math.max(width, height) <= whole.side && Math.ceil(width / 1024) * 1024 * height <= whole.pixels;
 }
 
+/** `scale`, or less where the server would refuse the picture at it for its pixels. */
+function withinPixels(width: number, height: number, scale: number, { most, row }: { most: number; row: number }): number {
+    const at = (side: number) => Math.max(1, Math.round(side * scale));
+    while (Math.ceil(at(width) / row) * row * at(height) > most) {
+        scale *= 0.99;
+    }
+
+    return scale;
+}
+
 /** Read off a small copy, where a transparent area still shows. */
 function hasTransparency(bitmap: ImageBitmap): boolean {
     const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height));
@@ -102,13 +112,16 @@ export async function shrink(file: File, upload: ImageUploadPolicy): Promise<Fil
             const long = Math.max(bitmap.width, bitmap.height);
             // Held by its long side alone, a tall flyer or a long screenshot comes out too narrow to read.
             const { shortEdge, longEdge } = policy.elongated;
-            const scaleTo = (edge: number) => Math.min(1, Math.max(edge / long, Math.min(shortEdge / Math.min(bitmap.width, bitmap.height), longEdge / long)));
+            const scaleTo = (edge: number) =>
+                withinPixels(bitmap.width, bitmap.height, Math.min(1, Math.max(edge / long, Math.min(shortEdge / Math.min(bitmap.width, bitmap.height), longEdge / long))), policy.pixels);
+            // Either way up: a photo's EXIF may turn it, and the server counts both.
+            const taken = withinPixels(bitmap.width, bitmap.height, 1, policy.pixels) === 1 && withinPixels(bitmap.height, bitmap.width, 1, policy.pixels) === 1;
             // A PNG the canvas would not downscale gains nothing from the trip: the canvas writes an
             // unoptimised PNG, often a larger one, so up to the upload cap it goes as picked.
             const unchanged = file.size <= (file.type === 'image/png' ? policy.maxBytes : policy.passthroughBytes);
             // Over that edge it is written again even at its own size: its EXIF does not go up, and a
             // wide-gamut screenshot lands on sRGB, where GD would drop the profile and shift its colours.
-            if (long <= policy.asPickedEdge && unchanged && !animated && acceptedTypes(upload.accept).has(file.type)) {
+            if (long <= policy.asPickedEdge && taken && unchanged && !animated && acceptedTypes(upload.accept).has(file.type)) {
                 return file;
             }
             let type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';

@@ -15,6 +15,7 @@ use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
 use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\ListTalkRoomsTool;
+use App\Mcp\Tools\ListTimelinePostsTool;
 use App\Mcp\Tools\ListTopicCommentsTool;
 use App\Mcp\Tools\ListTopicsTool;
 use App\Mcp\Tools\McpTool;
@@ -29,6 +30,7 @@ use App\Mcp\Tools\ReadMemberProfileTool;
 use App\Mcp\Tools\ReadPollTool;
 use App\Mcp\Tools\ReadTalkMessageImagesTool;
 use App\Mcp\Tools\ReadTalkMessagesTool;
+use App\Mcp\Tools\ReadTimelinePostTool;
 use App\Mcp\Tools\ReadTopicTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SendDirectMessageTool;
@@ -43,6 +45,7 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\Poll;
+use App\Models\TimelinePost;
 use App\Support\Feature;
 use App\Support\Visibility;
 use Closure;
@@ -170,13 +173,15 @@ class ToolDeclarationTest extends McpTestCase
         $event = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'open_date' => today()->addWeek()]);
         $event->participants()->attach($other);
         GroupEventComment::factory()->create(['group_event_id' => $event->getKey()]);
+        $timelinePost = TimelinePost::factory()->create(['member_id' => $other->getKey(), 'visibility' => Visibility::Members]);
+        TimelinePost::factory()->create(['in_reply_to_id' => $timelinePost->getKey(), 'visibility' => Visibility::Members]);
         $dm = DirectMessage::factory()->create(['sender_id' => $other->getKey(), 'body' => 'Hi', 'subject' => null]);
         DirectMessageRecipient::factory()->create(['direct_message_id' => $dm->getKey(), 'recipient_id' => $me->getKey()]);
 
         Sanctum::actingAs($me, [McpAbilities::READ, McpAbilities::WRITE]);
 
         foreach ($this->cases() as $class => $arguments) {
-            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'other')))
+            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other')))
                 ->assertHasNoErrors();
         }
     }
@@ -202,6 +207,8 @@ class ToolDeclarationTest extends McpTestCase
             ListDiaryCommentsTool::class => fn (array $f): array => [],
             PostDiaryTool::class => fn (array $f): array => ['title' => 'Title', 'body' => 'Body'],
             PostDiaryCommentTool::class => fn (array $f): array => ['diary_id' => $f['diary']->getKey(), 'body' => 'Comment'],
+            ListTimelinePostsTool::class => fn (array $f): array => [],
+            ReadTimelinePostTool::class => fn (array $f): array => ['timeline_post_id' => $f['timelinePost']->getKey()],
             ListTopicsTool::class => fn (array $f): array => [],
             ReadTopicTool::class => fn (array $f): array => ['topic_id' => $f['topic']->getKey()],
             ListTopicCommentsTool::class => fn (array $f): array => [],

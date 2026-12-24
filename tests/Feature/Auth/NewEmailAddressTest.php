@@ -6,6 +6,7 @@ namespace Tests\Feature\Auth;
 
 use App\Actions\Fortify\CreateNewMember;
 use App\Admin\Members\InviteMembers;
+use App\Auth\LoginAddress;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\RegistrationTokenSource;
@@ -254,6 +255,64 @@ class NewEmailAddressTest extends TestCase
         auth('member')->logout();
         $this->post('/forgot-password', ['email' => 'たろう@example.com'])->assertSessionHasNoErrors();
         Notification::assertSentTo($member, ResetPasswordNotification::class);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function domainSpellings(): array
+    {
+        return ['letters stored, punycode typed' => ['user@れい.jp', self::PUNYCODE], 'punycode stored, letters typed' => [self::PUNYCODE, 'user@れい.jp']];
+    }
+
+    #[DataProvider('domainSpellings')]
+    public function test_a_member_signs_in_and_resets_the_password_by_either_spelling_of_the_domain(string $stored, string $typed): void
+    {
+        Notification::fake();
+        $member = $this->legacyMember($stored);
+
+        $this->post('/login', ['email' => $typed, 'password' => 'password']);
+        $this->assertAuthenticatedAs($member);
+        $this->post('/logout');
+
+        $this->post('/forgot-password', ['email' => $typed]);
+        $token = null;
+        Notification::assertSentTo($member, ResetPasswordNotification::class, function (ResetPasswordNotification $notification) use (&$token): bool {
+            $token = $notification->token;
+
+            return true;
+        });
+        $this->post('/reset-password', ['email' => $typed, 'token' => $token, 'password' => 'a-new-password-1', 'password_confirmation' => 'a-new-password-1'])
+            ->assertSessionHasNoErrors();
+
+        $this->post('/login', ['email' => $typed, 'password' => 'a-new-password-1']);
+        $this->assertAuthenticatedAs($member);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function twoHolders(): array
+    {
+        return [
+            ...self::domainSpellings(),
+            'a capital in the older account' => ['User@れい.jp', self::PUNYCODE],
+            'another domain to all but a collation' => ['user@レイ.jp', self::PUNYCODE],
+        ];
+    }
+
+    #[DataProvider('twoHolders')]
+    public function test_the_member_who_holds_the_typed_spelling_is_the_one_signed_in(string $other, string $typed): void
+    {
+        $this->legacyMember($other);
+        $member = $this->legacyMember($typed);
+
+        $this->post('/login', ['email' => $typed, 'password' => 'password']);
+
+        $this->assertAuthenticatedAs($member);
+    }
+
+    public function test_a_domain_that_only_maps_to_another_is_no_spelling_of_it(): void
+    {
+        $typed = "user@\u{FE0F}example.com";
+        $this->legacyMember('user@example.com');
+        $this->assertSame(DB::table('members')->where('email', $typed)->exists(), LoginAddress::member(Member::query(), $typed) !== null);
     }
 
     public function test_a_stored_address_changes_to_the_ascii_spelling_it_compares_equal_to(): void

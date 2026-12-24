@@ -274,6 +274,66 @@ class ImageCache
         }
     }
 
+    /**
+     * Removes what no view reads again: the files of encoders no longer in use, and what a write that never
+     * ended left. With $madeBefore, a timestamp, also a canonical made earlier than it, which is only read to
+     * show the picture at its full size or to draw a size it does not have yet, and is made again then; one
+     * whose stored bytes are gone stays, being the only copy.
+     *
+     * @return array{files: int, bytes: int, failed: int}
+     */
+    public function prune(File $file, ?int $madeBefore, bool $dryRun): array
+    {
+        $disk = $this->disk();
+        $pruned = ['files' => 0, 'bytes' => 0, 'failed' => 0];
+        $root = ImageTransform::directory($file->name);
+
+        foreach ($disk->directories($root) as $generation) {
+            foreach ($disk->directories($generation) as $encoder) {
+                $current = ImageTransform::isCurrentEncoder(substr($encoder, strlen($root) + 1));
+                $paths = array_filter(
+                    $disk->allFiles($encoder),
+                    fn (string $path): bool => ! $current || $this->isLeftOver($path) || ($madeBefore !== null && $this->isOldCanonical($file, $path, $madeBefore)),
+                );
+
+                if ($paths === []) {
+                    continue;
+                }
+
+                $bytes = array_sum(array_map(fn (string $path): int => $disk->size($path), $paths));
+
+                if (! $dryRun && ! ($current ? $disk->delete($paths) : $disk->deleteDirectory($encoder))) {
+                    $pruned['failed'] += count($paths);
+
+                    continue;
+                }
+
+                $pruned['files'] += count($paths);
+                $pruned['bytes'] += $bytes;
+            }
+
+            // Left empty by the loop above once every encoder of the generation is gone.
+            if (! $dryRun && $disk->directories($generation) === [] && $disk->files($generation) === []) {
+                $disk->deleteDirectory($generation);
+            }
+        }
+
+        return $pruned;
+    }
+
+    /** A publish renames its temporary file at once, so one a day old belongs to a process that died. */
+    private function isLeftOver(string $path): bool
+    {
+        return str_starts_with(basename($path), '.tmp-') && $this->disk()->lastModified($path) < now()->subDay()->getTimestamp();
+    }
+
+    private function isOldCanonical(File $file, string $path, int $madeBefore): bool
+    {
+        return pathinfo($path, PATHINFO_FILENAME) === 'w_h' && ! str_ends_with($path, self::MARKER)
+            && $this->disk()->lastModified($path) < $madeBefore
+            && $this->storage->exists($file);
+    }
+
     public function hasCanonical(File $file): bool
     {
         return $this->disk()->exists($this->canonicalKey($file));

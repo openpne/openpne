@@ -23,8 +23,10 @@ so such a site moves those bytes itself.
 
 ## Memory shape
 
-There is no constant-memory streaming out of a database row, so the DB-blob backend buffers a whole
-BLOB in PHP memory on read and on write, and `readStream()` materialises the row into `php://temp`. A
+`readStream()` takes a BLOB out of its row in parts of 1 MB, or an eighth of it when that is more, into
+`php://temp`, which keeps 2 MB in memory and the rest in a temporary file. The driver holds a part up to three
+times over, so a 10 MB file costs about 5 MB of `memory_limit` instead of 30 on MySQL. The database reads the whole
+BLOB for each part, hence the bound on their number. A write buffers the whole BLOB in PHP memory. A
 single file is bounded by the upload validation layer (`UploadLimit` for a picture, `AttachmentLimit`
 for any other file) and ultimately by `memory_limit` / `max_allowed_packet`; an oversized write
 surfaces as a DB error rather than silently truncating. Readers that work to a budget bound the read

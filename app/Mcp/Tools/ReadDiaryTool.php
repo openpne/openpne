@@ -7,6 +7,8 @@ namespace App\Mcp\Tools;
 use App\Features\Diary\Queries\ShowDiary;
 use App\Features\Diary\Serializers\McpDiarySerializer;
 use App\Features\Polls\Queries\PollReader;
+use App\Features\Reactions\Queries\ReactionAggregates;
+use App\Models\DiaryComment;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -23,7 +25,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ReadDiaryTool extends DiaryTool
 {
-    public function handle(Request $request, ShowDiary $show, PollReader $polls): Response|ResponseFactory
+    public function handle(Request $request, ShowDiary $show, PollReader $polls, ReactionAggregates $reactions): Response|ResponseFactory
     {
         $validated = $request->validate(['diary_id' => ['required', 'integer', 'min:1']]);
 
@@ -37,7 +39,13 @@ class ReadDiaryTool extends DiaryTool
         $comments = $diary->comments()->with('member')->withCount(['pictures', 'nonPictures'])->orderBy('number')->orderBy('id')->get();
         $polls->readAll($comments, $member);
 
-        return Response::structured(['diary' => McpDiarySerializer::detail($diary, $comments, $member)]);
+        return Response::structured(['diary' => McpDiarySerializer::detail(
+            $diary,
+            $comments,
+            $member,
+            $reactions->of($member, $diary),
+            $reactions($member, DiaryComment::class, $comments->modelKeys()),
+        )]);
     }
 
     /**

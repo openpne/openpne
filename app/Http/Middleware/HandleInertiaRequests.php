@@ -79,6 +79,9 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
+     * What costs anything is a closure, which only a page that is drawn calls: most requests are the data
+     * an open page asks for every few seconds.
+     *
      * @return array<string, mixed>
      */
     public function share(Request $request): array
@@ -87,8 +90,8 @@ class HandleInertiaRequests extends Middleware
         if (self::drawsAdmin($request)) {
             return [
                 ...parent::share($request),
-                'name' => sns_name(),
-                'panelName' => sns_name().' '.__('Admin panel'),
+                'name' => fn () => sns_name(),
+                'panelName' => fn () => sns_name().' '.__('Admin panel'),
                 'navigation' => fn () => AdminApp::navigation(),
                 'flash' => [
                     'status' => fn () => $request->session()->get('status'),
@@ -105,8 +108,8 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
-            'name' => sns_name(),
-            'auth' => [
+            'name' => fn () => sns_name(),
+            'auth' => fn () => [
                 'user' => $user ? [
                     'id' => $user->id,
                     'name' => $user->name,
@@ -123,11 +126,11 @@ class HandleInertiaRequests extends Middleware
             ],
             // A guest gets a constant all-false map in the same shape, so this prop discloses no toggle
             // state and the client type stays non-nullable.
-            'enabledFeatures' => $user
+            'enabledFeatures' => fn () => $user
                 ? Feature::enabledMap()
                 : array_fill_keys(array_column(Feature::cases(), 'value'), false),
-            'modernHome' => app(SnsSettingService::class)->get(SnsSettingKey::ModernHome)->value,
-            'groupList' => app(SnsSettingService::class)->get(SnsSettingKey::ModernGroupList)->value,
+            'modernHome' => fn () => app(SnsSettingService::class)->get(SnsSettingKey::ModernHome)->value,
+            'groupList' => fn () => app(SnsSettingService::class)->get(SnsSettingKey::ModernGroupList)->value,
             // False for a guest, who cannot reach the switch that stops it (docs/internals/images.md,
             // "Which placements animate"); a closure, so a partial reload that leaves it out reads no row.
             'autoplayAnimations' => fn () => $user?->autoplayAnimations() === Autoplay::On,
@@ -138,16 +141,16 @@ class HandleInertiaRequests extends Middleware
             'layoutHooks' => fn () => app(LayoutHooks::class)->clientMap(),
             // Null rather than an empty list for a guest or while talk is off; the nav renders no room
             // section on null.
-            'talkNavRooms' => $user !== null && Feature::GroupTalk->enabled()
-                ? fn () => app(NavTalkRooms::class)($user)
+            'talkNavRooms' => fn () => $user !== null && Feature::GroupTalk->enabled()
+                ? app(NavTalkRooms::class)($user)
                 : null,
             // Null for a guest or a site without a VAPID keypair; the UI hides push on null, so nothing
             // else re-derives availability.
-            'push' => $user !== null && WebPushConfig::configured()
+            'push' => fn () => $user !== null && WebPushConfig::configured()
                 ? ['vapidPublicKey' => (string) config('webpush.vapid.public_key'), 'login' => MemberSessions::currentKey($request->session())]
                 : null,
             // Without a square logo the mark is a color badge with the site's initial; without a wide one, the mark and the site name.
-            'snsLogo' => [
+            'snsLogo' => fn () => [
                 'color' => brand_color() ?? BrandColor::DEFAULT,
                 'square' => brand_logo(SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile),
                 'wide' => brand_logo(SnsSettingKey::BrandLogoWideFile, SnsSettingKey::BrandLogoWideDarkFile),
@@ -160,7 +163,7 @@ class HandleInertiaRequests extends Middleware
             // Shipped so the client formats in the site's zone rather than the browser's, which would
             // make Modern and Classic disagree by the viewer's offset (docs/internals/runtime.md).
             'timezone' => config('app.timezone'),
-            'terms' => $this->termsForClient($locale),
+            'terms' => fn () => $this->termsForClient($locale),
         ];
     }
 

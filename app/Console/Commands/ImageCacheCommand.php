@@ -27,14 +27,19 @@ use Throwable;
 class ImageCacheCommand extends Command
 {
     protected $signature = 'openpne:image-cache
-        {action : status, warm or rebuild}
+        {action : status, warm, rebuild or prune}
         {--retry-failed : with warm, ask the processor again about the pictures it once refused}
         {--limit= : with warm, stop once this many pictures were made}
+        {--days= : with prune, also the full-size copies made more than this many days ago}
+        {--dry-run : with prune, count without deleting}
         {--since= : only pictures stored on or after this date}';
 
-    protected $description = 'Inspect, warm or rebuild the canonical of every stored picture, newest first';
+    protected $description = 'Inspect, warm, rebuild or prune the derived files of every stored picture, newest first';
 
     private const ROWS_TO_LIST = 20;
+
+    /** A century; a count far past it overflows into a date to come, before which everything was made. */
+    private const MOST_DAYS = 36500;
 
     /** Refused writes or outages in a row that end the run: a full disk or a processor down, not one row's own failure. */
     private const FAILURE_STREAK_TO_STOP = 3;
@@ -46,6 +51,7 @@ class ImageCacheCommand extends Command
             'warm', 'rebuild' => $this->scoped(fn (Builder $pictures, ?int $limit): int => $this->warm(
                 $pictures, $limit, $cache, $processor->preservesAnimation(), retryFailed: (bool) $this->option('retry-failed'), rebuild: $this->argument('action') === 'rebuild',
             )),
+            'prune' => $this->scoped(fn (Builder $pictures): int => $this->prune($pictures, $cache)),
             default => $this->unknownAction(),
         };
     }
@@ -93,12 +99,68 @@ class ImageCacheCommand extends Command
         return self::SUCCESS;
     }
 
+    private function prune(Builder $pictures, ImageCache $cache): int
+    {
+        // `--days` with nothing after it is null too, and must not pass for a run without it.
+        $days = $this->input->hasParameterOption('--days', true) ? (string) $this->option('days') : null;
+        $dryRun = (bool) $this->option('dry-run');
+
+        if ($days !== null && (! ctype_digit($days) || (int) $days < 1 || (int) $days > self::MOST_DAYS)) {
+            $this->error("--days [{$days}] is not a number of days from 1 to ".self::MOST_DAYS.'.');
+
+            return self::FAILURE;
+        }
+
+        $madeBefore = $days === null ? null : now()->subDays((int) $days)->getTimestamp();
+        $n = ['files' => 0, 'bytes' => 0, 'failed' => 0];
+        $failedRows = [];
+        $failed = 0;
+
+        $pictures->chunkByIdDesc(200, function (Collection $chunk) use ($cache, $madeBefore, $dryRun, &$n, &$failedRows, &$failed): void {
+            foreach ($chunk as $file) {
+                try {
+                    $pruned = $cache->prune($file, $madeBefore, $dryRun);
+                } catch (Throwable $e) {
+                    // A view or a delete that took a file away under the walk; the next run finds what is left.
+                    $failed++;
+                    $this->remember($failedRows, $file, $e->getMessage());
+
+                    continue;
+                }
+
+                foreach ($pruned as $key => $value) {
+                    $n[$key] += $value;
+                }
+
+                if ($pruned['failed'] > 0) {
+                    $failed++;
+                    $this->remember($failedRows, $file, 'the cache disk refused the delete');
+                }
+            }
+        });
+
+        $this->info(sprintf('%s %d file(s), %.1f MB.', $dryRun ? 'Would prune' : 'Pruned', $n['files'], $n['bytes'] / (1024 * 1024)));
+
+        if ($failed > 0) {
+            $this->line("  pictures not pruned: {$failed}");
+            $this->listRows($failedRows, $failed);
+        }
+
+        return $failed > 0 ? self::FAILURE : self::SUCCESS;
+    }
+
     /** @param  Closure(Builder, ?int): int  $run */
     private function scoped(Closure $run): int
     {
         $pictures = $this->images();
         $limit = $this->option('limit');
         $since = $this->option('since');
+
+        if ($this->argument('action') !== 'prune' && ($this->option('dry-run') || $this->input->hasParameterOption('--days', true))) {
+            $this->error('--days and --dry-run are for prune only.');
+
+            return self::FAILURE;
+        }
 
         if ($limit !== null && $this->argument('action') !== 'warm') {
             $this->error('--limit is for warm only: rebuild starts over from the newest picture, so a limit would never pass it.');
@@ -288,7 +350,7 @@ class ImageCacheCommand extends Command
 
     private function unknownAction(): int
     {
-        $this->error('Unknown action ['.$this->argument('action').']; expected status, warm or rebuild.');
+        $this->error('Unknown action ['.$this->argument('action').']; expected status, warm, rebuild or prune.');
 
         return self::FAILURE;
     }

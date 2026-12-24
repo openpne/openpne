@@ -68,7 +68,8 @@ trait AnswersWithImages
                     $file,
                     $transform,
                     (string) $file->imageFormat(),
-                    maxBytes: self::MAX_BYTES - $read,
+                    // A thumbnail's own size is what counts, so the picture it is drawn from may be as large as its row says.
+                    maxBytes: $transform->isRaw() ? self::MAX_BYTES - $read : max(self::MAX_BYTES - $read, (int) $file->byte_size),
                 );
             } catch (ImageBytesOverLimitException) {
                 return $this->tooLarge();

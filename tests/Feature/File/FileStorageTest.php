@@ -6,11 +6,13 @@ use App\Files\FileStorage;
 use App\Files\FileUploader;
 use App\Models\File;
 use App\Providers\FilesServiceProvider;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Support\MemoryFileStorage;
 use Tests\TestCase;
@@ -57,6 +59,64 @@ class FileStorageTest extends TestCase
         $storage->writeStream($file, $this->streamOf($bytes));
 
         $this->assertSame($bytes, $this->readAll($storage, $file));
+    }
+
+    #[DataProvider('partBoundaries')]
+    public function test_a_blob_is_read_in_parts_that_join_without_a_gap(int $size): void
+    {
+        $storage = app(FileStorage::class);
+        $file = File::factory()->create();
+        // Random, so a part read from the wrong place shows, as it would not in a repeating fixture.
+        $bytes = $size === 0 ? '' : random_bytes($size);
+        $storage->writeStream($file, $this->streamOf($bytes));
+
+        $this->assertTrue($bytes === $this->readAll($storage, $file));
+    }
+
+    /** @return array<string, array{int}> */
+    public static function partBoundaries(): array
+    {
+        $part = 1024 * 1024;
+
+        return ['empty' => [0], 'a byte under one part' => [$part - 1], 'one part' => [$part], 'a byte over it' => [$part + 1], 'parts larger than the first' => [10 * $part + 7]];
+    }
+
+    public function test_reading_a_large_blob_does_not_hold_it_in_memory(): void
+    {
+        $storage = app(FileStorage::class);
+        $file = File::factory()->create();
+        $storage->writeStream($file, $this->streamOf(random_bytes(12 * 1024 * 1024)));
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $stream = $storage->readStream($file);
+        $held = memory_get_peak_usage() - $before;
+        fclose($stream);
+
+        $this->assertLessThan(7 * 1024 * 1024, $held);
+    }
+
+    public function test_a_row_deleted_between_two_parts_is_an_error_and_not_a_shorter_file(): void
+    {
+        $storage = app(FileStorage::class);
+        $file = File::factory()->create();
+        $storage->writeStream($file, $this->streamOf($this->binaryFixture(3 * 1024 * 1024)));
+        $reads = 0;
+        DB::listen(function (QueryExecuted $query) use ($file, &$reads): void {
+            if (str_contains($query->sql, 'substr(bin') && ++$reads === 1) {
+                DB::table('file_bin')->where('file_id', $file->id)->delete();
+            }
+        });
+
+        $this->assertThrows(fn () => $storage->readStream($file), RuntimeException::class, 'Unable to read all the stored bytes');
+    }
+
+    public function test_a_null_blob_from_openpne3_reads_as_empty(): void
+    {
+        $file = File::factory()->create();
+        DB::table('file_bin')->insert(['file_id' => $file->id, 'bin' => null, 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->assertSame('', $this->readAll(app(FileStorage::class), $file));
     }
 
     public function test_blob_write_overwrites_existing_bytes(): void
