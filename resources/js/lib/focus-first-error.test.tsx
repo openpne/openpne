@@ -73,12 +73,13 @@ function installed() {
         },
     } as unknown as Parameters<typeof installFocusFirstError>[0]);
     const visit = (method: string) => heard.before!({ detail: { visit: { method } } });
+    const answer = () => heard.error!({});
     const refuse = () => {
-        heard.error!({});
+        answer();
         vi.runAllTimers();
     };
 
-    return { visit, refuse, remove };
+    return { visit, answer, refuse, remove };
 }
 
 test('only the form that was sent is looked at, and once its answer is drawn', () => {
@@ -98,4 +99,55 @@ test('only the form that was sent is looked at, and once its answer is drawn', (
     refuse();
     expect(document.activeElement).toBe(document.body);
     remove();
+});
+
+test('errors drawn some time after the answer are waited for, as in Firefox and Safari', async () => {
+    const { visit, answer, remove } = installed();
+    draw('<input id="mine"><button id="send"></button>');
+    at('send').focus();
+    form().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    visit('post');
+    answer();
+
+    // The button alone changes first.
+    at('send').setAttribute('data-busy', '');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(document.activeElement).toBe(at('send'));
+
+    at('mine').setAttribute('aria-invalid', 'true');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(document.activeElement).toBe(at('mine'));
+
+    // Later changes in the form do not take the focus again.
+    at('send').focus();
+    at('mine').setAttribute('data-touched', '');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(document.activeElement).toBe(at('send'));
+    remove();
+});
+
+test('an editor marked a moment after its error is drawn takes the focus', async () => {
+    const { visit, answer, remove } = installed();
+    draw('<div id="body" contenteditable="true" tabindex="0"></div><button id="send"></button>');
+    at('send').focus();
+    form().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    visit('post');
+    answer();
+
+    at('body').insertAdjacentHTML('afterend', '<p role="alert"></p>');
+    await vi.advanceTimersByTimeAsync(2);
+    at('body').setAttribute('aria-invalid', 'true');
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(document.activeElement).toBe(at('body'));
+    remove();
+});
+
+test('someone who went on to another form is left there', () => {
+    document.body.innerHTML = '<form id="form"><input aria-invalid="true"></form><form><input id="other"></form>';
+    at('other').focus();
+
+    focusFirstError(form());
+
+    expect(document.activeElement).toBe(at('other'));
 });
