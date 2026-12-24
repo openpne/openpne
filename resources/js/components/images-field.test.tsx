@@ -573,6 +573,8 @@ test('files removed while the shrink runs stay removed, and the others are match
     finish();
     await settled();
     fireEvent.click(post);
+    // The hold ends in an effect after the hint is gone; a press between the two goes up from there.
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.lastCall![0].images.map((file) => file.name)).toEqual(['kept.pdf', 'image.jpg']);
 });
 
@@ -586,6 +588,7 @@ test('a reset while the shrink runs leaves the emptied field alone', async () =>
     finish();
     await settled();
     fireEvent.click(post);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.lastCall![0]).toMatchObject({ images: [], image: null });
 });
 
