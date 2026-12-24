@@ -48,7 +48,7 @@ These are the defaults; a site can change each one.
 
 **React to a talk message**
 
-Put an emoji on a message in a group talk room you belong to, as you — a quick acknowledgement that adds no message to the room and notifies nobody. Adding one you already hold changes nothing. Answers with the message's reactions as they now stand.
+Put an emoji on a message in a group talk room you belong to, as you — a quick acknowledgement that adds no message to the room. Its author may see it in their notifications, without a mail or a push. Adding one you already hold changes nothing. Answers with the message's reactions as they now stand.
 
 - Abilities: `mcp:read`, `mcp:write`
 - Feature switches: `group`, `groupTalk`, `reactions`

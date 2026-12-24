@@ -358,7 +358,7 @@ counters.
 - Cross-feature notifications are **events emitted from the Action**, handled by a
   listener. [`SendFriendRequest`](../../app/Features/Friend/Actions/SendFriendRequest.php)
   dispatches [`FriendRequested`](../../app/Features/Friend/Events/FriendRequested.php)
-  (an `ShouldDispatchAfterCommit` event) inside its transaction;
+  (a `ShouldDispatchAfterCommit` event) inside its transaction;
   [`app/Listeners/Friend/NotifyFriendRequested`](../../app/Listeners/Friend/NotifyFriendRequested.php)
   handles the notification. Mail and other slow or retryable work belong behind the
   event/listener (a queued job), never in a controller.

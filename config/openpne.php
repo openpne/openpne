@@ -234,14 +234,14 @@ return [
         // hours, so withdrawing and re-sending cannot keep notifying them (App\Support\RequestRepeatLimit).
         'request_repeat' => (int) env('OPENPNE_THROTTLE_REQUEST_REPEAT', 3),
         // A reaction is a tap, and catching up on a room is a run of them, so it is capped looser
-        // than a post — it writes one small row and notifies nobody.
+        // than a post: it adds no message, and mails and pushes to nobody.
         'reaction' => (int) env('OPENPNE_THROTTLE_REACTION', 60),
         'reaction_ip' => (int) env('OPENPNE_THROTTLE_REACTION_IP', 120),
         // The reactor list is read whenever a chip's tip has stayed open a moment, so a member reads
         // it more often than they react.
         'reaction_read' => (int) env('OPENPNE_THROTTLE_REACTION_READ', 120),
         'reaction_read_ip' => (int) env('OPENPNE_THROTTLE_REACTION_READ_IP', 240),
-        // Each search reads a whole table.
+        // A search can read a whole table.
         'search' => (int) env('OPENPNE_THROTTLE_SEARCH', 30),
         'search_ip' => (int) env('OPENPNE_THROTTLE_SEARCH_IP', 60),
         // The MCP endpoint, in two layers that answer different questions: `mcp` is what one token

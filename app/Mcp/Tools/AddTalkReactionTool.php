@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('add-talk-reaction')]
 #[Title('React to a talk message')]
-#[Description('Put an emoji on a message in a group talk room you belong to, as you — a quick acknowledgement that adds no message to the room and notifies nobody. Adding one you already hold changes nothing. Answers with the message\'s reactions as they now stand.')]
+#[Description('Put an emoji on a message in a group talk room you belong to, as you — a quick acknowledgement that adds no message to the room. Its author may see it in their notifications, without a mail or a push. Adding one you already hold changes nothing. Answers with the message\'s reactions as they now stand.')]
 #[IsIdempotent]
 #[IsDestructive(false)]
 #[Writes]
