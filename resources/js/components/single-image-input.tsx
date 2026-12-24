@@ -3,6 +3,7 @@ import { type useShrunkPick } from '@/components/images-field';
 import { assignToInput } from '@/lib/file-drop';
 import { useT } from '@/lib/i18n';
 import { useDropTarget } from '@/lib/use-drop-target';
+import { useSubmitHold } from '@/lib/use-submit-hold';
 import { cn } from '@/lib/utils';
 
 /**
@@ -32,6 +33,7 @@ export function SingleImageInput({
     useEffect(() => {
         input.current?.setCustomValidity(pending ? t('The picture is still being prepared.') : '');
     }, [pending, t]);
+    useSubmitHold(input, picked.busy);
     const dragging = useDropTarget(input, {
         onFiles: (files) => {
             if (input.current) {

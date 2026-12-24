@@ -6,6 +6,7 @@ import { useT } from '@/lib/i18n';
 import { acceptPicks, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import { shrink } from '@/lib/image-shrink';
 import { useDropTarget } from '@/lib/use-drop-target';
+import { useSubmitHold } from '@/lib/use-submit-hold';
 import { cn } from '@/lib/utils';
 import type { ImageUploadPolicy, PageProps } from '@/types';
 
@@ -17,9 +18,12 @@ export function useImageUpload(): ImageUploadPolicy {
     return usePage<PageProps>().props.imageUpload;
 }
 
+/** Not identity: an Inertia form clones its data, files included, whenever another field is written. */
+const sameFile = (a: File, b: File): boolean => a.name === b.name && a.size === b.size && a.type === b.type;
+
 /**
- * The raw file is set first, so a submit that races the shrink sends it rather than nothing, and
- * the shrunk one replaces it only while it is still the pick; a file over the attachment cap is refused with `note`.
+ * The raw file is set first and the shrunk one replaces it only while it is still the pick; `busy`
+ * is for holding a submit until then. A file over the attachment cap is refused with `note`.
  */
 export function useShrunkPick(value: File | null, setFile: (file: File | null) => void): { pick: (e: ChangeEvent<HTMLInputElement>) => void; busy: boolean; accept: string; note: string | null } {
     const t = useT();
@@ -28,12 +32,14 @@ export function useShrunkPick(value: File | null, setFile: (file: File | null) =
     const [note, setNote] = useState<string | null>(null);
     // Counted, not flagged: a second pick before the first shrink ends must not clear the hint early.
     const pending = useRef(0);
-    // The form's own value as of the last render, so a shrink that outlives a reset or a re-pick
-    // finds its file gone and leaves the form alone.
+    const picks = useRef(0);
+    // The form's own value as of the last render, so a shrink that outlives a reset finds its file
+    // gone and leaves the form alone.
     const latest = useRef(value);
     latest.current = value;
 
     async function pick(e: ChangeEvent<HTMLInputElement>) {
+        const turn = ++picks.current;
         const raw = e.target.files?.[0] ?? null;
         if (raw !== null && withinAttachmentCap([raw], upload).refused) {
             e.target.value = '';
@@ -51,7 +57,7 @@ export function useShrunkPick(value: File | null, setFile: (file: File | null) =
         setBusy(true);
         try {
             const shrunk = await shrink(raw, upload);
-            if (latest.current === raw && shrunk !== raw) {
+            if (turn === picks.current && latest.current !== null && sameFile(latest.current, raw) && shrunk !== raw) {
                 setFile(shrunk);
             }
         } finally {
@@ -76,15 +82,17 @@ interface ImagesFieldProps {
     name?: string;
     /** Server-side cap (PostImages::MAX_IMAGES). */
     max?: number;
+    /** Told while the picks are shrunk, for a form sent another way than by a submit, which waits on its own. */
+    onBusy?: (busy: boolean) => void;
 }
 
 /**
  * Shared picker for an `images[]` upload, pictures and files alike. Owns the failure modes the bare
  * <input type="file"> pattern got wrong: selections render as removable chips and the input's own
  * value is cleared on every pick (nothing stale survives a reset after posting), oversized photos
- * are shrunk client-side before submit, and server errors keyed `images` and `images.N` are both surfaced.
+ * are shrunk client-side with a submit waiting for it, and server errors keyed `images` and `images.N` are both surfaced.
  */
-export function ImagesField({ id, label, files, onChange, errors, name = 'images', max = MAX_POST_IMAGES }: ImagesFieldProps) {
+export function ImagesField({ id, label, files, onChange, errors, name = 'images', max = MAX_POST_IMAGES, onBusy }: ImagesFieldProps) {
     const t = useT();
     const upload = useImageUpload();
     const [busy, setBusy] = useState(false);
@@ -93,7 +101,11 @@ export function ImagesField({ id, label, files, onChange, errors, name = 'images
     // that happened while it ran, instead of resurrecting them.
     const latest = useRef(files);
     latest.current = files;
+    // While a shrink runs, the picked file at each place of the selection (null for one from before): an
+    // Inertia form clones its data, files included, so a pick is known by its place and not by identity.
+    const places = useRef<(File | null)[]>([]);
     const root = useRef<HTMLDivElement>(null);
+    useSubmitHold(root, busy);
     // The form around the field takes a dropped or pasted file the way the input takes a pick;
     // while a shrink runs or the cap is reached it ignores one, as the disabled input does.
     const dragging = useDropTarget(root, { onFiles: add, enabled: !busy && files.length < max, paste: true });
@@ -127,24 +139,32 @@ export function ImagesField({ id, label, files, onChange, errors, name = 'images
         if (accepted.length === 0) {
             return;
         }
-        // The raw files enter the form state immediately, so a submit racing the shrink sends
-        // the originals (answered by the now-visible server validation) rather than silently
-        // dropping the selection.
+        // The raw files enter the form state immediately, for their chips to show.
+        places.current = [...files.map(() => null), ...accepted];
         onChange(next);
-        setBusy(true);
+        running(true);
         try {
             const shrunk = new Map<File, File>();
             for (const raw of accepted) {
                 shrunk.set(raw, await shrink(raw, upload));
             }
-            onChange(latest.current.map((file) => shrunk.get(file) ?? file));
+            // A selection of another length was reset from outside, picks and all.
+            if (latest.current.length === places.current.length) {
+                onChange(latest.current.map((file, i) => shrunk.get(places.current[i]!) ?? file));
+            }
         } finally {
-            setBusy(false);
+            running(false);
         }
+    }
+
+    function running(now: boolean) {
+        setBusy(now);
+        onBusy?.(now);
     }
 
     function remove(index: number) {
         setClientError(null);
+        places.current = places.current.filter((_, i) => i !== index);
         onChange(files.filter((_, i) => i !== index));
     }
 

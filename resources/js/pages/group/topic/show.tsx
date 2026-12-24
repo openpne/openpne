@@ -4,7 +4,7 @@ import { ImageGrid } from '@/components/image-grid';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { type FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
@@ -55,6 +55,9 @@ export default function GroupTopicShow() {
 
     const form = useForm({ body: '', images: [] as File[], poll: null as PollDraft | null });
     useUnsavedGuard(form.isDirty);
+    const [shrinking, setShrinking] = useState(false);
+    // From the pick on: a comment sent during the shrink goes by itself when that ends, a question asked meanwhile still open.
+    const commentSending = form.processing || shrinking;
     const submitComment = (e: FormEvent) => {
         e.preventDefault();
         form.post(`/topics/${topic.id}/comments`, {
@@ -74,7 +77,7 @@ export default function GroupTopicShow() {
     };
 
     return (
-        <PostHere value={canComment && !form.processing ? postComment(`/topics/${topic.id}/comments`) : null}>
+        <PostHere value={canComment && !commentSending ? postComment(`/topics/${topic.id}/comments`) : null}>
             <Head title={topic.name} />
 
             <Heading variant="page">{topic.name}</Heading>
@@ -92,14 +95,14 @@ export default function GroupTopicShow() {
 
             </Panel>
 
-            <BoardComments board="/topics" postId={topic.id} thread={thread} canComment={canComment} sending={form.processing} reactionEndpoints={topicCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
+            <BoardComments board="/topics" postId={topic.id} thread={thread} canComment={canComment} sending={commentSending} reactionEndpoints={topicCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
                 {canComment ? (
                     <Panel title={t('Post a comment')}>
                         <form onSubmit={submitComment} className="space-y-3">
                             <Field label={t('Comment')} htmlFor="comment_body" error={form.errors.body}>
                                 <Textarea id="comment_body" required={form.data.poll === null} rows={5} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
                             </Field>
-                            <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
+                            <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} onBusy={setShrinking} />
                             <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />
                             <Button type="submit" loading={form.processing} disabled={form.data.poll === null && form.data.body.trim() === ''}>
                                 {t('Post comment')}

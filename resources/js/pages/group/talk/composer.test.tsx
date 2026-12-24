@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { TalkComposer } from './composer';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
+import { shrink } from '@/lib/image-shrink';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 import type { GridImage } from '@/components/image-grid';
@@ -16,6 +17,8 @@ vi.mock('@inertiajs/react', () => ({
     Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
     usePage: () => ({ props: { imageUpload: { accept: 'image/jpeg,image/png,image/gif,image/webp', shrink: null, attachmentMaxBytes: 1024 } } }),
 }));
+
+vi.mock('@/lib/image-shrink', () => ({ shrink: vi.fn(async (file: File) => file) }));
 
 afterEach(() => {
     cleanup();
@@ -241,6 +244,29 @@ test('mentions leave with their message and come back with it, before one typed 
         ['ask @Aoi \nor @Aoi and @Aoi ', [{ member_id: 9, offset: 4, length: 4 }, { member_id: 9, offset: 13, length: 4 }, { member_id: 9, offset: 22, length: 4 }], []],
         ['bye', [], []],
     ]);
+});
+
+test('a mention written while a send waits for its pictures stays with the message being written', async () => {
+    let finish!: (shrunk: File) => void;
+    vi.mocked(shrink).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:preview', revokeObjectURL: () => {} }));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ candidates: [{ id: 9, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false }] }))));
+    const onSend = vi.fn<(...sent: unknown[]) => Promise<void>>(async () => {});
+    mount({ onSend });
+    const form = field().closest('form')!;
+
+    fireEvent.change(form.querySelector('input[type=file]')!, { target: { files: [new File(['raw'], 'a.heic', { type: 'image/heic' })] } });
+    fireEvent.submit(form);
+    fireEvent.change(field(), { target: { value: '@ao', selectionStart: 3, selectionEnd: 3 } });
+    await screen.findByRole('option');
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    await act(async () => finish(new File(['s'], 'a.jpg', { type: 'image/jpeg' })));
+    await waitFor(() => expect(form.querySelector('img')).toBeNull());
+
+    fireEvent.submit(form);
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
+    expect(onSend.mock.calls[0]!.slice(0, 2)).toEqual(['', []]);
+    expect(onSend.mock.calls[1]!.slice(0, 2)).toEqual(['@Aoi ', [{ member_id: 9, offset: 0, length: 4 }]]);
 });
 
 const offered = { words: ['Got it', 'Thank you!'], looks: ['pop', 'seal'], maxLength: 12, pictures: { site: [], group: [] }, manageUrl: null };
