@@ -50,10 +50,13 @@ the rest. Class names leave out the leading `App\`.
 - **Laravel's defaults for packages OpenPNE does not use** are gone: `composer.json` no longer publishes
   `laravel-assets` after an update or allows Pest's plugin, and `phpunit.xml` no longer switches Pulse, Telescope and
   Nightwatch off. A site that added such a package keeps those lines.
-- **`openspout/openspout`** is no longer installed: `replace` in `composer.json` leaves it out. Only the
-  Excel files of Filament's `ExportAction` and `ExportBulkAction` need it, and OpenPNE has neither. A site whose own
-  Filament screens export takes that line out, runs `composer update openspout/openspout`, and deletes
-  `tests/Feature/Architecture/LeftOutPackagesTest.php`. Filament's import works without it.
+- **`openspout/openspout`** is no longer installed: `replace` in `composer.json` leaves it out. OpenPNE used it for
+  nothing, but the Excel files of Filament's `ExportAction` and `ExportBulkAction` need it. A site whose own screens export
+  with these, or whose own code or added package uses openspout (`composer require` then reports no
+  problem, and the class is missing when it runs), takes that line out, runs `composer update openspout/openspout --no-security-blocking`,
+  and deletes `tests/Feature/Architecture/LeftOutPackagesTest.php`. Without that option Composer refuses
+  the 4.x versions Filament asks for, since reading a crafted Excel or ODS file with them can use up the memory
+  (GHSA-84qc-g7hh-cwgg); writing files is not affected. A Composer older than 2.9 does not know the option and needs none.
 - **The `local` disk** (`config/filesystems.php`) no longer has `serve`, so the routes `storage.local` and
   `storage.local.upload` are gone. A site whose own code calls `temporaryUrl()` or `temporaryUploadUrl()` on that
   disk, or whose own Filament screens show files kept on it (`ImageColumn`, a `FileUpload` that stores), puts

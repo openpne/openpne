@@ -22,7 +22,7 @@ class LeftOutPackagesTest extends TestCase
         $this->assertSame(['openspout/openspout'], array_keys($composer['replace']));
 
         $lock = json_decode((string) file_get_contents(base_path('composer.lock')), true, flags: JSON_THROW_ON_ERROR);
-        $requiring = array_filter($lock['packages'], fn (array $package): bool => isset($package['require']['openspout/openspout']));
+        $requiring = array_filter([...$lock['packages'], ...$lock['packages-dev']], fn (array $package): bool => isset($package['require']['openspout/openspout']));
         $this->assertSame(['filament/actions'], array_values(array_column($requiring, 'name')));
 
         $actions = InstalledVersions::getInstallPath('filament/actions').'/src';
@@ -32,7 +32,7 @@ class LeftOutPackagesTest extends TestCase
         }
         $this->assertSame(['Exports'], array_values(array_unique($naming)));
 
-        $exporting = Finder::create()->files()->in(app_path())->name('*.php')->contains('/Filament\\\\Actions\\\\(Exports\\\\|Export\w*Action)|OpenSpout\\\\/');
+        $exporting = Finder::create()->files()->in(app_path())->name('*.php')->contains('/\bExport(Bulk)?Action\b|Actions\\\\Exports\b|\bOpenSpout\b/');
         $this->assertSame([], array_keys(iterator_to_array($exporting)));
     }
 }
