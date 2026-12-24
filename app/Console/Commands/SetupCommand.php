@@ -140,7 +140,11 @@ class SetupCommand extends Command
         }
 
         try {
-            return file_exists($this->layout->envFile) ? $this->continueSetup() : $this->startSetup();
+            return match (true) {
+                ! file_exists($this->layout->envFile) => $this->startSetup(),
+                is_file($this->laravel->getCachedConfigPath()) => $this->setUpWithoutCache(),
+                default => $this->continueSetup(),
+            };
         } catch (StopSetup) {
             return self::FAILURE;
         }
@@ -177,6 +181,35 @@ class SetupCommand extends Command
         foreach (array_keys(EnvFile::read(File::get($this->layout->envFile))) as $key) {
             unset($environment[$key]);
         }
+
+        return $this->goOnInNewProcess($environment);
+    }
+
+    /** With the settings cached, .env has not been read, and the cache may hold what a shell held when it was made. */
+    private function setUpWithoutCache(): int
+    {
+        $this->callSilently('config:clear');
+        clearstatcache();
+        $cache = $this->laravel->getCachedConfigPath();
+        if (is_file($cache)) {
+            $this->say('cache_left', ['path' => $cache], 'error');
+
+            return self::FAILURE;
+        }
+        $this->say('cache_dropped');
+
+        if (! $this->host->canSpawn()) {
+            $this->say('run_again');
+
+            return self::FAILURE;
+        }
+
+        return $this->goOnInNewProcess(getenv());
+    }
+
+    /** @param  array<string, string>  $environment */
+    private function goOnInNewProcess(array $environment): int
+    {
         $code = $this->host->spawn(
             [PHP_BINARY, $this->laravel->basePath('artisan'), 'openpne:setup', '--lang='.$this->locale],
             $environment,

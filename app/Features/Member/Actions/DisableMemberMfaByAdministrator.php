@@ -45,14 +45,14 @@ class DisableMemberMfaByAdministrator
             return AdministratorMfaResult::NothingHeld;
         }
 
-        // Logged before the enqueue, whose failure is reported: the factors are gone by now.
-        SecurityLog::event('mfa.disabled', [
+        // Recorded before the enqueue, whose failure is reported: the factors are gone by now.
+        app(RecordAdminOperation::class)(AdminOperationType::MemberMfaDisabled, $actor, (int) $member->getKey());
+        rescue(fn () => SecurityLog::event('mfa.disabled', [
             'guard' => 'member',
             'member_id' => $member->getKey(),
             'via' => 'admin',
             'admin_member_id' => $actor->getKey(),
-        ]);
-        app(RecordAdminOperation::class)(AdminOperationType::MemberMfaDisabled, $actor, (int) $member->getKey());
+        ]));
         rescue(fn () => $member->notify(new MfaDisabledNotification($member->locale ?? app()->getLocale())));
 
         return AdministratorMfaResult::Disabled;

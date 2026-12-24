@@ -1,6 +1,7 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import { AdminLayout, type AdminPageProps } from '@/admin/admin-layout';
+import { installIconRaster } from '@/admin/draw-icon-raster';
 import BannerImageFormPage from '@/admin/pages/banner-image-form';
 import BannerSettingsPage from '@/admin/pages/banner-settings';
 import BaseSettingsPage from '@/admin/pages/base-settings';
@@ -85,6 +86,7 @@ void createInertiaApp({
         installRevalidateOnRestore(router);
         installDocumentLocale(router);
         installFocusFirstError(router);
+        installIconRaster(router, props.initialPage.props);
         createRoot(el).render(
             <TooltipProvider delayDuration={500} skipDelayDuration={300} disableHoverableContent>
                 <App {...props} />

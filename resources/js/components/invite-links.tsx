@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { Check, Copy, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
+import { canCopyLink } from '@/components/row/row-sheet';
 import { Button } from '@/components/ui/button';
 import { dangerActionClass } from '@/components/ui/danger-link';
 import { Field } from '@/components/ui/field';
@@ -68,7 +69,6 @@ export function InviteLinkItem({ link }: { link: InviteLink }) {
     const { absolute } = useDateFormat();
     const { ack, copy } = useCopyLink();
     const [stopping, setStopping] = useState(false);
-    const canCopy = typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function';
 
     async function stop() {
         const ok = await confirm({
@@ -91,7 +91,7 @@ export function InviteLinkItem({ link }: { link: InviteLink }) {
         <li className="space-y-2">
             <div className="flex gap-2">
                 <Input readOnly value={link.url} aria-label={t('Invite link')} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1" />
-                {canCopy && (
+                {canCopyLink() && (
                     <Button
                         type="button"
                         variant="outline"

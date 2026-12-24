@@ -1,6 +1,7 @@
-import { Copy, Link, Pencil, Reply, TextSelect, Trash2, Users } from 'lucide-react';
+import { Copy, Pencil, Reply, TextSelect, Trash2, Users } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 import { ActionSheet, SHEET_GROUP, SHEET_ITEM } from './action-sheet';
+import { CopyLinkButton } from './copy-link-item';
 import { SHEET_TARGET } from './reveal-bar';
 import type { SelectableText } from './select-text-sheet';
 import type { ReactionChip, ReactionOption } from '@/lib/reactions/types';
@@ -79,8 +80,8 @@ export function rowSheetOpens(props: { body: string; chips: ReactionChip[]; canR
 
 /**
  * Copying and selecting are offered to everyone, a reader who may not post included, since the row
- * suppresses the selection lens. Every choice closes the sheet before what it opens arrives: two
- * modals over each other would fight over the focus.
+ * suppresses the selection lens. Every choice that opens something closes the sheet before that
+ * arrives: two modals over each other would fight over the focus. A copied link is answered in the sheet.
  */
 export function RowSheet({ body, author, createdAt, images, files, chips, vocabulary, canReact, onToggle, onShowReactors, onReply, onEdit, onDelete, link, returnFocusTo, onSelectText, onClose, title, deleteLabel }: RowSheetProps) {
     const t = useT();
@@ -202,19 +203,7 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
                         </button>
                     )}
 
-                    {canLink && (
-                        <button
-                            type="button"
-                            className={SHEET_ITEM}
-                            onClick={() => {
-                                void navigator.clipboard.writeText(link()).catch(() => {});
-                                onClose();
-                            }}
-                        >
-                            <Link className="size-5 shrink-0" aria-hidden />
-                            {t('Copy link')}
-                        </button>
-                    )}
+                    {canLink && <CopyLinkButton link={link} label={t('Copy link')} onCopied={onClose} className={SHEET_ITEM} />}
                 </div>
             )}
 

@@ -41,6 +41,23 @@ class GeneratedIcon
         return $this->raster->has($this->version());
     }
 
+    /**
+     * What an administrator's browser draws the raster from (resources/js/admin/draw-icon-raster.ts), or null once it is there.
+     *
+     * @return array{version: string, color: string, sizes: list<int>, tab: string, tile: string, url: string}|null
+     */
+    public function wantedRaster(): ?array
+    {
+        return $this->hasRaster() ? null : [
+            'version' => $this->version(),
+            'color' => $this->color(),
+            'sizes' => GeneratedIconRaster::SIZES,
+            'tab' => $this->svg(),
+            'tile' => $this->svg(rounded: false),
+            'url' => route('admin.site_icon.raster', absolute: false),
+        ];
+    }
+
     /** Firefox draws an SVG onto a canvas only when its root declares width and height. */
     public function svg(bool $rounded = true): string
     {

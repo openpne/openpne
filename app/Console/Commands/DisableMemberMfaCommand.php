@@ -33,9 +33,9 @@ class DisableMemberMfaCommand extends Command
 
         // Clearing a pending set-up removes no second factor, so it neither logs nor alerts.
         if ($forceDisable($member)) {
-            // Logged before the enqueue, whose failure is reported: the factors are gone by now.
-            SecurityLog::event('mfa.disabled', ['guard' => 'member', 'member_id' => $member->getKey(), 'via' => 'cli']);
+            // Recorded before the enqueue, whose failure is reported: the factors are gone by now.
             app(RecordAdminOperation::class)(AdminOperationType::MemberMfaDisabled, null, (int) $member->getKey());
+            rescue(fn () => SecurityLog::event('mfa.disabled', ['guard' => 'member', 'member_id' => $member->getKey(), 'via' => 'cli']));
             rescue(fn () => $member->notify(new MfaDisabledNotification($member->locale ?? config('app.locale'))));
         }
 

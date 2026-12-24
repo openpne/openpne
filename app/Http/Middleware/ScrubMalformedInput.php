@@ -17,6 +17,11 @@ class ScrubMalformedInput extends TransformsRequest
 
     protected function transform($key, $value)
     {
-        return is_string($value) && ! in_array($key, self::AS_SENT, true) ? str_replace("\0", "\u{FFFD}", Utf8::scrub($value)) : $value;
+        return is_string($value) && ! in_array($key, self::AS_SENT, true) ? self::scrub($value) : $value;
+    }
+
+    public static function scrub(string $text): string
+    {
+        return str_replace("\0", "\u{FFFD}", Utf8::scrub($text));
     }
 }

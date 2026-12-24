@@ -41,7 +41,7 @@ class PostDiaryCommentTool extends DiaryTool
                 'diary_id' => $request->get('diary_id'),
                 // Both ends, which is what TrimStrings and OpenPNE 3's own rtrim
                 // (opValidatorString) together leave the web form storing.
-                'body' => self::trimmed($request, 'body'),
+                'body' => self::text($request, 'body'),
             ],
             [
                 'diary_id' => ['required', 'integer', 'min:1'],
