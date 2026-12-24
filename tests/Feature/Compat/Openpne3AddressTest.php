@@ -75,7 +75,7 @@ class Openpne3AddressTest extends TestCase
 
     public function test_an_address_openpne3_did_not_take_stays_not_found(): void
     {
-        foreach (['/community/home', '/community/home/id/x', '/community/home/id', '/community/home?id[]=3', '/diary/show/id/3', '/default/search', '/member/profile/x/y', '/nothing/here', '/pc_backend.php/member', '/x/mobile_frontend.php'] as $address) {
+        foreach (['/community/home', '/community/home/id/x', '/community/home/id', '/community/home?id[]=3', '/diary/show/id/3', '/default/search', '/member/profile/x/y', '/nothing/here', '/member/config/look', '/pc_backend.php/member', '/x/mobile_frontend.php'] as $address) {
             $this->get($address)->assertNotFound();
         }
 

@@ -98,16 +98,15 @@ final class Openpne3Address
      */
     private static function page(array $segments, array $query): ?string
     {
-        if (count($segments) < 2) {
+        // OpenPNE 3 wrote pairs only: a name with no value is a page of this site that is not there.
+        if (count($segments) < 2 || count($segments) % 2 !== 0) {
             return null;
         }
 
-        // A name with no value after it is dropped; a pair in the path outranks the query, as in symfony 1.
+        // A pair in the path outranks the query, as in symfony 1.
         $parameters = $query;
-        foreach (array_chunk(array_slice($segments, 2), 2) as $pair) {
-            if (count($pair) === 2) {
-                $parameters[$pair[0]] = $pair[1];
-            }
+        foreach (array_chunk(array_slice($segments, 2), 2) as [$name, $value]) {
+            $parameters[$name] = $value;
         }
         $id = $parameters['id'] ?? null;
         $id = is_string($id) && preg_match('/\A[0-9]{1,20}\z/', $id) === 1 ? $id : null;
