@@ -96,6 +96,6 @@ pins the order, so a new settings screen fails it until it is given a place.
   has saved; left out, the saved page would go on asking. The Inertia screens use `useUnsavedGuard`, as
   the member pages do.
 
-[`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces the first two,
+[`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces the first,
 [`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) the third,
 [`AdminUnsavedChangesTest`](../../tests/Feature/Filament/AdminUnsavedChangesTest.php) the last.

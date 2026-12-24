@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
-use App\Admin\Items\GroupCategories;
 use App\Admin\Settings\Screens\DesignSettings;
-use App\Admin\Settings\Screens\GroupSettings;
 use App\Admin\Settings\Screens\HtmlInsertionSettings;
 use App\Admin\Settings\Screens\ThemeSettings;
 use App\Features\Auth\RegistrationMode;
 use App\Filament\Pages\BrandingSettings;
-use App\Filament\Resources\Groups\Pages\ListGroups;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Filament\Facades\Filament;
@@ -55,7 +52,6 @@ class AdminScreenLinksTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, $registration->value);
 
         $links = [
-            ListGroups::class => [GroupSettings::getUrl(), GroupCategories::getUrl()],
             BrandingSettings::class => [ThemeSettings::getUrl()],
         ];
         $opens = [

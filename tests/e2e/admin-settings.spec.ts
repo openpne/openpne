@@ -19,8 +19,8 @@ test('an administrator changes a setting, is asked before leaving it unsaved, an
 
     await menu.getByRole('link', { name: 'AI account settings' }).click();
     await expect(page.getByRole('heading', { name: 'AI account settings', level: 1 })).toBeVisible();
-    await menu.getByRole('link', { name: 'Operation history' }).click();
-    await expect(page).toHaveURL(/\/admin\/operations$/);
+    await menu.getByRole('link', { name: 'Logo & color settings' }).click();
+    await expect(page).toHaveURL(/\/admin\/branding-settings$/);
     await page.goBack();
     await menu.getByRole('link', { name: 'Link preview settings' }).click();
     await expect(preview).toBeChecked({ checked: !before });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Admin\Dashboard\Dashboard;
+use App\Admin\Groups\GroupListScreen;
 use App\Admin\Members\InviteMembers;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Admin\Settings\Screens\SnsBaseSettings;
@@ -13,7 +14,6 @@ use App\Features\Auth\RegistrationMode;
 use App\Features\Group\Actions\CreateDefaultGroup;
 use App\Features\Group\GroupRole;
 use App\Features\Group\JoinPolicy;
-use App\Filament\Resources\Groups\GroupResource;
 use App\Http\Middleware\SetLocale;
 use App\Models\AdminOperation;
 use App\Models\Group;
@@ -178,7 +178,7 @@ class FirstStepsTest extends TestCase
         $this->leaveTheAdministratorAlone();
         $group = Group::factory()->create();
         $step = $this->assertStep(self::EVERYONE);
-        $this->assertSame(GroupResource::getUrl(), $step['screen']['url']);
+        $this->assertSame(GroupListScreen::getUrl(), $step['screen']['url']);
         $this->assertFalse($step['createsGroup']);
 
         $group->update(['is_default' => true]);

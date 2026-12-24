@@ -95,9 +95,8 @@ Filament's own search SQL compares through the column's collation, and told to f
 the column in SQL and the term in PHP, which disagree for some letters (`İstanbul`, `ΟΣ`) so that a
 name would not find itself. Filament also requires every word of the term, each in any column. The
 panel does not use its SQL: each searchable text column passes a `searchable(query:)` built on
-`CollatedSearch` or `SearchCollation`, an ID column matches whole numbers exactly (`IdSearch`),
-and each resource with a record title uses `CollatedGlobalSearch`, so the global search, which
-the admin panel has switched off, would not skip the helper if switched on.
+`CollatedSearch` or `SearchCollation`, and an ID column matches whole numbers exactly (`IdSearch`). The
+lists of `app/Admin` name the same two in `searches()`.
 
 ### Guards
 
