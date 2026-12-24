@@ -82,6 +82,9 @@ class MemberConfigController extends Controller
             'mail' => MemberConfigCategory::Notification,
             default => null,
         };
+        if ($renamed === MemberConfigCategory::Email && SurfaceResolver::canonicalSurface($request, 'member') === SurfaceResolver::MODERN) {
+            return redirect()->route('member.config.email.edit');
+        }
         if ($renamed !== null) {
             return redirect()->route('member.config', ['category' => $renamed->value]);
         }

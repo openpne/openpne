@@ -53,6 +53,7 @@ class Op3LegacyLinkRedirectTest extends TestCase
             $this->get('/?m=pc&a=page_c_home&target_c_commu_id=2')->assertRedirect('/community/2');
             $this->get('/?m=pc&a=page_fh_friend_list&target_c_member_id=3&page=2')->assertRedirect('/friend/list?id=3');
             $this->get('/?m=pc&a=page_fh_friend_list')->assertRedirect('/friend/list');
+            $this->get('/?m=pc&a=page_c_member_list&target_c_commu_id=2')->assertRedirect('/community/member/list?id=2');
             $this->get('/?m=pc&a=page_h_diary_list_all')->assertRedirect('/diary/list');
         }
     }
@@ -61,7 +62,7 @@ class Op3LegacyLinkRedirectTest extends TestCase
     {
         $this->actingAs(Member::factory()->create());
 
-        foreach (['a=page_h_home', 'a=page_fh_diary', 'a=page_fh_diary&target_c_diary_id=1%2F..', 'a=page_fh_diary&target_c_diary_id[]=1', 'a[]=page_fh_diary', 'a=x'] as $query) {
+        foreach (['a=page_h_home', 'a=page_fh_diary', 'a=page_c_member_list', 'a=page_fh_diary&target_c_diary_id=1%2F..', 'a=page_fh_diary&target_c_diary_id[]=1', 'a[]=page_fh_diary', 'a=x'] as $query) {
             $this->get('/?'.$query)->assertOk();
         }
     }

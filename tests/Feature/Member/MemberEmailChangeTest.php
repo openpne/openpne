@@ -373,6 +373,12 @@ class MemberEmailChangeTest extends TestCase
             $this->actingAs($member)->get('/member/config?category='.$category)
                 ->assertRedirect(route('member.config', ['category' => 'email']));
         }
+
+        config(['openpne.surface_mode' => 'modern_default']);
+        foreach (['pcAddress', 'mobileAddress'] as $category) {
+            $this->actingAs($member)->get('/member/config?category='.$category)
+                ->assertRedirect(route('member.config.email.edit'));
+        }
     }
 
     public function test_a_modern_email_change_request_redirects_to_the_bare_config(): void

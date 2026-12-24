@@ -16,7 +16,7 @@ class RedirectOpenpne2Urls
 {
     /**
      * OpenPNE 3's own map (apps/pc_frontend/config/op2urls.php), without the pages OpenPNE 4 lacks.
-     * A page whose path holds `{id}` needs its parameter; for the rest it is optional.
+     * A page whose address holds `{id}` needs its parameter; for the rest it is optional.
      *
      * @var array<string, array{0: string, 1: ?string}>
      */
@@ -33,9 +33,9 @@ class RedirectOpenpne2Urls
         'page_h_diary_list_friend' => ['/diary/listFriend', null],
         'page_fh_comment_list' => ['/diary/comment/history', null],
         'page_c_home' => ['/community/{id}', 'target_c_commu_id'],
-        'page_c_join_request' => ['/community/join', 'target_c_commu_id'],
-        'page_c_join_commu' => ['/community/join', 'target_c_commu_id'],
-        'page_c_member_list' => ['/community/member/list', 'target_c_commu_id'],
+        'page_c_join_request' => ['/community/join?id={id}', 'target_c_commu_id'],
+        'page_c_join_commu' => ['/community/join?id={id}', 'target_c_commu_id'],
+        'page_c_member_list' => ['/community/member/list?id={id}', 'target_c_commu_id'],
         'page_c_edit_member' => ['/community/member/manage/{id}', 'target_c_commu_id'],
         'page_fh_com_list' => ['/community/joinList', 'target_c_member_id'],
         'page_h_com_find_all' => ['/community/search', null],
