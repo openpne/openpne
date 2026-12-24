@@ -48,6 +48,8 @@ test('a settings screen reached with Back shows what is stored, and a save there
     await label.click();
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    // Until the visit has finished the form still counts as unsaved, and Back would be asked about.
+    await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
 
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'AI account settings', level: 1 })).toBeVisible();
