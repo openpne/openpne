@@ -197,7 +197,8 @@ return [
     | requires the CAPTCHA — a soft escalation, never a lockout, so it cannot be
     | weaponised to lock a member out. Complements the per-(email, IP) login rate
     | limiter (FortifyServiceProvider), which a single IP spraying many addresses
-    | slips past. Has no effect when the CAPTCHA is disabled.
+    | slips past. A sign-in takes off the failures for its own account only. Has no
+    | effect when the CAPTCHA is disabled.
     |
     */
 

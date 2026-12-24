@@ -369,14 +369,16 @@ A queued notification decides its channels when it is *enqueued* and delivers th
 kinds that gap is harmless: the recipient already holds the thing being announced. It is not harmless
 where the mail carries content the recipient's access to can lapse — a ban, a new block, a revoked
 friendship on a Friends thread, a member who has left the group, a message the recipient has purged —
-so every timeline notification, the event date-or-place notice, the event participation notice, both group talk notifications (the mention and the per-message
-broadcast, which additionally re-checks whether the room was quieted and whether the message has since been read), the
-direct message and the new-diary broadcast (whose mail quotes a diary the author may since have
-narrowed) re-run their eligibility in `shouldSend()`, the one hook `NotificationSender` consults
+so every timeline notification, every topic, event and board-comment notice, the event date-or-place
+notice, the event participation notice, both group talk notifications (the mention and the per-message
+broadcast, which additionally re-checks whether the room was quieted and whether the message has since been read), the direct
+message, the new-diary broadcast and the diary comment (the author may since have narrowed the diary)
+re-run their eligibility in `shouldSend()`, the one hook `NotificationSender` consults
 immediately before each channel send
 ([`TimelineNotificationEligibility`](../../app/Features/Timeline/TimelineNotificationEligibility.php),
 [`GroupTalkNotificationEligibility`](../../app/Features/GroupTalk/GroupTalkNotificationEligibility.php),
-[`DiaryAccess`](../../app/Features/Diary/DiaryAccess.php),
+[`GroupBoardNotificationEligibility`](../../app/Features/Group/GroupBoardNotificationEligibility.php),
+[`DiaryNotificationEligibility`](../../app/Features/Diary/DiaryNotificationEligibility.php),
 and [`DirectMessageReceivedNotification`](../../app/Notifications/DirectMessage/DirectMessageReceivedNotification.php)'s
 own, which re-reads the recipient's opt-out for that channel too). `via()` cannot serve this: it runs
 at enqueue time, and `SendQueuedNotifications` replays the channels decided back then.
