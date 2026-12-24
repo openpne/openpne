@@ -50,6 +50,10 @@ the rest. Class names leave out the leading `App\`.
 - **Laravel's defaults for packages OpenPNE does not use** are gone: `composer.json` no longer publishes
   `laravel-assets` after an update or allows Pest's plugin, and `phpunit.xml` no longer switches Pulse, Telescope and
   Nightwatch off. A site that added such a package keeps those lines.
+- **`openspout/openspout`** is no longer installed: `replace` in `composer.json` leaves it out. Only the
+  Excel files of Filament's `ExportAction` and `ExportBulkAction` need it, and OpenPNE has neither. A site whose own
+  Filament screens export takes that line out, runs `composer update openspout/openspout`, and deletes
+  `tests/Feature/Architecture/LeftOutPackagesTest.php`. Filament's import works without it.
 - **The `local` disk** (`config/filesystems.php`) no longer has `serve`, so the routes `storage.local` and
   `storage.local.upload` are gone. A site whose own code calls `temporaryUrl()` or `temporaryUploadUrl()` on that
   disk, or whose own Filament screens show files kept on it (`ImageColumn`, a `FileUpload` that stores), puts
