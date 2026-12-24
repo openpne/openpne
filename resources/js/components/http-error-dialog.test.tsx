@@ -9,9 +9,12 @@ import { renderWithProviders } from '@/lib/test-render';
 vi.mock('@/lib/i18n', () => ({ useT: () => (key: string) => key }));
 vi.mock('laravel-react-i18n', () => ({ useLaravelReactI18n: () => ({ t: (key: string) => key }) }));
 
+const visit = { url: new URL('https://sns.example.com/'), async: false, prefetch: false };
+
 describe('copyFor', () => {
     it('maps the statuses a member can meet to their own words and action', () => {
         expect(copyFor(419)).toMatchObject({ title: 'Your session has expired', action: 'sign-in' });
+        expect(copyFor(0)).toMatchObject({ title: 'Could not connect', action: 'close' });
         expect(copyFor(401).action).toBe('sign-in');
         expect(copyFor(403)).toMatchObject({ title: 'You cannot do that', action: 'close' });
         expect(copyFor(404)).toMatchObject({ title: 'Not Found', action: 'close' });
@@ -53,7 +56,7 @@ describe('focus on closing', () => {
         const send = screen.getByRole('button', { name: 'Send' });
 
         send.focus();
-        document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit: {} } }));
+        document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit } }));
         rerender(page(true));
         // The test DOM keeps focus on a button that becomes disabled; a browser drops it.
         send.blur();
@@ -73,7 +76,7 @@ describe('focus on closing', () => {
             const [sending, setSending] = useState(false);
             const remove = async () => {
                 if (await confirm({ title: 'Delete this?' })) {
-                    document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit: {} } }));
+                    document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit } }));
                     setSending(true);
                     setTimeout(() => {
                         fail();
@@ -118,8 +121,8 @@ describe('focus on closing', () => {
         const save = screen.getByRole('button', { name: 'Save' });
 
         save.focus();
-        document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit: {} } }));
-        document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit: {} } }));
+        document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit } }));
+        document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit } }));
         save.blur();
         act(() => raiseHttpFailure(500));
         fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
