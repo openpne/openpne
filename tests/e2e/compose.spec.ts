@@ -99,7 +99,7 @@ test.describe('on a phone', () => {
 
         await page.getByRole('button', { name: 'Post' }).tap();
         await expect(page).toHaveURL(/\/diary\/\d+$/);
-        await expect(page.getByRole('paragraph').filter({ hasText: 'Low tide, mind the rocks' })).toBeVisible();
+        await expect(page.getByRole('main').getByRole('paragraph').filter({ hasText: 'Low tide, mind the rocks' })).toBeVisible();
         await expect(page.locator('strong').filter({ hasText: 'mind the rocks' })).toHaveText('mind the rocks');
         await expectThePhoto(page);
     });
