@@ -53,7 +53,7 @@
     --color-sunday: var(--sunday);
     --color-saturday: var(--saturday);
     /* Form-field surface: bg-field is the recessed control fill (background-only — no text-field),
-       border-field-border is one step darker than the card border so a control reads as a distinct
+       border-field-border is darker than the card border so a control reads as a distinct
        well. Asymmetric by mode: light = near-white raised, dark = darker-than-card recessed. */
     --color-field: var(--field);
     --color-field-border: var(--field-border);
@@ -257,10 +257,9 @@
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.26 0.006 83);
     --border: oklch(0.90 0.005 83);
-    /* Split from --border and darker (~slate-300): the control boundary reads clearly against both
-       the page and a white card. Resting borders are perceptual separation, not an SC 1.4.11 3:1
-       indicator — the hard focus/invalid affordances (below) carry that. */
-    --input: oklch(0.845 0.01 83);
+    /* Split from --border and darker: a control's boundary keeps the 3:1 of WCAG 2.2 SC 1.4.11 against
+       the page, a card and its own fill, as --field-border does and in dark too (contrast.test.ts). */
+    --input: oklch(0.645 0.008 83);
     /* Faint-blue focus ring (the one chromatic accent; the per-site brand color overrides --primary
        only, never this — an arbitrary admin color cannot guarantee the 3:1 a ring must clear). Used
        solid so it clears 3:1 on the field/page; a /50 opacity would drop to ~1.9:1. */
@@ -295,7 +294,7 @@
     --paper: oklch(1 0 0);
     /* Field fill: near-white so it lifts on the page (0.977) and reads as a faint well in a white card. */
     --field: oklch(0.995 0.002 83);
-    --field-border: oklch(0.845 0.01 83);
+    --field-border: oklch(0.645 0.008 83);
     --card-shadow: 0 1px 2px 0 oklch(0 0 0 / 0.04), 0 1px 3px 0 oklch(0 0 0 / 0.07);
     --elevated-shadow: 0 10px 25px -5px oklch(0 0 0 / 0.12), 0 4px 10px -6px oklch(0 0 0 / 0.1);
 }
@@ -309,7 +308,7 @@
     --card: oklch(0.216 0.005 83);
     --card-foreground: oklch(0.965 0.003 83);
     --border: oklch(1 0 0 / 12%);
-    --input: oklch(1 0 0 / 22%);
+    --input: oklch(1 0 0 / 38%);
     --ring: oklch(0.64 0.11 256);
     --primary: oklch(0.92 0.004 83);
     --primary-foreground: oklch(0.25 0.01 83);
@@ -334,7 +333,7 @@
     --saturday: oklch(0.74 0.13 256);
     /* Recessed well: darker than the card (0.216) so a field looks inset in dark. */
     --field: oklch(0.185 0.004 83);
-    --field-border: oklch(1 0 0 / 22%);
+    --field-border: oklch(1 0 0 / 38%);
     /* Shadows do little on dark; the lighter border carries elevation. */
     --card-shadow: 0 1px 2px 0 oklch(0 0 0 / 0.4), 0 1px 3px 0 oklch(0 0 0 / 0.3);
     --elevated-shadow: 0 10px 30px -5px oklch(0 0 0 / 0.6);
