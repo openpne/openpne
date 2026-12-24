@@ -385,6 +385,16 @@ class MetadataExtractorTest extends TestCase
         $this->assertSame('https://example.com/oembed', $metadata->oembedUrl);
     }
 
+    /** A page of the size limit, which took a minute while a tree was built of it. */
+    public function test_a_deeply_nested_page_is_read_in_time(): void
+    {
+        $started = microtime(true);
+        $metadata = $this->extract(str_repeat('<div>', 100_000).'<title>Deep</title>');
+
+        $this->assertSame('Deep', $metadata->title);
+        $this->assertLessThan(10, microtime(true) - $started);
+    }
+
     private function extract(string $html, ?string $charset = null, string $url = self::URL): LinkMetadata
     {
         return (new MetadataExtractor)->extract($html, $charset, $url);
