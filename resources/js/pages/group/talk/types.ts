@@ -2,7 +2,7 @@ import type { PollData } from '@/lib/polls/types';
 import type { StickerPicture } from '@/components/stickers/picture-sticker';
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
-import type { LinkCardData } from '@/components/link-card';
+import type { LinkCardControl, LinkCardData } from '@/components/link-card';
 import type { VideoData } from '@/components/youtube-videos';
 import type { ChatPage, ChatReactionChip, ChatStreamRow, ChatUnreadSnapshot } from '@/lib/chat/types';
 import type { MentionEntity } from '@/lib/entity-split';
@@ -27,6 +27,7 @@ export interface TalkMessage extends ChatStreamRow {
     files: AttachmentFile[];
     /** First URL in the body, previewed; null when there is none, or while it is still being fetched. */
     linkCard: LinkCardData | null;
+    linkCardControl: LinkCardControl | null;
     videos: VideoData[];
     poll: PollData | null;
     linkedPoll: PollData | null;

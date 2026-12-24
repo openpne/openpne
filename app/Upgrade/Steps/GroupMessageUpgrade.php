@@ -46,7 +46,7 @@ class GroupMessageUpgrade extends UpgradeStep
     /** A null link_card_synced_at is the "never examined" state the read path fetches a card for. */
     public function targetDefaults(): array
     {
-        return ['reactions_version', 'link_card_id', 'link_card_synced_at', 'edited_at', 'sticker', 'sticker_id'];
+        return ['reactions_version', 'link_card_id', 'link_card_synced_at', 'hidden_link_card_id', 'edited_at', 'sticker', 'sticker_id'];
     }
 
     public function nullGuards(): array

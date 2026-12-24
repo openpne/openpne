@@ -20,7 +20,7 @@ final class BodyAttachments
     private const SOURCE_LENGTH = 100;
 
     /**
-     * @return array{linkCard: array<string, mixed>|null, videos: list<array{id: string, start: int|null, url: string, source: string, title: string|null}>, poll: array<string, mixed>|null, linkedPoll: array<string, mixed>|null}
+     * @return array{linkCard: array<string, mixed>|null, linkCardControl: array{url: string, link: string, hidden: bool}|null, videos: list<array{id: string, start: int|null, url: string, source: string, title: string|null}>, poll: array<string, mixed>|null, linkedPoll: array<string, mixed>|null}
      */
     public static function for(Model $record, ?Member $viewer): array
     {
@@ -43,7 +43,33 @@ final class BodyAttachments
             }
         }
 
-        return ['linkCard' => $card, 'videos' => $videos, 'poll' => $poll, 'linkedPoll' => $linked];
+        return ['linkCard' => $card, 'linkCardControl' => self::control($record, $viewer, $card !== null, $videos), 'videos' => $videos, 'poll' => $poll, 'linkedPoll' => $linked];
+    }
+
+    /**
+     * Where the author takes the card off or puts it back; null for everyone else, and where neither would change anything.
+     *
+     * @param  list<array<string, mixed>>  $videos
+     * @return array{url: string, link: string, hidden: bool}|null
+     */
+    private static function control(Model $record, ?Member $viewer, bool $drawn, array $videos): ?array
+    {
+        if ($viewer === null || (int) $record->getAttribute('member_id') !== (int) $viewer->getKey()) {
+            return null;
+        }
+
+        $hidden = ! $drawn && $record->hidesLinkCard();
+        if (! $drawn && (! $hidden || LinkCardSerializer::card($record, $viewer, evenHidden: true) === null)) {
+            return null;
+        }
+
+        $link = $record->getRelationValue('linkCard')->url;
+        // Taken off while videos were not played here: the player stands in the card's place now.
+        if ($hidden && in_array(YoutubeVideo::fromUrl($link)?->id, array_column($videos, 'id'), true)) {
+            return null;
+        }
+
+        return ['url' => route('linkCard.visibility', ['context' => CardContext::forRecord($record)?->value, 'record' => $record->getKey()]), 'link' => $link, 'hidden' => $hidden];
     }
 
     /**

@@ -71,7 +71,7 @@ final class LinkCardSync
             return;
         }
 
-        if (! $this->settings->enabled()) {
+        if (! $this->settings->enabled() || $record->hidesLinkCard()) {
             return;
         }
 

@@ -52,6 +52,6 @@ class GroupEventUpgrade extends UpgradeStep
      */
     public function targetDefaults(): array
     {
-        return ['format', 'link_card_id', 'link_card_synced_at', 'edited_at', 'open_time'];
+        return ['format', 'link_card_id', 'link_card_synced_at', 'hidden_link_card_id', 'edited_at', 'open_time'];
     }
 }
