@@ -1,17 +1,16 @@
 import { createInertiaApp, type ResolvedComponent, router } from '@inertiajs/react';
-import { LaravelReactI18nProvider } from 'laravel-react-i18n';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
 import { MemberLayout } from '@/components/member-layout';
 import { PageAnnouncer } from '@/components/page-announcer';
-import { SyncLocaleWithServer } from '@/components/sync-locale';
 import { TooltipProvider } from '@/components/ui/tooltip';
 // Imported here, not from the settings page's `useColorMode`, so the color-mode listener installs
 // on every Modern page.
 import '@/lib/color-mode';
 import { installBackNav } from '@/lib/back-nav';
 import { currentXsrfCookieName } from '@/lib/csrf';
+import { installDocumentLocale } from '@/lib/document-locale';
 import { installDragSelect } from '@/lib/drag-select';
 import { conversationVisitOptions } from '@/lib/chat/opening-scroll';
 import { installHistoryRestore } from '@/lib/history-restore';
@@ -75,28 +74,17 @@ void createInertiaApp({
         installHistoryRestore();
         installRevalidateOnRestore(router);
         installLinkPreview(router);
-        const locale = (props.initialPage.props as PageProps).locale;
+        installDocumentLocale(router);
         createRoot(el).render(
-            <LaravelReactI18nProvider
-                locale={locale}
-                // See docs/internals/i18n.md, "Inertia / React wiring".
-                fallbackLocale="en"
-                // Eager so the active locale's dictionary is present on the first paint; a lazy
-                // glob loads it in a post-mount effect, so the first render shows raw English keys
-                // and then swaps.
-                files={import.meta.glob('/lang/*.json', { eager: true })}
-            >
-                <SyncLocaleWithServer />
-                {/* One provider for the whole app: `skipDelayDuration` is shared state, so
-                    per-tooltip providers would each start their own delay again. */}
-                {/* disableHoverableContent: a hoverable panel floats over the neighbouring icon and
-                    eats the pointer that would have raised that icon's own label. */}
-                <TooltipProvider delayDuration={500} skipDelayDuration={300} disableHoverableContent>
-                    <App {...props} />
-                    <HttpErrorDialog />
-                    <PageAnnouncer />
-                </TooltipProvider>
-            </LaravelReactI18nProvider>,
+            // One provider for the whole app: `skipDelayDuration` is shared state, so
+            // per-tooltip providers would each start their own delay again.
+            // disableHoverableContent: a hoverable panel floats over the neighbouring icon and
+            // eats the pointer that would have raised that icon's own label.
+            <TooltipProvider delayDuration={500} skipDelayDuration={300} disableHoverableContent>
+                <App {...props} />
+                <HttpErrorDialog />
+                <PageAnnouncer />
+            </TooltipProvider>,
         );
     },
     progress: {

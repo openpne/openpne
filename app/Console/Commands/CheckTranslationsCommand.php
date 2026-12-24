@@ -480,8 +480,7 @@ class CheckTranslationsCommand extends Command
     }
 
     /**
-     * The laravel-react-i18n Vite parser recurses subdirectories into `dir.file.key` keys while
-     * Laravel's loader reads only top-level `{group}.php`, so a subdirectory diverges between them.
+     * The groups are listed from the top level alone, so what is in a subdirectory would be checked by nothing.
      *
      * @return int number of offending subdirectories
      */
@@ -517,8 +516,7 @@ class CheckTranslationsCommand extends Command
     }
 
     /**
-     * laravel-react-i18n merges `php_{locale}.json` after `{locale}.json`, so a PHP-namespace key
-     * silently wins over a colliding JSON key.
+     * Laravel reads the JSON dictionary first, so a colliding JSON key silently wins over the PHP group's.
      *
      * @return int number of colliding JSON keys
      */

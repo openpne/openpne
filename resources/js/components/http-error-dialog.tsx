@@ -1,10 +1,8 @@
-// The package's `t` rather than `useT`: this renders outside Inertia's `<App>`, where `usePage()`
-// throws, so its copy carries no term placeholder.
 import { useRef } from 'react';
-import { useLaravelReactI18n } from 'laravel-react-i18n';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Heading } from '@/components/ui/heading';
+import { lookUp } from '@/lib/dictionary';
 import { dismissHttpFailure, useHttpFailure } from '@/lib/http-exception';
 
 type Action = 'close' | 'reload' | 'sign-in';
@@ -37,11 +35,12 @@ export function copyFor(status: number): Copy {
 
 /**
  * Mounted beside the Inertia app rather than inside a page: a page's own tree is replaced on
- * navigation, and the reply that fails may be the navigation itself.
+ * navigation, and the reply that fails may be the navigation itself. `usePage()` throws out here, so the text is
+ * looked up without `useT`: it follows `<html lang>` and carries no term placeholder.
  */
 export function HttpErrorDialog() {
     const failure = useHttpFailure();
-    const { t } = useLaravelReactI18n();
+    const t = (key: string) => lookUp(key);
     const copy = copyFor(failure?.status ?? 500);
     // The failure is already cleared when the dialog hands focus back.
     const returnTo = useRef<HTMLElement | null>(null);

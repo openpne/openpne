@@ -7,7 +7,6 @@ import { dismissHttpFailure, installHttpExceptionHandling, raiseHttpFailure } fr
 import { renderWithProviders } from '@/lib/test-render';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => (key: string) => key }));
-vi.mock('laravel-react-i18n', () => ({ useLaravelReactI18n: () => ({ t: (key: string) => key }) }));
 
 describe('copyFor', () => {
     it('maps the statuses a member can meet to their own words and action', () => {
