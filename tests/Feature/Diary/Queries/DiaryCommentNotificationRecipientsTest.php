@@ -82,4 +82,29 @@ class DiaryCommentNotificationRecipientsTest extends TestCase
 
         $this->assertSame([[$friend->getKey(), CommentReason::Related]], $this->reasonsOf($recipients));
     }
+
+    public function test_a_block_on_a_member_keeps_their_ai_account_from_hearing_too(): void
+    {
+        $diary = Diary::factory()->create();
+        $commenter = Member::factory()->create();
+        $blocked = Member::factory()->create();
+        $ai = Member::factory()->aiAccount($blocked)->create();
+        $this->comment($diary, $ai);
+        $this->assertContains((int) $ai->getKey(), $this->idsOf(app(DiaryCommentNotificationRecipients::class)($diary, $commenter)));
+
+        $this->block($commenter, $blocked);
+
+        $this->assertNotContains((int) $ai->getKey(), $this->idsOf(app(DiaryCommentNotificationRecipients::class)($diary, $commenter)));
+    }
+
+    /** What every member may read takes no look at who is a friend. */
+    public function test_a_diary_open_to_all_members_asks_about_no_friendship(): void
+    {
+        $diary = Diary::factory()->create();
+        $this->comment($diary, Member::factory()->create());
+
+        $queries = $this->applicationQueryCounts(fn () => app(DiaryCommentNotificationRecipients::class)($diary, Member::factory()->create()));
+
+        $this->assertSame([], array_filter(array_keys($queries), fn (string $sql): bool => str_contains($sql, 'friendships')));
+    }
 }

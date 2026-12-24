@@ -239,6 +239,16 @@ row is never duplicated per channel.
 [`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) load only the choices that differ from the defaults
 ([`BroadcastChoices`](../../app/Notifications/Settings/BroadcastChoices.php)).
 
+On the `database` queue the jobs of one chunk are committed together
+([`JobTable`](../../app/Queue/JobTable.php)). Committed one by one, each waits for the disk: 20,199
+recipients took 16.8 s on MySQL 8.4 with its default settings and take 8.2 s now, and on a slower disk
+the broadcast would pass the worker's 60 s limit, after which it is retried from its first recipient
+and never reaches its last. A chunk whose connection is lost before its commit is queued once more, since
+nothing of it was stored. `sync` and `deferred` send inside the loop, so there no transaction is open.
+
+The members already in a comment thread are read at once too
+([`CoCommenters`](../../app/Notifications/CoCommenters.php)), not in a job: the commenter waits for that.
+
 New community topic/event postings broadcast the same way ([`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php)),
 but to the community's confirmed members (minus the author / banned / blocked) and gated by a single
 new-post kind — no friends-only variant. Their mail leg also needs the shared (configurable)

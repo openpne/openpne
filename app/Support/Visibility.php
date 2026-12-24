@@ -34,6 +34,15 @@ enum Visibility: int
     }
 
     /**
+     * Whether something of $owner's at this level is open to $viewer, who are both members; a block is
+     * the caller's to ask. What every member may see is answered without reading whether the two are friends.
+     */
+    public function opensTo(Member $viewer, Member $owner): bool
+    {
+        return $this->value <= self::Members->value || $this->value <= self::clearanceFor($viewer, $owner)->value;
+    }
+
+    /**
      * OpenPNE 3 public_flag: SNS=1, friend=2, private=3, web=4; anything else, including the invalid 0
      * default, is Members. The per-value upgrade's SQL CASE keeps NULL as "use the field default" instead.
      */

@@ -13,7 +13,7 @@
         @php
             $items = $participants->map(fn ($member) => [
                 'url' => route('member.profile.show', $member),
-                'file' => $member->avatar?->file,
+                'file' => $member->avatarFile(),
                 'name' => $member->name,
                 'isAi' => $member->isAiAccount(),
                 'count' => \App\Support\Feature::Friend->enabled() ? $member->friendships_count : null,

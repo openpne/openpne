@@ -3,6 +3,7 @@
 namespace App\Files;
 
 use App\Models\File;
+use App\Models\TimelinePost;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -49,6 +50,21 @@ final class PostAttachments
     public static function pictureFileIds(): Builder
     {
         return File::query()->select('id')->whereIn('type', ImageSpec::rasterMimes());
+    }
+
+    /**
+     * partition() of the post's own slots, for drawing them: the row in hand is the one FilePolicy would
+     * otherwise read again to sign their URLs.
+     *
+     * @return array{images: Collection<int, Model>, files: Collection<int, Model>}
+     */
+    public static function of(TimelinePost $post): array
+    {
+        if ($post->images->isNotEmpty()) {
+            app(FileOwners::class)->note($post);
+        }
+
+        return self::partition($post->images);
     }
 
     /**

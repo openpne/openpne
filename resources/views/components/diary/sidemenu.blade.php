@@ -4,7 +4,7 @@
 {{-- The author's avatar box (always rendered, no_image fallback when unset) linked to their
      profile, then their name. --}}
 <x-classic.parts name="memberImageBox" :hand-written="true">
-    @php($avatar = $member->avatar?->file)
+    @php($avatar = $member->avatarFile())
     <p class="photo"><a href="{{ route('member.profile.show', $member) }}"><x-classic.image :file="$avatar" :size="120" :alt="$member->name" /></a></p>
     <p class="text"><a href="{{ route('member.profile.show', $member) }}">{{ $member->name }}</a><x-classic.ai-mark :is-ai="$member->isAiAccount()" /></p>
 </x-classic.parts>

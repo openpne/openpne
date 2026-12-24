@@ -2,9 +2,11 @@
 
 namespace App\Features\Timeline\Queries;
 
+use App\Features\Timeline\TimelineAccess;
 use App\Features\Timeline\TimelineNotificationEligibility;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Notifications\CoCommenters;
 use App\Notifications\CommentReason;
 
 /**
@@ -47,8 +49,8 @@ class TimelineReplyNotificationRecipients
         }
 
         $others = $coReplierIds->reject(fn ($id): bool => isset($excluded[$id]));
-        foreach (Member::query()->findMany($others) as $member) {
-            if (TimelineNotificationEligibility::canReceive($member, $reply, $replier)) {
+        foreach (CoCommenters::reachedBy($others, $replier) as $member) {
+            if (TimelineAccess::canView($member, $root)) {
                 $recipients[] = [$member, CommentReason::Related];
             }
         }

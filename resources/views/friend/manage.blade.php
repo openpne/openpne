@@ -18,7 +18,7 @@
             <div class="item"><table><tbody>
                 @foreach ($friends as $friend)
                     <tr>
-                        <td class="photo"><a href="{{ route('member.profile.show', $friend) }}"><x-classic.image :file="$friend->avatar?->file" :size="76" :alt="$friend->name" /></a><br /><a href="{{ route('member.profile.show', $friend) }}">{{ $friend->name }}</a></td>
+                        <td class="photo"><a href="{{ route('member.profile.show', $friend) }}"><x-classic.image :file="$friend->avatarFile()" :size="76" :alt="$friend->name" /></a><br /><a href="{{ route('member.profile.show', $friend) }}">{{ $friend->name }}</a></td>
                         <td class="delete"><a href="{{ route('friend.unlink.show', $friend) }}">{{ __('Delete from %my_friend%.') }}</a></td>
                     </tr>
                 @endforeach

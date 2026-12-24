@@ -62,7 +62,7 @@
                     @php($url = route('diary.show', $entry))
                     <div class="ditem"><div class="item"><table><tbody>
                         <tr>
-                            <td rowspan="4" class="photo"><a href="{{ $url }}"><x-classic.image :file="$entry->member->avatar?->file" :size="76" :alt="$entry->member->name" /></a></td>
+                            <td rowspan="4" class="photo"><a href="{{ $url }}"><x-classic.image :file="$entry->member->avatarFile()" :size="76" :alt="$entry->member->name" /></a></td>
                             <th>{{ __('%Nickname%') }}</th><td>{{ $entry->member->name }}<x-classic.ai-mark :is-ai="$entry->member->isAiAccount()" /></td>
                         </tr>
                         <tr>

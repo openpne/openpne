@@ -49,6 +49,9 @@ side of it.
 seeds one matrix and asserts that every row says what opening that conversation says, and that the
 rows are exactly the conversations with anything in them.
 
+The total comes back with the page's rows (`count(*) over ()`): every message of the viewer's is ranked
+to find the newest of each conversation, and a count of its own would rank them all twice.
+
 **Drafts ride under the list.** A draft has no receipt, so it is in neither arm of any conversation
 and has nowhere else to be found; the mailbox's drafts box is a section of this screen.
 

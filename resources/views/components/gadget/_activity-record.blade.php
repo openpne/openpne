@@ -3,8 +3,8 @@
      span.public_flag / ul.operation) are the custom-CSS seam, so they mirror OpenPNE 3 exactly. The
      delete control shows on the viewer's own posts, and on every row for an administrator. --}}
 @php($author = $post->member)
-@php($avatar = $author->avatar?->file)
-@php($images = \App\Files\PostAttachments::partition($post->images)['images']->filter(fn ($image) => $image->file !== null)->take(3))
+@php($avatar = $author->avatarFile())
+@php($images = \App\Files\PostAttachments::of($post)['images']->filter(fn ($image) => $image->file !== null)->take(3))
 <li class="activity" data-timeline-id="{{ $post->getKey() }}">
     <div class="box_memberImage">
         <p><a href="{{ route('member.profile.show', $author) }}"><x-classic.image :file="$avatar" :size="48" :alt="$author->name" /></a></p>

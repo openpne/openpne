@@ -12,7 +12,7 @@
             <table>
                 <tr>
                     <th>{{ __('Photo') }}</th>
-                    <td><a href="{{ route('member.profile.show', $target) }}"><x-classic.image :file="$target->avatar?->file" :size="76" :alt="$target->name" /></a></td>
+                    <td><a href="{{ route('member.profile.show', $target) }}"><x-classic.image :file="$target->avatarFile()" :size="76" :alt="$target->name" /></a></td>
                 </tr>
                 <tr>
                     <th>{{ __('%Nickname%') }}</th>

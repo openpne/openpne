@@ -20,7 +20,7 @@
             <x-slot:heading>
                 <h3>{{ $owner->name }}<x-classic.ai-mark :is-ai="$owner->isAiAccount()" /></h3>
             </x-slot:heading>
-            @php($avatar = $owner->avatar?->file)
+            @php($avatar = $owner->avatarFile())
             <p><x-classic.image :file="$avatar" :size="120" :alt="$owner->name" /></p>
 
             @if ($fields->isEmpty() && $age === null && $aiOwner === null)
