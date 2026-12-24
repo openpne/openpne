@@ -25,6 +25,9 @@ Change that, not the files on the server, and put it on the server the way
 installs it. A site already changed on the server can be brought into such a repository at any time:
 [Find the changes](updating-with-an-agent.md#2-find-the-changes).
 
+A link from a Modern page to a page made with Blade is a plain `<a>`: Inertia's `<Link>` expects a Modern
+page and shows an error instead.
+
 Changes that meet the fewest conflicts later:
 
 - **Add files rather than rewrite them.** Put your own classes in a directory of their own
@@ -51,7 +54,7 @@ to know what has to survive and to choose when the release changed the same line
 - **What**: `/our-links` lists the links the office keeps. The side menu has a link to it.
 - **Why**: members kept asking the office for them.
 - **Files**: `app/Site/LinksController.php`, `resources/views/site/links.blade.php`,
-  a line in `routes/web.php`, a line in `resources/js/components/nav-drawer.tsx`,
+  a line in `routes/web.php`, an `<a>` in `resources/js/components/nav-drawer.tsx`,
   the table `site_links`.
 - **Uses from OpenPNE**: the `layouts.classic` view, `App\Models\Member`.
 - **If it conflicts**: the page has to stay. Where its link sits in the menu does not matter.
