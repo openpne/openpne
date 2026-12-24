@@ -106,6 +106,8 @@ const isOpen = (row: NavigationRow, here: string): boolean =>
     row.url === null || isCurrent(row, here) || row.children.some((child) => isCurrent(child, here));
 
 function Rows({ rows, here, onNavigate }: { rows: NavigationRow[]; here: string; onNavigate?: () => void }) {
+    const t = useT();
+
     return (
         <ul>
             {rows.map((row, index) => {
@@ -114,6 +116,7 @@ function Rows({ rows, here, onNavigate }: { rows: NavigationRow[]; here: string;
                     <>
                         <span className="min-w-0 flex-1">{row.label}</span>
                         {row.badge && <span className="rounded-full bg-muted px-2 text-xs text-muted-foreground">{row.badge}</span>}
+                        {row.newTab && <span className="sr-only" data-new-tab-notice={t('Opens in a new tab')} />}
                     </>
                 );
 
