@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Admin\AdminShell;
 use App\Auth\MemberSessions;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
@@ -10,6 +11,7 @@ use App\Models\Member;
 use App\Notifications\Push\WebPushConfig;
 use App\Services\SnsSettingService;
 use App\Services\TermService;
+use App\Support\AdminRealm;
 use App\Support\Autoplay;
 use App\Support\BrandColor;
 use App\Support\ClassicOnlyHandoff;
@@ -64,12 +66,32 @@ class HandleInertiaRequests extends Middleware
         return parent::onVersionChange($request, $response);
     }
 
+    public function rootView(Request $request): string
+    {
+        return AdminRealm::matches($request) ? 'admin' : parent::rootView($request);
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function share(Request $request): array
     {
         $locale = app()->getLocale();
+        if (AdminRealm::matches($request)) {
+            return [
+                ...parent::share($request),
+                'name' => sns_name(),
+                'navigation' => fn () => AdminShell::navigation(),
+                'flash' => [
+                    'status' => fn () => $request->session()->get('status'),
+                    'error' => fn () => $request->session()->get('error'),
+                ],
+                'locale' => $locale,
+                'timezone' => config('app.timezone'),
+                'terms' => fn () => $this->termsForClient($locale),
+            ];
+        }
+
         $user = $request->user('member');
 
         return [
