@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Support\CachedRows;
 use App\Support\OperatorContent;
 use App\Support\OperatorCss;
 use App\Support\SettingGroup;
@@ -73,9 +74,10 @@ class SnsSettingService
         if (! is_array($cached) || $cached['servedUnder'] !== $servedUnder) {
             $css = $this->customCss();
             $cached = ['servedUnder' => $servedUnder, 'version' => $css === '' ? null : OperatorCss::version(OperatorCss::served($css))];
-            // Filtering takes long enough for a save to land meanwhile, and its clearCache() has then already run.
-            if ($this->customCss() === $css) {
-                Cache::memo()->put(self::CSS_VERSION_CACHE_KEY, $cached, self::CACHE_TTL);
+            Cache::memo()->put(self::CSS_VERSION_CACHE_KEY, $cached, self::CACHE_TTL);
+            // As CachedRows does, for a save that landed meanwhile.
+            if ($this->customCss() !== $css) {
+                Cache::memo()->forget(self::CSS_VERSION_CACHE_KEY);
             }
         }
 
@@ -137,7 +139,7 @@ class SnsSettingService
      */
     private function coreOverrides(): array
     {
-        return Cache::memo()->remember(self::CORE_CACHE_KEY, self::CACHE_TTL, function (): array {
+        return CachedRows::remember(self::CORE_CACHE_KEY, self::CACHE_TTL, function (): array {
             if (! Schema::hasTable('sns_settings')) {
                 return [];
             }
@@ -157,7 +159,7 @@ class SnsSettingService
      */
     private function designOverrides(): array
     {
-        return Cache::memo()->remember(self::DESIGN_CACHE_KEY, self::CACHE_TTL, function (): array {
+        return CachedRows::remember(self::DESIGN_CACHE_KEY, self::CACHE_TTL, function (): array {
             if (! Schema::hasTable('sns_settings')) {
                 return [];
             }
@@ -176,7 +178,7 @@ class SnsSettingService
      */
     private function groupOverrides(string $cacheKey, SettingGroup $group): array
     {
-        return Cache::memo()->remember($cacheKey, self::CACHE_TTL, function () use ($group): array {
+        return CachedRows::remember($cacheKey, self::CACHE_TTL, function () use ($group): array {
             if (! Schema::hasTable('sns_settings')) {
                 return [];
             }
@@ -199,7 +201,7 @@ class SnsSettingService
 
     private function homeNotice(): string
     {
-        return Cache::memo()->remember(self::HOME_NOTICE_CACHE_KEY, self::CACHE_TTL, function (): string {
+        return CachedRows::remember(self::HOME_NOTICE_CACHE_KEY, self::CACHE_TTL, function (): string {
             if (! Schema::hasTable('sns_settings')) {
                 return '';
             }

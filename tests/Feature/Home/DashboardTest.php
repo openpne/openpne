@@ -325,11 +325,12 @@ class DashboardTest extends TestCase
             DiaryComment::factory()->create(['diary_id' => $diary->getKey(), 'member_id' => $viewer->getKey()]);
         }
 
-        $this->actingAs($viewer); // outside the count: the first authentication writes last_login_at once
+        // Outside the count: the first request writes last_login_at and fills the caches.
+        $this->actingAs($viewer)->get('/dashboard')->assertOk();
         $queries = $this->countApplicationQueries(fn () => $this->get('/dashboard')->assertOk());
 
-        // Bounded by the feeds and their eager loads, never by the row count (steady state 46).
-        $this->assertLessThan(48, $queries, "dashboard ran {$queries} queries — a per-row avatar/count/image is likely lazy-loading");
+        // Bounded by the feeds and their eager loads, never by the row count (steady state 33).
+        $this->assertLessThan(35, $queries, "dashboard ran {$queries} queries — a per-row avatar/count/image is likely lazy-loading");
     }
 
     public function test_announcements_are_zeroed_when_nothing_needs_attention(): void

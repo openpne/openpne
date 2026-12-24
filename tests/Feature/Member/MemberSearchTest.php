@@ -450,12 +450,13 @@ class MemberSearchTest extends TestCase
             $this->memberWithIntro($profile, "Intro {$i}", Visibility::Members);
         }
 
-        $this->actingAs($viewer); // outside the count: the first authentication writes last_login_at once
+        // Outside the count: the first request writes last_login_at and fills the caches.
+        $this->actingAs($viewer)->get('/member/search')->assertOk();
         $queries = $this->countApplicationQueries(fn () => $this->get('/member/search')->assertOk());
 
-        // Bounded just above the steady state, so a per-row read (which would reach 25) trips this
+        // Bounded just above the steady state, so a per-row read (which would reach 18) trips this
         // instead of hiding.
-        $this->assertLessThan(23, $queries, "member search ran {$queries} queries — the self-introduction is likely resolving per row");
+        $this->assertLessThan(12, $queries, "member search ran {$queries} queries — the self-introduction is likely resolving per row");
     }
 
     private function selfIntroProfile(): Profile
