@@ -95,7 +95,8 @@ never by `number`. `number` was OpenPNE 3's racy max+1 label, so migrated data m
 order or duplicated, and paging by it would drift the page boundaries away from OpenPNE 3's; `id` is
 the monotonic insertion order. Modern reuses the same pager rather than shaping its own: the two
 surfaces must list a thread identically, and neither may serialize an unbounded thread in one
-response.
+response. A notification opens at `addressOf()` a comment: the page it is on now, with the row's `#comment-ID`. The group's
+photos build the same address from a count they read for all of them at once.
 
 ## The board key is bumped_at
 

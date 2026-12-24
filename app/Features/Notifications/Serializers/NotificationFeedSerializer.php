@@ -4,11 +4,14 @@ namespace App\Features\Notifications\Serializers;
 
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Diary\DiaryAccess;
+use App\Features\Diary\DiaryCommentThread;
 use App\Features\Group\GroupMembership;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Notifications\EventParticipationNews;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\Member\MemberDisplayName;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\NotificationCenterCategory;
@@ -298,7 +301,10 @@ class NotificationFeedSerializer
             : null;
     }
 
-    /** A deleted diary — or one the recipient can no longer view — counts as gone. */
+    /**
+     * A deleted diary — or one the recipient can no longer view — counts as gone. A row about a comment
+     * opens the page of the thread it is on, at the comment; once that is deleted, the diary.
+     */
     private static function diaryUrl(DatabaseNotification $row, int $diaryId): ?string
     {
         $diary = Diary::find($diaryId);
@@ -307,13 +313,14 @@ class NotificationFeedSerializer
         }
 
         $viewer = Member::find($row->notifiable_id);
+        $comment = $diary->comments()->find(NotificationPreview::id($row->data, 'comment_id'));
 
         return $viewer !== null && DiaryAccess::canView($viewer, $diary)
-            ? '/diary/'.$diary->getKey()
+            ? ($comment === null ? '/diary/'.$diary->getKey() : DiaryCommentThread::addressOf($comment))
             : null;
     }
 
-    /** A deleted topic — or one whose board the recipient can no longer read — counts as gone. */
+    /** A deleted topic — or one whose board the recipient can no longer read — counts as gone. Comments as in diaryUrl. */
     private static function topicUrl(DatabaseNotification $row, int $topicId): ?string
     {
         $topic = GroupTopic::find($topicId);
@@ -322,9 +329,10 @@ class NotificationFeedSerializer
         }
 
         $viewer = Member::find($row->notifiable_id);
+        $comment = $topic->comments()->find(NotificationPreview::id($row->data, 'comment_id'));
 
         return $viewer !== null && GroupTopicAccess::canViewTopic($topic, $viewer)
-            ? '/topics/'.$topic->getKey()
+            ? ($comment === null ? '/topics/'.$topic->getKey() : GroupTopicCommentThread::addressOf($comment))
             : null;
     }
 
@@ -336,9 +344,10 @@ class NotificationFeedSerializer
         }
 
         $viewer = Member::find($row->notifiable_id);
+        $comment = $event->comments()->find(NotificationPreview::id($row->data, 'comment_id'));
 
         return $viewer !== null && GroupEventAccess::canViewEvent($event, $viewer)
-            ? '/events/'.$event->getKey()
+            ? ($comment === null ? '/events/'.$event->getKey() : GroupEventCommentThread::addressOf($comment))
             : null;
     }
 

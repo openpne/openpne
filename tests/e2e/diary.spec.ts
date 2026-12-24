@@ -19,7 +19,8 @@ test('a diary entry is written, commented on, and the comment reaches its author
 
     await ann.page.goto('/notifications');
     await ann.page.getByRole('button', { name: /Ben commented on your diary/ }).click();
-    await expect(ann.page.getByRole('listitem').filter({ hasText: 'How many did you see?' })).toBeVisible();
+    await expect(ann.page.getByRole('listitem').filter({ hasText: 'How many did you see?' })).toBeInViewport();
+    await expect(ann.page).toHaveURL(/#comment-\d+$/);
 });
 
 test('leaving an unfinished entry asks first, and staying keeps what was written', async ({ newMember }) => {

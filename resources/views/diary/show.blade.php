@@ -88,7 +88,7 @@
             @endif
 
             @foreach ($thread->comments as $comment)
-                <dl>
+                <dl id="comment-{{ $comment->getKey() }}">
                     {{-- XDateTimeJaBr, as the entry's own dt: year / date / time stacked. --}}
                     <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($comment->created_at) as $line){{ $line }}@if (! $loop->last)<br />@endif@endforeach</dt>
                     <dd>
