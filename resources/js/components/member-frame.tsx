@@ -79,7 +79,19 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
         >
             {/* A hub's unseen h1 comes first, so its name is read before the action in the bar. */}
             {hub && heading}
-            <PlaceBar header={header} action={hub ? actionLink : findLink} />
+            <PlaceBar
+                header={header}
+                action={
+                    hub && findLink && actionLink ? (
+                        <div className="flex items-center gap-2">
+                            {findLink}
+                            {actionLink}
+                        </div>
+                    ) : (
+                        (hub && actionLink) || findLink
+                    )
+                }
+            />
             {!hub && heading}
             {chrome.mode !== 'embedded' && tabs && tabs.length > 0 && (
                 <PageTabs

@@ -2,7 +2,7 @@
 
 Modern's search screen, `/search/{kind}`: one keyword box, and a tab per kind that searches that kind
 alone. The kinds are the cases of [`SearchKind`](../../app/Features/Search/SearchKind.php): diaries,
-timeline posts, topics, events and groups. Members are the last tab, on their own page
+timeline posts, topics, events, groups, talk and direct messages. Members are the last tab, on their own page
 (`/member/search`), whose form has fields no other kind has. No list mixes kinds and no tab carries a
 count, since either would read every kind for each search.
 
@@ -11,16 +11,22 @@ search settings ([diary.md](diary.md#search)): switched off, it has no tab and i
 
 Bare `/search` leads to the first kind offered. With a query of OpenPNE 3's it is still OpenPNE 3's
 `global_search`, which Classic's search box gadget submits to. Classic keeps the searches OpenPNE 3
-had, one per screen, so a Classic reader who opens `/search/{kind}` is sent to that kind's, and to the
-timeline for the kind that had none.
+had, one per screen, so a Classic reader who opens `/search/{kind}` is sent to that kind's, and for a
+kind that had none to its own list: the timeline, the joined groups or the mailbox.
 
 ## What is found
 
 [`SearchEntries`](../../app/Features/Search/Queries/SearchEntries.php) looks among the rows the kind's
 own site-wide list would show the reader, through the same scopes. Every term must match, each in the
 title or the body where the kind has both; a group is found by its name. Comments and replies are not
-searched. Talk has no tab: it is searched [inside one group](group-talk.md#search). How text compares, and which keywords are refused, is
+searched. How text compares, and which keywords are refused, is
 [text-comparison.md](text-comparison.md#search-and-name-order).
+
+**Talk** is that of the groups the reader has joined, the rooms their own list shows: the talk of an open
+group is readable without joining, and is searched [inside that group](group-talk.md#search). **Messages**
+are what the reader's conversations show, so neither their own trash nor a draft is found. Like the two
+screens they lead to, neither hides an author who has blocked the reader. A result of either is quoted
+from just before the term and is a `?m=` link, which opens the conversation on that message.
 
 ## One window per request
 
@@ -28,7 +34,7 @@ A `LIKE` that starts with `%` uses no index, so a term nobody wrote reads every 
 therefore reads at most `SearchKind::window()` rows from its cursor back: 100,000 timeline posts, which
 hold 140 characters at most, or 20,000 of a kind with a longer body. The search inside a talk shares
 [`SearchWindow`](../../app/Features/Search/Queries/SearchWindow.php) and counts 50,000 of the group's
-own messages. A request stops earlier at a full page.
+own messages; the talk tab counts as many, of all the joined groups together. A request stops earlier at a full page.
 The window counts rows before visibility is asked, so what it costs does not depend on the reader.
 
 When a request stops at its window with a page not full, the answer says how far back it read
@@ -64,6 +70,33 @@ A talk of 400k messages among 1M, 40 characters on average, for a term that is n
 | MySQL 8.4 | 0.68 s | 0.10 s |
 | MariaDB 10.11 | 0.70 s | 0.10 s |
 | SQLite 3.54 | 0.24 s | 0.04 s |
+
+The talk tab for the same missing term, where 1M messages lie in 200 groups. The first window's cost is
+mostly in finding its edge, which reads the index entries of every joined group:
+
+| | one window, in groups holding 9k | holding 420k | holding all 1M | whole, all 1M |
+|---|---|---|---|---|
+| MySQL 8.4 | 0.06 s | 0.28 s | 0.57 s | 2.3 s |
+| MariaDB 10.11 | 0.06 s | 0.27 s | 0.50 s | 2.6 s |
+| SQLite 3.54 | 0.03 s | 0.09 s | 0.20 s | 1.2 s |
+
+### Messages are read from two sides
+
+What a member sent is found by the index on `direct_messages.sender_id` and what they received by the one
+on `direct_message_recipients.recipient_id`. Neither carries a time, so a window cut by time would read
+every row the member has.
+[`SearchDirectMessages`](../../app/Features/DirectMessage/Queries/SearchDirectMessages.php) orders by the
+message's id instead, which grows with its posting time: the upgrade keeps OpenPNE 3's ids, and a draft
+sent later keeps the time it was begun. It counts 20,000 messages on each side and stops at the newer of
+the two edges, so no message between them is passed over.
+
+For a missing term, of 600k messages of 150 characters on average: a member with 20k sent and 20k
+received takes 0.31 s on MySQL, 0.33 s on MariaDB and 0.12 s on SQLite; one who sent 290k takes 0.09 s,
+0.10 s and 0.02 s, against 1.1 s, 1.0 s and 0.2 s for reading them all. The receipts' index is not in
+the order of the messages, so finding the received side's edge sorts all the member's receipts: one who
+*received* 290k waits about 0.5 s a request on MySQL, and as much on SQLite.
+
+### The indexes are named
 
 Both reads name their index. Left to choose, MySQL found a timeline window's edge by a skip scan of the
 author index and a sort of every post (0.4 s for the edge alone), and MariaDB read a window that was a

@@ -51,7 +51,7 @@ class SearchController extends Controller
             'searchKinds' => SearchKind::availableValues(),
             'keyword' => $keyword,
             'hasKeyword' => $terms !== [],
-            'entries' => $this->stream($page, $kind, $viewer, $before, $reactions),
+            'entries' => $this->stream($page, $kind, $viewer, $terms, $before, $reactions),
             'streamGeneration' => StreamProps::generation(),
             'headUrl' => $before === null || $terms === [] ? null : route('search.show', ['kind' => $kind->value, 'keyword' => $keyword]),
             'viewerId' => $viewer->getKey(),
@@ -59,7 +59,7 @@ class SearchController extends Controller
         ]);
     }
 
-    /** Classic keeps OpenPNE 3's search per screen, which had none for the timeline. */
+    /** Classic keeps OpenPNE 3's search per screen, which had none for the timeline, the talk or messages. */
     private function classicCounterpart(SearchKind $kind, string $keyword): RedirectResponse
     {
         $query = $keyword === '' ? [] : ['keyword' => $keyword];
@@ -70,6 +70,8 @@ class SearchController extends Controller
             SearchKind::Topic => redirect()->route('group.board_search.topics', $query),
             SearchKind::Event => redirect()->route('group.board_search.events', $query),
             SearchKind::Group => redirect()->route('group.search', $query),
+            SearchKind::Talk => redirect()->route('group.list_mine'),
+            SearchKind::Message => redirect()->route('message.index'),
         };
     }
 
@@ -78,15 +80,16 @@ class SearchController extends Controller
      * It is a day and no more, since the row it comes from may be one the reader may not see.
      *
      * @param  SearchPage<Model>  $page
+     * @param  list<string>  $terms
      */
-    private function stream(SearchPage $page, SearchKind $kind, Member $viewer, ?StreamCursor $before, ReactionAggregates $reactions): ScrollProp
+    private function stream(SearchPage $page, SearchKind $kind, Member $viewer, array $terms, ?StreamCursor $before, ReactionAggregates $reactions): ScrollProp
     {
         $chips = $kind === SearchKind::Timeline ? $reactions($viewer, TimelinePost::class, $page->rows->modelKeys()) : [];
 
         // Matched by id: a topic whose newest comment is deleted between two loads moves back behind the cursor and is read again.
         return Inertia::scroll(
             fn (): array => [
-                'data' => $page->rows->map(fn ($row): array => SearchSerializer::row($row, $viewer, $chips[$row->getKey()] ?? []))->all(),
+                'data' => $page->rows->map(fn ($row): array => SearchSerializer::row($row, $viewer, $terms, $chips[$row->getKey()] ?? []))->all(),
                 'searchedTo' => $page->searchedTo?->toDateString(),
             ],
             metadata: new ScrollMetadata(StreamRequest::PARAM, null, $this->sealCursor($page->next), $this->sealCursor($before)),
