@@ -431,9 +431,7 @@ class UnreadDigestTest extends TalkTestCase
         $digest = $this->digestOf($viewer, $group);
         $reads = array_values(array_filter(
             DB::getQueryLog(),
-            // The candidates ask whether each file is a picture; any other `exists` belongs to the page.
-            fn (array $q): bool => str_contains($q['query'], 'group_message_images')
-                && (! str_contains($q['query'], 'exists') || str_contains($q['query'], 'limit '.TalkAbsenceDigest::THUMBNAIL_CANDIDATES)),
+            fn (array $q): bool => str_contains($q['query'], 'group_message_images') && ! str_contains($q['query'], 'exists'),
         ));
         DB::disableQueryLog();
 

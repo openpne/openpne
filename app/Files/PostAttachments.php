@@ -43,25 +43,27 @@ final class PostAttachments
      */
     public static function nonPictures(HasMany $slots): HasMany
     {
-        $slots->getQuery()->whereExists(self::file($slots->getRelated()->qualifyColumn('file_id'))->whereNotIn('type', ImageSpec::rasterMimes()));
+        $fileId = $slots->getRelated()->qualifyColumn('file_id');
+        $slots->getQuery()->whereIn($fileId, self::file($fileId)->whereNotIn('type', ImageSpec::rasterMimes()));
 
         return $slots;
     }
 
     /**
-     * The condition behind pictures(), for a slot query built outside the relation. It asks about each
-     * slot's own file: SQLite answers an `IN (select id from files ...)` by listing every file of the site.
+     * The condition behind pictures(), for a slot query built outside the relation. The subquery
+     * names the slot's own file again: without that SQLite lists every file of the site, and with an
+     * `exists` in place of the `in` MariaDB reads the site's slots four times as long.
      *
      * @param  EloquentBuilder<covariant Model>|Builder  $slots
      */
     public static function onlyPictures(EloquentBuilder|Builder $slots, string $fileId): void
     {
-        $slots->whereExists(self::file($fileId)->whereIn('type', ImageSpec::rasterMimes()));
+        $slots->whereIn($fileId, self::file($fileId)->whereIn('type', ImageSpec::rasterMimes()));
     }
 
     private static function file(string $fileId): Builder
     {
-        return DB::table('files')->selectRaw('1')->whereColumn('files.id', $fileId);
+        return DB::table('files')->select('files.id')->whereColumn('files.id', $fileId);
     }
 
     /**

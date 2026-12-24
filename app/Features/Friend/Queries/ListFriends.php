@@ -4,6 +4,7 @@ namespace App\Features\Friend\Queries;
 
 use App\Features\Block\BlockLookup;
 use App\Models\Member;
+use App\Support\Database\CountAfterCut;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
@@ -15,8 +16,8 @@ class ListFriends
     {
         // Without withQueryString(), page 2 of another member's list silently becomes the viewer's own.
         $page = $this->query($viewer, $owner)->paginate($perPage)->withQueryString();
-        // After the cut: SQLite counts every friend of the owner before it sorts them (docs/internals/ordering.md, "Counts after the cut").
-        $page->loadCount('friendships');
+        // SQLite counts every friend of the owner before it sorts them.
+        CountAfterCut::load($page->getCollection(), 'friendships');
 
         return $page;
     }
@@ -28,7 +29,7 @@ class ListFriends
      */
     public function take(Member $viewer, Member $owner, int $limit): Collection
     {
-        return $this->query($viewer, $owner)->limit($limit)->get()->loadCount('friendships');
+        return CountAfterCut::load($this->query($viewer, $owner)->limit($limit)->get(), 'friendships');
     }
 
     public function count(Member $viewer, Member $owner): int
