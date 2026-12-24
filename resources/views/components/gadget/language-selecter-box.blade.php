@@ -6,7 +6,7 @@
     @csrf
     <x-classic.return-field />
     <label for="language_culture">{{ __('Language') }}</label>:
-    <select name="locale" id="language_culture">
+    <select name="locale" id="language_culture" title="{{ __('The page changes language as soon as you choose.') }}">
         <option value="ja" @selected(app()->getLocale() === 'ja')>日本語</option>
         <option value="en" @selected(app()->getLocale() === 'en')>English</option>
     </select>

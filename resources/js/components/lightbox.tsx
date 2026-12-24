@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { Dialog as DialogPrimitive } from 'radix-ui';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { type CSSProperties, type MouseEvent, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Tip } from '@/components/ui/tooltip';
@@ -283,7 +283,8 @@ export function Lightbox({
                         </div>
                     )}
 
-                    {/* Only where there is a pointer to aim: a touch device turns pages by swiping. */}
+                    {/* Drawn only where there is a pointer to aim, as a touch device turns pages by swiping; there they stay for
+                        a screen reader, which takes the swipe for itself. */}
                     {/* The chrome fade belongs on this wrapper: one element cannot carry both it and the
                         end of the deck. */}
                     {/* aria-disabled, not disabled: a focused button that turns disabled drops focus to
@@ -297,7 +298,7 @@ export function Lightbox({
                                     type="button"
                                     onClick={goPrev}
                                     aria-disabled={!hasPrev}
-                                    className="left-safe-2 pointer-events-auto absolute top-1/2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-scrim-foreground hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:bg-transparent aria-disabled:text-scrim-foreground/25 aria-disabled:hover:bg-transparent pointer-fine:flex sm:size-12"
+                                    className="left-safe-2 pointer-events-auto absolute top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-scrim-foreground hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:bg-transparent aria-disabled:text-scrim-foreground/25 aria-disabled:hover:bg-transparent sm:size-12 pointer-coarse:sr-only pointer-coarse:focus-visible:not-sr-only pointer-coarse:focus-visible:absolute pointer-coarse:focus-visible:size-10"
                                 >
                                     <ChevronLeft className="size-6" aria-hidden />
                                 </button>
@@ -307,7 +308,7 @@ export function Lightbox({
                                     type="button"
                                     onClick={goNext}
                                     aria-disabled={!hasNext}
-                                    className="right-safe-2 pointer-events-auto absolute top-1/2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-scrim-foreground hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:bg-transparent aria-disabled:text-scrim-foreground/25 aria-disabled:hover:bg-transparent pointer-fine:flex sm:size-12"
+                                    className="right-safe-2 pointer-events-auto absolute top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-scrim-foreground hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:bg-transparent aria-disabled:text-scrim-foreground/25 aria-disabled:hover:bg-transparent sm:size-12 pointer-coarse:sr-only pointer-coarse:focus-visible:not-sr-only pointer-coarse:focus-visible:absolute pointer-coarse:focus-visible:size-10"
                                 >
                                     <ChevronRight className="size-6" aria-hidden />
                                 </button>

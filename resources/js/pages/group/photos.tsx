@@ -11,7 +11,7 @@ import { useDateFormat } from '@/lib/use-date-format';
 import type { CommunitySummary } from '@/pages/community/types';
 import type { PageProps } from '@/types';
 
-type GroupPhoto = HomePhoto & { at: string };
+type GroupPhoto = HomePhoto;
 
 interface PhotosProps extends PageProps {
     group: CommunitySummary;
@@ -72,7 +72,7 @@ export default function GroupPhotos() {
 
                             return (
                                 <section key={month.key} className="space-y-2">
-                                    <Heading variant="section">{date.civilMonth(year!, number!)}</Heading>
+                                    <Heading as="h2" variant="section">{date.civilMonth(year!, number!)}</Heading>
                                     <ul className="grid grid-cols-3 gap-1 sm:grid-cols-4">
                                         {month.photos.map(({ source, image }, i) => {
                                             const index = month.first + i;

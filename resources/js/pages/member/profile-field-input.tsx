@@ -20,10 +20,21 @@ interface Props {
 const radioClass =
     'size-4 shrink-0 accent-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
+/** What the browser may fill in, for the ready-made fields that ask for the member's own (WCAG 1.3.5). */
+const AUTOCOMPLETE: Record<string, string> = {
+    op_preset_birthday: 'bday',
+    op_preset_country: 'country',
+    op_preset_postal_code: 'postal-code',
+    op_preset_region: 'address-level1',
+    op_preset_sex: 'sex',
+    op_preset_telephone_number: 'tel',
+};
+
 /** Option ids are strings throughout, so a single string comparison drives selection state. */
 export function ProfileFieldInput({ field, value, onChange, error, labelRight }: Props) {
     const t = useT();
     const id = `profile-${field.id}`;
+    const autoComplete = AUTOCOMPLETE[field.name];
     const scalar = typeof value === 'string' ? value : '';
     const selected = Array.isArray(value) ? value : [];
 
@@ -81,7 +92,7 @@ export function ProfileFieldInput({ field, value, onChange, error, labelRight }:
 
             case 'select':
                 return (
-                    <Select id={id} value={scalar} onChange={(e) => onChange(e.target.value)}>
+                    <Select id={id} autoComplete={autoComplete} value={scalar} onChange={(e) => onChange(e.target.value)}>
                         <option value="">{t('Please Select')}</option>
                         {field.options.map((opt) => (
                             <option key={opt.id} value={opt.id}>{opt.caption}</option>
@@ -90,11 +101,11 @@ export function ProfileFieldInput({ field, value, onChange, error, labelRight }:
                 );
 
             case 'date':
-                return <Input id={id} type="date" value={scalar} onChange={(e) => onChange(e.target.value)} />;
+                return <Input id={id} type="date" autoComplete={autoComplete} value={scalar} onChange={(e) => onChange(e.target.value)} />;
 
             case 'country_select':
                 return (
-                    <Select id={id} value={scalar} onChange={(e) => onChange(e.target.value)}>
+                    <Select id={id} autoComplete={autoComplete} value={scalar} onChange={(e) => onChange(e.target.value)}>
                         <option value="">{t('Please Select')}</option>
                         {field.countries?.map((c) => (
                             <option key={c.value} value={c.value}>{c.label}</option>
@@ -106,7 +117,7 @@ export function ProfileFieldInput({ field, value, onChange, error, labelRight }:
                 const groups = field.regions ?? [];
                 const grouped = (groups[0]?.country ?? '') !== '';
                 return (
-                    <Select id={id} value={scalar} onChange={(e) => onChange(e.target.value)}>
+                    <Select id={id} autoComplete={autoComplete} value={scalar} onChange={(e) => onChange(e.target.value)}>
                         <option value="">{t('Please Select')}</option>
                         {grouped
                             ? groups.map((g) => (
@@ -125,7 +136,7 @@ export function ProfileFieldInput({ field, value, onChange, error, labelRight }:
 
             case 'input':
             default:
-                return <Input id={id} type="text" value={scalar} onChange={(e) => onChange(e.target.value)} />;
+                return <Input id={id} type="text" autoComplete={autoComplete} value={scalar} onChange={(e) => onChange(e.target.value)} />;
         }
     })();
 
