@@ -2,6 +2,7 @@ import { Head, Link, useRemember } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { AuthLayout } from '@/layouts/auth-layout';
+import { handsFilesOver } from '@/lib/file-hand-over';
 import { useT } from '@/lib/i18n';
 
 /**
@@ -15,7 +16,7 @@ export default function Download({ url, fileName, start }: { url: string; fileNa
     const [started, setStarted] = useRemember(false, 'download-started');
 
     useEffect(() => {
-        if (start && !started) {
+        if (start && !started && !handsFilesOver()) {
             setStarted(true);
             window.location.assign(url);
         }
