@@ -13,6 +13,7 @@ use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -52,6 +53,19 @@ class ThemeSettingsTest extends TestCase
         $this->assertDatabaseMissing('sns_settings', ['key' => 'brand_color']);
 
         $this->put(self::URL, ['classic_theme' => 'no-such-theme'])->assertSessionHasErrors('classic_theme');
+    }
+
+    /** The upgrade keeps the name of a theme that is not there, and `openpne:verify-upgrade` reports it until one is chosen. */
+    public function test_a_save_accepts_the_default_skin_shown_for_a_theme_that_is_gone(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::ClassicTheme, 'cerulean');
+        DB::table('sns_settings')->where('key', 'classic_theme')->update(['value' => 'mytheme']);
+        app(SnsSettingService::class)->clearCache();
+        $this->assertSame('', $this->props()['sections'][0]['fields'][0]['value']);
+
+        $this->put(self::URL, [])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'classic_theme', 'value' => '']);
     }
 
     /** Framed apart: the theme's stylesheets must not reach the admin page. */
@@ -102,6 +116,9 @@ class ThemeSettingsTest extends TestCase
         $save = fn (int $side) => $this->put(self::URL, ['classic_theme' => 'cerulean', 'classic_logo_file' => UploadedFile::fake()->image('new.png', $side, $side)]);
 
         $save(64)->assertSessionHasErrors('classic_logo_file');
+        config(['openpne.images.max_upload_kilobytes' => 1]);
+        $this->put(self::URL, ['classic_logo_file' => UploadedFile::fake()->image('new.png', 32, 32)->size(2)])->assertSessionHasErrors('classic_logo_file');
+        config(['openpne.images.max_upload_kilobytes' => 1024]);
         $this->mock(SaveBrandingSettings::class, fn ($mock) => $mock->shouldReceive('__invoke')->once()->andThrow(new ImageProcessingException));
         $save(32)->assertSessionHasErrors(['classic_logo_file' => ImageProcessingException::userMessage()]);
 

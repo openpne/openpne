@@ -113,20 +113,23 @@ final class BannerSettings extends FormScreen
     {
         $before = SettingsSnapshot::of($this->storedValues(...));
 
-        DB::transaction(static function () use ($values): void {
-            foreach (self::PLACEMENTS as $name) {
+        // Before the transaction: in it, a row another save has inserted since would not be seen (MySQL).
+        $touched = array_values(array_filter(self::PLACEMENTS, static fn (string $name): bool => array_intersect_key($values, array_flip(["{$name}_mode", "{$name}_images", self::textField($name)])) !== []));
+        foreach ($touched as $name) {
+            Banner::firstOrCreate(['name' => $name]);
+        }
+
+        DB::transaction(static function () use ($values, $touched): void {
+            // Locked first, so that the images are read as the save before this one left them.
+            foreach (Banner::whereIn('name', $touched)->orderBy('id')->lockForUpdate()->get() as $banner) {
+                $name = $banner->name;
                 $changes = array_filter([
                     'is_use_html' => isset($values["{$name}_mode"]) ? $values["{$name}_mode"] === 'html' : null,
                     // An emptied Markdown is stored as '': NULL reads as "not converted yet" (App\Support\OperatorContentConversion).
                     OperatorContent::rawHtml() ? 'html' : 'markdown' => $values[self::textField($name)] ?? null,
                 ], static fn (mixed $value): bool => $value !== null);
-                $images = $values["{$name}_images"] ?? null;
-                if ($changes === [] && $images === null) {
-                    continue;
-                }
-
-                $banner = Banner::firstOrCreate(['name' => $name]);
                 $banner->update($changes);
+                $images = $values["{$name}_images"] ?? null;
                 if ($images !== null) {
                     // One deleted since the page was opened is left out, or its row would break the foreign key.
                     $banner->images()->sync(BannerImage::whereKey(array_map(intval(...), $images))->lockForUpdate()->pluck('id')->all());

@@ -78,6 +78,8 @@ class BannerImagesTest extends TestCase
         $this->post(self::URL, ['name' => 'Promo'])->assertSessionHasErrors('image');
         $this->post(self::URL, ['image' => UploadedFile::fake()->image('a.png', 60, 20)])->assertSessionHasErrors('image');
         $this->post(self::URL, ['image' => UploadedFile::fake()->create('a.svg', 1, 'image/svg+xml')])->assertSessionHasErrors('image');
+        config(['openpne.images.max_upload_kilobytes' => 1]);
+        $this->post(self::URL, ['image' => UploadedFile::fake()->image('a.png', 32, 32)->size(2)])->assertSessionHasErrors('image');
         $this->assertDatabaseCount('banner_images', 0);
     }
 

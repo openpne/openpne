@@ -10,7 +10,7 @@ use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
 
-class TermSettingsRaceTest extends TestCase
+class SettingsSaveRaceTest extends TestCase
 {
     use MigratesUpgradeTargetsOnce, OpensSecondConnection;
 
@@ -53,5 +53,23 @@ class TermSettingsRaceTest extends TestCase
         $this->assertTrue($reset);
         $this->assertDatabaseHas('term_overrides', ['name' => 'nickname', 'locale' => 'ja', 'value' => 'ニック']);
         $this->assertDatabaseHas('term_overrides', ['name' => 'friend', 'locale' => 'ja', 'value' => 'ともだち']);
+    }
+
+    public function test_two_first_saves_of_a_banner_are_both_kept(): void
+    {
+        DB::table('banners')->delete();
+        $made = false;
+        DB::listen(function (QueryExecuted $query) use (&$made): void {
+            if ($made || $query->connectionName !== DB::getDefaultConnection() || ! str_starts_with($query->sql, 'select') || ! str_contains($query->sql, '`name` =')) {
+                return;
+            }
+            $made = true;
+            $this->onSecondConnection(fn () => DB::table('banners')->insert(['name' => 'top_before', 'is_use_html' => true]));
+        });
+
+        $this->put('/admin/banner-settings', ['top_before_markdown' => 'text'])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertTrue($made);
+        $this->assertDatabaseHas('banners', ['name' => 'top_before', 'is_use_html' => true, 'markdown' => 'text']);
     }
 }

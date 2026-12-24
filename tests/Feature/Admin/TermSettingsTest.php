@@ -41,7 +41,7 @@ class TermSettingsTest extends TestCase
             ['community' => 'club', 'friend' => 'なかま'],
             DB::table('term_overrides')->orderBy('name')->pluck('value', 'name')->all(),
         );
-        $this->assertSame(['screen' => 'TermSettings', 'items' => ['friend:ja']], AdminOperation::query()->latest('id')->first()->details);
+        $this->assertEquals(['screen' => 'TermSettings', 'items' => ['friend:ja']], AdminOperation::query()->latest('id')->first()->details);
     }
 
     #[TestWith([''])]

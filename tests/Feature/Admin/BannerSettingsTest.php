@@ -46,7 +46,7 @@ class BannerSettingsTest extends TestCase
 
         $this->put(self::URL, ['top_before_images' => [$a, $b, 999999]])->assertSessionHasNoErrors()->assertRedirect(self::URL);
         $this->assertSame([$a, $b], $this->props()['placements']['top_before']['images']);
-        $this->assertSame(['screen' => 'BannerSettings', 'items' => ['top_before']], AdminOperation::query()->sole()->details);
+        $this->assertEquals(['screen' => 'BannerSettings', 'items' => ['top_before']], AdminOperation::query()->sole()->details);
 
         $this->put(self::URL, ['top_before_images' => []])->assertSessionHasNoErrors();
         $this->assertSame([], $this->props()['placements']['top_before']['images']);

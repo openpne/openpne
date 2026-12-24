@@ -94,6 +94,9 @@ final class ThemeSettings extends FormScreen
             DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($key->coerce($values[$key->value]))]], ['key'], ['value']);
         }
 
+        // One whose package is gone is shown as the default skin, and a save accepts what is shown.
+        DB::table('sns_settings')->where('key', $key->value)->whereNotIn('value', ['', ...array_keys(ClassicThemes::all())])->update(['value' => '']);
+
         app(SnsSettingService::class)->clearCache();
         $before->record(self::class, $actor);
     }
