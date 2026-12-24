@@ -6,6 +6,7 @@ use App\Features\DirectMessage\DirectMessageAccess;
 use App\Features\DirectMessage\DirectMessageComposeData;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionException;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionFailure;
+use App\Features\Stickers\PictureSticker;
 use App\Features\Stickers\StickerLook;
 use App\Files\PostImages;
 use App\Models\DirectMessage;
@@ -40,6 +41,10 @@ class SendDirectMessage
             'directMessage',
             $images,
             persist: function () use ($sender, $recipient, $data, $asDraft): DirectMessage {
+                if ($data->sticker instanceof Sticker) {
+                    PictureSticker::hold($data->sticker);
+                }
+
                 $message = DirectMessage::create([
                     'sender_id' => $sender->getKey(),
                     'draft_recipient_id' => $asDraft ? $recipient->getKey() : null,

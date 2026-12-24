@@ -7,14 +7,18 @@ use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\GroupTalkPermissions;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
+use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Data\TimelinePostFormData;
 use App\Files\FileUploader;
+use App\Models\DirectMessage;
+use App\Models\DirectMessageRecipient;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Models\MemberImage;
+use App\Models\Sticker;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -145,6 +149,37 @@ class VariantUrlSigningQueryBudgetTest extends TestCase
     public static function surfaces(): array
     {
         return [['modern_only'], ['classic_only']];
+    }
+
+    /** Offered in the composer, sent in the rows and listed for the managers, in a room whose every file asks for the membership. */
+    public function test_signing_picture_stickers_costs_a_fixed_number_of_queries_however_many_there_are(): void
+    {
+        $viewer = Member::factory()->create();
+        $other = Member::factory()->create();
+        $group = Group::factory()->create(['topic_read_access' => TopicReadAccess::MembersOnly]);
+        GroupMember::factory()->admin()->create(['group_id' => $group->getKey(), 'member_id' => $viewer->getKey()]);
+
+        $costs = [];
+        foreach ([2, 6] as $count) {
+            foreach (range(1, $count) as $ignored) {
+                $site = Sticker::factory()->create();
+                $ours = Sticker::factory()->create(['group_id' => $group->getKey()]);
+                GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $viewer->getKey(), 'sticker_id' => $ours->getKey()]);
+                $message = DirectMessage::factory()->create(['sender_id' => $other->getKey(), 'sticker_id' => $site->getKey()]);
+                DirectMessageRecipient::factory()->create(['direct_message_id' => $message->getKey(), 'recipient_id' => $viewer->getKey()]);
+            }
+
+            config(['openpne.surface_mode' => 'modern_only']);
+            $cost = [];
+            foreach (["/groups/{$group->getKey()}/talk", "/groups/{$group->getKey()}/talk/messages", "/groups/{$group->getKey()}/stickers", "/messages/{$other->getKey()}"] as $url) {
+                $cost[$url] = $this->signingCost($viewer, $url);
+            }
+            config(['openpne.surface_mode' => 'classic_only']);
+            $cost['classic talk'] = $this->signingCost($viewer, "/groups/{$group->getKey()}/talk");
+            $costs[] = $cost;
+        }
+
+        $this->assertSame($costs[0], $costs[1]);
     }
 
     /** A page's older half arrives without the messages it answers, so the answered one is known only as a parent. */

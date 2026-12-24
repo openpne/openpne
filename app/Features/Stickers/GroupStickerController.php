@@ -15,6 +15,7 @@ use App\Http\Requests\Sticker\UpdateGroupStickerRequest;
 use App\Models\Group;
 use App\Models\Sticker;
 use App\Support\SurfaceResolver;
+use App\Support\ViewerRelations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -26,6 +27,7 @@ class GroupStickerController extends Controller
 {
     public function index(Request $request, Group $group): InertiaResponse|RedirectResponse
     {
+        app(ViewerRelations::class)->warmRoles($this->viewer(), [$group->getKey()]);
         $this->authorizeManager($group);
 
         if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::CLASSIC) {

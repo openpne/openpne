@@ -11,6 +11,7 @@ use App\Models\Member;
 use App\Models\Sticker;
 use App\Support\SnsSettingKey;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -64,6 +65,26 @@ class TalkPictureStickerTest extends TalkTestCase
         $this->send(['body' => 'x', 'sticker' => "picture:{$site->getKey()}"])->assertJsonValidationErrors('sticker');
 
         $this->assertDatabaseCount('group_messages', 0);
+    }
+
+    public function test_a_picture_deleted_between_the_pick_and_the_insert_is_refused_too(): void
+    {
+        $recipient = Member::factory()->create();
+
+        foreach (["/groups/{$this->talk->getKey()}/talk", "/messages/{$recipient->getKey()}"] as $url) {
+            $sticker = Sticker::factory()->create();
+            // The pick is the first read of the row; the deletion lands right after it.
+            Sticker::retrieved(function (Sticker $read) use ($sticker): void {
+                if ($read->is($sticker)) {
+                    DB::table('stickers')->where('id', $sticker->getKey())->delete();
+                }
+            });
+
+            $this->actingAs($this->author)->postJson($url, ['body' => 'x', 'sticker' => "picture:{$sticker->getKey()}"])->assertJsonValidationErrors('sticker');
+        }
+
+        $this->assertDatabaseCount('group_messages', 0);
+        $this->assertDatabaseCount('direct_messages', 0);
     }
 
     public function test_an_outsider_learns_nothing_of_a_groups_stickers(): void

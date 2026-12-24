@@ -191,9 +191,6 @@ class GroupMessageSerializer
         if ($message?->images->isNotEmpty()) {
             app(FileOwners::class)->note($message);
         }
-        if ($message?->relationLoaded('pictureSticker') && $message->pictureSticker !== null) {
-            app(FileOwners::class)->note($message->pictureSticker);
-        }
     }
 
     /** @return array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null */

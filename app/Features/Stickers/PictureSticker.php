@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Stickers;
 
+use App\Files\FileOwners;
 use App\Files\ImageLadder;
 use App\Models\Group;
 use App\Models\Sticker;
@@ -39,7 +40,19 @@ final class PictureSticker
             ? null
             : self::usable($group)->with('file')->find((int) $matches[1]);
 
-        return $picture ?? throw ValidationException::withMessages(['sticker' => __('This sticker can no longer be used. Reload the page and choose another.')]);
+        return $picture ?? throw self::unusable();
+    }
+
+    /**
+     * Keeps the picked row in place until the message that points at it is in, so ask inside that insert's transaction.
+     *
+     * @throws ValidationException when it was deleted since it was picked
+     */
+    public static function hold(Sticker $sticker): void
+    {
+        if (Sticker::whereKey($sticker->getKey())->sharedLock()->value('id') === null) {
+            throw self::unusable();
+        }
     }
 
     /**
@@ -62,6 +75,8 @@ final class PictureSticker
     /** @return array{id: int, name: string, imageUrl: string} */
     public static function face(Sticker $sticker): array
     {
+        self::noteOwner($sticker);
+
         return [
             'id' => (int) $sticker->getKey(),
             'name' => $sticker->name,
@@ -77,7 +92,31 @@ final class PictureSticker
      */
     public static function drawn(?Sticker $sticker): ?array
     {
-        return $sticker?->file === null ? null : ImageLadder::fitting($sticker->file);
+        if ($sticker?->file === null) {
+            return null;
+        }
+        self::noteOwner($sticker);
+
+        return ImageLadder::fitting($sticker->file);
+    }
+
+    /** The one still that Classic draws; ask only for a sticker whose file is there. */
+    public static function still(Sticker $sticker): string
+    {
+        self::noteOwner($sticker);
+
+        return $sticker->file->thumbnailUrl(320, 320);
+    }
+
+    /** The row in hand is the one FilePolicy would otherwise read again to sign its picture (docs/internals/images.md, "Signing"). */
+    private static function noteOwner(Sticker $sticker): void
+    {
+        app(FileOwners::class)->note($sticker);
+    }
+
+    private static function unusable(): ValidationException
+    {
+        return ValidationException::withMessages(['sticker' => __('This sticker can no longer be used. Reload the page and choose another.')]);
     }
 
     /** @return Builder<Sticker> */

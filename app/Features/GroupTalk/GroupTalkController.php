@@ -34,6 +34,7 @@ use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\SurfaceResolver;
+use App\Support\ViewerRelations;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -55,6 +56,7 @@ class GroupTalkController extends Controller
     public function show(Request $request, Group $group, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards, MarkTalkRead $markRead, FriendReactors $friendReactors): View|InertiaResponse
     {
         $viewer = $this->viewer();
+        app(ViewerRelations::class)->warmRoles($viewer, [$group->getKey()]);
         abort_unless(GroupTalkAccess::canView($group, $viewer), 404);
         $permissions = GroupTalkPermissions::for($group, $viewer);
         // Resolved after the gate, so a link into a conversation the viewer may not read changes
@@ -184,6 +186,7 @@ class GroupTalkController extends Controller
     public function rows(Request $request, Group $group, GroupTalkMessages $query, ReactionAggregates $reactions, ReplyReferences $replies, LinkCardSync $linkCards, FriendReactors $friendReactors): Response
     {
         $viewer = $this->viewer();
+        app(ViewerRelations::class)->warmRoles($viewer, [$group->getKey()]);
         abort_unless(GroupTalkAccess::canView($group, $viewer), 404);
         $permissions = GroupTalkPermissions::for($group, $viewer);
 
@@ -232,6 +235,7 @@ class GroupTalkController extends Controller
     public function messages(Request $request, Group $group, GroupTalkMessages $query, TouchedGroupMessages $touched, ReactionAggregates $reactions, ReplyReferences $replies, LinkCardSync $linkCards): JsonResponse
     {
         $viewer = $this->viewer();
+        app(ViewerRelations::class)->warmRoles($viewer, [$group->getKey()]);
         abort_unless(GroupTalkAccess::canView($group, $viewer), 404);
 
         $context = GroupTalkCursor::tryParse($request->query('context'));

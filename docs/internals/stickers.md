@@ -50,10 +50,11 @@ group's, registered by whoever may edit the group on `/groups/{id}/stickers`, up
   the row. So everything that reads words needs nothing of its own here either. The sender cannot edit it.
 - **A picture that cannot be used is refused**, unlike a look: the sender never typed the name, so sending
   it as words would say something they did not. `PictureSticker::picked()` is asked after the gate on
-  writing, so a refusal tells an outsider nothing.
+  writing, so a refusal tells an outsider nothing. The insert asks again with `PictureSticker::hold()`, for
+  one deleted in between.
 - **Switched off is a state.** It is offered no more, and what was sent keeps its picture.
 - **Deleted, by its row or by its file, what was sent stays as its name.** The foreign key lets go of
-  the messages. An open screen shows the name once the picture fails to load.
+  the messages, which are ordinary words from then on, their sender's to edit. An open screen shows the name once the picture fails to load.
 - **Who may fetch the file** is `FilePolicy`'s: the site's any signed-in member, a group's whoever may read
   the group's talk.
 - **The composer names it `picture:{id}`** in the field that carries a look, and always shows it still. In

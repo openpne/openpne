@@ -8,6 +8,7 @@ use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\GroupTalkRoomNotificationRows;
 use App\Features\GroupTalk\TalkReadCursor;
+use App\Features\Stickers\PictureSticker;
 use App\Features\Stickers\StickerLook;
 use App\Features\Timeline\Actions\ResolveMentions;
 use App\Files\PostImages;
@@ -18,6 +19,7 @@ use App\Models\Member;
 use App\Models\Sticker;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 
 class CreateGroupMessage
 {
@@ -36,6 +38,7 @@ class CreateGroupMessage
      * @param  array<int, UploadedFile>  $images
      *
      * @throws GroupTalkActionException
+     * @throws ValidationException when the picture sticker was deleted since it was picked
      */
     public function __invoke(
         Member $author,
@@ -59,6 +62,10 @@ class CreateGroupMessage
             'groupMessage',
             $images,
             persist: function () use ($author, $group, $body, $mentions, $mentionsRequired, $inReplyTo, $sticker): GroupMessage {
+                if ($sticker instanceof Sticker) {
+                    PictureSticker::hold($sticker);
+                }
+
                 $message = GroupMessage::create([
                     'group_id' => $group->getKey(),
                     'member_id' => $author->getKey(),
