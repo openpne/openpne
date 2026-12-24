@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { focused, raiseHttpFailure } from '@/lib/http-exception';
+import { raiseHttpFailure } from '@/lib/http-exception';
 import { isIos } from '@/lib/ios';
 import { inAppHref, isBytesHref, isPlainClick } from '@/lib/link-target';
 import { isStandalone } from '@/lib/standalone';
@@ -18,6 +18,8 @@ export function handsFilesOver(): boolean {
 export interface HandOver {
     /** Null while it is being fetched. */
     file: File | null;
+    /** The link that was pressed, which Safari does not focus. */
+    from: HTMLElement;
 }
 
 let current: HandOver | null = null;
@@ -78,7 +80,7 @@ export async function shareHandOver(): Promise<void> {
         }
         if (name !== 'AbortError' && current === held) {
             dismissHandOver();
-            raiseHttpFailure(500);
+            raiseHttpFailure(500, held.from, true);
         }
     }
     if (current === held) {
@@ -86,12 +88,16 @@ export async function shareHandOver(): Promise<void> {
     }
 }
 
-async function handOver(href: string): Promise<void> {
+/** A file that needs a login answers a guest as one that does not exist. */
+async function loginEnded(): Promise<boolean> {
+    return (await fetch('/unread-counts', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })).status === 401;
+}
+
+async function handOver(href: string, from: HTMLElement): Promise<void> {
     dismissHandOver();
-    const from = focused();
     const controller = new AbortController();
     fetching = controller;
-    set({ file: null });
+    set({ file: null, from });
 
     // Stays 0, which says that nothing answered, when the connection fails before or after the headers.
     let status = 0;
@@ -108,19 +114,19 @@ async function handOver(href: string): Promise<void> {
             const name = dispositionName(response.headers.get('Content-Disposition')) ?? href.replace(/[?#].*$/, '').split('/').pop() ?? '';
             const blob = await response.blob();
             if (!controller.signal.aborted) {
-                set({ file: new File([blob], name, { type: blob.type }) });
+                set({ file: new File([blob], name, { type: blob.type }), from });
                 await shareHandOver();
             }
 
             return;
         }
-        status = response.status;
+        status = response.status === 404 && (await loginEnded()) ? 401 : response.status;
     } catch {
         // Told below.
     }
     if (!controller.signal.aborted) {
         dismissHandOver();
-        raiseHttpFailure(status, from);
+        raiseHttpFailure(status, from, true);
     }
 }
 
@@ -136,6 +142,6 @@ export function installFileHandOver(): void {
             return;
         }
         event.preventDefault();
-        void handOver(path);
+        void handOver(path, anchor);
     });
 }

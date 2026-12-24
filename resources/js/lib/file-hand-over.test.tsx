@@ -67,6 +67,7 @@ test('in the app on an iPhone a file goes to the share sheet under its own name'
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
     expect(share.mock.calls[0]?.[0].files[0]?.name).toBe('資料.pdf');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: 'notes' })));
 });
 
 test('a link marked as a file goes too, and a page is left alone', async () => {
@@ -106,6 +107,15 @@ test.each([
     fireEvent.click(screen.getByText('notes'));
     await screen.findByRole('heading', { name: title });
     expect(share).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]!);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: 'notes' })));
+});
+
+test('an attachment answered as missing because the login ended says so', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(new Response('{}', { status: url === '/unread-counts' ? 401 : 404 }))));
+    page();
+    fireEvent.click(screen.getByText('notes'));
+    await screen.findByRole('heading', { name: 'Your session has expired' });
 });
 
 test('a file closed while it loads is not offered afterwards', async () => {
