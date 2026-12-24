@@ -572,8 +572,9 @@ class ImageCacheCommandTest extends TestCase
         $canonical = ImageTransform::raw()->cacheKey($file->name, 'png');
         $current = dirname($canonical);
         $generation = dirname($current);
-        $kept = [$canonical, "{$current}/w320_h320.webp", "{$current}-noexif/w320_h320.webp", "{$current}/.tmp-now"];
-        $gone = ["{$file->name}/g1/gd-q75/w_h.png", "{$file->name}/g1/gd-q75/w320_h320.png", "{$generation}/imgproxy-q85/w_h.failed", ImageTransform::directory($legacy->name).'/g1/gd-q75/w_h.png', "{$current}/.tmp-old"];
+        $sibling = str_ends_with($current, '-noexif') ? substr($current, 0, -7) : "{$current}-noexif";
+        $kept = [$canonical, "{$current}/w320_h320.webp", "{$sibling}/w320_h320.webp", "{$current}/.tmp-now"];
+        $gone = ["{$file->name}/g1/gd-q75/w_h.png", "{$file->name}/g1/gd-q75/w320_h320.png", "{$generation}/other-q85/w_h.failed", ImageTransform::directory($legacy->name).'/g1/gd-q75/w_h.png', "{$current}/.tmp-old"];
         foreach (array_diff([...$kept, ...$gone], [$canonical]) as $path) {
             $disk->put($path, 'x');
         }
@@ -585,7 +586,7 @@ class ImageCacheCommandTest extends TestCase
 
         $this->artisan('openpne:image-cache', ['action' => 'prune'])->expectsOutputToContain('Pruned 5 file(s), 0.0 MB.')->assertSuccessful();
         $disk->assertExists($kept);
-        $disk->assertMissing([...$gone, "{$file->name}/g1", "{$generation}/imgproxy-q85", ImageTransform::directory($legacy->name).'/g1']);
+        $disk->assertMissing([...$gone, "{$file->name}/g1", "{$generation}/other-q85", ImageTransform::directory($legacy->name).'/g1']);
     }
 
     public function test_prune_by_age_takes_the_canonical_alone_and_the_next_view_makes_it_again(): void
