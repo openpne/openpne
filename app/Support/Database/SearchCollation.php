@@ -16,6 +16,9 @@ final class SearchCollation
 {
     private const ESCAPE = '!';
 
+    /** A bare placeholder is prepared as binary, which takes no COLLATE (error 1253), by MariaDB before 10.11.9, by 11.4 before 11.4.3 and by MySQL before 8.0.22. */
+    private const BOUND = 'CONVERT(? USING utf8mb4)';
+
     /**
      * @template TQuery of EloquentBuilder|QueryBuilder
      *
@@ -101,8 +104,8 @@ final class SearchCollation
 
         $collation = self::collation($connection);
         $folded = match (true) {
-            $connection->getDriverName() === 'mariadb' && $collation !== null => self::mariaDbLowered('?', $collation),
-            $collation !== null => "LOWER(?) COLLATE {$collation}",
+            $connection->getDriverName() === 'mariadb' && $collation !== null => self::mariaDbLowered(self::BOUND, $collation),
+            $collation !== null => 'LOWER('.self::BOUND.") COLLATE {$collation}",
             default => 'LOWER(?)',
         };
         $columns = array_map(fn (int $i): string => "HEX(WEIGHT_STRING({$folded})) AS k{$i}", array_keys($characters));
@@ -137,7 +140,7 @@ final class SearchCollation
 
         [$subject, $term] = match (true) {
             $base->getConnection()->getDriverName() === 'sqlite' => [$subject, '?'],
-            $base->getConnection()->getDriverName() === 'mariadb' && $collation !== null => [self::mariaDbLowered($subject, $collation), self::mariaDbLowered('?', $collation)],
+            $base->getConnection()->getDriverName() === 'mariadb' && $collation !== null => [self::mariaDbLowered($subject, $collation), self::mariaDbLowered(self::BOUND, $collation)],
             $collation !== null => ["LOWER({$subject}) COLLATE {$collation}", 'LOWER(?)'],
             default => ["LOWER({$subject})", 'LOWER(?)'],
         };

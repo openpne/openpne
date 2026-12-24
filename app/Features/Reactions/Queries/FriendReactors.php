@@ -37,11 +37,13 @@ class FriendReactors
 
         // The friendship is tested in HAVING rather than joined: a join lets MySQL and MariaDB start from
         // the friends and read every reaction they ever made, where this reads only the page's rows.
+        // IN rather than a correlated EXISTS, in which MariaDB before 10.11.9, and 11.4 before 11.4.3, reads
+        // another group's member_id, naming a stranger and leaving a friend out.
         $pairs = DB::table('reactions')
             ->where('reactions.reactable_type', (new $reactable)->getMorphClass())
             ->whereIntegerInRaw('reactions.reactable_id', $ids)
             ->groupBy('reactions.reactable_id', 'reactions.member_id')
-            ->havingRaw('exists (select 1 from friendships where friendships.member_id = ? and friendships.friend_id = reactions.member_id)', [$lens])
+            ->havingRaw('reactions.member_id in (select friendships.friend_id from friendships where friendships.member_id = ?)', [$lens])
             ->select('reactions.reactable_id', 'reactions.member_id')
             ->selectRaw('row_number() over (partition by reactions.reactable_id order by max(reactions.created_at) desc, max(reactions.id) desc) as place');
 
