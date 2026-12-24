@@ -22,12 +22,15 @@ use App\Mcp\Tools\PostTalkMessageTool;
 use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
 use App\Mcp\Tools\ReadDirectMessagesTool;
+use App\Mcp\Tools\ReadEventImagesTool;
 use App\Mcp\Tools\ReadEventTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
 use App\Mcp\Tools\ReadPollTool;
 use App\Mcp\Tools\ReadTalkMessageImagesTool;
 use App\Mcp\Tools\ReadTalkMessagesTool;
+use App\Mcp\Tools\ReadTimelinePostImagesTool;
 use App\Mcp\Tools\ReadTimelinePostTool;
+use App\Mcp\Tools\ReadTopicImagesTool;
 use App\Mcp\Tools\ReadTopicTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SendDirectMessageTool;
@@ -79,11 +82,14 @@ class OpenPneServer extends Server
         PostDiaryCommentTool::class,
         ListTimelinePostsTool::class,
         ReadTimelinePostTool::class,
+        ReadTimelinePostImagesTool::class,
         ListTopicsTool::class,
         ReadTopicTool::class,
+        ReadTopicImagesTool::class,
         ListTopicCommentsTool::class,
         ListEventsTool::class,
         ReadEventTool::class,
+        ReadEventImagesTool::class,
         ReadPollTool::class,
         ReadMemberProfileTool::class,
     ];

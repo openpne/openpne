@@ -40,12 +40,15 @@ These are the defaults; a site can change each one.
 | [`read-diary-images`](#read-diary-images) | no | `diary` |
 | [`read-direct-messages`](#read-direct-messages) | no | `directMessage` |
 | [`read-event`](#read-event) | no | `group`, `groupEvent` |
+| [`read-event-images`](#read-event-images) | no | `group`, `groupEvent` |
 | [`read-member-profile`](#read-member-profile) | no | — |
 | [`read-poll`](#read-poll) | no | `polls` |
 | [`read-talk-message-images`](#read-talk-message-images) | no | `group`, `groupTalk` |
 | [`read-talk-messages`](#read-talk-messages) | no | `group`, `groupTalk` |
 | [`read-timeline-post`](#read-timeline-post) | no | `timeline` |
+| [`read-timeline-post-images`](#read-timeline-post-images) | no | `timeline` |
 | [`read-topic`](#read-topic) | no | `group`, `groupTopic` |
+| [`read-topic-images`](#read-topic-images) | no | `group`, `groupTopic` |
 | [`remove-talk-reaction`](#remove-talk-reaction) | yes | `group`, `groupTalk`, `reactions` |
 | [`send-direct-message`](#send-direct-message) | yes | `directMessage` |
 
@@ -904,6 +907,45 @@ One group event — when and where it is held, its deadline and capacity, its wh
 - Comments per page: 20
 - Names in participants, the count being exact: 100
 
+## `read-event-images`
+
+**Read the pictures on an event**
+
+The pictures attached to an event, or to one of its comments, as image data. read-event says how many the event and each of its comments carry, in imageCount.
+
+- Abilities: `mcp:read`
+- Feature switches: `group`, `groupEvent`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `event_id` (integer, required, at least 1): The event to look at, as list-events reports it in eventId.
+- `comment_id` (integer, optional, at least 1): A comment of that event, as read-event reports it in comments[].id: its pictures rather than the event's own. Omit it for the event's.
+- `size` (string, optional, one of `thumbnail`, `original`, default `thumbnail`): thumbnail: fitted into a 640px box, which is enough to see what a picture is and a fraction of the context the original costs. original: the full-size re-encode the site keeps of the upload (never the uploaded bytes themselves) — ask for it only when the detail decides something.
+- `number` (integer, optional, at least 1): The pictures in one slot, by the slot number the answer reports; an edit can leave a slot empty or fill it again, so it is not the order they were attached in, and nothing keeps a slot to one picture. Omit it for every picture, which is also the way to learn the numbers and ids.
+- `image_id` (integer, optional, at least 1): One picture exactly, by the id the answer reports beside its number; pass the same comment_id as the call that reported it.
+
+### Answer
+
+The content is the pictures, as image data; `structuredContent` describes them:
+
+- `images` (array of objects in one of 2 forms)
+  - Item form 1 (object)
+    - `number` (integer)
+    - `id` (integer)
+    - `width` (integer or null)
+    - `height` (integer or null)
+    - `mimeType` (string)
+    - `byteSize` (integer)
+  - Item form 2 (object)
+    - `number` (integer)
+    - `id` (integer)
+    - `unavailable` (boolean, one of `true`)
+
+### Limits
+
+- Bytes of pictures in one answer: 8388608
+
 ## `read-member-profile`
 
 **Read a member's profile**
@@ -1168,6 +1210,44 @@ One timeline post and one page of the replies to it, oldest first. The id of a r
 
 - Replies per page: 50
 
+## `read-timeline-post-images`
+
+**Read the pictures on a timeline post**
+
+The pictures attached to one timeline post, or to one reply, as image data. list-timeline-posts and read-timeline-post say which have any, in imageCount.
+
+- Abilities: `mcp:read`
+- Feature switches: `timeline`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `timeline_post_id` (integer, required, at least 1): The post or the reply to look at, as list-timeline-posts and read-timeline-post report it in timelinePostId.
+- `size` (string, optional, one of `thumbnail`, `original`, default `thumbnail`): thumbnail: fitted into a 640px box, which is enough to see what a picture is and a fraction of the context the original costs. original: the full-size re-encode the site keeps of the upload (never the uploaded bytes themselves) — ask for it only when the detail decides something.
+- `number` (integer, optional, at least 1): The pictures in one slot, numbered from 1 in the order they were attached; nothing keeps a slot to one picture, and the answer tells two apart by id. Omit it for every picture, which is also the way to learn the numbers and ids.
+- `image_id` (integer, optional, at least 1): One picture exactly, by the id the answer reports beside its number.
+
+### Answer
+
+The content is the pictures, as image data; `structuredContent` describes them:
+
+- `images` (array of objects in one of 2 forms)
+  - Item form 1 (object)
+    - `number` (integer)
+    - `id` (integer)
+    - `width` (integer or null)
+    - `height` (integer or null)
+    - `mimeType` (string)
+    - `byteSize` (integer)
+  - Item form 2 (object)
+    - `number` (integer)
+    - `id` (integer)
+    - `unavailable` (boolean, one of `true`)
+
+### Limits
+
+- Bytes of pictures in one answer: 8388608
+
 ## `read-topic`
 
 **Read a topic**
@@ -1254,6 +1334,45 @@ One group board topic — its whole body as plain text and one page of its comme
 ### Limits
 
 - Comments per page: 20
+
+## `read-topic-images`
+
+**Read the pictures on a topic**
+
+The pictures attached to a topic, or to one of its comments, as image data. read-topic says how many the topic and each of its comments carry, in imageCount.
+
+- Abilities: `mcp:read`
+- Feature switches: `group`, `groupTopic`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `topic_id` (integer, required, at least 1): The topic to look at, as list-topics reports it in topicId.
+- `comment_id` (integer, optional, at least 1): A comment of that topic, as read-topic reports it in comments[].id: its pictures rather than the topic's own. Omit it for the topic's.
+- `size` (string, optional, one of `thumbnail`, `original`, default `thumbnail`): thumbnail: fitted into a 640px box, which is enough to see what a picture is and a fraction of the context the original costs. original: the full-size re-encode the site keeps of the upload (never the uploaded bytes themselves) — ask for it only when the detail decides something.
+- `number` (integer, optional, at least 1): The pictures in one slot, by the slot number the answer reports; an edit can leave a slot empty or fill it again, so it is not the order they were attached in, and nothing keeps a slot to one picture. Omit it for every picture, which is also the way to learn the numbers and ids.
+- `image_id` (integer, optional, at least 1): One picture exactly, by the id the answer reports beside its number; pass the same comment_id as the call that reported it.
+
+### Answer
+
+The content is the pictures, as image data; `structuredContent` describes them:
+
+- `images` (array of objects in one of 2 forms)
+  - Item form 1 (object)
+    - `number` (integer)
+    - `id` (integer)
+    - `width` (integer or null)
+    - `height` (integer or null)
+    - `mimeType` (string)
+    - `byteSize` (integer)
+  - Item form 2 (object)
+    - `number` (integer)
+    - `id` (integer)
+    - `unavailable` (boolean, one of `true`)
+
+### Limits
+
+- Bytes of pictures in one answer: 8388608
 
 ## `remove-talk-reaction`
 
