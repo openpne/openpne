@@ -37,14 +37,17 @@ class ProfileController extends Controller
 {
     use RespondsWithSurface;
 
-    public function show(Request $request, Member $member, ShowProfile $query, GadgetService $gadgets, VisibleAge $visibleAge, ConsumeNotificationRows $feedRows): View|InertiaResponse|RedirectResponse
+    public function show(Request $request, string $member, ShowProfile $query, GadgetService $gadgets, VisibleAge $visibleAge, ConsumeNotificationRows $feedRows): View|InertiaResponse|RedirectResponse
     {
         /** @var Member|null $viewer */
         $viewer = $request->user();
 
-        if ($viewer === null && ! ProfileAccess::isWebPublic($member)) {
+        // Read here, not by route binding: a guest gets the same answer, headers included, whether the id is a member's or no one's.
+        $member = Member::find($member);
+        if ($viewer === null && ($member === null || ! ProfileAccess::isWebPublic($member))) {
             return GuestLoginRedirect::response();
         }
+        abort_if($member === null, 404);
 
         if ($viewer !== null && ! $viewer->is($member)) {
             $relations = app(ViewerRelations::class);

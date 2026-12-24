@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Support;
 
+use App\Support\BodyText;
 use App\Support\Op3Text;
 use Tests\TestCase;
 
@@ -157,5 +158,29 @@ class Op3TextTest extends TestCase
     public function test_a_tag_attribute_is_never_a_url(): void
     {
         $this->assertSame([], Op3Text::urls('<op:font color="#ff0000 https://example.com">x</op:font>'));
+    }
+
+    public function test_a_tag_that_never_closes_is_text_however_long_it_is(): void
+    {
+        foreach (['<op:b'.str_repeat(' ', 60000).'end', '<op:b'.str_repeat(' &', 30000).'end'] as $input) {
+            $this->assertSame((string) BodyText::render($input), $this->render($input));
+            $this->assertSame([], Op3Text::urls($input));
+        }
+    }
+
+    public function test_a_tag_of_any_length_is_drawn(): void
+    {
+        // PCRE gives up at a length of its own; around it the split still takes a tag that the parse does not.
+        [$taken, $refused] = [20000, 40000];
+        while ($refused - $taken > 1) {
+            $middle = intdiv($taken + $refused, 2);
+            Op3Text::render('<op:font '.str_repeat('a', $middle).'>x</op:font>')->toHtml() === '<span class="op_font" style="">x</span>'
+                ? $taken = $middle
+                : $refused = $middle;
+        }
+
+        foreach (range($taken - 5, $taken + 10) as $length) {
+            $this->assertStringContainsString('x', $this->render('<op:font '.str_repeat('a', $length).'>x</op:font>'));
+        }
     }
 }

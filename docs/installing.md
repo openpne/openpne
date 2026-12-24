@@ -572,9 +572,10 @@ Recommended, not required. A line in the site user's cron (as above):
 * * * * * cd /srv/openpne/site && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-A site without it runs, with two differences. The front page's issue of the day is published when
-the page is first opened after 06:00, not by the schedule. And link cards that nothing refers to any more
-are never removed: their rows and images pile up
+A site without it runs, with three differences. The front page's issue of the day is published when
+the page is first opened after 06:00, not by the schedule. Old notifications are deleted a few seconds
+an hour as members visit, so a large site takes days to catch up. And link cards that nothing refers to
+any more are never removed: their rows and images pile up
 ([runtime.md](internals/runtime.md#scheduled-tasks)).
 
 ## 7. Mail

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Support\AtomicCounter;
+use App\Support\ThrottleAddress;
 use Closure;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ class ThrottleMcpByIp
             return $next($request);
         }
 
-        $key = "{$bucket}-ip|".$request->ip();
+        $key = "{$bucket}-ip|".ThrottleAddress::of($request);
 
         $retryAfter = AtomicCounter::spend($key, $perMinute, self::DECAY_SECONDS);
 

@@ -2,8 +2,7 @@
 
 namespace App\Notifications\Diary;
 
-use App\Features\Block\BlockLookup;
-use App\Features\Diary\DiaryAccess;
+use App\Features\Diary\DiaryNotificationEligibility;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
@@ -53,9 +52,7 @@ class DiaryPostedNotification extends Notification implements FeatureNotificatio
     public function shouldSend(Member $notifiable, string $channel): bool
     {
         return $this->featureShouldSend($notifiable, $channel)
-            && ! $notifiable->is_login_rejected
-            && DiaryAccess::canView($notifiable, $this->diary)
-            && ! BlockLookup::hasAnyBlockBetween($notifiable, $this->author);
+            && DiaryNotificationEligibility::canReceive($notifiable, $this->diary, $this->author);
     }
 
     /** @return list<string> */

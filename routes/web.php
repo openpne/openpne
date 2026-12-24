@@ -101,7 +101,6 @@ use App\Models\Member;
 use App\Support\BrandColor;
 use App\Support\ClassicErrorPage;
 use App\Support\Feature;
-use App\Support\GuestLoginRedirect;
 use App\Support\SameOriginReferer;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\Request;
@@ -385,25 +384,14 @@ Route::middleware(['auth.session', EnsureFeatureEnabled::class.':diary', EnsureW
     // canonical URL is /diary/list).
     Route::get('/diary', fn () => redirect()->route('diary.list'))->name('diary.index_compat');
 
-    // A guest must not learn whether an id belongs to a member, so a binding failure answers exactly
-    // as an author with no web-public diary does.
-    $memberMissing = function (Request $request) {
-        if ($request->user() === null) {
-            return GuestLoginRedirect::response();
-        }
-
-        throw new NotFoundHttpException;
-    };
-
-    Route::prefix('diary')->controller(DiaryController::class)->group(function () use ($memberMissing) {
+    Route::prefix('diary')->controller(DiaryController::class)->group(function () {
         // Literal-prefix routes must precede the {diary} wildcard.
         Route::get('/search', 'search')->middleware('throttle:search')->name('diary.search');
         Route::get('/list', 'list')->name('diary.list');
-        Route::get('/listMember/{member?}', 'listMember')->whereNumber('member')->missing($memberMissing)->middleware('throttle:search')->name('diary.list_member');
+        Route::get('/listMember/{member?}', 'listMember')->whereNumber('member')->middleware('throttle:search')->name('diary.list_member');
         // Calendar archive: same listMember view narrowed to a month or day.
         Route::get('/listMember/{member}/{year}/{month}/{day?}', 'listMemberArchive')
             ->where(['member' => '[0-9]+', 'year' => '[12][0-9]{3}', 'month' => '0?[1-9]|1[0-2]', 'day' => '0?[1-9]|[12][0-9]|3[01]'])
-            ->missing($memberMissing)
             ->middleware('throttle:search')
             ->name('diary.list_member.archive');
         Route::get('/{diary}', 'show')->whereNumber('diary')->name('diary.show');

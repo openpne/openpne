@@ -574,7 +574,9 @@ A slow answer stays ambiguous, and the signal disappears on the account's first 
 Member writes that post content or trigger mail, the keystroke-driven endpoints a compose form calls,
 the reactor list and the search screens carry named per-minute limiters (`AppServiceProvider`),
 attached per route and pinned by `WriteThrottleRoutesTest`. Each has a per-member limb and a looser
-per-IP limb that bounds multi-account abuse from one address.
+per-IP limb that bounds multi-account abuse from one address. The named limiters by IP,
+the sign-in and MCP ones included, count an IPv6 client by its /64
+([`ThrottleAddress`](../../app/Support/ThrottleAddress.php)); the security log keeps the full address.
 
 The defaults are deliberately loose; every throttled request logs `throttle.hit`
 to the security log ([logging](logging.md)) to tune them by. The `OPENPNE_THROTTLE_*` overrides
