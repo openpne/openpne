@@ -54,7 +54,7 @@ class BroadcastEventCommentPosted implements Broadcast, ShouldQueue
 
         // The exclusion is the set captured when the comment was posted, never one re-read here: a
         // comment deleted since would drop its own author out of it.
-        $audience = $recipients->viewers($event->group, $commenter)->whereIntegerNotInRaw('id', $this->excludedMemberIds);
+        $audience = fn () => $recipients->viewers($event->group, $commenter)->whereIntegerNotInRaw('id', $this->excludedMemberIds);
         $mailEnabled = $templates->isEnabled(MailTemplate::GroupPostingNotified);
 
         $fanout->run(

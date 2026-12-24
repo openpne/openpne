@@ -15,6 +15,8 @@ export type TabItem = {
 /** Navigation rather than a primary action, so it never takes the action slot beside a heading or at the end of the place bar. */
 export function PageTabs({ ariaLabel, items }: { ariaLabel: string; items: TabItem[] }) {
     const nav = useRef<HTMLElement>(null);
+    // The search has a tab per kind, and on a computer, where a row is awkward to scroll, all of them fit at the phone's padding.
+    const padding = items.length > 7 ? 'px-3' : 'px-3 sm:px-4';
     const active = items.find((item) => item.active)?.href;
 
     // A row wider than the phone starts at its first tab, which would leave a later one unseen while it is the page.
@@ -37,7 +39,7 @@ export function PageTabs({ ariaLabel, items }: { ariaLabel: string; items: TabIt
                     href={item.href}
                     aria-current={item.active ? 'page' : undefined}
                     className={
-                        'inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 sm:px-4 text-sm whitespace-nowrap transition-colors ' +
+                        `inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 py-2 ${padding} text-sm whitespace-nowrap transition-colors ` +
                         (item.active
                             ? 'border-foreground text-foreground'
                             : 'border-transparent text-muted-foreground hover:text-foreground')

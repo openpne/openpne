@@ -4,11 +4,13 @@ namespace App\Jobs;
 
 use App\Features\Diary\Queries\DiaryPostedRecipients;
 use App\Models\Diary;
+use App\Models\Member;
+use App\Notifications\BroadcastFanout;
 use App\Notifications\Diary\DiaryPostedNotification;
 use App\Notifications\Settings\BroadcastChoices;
 use App\Notifications\Settings\NotificationKind;
 use App\Queue\Broadcast;
-use App\Queue\JobTable;
+use Closure;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -27,11 +29,9 @@ class BroadcastDiaryPosted implements Broadcast, ShouldQueue
     use Queueable;
     use SerializesModels;
 
-    private const CHUNK = 1000;
-
     public function __construct(public readonly int $diaryId) {}
 
-    public function handle(DiaryPostedRecipients $recipients): void
+    public function handle(BroadcastFanout $fanout, DiaryPostedRecipients $recipients): void
     {
         // Saves the audience walk only; the send gate itself is the notification's shouldSend().
         if (! DiaryPostedNotification::feature()->enabled()) {
@@ -44,34 +44,27 @@ class BroadcastDiaryPosted implements Broadcast, ShouldQueue
             return;
         }
 
-        $audience = $recipients->viewers($diary);
-        if ($audience === null) {
+        if ($recipients->viewers($diary) === null) {
             return; // a private diary has no audience
         }
 
         $author = $diary->member;
         $friendIds = NotificationKind::DiaryNewPostOnlyFriends->isAvailable() ? $recipients->friendIds($author)->flip() : collect();
 
-        $audience->select('id', 'email', 'locale', 'owner_member_id')
-            ->chunkById(self::CHUNK, function (EloquentCollection $members) use ($diary, $author, $friendIds): void {
+        $fanout->run(
+            fn () => $recipients->viewers($diary),
+            function (EloquentCollection $members) use ($friendIds): Closure {
                 $choices = BroadcastChoices::among($members->pluck('id'), [NotificationKind::DiaryNewPost, NotificationKind::DiaryNewPostOnlyFriends]);
 
-                JobTable::commitTogether(function () use ($members, $choices, $diary, $author, $friendIds): void {
-                    foreach ($members as $member) {
-                        $kinds = $friendIds->has($member->getKey())
-                            ? [NotificationKind::DiaryNewPost, NotificationKind::DiaryNewPostOnlyFriends]
-                            : [NotificationKind::DiaryNewPost];
-                        $channels = $choices->channelsFor((int) $member->getKey(), $kinds, canMail: $member->email !== null);
-                        if ($channels === []) {
-                            continue;
-                        }
-
-                        $member->notify(
-                            (new DiaryPostedNotification($diary, $author, $channels))
-                                ->locale($member->locale ?? (string) config('app.locale')),
-                        );
-                    }
-                });
-            });
+                return fn (Member $member): array => $choices->channelsFor(
+                    (int) $member->getKey(),
+                    $friendIds->has($member->getKey())
+                        ? [NotificationKind::DiaryNewPost, NotificationKind::DiaryNewPostOnlyFriends]
+                        : [NotificationKind::DiaryNewPost],
+                    canMail: $member->email !== null,
+                );
+            },
+            fn (array $channels) => new DiaryPostedNotification($diary, $author, $channels),
+        );
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Search;
 
 use App\Features\Diary\DiarySearch;
+use App\Features\GroupTalk\Queries\SearchGroupMessages;
 use App\Support\Feature;
 
 /** What the search screen looks through, one at a time, in the order of its tabs. */
@@ -20,6 +21,12 @@ enum SearchKind: string
 
     case Group = 'group';
 
+    /** The talk of every group the reader has joined. */
+    case Talk = 'talk';
+
+    /** The reader's own direct messages. */
+    case Message = 'message';
+
     public function available(): bool
     {
         return match ($this) {
@@ -28,6 +35,8 @@ enum SearchKind: string
             self::Topic => Feature::GroupTopic->enabled(),
             self::Event => Feature::GroupEvent->enabled(),
             self::Group => Feature::Group->enabled(),
+            self::Talk => Feature::GroupTalk->enabled(),
+            self::Message => Feature::DirectMessage->enabled(),
         };
     }
 
@@ -41,11 +50,16 @@ enum SearchKind: string
     }
 
     /**
-     * How many rows one request reads, found or not. A post is capped at 140 characters and the other
-     * bodies are not, so the numbers differ to keep the time alike (docs/internals/search.md).
+     * How many rows one request reads, found or not; for messages, of each side. A post is capped at 140
+     * characters, a talk message is short and the other bodies are neither, so the numbers differ to
+     * keep the time alike (docs/internals/search.md).
      */
     public function window(): int
     {
-        return $this === self::Timeline ? 100_000 : 20_000;
+        return match ($this) {
+            self::Timeline => 100_000,
+            self::Talk => SearchGroupMessages::WINDOW,
+            default => 20_000,
+        };
     }
 }

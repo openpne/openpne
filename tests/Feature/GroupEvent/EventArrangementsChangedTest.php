@@ -25,10 +25,12 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Concerns\ReadsBroadcasts;
 use Tests\TestCase;
 
 class EventArrangementsChangedTest extends TestCase
 {
+    use ReadsBroadcasts;
     use RefreshDatabase;
 
     private Group $group;
@@ -95,11 +97,10 @@ class EventArrangementsChangedTest extends TestCase
 
         $this->save($changes);
 
-        Notification::assertSentTo($participant, EventArrangementsChangedNotification::class, function ($notification, array $channels) use ($participant, $reason): bool {
-            return $channels === ['mail', 'database']
-                && $notification->toArray($participant)['reason'] === $reason;
-        });
-        Notification::assertNotSentTo([$bystander, $this->author], EventArrangementsChangedNotification::class);
+        $this->assertSame(['mail', 'database'], $this->channelsTold($participant, EventArrangementsChangedNotification::class));
+        $this->assertSame($reason, $participant->notifications()->sole()->data['reason']);
+        $this->assertSame([], $this->channelsTold($bystander, EventArrangementsChangedNotification::class));
+        $this->assertSame([], $this->channelsTold($this->author, EventArrangementsChangedNotification::class));
     }
 
     /** @return array<string, array{array<string, string>, string}> */
@@ -152,6 +153,7 @@ class EventArrangementsChangedTest extends TestCase
 
         $this->assertSame('Big meetup', $this->event->fresh()->name);
         Notification::assertNothingSent();
+        $this->assertDatabaseCount('notifications', 0);
     }
 
     public function test_the_same_save_sent_twice_tells_once(): void
@@ -162,7 +164,7 @@ class EventArrangementsChangedTest extends TestCase
         $this->save(['area' => 'Ueno']);
         $this->save(['area' => 'Ueno']);
 
-        Notification::assertSentToTimes($participant, EventArrangementsChangedNotification::class, 1);
+        $this->assertSame(['mail', 'database'], $this->channelsTold($participant, EventArrangementsChangedNotification::class));
     }
 
     public function test_correcting_an_event_that_is_over_tells_nobody_but_moving_it_ahead_does(): void
@@ -173,9 +175,10 @@ class EventArrangementsChangedTest extends TestCase
 
         $this->save(['area' => 'Ueno', 'open_date' => '2026-05-09']);
         Notification::assertNothingSent();
+        $this->assertDatabaseCount('notifications', 0);
 
         $this->save(['open_date' => '2026-05-30']);
-        Notification::assertSentTo($participant, EventArrangementsChangedNotification::class);
+        $this->assertNotSame([], $this->channelsTold($participant, EventArrangementsChangedNotification::class));
     }
 
     public function test_a_participant_who_left_the_members_only_group_or_may_not_log_in_is_not_told(): void
@@ -188,11 +191,12 @@ class EventArrangementsChangedTest extends TestCase
 
         $this->save(['area' => 'Ueno']);
         Notification::assertNothingSent();
+        $this->assertDatabaseCount('notifications', 0);
 
         $this->group->update(['topic_read_access' => TopicReadAccess::Everyone]);
         $this->save(['area' => 'Ikebukuro']);
-        Notification::assertSentTo($left, EventArrangementsChangedNotification::class);
-        Notification::assertNotSentTo($rejected, EventArrangementsChangedNotification::class);
+        $this->assertNotSame([], $this->channelsTold($left, EventArrangementsChangedNotification::class));
+        $this->assertSame([], $this->channelsTold($rejected, EventArrangementsChangedNotification::class));
     }
 
     public function test_an_editor_who_joined_their_own_event_is_not_told(): void
@@ -203,6 +207,7 @@ class EventArrangementsChangedTest extends TestCase
         $this->save(['area' => 'Ueno']);
 
         Notification::assertNothingSent();
+        $this->assertDatabaseCount('notifications', 0);
     }
 
     public function test_a_block_keeps_the_notice_and_hides_the_editor(): void
@@ -228,8 +233,8 @@ class EventArrangementsChangedTest extends TestCase
 
         $this->save(['area' => 'Ueno']);
 
-        Notification::assertSentTo($noMail, EventArrangementsChangedNotification::class, fn ($notification, array $channels): bool => $channels === ['database']);
-        Notification::assertNotSentTo($neither, EventArrangementsChangedNotification::class);
+        $this->assertSame(['database'], $this->channelsTold($noMail, EventArrangementsChangedNotification::class));
+        $this->assertSame([], $this->channelsTold($neither, EventArrangementsChangedNotification::class));
     }
 
     public function test_an_administrator_can_turn_the_mail_off(): void
@@ -240,7 +245,7 @@ class EventArrangementsChangedTest extends TestCase
 
         $this->save(['area' => 'Ueno']);
 
-        Notification::assertSentTo($participant, EventArrangementsChangedNotification::class, fn ($notification, array $channels): bool => $channels === ['database']);
+        $this->assertSame(['database'], $this->channelsTold($participant, EventArrangementsChangedNotification::class));
     }
 
     public function test_the_mail_says_what_it_was_and_what_it_is(): void
@@ -323,8 +328,8 @@ class EventArrangementsChangedTest extends TestCase
         Notification::fake();
         app()->call([$job, 'handle']);
 
-        Notification::assertSentTo($before, EventArrangementsChangedNotification::class);
-        Notification::assertNotSentTo($after, EventArrangementsChangedNotification::class);
+        $this->assertNotSame([], $this->channelsTold($before, EventArrangementsChangedNotification::class));
+        $this->assertSame([], $this->channelsTold($after, EventArrangementsChangedNotification::class));
     }
 
     public function test_a_notice_that_cannot_be_sent_leaves_the_rest_of_the_save_done(): void
