@@ -51,13 +51,16 @@ final class AdminApp
     {
         $path = Str::after((string) strtok($url, '?#'), url('/admin').'/');
 
-        return array_any(self::SCREENS, static fn (string $screen): bool => $screen::serves($path));
+        return self::servesPath($path);
     }
 
-    /** Whether a request is this app's to answer: for one of its screens, or for an operation, whose address is under the screen's. */
+    /**
+     * Whether a request is this app's to answer: for one of its screens, or for an operation, whose address
+     * is under the screen's. By the path alone: behind a proxy the request can read http where links are https.
+     */
     public static function answers(Request $request): bool
     {
-        return self::serves($request->url())
+        return self::servesPath(Str::after($request->path(), 'admin/'))
             || (! $request->isMethod('GET') && array_any(self::SCREENS, static fn (string $screen): bool => $request->is('admin/'.$screen::slug().'/*')));
     }
 
@@ -116,6 +119,11 @@ final class AdminApp
                 'badge' => $item->getBadge(),
                 'children' => self::rows($item->getChildItems()),
             ])->all());
+    }
+
+    private static function servesPath(string $path): bool
+    {
+        return array_any(self::SCREENS, static fn (string $screen): bool => $screen::serves($path));
     }
 
     /**
