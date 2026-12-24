@@ -24,7 +24,7 @@ the rest. Class names leave out the leading `App\`.
   `Filament\Resources\Navigations` are `Admin\Items\Gadgets` and `Admin\Items\Navigations`, with their forms in
   `resources/js/admin/pages/gadget-form.tsx` and `navigation-form.tsx`, and `Filament\Pages\GadgetLayoutSettings` is the class of
   the same name in `Admin\Settings\Screens`. A gadget kind the site added needs no change: the form is drawn from its `configFields()`.
-  Their order is set by dragging, or with the arrow keys, and no longer by a number.
+  Their order is set by dragging, with the arrow keys or with two buttons, and no longer by a number.
 - **Profile items, group categories, reactions and picture stickers are no longer Filament resources**:
   `Filament\Resources\` `Profiles`, `GroupCategories`, `SiteReactions` and `SiteStickers` are the classes of the same names in
   `Admin\Items`, with their forms in `resources/js/admin/pages` (`profile-form.tsx`, `group-category-form.tsx`,
