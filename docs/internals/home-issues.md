@@ -319,7 +319,7 @@ first, and says how many more there are.
 
 It reads `value_datetime` alone, as the Classic birthday box and the member search do, so a birthday
 imported with its year withheld ([member-profile.md](member-profile.md#storage-model)) shows on the
-profile and is not listed.
+profile and is not listed. Every member's birthday is looked at on each visit, in an index that holds all the query asks for.
 
 ## The month page
 

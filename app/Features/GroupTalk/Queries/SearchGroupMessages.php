@@ -31,7 +31,7 @@ class SearchGroupMessages
     {
         $page = SearchWindow::read(
             GroupMessage::query()->where('group_id', $group->getKey()),
-            'group_messages_group_id_created_at_id_index',
+            'group_messages_group_id_created_at_id_member_id_index',
             'created_at',
             $before,
             $window,

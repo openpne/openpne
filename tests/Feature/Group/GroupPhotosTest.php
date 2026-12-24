@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Group;
 
+use App\Features\Group\GroupPhotoSource;
+use App\Features\Group\Queries\GroupPhotos;
 use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\File;
@@ -153,6 +155,23 @@ class GroupPhotosTest extends TestCase
         $this->assertCount($expected, $seen);
         $this->assertCount($expected, array_unique($seen));
         $this->assertSame(2, $pages, 'three pages of up to thirty posts');
+    }
+
+    public function test_the_newest_are_found_also_below_the_posts_gone_through_first(): void
+    {
+        $old = $this->write(GroupMessage::class, '2026-08-01 10:00:00');
+        $tied = $this->write(GroupMessage::class, '2026-08-02 10:00:00');
+        for ($i = 0; $i < 3; $i++) {
+            $this->write(GroupMessage::class, '2026-08-02 10:00:00', pictures: 0);
+        }
+        $newest = fn (int $posts, int $window): array => array_map(
+            fn (Model $post) => $post->getKey(),
+            app(GroupPhotos::class)->newest($this->group, GroupPhotoSource::Talk, $posts, $window),
+        );
+
+        $this->assertSame([$tied->getKey(), $old->getKey()], $newest(8, 2));
+        $this->assertSame([$tied->getKey()], $newest(1, 2));
+        $this->assertSame([$tied->getKey(), $old->getKey()], $newest(8, 2000));
     }
 
     public function test_a_deleted_post_takes_its_pictures_along(): void

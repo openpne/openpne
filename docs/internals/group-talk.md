@@ -169,7 +169,8 @@ All of them hold to [`UnreadTalkScope`](../../app/Features/GroupTalk/UnreadTalkS
 comparing one row a group with the cursor and the others by counting: newer than the cursor by the
 tuple, and `member_id IS NULL OR member_id != viewer`. The NULL arm is load-bearing:
 `member_id != ?` is UNKNOWN for a withdrawn author's row, so without it the count would skip messages
-the page still shows. The counted set is the rendered set, per
+the page still shows. Every page asks this, so the index by group carries the author behind the order: the badge and the counts are
+answered without reading a message. The counted set is the rendered set, per
 [History carries no per-row filter](#history-carries-no-per-row-filter).
 
 ### One room's notifications

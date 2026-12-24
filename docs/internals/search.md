@@ -83,8 +83,8 @@ mostly in finding its edge, which reads the index entries of every joined group:
 ### Messages are read from two sides
 
 What a member sent is found by the index on `direct_messages.sender_id` and what they received by the one
-on `direct_message_recipients.recipient_id`. Neither carries a time, so a window cut by time would read
-every row the member has.
+on `direct_message_recipients.recipient_id`. The second carries no time, so a window cut by time would read
+every row the member received.
 [`SearchDirectMessages`](../../app/Features/DirectMessage/Queries/SearchDirectMessages.php) orders by the
 message's id instead, which grows with its posting time: the upgrade keeps OpenPNE 3's ids, and a draft
 sent later keeps the time it was begun. It counts 20,000 messages on each side and stops at the newer of

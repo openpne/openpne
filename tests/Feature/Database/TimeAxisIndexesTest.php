@@ -3,6 +3,7 @@
 namespace Tests\Feature\Database;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -41,19 +42,40 @@ class TimeAxisIndexesTest extends TestCase
     {
         $this->assertContains(['member_id', 'created_at'], $this->indexColumns('diaries'));
         $this->assertContains(['member_id', 'in_reply_to_id', 'created_at'], $this->indexColumns('timeline_posts'));
-        $this->assertContains(['group_id', 'created_at', 'id'], $this->indexColumns('group_messages'));
+        $this->assertContains(['group_id', 'created_at', 'id', 'member_id'], $this->indexColumns('group_messages'));
+        $this->assertNotContains(['group_id', 'created_at', 'id'], $this->indexColumns('group_messages'));
     }
 
     public function test_no_index_leads_with_the_unused_thread_id(): void
     {
         $this->assertNotContains('thread_id', array_column($this->indexColumns('direct_messages'), 0));
         $this->assertContains(['sender_id', 'is_draft', 'sender_deleted_at'], $this->indexColumns('direct_messages'));
+        $this->assertContains(['sender_id', 'is_draft', 'created_at', 'id'], $this->indexColumns('direct_messages'));
         $this->assertContains(['recipient_id', 'recipient_deleted_at'], $this->indexColumns('direct_message_recipients'));
     }
 
     public function test_unread_messages_are_counted_without_reading_the_whole_mailbox(): void
     {
         $this->assertContains(['recipient_id', 'read_at', 'recipient_deleted_at', 'recipient_purged_at'], $this->indexColumns('direct_message_recipients'));
+    }
+
+    public function test_the_birthdays_are_read_from_an_index_alone(): void
+    {
+        $this->assertContains(['profile_id', 'value_datetime', 'visibility', 'member_id'], $this->indexColumns('member_profiles'));
+    }
+
+    public function test_a_search_by_birthday_asks_sqlite_for_one_member_at_a_time(): void
+    {
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('About the plan SQLite makes without statistics.');
+        }
+
+        foreach (["strftime('%m-%d', p.value_datetime) >= '03-01'", "p.value_datetime <= '2006-01-01'"] as $birthday) {
+            $plan = implode("\n", array_column(DB::select('EXPLAIN QUERY PLAN SELECT count(*) FROM members m WHERE EXISTS '
+                ."(SELECT 1 FROM member_profiles p WHERE p.member_id = m.id AND p.profile_id = 1 AND {$birthday} AND coalesce(p.visibility, 1) <= 1)"), 'detail'));
+
+            $this->assertStringContainsString('(member_id=? AND profile_id=?', $plan);
+        }
     }
 
     /** @return list<list<string>> */
