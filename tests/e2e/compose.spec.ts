@@ -86,7 +86,8 @@ test.describe('on a phone', () => {
         await toolbar.getByRole('button', { name: 'Bold' }).tap();
         await body.pressSequentially('mind the rocks');
 
-        // Below the fold until a file is picked.
+        // Below the fold until a file is picked. The tap on the body may have scrolled the page to reach it.
+        await page.evaluate(() => window.scrollTo(0, 0));
         await expect(page.getByLabel('Attachments')).not.toBeInViewport();
         const picking = page.waitForEvent('filechooser');
         await toolbar.getByRole('button', { name: 'Attach a file' }).tap();
