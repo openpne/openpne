@@ -48,13 +48,15 @@ class ClearHtmlCommand extends Command
 
         $held = (string) $settings->stored($key);
         if ($held === '') {
+            // The pages read a cache, which can outlive a row emptied by hand.
+            $settings->clearCache();
             $this->info("{$key->value} is already empty.");
 
             return self::SUCCESS;
         }
 
         // First, so that no failure loses it, and without the control characters, which a terminal obeys.
-        $this->output->writeln((string) preg_replace('/[\x00-\x08\x0B-\x1F\x7F]/', '', $held), OutputInterface::OUTPUT_RAW);
+        $this->output->writeln((string) preg_replace('/[\x00-\x08\x0B-\x1F\x7F]|\xC2[\x80-\x9F]/', '', $held), OutputInterface::OUTPUT_RAW | OutputInterface::VERBOSITY_QUIET);
         $this->newLine();
 
         $before = SettingsSnapshot::ofSettings([$key]);

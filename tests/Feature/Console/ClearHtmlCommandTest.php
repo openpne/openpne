@@ -8,6 +8,7 @@ use App\Models\AdminOperation;
 use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ClearHtmlCommandTest extends TestCase
@@ -33,6 +34,19 @@ class ClearHtmlCommandTest extends TestCase
         $this->assertSame('', $settings->get(SnsSettingKey::PcHtmlHead));
         $this->assertSame('<meta name="x">', $settings->get(SnsSettingKey::ModernHtmlHead));
         $this->assertSame(['items' => ['pc_html_head']], AdminOperation::query()->sole()->details);
+    }
+
+    public function test_a_text_emptied_by_hand_leaves_the_pages_too(): void
+    {
+        $settings = app(SnsSettingService::class);
+        $settings->put(SnsSettingKey::PcHtmlHead, '<script>');
+        $settings->get(SnsSettingKey::PcHtmlHead);
+        DB::table('sns_settings')->where('key', 'pc_html_head')->update(['value' => '']);
+        $this->assertSame('<script>', $settings->get(SnsSettingKey::PcHtmlHead));
+
+        $this->artisan('openpne:clear-html', ['item' => 'pc_html_head'])->expectsOutputToContain('already empty')->assertSuccessful();
+
+        $this->assertSame('', $settings->get(SnsSettingKey::PcHtmlHead));
     }
 
     public function test_it_touches_no_other_setting(): void
