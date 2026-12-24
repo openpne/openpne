@@ -27,6 +27,9 @@ can run at all, and one decides how to take the dump.
   the upgrade is [verified](#5-verify-before-switching-over): verifying reads the OpenPNE 3 tables, which are not copied.)
 - **OpenPNE 3 core 3.6.x or newer.** An older source is missing tables and columns the upgrade
   reads. It refuses to start and names each one rather than failing partway through.
+- **Plugins no older than** opDiaryPlugin 1.1.1, opMessagePlugin 0.8.2, opCommunityTopicPlugin 1.0.0
+  and opLikePlugin 0.9.0, where installed. An older one lacks a table the upgrade reads; it refuses to
+  start and names it. A plugin the site never had is no problem.
 - **Database file storage** (OpenPNE 3's default), where every uploaded file has its bytes in a
   `file_bin` row. A site converted to filesystem storage is not supported: the upgrade refuses to
   run while a `file` row has no `file_bin` row or vice versa, instead of migrating file metadata
@@ -213,6 +216,10 @@ data the upgrade does not recognise, not carried.
 |---|---|
 | `W-UNKNOWN-NAME` | A `name` the upgrade does not recognise, with a row count; names in `member_config` / `community_config` that differ only in a trailing number are reported once as a family. A third-party plugin or a local customisation put it there. OpenPNE 4 has no home for it, so those rows are not migrated. |
 | `W-ABSENT-PLUGIN` | A plugin's tables are not in the source at all: its step migrates nothing. |
+| `W-PLUGIN-NOT-COPIED` | What a published plugin with no OpenPNE 4 counterpart kept (albums, favorites, friend introductions, footprints, OpenSocial applications), with the tables and their rows. Not migrated. An album's photo files do arrive, with no owner and shown to nobody, and `openpne:prune-ownerless-files` deletes them: let members save their albums while OpenPNE 3 is still up. |
+| `W-AUTHOR-MISSING` | Diary comments, topics, events, their comments, or messages naming a member the source does not hold, counted per column. A site converted from OpenPNE 2 keeps what a withdrawn member wrote this way. Each is migrated without a name, as OpenPNE 3 shows it. If nobody withdrew, the dump is incomplete: restore the whole one first. |
+| `W-ORPHAN-ROW` | Rows whose diary, topic, event, community, message or file is gone, counted per table with some ids: tables an old plugin created without foreign keys, or a site converted from OpenPNE 2, hold them. OpenPNE 3 has nowhere to show them and they are not migrated; a post whose picture file is missing is migrated without that picture. If the site showed what they belong to, the dump is incomplete: restore the whole one first. |
+| `W-EMOJI-NO-ROOM` | After the copy, long posts that keep their carrier-emoji codes such as `[i:1]`, because with emoji in their place the text would no longer fit. Nothing is lost. |
 | `W-SETTING-IN-ENV` / `W-SETTING-UNREADABLE` | `image_max_filesize` lives in `.env` here; the `ENV_HINT` line gives the value, or the size could not be read and you set it yourself. |
 | `W-SETTING-NULL` | An `sns_config` row with a NULL value: OpenPNE 3 read its default there, and OpenPNE 4 keeps its own (or OpenPNE 3's, where the two differ — the message says which). |
 | `W-SETTING-IGNORED-BY-PLUGIN` | `is_allow_post_activity` is off, but the `plugin` table shows `opTimelinePlugin` enabled. That plugin's own timeline screens and API did not read the setting (only its feature-phone screens did), so the row is not copied and posting starts on. The table keeps the row after the plugin is removed from disk, and a removed plugin left the setting in force: if it had been removed, or members should not post, switch posting off on *Settings → Timeline settings*. |

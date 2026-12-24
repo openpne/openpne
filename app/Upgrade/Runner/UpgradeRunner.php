@@ -374,7 +374,13 @@ final class UpgradeRunner
         if (in_array('mail_template_translations', $this->targetTables(), true)) {
             $reports[] = (new MailTemplatePreflight)->inspect(...$from);
         }
-        $reports[] = new PreflightReport(self::memberReferenceErrors($preflight->inactiveMemberReferences(...$from, absentOptional: $source->absentOptional)), []);
+        $references = $preflight->inactiveMemberReferences(...$from, absentOptional: $source->absentOptional);
+        $reports[] = new PreflightReport(self::memberReferenceErrors($references), array_map(
+            static fn (string $reference, int $rows): Warning => new Warning(SourcePreflight::W_AUTHOR_MISSING, SourcePreflight::authorMissingMessage($reference, $rows), $rows),
+            array_keys($references['authorless']),
+            $references['authorless'],
+        ));
+        $reports[] = (new OrphanRowPreflight)->inspect($this->steps(), ...$from, readTables: $readTables);
         if ($this->readsSourceTable('activity_data')) {
             $reports[] = (new ActivityPreflight)->inspect(...$from);
         }
@@ -404,6 +410,7 @@ final class UpgradeRunner
         if ($this->hasStep(GadgetConfigUpgrade::class)) {
             $reports[] = (new SmartphoneAreaPreflight)->inspect(...$from);
         }
+        $reports[] = (new LeftPluginPreflight)->inspect(...$from);
         $reports[] = (new LoginPreflight)->inspect($this->steps(), ...$from);
         $reports[] = new PreflightReport((new ZeroDatePreflight($this->steps(), SourceSchema::default(), $this->compiler))->inspect(...$from, absentOptional: $source->absentOptional), []);
 

@@ -35,7 +35,7 @@ class GroupUpgrade extends UpgradeStep
             'topic_post_authority' => Column::expr($this->topicPostAuthorityExpr(), uses: ['id']),
             'group_category_id' => Column::expr($this->categoryIdExpr(), uses: ['community_category_id']),
             'pending_admin_member_id' => Column::expr($this->pendingAdminExpr(), uses: ['id']),
-            'file_id' => Column::source('file_id'),
+            'file_id' => Column::expr('(SELECT `f`.`id` FROM '.SourceRef::table('file').' `f` WHERE `f`.`id` = `community`.`file_id`)', uses: ['file_id']),
             'created_at' => Column::source('created_at'),
             'updated_at' => Column::source('updated_at'),
         ];
@@ -63,13 +63,16 @@ class GroupUpgrade extends UpgradeStep
 
     /**
      * community_config[register_policy] → JoinPolicy: 'close' = Approval; 'open', missing, empty or
-     * unknown = Open, OpenPNE 3's config default.
+     * unknown = Open, OpenPNE 3's config default. OpenPNE 2's converter wrote the choice under
+     * `register_poricy`, which only a site converted before 3.5 had renamed, so that row is read where
+     * no other is: the group asked for approval, and OpenPNE 3 was letting everyone in.
      */
     private function registerPolicyExpr(): string
     {
         return sprintf(
-            "CASE %s WHEN 'close' THEN %d WHEN 'open' THEN %d ELSE %d END",
+            "CASE COALESCE(%s, %s) WHEN 'close' THEN %d WHEN 'open' THEN %d ELSE %d END",
             $this->configValueLatest('register_policy'),
+            $this->configValueLatest('register_poricy'),
             JoinPolicy::Approval->value,
             JoinPolicy::Open->value,
             JoinPolicy::Open->value,

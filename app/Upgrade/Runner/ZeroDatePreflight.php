@@ -2,7 +2,9 @@
 
 namespace App\Upgrade\Runner;
 
+use App\Upgrade\Column;
 use App\Upgrade\InsertSelectCompiler;
+use App\Upgrade\SourceRef;
 use App\Upgrade\SourceSchema;
 use App\Upgrade\UpgradeStep;
 use Illuminate\Support\Facades\DB;
@@ -134,7 +136,9 @@ final class ZeroDatePreflight
     {
         $errors = [];
         $placeholders = implode(', ', array_fill(0, count($values), '?'));
-        foreach (array_diff($step->readSourceTables(), $absentOptional) as $table) {
+        // Not the tables only the row guards read: they yield no value.
+        $mappings = implode(' ', array_map(static fn (Column $column): string => $column->expr ?? '', $step->columns()));
+        foreach (array_diff([$step->sourceTable(), ...SourceRef::tablesIn($mappings)], $absentOptional) as $table) {
             $qualified = InsertSelectCompiler::qualify($sourceDatabase, $sourcePrefix, $table);
             $hasId = in_array('id', $this->schema->columns($table), true);
             foreach ($this->schema->dateColumns($table) as $column) {

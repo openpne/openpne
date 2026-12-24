@@ -41,6 +41,7 @@ class GroupMessageImageUpgradeSqlTest extends UpgradeSqlTestCase
         $this->seedActivityImage(4, 2, 13); // a reply's image migrates too
         $this->seedActivityImage(5, 3, 14); // a timeline thread's image lands there, not here
 
+        $this->seedReferencedRows();
         DB::statement((new InsertSelectCompiler)->compile(new GroupMessageImageUpgrade));
 
         $this->assertSame(

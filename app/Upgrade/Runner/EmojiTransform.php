@@ -3,6 +3,7 @@
 namespace App\Upgrade\Runner;
 
 use App\Models\UpgradeState;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -16,6 +17,13 @@ use Throwable;
 final class EmojiTransform implements Phase
 {
     public const VERSION = '1';
+
+    public const W_NO_ROOM = 'W-EMOJI-NO-ROOM';
+
+    private const SAMPLE = 5;
+
+    /** MySQL ER_DATA_TOO_LONG. */
+    private const TOO_LONG = 1406;
 
     /**
      * Member-authored free-text columns only. Operator-authored configuration text (community
@@ -124,6 +132,7 @@ final class EmojiTransform implements Phase
             Checkpoint::running($key);
 
             $changed = 0;
+            $noRoom = [];
 
             while (true) {
                 $rows = DB::table($table)
@@ -142,12 +151,18 @@ final class EmojiTransform implements Phase
                     break;
                 }
 
-                $changed += DB::transaction(fn (): int => $this->convertChunk($table, $columns, $rows));
+                $changed += DB::transaction(function () use ($table, $columns, $rows, &$noRoom): int {
+                    return $this->convertChunk($table, $columns, $rows, $noRoom);
+                });
 
                 // Advance past the chunk's last id even when nothing changed: an unmapped code survives
                 // conversion, so rescanning the same rows would never terminate.
                 $cursor = (int) $rows->last()->id;
                 UpgradeState::updateOrCreate(['step_key' => $key], ['metadata' => ['last_id' => $cursor]]);
+            }
+
+            if ($noRoom !== []) {
+                $report->warning(new Warning(self::W_NO_ROOM, self::noRoomMessage($table, count($noRoom), array_slice($noRoom, 0, self::SAMPLE)), count($noRoom)));
             }
 
             Checkpoint::completed($key, $changed);
@@ -164,13 +179,15 @@ final class EmojiTransform implements Phase
 
     /**
      * Convert every code-bearing column of each fetched row, writing only the columns that actually
-     * changed — an all-unmapped row updates nothing, so its updated_at is left intact. Returns the
-     * number of rows written.
+     * changed — an all-unmapped row updates nothing, so its updated_at is left intact. A body near its
+     * column's size can grow past it, an emoji taking more bytes than its code: that row keeps its
+     * codes and joins $noRoom. Returns the number of rows written.
      *
      * @param  list<string>  $columns
      * @param  Collection<int, object>  $rows
+     * @param  list<int>  $noRoom
      */
-    private function convertChunk(string $table, array $columns, Collection $rows): int
+    private function convertChunk(string $table, array $columns, Collection $rows, array &$noRoom): int
     {
         $changed = 0;
 
@@ -192,11 +209,24 @@ final class EmojiTransform implements Phase
             }
 
             if ($update !== []) {
-                DB::table($table)->where('id', $row->id)->update($update);
-                $changed++;
+                try {
+                    DB::table($table)->where('id', $row->id)->update($update);
+                    $changed++;
+                } catch (QueryException $e) {
+                    if (($e->errorInfo[1] ?? null) !== self::TOO_LONG) {
+                        throw $e;
+                    }
+                    $noRoom[] = (int) $row->id;
+                }
             }
         }
 
         return $changed;
+    }
+
+    /** @param  list<int>  $ids */
+    public static function noRoomMessage(string $table, int $rows, array $ids): string
+    {
+        return "{$rows} row(s) of `{$table}` keep their carrier-emoji codes such as [i:1] (ids ".implode(', ', $ids).') — the text all but fills its column, and as emoji it would not fit. Nothing is lost: shorten the text there if the codes should go.';
     }
 }

@@ -29,6 +29,10 @@ final class Warning
     public const CATEGORY_OF = [
         SourcePreflight::W_ABSENT_PLUGIN => self::DROPPED,
         SourcePreflight::W_UNKNOWN_NAME => self::UNKNOWN,
+        SourcePreflight::W_AUTHOR_MISSING => self::REVIEW,
+        OrphanRowPreflight::W_ORPHAN_ROW => self::DROPPED,
+        LeftPluginPreflight::W_NOT_COPIED => self::DROPPED,
+        EmojiTransform::W_NO_ROOM => self::REVIEW,
         UncopiedSettingsNotice::W_SETTING_IN_ENV => self::ENV,
         UncopiedSettingsNotice::W_SETTING_UNREADABLE => self::ENV,
         UncopiedSettingsNotice::W_SETTING_NULL => self::REVIEW,

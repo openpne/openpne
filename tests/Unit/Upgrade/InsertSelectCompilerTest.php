@@ -79,9 +79,9 @@ class InsertSelectCompilerTest extends TestCase
         // so a bare step pins the guard-only composition on its own.
         $step = new class extends UpgradeStep
         {
-            protected string $source = 'member_profile';
+            protected string $source = 'member_config';
 
-            protected string $target = 'member_profiles';
+            protected string $target = 'member_preferences';
 
             public function columns(): array
             {
@@ -96,8 +96,8 @@ class InsertSelectCompilerTest extends TestCase
 
         $sql = (new InsertSelectCompiler)->compile($step);
 
-        $this->assertStringContainsString('WHERE (`member_profile`.`member_id` IS NULL OR EXISTS', $sql);
-        $this->assertStringNotContainsString('AND (`member_profile`', $sql);
+        $this->assertStringContainsString('WHERE (`member_config`.`member_id` IS NULL OR EXISTS', $sql);
+        $this->assertStringNotContainsString('AND (`member_config`', $sql);
     }
 
     public function test_step_with_pending_targets_is_not_compilable(): void

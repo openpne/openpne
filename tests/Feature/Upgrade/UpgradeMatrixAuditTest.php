@@ -5,6 +5,7 @@ namespace Tests\Feature\Upgrade;
 use App\Mail\Template\MailTemplate;
 use App\Upgrade\ActiveMember;
 use App\Upgrade\Audience;
+use App\Upgrade\SourceParents;
 use App\Upgrade\SourceRef;
 use App\Upgrade\SourceSchema;
 use App\Upgrade\StepRegistry;
@@ -266,6 +267,41 @@ class UpgradeMatrixAuditTest extends TestCase
                 $this->assertNotEmpty($meta['reason'] ?? '', "{$reference} is declared UNUSED but carries no reason");
             }
         }
+    }
+
+    public function test_every_required_key_onto_another_step_has_its_parent_guarded(): void
+    {
+        // A row whose parent row is gone fails the target's own key mid-run unless the filter leaves it out.
+        $sources = [];
+        foreach (StepRegistry::all() as $step) {
+            $sources[$step->targetTable()][] = $step->sourceTable();
+        }
+
+        $checked = 0;
+        foreach (StepRegistry::all() as $step) {
+            $columns = $step->columns();
+            foreach (Schema::getForeignKeys($step->targetTable()) as $key) {
+                [$column] = $key['columns'];
+                $source = ($columns[$column] ?? null)?->source;
+                if ($source === null || $key['foreign_table'] === 'members' || ! isset($sources[$key['foreign_table']])) {
+                    continue;
+                }
+                // The activity routing answers for these: ActivityThread::imageOf() names an activity that lands.
+                if ($step->sourceTable() === 'activity_image' && $source === 'activity_data_id') {
+                    continue;
+                }
+                // The filter asks for a sent parent.
+                if ($step->sourceTable() === 'message_send_list' && $source === 'message_id') {
+                    continue;
+                }
+
+                $checked++;
+                $this->assertContains(SourceParents::OF[$step->sourceTable()][$source] ?? null, $sources[$key['foreign_table']],
+                    "{$step->targetTable()}.{$column} is a foreign key filled from {$step->sourceTable()}.{$source}, which SourceParents::OF does not name");
+            }
+        }
+
+        $this->assertGreaterThan(20, $checked);
     }
 
     public function test_member_references_resolved_by_subquery_are_in_the_ledger(): void
