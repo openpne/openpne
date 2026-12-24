@@ -34,6 +34,8 @@ export interface Column<Row> {
     sortable?: boolean;
     /** Off until the administrator asks for it. */
     optional?: boolean;
+    /** Short, such as a date: kept on one line in the table. */
+    nowrap?: boolean;
     cell: (row: Row) => ReactNode;
     /** On a phone each row is a block: `title` heads it, `plain` goes without its label, and one with neither is labelled. */
     phone?: 'title' | 'plain';
@@ -49,7 +51,7 @@ interface Props<Row> {
     rowLabel: (row: Row) => string;
     rowActions?: (row: Row) => ReactNode;
     /** Shown while rows are chosen; those of other pages stay chosen until the search, a filter or the order changes. */
-    bulkActions?: (ids: number[]) => ReactNode;
+    bulkActions?: (ids: number[], clear: () => void) => ReactNode;
     maxChosen?: number;
 }
 
@@ -127,7 +129,7 @@ function Rows<Row extends { id: number }>({ name, list, columns, searchLabel, ro
                     <p role="status" className="text-muted-foreground">
                         {ids.length > 0 ? t(':count selected', { count: ids.length }) : entriesPhrase(t, list.meta.total)}
                     </p>
-                    {ids.length > 0 && bulkActions?.(ids)}
+                    {ids.length > 0 && bulkActions?.(ids, clear)}
                     {ids.length > 0 && (
                         <Button variant="ghost" size="sm" onClick={clear}>
                             {t('Clear All')}
@@ -156,7 +158,7 @@ function Rows<Row extends { id: number }>({ name, list, columns, searchLabel, ro
                                 <tr key={row.id} className={cn('transition-colors hover:bg-muted/40', chosen.has(row.id) && 'bg-muted/60')}>
                                     {bulkActions && <td className="px-4">{box(row)}</td>}
                                     {shown.map((column) => (
-                                        <td key={column.key} className="h-14 px-3 py-2 break-words">
+                                        <td key={column.key} className={cn('h-14 px-3 py-2 break-words', column.nowrap && 'whitespace-nowrap')}>
                                             {column.cell(row) ?? <None />}
                                         </td>
                                     ))}

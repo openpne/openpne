@@ -2,28 +2,18 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Admin\Members\InviteMembers;
 use App\Features\AdminOperations\AdminOperationCategory;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Actions\WithdrawMember;
-use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\MailTemplateSettings;
-use App\Filament\Pages\TermSettings;
 use App\Filament\Resources\AdminOperations\Pages\ListAdminOperations;
-use App\Filament\Resources\Diaries\Pages\ListDiaries;
 use App\Filament\Resources\Files\Pages\ListFiles;
-use App\Filament\Resources\GroupCategories\Pages\CreateGroupCategory;
-use App\Filament\Resources\GroupCategories\Pages\EditGroupCategory;
-use App\Filament\Resources\GroupEvents\Pages\ViewGroupEvent;
-use App\Filament\Resources\GroupEvents\RelationManagers\EventMembersRelationManager;
 use App\Filament\Resources\Groups\Pages\EditGroup;
 use App\Filament\Resources\Groups\Pages\ListGroups;
-use App\Filament\Resources\GroupTopics\Pages\ListGroupTopics;
 use App\Filament\Resources\Pages\EditPage;
-use App\Filament\Resources\Profiles\Pages\EditProfile;
-use App\Filament\Resources\Profiles\RelationManagers\ProfileOptionsRelationManager;
 use App\Mail\Template\MailTemplate;
 use App\Models\AdminOperation;
 use App\Models\Diary;
@@ -37,16 +27,11 @@ use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\Navigation;
 use App\Models\Profile;
-use App\Models\ProfileOption;
 use App\Models\TimelinePost;
 use App\Services\SnsSettingService;
-use App\Services\TermService;
 use App\Support\Housekeeping;
 use App\Support\SnsSettingKey;
-use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
@@ -98,7 +83,7 @@ class AdminOperationHistoryTest extends TestCase
         $this->captureSecurityLog();
         $diary = Diary::factory()->create(['title' => 'SECRET-TITLE', 'body' => 'SECRET-BODY']);
 
-        Livewire::test(ListDiaries::class)->callTableAction('delete', $diary);
+        $this->delete("/admin/posts/diaries/{$diary->id}");
 
         $operation = $this->only(AdminOperationType::ContentDeleted);
         $this->assertByAdmin($operation);
@@ -118,7 +103,7 @@ class AdminOperationHistoryTest extends TestCase
     {
         $topic = GroupTopic::factory()->create(['name' => 'SECRET-TITLE']);
 
-        Livewire::test(ListGroupTopics::class)->callTableAction('delete', $topic);
+        $this->delete("/admin/posts/topics/{$topic->id}");
 
         $operation = $this->only(AdminOperationType::ContentDeleted);
         $this->assertSame($topic->group->name, $operation->details['group']);
@@ -130,8 +115,7 @@ class AdminOperationHistoryTest extends TestCase
         $event = GroupEvent::factory()->create();
         $participant = GroupEventMember::factory()->create(['group_event_id' => $event->id]);
 
-        Livewire::test(EventMembersRelationManager::class, ['ownerRecord' => $event, 'pageClass' => ViewGroupEvent::class])
-            ->callTableAction('delete', $participant);
+        $this->delete("/admin/posts/participants/{$participant->id}");
 
         $this->assertSame($participant->member_id, $this->only(AdminOperationType::ParticipantRemoved)->member_id);
     }
@@ -170,40 +154,6 @@ class AdminOperationHistoryTest extends TestCase
         $this->assertSame(['count' => 3], $this->only(AdminOperationType::FilesDeleted)->details);
     }
 
-    public function test_items_an_administrator_sets_up(): void
-    {
-        Livewire::test(CreateGroupCategory::class)->fillForm(['name' => 'Sports'])->call('create')->assertHasNoFormErrors();
-        $this->assertSame('Sports', $this->only(AdminOperationType::ItemCreated)->details['name']);
-        AdminOperation::query()->delete();
-
-        $category = GroupCategory::where('name', 'Sports')->firstOrFail();
-        Livewire::test(EditGroupCategory::class, ['record' => $category->id])->fillForm(['name' => 'Music'])->call('save')->assertHasNoFormErrors();
-        $this->assertSame('Music', $this->only(AdminOperationType::ItemUpdated)->details['name']);
-        AdminOperation::query()->delete();
-
-        Livewire::test(EditGroupCategory::class, ['record' => $category->id])->callAction('delete');
-        $this->assertSame('Music', $this->only(AdminOperationType::ItemDeleted)->details['name']);
-    }
-
-    /** A profile item's options are edited in a table inside its page, which raises no page event. */
-    public function test_profile_item_options(): void
-    {
-        $profile = Profile::factory()->create(['form_type' => 'select', 'name' => 'custom_choice']);
-        $manager = fn () => Livewire::test(ProfileOptionsRelationManager::class, ['ownerRecord' => $profile, 'pageClass' => EditProfile::class]);
-
-        $manager()->callAction(TestAction::make(CreateAction::class)->table(), ['caption_ja' => 'Red'])->assertHasNoFormErrors();
-        $this->assertSame('Red', $this->only(AdminOperationType::ItemCreated)->details['name']);
-        AdminOperation::query()->delete();
-
-        $option = ProfileOption::firstOrFail();
-        $manager()->callAction(TestAction::make(EditAction::class)->table($option), ['caption_ja' => 'Blue'])->assertHasNoFormErrors();
-        $this->assertSame('Blue', $this->only(AdminOperationType::ItemUpdated)->details['name']);
-        AdminOperation::query()->delete();
-
-        $manager()->callAction(TestAction::make(DeleteAction::class)->table($option));
-        $this->assertSame('Blue', $this->only(AdminOperationType::ItemDeleted)->details['name']);
-    }
-
     public function test_an_edit_that_changes_nothing_is_not_recorded(): void
     {
         $navigation = Navigation::create(['type' => 'secure_global', 'uri' => '/about', 'sort_order' => 1]);
@@ -213,17 +163,15 @@ class AdminOperationHistoryTest extends TestCase
         $option = $profile->options()->create(['sort_order' => 1]);
         $option->setLabel('ja_JP', 'Red');
         $pages = [
-            EditProfile::class => $profile->id,
             EditGroup::class => Group::factory()->create(['description' => ''])->id,
-            EditGroupCategory::class => GroupCategory::factory()->create()->id,
         ];
 
         foreach ($pages as $page => $id) {
             Livewire::test($page, ['record' => $id])->call('save')->assertHasNoFormErrors();
             $this->assertSame(0, AdminOperation::count(), $page);
         }
-        Livewire::test(ProfileOptionsRelationManager::class, ['ownerRecord' => $profile, 'pageClass' => EditProfile::class])
-            ->callAction(TestAction::make(EditAction::class)->table($option))->assertHasNoFormErrors();
+        $this->post("/admin/profiles/{$profile->id}", ['options' => [['id' => $option->id, 'caption_ja' => 'Red', 'caption_en' => '']]])->assertSessionHasNoErrors()->assertRedirect();
+        $this->post('/admin/group-categories/'.GroupCategory::factory()->create()->id)->assertSessionHasNoErrors()->assertRedirect();
         $this->post("/admin/navigations/{$navigation->id}")->assertSessionHasNoErrors()->assertRedirect();
         $this->post("/admin/gadgets/{$gadget->id}", ['config_title' => ''])->assertSessionHasNoErrors()->assertRedirect();
         $this->put('/admin/navigations/order', ['ids' => [$navigation->id]])->assertRedirect();
@@ -246,9 +194,9 @@ class AdminOperationHistoryTest extends TestCase
 
     public function test_a_row_another_administrator_deleted_meanwhile_is_not_recorded_again(): void
     {
-        $diary = Diary::factory()->create();
-        $page = Livewire::test(ListDiaries::class)->mountTableAction('delete', $diary);
-        Diary::query()->delete();
+        $group = Group::factory()->create();
+        $page = Livewire::test(ListGroups::class)->mountTableAction('delete', $group);
+        Group::query()->delete();
 
         $page->callMountedTableAction();
 
@@ -289,7 +237,7 @@ class AdminOperationHistoryTest extends TestCase
     {
         $this->captureSecurityLog();
 
-        Livewire::test(DesignSettings::class)->fillForm([SnsSettingKey::CustomCss->value => '.SECRET{}'])->call('save')->assertHasNoFormErrors();
+        $this->put('/admin/design-settings', ['customizing_css' => '.SECRET{}'])->assertSessionHasNoErrors();
 
         $operation = $this->only(AdminOperationType::SettingsChanged);
         $this->assertByAdmin($operation);
@@ -298,13 +246,6 @@ class AdminOperationHistoryTest extends TestCase
         $logged = $this->assertOneSecurityEvent('admin.operation');
         $this->assertSame('customizing_css', $logged['items']);
         $this->assertStringNotContainsString('SECRET', json_encode($logged));
-    }
-
-    public function test_a_save_that_changes_nothing_is_not_recorded(): void
-    {
-        Livewire::test(TermSettings::class)->call('save')->assertHasNoFormErrors();
-
-        $this->assertDatabaseCount('admin_operations', 0);
     }
 
     public function test_storing_the_defaults_a_gadget_was_drawn_with_is_not_recorded(): void
@@ -319,26 +260,8 @@ class AdminOperationHistoryTest extends TestCase
         $this->assertDatabaseCount('admin_operations', 1);
     }
 
-    /** The OpenPNE 3 upgrade stores every term, those left at their default included; the first save drops these rows. */
-    public function test_dropping_a_term_row_that_held_the_default_is_not_recorded(): void
+    public function test_a_mail_template(): void
     {
-        DB::table('term_overrides')->insert(['name' => 'friend', 'locale' => 'en', 'value' => TermService::defaults('en')['friend']]);
-
-        Livewire::test(TermSettings::class)->call('save')->assertHasNoFormErrors();
-
-        $this->assertDatabaseCount('term_overrides', 0);
-        $this->assertDatabaseCount('admin_operations', 0);
-    }
-
-    public function test_terms_and_mail_templates(): void
-    {
-        Livewire::test(TermSettings::class)->set('data', array_map(
-            fn (mixed $value): mixed => $value === 'friend' ? 'pal' : $value,
-            Livewire::test(TermSettings::class)->get('data'),
-        ))->call('save')->assertHasNoFormErrors();
-        $this->assertSame('TermSettings', $this->only(AdminOperationType::SettingsChanged)->details['screen']);
-        AdminOperation::query()->delete();
-
         $template = collect(MailTemplate::cases())->first(fn (MailTemplate $one): bool => $one->isSendable());
         Livewire::test(MailTemplateSettings::class)
             ->callAction(TestAction::make('edit')->table($template->value), ['ja__subject' => 'Changed'])
@@ -393,7 +316,7 @@ class AdminOperationHistoryTest extends TestCase
     {
         Mail::fake();
 
-        Livewire::test(InviteMembers::class)->fillForm(['emails' => "a@example.com\nb@example.com"])->call('send');
+        $this->post(InviteMembers::getUrl(), ['emails' => "a@example.com\nb@example.com"]);
 
         $operation = $this->only(AdminOperationType::InvitationsSent);
         $this->assertSame(['count' => 2], $operation->details);
@@ -457,7 +380,7 @@ class AdminOperationHistoryTest extends TestCase
         $diary = Diary::factory()->create();
         Schema::drop('admin_operations');
 
-        Livewire::test(ListDiaries::class)->callTableAction('delete', $diary)->assertNotified();
+        $this->delete("/admin/posts/diaries/{$diary->id}")->assertSessionHas('status');
 
         $this->assertModelMissing($diary);
         $this->assertOneSecurityEvent('admin.operation');

@@ -179,8 +179,9 @@ export default function MemberConfig() {
     // The locale switch responds with a hard navigation (the page reloading in the chosen language
     // is the feedback), so no SavedIndicator here.
     const switchLocale = (value: string) => {
+        const inForce = () => locale.setData('locale', form.locale.value);
         locale.setData('locale', value);
-        locale.post('/locale');
+        locale.post('/locale', { onHttpException: inForce, onNetworkError: inForce });
     };
 
     return (

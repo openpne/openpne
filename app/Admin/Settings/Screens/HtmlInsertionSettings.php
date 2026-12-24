@@ -7,7 +7,6 @@ namespace App\Admin\Settings\Screens;
 use App\Admin\Settings\SettingField;
 use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
-use App\Filament\Pages\DesignSettings;
 use App\Support\OperatorContent;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;

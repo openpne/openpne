@@ -293,7 +293,7 @@ migration an earlier one shipped (`release-compat.sh migrations` holds it to tha
 means changing the check too.
 
 The admin dashboard lists what is not yet done of the settings an operator can put right
-([`FirstStepsWidget`](../../app/Filament/Widgets/FirstStepsWidget.php)), in the check's own lines:
+([`FirstSteps`](../../app/Admin/Dashboard/FirstSteps.php)), in the check's own lines:
 [`SettingsCheck`](../../app/SiteCheck/SettingsCheck.php) judges both. The dashboard leaves out what
 needs a program, a file or the web. While the administrator is the only member it adds the invitation
 of the first ones and, ahead of it, a group that everyone joins on registering
@@ -388,6 +388,5 @@ replies to a post, a fan-out chunk) goes into SQL through `whereIntegerInRaw()` 
 `whereIntegerNotInRaw()`, which write the integers into the statement and bind none. A list that
 has to bind, such as uuid keys or the rows of a multi-row insert, is split under the limit.
 
-Two admin paths still bind per row they change, and fail past the limit on such SQLite: attaching
-banner images (`sync()` in `BannerSettings`, a multi-row insert), and Filament's table reorder on
-every reorderable admin table (one key per row).
+One admin path still binds per row it changes, and fails past the limit on such SQLite: attaching
+banner images (`sync()` in `BannerSettings`, a multi-row insert).

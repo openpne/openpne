@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Admin\Settings\Screens;
 
+use App\Admin\Items\SiteReactions;
 use App\Admin\Settings\SettingField;
 use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
-use App\Filament\Resources\SiteReactions\SiteReactionResource;
 use App\Support\Feature;
 use App\Support\SettingGroup;
 use Filament\Support\Icons\Heroicon;
@@ -50,7 +50,7 @@ final class FeatureSettings extends SettingsScreen
             Feature::Diary => DiarySettings::class,
             Feature::Timeline => TimelineSettings::class,
             Feature::Group => GroupSettings::class,
-            Feature::Reactions => SiteReactionResource::class,
+            Feature::Reactions => SiteReactions::class,
             Feature::Stickers => StickerSettings::class,
             default => null,
         };

@@ -40,9 +40,9 @@ final class SettingField
     /** @param  array<string, array{label: string, description?: string}>  $options  by stored value */
     public static function choice(SnsSettingKey $key, array $options, string $kind = 'choice'): self
     {
-        return new self($key, $kind, ['required', 'string', 'in:'.implode(',', array_keys($options))], [
+        return new self($key, $kind, [array_key_exists('', $options) ? 'present' : 'required', 'string', 'in:'.implode(',', array_keys($options))], [
             'options' => array_map(
-                static fn (string $value, array $option): array => ['value' => $value, ...$option],
+                static fn (int|string $value, array $option): array => ['value' => (string) $value, ...$option],
                 array_keys($options),
                 $options,
             ),

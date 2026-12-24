@@ -22,10 +22,10 @@ export function DialogContent({
 }: ComponentProps<typeof DialogPrimitive.Content> & { closeLabel?: string }) {
     return (
         <DialogPrimitive.Portal>
-            <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
+            <DialogPrimitive.Overlay className="fixed inset-screen z-50 bg-black/50 backdrop-blur-sm" />
             <DialogPrimitive.Content
                 className={cn(
-                    'fixed left-1/2 top-24 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-card border border-border bg-background p-4 shadow-xl outline-none sm:top-1/2 sm:-translate-y-1/2',
+                    'fixed left-1/2 top-[calc(6rem+var(--viewport-pan,0px))] z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-card border border-border bg-background p-4 shadow-xl outline-none sm:top-[calc(50%+var(--viewport-pan,0px))] sm:-translate-y-1/2',
                     className,
                 )}
                 {...props}
@@ -48,7 +48,7 @@ export function DialogContent({
 const SHEET_SIDE = {
     left: 'left-0 pl-safe-4',
     right: 'right-0 w-full max-w-none pr-safe-3 pl-safe-3',
-    bottom: 'inset-x-0 top-auto bottom-0 w-full max-w-none max-h-[70dvh] overflow-y-auto rounded-t-xl border-t border-border pt-4 pb-safe-4',
+    bottom: 'inset-x-0 top-auto bottom-screen w-full max-w-none max-h-[70dvh] overflow-y-auto rounded-t-xl border-t border-border pt-4 pb-safe-4',
 };
 
 const SHEET_MOTION = {
@@ -79,12 +79,12 @@ export function SheetContent({
 }) {
     return (
         <DialogPrimitive.Portal>
-            <DialogPrimitive.Overlay className={cn('fixed inset-0 z-50', scrim === 'dim' ? 'bg-black/50 backdrop-blur-sm' : 'bg-black/25')} />
+            <DialogPrimitive.Overlay className={cn('fixed inset-screen z-50', scrim === 'dim' ? 'bg-black/50 backdrop-blur-sm' : 'bg-black/25')} />
             <DialogPrimitive.Content
                 className={cn(
                     // Edge-to-edge by construction (inset-y-0), so it pads for all three insets it can
                     // meet: status bar, home indicator, and the landscape cutout on the edge it hugs.
-                    'fixed inset-y-0 z-50 flex w-80 max-w-[85vw] flex-col gap-1 bg-background p-4 pt-safe-4 pb-safe-4 shadow-xl outline-none',
+                    'fixed top-screen bottom-screen z-50 flex w-80 max-w-[85vw] flex-col gap-1 bg-background p-4 pt-safe-4 pb-safe-4 shadow-xl outline-none',
                     SHEET_SIDE[side],
                     animated && SHEET_MOTION[side],
                     className,

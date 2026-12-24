@@ -25,7 +25,7 @@ class DeclareContentLengthTest extends TestCase
     {
         Filament::setCurrentPanel('admin');
 
-        $response = $this->actingAsAdmin()->get('/admin');
+        $response = $this->actingAsAdmin()->get('/admin/files');
 
         $response->assertOk();
         // The injected script tag (livewire.js in debug, livewire.min.js otherwise), not Filament's own wire: markup.

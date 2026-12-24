@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Admin\Settings;
 
-use App\Admin\Screen;
 use App\Features\AdminOperations\SettingsSnapshot;
 use App\Models\Member;
 use App\Services\SnsSettingService;
@@ -12,7 +11,7 @@ use App\Support\SettingGroup;
 use Illuminate\Support\Facades\DB;
 
 /** A screen of plain settings: the settings of its {@see SettingGroup}s. The page, the save and the operation history are shared. */
-abstract class SettingsScreen extends Screen
+abstract class SettingsScreen extends FormScreen
 {
     /** Attempts at the save's transaction, for settings whose rows another flow locks. */
     protected const int SAVE_ATTEMPTS = 1;
@@ -23,21 +22,10 @@ abstract class SettingsScreen extends Screen
     /** @return list<SettingSection> which together hold every setting of the groups that has an effect on this site */
     abstract public function sections(): array;
 
-    /** The page that draws it, in resources/js/admin/pages. */
-    public function component(): string
-    {
-        return 'settings';
-    }
-
     /** @return array<string, mixed> what a page of its own draws besides the settings */
     protected function extraProps(): array
     {
         return [];
-    }
-
-    public static function getNavigationGroup(): string
-    {
-        return __('Settings');
     }
 
     /** @return array<string, mixed> */

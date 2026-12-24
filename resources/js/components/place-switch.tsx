@@ -134,7 +134,7 @@ export function PlaceSwitch({ scope, variant }: { scope: ChromeScope; variant: V
     return (
         <Popover open={open} onOpenChange={toggle} modal>
             {/* Radix's modal leaves a `pointer-events-auto` descendant pressable, so this takes every press outside the panel. */}
-            {open && createPortal(<div aria-hidden data-place-backdrop className="pointer-events-auto fixed inset-0 z-40" />, document.body)}
+            {open && createPortal(<div aria-hidden data-place-backdrop className="pointer-events-auto fixed inset-screen z-40" />, document.body)}
             {variant === 'phone' && <PopoverAnchor virtualRef={header} />}
             <PopoverTrigger asChild>
                 <button

@@ -25,6 +25,8 @@ final class Navigations extends ItemsScreen
 {
     use ClassicAppearance;
 
+    protected const bool UNPLACED_LAST = true;
+
     protected static int $navigationSort = 3;
 
     protected static Heroicon $navigationIcon = Heroicon::OutlinedBars3;
@@ -140,9 +142,10 @@ final class Navigations extends ItemsScreen
             }
             $item->save();
             $item->setTranslation('ja_JP', $values['caption_ja']);
-            if ((string) $values['caption_en'] !== '') {
-                $item->setTranslation('en', $values['caption_en']);
-            }
+            // A blank caption must not leave the one before it.
+            (string) $values['caption_en'] === ''
+                ? $item->translations()->where('lang', 'en')->delete()
+                : $item->setTranslation('en', $values['caption_en']);
         });
     }
 

@@ -9,9 +9,14 @@ use App\Admin\ClassicAppearance;
 use App\Admin\Items\ItemsScreen;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Models\AdminOperation;
+use App\Models\BannerImage;
 use App\Models\Gadget;
+use App\Models\GroupCategory;
 use App\Models\Member;
 use App\Models\Navigation;
+use App\Models\Profile;
+use App\Models\SiteReaction;
+use App\Models\Sticker;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -38,7 +43,13 @@ class ItemsScreensTest extends TestCase
         return array_map(static fn (string $slug): array => [$slug], array_combine(array_keys(AdminApp::items()), array_keys(AdminApp::items())));
     }
 
-    /** @return list<Model> three that are ordered among themselves */
+    /** @return array<string, array{string}> */
+    public static function orderedScreens(): array
+    {
+        return array_filter(self::screens(), static fn (array $case): bool => AdminApp::items()[$case[0]]::ORDERED);
+    }
+
+    /** @return list<Model> three in the order of the list */
     private function three(string $slug): array
     {
         AdminApp::items()[$slug]::model()::query()->delete();
@@ -46,6 +57,11 @@ class ItemsScreensTest extends TestCase
         return array_map(static fn (int $n): Model => match ($slug) {
             'navigations' => Navigation::create(['type' => 'default', 'uri' => "/{$n}", 'sort_order' => $n * 10]),
             'gadgets' => Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => $n * 10]),
+            'banner-images' => BannerImage::factory()->create(),
+            'profiles' => Profile::factory()->create(['sort_order' => $n * 10]),
+            'group-categories' => GroupCategory::factory()->create(['sort_order' => $n * 10]),
+            'site-reactions' => SiteReaction::factory()->create(['sort_order' => $n * 10]),
+            'site-stickers' => Sticker::factory()->create(['sort_order' => $n * 10]),
         }, [1, 2, 3]);
     }
 
@@ -89,7 +105,7 @@ class ItemsScreensTest extends TestCase
         $this->assertModelExists($item);
     }
 
-    #[DataProvider('screens')]
+    #[DataProvider('orderedScreens')]
     public function test_an_order_is_kept_and_forgives_what_changed_since_the_list_was_drawn(string $slug): void
     {
         [$first, $second, $third] = $this->three($slug);

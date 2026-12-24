@@ -26,13 +26,12 @@ interface NavigationGroup {
     items: NavigationRow[];
 }
 
-type AdminPageProps = PageProps & { navigation: NavigationGroup[] };
+export type AdminPageProps = PageProps & { panelName: string; navigation: NavigationGroup[] };
 
 export function AdminLayout({ children }: { children?: ReactNode }) {
     const t = useT();
-    const { name, flash } = usePage<AdminPageProps>().props;
+    const { panelName: title, flash } = usePage<AdminPageProps>().props;
     const [open, setOpen] = useState(false);
-    const title = `${name} ${t('Admin panel')}`;
 
     return (
         <div className="min-h-dvh">

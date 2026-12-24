@@ -22,7 +22,8 @@ abstract class Screen
     /** The title of the page as well. */
     abstract public static function getNavigationLabel(): string;
 
-    abstract public static function getNavigationGroup(): string;
+    /** Null for a row above the groups. */
+    abstract public static function getNavigationGroup(): ?string;
 
     /** The last part of the address: `diary-settings` for DiarySettings. */
     public static function slug(): string
@@ -30,7 +31,7 @@ abstract class Screen
         return Str::kebab(class_basename(static::class));
     }
 
-    final public static function getUrl(): string
+    public static function getUrl(): string
     {
         return url('/admin/'.static::slug());
     }

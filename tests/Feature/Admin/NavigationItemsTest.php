@@ -161,4 +161,16 @@ class NavigationItemsTest extends TestCase
         $this->assertDatabaseMissing('navigation_translations', ['id' => $nav->id]);
         $this->assertSame([], app(NavigationService::class)->visibleEntries('default', 'ja'));
     }
+
+    public function test_the_english_caption_can_be_emptied(): void
+    {
+        $item = Navigation::create(['type' => 'default', 'uri' => '/search', 'sort_order' => 1]);
+        $item->setTranslation('ja_JP', '検索');
+        $item->setTranslation('en', 'Search');
+
+        $this->post("/admin/navigations/{$item->id}", ['caption_en' => ''])->assertSessionHasNoErrors();
+
+        $this->assertSame('', $item->fresh()->getCaption('en'));
+        $this->assertSame('検索', $item->fresh()->getCaption('ja_JP'));
+    }
 }

@@ -7,7 +7,7 @@ test("a reaction the administrator made is given to a diary entry with its effec
     await admin.page.goto('/admin/site-reactions/create');
     await admin.page.getByRole('textbox', { name: 'Word' }).fill('Bravo');
     await admin.page.getByLabel('Effect when pressed').selectOption('Confetti');
-    await admin.page.getByRole('button', { name: 'Create', exact: true }).click();
+    await admin.page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(admin.page).toHaveURL(/\/admin\/site-reactions$/);
 
     await sam.page.goto('/diary/new');

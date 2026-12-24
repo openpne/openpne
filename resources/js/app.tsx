@@ -24,6 +24,7 @@ import { pageModules, pagePath } from '@/lib/page-modules';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { withUnreadPrefix } from '@/lib/unread-title';
 import { installUnsavedGuard } from '@/lib/unsaved-guard';
+import { installViewportPan } from '@/lib/viewport-pan';
 import type { PageProps } from '@/types';
 
 // Keep this entry free of React component definitions: a component makes it a Vite Fast Refresh
@@ -68,6 +69,7 @@ void createInertiaApp({
         installHttpExceptionHandling();
         installDragSelect();
         installKeepFocus();
+        installViewportPan();
         // Before the app mounts likewise: a page that revalidates on a restore has to find the
         // record already there when it arrives.
         installHistoryRestore();

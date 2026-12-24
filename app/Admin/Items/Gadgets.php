@@ -36,6 +36,8 @@ final class Gadgets extends ItemsScreen
 
     private const string CONFIG = 'config_';
 
+    protected const bool UNPLACED_LAST = true;
+
     protected static int $navigationSort = 2;
 
     protected static Heroicon $navigationIcon = Heroicon::OutlinedSquares2x2;

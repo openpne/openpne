@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Admin\Settings\Screens;
 
+use App\Admin\Items\GroupCategories;
 use App\Admin\Settings\SettingField;
 use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Features\GroupTalk\GroupTalkNotifyMode;
-use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Support\ModernGroupList;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
@@ -69,6 +69,6 @@ final class GroupSettings extends SettingsScreen
 
     public function links(): array
     {
-        return [GroupCategoryResource::class];
+        return [GroupCategories::class];
     }
 }

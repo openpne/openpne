@@ -227,6 +227,15 @@ class GadgetItemsTest extends TestCase
         $this->assertSame([['home'], ['diaryList']], [array_column($form['pages'], 'value'), array_column($form['pages'][0]['kinds'], 'value')]);
     }
 
+    /** Nothing in the table keeps a name to one row; the site draws the last. */
+    public function test_the_form_shows_the_config_the_site_draws_when_a_name_is_stored_twice(): void
+    {
+        $gadget = $this->gadget('diaryList', config: ['max' => '3']);
+        $gadget->configs()->create(['name' => 'max', 'value' => '7']);
+
+        $this->assertSame('7', $this->props("/admin/gadgets/{$gadget->id}/edit")['values']['config_max']);
+    }
+
     /** One brought from OpenPNE 3 that no kind here draws can still be moved out of the way. */
     public function test_an_unsupported_gadget_opens_and_moves(): void
     {

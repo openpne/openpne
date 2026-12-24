@@ -27,6 +27,27 @@ the rest. Class names leave out the leading `App\`.
   `resources/js/admin/pages/gadget-form.tsx` and `navigation-form.tsx`, and `Filament\Pages\GadgetLayoutSettings` is the class of
   the same name in `Admin\Settings\Screens`. A gadget kind the site added needs no change: the form is drawn from its `configFields()`.
   Their order is set by dragging, or with the arrow keys, and no longer by a number.
+- **So are terms, theme, custom CSS and HTML, banners and cache tools**: `Filament\Pages\` `TermSettings`, `ThemeSettings`,
+  `DesignSettings` and `BannerSettings` are the classes of the same names in `Admin\Settings\Screens`, `Filament\Pages\CacheTools` is
+  `Admin\System\CacheTools`, and `Filament\Resources\BannerImages` is `Admin\Items\BannerImages`. Gone with them:
+  `Filament\Forms\Components\BannerImagePicker`, the traits `Filament\Concerns\HiddenWhenModernOnly` (`Admin\ClassicAppearance`
+  does this for a `Screen`) and `PhoneSurfaceSubheading`, the view `filament/components/image-lightbox` with the
+  `open-image-lightbox` window event, and `filament/pages/classic-logo-bar`, which is `admin/classic-header`.
+- **Profile items, group categories, reactions and picture stickers are no longer Filament resources**:
+  `Filament\Resources\` `Profiles`, `GroupCategories`, `SiteReactions` and `SiteStickers` are the classes of the same names in
+  `Admin\Items`, with their forms in `resources/js/admin/pages` (`profile-form.tsx`, `group-category-form.tsx`,
+  `reaction-form.tsx`, `sticker-form.tsx`). A field the site added goes in the class's `values()`, `rules()` and `save()`, and in the
+  form. The options of a profile item are saved with its form.
+- **The dashboard and the member invites are no longer Filament pages**: `Filament\Widgets` is gone, and
+  what its widgets showed comes from `Admin\Dashboard` (`FirstSteps`, `Statistics`, `Dashboard`) with
+  `resources/js/admin/pages/dashboard.tsx`. A Filament widget of the site's own or of a package has no dashboard to stand on
+  any more: show its figure as a line of `Statistics::toProps()`, or give it a Filament page of its own.
+  `Filament\Pages\InviteMembers` is `Admin\Members\InviteMembers` with `Admin\Http\InvitesController` and
+  `resources/js/admin/pages/invite-members.tsx`. The route `filament.admin.pages.dashboard` is `admin.dashboard`.
+- **The admin lists of diaries, diary comments, topics and events are one screen**, `Admin\Content\ContentScreen` at `/admin/posts`,
+  with a tab for each kind, topic and event comments included. `Filament\Resources\` `Diaries`, `DiaryComments`, `GroupTopics`
+  and `GroupEvents` are gone: the query, search, order and row are in `Admin\Content\ContentList`, the columns in
+  `resources/js/admin/pages/posts.tsx`. The old addresses lead to the tab.
 - **The logo and color, home and notice, and login page settings are one screen with a preview**, `Admin\Look\LookScreen`,
   drawn by `resources/js/admin/pages/look.tsx`. `Filament\Pages\BrandingSettings`, `LandingPageSettings` and
   `LoginScreenSettings` are gone, and their addresses lead there. What a joined group's row opens (`modern_group_list`)
@@ -77,6 +98,9 @@ the rest. Class names leave out the leading `App\`.
 - **Classic views**: the notices of new messages and requests are drawn in the first information box
   of the home (`home/partials/caution-lines`), and pictures whole instead of cut to a square. A form
   that is posted twice within 3 seconds is sent once.
+- **The shrink of pictures in the browser** keeps a picture that is light at its own size as large as it is. In
+  `config/openpne.php`, `images.browser_shrink.max_edge` is now only the long side of one that is too heavy for that (a
+  photo); `as_picked_edge` is the side up to which a file goes up as picked.
 - **`react-easy-crop`** is version 6.
 - **Laravel's defaults for packages OpenPNE does not use** are gone: `composer.json` no longer publishes
   `laravel-assets` after an update or allows Pest's plugin, and `phpunit.xml` no longer switches Pulse, Telescope and

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Admin\Look\LookScreen;
+use App\Admin\Settings\Screens\ThemeSettings;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\Home\HomeBlocks;
-use App\Filament\Pages\ThemeSettings;
 use App\Files\FileUploader;
 use App\Files\GeneratedIcon;
 use App\Files\ImageProcessingException;

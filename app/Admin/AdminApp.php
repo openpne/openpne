@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Content\ContentScreen;
+use App\Admin\Dashboard\Dashboard;
 use App\Admin\Items\ItemsScreen;
 use App\Admin\Look\LookScreen;
+use App\Admin\Members\InviteMembers;
 use App\Admin\Members\MemberListScreen;
+use App\Admin\Settings\FormScreen;
 use App\Admin\Settings\Screens;
-use App\Admin\Settings\SettingsScreen;
+use App\Admin\System\CacheTools;
 use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
@@ -25,25 +29,38 @@ final class AdminApp
 {
     /** @var list<class-string<Screen>> */
     public const SCREENS = [
+        Dashboard::class,
         MemberListScreen::class,
+        InviteMembers::class,
+        ContentScreen::class,
         ...self::ITEMS,
         LookScreen::class,
         ...self::SETTINGS,
+        CacheTools::class,
     ];
 
     /** @var list<class-string<ItemsScreen>> */
     public const ITEMS = [
         Items\Navigations::class,
         Items\Gadgets::class,
+        Items\BannerImages::class,
+        Items\Profiles::class,
+        Items\GroupCategories::class,
+        Items\SiteReactions::class,
+        Items\SiteStickers::class,
     ];
 
-    /** @var list<class-string<SettingsScreen>> */
+    /** @var list<class-string<FormScreen>> */
     public const SETTINGS = [
+        Screens\ThemeSettings::class,
         Screens\GadgetLayoutSettings::class,
+        Screens\BannerSettings::class,
+        Screens\DesignSettings::class,
         Screens\SnsBaseSettings::class,
         Screens\RegistrationSettings::class,
         Screens\MemberPrivacySettings::class,
         Screens\SitePolicySettings::class,
+        Screens\TermSettings::class,
         Screens\HtmlInsertionSettings::class,
         Screens\FeatureSettings::class,
         Screens\TimelineSettings::class,
@@ -55,7 +72,7 @@ final class AdminApp
         Screens\AiSettings::class,
     ];
 
-    /** @return array<string, class-string<SettingsScreen>> by the last part of the address */
+    /** @return array<string, class-string<FormScreen>> by the last part of the address */
     public static function settings(): array
     {
         return self::bySlug(self::SETTINGS);
@@ -77,9 +94,10 @@ final class AdminApp
     /** Whether a URL opens a screen of this app, so that a visit can swap it in. */
     public static function serves(string $url): bool
     {
-        $path = Str::after((string) strtok($url, '?#'), url('/admin').'/');
+        $url = (string) strtok($url, '?#');
+        $panel = url('/admin');
 
-        return self::servesPath($path);
+        return ($url === $panel || str_starts_with($url, $panel.'/')) && self::servesPath(substr($url, strlen($panel)));
     }
 
     /**
@@ -88,7 +106,7 @@ final class AdminApp
      */
     public static function answers(Request $request): bool
     {
-        return self::servesPath(Str::after($request->path(), 'admin/'))
+        return self::servesPath(Str::after('/'.$request->path(), '/admin'))
             || (! $request->isMethod('GET') && array_any(self::SCREENS, static fn (string $screen): bool => $request->is('admin/'.$screen::slug().'/*')));
     }
 
@@ -151,10 +169,10 @@ final class AdminApp
             ])->all());
     }
 
-    /** @param  string  $path  under /admin, without the slash before it */
+    /** @param  string  $path  what follows /admin */
     private static function servesPath(string $path): bool
     {
-        return array_any(self::SCREENS, static fn (string $screen): bool => $screen::serves($path));
+        return array_any(self::SCREENS, static fn (string $screen): bool => $screen::serves(trim($path, '/')));
     }
 
     /**

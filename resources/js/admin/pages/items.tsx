@@ -4,12 +4,15 @@ import { useRef, useState, type ReactNode } from 'react';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { SortableList } from '@/admin/components/sortable-list';
 import { Switch } from '@/admin/components/toggle';
+import { ReactionFace } from '@/components/reactions/reaction-face';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { playEffect, type ReactionEffect } from '@/lib/reactions/effects';
+import type { ReactionFace as Face } from '@/lib/reactions/types';
 import { cn } from '@/lib/utils';
 
 /** App\Admin\Items\ItemRow */
@@ -21,6 +24,12 @@ export interface ItemRow {
     problem: string | null;
     enabled: boolean | null;
     deletable: boolean;
+    /** App\Admin\Items\BannerImages */
+    banner?: string | null;
+    /** App\Admin\Items\SiteStickers */
+    picture?: string | null;
+    /** App\Admin\Items\SiteReactions */
+    reaction?: { emoji: string; face: Face | null; effect: ReactionEffect };
 }
 
 interface Group {
@@ -36,10 +45,11 @@ interface Props extends ScreenProps {
     createLabel: string;
     createUrl: string;
     deleteNote: string | null;
+    ordered: boolean;
     groups: Group[];
 }
 
-export default function ItemsPage({ title, note, links, url, tabs, createLabel, createUrl, deleteNote, groups }: Props) {
+export default function ItemsPage({ title, note, links, url, tabs, createLabel, createUrl, deleteNote, ordered, groups }: Props) {
     return (
         <div className="max-w-4xl space-y-4">
             <ScreenHead title={title} note={note} links={links}>
@@ -66,13 +76,13 @@ export default function ItemsPage({ title, note, links, url, tabs, createLabel, 
                 </nav>
             )}
             {groups.map((group) => (
-                <ItemGroup key={`${createUrl} ${group.key}`} group={group} url={url} deleteNote={deleteNote} />
+                <ItemGroup key={`${createUrl} ${group.key}`} group={group} url={url} deleteNote={deleteNote} ordered={ordered} />
             ))}
         </div>
     );
 }
 
-function ItemGroup({ group, url, deleteNote }: { group: Group; url: string; deleteNote: string | null }) {
+function ItemGroup({ group, url, deleteNote, ordered }: { group: Group; url: string; deleteNote: string | null; ordered: boolean }) {
     const t = useT();
     const [items, move] = useOrder(group.items, url);
 
@@ -88,6 +98,14 @@ function ItemGroup({ group, url, deleteNote }: { group: Group; url: string; dele
             )}
             {items.length === 0 ? (
                 <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t('Nothing here yet.')}</p>
+            ) : !ordered ? (
+                <ul className="divide-y divide-border">
+                    {items.map((item) => (
+                        <li key={item.id}>
+                            <Row item={item} handle={null} url={url} deleteNote={deleteNote} />
+                        </li>
+                    ))}
+                </ul>
             ) : (
                 <SortableList items={items} nameOf={(item) => item.name} onMove={move}>
                     {(item, handle) => <Row item={item} handle={handle} url={url} deleteNote={deleteNote} />}
@@ -99,17 +117,28 @@ function ItemGroup({ group, url, deleteNote }: { group: Group; url: string; dele
 
 function Row({ item, handle, url, deleteNote }: { item: ItemRow; handle: ReactNode; url: string; deleteNote: string | null }) {
     const t = useT();
+    // A word or an emoji is its own name, read right beside it.
+    const drawn = item.reaction !== undefined && !item.reaction.face?.imageUrl;
+    const lines = drawn ? item.lines.slice(1) : item.lines;
 
     return (
         <div className="flex min-h-14 items-center gap-2 py-2 pr-2 pl-1 text-sm">
             {handle || <span className="w-2" />}
+            {item.banner && <img src={item.banner} alt="" className="h-10 w-24 shrink-0 object-contain sm:w-48" />}
+            {item.picture !== undefined && (
+                <span className="mr-1 flex size-16 shrink-0 items-center justify-center">
+                    {item.picture && <img src={item.picture} alt="" className="max-h-full max-w-full object-contain" />}
+                </span>
+            )}
+            {item.reaction && <Reaction name={item.name} {...item.reaction} />}
             <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <Link
                         href={`${url}/${item.id}/edit`}
+                        aria-label={drawn ? `${item.name} ${item.lines[0]}` : undefined}
                         className="min-w-0 break-words hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                     >
-                        {item.name}
+                        {drawn ? item.lines[0] : item.name}
                     </Link>
                     {item.problem && <Mark className="bg-destructive/15">{item.problem}</Mark>}
                     {item.marks.map((mark) => (
@@ -118,7 +147,7 @@ function Row({ item, handle, url, deleteNote }: { item: ItemRow; handle: ReactNo
                         </Mark>
                     ))}
                 </p>
-                {item.lines.map((line) => (
+                {lines.map((line) => (
                     <p key={line} className="text-xs break-words text-muted-foreground">
                         {line}
                     </p>
@@ -134,6 +163,23 @@ function Row({ item, handle, url, deleteNote }: { item: ItemRow; handle: ReactNo
             )}
             <RowMenu item={item} url={url} deleteNote={deleteNote} />
         </div>
+    );
+}
+
+/** As members see it; pressing it shows the effect. */
+function Reaction({ name, emoji, face, effect }: NonNullable<ItemRow['reaction']> & { name: string }) {
+    const t = useT();
+
+    return (
+        <button
+            type="button"
+            title={t('Try it')}
+            aria-label={t('Try :name', { name })}
+            className="mr-1 flex min-h-11 w-28 shrink-0 items-center justify-center rounded-field text-2xl leading-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:w-36"
+            onClick={(event) => playEffect(effect, event.currentTarget)}
+        >
+            <ReactionFace emoji={emoji} face={face ?? undefined} size="picker" />
+        </button>
     );
 }
 

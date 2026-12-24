@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Admin\Members;
 
+use App\Admin\Items\Profiles;
 use App\Admin\Lists\MemberList;
 use App\Admin\Screen;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Features\Member\Export\MemberCsv;
-use App\Filament\Resources\Profiles\ProfileResource;
 use App\Models\Member;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Http\Request;
@@ -43,7 +43,7 @@ final class MemberListScreen extends Screen
 
     public function links(): array
     {
-        return [RegistrationSettings::class, ProfileResource::class];
+        return [RegistrationSettings::class, Profiles::class];
     }
 
     /** @return array<string, mixed> */

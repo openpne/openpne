@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
+use App\Admin\Items\GroupCategories;
 use App\Admin\Look\LookScreen;
+use App\Admin\Settings\Screens\BannerSettings;
+use App\Admin\Settings\Screens\DesignSettings;
 use App\Admin\Settings\Screens\FeatureSettings;
 use App\Admin\Settings\Screens\GadgetLayoutSettings;
 use App\Admin\Settings\Screens\HtmlInsertionSettings;
+use App\Admin\Settings\Screens\ThemeSettings;
 use App\Features\Stickers\StickerLook;
-use App\Filament\Pages\DesignSettings;
-use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Http\Middleware\SetLocale;
 use App\Services\SnsSettingService;
 use App\SiteCheck\SettingsCheck;
@@ -98,6 +100,9 @@ class SettingsScreensContentTest extends TestCase
         $modern = $surface->modernAvailable();
         $closed = array_keys(array_filter([
             GadgetLayoutSettings::class => ! $surface->classicAvailable(),
+            ThemeSettings::class => ! $surface->classicAvailable(),
+            BannerSettings::class => ! $surface->classicAvailable(),
+            DesignSettings::class => ! $surface->classicAvailable(),
             HtmlInsertionSettings::class => ! $modern || ! $raw,
         ]));
 
@@ -113,7 +118,7 @@ class SettingsScreensContentTest extends TestCase
         foreach (AdminApp::SETTINGS as $screen) {
             $this->assertSame(! in_array($screen, $closed, true), in_array($screen::getUrl(), $sidebar, true), $screen);
         }
-        $this->assertSame([GroupCategoryResource::getUrl('index')], array_column($props['links'], 'url'));
+        $this->assertSame([GroupCategories::getUrl()], array_column($props['links'], 'url'));
         if ($modern && $raw) {
             $this->assertSame($surface->classicAvailable() ? [DesignSettings::getUrl()] : [], array_column($this->props('html-insertion-settings')['links'], 'url'));
         }

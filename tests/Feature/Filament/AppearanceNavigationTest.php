@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Admin\Items\BannerImages;
 use App\Admin\Items\Gadgets;
 use App\Admin\Items\Navigations;
+use App\Admin\Settings\Screens\BannerSettings;
+use App\Admin\Settings\Screens\DesignSettings;
 use App\Admin\Settings\Screens\GadgetLayoutSettings;
-use App\Filament\Pages\BannerSettings;
-use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\ThemeSettings;
-use App\Filament\Resources\BannerImages\BannerImageResource;
+use App\Admin\Settings\Screens\ThemeSettings;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -33,7 +33,7 @@ class AppearanceNavigationTest extends TestCase
     private function appearanceScreens(): array
     {
         return [
-            Gadgets::class, Navigations::class, BannerImageResource::class,
+            Gadgets::class, Navigations::class, BannerImages::class,
             GadgetLayoutSettings::class, BannerSettings::class, DesignSettings::class, ThemeSettings::class,
         ];
     }

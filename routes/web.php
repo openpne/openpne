@@ -1,7 +1,11 @@
 <?php
 
 use App\Admin\AdminApp;
+use App\Admin\Http\CacheToolsController;
+use App\Admin\Http\ContentController;
+use App\Admin\Http\DashboardController;
 use App\Admin\Http\FreshProof;
+use App\Admin\Http\InvitesController;
 use App\Admin\Http\ItemsController;
 use App\Admin\Http\LookController;
 use App\Admin\Http\MembersController;
@@ -164,37 +168,59 @@ Route::post('/admin/locale/session', function (Request $request) {
 // Under /admin so EnsureAdministrator gates it.
 Route::post('/admin/members/export', MemberExportController::class)->name('admin.members.export');
 
-// Under /admin so EnsureAdministrator gates them.
-Route::prefix('/admin/members')->name('admin.members')->group(function () {
-    Route::get('/', [MembersController::class, 'index']);
-    Route::post('/proof', FreshProof::class)->name('.proof');
-    Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->name('.operate')
-        ->missing(fn (Request $request) => MembersController::gone($request));
+// The screens of the admin app (App\Admin\AdminApp). Under /admin so EnsureAdministrator gates them, and kept by no browser:
+// after a sign-out, Back with the network cut off would show the members and their addresses.
+Route::middleware(NoStore::class.':recorded')->group(function () {
+    Route::prefix('/admin/members')->name('admin.members')->group(function () {
+        Route::get('/', [MembersController::class, 'index']);
+        Route::post('/proof', FreshProof::class)->name('.proof');
+        Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->name('.operate')
+            ->missing(fn (Request $request) => MembersController::gone($request));
+    });
+    Route::prefix('/admin/posts')->name('admin.posts')->group(function () {
+        Route::get('/', [ContentController::class, 'index']);
+        Route::delete('/{kind}/{id}', [ContentController::class, 'destroy'])->where('id', '[0-9]{1,18}')->name('.destroy');
+    });
+    // The addresses of the lists that the posts screen took the place of.
+    foreach (['diaries' => 'diaries', 'diary-comments' => 'diary-comments', 'group-topics' => 'topics', 'group-events' => 'events'] as $old => $kind) {
+        Route::redirect("/admin/{$old}/{any?}", "/admin/posts?kind={$kind}")->where('any', '.*');
+    }
+    Route::get('/admin', [DashboardController::class, 'show'])->name('admin.dashboard');
+    Route::post('/admin/dashboard/default-group', [DashboardController::class, 'createDefaultGroup'])->name('admin.dashboard.default_group');
+    Route::prefix('/admin/invite-members')->name('admin.invites')->group(function () {
+        Route::get('/', [InvitesController::class, 'index']);
+        Route::post('/', [InvitesController::class, 'send'])->name('.send');
+        Route::post('/revoke', [InvitesController::class, 'revoke'])->name('.revoke');
+        Route::post('/links/{link}/stop', [InvitesController::class, 'stopLink'])->whereNumber('link')->name('.stop_link')
+            ->missing(fn () => InvitesController::linkGone());
+    });
+    Route::prefix('/admin/{items}')->where(['items' => implode('|', array_keys(AdminApp::items())), 'id' => '[0-9]{1,18}'])->name('admin.items')->group(function () {
+        Route::get('/', [ItemsController::class, 'index']);
+        Route::post('/', [ItemsController::class, 'store'])->name('.store');
+        Route::get('/create', [ItemsController::class, 'create'])->name('.create');
+        Route::put('/order', [ItemsController::class, 'reorder'])->name('.reorder');
+        Route::get('/{id}/edit', [ItemsController::class, 'edit'])->name('.edit');
+        Route::post('/{id}', [ItemsController::class, 'update'])->name('.update');
+        Route::put('/{id}/enabled', [ItemsController::class, 'enable'])->name('.enable');
+        Route::delete('/{id}', [ItemsController::class, 'destroy'])->name('.destroy');
+    });
+    Route::get('/admin/look', [LookController::class, 'show'])->name('admin.look');
+    Route::get('/admin/look/preview', [LookController::class, 'preview'])->name('admin.look.preview');
+    Route::post('/admin/look/render', [LookController::class, 'render'])->name('admin.look.render');
+    Route::post('/admin/look', [LookController::class, 'update'])->name('admin.look.update');
+    // The screens it took the place of, for a bookmark or a link in a note.
+    foreach (['branding-settings', 'login-screen-settings', 'landing-page-settings'] as $former) {
+        // GET alone, so that a save from a page opened before is refused and not dropped.
+        Route::get("/admin/{$former}", RedirectController::class)->defaults('destination', '/admin/look')->defaults('status', 302);
+    }
+    Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
+        Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
+        Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
+    });
+    Route::get('/admin/cache-tools', [CacheToolsController::class, 'show'])->name('admin.cache_tools');
+    Route::post('/admin/cache-tools/clear', [CacheToolsController::class, 'clear'])->name('admin.cache_tools.clear');
+    Route::put('/admin/sns-base-settings/surface-mode', SurfaceModeController::class)->name('admin.surface_mode');
 });
-Route::prefix('/admin/{items}')->where(['items' => implode('|', array_keys(AdminApp::items())), 'id' => '[0-9]+'])->name('admin.items')->group(function () {
-    Route::get('/', [ItemsController::class, 'index']);
-    Route::post('/', [ItemsController::class, 'store'])->name('.store');
-    Route::get('/create', [ItemsController::class, 'create'])->name('.create');
-    Route::put('/order', [ItemsController::class, 'reorder'])->name('.reorder');
-    Route::get('/{id}/edit', [ItemsController::class, 'edit'])->name('.edit');
-    Route::post('/{id}', [ItemsController::class, 'update'])->name('.update');
-    Route::put('/{id}/enabled', [ItemsController::class, 'enable'])->name('.enable');
-    Route::delete('/{id}', [ItemsController::class, 'destroy'])->name('.destroy');
-});
-Route::get('/admin/look', [LookController::class, 'show'])->name('admin.look');
-Route::get('/admin/look/preview', [LookController::class, 'preview'])->name('admin.look.preview');
-Route::post('/admin/look/render', [LookController::class, 'render'])->name('admin.look.render');
-Route::post('/admin/look', [LookController::class, 'update'])->name('admin.look.update');
-// The screens it took the place of, for a bookmark or a link in a note.
-foreach (['branding-settings', 'login-screen-settings', 'landing-page-settings'] as $former) {
-    // GET alone, so that a save from a page opened before is refused and not dropped.
-    Route::get("/admin/{$former}", RedirectController::class)->defaults('destination', '/admin/look')->defaults('status', 302);
-}
-Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
-    Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
-    Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
-});
-Route::put('/admin/sns-base-settings/surface-mode', SurfaceModeController::class)->name('admin.surface_mode');
 
 // Under /admin so EnsureAdministrator gates it.
 Route::post('/admin/site-icon/raster', [SiteIconRasterController::class, 'store'])->name('admin.site_icon.raster');

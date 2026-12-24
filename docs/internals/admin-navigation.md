@@ -6,7 +6,7 @@ The admin sidebar is the way back to the site, the Dashboard and five groups, re
 | Group | Holds |
 |-------|-------|
 | *(blank, first)* | The way back to the site, a panel navigation item rather than a screen |
-| *(ungrouped)* | The panel landing page |
+| *(ungrouped)* | [`Dashboard`](../../app/Admin/Dashboard/Dashboard.php), at the panel's own address |
 | Members | The people on the site, and how they get in |
 | Content | What members posted, for moderation |
 | Settings | What an operator configures |
@@ -21,10 +21,10 @@ sidebar, so a package's screens stand in either. A link from one kind to the oth
 full; `LoadAdminRealmInFull` sees to it for a redirect.
 
 Each is an [`App\Admin\Screen`](../../app/Admin/Screen.php) of one of three kinds: a
-[`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) for the settings of a group, an
+[`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) for the settings of a group (or a [`FormScreen`](../../app/Admin/Settings/FormScreen.php) with a page of its own), an
 [`AdminList`](../../app/Admin/Lists/AdminList.php) on a screen of its own for what grows with the site, and an
-[`ItemsScreen`](../../app/Admin/Items/ItemsScreen.php) for the few things an operator sets up one by one and puts in
-order (gadgets, navigation). Every settings screen shares one controller, as does every items screen, and so the operation history.
+[`ItemsScreen`](../../app/Admin/Items/ItemsScreen.php) for the few things an operator sets up one by one
+(profile items, reactions, gadgets, banner images). Every settings screen shares one controller, as does every items screen, and so the operation history.
 
 ## Naming
 
@@ -40,7 +40,7 @@ order (gadgets, navigation). Every settings screen shares one controller, as doe
 
 ## Placement
 
-Every entry of `App\Filament` and `App\Admin` declares its group and an explicit `$navigationSort`, unique within its
+Every entry of `App\Filament` and `App\Admin` but the dashboard declares its group and an explicit `$navigationSort`, unique within its
 group, and each of the five groups holds at least one entry. An omitted sort falls back to discovery
 order, which tracks the filesystem rather than any intent.
 
@@ -91,11 +91,8 @@ pins the order, so a new settings screen fails it until it is given a place.
 - **No global search in the top bar.** Filament's global search finds the record titles of a few
   resources, never the settings screens, while a box above every page reads as searching the whole
   panel. Each list keeps its own table search.
-- **A page asks before unsaved changes are lost**, through Filament's `unsavedChangesAlerts()`. A
-  page with a form of its own uses `HasUnsavedDataChangesAlert` and calls `rememberData()` once it
-  has saved; left out, the saved page would go on asking. The Inertia screens use `useUnsavedGuard`, as
-  the member pages do.
+- **A page asks before unsaved changes are lost**: a Filament form through `unsavedChangesAlerts()`, an
+  Inertia screen through `useUnsavedGuard`, as the member pages do.
 
 [`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces the first two,
-[`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) the third,
-[`AdminUnsavedChangesTest`](../../tests/Feature/Filament/AdminUnsavedChangesTest.php) the last.
+[`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) the third.
