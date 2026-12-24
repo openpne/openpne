@@ -69,6 +69,9 @@ class CheckCommandTest extends TestCase
         symlink(PHP_BINARY, $base.'/tools/php');
         putenv('PATH='.$base.'/tools');
 
+        // The file driver's mark is in storage/, which tests in other processes share.
+        $this->maintenance(false);
+
         config([
             'app.env' => 'production',
             'app.debug' => false,
@@ -268,9 +271,7 @@ class CheckCommandTest extends TestCase
 
         $check()->doesntExpectOutputToContain($said)->assertSuccessful();
 
-        $mode = $this->createStub(MaintenanceMode::class);
-        $mode->method('active')->willReturn(true);
-        $this->app->instance(MaintenanceMode::class, $mode);
+        $this->maintenance(true);
         $check()->expectsOutputToContain('[WARN] '.$said)->assertSuccessful();
     }
 
@@ -1252,6 +1253,13 @@ class CheckCommandTest extends TestCase
         }
 
         return $found;
+    }
+
+    private function maintenance(bool $active): void
+    {
+        $mode = $this->createStub(MaintenanceMode::class);
+        $mode->method('active')->willReturn($active);
+        $this->app->instance(MaintenanceMode::class, $mode);
     }
 
     /** @return array{string, string} the status and the body */

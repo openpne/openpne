@@ -218,11 +218,13 @@ For MySQL or MariaDB, write the database's name, `DB_DATABASE` in `.env`, for `D
 
 ```
 (umask 077 && mysqldump --defaults-extra-file=../openpne-data/mysql-backup.cnf --single-transaction --no-tablespaces DATABASE > ../openpne-data/before-4.0.0-alpha.N.sql)
+tail -n 1 ../openpne-data/before-4.0.0-alpha.N.sql
 ```
 
-Either prints nothing when it has worked. Where it prints an error, stop: [If a step
-fails](#if-a-step-fails) says how to open the site again. In parentheses with `umask 077`, the
-MySQL copy is readable by your account alone, as the SQLite one is.
+The SQLite line prints nothing when it has worked. For MySQL, `tail` prints a line that begins with
+`-- Dump completed`: without it the copy is cut short. Where either prints an error, or that line is
+missing, stop: [If a step fails](#if-a-step-fails) says how to open the site again. In parentheses
+with `umask 077`, the MySQL copy is readable by your account alone, as the SQLite one is.
 
 ### 3. Carry the site's own files into the release
 
@@ -289,15 +291,9 @@ cp openpne-data/before-4.0.0-alpha.N.sqlite openpne-data/database.sqlite
 cd site
 ```
 
-For MySQL or MariaDB, check first that the copy is whole: the last line of the file has to begin with
-`-- Dump completed`.
-
-```
-tail -n 1 ~/openpne/openpne-data/before-4.0.0-alpha.N.sql
-```
-
-`db:wipe` below removes every table from the site's database, as the copy puts back only the tables it
-holds, and one the failed update made would stop the next attempt. With `mariadb` for `mysql` where the
+For MySQL or MariaDB, `db:wipe` removes every table from the site's database first, as the copy puts
+back only the tables it holds, and one the failed update made would stop the next attempt. Run it only
+with a copy that step 2 showed to be whole. With `mariadb` for `mysql` where the
 backup line runs `mariadb-dump`:
 
 ```
