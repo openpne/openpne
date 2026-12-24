@@ -16,11 +16,30 @@ export function useT(): (
     const terms = usePage<PageProps>().props.terms ?? {};
 
     return (key, replacements) => {
-        const raw = t(key, replacements);
-        if (typeof raw !== 'string' || !raw.includes('%')) {
-            return raw as string;
+        const line = t(key);
+
+        return typeof line === 'string' ? fill(line, terms, replacements ?? {}) : (line as string);
+    };
+}
+
+/**
+ * Terms and replacements in one pass, so that a value, which can be what a member wrote, comes out as
+ * written. The package's own replacements would read `$&` in it, and take a `:count` or `%diary%` in it for a placeholder.
+ */
+function fill(line: string, terms: Record<string, string>, replacements: Record<string, string | number>): string {
+    return line.replace(/%([a-zA-Z_]+)%|:([a-zA-Z_]\w*)/g, (full, term?: string, name?: string) => {
+        if (term !== undefined) {
+            return terms[term] ?? full;
         }
 
-        return raw.replace(/%([a-zA-Z_]+)%/g, (full, name) => terms[name] ?? full);
-    };
+        // The longest name the text starts with, as Laravel reads `:names` when only `name` is given.
+        for (let length = name!.length; length > 0; length--) {
+            const known = name!.slice(0, length);
+            if (Object.hasOwn(replacements, known)) {
+                return `${replacements[known]}${name!.slice(length)}`;
+            }
+        }
+
+        return full;
+    });
 }

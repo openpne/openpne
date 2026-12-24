@@ -270,6 +270,17 @@ class AdminOperationHistoryTest extends TestCase
         $this->assertSame('About us', $this->only(AdminOperationType::ItemDeleted)->details['name']);
     }
 
+    public function test_a_navigation_item_is_named_with_the_terms_of_its_caption(): void
+    {
+        $navigation = Navigation::create(['type' => 'secure_global', 'uri' => '/group/search', 'sort_order' => 1]);
+        $navigation->setTranslation('ja_JP', '%community%検索');
+
+        Livewire::test(ListNavigations::class)->set('activeTab', 'secure_global')->callTableAction('delete', $navigation->fresh());
+
+        $this->app->setLocale('ja');
+        $this->assertStringContainsString('グループ検索', AdminOperationText::headline($this->only(AdminOperationType::ItemDeleted)));
+    }
+
     public function test_reordering(): void
     {
         $ids = array_map(fn (int $n): int => Navigation::create(['type' => 'secure_global', 'uri' => "/{$n}", 'sort_order' => $n])->id, [1, 2]);
