@@ -6,6 +6,7 @@ namespace Tests\Feature\GroupEvent;
 
 use App\Features\GroupEvent\EventCalendarFile;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\Member;
@@ -153,6 +154,18 @@ class EventCalendarFileTest extends TestCase
         yield 'a percent sign' => ['50% off', '50% off.ics'];
         yield 'nothing left' => ['???', 'event-{id}.ics'];
         yield 'too long for a file system' => [str_repeat('祭', 80), str_repeat('祭', 66).'.ics'];
+    }
+
+    /** The login was ended while the page stood open, and the button is pressed. */
+    public function test_a_guest_who_signs_in_on_the_way_to_the_file_lands_on_the_event(): void
+    {
+        $event = $this->event();
+        $this->get(route('group.events.calendar', $event))
+            ->assertRedirect(route('login'))->assertSessionHas('url.intended', route('group.events.calendar', $event));
+
+        $this->actingAs(Member::factory()->create())
+            ->get(route('group.events.calendar', $event), ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())])
+            ->assertRedirect(route('group.events.show', $event));
     }
 
     public function test_only_who_may_read_the_event_gets_the_file(): void

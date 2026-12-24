@@ -142,6 +142,8 @@ button.
   which would leave the member with the old time.
 - The file is sent `inline`, so that Safari on an iPhone can show the entry with its button to add it.
   A browser that cannot show it saves it.
+- An Inertia visit is sent on to the event's page: the Modern login makes one to where a guest was
+  heading, and cannot take a file.
 
 ## Taking part in an event
 

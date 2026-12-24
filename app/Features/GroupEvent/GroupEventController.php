@@ -290,9 +290,14 @@ class GroupEventController extends Controller
     }
 
     /** One answer for both surfaces, though only Modern has a button for it. */
-    public function calendar(GroupEvent $event): Response
+    public function calendar(Request $request, GroupEvent $event): Response|RedirectResponse
     {
         abort_unless(GroupEventAccess::canViewEvent($event, $this->viewer()), 404);
+
+        // The Modern login goes on to where a guest was heading as an Inertia visit, which cannot take a file.
+        if ($request->hasHeader('X-Inertia')) {
+            return redirect()->route('group.events.show', $event);
+        }
 
         return response(EventCalendarFile::contents($event, route('group.events.show', $event)), 200, [
             'Content-Type' => 'text/calendar; charset=utf-8',
