@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Notification;
 use RuntimeException;
 use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\Concerns\OpensSecondConnection;
+use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
 
 /**
@@ -137,6 +138,27 @@ class ReauthGrantRaceTest extends TestCase
         $this->assertSame(2, $attempts);
         $this->assertSame(['new@example.com'], EmailChangeRequest::pluck('new_email')->all());
         $this->assertSame('used', $this->raceSave());
+    }
+
+    public function test_a_first_passkey_a_deadlock_rolled_back_is_registered_again(): void
+    {
+        $authenticator = FakeAuthenticator::forApp();
+        $reply = $this->logInMember($this->member)->postJson('/member/reauth/passkey-add', ['current_password' => 'password'])->assertCreated();
+        $attempts = 0;
+        // On the registration's last write, so that everything before it is rolled back and done again.
+        DB::beforeExecuting(function (string $sql, array $bindings) use (&$attempts): void {
+            if (str_starts_with($sql, 'insert into `second_factor_undos`') && ++$attempts === 1) {
+                throw new QueryException(DB::getDefaultConnection(), $sql, $bindings, new RuntimeException('Deadlock found when trying to get lock; try restarting transaction'));
+            }
+        });
+
+        $this->postJson('/member/config/passkeys', ['credential' => $authenticator->attest((array) $reply->json('options')), 'reauth_grant' => $reply->json('grant')])->assertOk();
+
+        $this->assertSame(2, $attempts);
+        $this->assertSame([$authenticator->credentialId()], $this->member->passkeys()->pluck('credential_id')->all());
+        $this->assertNotSame([], $this->member->fresh()->recoveryCodes());
+        // The session that registered it keeps its login, at the generation that was committed.
+        $this->get('/member/config/passkeys')->assertRedirect('/member/config/recovery-codes');
     }
 
     public function test_another_members_identity_check_is_not_held_up_by_a_grant_being_issued(): void
