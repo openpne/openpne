@@ -34,7 +34,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
     const [open, setOpen] = useState(false);
 
     return (
-        <div className="min-h-dvh">
+        <div className="min-h-dvh [--modern-bottom-offset:0px] [--modern-top-offset:calc(3.5rem+env(safe-area-inset-top))]">
             <SkipLink />
             <header className="sticky top-0 z-30 flex min-h-14 items-center gap-2 border-b border-border bg-card px-3 pt-safe lg:px-6">
                 <Dialog open={open} onOpenChange={setOpen}>

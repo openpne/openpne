@@ -18,6 +18,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import '@/lib/color-mode';
 import { currentXsrfCookieName } from '@/lib/csrf';
 import { installDocumentLocale } from '@/lib/document-locale';
+import { installFocusFirstError } from '@/lib/focus-first-error';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { installUnsavedGuard } from '@/lib/unsaved-guard';
@@ -52,6 +53,7 @@ void createInertiaApp({
         installHttpExceptionHandling();
         installRevalidateOnRestore(router);
         installDocumentLocale(router);
+        installFocusFirstError(router);
         createRoot(el).render(
             <TooltipProvider delayDuration={500} skipDelayDuration={300} disableHoverableContent>
                 <App {...props} />
