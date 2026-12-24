@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Mcp\Tools\Concerns;
 
 use App\Files\CanonicalUnavailableException;
-use App\Files\FileStorage;
 use App\Files\ImageBytesOverLimitException;
 use App\Files\ImageCache;
 use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
 use App\Files\ImageTransform;
+use App\Files\StoredBytesMissingException;
 use App\Models\File;
 use App\Models\Member;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -18,9 +18,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
-use RuntimeException;
 
 /**
  * Authorization is the calling tool's: it passes the gate of the post the pictures hang on, and looks
@@ -160,14 +160,9 @@ trait AnswersWithImages
                 continue;
             } catch (ImageProcessorUnavailableException) {
                 return Response::error(self::PROCESSOR_DOWN);
-            } catch (RuntimeException $e) {
-                // Lost bytes, or a picture taken off its post since the rows were read, spoil their own
-                // slot alone; any other failure is the site's and takes the call.
-                if (app(FileStorage::class)->exists($file)) {
-                    throw $e;
-                }
-
-                report($e);
+            } catch (StoredBytesMissingException $e) {
+                // Lost, or taken off its post since the rows were read. A line and no trace, as a post can hold many.
+                Log::warning($e->getMessage());
                 $described[] = ['number' => $number, 'id' => $id, 'unavailable' => true];
 
                 continue;

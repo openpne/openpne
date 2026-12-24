@@ -268,7 +268,7 @@ whitelist that stops a URL driving arbitrary thumbnail generation
 **Thumbnails are the default.** A picture costs a client far more context than the message it hangs
 on and a thumbnail is enough to see what one is, so `size=original` is for when the detail decides
 something. Both are drawn from the canonical ([security](security.md), "Inline delivery is
-re-encoded"). A picture the processor refused, or whose stored bytes are gone, is reported as `unavailable` in its slot while the
+re-encoded"). A picture the processor refused, or whose stored bytes are gone with no cached copy left, is reported as `unavailable` in its slot while the
 others still answer, so a client pairs the returned pictures with `structuredContent.images[*]` in
 order **after skipping the `unavailable` entries**. A call in which nothing could be drawn is an
 error, as is a processor outage.

@@ -17,7 +17,7 @@ use App\Models\File;
 use App\Models\Member;
 use App\Support\Feature;
 use App\Support\Visibility;
-use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
 use RuntimeException;
@@ -181,7 +181,7 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
 
     public function test_a_picture_whose_bytes_are_gone_is_reported_in_its_slot_and_any_other_failure_takes_the_call(): void
     {
-        Exceptions::fake();
+        Log::spy();
         $author = Member::factory()->create();
         $diary = $this->diary($author);
         $first = $this->attach($diary, 1);
@@ -201,10 +201,11 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
                     ->etc());
             $this->assertSame(1, $this->imageBlocks($response));
         }
-        Exceptions::assertReported(RuntimeException::class);
+        Log::shouldHaveReceived('warning')->with("No stored bytes for file [{$lost->getKey()}].")->twice();
 
         $this->read(['diary_id' => $diary->getKey(), 'number' => 2])->assertHasErrors(['cannot be drawn']);
 
+        // The lost one among them, so its bytes being gone does not excuse a failure of another kind.
         $cache = Mockery::mock(ImageCache::class);
         $cache->shouldReceive('bytes')->andThrow(new RuntimeException('the disk failed'));
         $this->app->instance(ImageCache::class, $cache);
