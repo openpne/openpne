@@ -43,7 +43,7 @@ function Poll({ rendered, className }: { rendered: PollData; className?: string 
             id={source === null ? `poll-${poll.id}` : undefined}
             role="group"
             aria-label={t('Poll: :question', { question: poll.question })}
-            className={cn('w-full max-w-lg scroll-mt-20 rounded-lg border border-border p-3 whitespace-normal', className)}
+            className={cn('w-full max-w-lg scroll-mt-20 rounded-lg border border-border bg-card p-3 whitespace-normal', className)}
         >
             {source !== null && (
                 <p className="mb-1 text-xs break-words text-muted-foreground">
