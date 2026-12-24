@@ -30,6 +30,6 @@ it.each([
 
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Mute' })));
 
-    expect(screen.getByRole('status').textContent).toBe(status);
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe(status), 2000);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Mute' }).disabled).toBe(false);
 });

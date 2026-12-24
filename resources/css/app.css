@@ -340,6 +340,11 @@
     --elevated-shadow: 0 10px 30px -5px oklch(0 0 0 / 0.6);
 }
 
+/* A frame stays see-through only while its scheme is that of the page inside it, light unless that page says otherwise. */
+.dark iframe {
+    color-scheme: light;
+}
+
 @layer base {
     *,
     ::after,

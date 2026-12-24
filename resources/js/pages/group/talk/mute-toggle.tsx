@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { Bell, BellOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { xsrfHeader } from '@/lib/csrf';
-import { raiseHttpFailure } from '@/lib/http-exception';
+import { raiseHttpFailure, raiseUnanswered } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { requestUnreadRefresh } from '@/lib/unread-refresh';
 
@@ -60,7 +60,7 @@ export function TalkMuteToggle({ groupId, muted }: { groupId: number; muted: boo
                 raiseHttpFailure(response.status, from);
             }
         } catch {
-            raiseHttpFailure(0, from);
+            raiseUnanswered(from);
         } finally {
             setSaving(false);
         }
