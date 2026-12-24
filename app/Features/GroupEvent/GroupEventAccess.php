@@ -41,6 +41,15 @@ class GroupEventAccess
         return GroupMembership::isMember($group, $member);
     }
 
+    /** The event of $group that a new one there may be made from: any that $member may read. $id is as the request sent it. */
+    public static function copySource(Group $group, Member $member, mixed $id): ?GroupEvent
+    {
+        $id = filter_var($id, FILTER_VALIDATE_INT);
+        $event = $id === false ? null : $group->events()->find($id)?->setRelation('group', $group);
+
+        return $event !== null && self::canViewEvent($event, $member) ? $event : null;
+    }
+
     /** The author may, but only while still a member (OpenPNE 3 isEditable checks membership first). */
     public static function canEditEvent(GroupEvent $event, Member $member): bool
     {

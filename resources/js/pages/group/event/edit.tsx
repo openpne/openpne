@@ -37,37 +37,43 @@ interface EditEvent {
 interface EditProps extends PageProps {
     group: CommunitySummary;
     event: EditEvent | null; // null = create mode
+    copyOf: EditEvent | null; // create mode only: the earlier event the new one starts from
     composeEditor: ComposeEditorPreference;
 }
 
 export default function GroupEventEdit() {
     const t = useT();
-    const { group, event, composeEditor } = usePage<EditProps>().props;
+    const { group, event, copyOf, composeEditor } = usePage<EditProps>().props;
     const isEdit = event !== null;
+    const start = event ?? copyOf;
     // op3 is a migration-only format with no author-facing editor: initialComposeFormat returns
     // undefined so `format` is omitted from the form, and the update preserves the stored format.
-    const recordFormat = event?.format as RecordFormat | undefined;
+    const recordFormat = start?.format as RecordFormat | undefined;
     const format = initialComposeFormat(composeEditor, recordFormat);
 
     const form = useForm({
-        name: event?.name ?? '',
-        body: event?.body ?? '',
-        open_date: event?.openDate ?? '',
-        open_time: event?.openTime ?? '',
-        open_date_comment: event?.openDateComment ?? '',
-        area: event?.area ?? '',
-        application_deadline: event?.applicationDeadline ?? '',
-        capacity: event?.capacity != null ? String(event.capacity) : '',
+        name: start?.name ?? '',
+        body: start?.body ?? '',
+        open_date: start?.openDate ?? '',
+        open_time: start?.openTime ?? '',
+        open_date_comment: start?.openDateComment ?? '',
+        area: start?.area ?? '',
+        application_deadline: start?.applicationDeadline ?? '',
+        capacity: start?.capacity != null ? String(start.capacity) : '',
         images: [] as File[],
         poll: null as PollDraft | null,
         remove_images: [] as number[],
         ...(format === undefined ? {} : { format }),
     });
     // Picking the input method for a new event is a setting, not writing.
-    useUnsavedGuard(isEdit ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0)));
+    useUnsavedGuard(start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0)));
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        if (copyOf !== null) {
+            const kept = [...copyOf.images, ...copyOf.files].map(({ id }) => id).filter((id) => !form.data.remove_images.includes(id));
+            form.transform((data) => ({ ...data, copy_of: copyOf.id, copy_images: kept }));
+        }
         // No forceFormData — a fileless save posts JSON, keeping LF byte-stable
         // (multipart normalizes LF to CRLF); Inertia auto-switches when a File is attached.
         form.post(isEdit ? `/events/${event.id}/edit` : `/groups/${group.id}/events`);
@@ -141,7 +147,7 @@ export default function GroupEventEdit() {
                         recordFormat={recordFormat}
                     />
 
-                    <CurrentImagesField images={event?.images ?? []} files={event?.files ?? []} removedIds={form.data.remove_images} onToggle={toggleRemove} />
+                    <CurrentImagesField images={start?.images ?? []} files={start?.files ?? []} removedIds={form.data.remove_images} onToggle={toggleRemove} copied={copyOf !== null} />
 
                     <ImagesField id="images" label={t('Add attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
 
