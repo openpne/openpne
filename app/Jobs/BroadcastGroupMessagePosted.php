@@ -10,6 +10,7 @@ use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Queue\Broadcast;
+use App\Queue\JobTable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -80,26 +81,28 @@ class BroadcastGroupMessagePosted implements Broadcast, ShouldQueue
             ->chunkById(self::CHUNK, function (EloquentCollection $members) use ($message, $author, $kind, $webDefault, $mailDefault, $mailEnabled): void {
                 $explicit = $this->explicitChoices($kind, $members->pluck('id'));
 
-                foreach ($members as $member) {
-                    $wants = fn (NotificationChannel $channel, bool $default): bool => $explicit[$channel->value][(int) $member->getKey()] ?? $default;
+                JobTable::commitTogether(function () use ($members, $explicit, $message, $author, $webDefault, $mailDefault, $mailEnabled): void {
+                    foreach ($members as $member) {
+                        $wants = fn (NotificationChannel $channel, bool $default): bool => $explicit[$channel->value][(int) $member->getKey()] ?? $default;
 
-                    $channels = [];
-                    // A login-impossible member (no address) still gets the in-app row, but no mail.
-                    if ($mailEnabled && $member->email !== null && $wants(NotificationChannel::Mail, $mailDefault)) {
-                        $channels[] = 'mail';
-                    }
-                    if ($wants(NotificationChannel::Web, $webDefault)) {
-                        $channels[] = 'database';
-                    }
-                    if ($channels === []) {
-                        continue;
-                    }
+                        $channels = [];
+                        // A login-impossible member (no address) still gets the in-app row, but no mail.
+                        if ($mailEnabled && $member->email !== null && $wants(NotificationChannel::Mail, $mailDefault)) {
+                            $channels[] = 'mail';
+                        }
+                        if ($wants(NotificationChannel::Web, $webDefault)) {
+                            $channels[] = 'database';
+                        }
+                        if ($channels === []) {
+                            continue;
+                        }
 
-                    $member->notify(
-                        (new GroupTalkMessagePostedNotification($author, $message, $channels))
-                            ->locale($member->locale ?? (string) config('app.locale')),
-                    );
-                }
+                        $member->notify(
+                            (new GroupTalkMessagePostedNotification($author, $message, $channels))
+                                ->locale($member->locale ?? (string) config('app.locale')),
+                        );
+                    }
+                });
             });
     }
 

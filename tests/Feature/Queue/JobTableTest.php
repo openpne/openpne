@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Queue;
 
+use App\Features\GroupTalk\GroupTalkNotifyMode;
 use App\Features\Timeline\Queries\TimelinePostedRecipients;
+use App\Jobs\BroadcastGroupMessagePosted;
 use App\Jobs\BroadcastTimelinePosted;
 use App\Jobs\BroadcastTopicPosted;
 use App\Mail\Template\MailTemplateService;
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Notifications\Friend\FriendRequestedNotification;
 use App\Queue\JobTable;
+use App\Support\SnsSettingKey;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\NotificationSending;
@@ -22,6 +26,7 @@ use Illuminate\Queue\Events\JobQueued;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -113,6 +118,63 @@ class JobTableTest extends TestCase
         }
 
         $this->assertSame(0, DB::table('jobs')->count());
+    }
+
+    public function test_a_talk_message_told_to_the_whole_group_is_committed_together_too(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::GroupTalkNotifyDefault, GroupTalkNotifyMode::All->value);
+        $group = Group::factory()->create();
+        $members = Member::factory()->count(3)->create();
+        foreach ($members as $member) {
+            GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => $member->getKey()]);
+        }
+        $message = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $members[0]->getKey()]);
+        config(['queue.default' => 'database']);
+        $outside = DB::transactionLevel();
+        $levels = [];
+        Event::listen(function (JobQueued $event) use (&$levels): void {
+            $levels[] = DB::transactionLevel();
+        });
+
+        $this->app->call([new BroadcastGroupMessagePosted((int) $message->getKey()), 'handle']);
+
+        $this->assertNotEmpty($levels);
+        $this->assertSame([$outside + 1], array_values(array_unique($levels)));
+    }
+
+    public function test_a_chunk_whose_connection_is_lost_is_queued_once_more_and_stored_once(): void
+    {
+        config(['queue.default' => 'database']);
+        [$member, $requester] = Member::factory()->count(2)->create()->all();
+        $runs = 0;
+
+        JobTable::commitTogether(function () use ($member, $requester, &$runs): void {
+            $member->notify(new FriendRequestedNotification($requester));
+            if (++$runs === 1) {
+                throw new PDOException('SQLSTATE[HY000]: General error: 2006 MySQL server has gone away');
+            }
+        });
+
+        $this->assertSame(2, $runs);
+        // A mail and a row, of the second run alone.
+        $this->assertSame(2, DB::table('jobs')->count());
+    }
+
+    public function test_a_connection_that_stays_lost_fails_the_broadcast(): void
+    {
+        config(['queue.default' => 'database']);
+        $runs = 0;
+
+        $this->expectException(PDOException::class);
+
+        try {
+            JobTable::commitTogether(function () use (&$runs): void {
+                $runs++;
+                throw new PDOException('SQLSTATE[HY000]: General error: 2006 MySQL server has gone away');
+            });
+        } finally {
+            $this->assertSame(2, $runs);
+        }
     }
 
     /** The channels are decided before a job is stored, so its payload does not ask for the settings back. */
