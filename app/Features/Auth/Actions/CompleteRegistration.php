@@ -77,10 +77,6 @@ class CompleteRegistration
             ($this->joinDefaultGroups)($member);
             $link->delete();
 
-            // Fires after this transaction commits (ShouldDispatchAfterCommit), so the queued
-            // registration-complete mail never references a not-yet-durable member row.
-            MemberRegistered::dispatch($member);
-
             return $member;
         }));
 
@@ -88,6 +84,9 @@ class CompleteRegistration
             SecurityLog::event('admin.granted', ['member_id' => (int) $member->getKey(), 'actor' => 'cli', 'via' => 'invite']);
             app(RecordAdminOperation::class)(AdminOperationType::AdministratorGranted, null, (int) $member->getKey());
         }
+
+        // Last: a listener that throws must not cost the records above (docs/internals/logging.md, "Security events").
+        MemberRegistered::dispatch($member);
 
         return $member;
     }
