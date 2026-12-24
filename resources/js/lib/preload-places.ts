@@ -1,26 +1,51 @@
-import { pageModules, pagePath } from '@/lib/page-modules';
+import type { router as inertiaRouter } from '@inertiajs/react';
+import { fetchAhead } from '@/lib/page-modules';
+import type { PageProps } from '@/types';
 
 /** The pages the bottom tabs and the menu open. */
 export const PLACES = ['home/issue', 'timeline/index', 'diary/list', 'group/talk/index', 'notifications/index', 'message/conversations/index'];
 
-/** Well after the page has shown its own pictures. */
+/** A page has mostly shown its pictures by then. */
 const WAIT_MS = 3_000;
 
 /**
- * Fetches the code of the places a member goes next while nothing else is loading, so that the first move to each does
- * not wait for it. One at a time, and not for a member who asked their browser to save data.
+ * Fetches the code of the places a member goes next, so that the first move to each does not wait for it. One at a
+ * time, and only while no visit is under way, which on a slow line it would hold up; not at all for a member who asked
+ * their browser to save data.
  */
-export function preloadPlaces(load: (name: string) => unknown = (name) => pageModules[pagePath(name)]?.()): void {
+export function preloadPlaces(router: Pick<typeof inertiaRouter, 'on'>, ahead: (name: string) => Promise<boolean> = fetchAhead): void {
     if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) {
         return;
     }
-    setTimeout(() => {
-        void (async () => {
-            for (const name of PLACES) {
-                await load(name);
+    const left = [...PLACES];
+    let signedIn = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let run = 0;
+
+    const stop = () => {
+        run++;
+        clearTimeout(timer);
+    };
+    const fetchLeft = async () => {
+        const mine = ++run;
+        while (mine === run && left.length > 0) {
+            // Offline, or a release has replaced the files: the others would only fail as well.
+            if (!(await ahead(left[0]!))) {
+                left.length = 0;
             }
-        })().catch(() => {
-            // Offline, or a release has replaced the files: the move itself asks again, and says what is wrong.
-        });
-    }, WAIT_MS);
+            left.shift();
+        }
+    };
+    const wait = () => {
+        stop();
+        if (signedIn && left.length > 0) {
+            timer = setTimeout(() => void fetchLeft(), WAIT_MS);
+        }
+    };
+    router.on('start', stop);
+    router.on('finish', wait);
+    router.on('navigate', (event) => {
+        signedIn = Boolean((event.detail.page.props as Partial<PageProps>).auth?.user);
+        wait();
+    });
 }
