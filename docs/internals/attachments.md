@@ -31,6 +31,17 @@ A file goes out through [`FileResponse::send`](../../app/Files/FileResponse.php)
 of the stored bytes, whatever the name or sniffed type says ([security](security.md), "Inline
 delivery is re-encoded").
 
+## In the app on an iPhone
+
+Added to the Home Screen, the site has no window of its own to show a file in: iOS draws one that is
+followed over the whole app, with no way back but closing it (WebKit bug 290847). There
+[`file-hand-over.ts`](../../resources/js/lib/file-hand-over.ts) takes every press on a link to a file on
+Modern, a body's own links included, fetches the file and opens the share sheet, which saves it or opens it in another
+app. iOS lets a page open that sheet only shortly after a press, so when the file takes longer the dialog
+that names it waits with a button. A link counts by its first segment (`BYTES_SEGMENTS`); one elsewhere that
+answers with a file is given `FILE_LINK`. Every other browser follows the link itself. Classic and the admin
+panel do not have it.
+
 ## Limits
 
 `OPENPNE_FILE_MAX_UPLOAD_KB` is read like the picture cap ([images](images.md), "Upload size"):

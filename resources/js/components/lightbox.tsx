@@ -4,6 +4,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { type CSSProperties, type MouseEvent, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Tip } from '@/components/ui/tooltip';
+import { handsFilesOver } from '@/lib/file-hand-over';
 import { useT } from '@/lib/i18n';
 import { useCloseWatcher } from '@/lib/use-close-watcher';
 import { isPinched, useSwipeDeck } from '@/lib/use-swipe-deck';
@@ -202,7 +203,7 @@ export function Lightbox({
                                 rel="noopener noreferrer"
                                 className="pointer-events-auto rounded-sm text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
-                                {t('Open in new tab')}
+                                {t(handsFilesOver() ? 'Save or share' : 'Open in new tab')}
                             </a>
                         )}
                     </div>
