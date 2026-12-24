@@ -308,12 +308,17 @@ return [
     | for scripts written against OpenPNE 3, which loaded it on every page. It
     | does nothing unless 'operator_raw_html' is on.
     |
+    | 'admin_two_factor_required' keeps the admin panel closed to an administrator
+    | holding neither an authenticator app nor a passkey. The host's decision too.
+    | See docs/internals/administrators.md.
+    |
     */
 
     'security' => [
         'force_https' => (bool) env('OPENPNE_FORCE_HTTPS', env('APP_ENV') === 'production'),
         'operator_raw_html' => (bool) env('OPENPNE_OPERATOR_RAW_HTML', false),
         'operator_jquery' => (bool) env('OPENPNE_OPERATOR_JQUERY', false),
+        'admin_two_factor_required' => (bool) env('OPENPNE_ADMIN_REQUIRE_TWO_FACTOR', false),
     ],
 
     /*

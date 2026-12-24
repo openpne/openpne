@@ -301,6 +301,8 @@
 }
 
 .dark {
+    /* What the browser draws itself: the icon of a date field, a checkbox, a scrollbar. */
+    color-scheme: dark;
     /* Dark ramp: a very dark warm gray instead of pure black, cards lifted above it. */
     --background: oklch(0.17 0.004 83);
     --foreground: oklch(0.965 0.003 83);
@@ -336,6 +338,11 @@
     /* Shadows do little on dark; the lighter border carries elevation. */
     --card-shadow: 0 1px 2px 0 oklch(0 0 0 / 0.4), 0 1px 3px 0 oklch(0 0 0 / 0.3);
     --elevated-shadow: 0 10px 30px -5px oklch(0 0 0 / 0.6);
+}
+
+/* A frame stays see-through only while its scheme is that of the page inside it, light unless that page says otherwise. */
+.dark iframe {
+    color-scheme: light;
 }
 
 @layer base {
