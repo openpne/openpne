@@ -17,6 +17,8 @@ interface Fixtures {
     newVisitor: () => Promise<Page>;
     /** A new member, signed in on a browser of their own. */
     newMember: (name: string) => Promise<SignIn & { page: Page }>;
+    /** The same, for an administrator, with the admin panel open. */
+    newAdministrator: (name: string) => Promise<SignIn & { page: Page }>;
 }
 
 export async function signIn(page: Page, member: Pick<SignIn, 'email' | 'password'>): Promise<void> {
@@ -48,6 +50,19 @@ function watch(page: Page, faults: string[]): void {
     });
 }
 
+async function enter(kind: 'member' | 'admin', name: string, newVisitor: Fixtures['newVisitor']): Promise<SignIn & { page: Page }> {
+    const member = seed<SignIn>(kind, name);
+    const page = await newVisitor();
+    await signIn(page, member);
+
+    return { ...member, page };
+}
+
+/** The id of a new group that the first of these runs and the others have joined. */
+export function newGroup(name: string, ...members: SignIn[]): number {
+    return seed<number>('group', name, ...members.map((member) => String(member.id)));
+}
+
 export const test = base.extend<Fixtures>({
     newVisitor: async ({ browser, contextOptions }, provide) => {
         const faults: string[] = [];
@@ -63,11 +78,17 @@ export const test = base.extend<Fixtures>({
         expect(faults, 'errors the browser reported').toEqual([]);
     },
     newMember: async ({ newVisitor }, provide) => {
+        await provide((name) => enter('member', name, newVisitor));
+    },
+    newAdministrator: async ({ newVisitor }, provide) => {
         await provide(async (name) => {
-            const member = seed<SignIn>('member', name);
-            const page = await newVisitor();
-            await signIn(page, member);
-            return { ...member, page };
+            const administrator = await enter('admin', name, newVisitor);
+            await administrator.page.goto('/admin');
+            await administrator.page.getByLabel('Password').fill(administrator.password);
+            await administrator.page.getByRole('button', { name: 'Confirm' }).click();
+            await expect(administrator.page).toHaveURL(/\/admin$/);
+
+            return administrator;
         });
     },
 });

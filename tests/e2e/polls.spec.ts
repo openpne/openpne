@@ -1,0 +1,74 @@
+import type { Page } from '@playwright/test';
+import { expect, newGroup, test } from './fixtures';
+
+async function writePoll(page: Page, question: string, choices: string[]): Promise<void> {
+    await page.getByRole('button', { name: 'Attach a poll' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Attach a poll' });
+    await dialog.getByLabel('Question').fill(question);
+    for (const [index, choice] of choices.entries()) {
+        await dialog.getByLabel(`Choice ${index + 1}`, { exact: true }).fill(choice);
+    }
+    await dialog.getByRole('button', { name: 'Attach', exact: true }).click();
+    await expect(dialog).toBeHidden();
+}
+
+test('a poll goes out with a diary entry, a reader votes and votes again, and its author sees who chose what', async ({ newMember }) => {
+    const lea = await newMember('Lea');
+    const max = await newMember('Max');
+    const question = 'Which day suits you?';
+
+    await lea.page.goto('/diary/new');
+    await lea.page.getByLabel('Title').fill('Our next walk');
+    await writePoll(lea.page, question, ['Saturday', 'Sunday']);
+    // The dialog has a form of its own inside this one, which it must not send.
+    await expect(lea.page.getByLabel('Title')).toHaveValue('Our next walk');
+    await lea.page.getByRole('textbox', { name: 'Body' }).pressSequentially('Tell me below.');
+    await lea.page.getByRole('button', { name: 'Post' }).click();
+    const own = lea.page.getByRole('group', { name: `Poll: ${question}` });
+    await expect(own).toContainText('No votes yet');
+
+    await max.page.goto(lea.page.url());
+    const poll = max.page.getByRole('group', { name: `Poll: ${question}` });
+    const saturday = poll.getByRole('button', { name: /^Saturday/ });
+    const sunday = poll.getByRole('button', { name: /^Sunday/ });
+    for (const choice of [saturday, sunday]) {
+        const saved = max.page.waitForResponse((response) => response.url().endsWith('/vote'));
+        await choice.click();
+        await expect(choice).toHaveAttribute('aria-pressed', 'true');
+        await saved;
+    }
+    // As the server has it: one choice each, so the second vote took the first one's place.
+    await max.page.reload();
+    await expect(sunday).toHaveAttribute('aria-pressed', 'true');
+    await expect(saturday).toHaveAttribute('aria-pressed', 'false');
+    await expect(poll).toContainText('1 person voted');
+
+    await lea.page.reload();
+    await own.getByRole('button', { name: 'See who chose' }).click();
+    await expect(lea.page.getByRole('dialog', { name: question }).getByRole('link', { name: 'Max' })).toBeVisible();
+    await lea.page.getByRole('button', { name: 'Close' }).click();
+    await own.getByRole('button', { name: 'Poll actions' }).click();
+    await lea.page.getByRole('menuitem', { name: 'End the poll' }).click();
+    await expect(own).toContainText('Ended');
+
+    await max.page.reload();
+    await expect(poll).toContainText('Ended');
+    await expect(sunday).toBeHidden();
+});
+
+test('a poll is sent to the talk of a group and voted on there', async ({ newMember }) => {
+    const nao = await newMember('Nao');
+    const ola = await newMember('Ola');
+    const group = newGroup('Board game evenings', nao, ola);
+
+    await nao.page.goto(`/groups/${group}/talk`);
+    await writePoll(nao.page, 'What shall we play?', ['Go', 'Chess']);
+    await nao.page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(nao.page.getByRole('group', { name: 'Poll: What shall we play?' })).toBeVisible();
+
+    await ola.page.goto(`/groups/${group}/talk`);
+    const poll = ola.page.getByRole('group', { name: 'Poll: What shall we play?' });
+    await poll.getByRole('button', { name: /^Go/ }).click();
+    await expect(poll).toContainText('1 person voted');
+    await expect(poll.getByRole('button', { name: /^Go/ })).toHaveAttribute('aria-pressed', 'true');
+});

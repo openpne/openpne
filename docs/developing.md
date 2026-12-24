@@ -26,7 +26,7 @@ composer test-frontend
 ## Browser tests
 
 `tests/e2e` drives the main screens in a real Chromium: registering, writing, joining, talking,
-the settings, the Classic look and the admin panel. Two more tests open each main screen with long
+events, polls, stickers, reactions, the settings, the Classic look and the admin panel. Two more tests open each main screen with long
 names on it, at six widths and with the text at twice its size on a phone, and fail where a text is
 cut to nothing, overlaps another or leaves the screen.
 Every test also fails on a script error or a request that failed.
