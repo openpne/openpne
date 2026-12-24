@@ -27,7 +27,9 @@ An AI client that signs in rather than pasting a token ([mcp.md](mcp.md), "Signi
 client") needs the site to hold an RSA pair. `php artisan passport:keys` writes
 `storage/oauth-private.key` and `storage/oauth-public.key` (so `LARAVEL_STORAGE_PATH` relocates
 them with the rest); `PASSPORT_PRIVATE_KEY` and `PASSPORT_PUBLIC_KEY` carry the same pair in the
-environment instead. Whether the OAuth routes exist (`PassportKeys::present()`) is decided when the
+environment instead. The command is OpenPNE's own (`App\Console\Commands\PassportKeysCommand`): Passport's
+uses phpseclib for this alone, so `composer.json` leaves phpseclib out and OpenSSL makes the pair, with
+`resources/data/openssl.cnf` because the host's own may be missing or broken. Whether the OAuth routes exist (`PassportKeys::present()`) is decided when the
 routes load, so a cached route table is rebuilt after the keys change. Replacing the pair ends every
 access token at once; clients recover by refreshing.
 

@@ -7,7 +7,6 @@ import { dismissHttpFailure, installHttpExceptionHandling, raiseHttpFailure } fr
 import { renderWithProviders } from '@/lib/test-render';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => (key: string) => key }));
-vi.mock('laravel-react-i18n', () => ({ useLaravelReactI18n: () => ({ t: (key: string) => key }) }));
 
 const visit = { url: new URL('https://sns.example.com/'), async: false, prefetch: false };
 
@@ -28,6 +27,16 @@ describe('copyFor', () => {
             expect(copyFor(status)).toMatchObject({ title: 'Something went wrong', action: 'reload' });
         }
     });
+});
+
+it("speaks the document's language", () => {
+    document.documentElement.lang = 'ja';
+    renderWithProviders(<HttpErrorDialog />);
+    act(() => raiseHttpFailure(413));
+    expect(screen.getByRole('alertdialog').textContent).toContain('大きすぎて送信できません');
+    act(dismissHttpFailure);
+    cleanup();
+    document.documentElement.lang = '';
 });
 
 describe('focus on closing', () => {

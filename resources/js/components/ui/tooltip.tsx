@@ -1,5 +1,6 @@
 import { cloneElement, type ComponentProps, type FocusEvent, type ReactElement, useState } from 'react';
-import { Slot as SlotPrimitive, Tooltip as TooltipPrimitive } from 'radix-ui';
+import * as SlotPrimitive from '@radix-ui/react-slot';
+import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import { cn } from '@/lib/utils';
 
 export const TooltipProvider = TooltipPrimitive.Provider;
