@@ -9,6 +9,7 @@ import { TimelineFeedList } from './feed-list';
 import { NewPosts } from './new-posts';
 import { timelineReactionEndpoints } from './reactions';
 import type { TimelineStream } from './types';
+import type { ReactionOption } from '@/lib/reactions/types';
 
 interface TagProps extends PageProps {
     tag: string;
@@ -18,7 +19,7 @@ interface TagProps extends PageProps {
     headUrl: string | null;
     /** Null on a cursor page, which holds no head to extend. */
     pollUrl: string | null;
-    reactionVocabulary: string[];
+    reactionVocabulary: ReactionOption[];
 }
 
 // A reading page: the home feed's list with no compose box, since nothing here says which tag a new

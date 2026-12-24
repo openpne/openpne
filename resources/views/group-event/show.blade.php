@@ -177,7 +177,7 @@
         </form>
     @endif
 
-    @if ($reactionVocabulary !== [])
+    @if (isset($reactionVocabulary) && auth()->check() && \App\Support\Feature::Reactions->enabled())
         @include('reactions._classic-scripts')
     @endif
 

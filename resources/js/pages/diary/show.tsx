@@ -33,13 +33,14 @@ import { DiaryCommentRow } from './comment-row';
 import { diaryCommentReactionEndpoints, diaryReactionEndpoints } from './reactions';
 import { diaryThreadLink } from './thread-link';
 import type { DiaryDetail, DiaryNeighbor, DiaryThread } from './types';
+import type { ReactionOption } from '@/lib/reactions/types';
 
 interface ShowProps extends PageProps {
     diary: DiaryDetail;
     thread: DiaryThread;
     older: DiaryNeighbor | null; // older entry by the same author
     newer: DiaryNeighbor | null; // newer entry by the same author
-    reactionVocabulary: string[];
+    reactionVocabulary: ReactionOption[];
     /** Fresh per render: a comment posted or deleted re-renders the page under the same URL. */
     renderGeneration: string;
 }

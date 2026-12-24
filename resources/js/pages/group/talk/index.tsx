@@ -39,6 +39,7 @@ import { useRowActionsHint } from '@/lib/use-row-actions-hint';
 import { TalkUnreadDigestCard } from './unread-digest';
 import type { ChatReactionChip } from '@/lib/chat/types';
 import type { TalkMessage, TalkPage, TalkUnreadDigest, TalkUnreadSnapshot } from './types';
+import type { ReactionOption } from '@/lib/reactions/types';
 
 interface TalkProps extends PageProps {
     group: CommunitySummary;
@@ -58,7 +59,7 @@ interface TalkProps extends PageProps {
      */
     reactionsVersion: number;
     /** The one set the site offers (docs/internals/reactions.md, "The vocabulary"). */
-    reactionVocabulary: string[];
+    reactionVocabulary: ReactionOption[];
 }
 
 const NEAR_BOTTOM_PX = 96;
@@ -106,7 +107,7 @@ const TalkRow = memo(function TalkRow({
 }: {
     message: TalkMessage;
     chips: ChatReactionChip[];
-    vocabulary: string[];
+    vocabulary: ReactionOption[];
     canPost: boolean;
     groupId: number;
     highlighted: boolean;

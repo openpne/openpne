@@ -29,6 +29,9 @@ class CopyDatabaseCommand extends Command
 
     private const DRIVERS = ['sqlite', 'mysql'];
 
+    /** Filled by their migration, so a new target holds rows here before anyone used it: the source's replace them. */
+    private const SEEDED = ['site_reactions'];
+
     protected $signature = 'openpne:copy-database
         {--from= : Source connection (default: the app\'s own)}
         {--to= : Target connection}
@@ -261,7 +264,7 @@ class CopyDatabaseCommand extends Command
     private function requireEmptyTarget(string $to): bool
     {
         $occupied = array_values(array_filter(
-            array_diff($this->tableNames($to), ['migrations']),
+            array_diff($this->tableNames($to), ['migrations', ...self::SEEDED]),
             fn (string $table) => $this->authoritative(DB::connection($to), $table)->exists(),
         ));
 
@@ -436,6 +439,10 @@ class CopyDatabaseCommand extends Command
             // first and the transaction opens within that.
             Schema::connection($to)->withoutForeignKeyConstraints(function () use ($source, $target, $plans, $marks, $sqliteTarget) {
                 $target->transaction(function () use ($source, $target, $plans, $marks, $sqliteTarget) {
+                    foreach (array_intersect(self::SEEDED, array_keys($plans)) as $table) {
+                        $target->table($table)->delete();
+                    }
+
                     foreach ($plans as $table => $plan) {
                         $rows = $this->copyTable($source, $target, $table, $plan);
                         $this->line(sprintf('  %-44s %10s rows', $table, number_format($rows)));

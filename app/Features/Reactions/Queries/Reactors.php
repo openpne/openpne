@@ -3,6 +3,7 @@
 namespace App\Features\Reactions\Queries;
 
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Reactions\ReactionVocabulary;
 use App\Models\Concerns\HasReactions;
 use App\Models\Member;
 use App\Models\Reaction;
@@ -34,11 +35,11 @@ class Reactors
             ->orderByRaw('min(id)')
             ->get();
 
-        return $counts->map(fn (object $row): array => [
+        return ReactionVocabulary::dress($counts->map(fn (object $row): array => [
             'emoji' => (string) $row->emoji,
             'count' => (int) $row->total,
             'members' => $this->members($reactable, (string) $row->emoji, $lens),
-        ])->values()->all();
+        ])->values()->all());
     }
 
     /**

@@ -1,5 +1,5 @@
 import type { RowReactions } from '@/components/reactions/reaction-bar';
-import type { ReactionChip } from './types';
+import type { ReactionChip, ReactionOption } from './types';
 
 export interface ReactionsOnPage {
     chips: (id: number, rendered: ReactionChip[]) => ReactionChip[];
@@ -9,11 +9,11 @@ export interface ReactionsOnPage {
 }
 
 /**
- * With no page state, or nothing offered (reactions switched off), the row is a reader's who may not
- * react here: the chips are counts and nothing else.
+ * With no page state the row is a reader's who may not react here: the chips are counts and nothing else.
+ * With nothing offered the reader's own can still be taken back, and `vocabulary` draws no way to add.
  */
-export function rowReactions(id: number, rendered: ReactionChip[], vocabulary: string[], reactions: ReactionsOnPage | null): RowReactions {
-    if (reactions === null || vocabulary.length === 0) {
+export function rowReactions(id: number, rendered: ReactionChip[], vocabulary: ReactionOption[], reactions: ReactionsOnPage | null): RowReactions {
+    if (reactions === null) {
         return { chips: rendered, vocabulary };
     }
 

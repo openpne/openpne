@@ -23,6 +23,13 @@ the rest. Class names leave out the leading `App\`.
   `null`.
 - **`applyUnreadPayload`** in `resources/js/lib/unread-payload` is `withUnreadPayload`, which returns the
   props instead of writing them.
+- **A site's reactions are rows of `site_reactions`**, set in the admin panel, where the list used to
+  be written in `Features\Reactions\ReactionVocabulary`. A site that changed that list adds or switches
+  off the same reactions there after the update. `ReactionVocabulary::offered()` and the
+  `reactionVocabulary` prop hold `{emoji, effect, face?}` instead of the emoji alone, a chip may carry a
+  `face`, and `components/reactions/reaction-face` (React) or `x-reaction-face` (Blade) draws either.
+  In `components/reactions/reaction-bar`, `ReactionChips` takes `vocabulary` and `onAdd` instead of
+  `add`, and `quickReactions()` is in the place of `QUICK_REACTIONS`.
 - **Removed with nothing in their place**: `Models\Navigation::domSlug()`,
   `Gadgets\GadgetLayout::isContext()`, `Features\Diary\DiaryCalendar::label()`, and in `resources/js` `CardHeader` (`components/card`),
   `SectionHeader` and `Separator` (`components/ui/surface`).

@@ -135,7 +135,7 @@ class TimelineReactionTest extends TimelineReactionTestCase
             ->get("/timeline/{$post->getKey()}")
             ->assertInertia(fn ($page) => $page
                 ->where('post.reactions', [['emoji' => $this->emoji(0), 'count' => 1, 'mine' => false]])
-                ->where('reactionVocabulary.0', $this->emoji(0)));
+                ->where('reactionVocabulary.0.emoji', $this->emoji(0)));
     }
 
     public function test_reacting_twice_with_the_same_emoji_changes_nothing(): void

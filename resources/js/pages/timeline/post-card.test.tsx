@@ -7,6 +7,7 @@ import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
 import type { TimelinePostEntry } from './types';
+import { offering } from '@/lib/test-reactions';
 
 const { inertiaPost } = vi.hoisted(() => ({ inertiaPost: vi.fn() }));
 
@@ -46,7 +47,7 @@ const post: TimelinePostEntry = {
     editedAt: null, canEdit: false, canDelete: false,
 };
 
-const vocabulary = ['\u{1F44D}', '\u{2764}\u{FE0F}'];
+const vocabulary = offering('\u{1F44D}', '\u{2764}\u{FE0F}');
 
 test('a file attachment is a download row under the body', () => {
     renderWithProviders(

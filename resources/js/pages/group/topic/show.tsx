@@ -27,6 +27,7 @@ import { BoardComments } from '@/pages/group/board-comments';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { topicCommentReactionEndpoints, topicReactionEndpoints } from '@/pages/group/reactions';
 import type { CommunitySummary, TopicDetail, TopicThread } from '@/pages/community/types';
+import type { ReactionOption } from '@/lib/reactions/types';
 
 interface ShowProps extends PageProps {
     group: CommunitySummary;
@@ -36,7 +37,7 @@ interface ShowProps extends PageProps {
     canEdit: boolean;
     canDelete: boolean;
     joinPending: boolean;
-    reactionVocabulary: string[];
+    reactionVocabulary: ReactionOption[];
     /** Fresh per render: a comment posted or deleted re-renders the page under the same URL. */
     renderGeneration: string;
 }

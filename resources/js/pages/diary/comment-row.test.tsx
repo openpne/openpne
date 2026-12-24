@@ -6,6 +6,7 @@ import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
 import type { DiaryComment } from './types';
+import { offering } from '@/lib/test-reactions';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -38,7 +39,7 @@ const comment: DiaryComment = {
 };
 
 test('a member sees the chips under the body with a way to add one', () => {
-    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: ['\u{1F44D}'], onToggle: vi.fn(), onShowReactors: vi.fn() }} />);
+    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: offering('\u{1F44D}'), onToggle: vi.fn(), onShowReactors: vi.fn() }} />);
 
     // At the end of the chips alone; the bar offers it only on a row with none.
     expect(screen.getAllByRole('button', { name: 'Add a reaction' })).toHaveLength(1);
@@ -47,21 +48,21 @@ test('a member sees the chips under the body with a way to add one', () => {
 });
 
 test('a guest on a web-public entry sees the counts and nothing to press', () => {
-    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: ['\u{1F44D}'] }} />);
+    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: offering('\u{1F44D}') }} />);
 
     expect(screen.getByText('1')).toBeTruthy();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
 });
 
 test('a row not linking its author names them as text', () => {
-    renderWithProviders(<DiaryCommentRow comment={comment} linkAuthor={false} onDelete={vi.fn()} reactions={{ chips: [], vocabulary: ['\u{1F44D}'] }} />);
+    renderWithProviders(<DiaryCommentRow comment={comment} linkAuthor={false} onDelete={vi.fn()} reactions={{ chips: [], vocabulary: offering('\u{1F44D}') }} />);
 
     expect(screen.getByText('Rin').closest('a')).toBeNull();
     expect(screen.queryAllByRole('link')).toHaveLength(0);
 });
 
 test('only a deletable comment offers the delete control, as an icon in the bar rather than a link in the flow', () => {
-    renderWithProviders(<DiaryCommentRow comment={{ ...comment, deletable: true }} onDelete={vi.fn()} reactions={{ chips: [], vocabulary: ['\u{1F44D}'], onToggle: vi.fn() }} />);
+    renderWithProviders(<DiaryCommentRow comment={{ ...comment, deletable: true }} onDelete={vi.fn()} reactions={{ chips: [], vocabulary: offering('\u{1F44D}'), onToggle: vi.fn() }} />);
 
     const remove = screen.getByRole('button', { name: 'Delete' });
     expect(remove.textContent).toBe('');
@@ -74,7 +75,7 @@ test('a finger held on the row hands the row to the page; a press on a chip does
     stubCoarsePointer();
     const onOpenActions = vi.fn();
     const onShowReactors = vi.fn();
-    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: ['\u{1F44D}'], onToggle: vi.fn(), onShowReactors, reactorsUrl: '/x' }} onOpenActions={onOpenActions} />);
+    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: offering('\u{1F44D}'), onToggle: vi.fn(), onShowReactors, reactorsUrl: '/x' }} onOpenActions={onOpenActions} />);
     const row = screen.getByRole('listitem');
 
     fireEvent.pointerDown(screen.getByRole('button', { name: /1/ }), { pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10 });
@@ -95,7 +96,7 @@ test('the release of a press held well past the window loses its click, wherever
     vi.useFakeTimers();
     stubCoarsePointer();
     const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
-    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: ['\u{1F44D}'] }} onOpenActions={vi.fn()} />);
+    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: offering('\u{1F44D}') }} onOpenActions={vi.fn()} />);
     const row = screen.getByRole('listitem');
 
     fireEvent.pointerDown(row, { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: 10, clientY: 10 });
@@ -112,7 +113,7 @@ test('a keyboard click right after the lift, or a second finger lifting first, i
     vi.useFakeTimers();
     stubCoarsePointer();
     const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
-    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: ['\u{1F44D}'] }} onOpenActions={vi.fn()} />);
+    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: offering('\u{1F44D}') }} onOpenActions={vi.fn()} />);
     const row = screen.getByRole('listitem');
 
     fireEvent.pointerDown(row, { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: 10, clientY: 10 });
@@ -137,7 +138,7 @@ test('a chip tapped right after the row\'s press keeps its toggle: the row swall
     stubCoarsePointer();
     const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
     const onToggle = vi.fn();
-    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: ['\u{1F44D}'], onToggle, onShowReactors: vi.fn(), reactorsUrl: '/x' }} onOpenActions={vi.fn()} />);
+    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: offering('\u{1F44D}'), onToggle, onShowReactors: vi.fn(), reactorsUrl: '/x' }} onOpenActions={vi.fn()} />);
     const row = screen.getByRole('listitem');
     const chip = screen.getByRole('button', { name: /1/ });
 

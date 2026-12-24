@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Console;
 
+use App\Features\Reactions\ReactionVocabulary;
 use App\Files\DbBlobFileStorage;
 use App\Models\File;
 use App\Models\Member;
+use App\Models\SiteReaction;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -259,6 +261,20 @@ class CopyDatabaseTest extends TestCase
             ->expectsOutputToContain("[{$from}] uses the [mariadb] driver, which this command does not copy to or from yet.")
             ->assertFailed();
         $this->assertFalse(DB::connection('copy_target')->getSchemaBuilder()->hasTable('migrations'));
+    }
+
+    public function test_the_reactions_the_migration_wrote_on_the_target_give_way_to_the_sites(): void
+    {
+        SiteReaction::query()->where('name', ReactionVocabulary::LIKE)->update(['is_enabled' => false]);
+        $word = SiteReaction::factory()->create();
+
+        $this->temporaryConnection('copy_target');
+        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])->assertSuccessful();
+
+        $copied = DB::connection('copy_target')->table('site_reactions')->orderBy('id');
+        $this->assertSame(SiteReaction::query()->orderBy('id')->pluck('name', 'id')->all(), $copied->pluck('name', 'id')->all());
+        $this->assertSame($word->name, $copied->where('id', $word->id)->value('name'));
+        $this->assertSame(0, (int) DB::connection('copy_target')->table('site_reactions')->where('name', ReactionVocabulary::LIKE)->value('is_enabled'));
     }
 
     public function test_it_refuses_a_target_that_already_holds_rows(): void

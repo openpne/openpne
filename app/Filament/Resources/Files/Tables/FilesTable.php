@@ -89,7 +89,10 @@ class FilesTable
                     ->openUrlInNewTab(),
                 // Default DeleteAction: $record->delete() fires the FileObserver, which purges the
                 // stored bytes; referencing *_image and *_covers rows cascade and groups.file_id null on FK.
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->modalDescription(fn (File $record): ?string => $record->related_entity_type === 'siteReaction'
+                        ? __('This is the picture of a reaction. The reaction goes with it, and is also taken away from everything members gave it to.')
+                        : null),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

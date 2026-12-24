@@ -7,6 +7,7 @@ import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
+import { offering } from '@/lib/test-reactions';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -83,7 +84,7 @@ function renderShow(canComment: boolean, reactions = event.reactions, comments: 
             roster: 'open',
             isFull: false,
             ...participation,
-            reactionVocabulary: ['\u{1F44D}'],
+            reactionVocabulary: offering('\u{1F44D}'),
             renderGeneration: 'g1',
             auth: { user: { id: 3 } },
             locale: 'en',

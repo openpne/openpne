@@ -123,7 +123,7 @@ class DiaryReactionTest extends DiaryReactionTestCase
             ->get("/diary/{$diary->getKey()}")
             ->assertInertia(fn ($page) => $page
                 ->where('diary.reactions', [['emoji' => $this->emoji(0), 'count' => 1, 'mine' => false]])
-                ->where('reactionVocabulary.0', $this->emoji(0)));
+                ->where('reactionVocabulary.0.emoji', $this->emoji(0)));
     }
 
     /** The web-public reader has no member row to be `mine`; the counts are still theirs to read. */
