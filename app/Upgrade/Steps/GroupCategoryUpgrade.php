@@ -9,7 +9,7 @@ use App\Upgrade\UpgradeStep;
 /**
  * OpenPNE 3 `community_category` → OpenPNE 4 `group_categories`, a flat master. OpenPNE 3 stored one
  * NestedSet tree per big category, whose root (lft=1) is never a selectable category, so the roots are
- * dropped and the tree columns are not carried (parent_id stays null).
+ * dropped and the tree columns are not carried.
  */
 class GroupCategoryUpgrade extends UpgradeStep
 {
@@ -54,12 +54,6 @@ class GroupCategoryUpgrade extends UpgradeStep
     public function filterColumns(): array
     {
         return ['lft'];
-    }
-
-    public function targetDefaults(): array
-    {
-        // New flat-hierarchy column with no OpenPNE 3 NestedSet equivalent; rely on the null default.
-        return ['parent_id'];
     }
 
     public function gaps(): array

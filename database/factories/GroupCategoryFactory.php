@@ -16,7 +16,6 @@ class GroupCategoryFactory extends Factory
             'name' => fake()->unique()->word(),
             'is_allow_member_group' => true,
             'sort_order' => fake()->numberBetween(1, 100),
-            'parent_id' => null,
         ];
     }
 

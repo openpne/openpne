@@ -6,10 +6,9 @@ use Database\Factories\GroupCategoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'is_allow_member_group', 'sort_order', 'parent_id'])]
+#[Fillable(['name', 'is_allow_member_group', 'sort_order'])]
 class GroupCategory extends Model
 {
     /** @use HasFactory<GroupCategoryFactory> */
@@ -39,11 +38,5 @@ class GroupCategory extends Model
     public function groups(): HasMany
     {
         return $this->hasMany(Group::class, 'group_category_id');
-    }
-
-    /** @return BelongsTo<GroupCategory, $this> */
-    public function parent(): BelongsTo
-    {
-        return $this->belongsTo(self::class, 'parent_id');
     }
 }

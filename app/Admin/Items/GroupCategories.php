@@ -8,12 +8,7 @@ use App\Models\GroupCategory;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * `parent_id` is not shown: nothing reads it, and a free choice of parent would allow a category to be
- * its own.
- *
- * @extends ItemsScreen<GroupCategory>
- */
+/** @extends ItemsScreen<GroupCategory> */
 final class GroupCategories extends ItemsScreen
 {
     protected static int $navigationSort = 16;

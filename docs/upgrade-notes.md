@@ -115,6 +115,8 @@ the rest. Class names leave out the leading `App\`.
   and where it also renames the table or a column of a table with triggers
   ([docs/internals/runtime.md](internals/runtime.md#triggers)). A migration of the site's own that creates the triggers
   again after such a change needs a `DROP TRIGGER IF EXISTS` before it.
+- **`group_categories.parent_id`** and `GroupCategory::parent()` are gone. Categories are a flat list, and OpenPNE never wrote or
+  read a parent. A site that wrote one itself copies the column elsewhere before it updates.
 
 ## 4.0.0-alpha.5
 
