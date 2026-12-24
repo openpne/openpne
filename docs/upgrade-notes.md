@@ -96,6 +96,11 @@ the rest. Class names leave out the leading `App\`.
 - **An author can take a link card off a post**: `LinkCard\BodyAttachments::for()` also returns `linkCardControl`, and the `LinkCard`
   component in `resources/js/components/link-card.tsx` takes it as the prop `control` (null for no button). Code that draws
   `linkCard` relations by itself has to ask `hidesLinkCard()` first.
+- **On SQLite, a `Schema::table()` that rebuilds a table** (`change()`, a foreign key, an old SQLite's `dropColumn()`) keeps the
+  table's triggers. It throws inside a transaction with foreign keys on where rows refer to that table, which used to delete those rows,
+  and where it also renames the table or a column of a table with triggers
+  ([docs/internals/runtime.md](internals/runtime.md#triggers)). A migration of the site's own that creates the triggers
+  again after such a change needs a `DROP TRIGGER IF EXISTS` before it.
 
 ## 4.0.0-alpha.5
 

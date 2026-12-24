@@ -47,10 +47,18 @@ class DropTheDatabaseClockDefaultFromRelationTimestampsTest extends TestCase
     /** The SQLite rebuild drops both halves of the distinct-pair trigger; the migration puts both back. */
     public function test_the_distinct_pair_rule_still_holds_on_insert_and_update_after_the_rebuild(): void
     {
-        [$one, $other] = Member::factory()->count(2)->create()->all();
         $migration = $this->migration();
+
         $migration->down();
+        $this->assertDistinctPairs();
+
         $migration->up();
+        $this->assertDistinctPairs();
+    }
+
+    private function assertDistinctPairs(): void
+    {
+        [$one, $other] = Member::factory()->count(2)->create()->all();
 
         foreach (self::PAIRS as $table => [$a, $b]) {
             $this->assertRefused(fn () => DB::table($table)->insert([$a => $one->getKey(), $b => $one->getKey(), 'created_at' => now()]));
