@@ -17,7 +17,7 @@ class AdminGlobalSearchTest extends TestCase
     {
         $this->actingAsAdmin();
 
-        $this->get('/admin/files')
+        $this->get('/admin/banner-images')
             ->assertOk()
             ->assertDontSee('fi-global-search', false)
             ->assertDontSee('Livewire\\\\GlobalSearch', false)

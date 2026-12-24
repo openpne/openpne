@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Admin\Dashboard;
 
 use App\Admin\AdminApp;
+use App\Admin\Groups\GroupListScreen;
 use App\Admin\Members\InviteMembers;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Console\Commands\CheckCommand;
 use App\Filament\Pages\SnsBaseSettings;
-use App\Filament\Resources\Groups\GroupResource;
 use App\Models\Group;
 use App\Models\Member;
 use App\SiteCheck\Finding;
@@ -36,7 +36,7 @@ final class FirstSteps
             if (self::lacksDefaultGroup()) {
                 $steps[] = self::step(
                     __('With a %community% that everyone joins on registering, members are together from the start.'),
-                    Group::query()->exists() ? GroupResource::class : null,
+                    Group::query()->exists() ? GroupListScreen::class : null,
                     createsGroup: Group::query()->doesntExist(),
                 );
             }

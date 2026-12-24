@@ -66,6 +66,7 @@ export default function MembersPage({ title, note, links, list, export: exporter
             </ScreenHead>
             <DataList
                 name="members"
+                title={title}
                 list={list}
                 columns={columns}
                 searchLabel={t('ID, name or email address')}
@@ -96,7 +97,7 @@ function States({ row }: { row: MemberRow }) {
     return states.length === 0 ? null : (
         <span className="flex flex-wrap gap-1">
             {states.map((state) => (
-                <span key={state.label} className={`rounded-full px-2 py-0.5 text-xs text-foreground ${state.className}`}>
+                <span key={state.label} className={`rounded-full px-2 whitespace-nowrap py-0.5 text-xs text-foreground ${state.className}`}>
                     {state.label}
                 </span>
             ))}

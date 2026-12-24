@@ -50,7 +50,7 @@ class AdminPanelLinksTest extends TestCase
     {
         Filament::setCurrentPanel('admin');
 
-        $html = $this->actingAsAdmin()->get('/admin/files')->assertOk()->getContent();
+        $html = $this->actingAsAdmin()->get('/admin/banner-images')->assertOk()->getContent();
         $groups = HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelectorAll('.fi-sidebar-nav-groups > .fi-sidebar-group');
         $links = fn (int $i): array => array_map(
             fn (Element $a): array => [$a->getAttribute('href'), trim($a->textContent)],
