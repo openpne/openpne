@@ -40,7 +40,8 @@ class FrameworkErrorPageLanguageTest extends TestCase
 
         $this->get("/__error_probe/{$status}")
             ->assertStatus($status)
-            ->assertSee('<html lang="ja">', false);
+            ->assertSee('<html lang="ja">', false)
+            ->assertSee('トップへ戻る');
     }
 
     /** @return iterable<string, array{int, string}> */
@@ -124,6 +125,11 @@ class FrameworkErrorPageLanguageTest extends TestCase
             ->assertSee('<html lang="ja">', false);
     }
 
+    public function test_a_page_whose_message_is_its_title_says_it_once(): void
+    {
+        $this->assertSame(1, substr_count((string) preg_replace('/<title>.*<\/title>/', '', $this->get('/no-such-page')->getContent()), '見つかりません'));
+    }
+
     public function test_a_guest_whose_browser_asks_for_english_gets_english(): void
     {
         $this->withHeader('Accept-Language', 'en')->get('/no-such-page')
@@ -138,17 +144,5 @@ class FrameworkErrorPageLanguageTest extends TestCase
             ->assertNotFound()
             ->assertSee('<html lang="en">', false)
             ->assertSee('Not Found');
-    }
-
-    /** Laravel's own copy can change in an update; this fails until the app's copy is made from it again. */
-    public function test_the_page_is_the_frameworks_own_but_for_the_language(): void
-    {
-        $framework = file(base_path('vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/views/minimal.blade.php'));
-        $app = file(resource_path('views/errors/minimal.blade.php'));
-
-        $this->assertStringStartsWith('{{--', array_shift($app));
-        $this->assertSame("<html lang=\"en\">\n", $framework[1]);
-        unset($framework[1], $app[1]);
-        $this->assertSame(array_values($framework), array_values($app));
     }
 }
