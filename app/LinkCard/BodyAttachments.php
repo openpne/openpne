@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\LinkCard;
 
 use App\Features\Polls\Serializers\PollSerializer;
+use App\Jobs\SyncLinkCard;
 use App\Models\Concerns\CarriesLinkCards;
 use App\Models\LinkCard;
 use App\Models\Member;
@@ -35,9 +36,10 @@ final class BodyAttachments
     {
         $videos = array_column(self::videos($record->getAttribute('body'), $record->getAttribute('format') ?? BodyFormat::Plain), null, 'id');
         $parts = null;
+        $placed = [];
         $isStoodFor = false;
         if ($record instanceof CarriesLinkCards) {
-            [$parts, $isStoodFor] = self::parts($record, $viewer, $videos);
+            [$parts, $placed, $isStoodFor] = self::parts($record, $viewer, $videos);
         }
 
         $first = $isStoodFor || $record->getAttribute('link_card_id') === null ? null : $record->getRelationValue('linkCard');
@@ -56,10 +58,11 @@ final class BodyAttachments
             return $linked;
         };
         if ($parts !== null) {
-            $parts = array_map(static fn (array $part): array => ['linkedPoll' => $once($part['linkedPoll'])] + $part, $parts);
+            // A video's title may come from the card of another line, or of the first link.
+            $parts = array_map(static fn (array $part): array => ['linkedPoll' => $once($part['linkedPoll']), 'videos' => array_values(array_intersect_key($videos, array_flip($part['videos'])))] + $part, $parts);
         }
 
-        return ['linkCard' => $drawn['linkCard'], 'linkCardControl' => $drawn['linkCardControl'], 'videos' => array_values($videos), 'poll' => $poll, 'linkedPoll' => $once($drawn['linkedPoll'])]
+        return ['linkCard' => $drawn['linkCard'], 'linkCardControl' => $drawn['linkCardControl'], 'videos' => array_values(array_diff_key($videos, $placed)), 'poll' => $poll, 'linkedPoll' => $once($drawn['linkedPoll'])]
             + ($record instanceof CarriesLinkCards ? ['bodyParts' => $parts] : []);
     }
 
@@ -77,17 +80,15 @@ final class BodyAttachments
     }
 
     /**
-     * Takes each video it places out of $videos.
-     *
-     * @param  array<string, array<string, mixed>>  $videos  by their IDs
-     * @return array{non-empty-list<array<string, mixed>>|null, bool} the parts, and whether the first link's card has no place under
-     *                                                                the body: it is at a line, or a line has a card, one taken off included
+     * @param  array<string, array<string, mixed>>  $videos  by their IDs, as a part names them
+     * @return array{non-empty-list<array<string, mixed>>|null, array<string, true>, bool} the parts, the videos in them, and whether
+     *                                                                                     the first link's card has no place under the body: it is at a line, or a line has a card, one taken off included
      */
     private static function parts(Model&CarriesLinkCards $record, ?Member $viewer, array &$videos): array
     {
         $body = (string) $record->getAttribute('body');
         if (! BodyParts::mayHaveOne($body)) {
-            return [null, false];
+            return [null, [], false];
         }
 
         $format = $record->getAttribute('format');
@@ -95,6 +96,8 @@ final class BodyAttachments
         $cards = $record->attachedCards();
         $parts = [];
         $from = 0;
+        $placed = [];
+        $lines = 0;
         $isStoodFor = false;
         $add = static function (string $text, array $drawn = []) use (&$parts, $format): void {
             if ($text !== '' || $drawn !== []) {
@@ -108,11 +111,13 @@ final class BodyAttachments
                 continue;
             }
             $video = YoutubeVideo::fromUrl($url)?->id;
-            $here = array_intersect_key($videos, [$video ?? '' => true]);
-            $attached = $cards[$url] ?? null;
+            $here = isset($videos[$video ?? '']) && ! isset($placed[$video]) ? [$video] : [];
+            // One taken off can be held past the tenth line, and has no place there.
+            $attached = $lines < SyncLinkCard::MOST_CARDS ? ($cards[$url] ?? null) : null;
+            $lines += $attached === null ? 0 : 1;
             // A line has its card once: the same address further down stays a link.
             unset($cards[$url]);
-            $drawn = $attached === null ? self::NOTHING : self::draw($record, $attached, $viewer, $here);
+            $drawn = $attached === null ? self::NOTHING : self::draw($record, $attached, $viewer, $videos);
             $isCard = $drawn['linkCard'] !== null || $drawn['linkCardControl'] !== null;
             $isStoodFor = $isStoodFor || $isCard || $drawn['isTakenOff'] || $attached?->card->id === $record->getAttribute('link_card_id');
 
@@ -123,23 +128,23 @@ final class BodyAttachments
             } elseif ($here !== [] || $drawn['linkedPoll'] !== null) {
                 // A video and a poll stand under their link, which leads to more than they show.
                 $add($cut->text($from, $at));
-                $add('', ['videos' => array_values($here)] + $drawn);
+                $add('', ['videos' => $here] + $drawn);
                 $from = $at + 1;
-                unset($videos[$video ?? '']);
+                $placed += array_fill_keys($here, true);
             }
         }
         if ($parts === []) {
-            return [null, $isStoodFor];
+            return [null, [], $isStoodFor];
         }
         $add($cut->text($from, count($cut->lines()) - 1));
 
-        return [array_map(static fn (array $part): array => Arr::except($part, 'isTakenOff'), $parts), $isStoodFor];
+        return [array_map(static fn (array $part): array => Arr::except($part, 'isTakenOff'), $parts), $placed, $isStoodFor];
     }
 
     /**
      * One card, or what is drawn in its place: the frame of its video, which takes its title, or its poll.
      *
-     * @param  array<string, array<string, mixed>>  $videos  by their IDs, those the body plays where this card would stand
+     * @param  array<string, array<string, mixed>>  $videos  by their IDs, those the body plays, here or elsewhere
      * @return array{linkCard: array<string, mixed>|null, linkCardControl: array{url: string, link: string, hidden: bool}|null, linkedPoll: array<string, mixed>|null, isTakenOff: bool}
      */
     private static function draw(Model $record, AttachedCard $attached, ?Member $viewer, array &$videos): array
@@ -160,7 +165,7 @@ final class BodyAttachments
         if (isset($videos[$video ?? ''])) {
             // One taken off while videos were not played here has no way back: the player stands in the card's place now.
             if (! $attached->hidden) {
-                $videos[$video]['title'] = $shape['title'] !== '' ? $shape['title'] : null;
+                $videos[$video]['title'] ??= $shape['title'] !== '' ? $shape['title'] : null;
             }
 
             return self::NOTHING;

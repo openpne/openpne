@@ -31,6 +31,7 @@ use App\Support\LinkCardStatus;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -161,7 +162,8 @@ class SeveralLinkCardsTest extends TestCase
     public function test_an_edit_shows_the_cards_of_the_lines_it_keeps_before_the_job_has_run(): void
     {
         $diary = $this->record(CardContext::Diary, self::BODY);
-        Queue::fake();
+        // Not Queue::fake(), which would drop the job the press runs at once too.
+        config(['queue.default' => 'dropped', 'queue.connections.dropped' => ['driver' => 'null']]);
 
         app(UpdateDiary::class)($this->author, $diary, new DiaryFormData('Title', "New words\n".self::ONE, Visibility::Open, BodyFormat::Plain), ImageEdit::none());
 
@@ -206,6 +208,25 @@ class SeveralLinkCardsTest extends TestCase
         $this->assertCount(10, array_filter(array_column($drawn, 1)));
         $this->assertSame(implode("\n", [$urls[0]]), $drawn[1][0], 'the same address again stays a link');
         $this->assertSame(implode("\n", array_slice($urls, 10)), $drawn[array_key_last($drawn)][0]);
+    }
+
+    public function test_one_taken_off_and_pushed_past_the_tenth_line_offers_no_way_back(): void
+    {
+        $diary = $this->record(CardContext::Diary, self::ONE);
+        $this->hide($diary, self::ONE);
+        $lines = implode("\n", array_map(fn (int $i): string => $this->card("https://new.example/{$i}", "New {$i}")->url, range(1, 10)));
+        $this->edit($diary, $lines."\n".self::ONE);
+
+        foreach ([true, false] as $hidden) {
+            $of = $this->attached($diary, $this->author);
+            $this->assertCount(10, array_filter(array_column($of['bodyParts'], 'linkCardControl')));
+            $this->assertSame([self::ONE, null], $this->drawn($of)[10]);
+            $this->hide($diary, self::ONE, ! $hidden);
+        }
+
+        $this->hide($diary, self::ONE);
+        $this->edit($diary, self::ONE);
+        $this->assertTrue($this->attached($diary, $this->author)['bodyParts'][0]['linkCardControl']['hidden'] ?? null);
     }
 
     public function test_a_card_with_nothing_to_show_leaves_its_line(): void
@@ -319,6 +340,30 @@ class SeveralLinkCardsTest extends TestCase
         $this->assertSame(['bbbbbbbbbbb'], array_column($of['videos'], 'id'));
     }
 
+    /** @return array<string, array{string}> */
+    public static function bodiesWithOneVideoTwice(): array
+    {
+        return [
+            'at two lines' => ["Top\nhttps://youtu.be/aaaaaaaaaaa\nSolo\nhttps://youtu.be/aaaaaaaaaaa?t=90\nEnd"],
+            'in a sentence and at a line' => ["See https://youtu.be/aaaaaaaaaaa first\nhttps://www.youtube.com/watch?v=aaaaaaaaaaa\nEnd"],
+        ];
+    }
+
+    #[DataProvider('bodiesWithOneVideoTwice')]
+    public function test_a_video_linked_twice_plays_once_and_has_no_card(string $body): void
+    {
+        $this->setSnsSetting(SnsSettingKey::YoutubeEmbedEnabled, true);
+        foreach (['https://youtu.be/aaaaaaaaaaa', 'https://youtu.be/aaaaaaaaaaa?t=90', 'https://www.youtube.com/watch?v=aaaaaaaaaaa'] as $url) {
+            $this->card($url, 'A song');
+        }
+
+        $of = $this->attached($this->record(CardContext::Diary, $body), $this->author);
+
+        $places = [$of, ...$of['bodyParts']];
+        $this->assertSame([['aaaaaaaaaaa', 'A song']], array_map(static fn (array $video): array => [$video['id'], $video['title']], array_merge(...array_column($places, 'videos'))));
+        $this->assertSame([], array_filter([...array_column($places, 'linkCard'), ...array_column($places, 'linkCardControl')]));
+    }
+
     public function test_a_linked_poll_stands_under_its_line_once(): void
     {
         $asked = $this->record(CardContext::Diary, 'When?');
@@ -337,6 +382,26 @@ class SeveralLinkCardsTest extends TestCase
         $of = $this->attached($asked, $this->reader);
         $this->assertSame([], array_filter(array_column($of['bodyParts'] ?? [], 'linkedPoll')));
         $this->assertSame('When?', $of['poll']['question']);
+    }
+
+    public function test_a_press_to_show_survives_an_edit_saved_in_its_midst(): void
+    {
+        $diary = $this->record(CardContext::Diary, self::ONE);
+        $this->hide($diary, self::ONE);
+        // As an edit leaves the row until its job has run, saved once the press has read it.
+        $edited = false;
+        DB::listen(static function (QueryExecuted $query) use (&$edited): void {
+            if (! $edited && str_starts_with($query->sql, 'update') && str_contains($query->sql, 'body_link_cards')) {
+                $edited = true;
+                DB::table('diaries')->update(['body' => self::ONE."\nMore", 'link_card_id' => null, 'link_card_synced_at' => null]);
+            }
+        });
+
+        $this->hide($diary, self::ONE, false);
+        $this->assertTrue($edited);
+        $this->sync($diary->refresh());
+
+        $this->assertSame([[self::ONE, 'About one'], ['More', null]], array_map(static fn (array $part): array => [$part[0] === '' ? self::ONE : $part[0], $part[1]], $this->drawn($this->attached($diary, $this->reader))));
     }
 
     public function test_a_body_examined_before_keeps_its_card_until_it_is_read_again(): void

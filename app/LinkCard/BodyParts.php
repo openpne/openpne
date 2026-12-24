@@ -19,7 +19,7 @@ final readonly class BodyParts
     /** Whether a line of the source could be only a URL: what spares every other body the second rendering. */
     private const MAY_HAVE_ONE = '/^[^\S\n]*+[<\[]?https?:\/\//miu';
 
-    private const ONLY_A_LINK = '#\A(?:<p>)?\s*<a\s[^>]*?href="(https?://[^"]*)"[^>]*>https?:[^<]*(?:<span[^>]*></span>)?</a>\s*(?:</p>)?\z#i';
+    private const ONLY_A_LINK = '#\A(?:<p>)?\s*<a\s[^>]*?href="(https?://[^"]*)"[^>]*>(https?:[^<]*)(?:<span[^>]*></span>)?</a>\s*(?:</p>)?\z#iu';
 
     private const SPACES = " \t\r\n";
 
@@ -60,7 +60,7 @@ final readonly class BodyParts
         [$start, $end] = [$this->lines[$first], $this->lines[$last]];
         $text = $this->isPlain ? trim(substr($this->source, $start['from'], $end['to'] - $start['from']), "\n") : $this->withoutBreaks($start['from'], $end['to']);
 
-        return trim(str_replace(['<p>', '</p>'], '', $text)) === '' ? '' : ($start['reopens'] ? '<p>' : '').$text.($end['breaksOff'] ? '</p>' : '');
+        return trim($this->isPlain ? $text : str_replace(['<p>', '</p>'], '', $text)) === '' ? '' : ($start['reopens'] ? '<p>' : '').$text.($end['breaksOff'] ? '</p>' : '');
     }
 
     /** By hand, since a pattern gives up on a run of thousands and would lose the text with it. */
@@ -112,6 +112,14 @@ final readonly class BodyParts
         return str_replace(["\r\n", "\r"], "\n", $body);
     }
 
+    /** Whether a link's words are its address, whole or shortened as BodyText shows a long one. */
+    private static function isItsOwnLabel(string $label, string $href): bool
+    {
+        [$label, $href] = [rawurldecode($label), rawurldecode($href)];
+
+        return $label === $href || (str_ends_with($label, '...') && str_starts_with($href, substr($label, 0, -3)));
+    }
+
     /** @return list<array{from: int, to: int, url: string|null, reopens: bool, breaksOff: bool}> */
     private static function plainLines(string $body): array
     {
@@ -140,7 +148,7 @@ final readonly class BodyParts
         $from = 0;
         $reopens = false;
         $cut = function (int $to, int $next, bool $inParagraph) use (&$lines, &$from, &$reopens, $html): void {
-            $isOnlyUrl = preg_match(self::ONLY_A_LINK, mb_trim(substr($html, $from, $to - $from)), $m) === 1;
+            $isOnlyUrl = preg_match(self::ONLY_A_LINK, mb_trim(substr($html, $from, $to - $from)), $m) === 1 && self::isItsOwnLabel($m[2], $m[1]);
             $lines[] = ['from' => $from, 'to' => $to, 'url' => $isOnlyUrl ? html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5) : null, 'reopens' => $reopens, 'breaksOff' => $inParagraph];
             [$from, $reopens] = [$next, $inParagraph];
         };

@@ -90,6 +90,30 @@ class BodyPartsTest extends TestCase
         }
     }
 
+    public function test_a_line_of_plain_text_may_be_a_tag(): void
+    {
+        $this->assertSame(['<p>', 'https://one.example/', '</p>'], $this->parts("<p>\nhttps://one.example/\n</p>", BodyFormat::Plain));
+    }
+
+    public function test_a_link_on_words_that_begin_as_an_address_is_no_line_of_its_own(): void
+    {
+        $long = 'https://one.example/'.str_repeat('a', 90).'?x=1&y=%E3%81%82';
+        $urls = static fn (string $body): array => BodyParts::urls($body, BodyFormat::Markdown);
+
+        $this->assertSame([], $urls('[https://one.example/ read this](https://one.example/)'));
+        $this->assertSame([], $urls('[https://two.example/](https://one.example/)'));
+        $this->assertSame([$long], $urls($long));
+        $this->assertSame([$long], $urls("<{$long}>"));
+        $this->assertSame([$long], BodyParts::urls($long, BodyFormat::Op3));
+    }
+
+    public function test_an_indent_of_an_ideographic_space_is_no_word(): void
+    {
+        foreach (BodyFormat::cases() as $format) {
+            $this->assertSame(['https://one.example/', 'https://two.example/'], BodyParts::urls("\u{3000}https://one.example/\n\nhttps://two.example/\u{3000}", $format), $format->value);
+        }
+    }
+
     public function test_a_run_of_thousands_of_breaks_or_spaces_loses_no_words(): void
     {
         foreach ([str_repeat("\n", 20000), str_repeat(' ', 20000), "\n    code".str_repeat(' ', 20000)."x\n"] as $run) {

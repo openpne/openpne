@@ -59,8 +59,8 @@ class LinkCardVisibilityController extends Controller
                 $found->linkCards()->newPivotStatementForId($card->getKey())->update(['is_hidden' => $hidden]);
             }
 
-            // Past Eloquent, so updated_at keeps still.
-            $found->newQuery()->whereKey($found->getKey())->where('link_card_id', $card->getKey())->toBase()
+            // Past Eloquent, so updated_at keeps still. An edit saved meanwhile has cleared link_card_id, and still remembers what is hidden.
+            $found->newQuery()->whereKey($found->getKey())->where($hidden ? 'link_card_id' : 'hidden_link_card_id', $card->getKey())->toBase()
                 ->update(['hidden_link_card_id' => $hidden ? $card->getKey() : null]);
         }, attempts: 3);
 

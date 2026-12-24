@@ -42,6 +42,7 @@ this does not lose its card. Comments, timeline posts and talk are short and kee
 - **Ten at most** (`SyncLinkCard::MOST_CARDS`), counted from the top. The rest stay links and nothing is asked of their sites. Drawing a hundred is no strain
   on the page. The limit is for its length, and for the fetches: a site that does not answer holds a worker for `job_timeout`, and
   where there is no worker the cards of everyone's posts are fetched one at a time.
+  A card taken off whose line an edit pushed past the tenth is remembered, and can be put back once the line is within the ten.
 - **An address has its card once**, at its first line.
 - **The rows are in `body_link_cards`**, with whether the author took each off. `link_card_id` stays the first link's, wherever that
   stands. It is drawn under the body when no line has a card, so a line whose site is dead does not cost a post the card it had.
@@ -55,7 +56,7 @@ a paragraph, which is closed there and opened again; a line inside any other ele
 
 The line is not drawn while its card is, since the card leads to the same address and names its host; it is back when the
 card is off, has nothing to show, or was never fetched. **A video and a linked poll stand under their line**, which stays: they do not
-lead where it does.
+lead where it does. A video linked twice plays at its first line, and its other lines have no card.
 
 ## When a card is fetched
 
