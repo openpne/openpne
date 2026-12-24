@@ -708,6 +708,25 @@ Go through [Keep the site safe](#keep-the-site-safe) before the first members co
 - `storage/` and `.env` can live outside the release's directory as well
   ([runtime.md](internals/runtime.md)); an update then carries neither.
 
+## When many people use the site at once
+
+What runs out first is the CPU, then the PHP processes. Measured on 2 CPU cores with 5 PHP processes, 2,000 members and
+MySQL, where each person opened a page about every 12 seconds and had talk or the timeline open: half the pages came
+within 0.3 s for 40 people at once, and took 1 to 2 s for 60. MariaDB and SQLite did about the same.
+
+- **Run `php artisan optimize`**, as the site user. It keeps the settings and the routes in one file each, and took a
+  quarter off the CPU time of the front page and almost half off the small requests an open page makes by itself. The
+  60 people above then had half their pages within 0.3 s, and 80 people within 0.9 s. Run it again after each edit of `.env`, each update and each
+  change to the source: until then the site goes on with what the files hold. `php artisan config:clear` and
+  `php artisan route:clear` put it back.
+- **PHP processes**: about two to three for each CPU core. More do not answer sooner, and each takes memory
+  ([step 4](#4-serve-it)).
+- **Database connections**: at least one for each PHP process and the worker. With fewer (`max_user_connections` on a
+  rented database), requests wait for one another up to 3 seconds, and then fail.
+- **A worker** ([The queue](#the-queue)), where the server can run one: the pictures, mails and notifications of a post are
+  then made beside the PHP processes that answer pages. Without one, one PHP process at a time sends mail and one fetches
+  link previews, so that a mail server that does not answer cannot stop the site.
+
 ## Keep the site safe
 
 What a site that serves people should have, in one place, on a server of its own and on a shared host.

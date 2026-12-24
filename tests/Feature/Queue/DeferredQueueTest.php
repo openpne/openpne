@@ -5,13 +5,19 @@ declare(strict_types=1);
 namespace Tests\Feature\Queue;
 
 use App\Jobs\BroadcastTimelinePosted;
+use App\Jobs\FetchLinkCard;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
+use App\Models\GroupMember;
+use App\Models\GroupTopic;
+use App\Models\LinkCard;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Notifications\Friend\FriendRequestedNotification;
 use App\Queue\Broadcast;
 use App\Queue\StoredDeliveries;
+use App\Services\SnsSettingService;
+use App\Support\SnsSettingKey;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\NotificationSending;
@@ -23,12 +29,15 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
+use Tests\Concerns\FakesWebPushTransport;
 use Tests\TestCase;
 
 /** The queue of a host without a worker (docs/internals/runtime.md, "Queue"). */
 class DeferredQueueTest extends TestCase
 {
+    use FakesWebPushTransport;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -129,7 +138,7 @@ class DeferredQueueTest extends TestCase
         $sending->get();
         $this->publish($author);
         $sending->release();
-        app(StoredDeliveries::class)->queue()->pop('deferred-mail');
+        app(StoredDeliveries::class)->queue()->pop('deferred-3-mail');
 
         // Taken a moment ago: whoever took it may still be sending it.
         $this->actingAs($reader)->get(route('unread.counts'))->assertOk();
@@ -179,7 +188,7 @@ class DeferredQueueTest extends TestCase
                 DB::table('mail_templates')->insert(['key' => MailTemplate::DirectMessageReceived->value, 'is_enabled' => false]);
                 DB::table('cache')->delete();
                 $this->travel(1)->seconds();
-                app(StoredDeliveries::class)->store([new SendQueuedNotifications($event->notifiable, $event->notification, ['mail'])]);
+                app(StoredDeliveries::class)->storeBroadcast([new SendQueuedNotifications($event->notifiable, $event->notification, ['mail'])]);
             }
         });
 
@@ -226,6 +235,159 @@ class DeferredQueueTest extends TestCase
 
         $this->assertCount(1, $sent());
         $this->assertCount(2, $this->waiting());
+    }
+
+    public function test_a_mail_to_one_member_waits_for_no_broadcast(): void
+    {
+        $order = [];
+        Event::listen(function (NotificationSending $event) use (&$order): bool {
+            $order[] = class_basename($event->notification);
+
+            return false;
+        });
+        [$author, $reader] = $this->requested(others: 1);
+        $sending = Cache::lock('deferred-deliveries', 60);
+        $sending->get();
+        $this->publish($author);
+        $this->afterAResponse(fn () => app(StoredDeliveries::class)->storeSingle(new SendQueuedNotifications($reader, new FriendRequestedNotification($author), ['mail'])));
+        $sending->release();
+
+        app(StoredDeliveries::class)->send();
+
+        $this->assertSame(['FriendRequestedNotification', 'TimelinePostedNotification', 'TimelinePostedNotification'], $order);
+    }
+
+    /** A mail server that does not answer holds the process that asks it, and it must be the only one. */
+    public function test_a_mail_to_one_member_is_left_to_the_process_that_is_sending(): void
+    {
+        $sent = $this->recordMails();
+        [$author, $reader] = $this->requested();
+        $sending = Cache::lock('deferred-deliveries', 60);
+        $sending->get();
+
+        $this->afterAResponse(fn () => $reader->notify(new FriendRequestedNotification($author)));
+
+        $this->assertDatabaseHas('notifications', ['notifiable_id' => $reader->getKey()]);
+        $this->assertSame([], $sent());
+        $this->assertSame([$reader->getKey()], $this->waiting());
+
+        $sending->release();
+        $this->actingAs($author)->get(route('unread.counts'))->assertOk();
+        $this->assertSame([$reader->getKey()], $sent());
+    }
+
+    #[TestWith(['send'])]
+    #[TestWith(['resume'])]
+    public function test_what_is_stored_as_the_sender_ends_is_not_left_behind(string $by): void
+    {
+        $sent = $this->recordMails();
+        [$author, $reader] = $this->requested();
+        $deliveries = app(StoredDeliveries::class);
+        $mail = fn (): SendQueuedNotifications => new SendQueuedNotifications($reader, new FriendRequestedNotification($author), ['mail']);
+        $deliveries->storeSingle($mail());
+        $late = false;
+        // The delete of the lock's row is the moment another process, finding it taken, has just given up.
+        config(['cache.default' => 'database']);
+        DB::beforeExecuting(function (string $query) use (&$late, $deliveries, $mail): void {
+            if (! $late && str_contains($query, 'delete from') && str_contains($query, 'cache_locks')) {
+                $late = true;
+                $deliveries->storeSingle($mail());
+            }
+        });
+
+        $deliveries->{$by}();
+
+        $this->assertTrue($late);
+        $this->assertCount(2, $sent());
+        $this->assertSame([], DB::table('jobs')->pluck('id')->all());
+    }
+
+    public function test_link_cards_are_fetched_by_one_process_of_their_own(): void
+    {
+        $this->app->make(SnsSettingService::class)->put(SnsSettingKey::LinkCardEnabled, true);
+        $sent = $this->recordMails();
+        [$author, $reader] = $this->requested();
+        $card = LinkCard::factory()->pending()->create(['url' => 'https://127.0.0.1/']);
+        $fetching = Cache::lock('deferred-link-cards', 60);
+        $fetching->get();
+
+        $this->afterAResponse(function () use ($card, $author, $reader): void {
+            FetchLinkCard::dispatch($card->id);
+            $reader->notify(new FriendRequestedNotification($author));
+        });
+
+        $this->assertSame([$reader->getKey()], $sent(), 'mails do not wait for a page that is slow to answer');
+        $this->assertSame(['deferred-link-card'], DB::table('jobs')->pluck('queue')->all());
+        $this->assertNull($card->fresh()->fetched_at);
+
+        $fetching->release();
+        app(StoredDeliveries::class)->send();
+
+        $this->assertSame([], DB::table('jobs')->pluck('queue')->all());
+        $this->assertNotNull($card->fresh()->fetched_at);
+    }
+
+    public function test_the_link_card_of_a_post_does_not_wait_for_the_mails_about_it(): void
+    {
+        $this->app->make(SnsSettingService::class)->put(SnsSettingKey::LinkCardEnabled, true);
+        [$author] = Member::factory()->count(3)->create()->all();
+        $order = [];
+        Event::listen(function (JobProcessed $event) use (&$order): void {
+            $order[] = class_basename($event->job->resolveName());
+        });
+
+        $this->actingAs($author)->post(route('timeline.store'), ['body' => 'see https://127.0.0.1/', 'visibility' => 1])->assertRedirect();
+
+        $this->assertSame(['FetchLinkCard', 'TimelinePostedNotification', 'TimelinePostedNotification'], array_slice($order, -3));
+    }
+
+    /** A worker's job ends with whatever is deferred being run, and these are sent from in there. */
+    public function test_a_mail_sent_ahead_of_a_broadcast_does_not_make_it_run_twice(): void
+    {
+        [$owner, $author, $reader] = Member::factory()->count(3)->create()->all();
+        $topic = GroupTopic::factory()->create(['member_id' => $owner->getKey()]);
+        foreach ([$owner, $author, $reader] as $member) {
+            GroupMember::factory()->create(['group_id' => $topic->group_id, 'member_id' => $member->getKey()]);
+        }
+        $sent = $this->recordMails();
+        $rows = null;
+        Event::listen(function (NotificationSending $event) use (&$rows): void {
+            if ($event->channel === 'mail') {
+                $rows ??= DB::table('notifications')->count();
+            }
+        });
+
+        $this->actingAs($author)->post(route('group.topics.comment.store', $topic), ['body' => 'hello'])->assertRedirect();
+
+        $this->assertSame([$owner->getKey(), $reader->getKey()], $sent());
+        $this->assertSame(2, DB::table('notifications')->count());
+        $this->assertSame(2, $rows, 'no row waits for a mail server');
+    }
+
+    public function test_a_direct_message_is_mailed_and_pushed_once(): void
+    {
+        $this->configureVapid();
+        $transport = $this->fakeWebPushTransport();
+        $sent = $this->recordMails();
+        [$author, $reader] = Member::factory()->count(2)->create()->all();
+        $reader->updatePushSubscription('https://push.example.com/1', str_repeat('k', 87), str_repeat('a', 22), 'aes128gcm');
+
+        $this->actingAs($author)->post(route('message.chat.store', $reader), ['body' => 'hello']);
+
+        $this->assertSame([$reader->getKey()], $sent());
+        $this->assertCount(1, $transport->sent);
+    }
+
+    /** Whoever asked for a password reset cannot sign in to have it sent. */
+    public function test_a_guests_request_sends_what_was_left_behind(): void
+    {
+        $sent = $this->recordMails();
+        [$author, $reader] = $this->requested();
+        app(StoredDeliveries::class)->storeSingle(new SendQueuedNotifications($reader, new FriendRequestedNotification($author), ['mail']));
+
+        $this->get('/login')->assertOk();
+
+        $this->assertSame([$reader->getKey()], $sent());
     }
 
     /** Jobs an earlier `database` setting left in its queue are months old, and nobody wants them now. */
@@ -282,6 +444,21 @@ class DeferredQueueTest extends TestCase
         return DB::table('jobs')->orderBy('id')->pluck('payload')
             ->map(fn (string $payload): int => (int) unserialize(json_decode($payload, true)['data']['command'])->notifiables->sole()->getKey())
             ->all();
+    }
+
+    /** @return array{Member, Member} somebody, and whom they have asked to be a friend */
+    private function requested(int $others = 0): array
+    {
+        [$author, $reader] = Member::factory()->count(2 + $others)->create()->all();
+        $reader->friendRequestsReceived()->attach($author);
+
+        return [$author, $reader];
+    }
+
+    private function afterAResponse(Closure $queue): void
+    {
+        $queue();
+        app(DeferredCallbackCollection::class)->invoke();
     }
 
     private function publish(Member $author): void
