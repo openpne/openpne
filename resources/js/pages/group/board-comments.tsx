@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { CommentPager } from '@/components/comment-pager';
 import { useConfirm } from '@/components/confirm-dialog';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
@@ -25,6 +25,8 @@ interface BoardCommentsProps {
     canComment: boolean;
     /** The comment form's post is on its way. */
     sending: boolean;
+    /** Holds the rows, for the page to find one. */
+    rows: RefObject<HTMLUListElement | null>;
     reactionEndpoints: ReactionEndpoints;
     reactionVocabulary: ReactionOption[];
     renderGeneration: string;
@@ -33,7 +35,7 @@ interface BoardCommentsProps {
 }
 
 /** A topic's comments and an event's: the list with its pager, the reactions on a row, and its actions. */
-export function BoardComments({ board, postId, thread, canComment, sending, reactionEndpoints, reactionVocabulary, renderGeneration, children }: BoardCommentsProps) {
+export function BoardComments({ board, postId, thread, canComment, sending, rows, reactionEndpoints, reactionVocabulary, renderGeneration, children }: BoardCommentsProps) {
     const t = useT();
     const confirm = useConfirm();
     const sheet = useRowSheet();
@@ -66,7 +68,7 @@ export function BoardComments({ board, postId, thread, canComment, sending, reac
                 {thread.comments.length === 0 ? (
                     <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('No comments yet.')}</p>
                 ) : (
-                    <List>
+                    <List ref={rows}>
                         {thread.comments.map((comment) => (
                             <BoardCommentRow
                                 key={comment.id}

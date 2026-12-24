@@ -4,7 +4,7 @@ import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
@@ -27,6 +27,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { commentsPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
+import { useOwnComment } from '@/lib/use-own-comment';
 import { useLandedRow } from '@/lib/use-landed-row';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
@@ -66,6 +67,8 @@ export default function DiaryShow() {
 
     const form = useForm({ body: '', images: [] as File[], poll: null as PollDraft | null });
     useUnsavedGuard(form.isDirty);
+    const rows = useRef<HTMLUListElement>(null);
+    const toOwnComment = useOwnComment(rows);
     const [shrinking, setShrinking] = useState(false);
     // From the pick on: a comment sent during the shrink goes by itself when that ends, a question asked meanwhile still open.
     const commentSending = form.processing || shrinking;
@@ -73,9 +76,11 @@ export default function DiaryShow() {
         e.preventDefault();
         form.post(`/diary/${diary.id}/comment/create`, {
             forceFormData: true,
+            preserveScroll: true,
             onSuccess: () => {
                 form.reset('body', 'images', 'poll');
                 focusAfterSend(document.getElementById('comment_body'));
+                toOwnComment();
             },
         });
     };
@@ -148,7 +153,7 @@ export default function DiaryShow() {
                 {thread.comments.length > 0 && <FirstUseHint visible={hint.visible && reactionVocabulary.length > 0} onDismiss={hint.dismiss} />}
                 <Panel title={commentsPhrase(t, thread.total)} flush>
                     <CommentPager pages={thread} link={threadLink} />
-                    <List>
+                    <List ref={rows}>
                         {thread.comments.map((comment) => (
                             <DiaryCommentRow
                                 key={comment.id}

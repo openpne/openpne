@@ -12,7 +12,7 @@ import { Polls } from '@/components/polls/poll';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { RichBody } from '@/components/rich-body';
 import { CivilDate } from '@/components/timestamp';
@@ -23,6 +23,7 @@ import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
+import { useOwnComment } from '@/lib/use-own-comment';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
@@ -63,6 +64,8 @@ export default function GroupEventShow() {
 
     const form = useForm({ body: '', images: [] as File[], poll: null as PollDraft | null });
     useUnsavedGuard(form.isDirty);
+    const rows = useRef<HTMLUListElement>(null);
+    const toOwnComment = useOwnComment(rows);
     const [shrinking, setShrinking] = useState(false);
     // From the pick on: a comment sent during the shrink goes by itself when that ends, a question asked meanwhile still open.
     const commentSending = form.processing || shrinking;
@@ -77,6 +80,7 @@ export default function GroupEventShow() {
             onSuccess: () => {
                 form.reset('body', 'images', 'poll');
                 focusAfterSend(document.getElementById('comment_body'));
+                toOwnComment();
             },
         });
     };
@@ -146,7 +150,7 @@ export default function GroupEventShow() {
 
             </Panel>
 
-            <BoardComments board="/events" postId={event.id} thread={thread} canComment={canComment} sending={commentSending} reactionEndpoints={eventCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
+            <BoardComments board="/events" postId={event.id} thread={thread} canComment={canComment} sending={commentSending} rows={rows} reactionEndpoints={eventCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
                 {canComment ? (
                     <Panel title={t('Post a new event comment')}>
                         <form onSubmit={submitComment} className="space-y-3">
