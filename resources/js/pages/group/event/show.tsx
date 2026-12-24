@@ -4,14 +4,14 @@ import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { UserText } from '@/components/user-text';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
-import { type FormEvent, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { CivilDate } from '@/components/timestamp';
 import { Heading } from '@/components/ui/heading';
@@ -20,9 +20,7 @@ import { Field } from '@/components/ui/field';
 import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
-import { focusAfterSend } from '@/lib/keep-focus';
-import { useOwnComment } from '@/lib/use-own-comment';
-import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
+import { useCommentForm } from '@/lib/use-comment-form';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
 import type { PageProps } from '@/types';
@@ -34,7 +32,6 @@ import { eventCommentReactionEndpoints, eventReactionEndpoints } from '@/pages/g
 import type { CommunitySummary, EventDetail, EventThread } from '@/pages/community/types';
 import type { ReactionOption } from '@/lib/reactions/types';
 import { PostHere, postComment } from '@/lib/polls/post-here';
-import type { PollDraft } from '@/lib/polls/types';
 
 interface ShowProps extends PageProps {
     group: CommunitySummary;
@@ -60,28 +57,11 @@ export default function GroupEventShow() {
     const eventReactions = useReactions(eventReactionEndpoints, renderGeneration);
     const bodyReactions = rowReactions(event.id, event.reactions, reactionVocabulary, canComment ? eventReactions : null);
 
-    const form = useForm({ body: '', images: [] as File[], poll: null as PollDraft | null });
-    useUnsavedGuard(form.isDirty);
-    const rows = useRef<HTMLUListElement>(null);
-    const toOwnComment = useOwnComment(rows);
-    const [shrinking, setShrinking] = useState(false);
-    // From the pick on: a comment sent during the shrink goes by itself when that ends, a question asked meanwhile still open.
-    const commentSending = form.processing || shrinking;
+    const commentUrl = `/events/${event.id}/comments`;
+    // Without it the endpoint takes the post for Classic's participate button (GroupEventCommentController).
+    const commentExtra = { comment: '1' };
+    const { form, rows, sending: commentSending, setShrinking, submit: submitComment } = useCommentForm(commentUrl, commentExtra);
     const [rsvpSending, setRsvpSending] = useState(false);
-    const submitComment = (e: FormEvent) => {
-        e.preventDefault();
-        // Without it the endpoint takes the post for Classic's participate button (GroupEventCommentController).
-        form.transform((data) => ({ ...data, comment: '1' }));
-        form.post(`/events/${event.id}/comments`, {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: () => {
-                form.reset('body', 'images', 'poll');
-                focusAfterSend(document.getElementById('comment_body'));
-                toOwnComment();
-            },
-        });
-    };
 
     const deleteEvent = async () => {
         if (await confirm({ title: t('Delete this event?'), description: event.name, confirmLabel: t('Delete'), danger: true })) {
@@ -90,7 +70,7 @@ export default function GroupEventShow() {
     };
 
     return (
-        <PostHere value={canComment && !commentSending && !rsvpSending ? postComment(`/events/${event.id}/comments`, { comment: '1' }) : null}>
+        <PostHere value={canComment && !commentSending && !rsvpSending ? postComment(commentUrl, commentExtra) : null}>
             <Head title={event.name} />
 
             <Heading variant="page">{event.name}</Heading>

@@ -1,9 +1,10 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Check, Copy, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { useShrunkPick } from '@/components/images-field';
 import { Pagination } from '@/components/pagination';
+import { canCopyLink } from '@/components/row/row-sheet';
 import { SingleImageInput } from '@/components/single-image-input';
 import { Button } from '@/components/ui/button';
 import { dangerActionClass } from '@/components/ui/danger-link';
@@ -12,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { List, ListRow, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import { sizeLabel } from '@/lib/image-picks';
+import { useCopyLink } from '@/lib/use-copy-link';
 import { useDateFormat } from '@/lib/use-date-format';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
@@ -85,33 +87,12 @@ export default function UploadFileIndex() {
     );
 }
 
-const ACK_MS = 1500;
-
 function FileRow({ file, highlighted }: { file: BoxFile; highlighted: boolean }) {
     const t = useT();
     const confirm = useConfirm();
     const { absolute } = useDateFormat();
-    const [ack, setAck] = useState<'copied' | 'failed' | null>(null);
+    const { ack, copy } = useCopyLink();
     const [deleting, setDeleting] = useState(false);
-    const timer = useRef<number | null>(null);
-    const canCopy = typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function';
-
-    useEffect(
-        () => () => {
-            if (timer.current !== null) {
-                window.clearTimeout(timer.current);
-            }
-        },
-        [],
-    );
-
-    const answer = (outcome: 'copied' | 'failed') => {
-        setAck(outcome);
-        if (timer.current !== null) {
-            window.clearTimeout(timer.current);
-        }
-        timer.current = window.setTimeout(() => setAck(null), ACK_MS);
-    };
 
     async function remove() {
         const ok = await confirm({
@@ -149,11 +130,11 @@ function FileRow({ file, highlighted }: { file: BoxFile; highlighted: boolean })
                     aria-label={t('URL of :name', { name: file.name })}
                     onFocus={(e) => e.currentTarget.select()}
                 />
-                {canCopy && (
+                {canCopyLink() && (
                     <Button
                         type="button"
                         variant="secondary"
-                        onClick={() => void navigator.clipboard.writeText(file.url).then(() => answer('copied'), () => answer('failed'))}
+                        onClick={() => copy(file.url)}
                     >
                         {ack === 'copied' ? <Check className="size-4 text-success" aria-hidden /> : ack === 'failed' ? <X className="size-4 text-destructive" aria-hidden /> : <Copy className="size-4" aria-hidden />}
                         {t('Copy URL')}

@@ -2,8 +2,7 @@ import { BodyWithCards } from '@/components/body-with-cards';
 import { PostByline } from '@/components/post-byline';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
-import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { type FormEvent, useRef, useState } from 'react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
@@ -17,9 +16,7 @@ import { Field } from '@/components/ui/field';
 import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
-import { focusAfterSend } from '@/lib/keep-focus';
-import { useOwnComment } from '@/lib/use-own-comment';
-import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
+import { useCommentForm } from '@/lib/use-comment-form';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
 import type { PageProps } from '@/types';
@@ -29,7 +26,6 @@ import { topicCommentReactionEndpoints, topicReactionEndpoints } from '@/pages/g
 import type { CommunitySummary, TopicDetail, TopicThread } from '@/pages/community/types';
 import type { ReactionOption } from '@/lib/reactions/types';
 import { PostHere, postComment } from '@/lib/polls/post-here';
-import type { PollDraft } from '@/lib/polls/types';
 
 interface ShowProps extends PageProps {
     group: CommunitySummary;
@@ -51,25 +47,8 @@ export default function GroupTopicShow() {
     const topicReactions = useReactions(topicReactionEndpoints, renderGeneration);
     const bodyReactions = rowReactions(topic.id, topic.reactions, reactionVocabulary, canComment ? topicReactions : null);
 
-    const form = useForm({ body: '', images: [] as File[], poll: null as PollDraft | null });
-    useUnsavedGuard(form.isDirty);
-    const rows = useRef<HTMLUListElement>(null);
-    const toOwnComment = useOwnComment(rows);
-    const [shrinking, setShrinking] = useState(false);
-    // From the pick on: a comment sent during the shrink goes by itself when that ends, a question asked meanwhile still open.
-    const commentSending = form.processing || shrinking;
-    const submitComment = (e: FormEvent) => {
-        e.preventDefault();
-        form.post(`/topics/${topic.id}/comments`, {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: () => {
-                form.reset('body', 'images', 'poll');
-                focusAfterSend(document.getElementById('comment_body'));
-                toOwnComment();
-            },
-        });
-    };
+    const commentUrl = `/topics/${topic.id}/comments`;
+    const { form, rows, sending: commentSending, setShrinking, submit: submitComment } = useCommentForm(commentUrl);
 
     const deleteTopic = async () => {
         if (await confirm({ title: t('Delete this %topic%?'), description: topic.name, confirmLabel: t('Delete'), danger: true })) {
@@ -78,7 +57,7 @@ export default function GroupTopicShow() {
     };
 
     return (
-        <PostHere value={canComment && !commentSending ? postComment(`/topics/${topic.id}/comments`) : null}>
+        <PostHere value={canComment && !commentSending ? postComment(commentUrl) : null}>
             <Head title={topic.name} />
 
             <Heading variant="page">{topic.name}</Heading>

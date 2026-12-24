@@ -13,6 +13,7 @@ import { offering } from '@/lib/test-reactions';
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
 afterEach(cleanup);
+afterEach(() => vi.useRealTimers());
 // vitest shares the environment across a file, so deleting the own property puts happy-dom's
 // prototype getter back for every later test.
 afterEach(() => delete (navigator as { clipboard?: unknown }).clipboard);
@@ -73,7 +74,8 @@ function open({ chips = [], canReact = true, canReply = true, vocabulary = offer
     return spies;
 }
 
-test('the link is offered whenever the clipboard is, and copies this conversation\'s own address', () => {
+test('the link is offered whenever the clipboard is, and copies this conversation\'s own address', async () => {
+    vi.useFakeTimers();
     const writeText = vi.fn(() => Promise.resolve());
     clipboard(writeText);
     window.history.replaceState(null, '', '/groups/3/talk?context=abc#foo');
@@ -82,8 +84,35 @@ test('the link is offered whenever the clipboard is, and copies this conversatio
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
 
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/groups/3/talk?m=7`);
-    expect(spies.onClose).toHaveBeenCalled();
+    await act(async () => {
+        await Promise.resolve();
+    });
+    // Open until the answer has been read, then away by itself.
+    expect(screen.getByRole('button', { name: 'Link copied.' })).toBeTruthy();
+    expect(spies.onClose).not.toHaveBeenCalled();
+    act(() => {
+        vi.advanceTimersByTime(1500);
+    });
+    expect(spies.onClose).toHaveBeenCalledTimes(1);
     window.history.replaceState(null, '', '/');
+});
+
+test('a refused copy of the link says so and leaves the sheet open', async () => {
+    vi.useFakeTimers();
+    clipboard(vi.fn(() => Promise.reject(new Error('denied'))));
+    const spies = open();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    await act(async () => {
+        await Promise.resolve();
+    });
+
+    expect(screen.getByRole('button', { name: 'The link could not be copied.' })).toBeTruthy();
+    act(() => {
+        vi.advanceTimersByTime(1500);
+    });
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
+    expect(spies.onClose).not.toHaveBeenCalled();
 });
 
 test('a sub-directory install keeps its prefix in the copied link', () => {
