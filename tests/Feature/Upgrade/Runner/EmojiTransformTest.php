@@ -97,6 +97,10 @@ class EmojiTransformTest extends UpgradeSqlTestCase
         $this->assertSame('b'.EmojiMap::convert('[i:98]'), $next->fresh()->body);
         $this->assertContains('WARN '.EmojiTransform::W_NO_ROOM.': '.EmojiTransform::noRoomMessage('diaries', 1, [$diary->id]), $lines);
         $this->assertDatabaseHas('openpne4_upgrade_state', ['step_key' => 'emoji_diaries', 'status' => UpgradeState::STATUS_COMPLETED]);
+
+        // Stopped after that chunk: the resume starts past the row and still names it.
+        UpgradeState::query()->where('step_key', 'emoji_diaries')->update(['status' => UpgradeState::STATUS_RUNNING]);
+        $this->assertContains('WARN '.EmojiTransform::W_NO_ROOM.': '.EmojiTransform::noRoomMessage('diaries', 1, [$diary->id]), $this->runTransform(['diaries']));
     }
 
     public function test_only_changed_rows_are_counted(): void

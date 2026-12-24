@@ -8,19 +8,23 @@ use App\Models\DiaryComment;
 use App\Models\Group;
 use App\Models\GroupTopic;
 use App\Upgrade\InsertSelectCompiler;
+use App\Upgrade\Runner\FileOwnerPreflight;
 use App\Upgrade\Runner\LeftPluginPreflight;
 use App\Upgrade\Runner\OrphanRowPreflight;
 use App\Upgrade\Runner\RunOptions;
 use App\Upgrade\Runner\SourcePreflight;
 use App\Upgrade\Runner\UpgradeRunner;
+use App\Upgrade\SourceSchema;
 use App\Upgrade\Steps\DiaryCommentImageUpgrade;
 use App\Upgrade\Steps\DiaryCommentUpgrade;
 use App\Upgrade\Steps\DiaryImageUpgrade;
 use App\Upgrade\Steps\DirectMessageRecipientUpgrade;
 use App\Upgrade\Steps\DirectMessageUpgrade;
+use App\Upgrade\Steps\FileUpgrade;
 use App\Upgrade\Steps\GroupCategoryUpgrade;
 use App\Upgrade\Steps\GroupEventCommentUpgrade;
 use App\Upgrade\Steps\GroupEventUpgrade;
+use App\Upgrade\Steps\GroupMemberUpgrade;
 use App\Upgrade\Steps\GroupTopicCommentUpgrade;
 use App\Upgrade\Steps\GroupTopicImageUpgrade;
 use App\Upgrade\Steps\GroupTopicUpgrade;
@@ -46,6 +50,7 @@ class IncompleteSourceTest extends UpgradeSqlTestCase
             'community_category', 'community', 'community_config', 'community_member', 'community_member_position',
             'community_topic', 'community_topic_comment', 'community_topic_image', 'community_topic_comment_image',
             'community_event', 'community_event_comment', 'community_event_member', 'community_event_image', 'community_event_comment_image',
+            'activity_data', 'activity_image', 'banner_image', 'member_image',
             'message', 'message_file', 'message_send_list', 'deleted_message'];
     }
 
@@ -136,6 +141,34 @@ class IncompleteSourceTest extends UpgradeSqlTestCase
         foreach (['diary_comment' => [1, [11]], 'diary_image' => [2, [21, 22]], 'diary_comment_image' => [1, [31]]] as $table => [$rows, $ids]) {
             $this->assertStringContainsString('WARN '.OrphanRowPreflight::W_ORPHAN_ROW.': '.OrphanRowPreflight::message($table, $rows, $ids), $output);
         }
+    }
+
+    public function test_a_row_left_behind_neither_owns_its_file_nor_stops_the_run(): void
+    {
+        $author = $this->activeMember();
+        $this->insert('diary', ['id' => 1, 'member_id' => $author->id, 'title' => 't', 'body' => 'b']);
+        foreach ([5, 6] as $id) {
+            $this->insert('file', ['id' => $id, 'name' => "f{$id}", 'type' => 'image/png']);
+        }
+        DB::table('diary_image')->insert([
+            // File 5 is the picture of diary 1; the row of the missing diary names it too. File 6 is only the missing diary's.
+            ['id' => 20, 'diary_id' => self::GONE, 'file_id' => 5, 'number' => 1],
+            ['id' => 21, 'diary_id' => 1, 'file_id' => 5, 'number' => 1],
+            ['id' => 22, 'diary_id' => self::GONE, 'file_id' => 6, 'number' => 2],
+            // Two rows and no file: nothing is shared.
+            ['id' => 23, 'diary_id' => 1, 'file_id' => 0, 'number' => 2],
+            ['id' => 24, 'diary_id' => 2, 'file_id' => 0, 'number' => 1],
+        ]);
+        $this->insert('community_member', ['id' => 1, 'community_id' => self::GONE, 'member_id' => self::GONE]);
+        $tables = $this->sourceTables();
+
+        $this->assertNull((new FileOwnerPreflight)->inspect('', null, $tables));
+        $steps = [new DiaryImageUpgrade, new GroupMemberUpgrade];
+        $this->assertSame([], (new SourcePreflight($steps, SourceSchema::default()))->inactiveMemberReferences('', null)['dangling']);
+
+        $owners = DB::select((new InsertSelectCompiler)->compileQuery(new FileUpgrade, '`file`.`id` AS `id`, '
+            .(new FileUpgrade)->columns()['related_entity_type']->selectSql().' AS `type`, '.(new FileUpgrade)->columns()['related_entity_id']->selectSql().' AS `owner`'));
+        $this->assertEquals([(object) ['id' => 5, 'type' => 'diary', 'owner' => 1], (object) ['id' => 6, 'type' => null, 'owner' => null]], $owners);
     }
 
     /** An image slot OpenPNE 3 left empty is no orphan: the step's own filter drops it. */

@@ -5,6 +5,7 @@ namespace App\Upgrade\Runner;
 use App\Upgrade\ActiveMember;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\SourceNameRegistry;
+use App\Upgrade\SourceParents;
 use App\Upgrade\SourceRef;
 use App\Upgrade\SourceSchema;
 use App\Upgrade\StepRegistry;
@@ -483,12 +484,14 @@ final class SourcePreflight
         }
 
         // One count per reference over the union of its steps' filter() (not effectiveFilter(), whose
-        // guards would exclude exactly these rows): several steps can guard one column with different
+        // member guards would exclude exactly these rows), less the rows left behind for a missing parent: several steps can guard one column with different
         // filters, and a per-step count would report one slice as the total.
         $filtersByReference = [];
         foreach ($this->steps as $step) {
+            $clauses = array_filter([$step->filter(), SourceParents::carried($step->sourceTable())]);
+            $filter = $clauses === [] ? null : '('.implode(') AND (', $clauses).')';
             foreach ($step->memberRefs() as $column) {
-                $filtersByReference["{$step->sourceTable()}.{$column}"][] = $step->filter();
+                $filtersByReference["{$step->sourceTable()}.{$column}"][] = $filter;
             }
         }
 

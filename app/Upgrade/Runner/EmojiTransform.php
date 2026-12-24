@@ -132,7 +132,8 @@ final class EmojiTransform implements Phase
             Checkpoint::running($key);
 
             $changed = 0;
-            $noRoom = [];
+            // Kept beside the cursor, so a resumed run still names the rows an earlier one passed.
+            $noRoom = is_array($metadata) ? ($metadata['no_room'] ?? []) : [];
 
             while (true) {
                 $rows = DB::table($table)
@@ -158,7 +159,7 @@ final class EmojiTransform implements Phase
                 // Advance past the chunk's last id even when nothing changed: an unmapped code survives
                 // conversion, so rescanning the same rows would never terminate.
                 $cursor = (int) $rows->last()->id;
-                UpgradeState::updateOrCreate(['step_key' => $key], ['metadata' => ['last_id' => $cursor]]);
+                UpgradeState::updateOrCreate(['step_key' => $key], ['metadata' => ['last_id' => $cursor, 'no_room' => $noRoom]]);
             }
 
             if ($noRoom !== []) {
@@ -216,7 +217,7 @@ final class EmojiTransform implements Phase
                     if (($e->errorInfo[1] ?? null) !== self::TOO_LONG) {
                         throw $e;
                     }
-                    $noRoom[] = (int) $row->id;
+                    $noRoom = array_values(array_unique([...$noRoom, (int) $row->id]));
                 }
             }
         }
