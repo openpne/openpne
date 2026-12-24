@@ -71,7 +71,7 @@ final class PanelOperationRecorder
     public function called(Action $action): void
     {
         if ($action instanceof DeleteBulkAction && isset($this->deleting[$action])) {
-            $this->recordBulkDelete($action, $this->deleting[$action]['ids']);
+            $this->recordDeletedTogether($action->getModel(), $this->deleting[$action]['ids']);
 
             return;
         }
@@ -139,6 +139,41 @@ final class PanelOperationRecorder
         );
     }
 
+    /**
+     * For a delete made outside Filament's actions.
+     *
+     * @param  Closure(): mixed  $delete
+     */
+    public function deleting(Model $record, Closure $delete): void
+    {
+        // Gone already when another administrator deleted it since the list was drawn: then it is their record.
+        $described = $record->newQuery()->whereKey($record->getKey())->exists() ? $this->describe($record) : null;
+        $delete();
+        if ($described !== null) {
+            $this->recordDelete($record, $described);
+        }
+    }
+
+    /**
+     * The same for several of one kind, recorded together: also those that went before one that failed.
+     *
+     * @param  class-string<Model>  $model
+     * @param  list<int>  $ids
+     * @param  Closure(): mixed  $delete
+     * @return int how many went
+     */
+    public function deletingTogether(string $model, array $ids, Closure $delete): int
+    {
+        $ids = $this->present($model, $ids);
+        try {
+            $delete();
+        } finally {
+            $count = $this->recordDeletedTogether($model, $ids);
+        }
+
+        return $count;
+    }
+
     /** @param  array<string, mixed>  $described */
     private function recordDelete(Model $record, array $described): void
     {
@@ -149,15 +184,19 @@ final class PanelOperationRecorder
         }, PanelActor::current(), ...$described);
     }
 
-    /** @param  list<int>  $ids */
-    private function recordBulkDelete(DeleteBulkAction $action, array $ids): void
+    /**
+     * @param  class-string<Model>  $model
+     * @param  list<int>  $ids
+     */
+    private function recordDeletedTogether(string $model, array $ids): int
     {
-        $model = $action->getModel();
         $count = count($ids) - count($this->present($model, $ids));
 
         if ($count > 0) {
             ($this->record)(AdminOperationType::FilesDeleted, PanelActor::current(), subject: AdminOperationSubject::ofClass($model), details: ['count' => $count]);
         }
+
+        return $count;
     }
 
     /**

@@ -213,7 +213,10 @@ A message says little on its own, so a result is a `?m=` link: the talk opens on
 what was said around it. A long message is quoted from just before the term
 ([`SearchExcerpt`](../../app/Support/SearchExcerpt.php)).
 
-The control that opens it stands in the bar that names the group (`find` in the chrome registry),
+The talks of all the joined groups are searched together on the [search screen](search.md#what-is-found),
+which the list of rooms leads to.
+
+The control that opens this one stands in the bar that names the group (`find` in the chrome registry),
 because a talk opens at its foot and the top of its page may be far away. It is Modern's alone: OpenPNE 3's
 community timeline had no search, and a Classic reader who opens the URL is sent to the talk.
 
@@ -266,14 +269,14 @@ a queued job can outlive the facts it was enqueued under
 - **A block gates both**, though history does not filter by block: history is the record, a
   notification puts two people in front of each other.
 - **An already-read message is not broadcast.** The broadcast is dispatched after
-  `BroadcastGroupMessagePosted::GRACE_SECONDS`, and the notification's `shouldSend()` drops a member
-  whose cursor has passed the message (`TalkReadCursor::isBehind`). It is a race, not a guarantee, and
+  `BroadcastGroupMessagePosted::GRACE_SECONDS`; its audience leaves out a member whose cursor has passed
+  the message (`TalkReadCursor::behind`), and `shouldSend()` asks again before each mail (`isBehind`). Whoever reads the room while the rows are being written has the row marked read right after. It is a race, not a guarantee, and
   only a worker waits the delay ([runtime.md](runtime.md#queue)).
 
-**One feed row per room.** After a broadcast row is written,
-[`KeepOneGroupTalkRoomRow`](../../app/Listeners/GroupTalk/KeepOneGroupTalkRoomRow.php) keeps the row of
-the room's newest message and deletes that member's other rows of the kind, read ones included; push is
-still sent per message. A failed cleanup leaves an extra row for the next delivery to settle. The rank
+**One feed row per room.** After the broadcast rows of a chunk of members are written,
+[`GroupTalkRoomNotificationRows::keepNewest()`](../../app/Features/GroupTalk/GroupTalkRoomNotificationRows.php) keeps the row of
+the room's newest message and deletes those members' other rows of the kind, read ones included; push is
+sent per message, except for one whose row a newer message has replaced by then. A failed cleanup leaves an extra row for the next delivery to settle. The rank
 is read off the rows alone (the message id, then the row id), so two workers delivering to one member at
 once spare the same row; the message id stands in for posting time because only messages posted on this
 install are broadcast. Posting into the room marks that row read, and `MarkTalkRead` does once the

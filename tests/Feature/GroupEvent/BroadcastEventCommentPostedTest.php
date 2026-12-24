@@ -12,11 +12,13 @@ use App\Models\Member;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Tests\Concerns\ReadsBroadcasts;
 use Tests\Concerns\SqliteBindLimit;
 use Tests\TestCase;
 
 class BroadcastEventCommentPostedTest extends TestCase
 {
+    use ReadsBroadcasts;
     use RefreshDatabase;
     use SqliteBindLimit;
 
@@ -36,6 +38,7 @@ class BroadcastEventCommentPostedTest extends TestCase
         $this->withinSqliteBindLimit(fn () => app()->call([$job, 'handle']));
 
         Notification::assertSentTimes(EventCommentBroadcastNotification::class, 1);
-        Notification::assertSentTo($general, EventCommentBroadcastNotification::class);
+        $this->assertDatabaseCount('notifications', 1);
+        $this->assertNotSame([], $this->channelsTold($general, EventCommentBroadcastNotification::class));
     }
 }

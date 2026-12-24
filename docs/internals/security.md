@@ -117,8 +117,8 @@ members are valid targets, since removing their factors gives the panel no power
 is enforced on every request.
 
 **Removal alone opens no account to the panel**, because nothing in the panel sets a member's
-password or address or signs in as them (`MemberEmailWritersTest` for the address): the member resource has only its list page and the
-actions `MemberResourceTest` pins. Adding any of those would make removal a direct takeover, as
+password or address or signs in as them (`MemberEmailWritersTest` for the address): the member list has no page for one member and only
+the operations of `MemberOperation`, which `MemberOperationsTest` pins. Adding any of those would make removal a direct takeover, as
 would delivering a second factor or a one-time access code to the administrator.
 
 Accepted residual: whoever has the member's screen while a set-up is shown can confirm it within
@@ -632,7 +632,7 @@ session's previous URL ([sessions.md](sessions.md#the-previous-url)). `no-referr
 `redirect()->back()` nothing else to follow, so a refused submission names its form
 (`RegistrationController::register()`, `ResetPasswordController`), and a form that can stand on any
 page, the language switch and the admin bar's, sends the page it is on for
-`SameOriginReferer::namedOr()`. `NoStore:recorded` is for a form
+`SameOriginReferer::namedOr()`. `NoStore:recorded` is for the screens of the admin panel and for a form
 whose URL carries no secret.
 
 Deliberately not set:

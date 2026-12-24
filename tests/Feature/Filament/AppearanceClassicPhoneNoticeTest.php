@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Admin\AdminApp;
+use App\Admin\Items\Gadgets;
 use App\Filament\Resources\BannerImages\BannerImageResource;
-use App\Filament\Resources\Gadgets\GadgetResource;
 use App\Http\Middleware\SetLocale;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationItem;
@@ -22,6 +23,7 @@ class AppearanceClassicPhoneNoticeTest extends TestCase
     {
         parent::setUp();
 
+        $this->withoutVite();
         Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
         $this->withSession([SetLocale::ADMIN_SESSION_KEY => 'ja']);
@@ -50,7 +52,7 @@ class AppearanceClassicPhoneNoticeTest extends TestCase
         config(['openpne.surface_mode' => 'classic_default']);
 
         foreach ($this->appearanceUrls() as $url) {
-            $this->get($url)->assertOk()->assertSee(self::PHONE_CLAUSE, false);
+            $this->assertStringContainsString(self::PHONE_CLAUSE, $this->shown($url), $url);
         }
     }
 
@@ -59,7 +61,9 @@ class AppearanceClassicPhoneNoticeTest extends TestCase
         config(['openpne.surface_mode' => 'classic_only']);
 
         foreach ($this->appearanceUrls() as $url) {
-            $this->get($url)->assertOk()->assertDontSee('スマートフォン', false)->assertDontSee('モダン', false);
+            $shown = $this->shown($url);
+            $this->assertStringNotContainsString('スマートフォン', $shown, $url);
+            $this->assertStringNotContainsString('モダン', $shown, $url);
         }
     }
 
@@ -67,10 +71,19 @@ class AppearanceClassicPhoneNoticeTest extends TestCase
     {
         config(['openpne.surface_mode' => 'modern_default']);
 
-        $this->get(GadgetResource::getUrl('index'))
-            ->assertOk()
-            ->assertSee('モダンのホームとログイン画面には、ガジェットとは別のお知らせとメッセージが出ます。', false)
-            ->assertDontSee('スマートフォンには届きません', false);
+        $shown = $this->shown(Gadgets::getUrl());
+        $this->assertStringContainsString('モダンのホームとログイン画面には、ガジェットとは別のお知らせとメッセージが出ます。', $shown);
+        $this->assertStringNotContainsString('スマートフォンには届きません', $shown);
+    }
+
+    /** The page, or of a screen drawn in the browser what it is drawn from, whose text the page holds escaped. */
+    private function shown(string $url): string
+    {
+        $response = $this->get($url)->assertOk();
+
+        return AdminApp::serves($url)
+            ? json_encode($response->viewData('page')['props'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
+            : (string) $response->getContent();
     }
 
     public function test_the_banner_image_list_keeps_its_own_subheading_beside_the_notice(): void

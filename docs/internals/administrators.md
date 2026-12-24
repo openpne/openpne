@@ -36,7 +36,7 @@ redirects to `/admin`.
   writes it. The panel and its Livewire requests follow it.
 - **The dashboard** opens with what the site still needs, while anything is left
   ([runtime.md](runtime.md#site-check)), and reminds an administrator holding no second factor to add one in the member
-  settings, and one holding a factor but no usable recovery code to make some. No panel widget polls, so a dashboard left open does not
+  settings, and one holding a factor but no usable recovery code to make some. Nothing in the panel polls, so a dashboard left open does not
   keep [the panel's entry](#the-panels-entry) open.
 - **Registering through an administrator invite** lands on the panel, whatever URL the visitor
   asked for before.
@@ -48,7 +48,7 @@ in the phone menu's nav list (`AdminPanelRow`, from the shared `auth.user.canAcc
 in a bar above every page drawn for a GET and in the settings side menu (read in Blade). The administrator may hide the
 bar for themselves (the `ClassicAdminBar` preference); the side menu then also offers to show it again.
 Another member's profile also links to that member's row, the panel's member list narrowed to them
-(`MemberResource::urlFor()`), and offers no operation itself.
+(`MemberListScreen::urlFor()`), and offers no operation itself.
 All of them ask `Member::canAccessPanel()` of the viewer, so no member page tells one member that
 another is an administrator. The panel's sidebar opens with the way back to the site
 ([Admin navigation](admin-navigation.md)). The links are display only: the panel's gate and entry
@@ -77,9 +77,9 @@ route it gates, and each request it lets through starts the period again.
   every address and profile value off the site; all three are rare, so they also need the
   mark's `proven_at` to be within 15 minutes (`AdminEntry::provenRecently()`). Only a stamp sets `proven_at`; the
   requests that keep the mark alive do not move it, and a mark stamped before it existed has none.
-  `FreshAdminEntry` checks it when the action opens and again when it runs, since a modal can stay
-  open past the window; the export runs as a plain POST that streams the file, so its controller
-  makes the second check. A stale proof changes nothing and moves the window to the entry with
+  The member list asks the server for it before it opens the dialog (`FreshProof`), and the server checks
+  it again whenever the operation or the export runs, since a dialog can stay
+  open past the window. A stale proof changes nothing and moves the window to the entry with
   `?again`, which shows the form over a live mark, and from there back to the page. The
   administrator chooses the action again; carrying it over would skip its confirmation.
 - **A second factor, where the host requires one.** With `OPENPNE_ADMIN_REQUIRE_TWO_FACTOR=true` no
@@ -206,7 +206,9 @@ rest of the [scheduled cleanup](runtime.md#scheduled-tasks).
   `AdminOperationSubject` for its name and `EditPage` as the base of its edit page, which tells an edit
   from a save that changes nothing. A settings page takes a `SettingsSnapshot` before its save and
   records the difference after it; one whose form is a single setting group extends
-  [`SettingGroupPage`](../../app/Filament/Support/SettingGroupPage.php), which does so for it. Any other operation calls `RecordAdminOperation` where it is done:
+  [`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php), or `SettingGroupPage` while it is a Filament
+  page, which does so for it. Every [`ItemsScreen`](../../app/Admin/Items/ItemsScreen.php) is
+  recorded by the controller they share, through the same recorder. The row of a settings page holds the class's short name, by which the history finds the screen's label. Any other operation calls `RecordAdminOperation` where it is done:
   the member actions, the panel's own actions, the timeline's delete on the member pages and the
   `openpne:*` commands that act on a member or a setting, which have no administrator to name.
 - **After the operation, never instead of it.** The row is written once the operation is durable, and

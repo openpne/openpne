@@ -33,7 +33,7 @@ class AdminPanelAuthorizationTest extends TestCase
             fn (string $screen): bool => (new ReflectionProperty($screen, 'shouldSkipAuthorization'))->getDefaultValue() !== true,
         ));
 
-        $this->assertGreaterThan(10, count($screens));
+        $this->assertNotEmpty($screens);
         $this->assertSame([], $consulting, 'set `protected static bool $shouldSkipAuthorization = true;` on these');
     }
 

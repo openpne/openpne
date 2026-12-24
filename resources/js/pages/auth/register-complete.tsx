@@ -60,19 +60,19 @@ export default function RegisterComplete() {
                     </div>
 
                     <div className="py-5 last:pb-0">
-                        <Field label={t('%nickname%')} htmlFor="name" error={errors.name}>
+                        <Field label={t('%nickname%')} htmlFor="name" error={errors.name} required>
                             <Input id="name" type="text" name="name" autoComplete="nickname" maxLength={255} autoFocus required value={data.name} onChange={(e) => setData('name', e.target.value)} />
                         </Field>
                     </div>
 
                     <div className="py-5 last:pb-0">
-                        <Field label={t('Password')} htmlFor="password" error={errors.password}>
+                        <Field label={t('Password')} htmlFor="password" error={errors.password} required>
                             <Input id="password" type="password" name="password" autoComplete="new-password" required value={data.password} onChange={(e) => setData('password', e.target.value)} />
                         </Field>
                     </div>
 
                     <div className="py-5 last:pb-0">
-                        <Field label={t('Confirm password')} htmlFor="password_confirmation">
+                        <Field label={t('Confirm password')} htmlFor="password_confirmation" required>
                             <Input id="password_confirmation" type="password" name="password_confirmation" autoComplete="new-password" required value={data.password_confirmation} onChange={(e) => setData('password_confirmation', e.target.value)} />
                         </Field>
                     </div>

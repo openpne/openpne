@@ -27,7 +27,9 @@ An AI client that signs in rather than pasting a token ([mcp.md](mcp.md), "Signi
 client") needs the site to hold an RSA pair. `php artisan passport:keys` writes
 `storage/oauth-private.key` and `storage/oauth-public.key` (so `LARAVEL_STORAGE_PATH` relocates
 them with the rest); `PASSPORT_PRIVATE_KEY` and `PASSPORT_PUBLIC_KEY` carry the same pair in the
-environment instead. Whether the OAuth routes exist (`PassportKeys::present()`) is decided when the
+environment instead. The command is OpenPNE's own (`App\Console\Commands\PassportKeysCommand`): Passport's
+uses phpseclib for this alone, so `composer.json` leaves phpseclib out and OpenSSL makes the pair, with
+`resources/data/openssl.cnf` because the host's own may be missing or broken. Whether the OAuth routes exist (`PassportKeys::present()`) is decided when the
 routes load, so a cached route table is rebuilt after the keys change. Replacing the pair ends every
 access token at once; clients recover by refreshing.
 
@@ -262,16 +264,26 @@ that wait back. A web request that
 runs an artisan command in-process drops the jobs queued before it, and `max_execution_time` counts
 the deferred work with the request: a timeout there is fatal and takes the remaining jobs with it.
 
-**A notification queued by a deferred job is sent there and then**
-([`DeferredQueue`](../../app/Queue/DeferredQueue.php)). The framework would hold it until that job
-ends, and a broadcast queues one per recipient and channel: at about 10,000 recipients they filled a
-128 MB process before the first was sent, and nobody heard of the post. A job that announces to an
-audience ([`Broadcast`](../../app/Queue/Broadcast.php)) runs behind the request's other jobs, so that
-the member a post names and its link card do not wait for the last recipient. Each delivery renews
-`max_execution_time`, so the limit is not spent by the size of the audience; where the host disables
-`set_time_limit()`, fixes the limit (`php_admin_value`), or stops a long process itself, the
-recipients not yet reached stay unnotified. A broadcast still holds one PHP process until its last recipient, which takes minutes on
-a site of thousands of members, so such a site is better served by a worker or by cron.
+**What a broadcast sends is stored and sent by one PHP process at a time**
+([`StoredDeliveries`](../../app/Queue/StoredDeliveries.php)). A job that announces to an audience
+([`Broadcast`](../../app/Queue/Broadcast.php)) runs behind the request's other jobs, writes the rows of the
+notification page, and puts each mail and push into the `jobs` table, in about a second for 2,000 members. Then the process
+that gets a lock sends what is there until nothing is left, pushes ahead of mails, and whoever finds the lock
+taken leaves its own to that one. Sent by each request itself, 2,000 mails at 0.15 s held a process for five minutes, and on a
+host with five of them the fifth such post stopped the site. A thousand mails still take as long as they take: they arrive
+one after the other.
+
+- A delivery that fails is reported and tried again after a minute, three times in all.
+- `max_execution_time` is renewed for each. Where the host disables `set_time_limit()`, fixes the limit
+  (`php_admin_value`), or stops a long process itself, the rest is taken up after a later request of any signed-in
+  member ([`TickHousekeeping`](../../app/Http/Middleware/TickHousekeeping.php)), within five minutes. The delivery it was at
+  goes out again, so that one may arrive twice.
+- The queues have names of their own, `deferred-device` and `deferred-mail`: what an earlier `database` setting left in
+  `default` is not sent months later. A site that moves to a worker with deliveries still waiting has it take
+  them with `queue:work --queue=default,deferred-device,deferred-mail`.
+
+Any other notification queued by a deferred job is sent there and then
+([`DeferredQueue`](../../app/Queue/DeferredQueue.php)); the framework would hold it in memory until that job ends.
 
 A delayed job runs at once on `deferred` as on `sync`, so only a worker waits a delay. `sync` itself
 — every job inside the request, a failing job failing the request — is kept for tests. A host with
@@ -293,7 +305,7 @@ migration an earlier one shipped (`release-compat.sh migrations` holds it to tha
 means changing the check too.
 
 The admin dashboard lists what is not yet done of the settings an operator can put right
-([`FirstStepsWidget`](../../app/Filament/Widgets/FirstStepsWidget.php)), in the check's own lines:
+([`FirstSteps`](../../app/Admin/Dashboard/FirstSteps.php)), in the check's own lines:
 [`SettingsCheck`](../../app/SiteCheck/SettingsCheck.php) judges both. The dashboard leaves out what
 needs a program, a file or the web. While the administrator is the only member it adds the invitation
 of the first ones and, ahead of it, a group that everyone joins on registering
@@ -388,6 +400,5 @@ replies to a post, a fan-out chunk) goes into SQL through `whereIntegerInRaw()` 
 `whereIntegerNotInRaw()`, which write the integers into the statement and bind none. A list that
 has to bind, such as uuid keys or the rows of a multi-row insert, is split under the limit.
 
-Two admin paths still bind per row they change, and fail past the limit on such SQLite: attaching
-banner images (`sync()` in `BannerSettings`, a multi-row insert), and Filament's table reorder on
-every reorderable admin table (one key per row).
+One admin path still binds per row it changes, and fails past the limit on such SQLite: attaching
+banner images (`sync()` in `BannerSettings`, a multi-row insert).

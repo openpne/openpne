@@ -10,26 +10,29 @@ use App\Features\Group\GroupRole;
 use App\Jobs\BroadcastEventPosted;
 use App\Jobs\BroadcastTopicCommentPosted;
 use App\Jobs\BroadcastTopicPosted;
+use App\Listeners\Notifications\SendWebPushNudge;
 use App\Mail\Template\MailTemplate;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
+use App\Notifications\BroadcastFanout;
 use App\Notifications\GroupEvent\EventPostedNotification;
 use App\Notifications\GroupTopic\TopicPostedNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use Tests\Concerns\ReadsBroadcasts;
 use Tests\TestCase;
 
 /** Topic is covered thoroughly; event shares the fan-out, so it gets the smoke path. */
 class BroadcastGroupNewPostTest extends TestCase
 {
+    use ReadsBroadcasts;
     use RefreshDatabase;
 
     private function member(Group $group, ?Member $member = null, GroupRole $role = GroupRole::Member): Member
@@ -56,13 +59,9 @@ class BroadcastGroupNewPostTest extends TestCase
 
         $this->broadcastTopic($topic);
 
-        Notification::assertSentTo(
-            $reader,
-            TopicPostedNotification::class,
-            fn (TopicPostedNotification $n, array $channels) => $n->topic->is($topic) && $channels === ['mail', 'database'],
-        );
-        Notification::assertNotSentTo($author, TopicPostedNotification::class);
-        Notification::assertNotSentTo($stranger, TopicPostedNotification::class);
+        $this->assertSame(['mail', 'database'], $this->channelsTold($reader, TopicPostedNotification::class));
+        $this->assertSame([], $this->channelsTold($author, TopicPostedNotification::class));
+        $this->assertSame([], $this->channelsTold($stranger, TopicPostedNotification::class));
     }
 
     public function test_banned_and_blocked_members_are_excluded(): void
@@ -78,8 +77,8 @@ class BroadcastGroupNewPostTest extends TestCase
 
         $this->broadcastTopic($topic);
 
-        Notification::assertNotSentTo($banned, TopicPostedNotification::class);
-        Notification::assertNotSentTo($blocked, TopicPostedNotification::class);
+        $this->assertSame([], $this->channelsTold($banned, TopicPostedNotification::class));
+        $this->assertSame([], $this->channelsTold($blocked, TopicPostedNotification::class));
     }
 
     public function test_opting_out_of_the_kind_drops_the_channel(): void
@@ -93,11 +92,7 @@ class BroadcastGroupNewPostTest extends TestCase
 
         $this->broadcastTopic($topic);
 
-        Notification::assertSentTo(
-            $reader,
-            TopicPostedNotification::class,
-            fn (TopicPostedNotification $n, array $channels) => $channels === ['database'],
-        );
+        $this->assertSame(['database'], $this->channelsTold($reader, TopicPostedNotification::class));
     }
 
     public function test_a_disabled_template_drops_the_mail_leg_for_everyone(): void
@@ -112,11 +107,7 @@ class BroadcastGroupNewPostTest extends TestCase
 
         $this->broadcastTopic($topic);
 
-        Notification::assertSentTo(
-            $reader,
-            TopicPostedNotification::class,
-            fn (TopicPostedNotification $n, array $channels) => $channels === ['database'],
-        );
+        $this->assertSame(['database'], $this->channelsTold($reader, TopicPostedNotification::class));
     }
 
     public function test_a_member_without_an_address_gets_the_feed_row_but_no_mail(): void
@@ -129,11 +120,7 @@ class BroadcastGroupNewPostTest extends TestCase
 
         $this->broadcastTopic($topic);
 
-        Notification::assertSentTo(
-            $noAddress,
-            TopicPostedNotification::class,
-            fn (TopicPostedNotification $n, array $channels) => $channels === ['database'],
-        );
+        $this->assertSame(['database'], $this->channelsTold($noAddress, TopicPostedNotification::class));
     }
 
     public function test_a_block_made_during_the_broadcast_holds_for_the_members_still_to_come(): void
@@ -156,15 +143,15 @@ class BroadcastGroupNewPostTest extends TestCase
             DB::table('member_blocks')->delete();
             DB::table('notifications')->delete();
             $made = false;
-            Event::listen(function (NotificationSending $event) use (&$made, $author, $blocker, $ownerBlocked): void {
-                if (! $made) {
+            DB::listen(function (QueryExecuted $query) use (&$made, $author, $blocker, $ownerBlocked): void {
+                if (! $made && str_starts_with($query->sql, 'insert into') && str_contains($query->sql, 'notifications')) {
                     $made = true;
                     (new BlockMember)($blocker, $author);
                     (new BlockMember)($author, $ownerBlocked);
                 }
             });
 
-            app()->call([$job, 'handle'], ['fanout' => new GroupNewPostFanout(chunk: 1)]);
+            app()->call([$job, 'handle'], ['fanout' => new GroupNewPostFanout(new BroadcastFanout(app(SendWebPushNudge::class), chunk: 1))]);
 
             $this->assertTrue($made);
             $this->assertEqualsCanonicalizing(
@@ -185,7 +172,7 @@ class BroadcastGroupNewPostTest extends TestCase
 
         app()->call([new BroadcastEventPosted((int) $event->getKey()), 'handle']);
 
-        Notification::assertSentTo($reader, EventPostedNotification::class);
-        Notification::assertNotSentTo($author, EventPostedNotification::class);
+        $this->assertNotSame([], $this->channelsTold($reader, EventPostedNotification::class));
+        $this->assertSame([], $this->channelsTold($author, EventPostedNotification::class));
     }
 }

@@ -134,11 +134,11 @@ final class TalkSampleDigest
         // `(group_message_id, number)` is not unique, so a tie on the number is broken by the id.
         $first = GroupMessageImage::query()
             ->whereIn('group_message_images.group_message_id', $parents->keys())
-            ->whereIn('group_message_images.file_id', PostAttachments::pictureFileIds())
+            ->tap(fn (Builder $slots) => PostAttachments::onlyPictures($slots, 'group_message_images.file_id'))
             ->whereNotExists(fn (QueryBuilder $earlier) => $earlier
                 ->from('group_message_images as earlier')
                 ->whereColumn('earlier.group_message_id', 'group_message_images.group_message_id')
-                ->whereIn('earlier.file_id', PostAttachments::pictureFileIds())
+                ->tap(fn (QueryBuilder $slots) => PostAttachments::onlyPictures($slots, 'earlier.file_id'))
                 ->where(fn (QueryBuilder $before) => $before
                     ->whereColumn('earlier.number', '<', 'group_message_images.number')
                     ->orWhere(fn (QueryBuilder $tied) => $tied
@@ -226,7 +226,7 @@ final class TalkSampleDigest
         $candidates = GroupMessageImage::query()
             ->join('group_messages', 'group_messages.id', '=', 'group_message_images.group_message_id')
             ->whereIn('group_message_images.group_message_id', $parents->keys())
-            ->whereIn('group_message_images.file_id', PostAttachments::pictureFileIds())
+            ->tap(fn (Builder $slots) => PostAttachments::onlyPictures($slots, 'group_message_images.file_id'))
             ->with('file')
             ->orderBy('group_messages.created_at')
             ->orderBy('group_messages.id')

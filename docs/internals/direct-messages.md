@@ -68,6 +68,12 @@ A receipt's `read_at` is its recipient's own state — the unread line, the badg
 **the sender is never told** whether the counterpart has opened a message: nothing the screens or the
 MCP tools give the sender varies with it.
 
+## Search
+
+Modern's search screen has a tab for the reader's own messages, over the same set as their conversations
+([search.md](search.md#messages-are-read-from-two-sides)); `ConversationListBeltTest` holds the two
+together. A sent message opens in its recipient's conversation, and one sent to several in the first's.
+
 ## Writing
 
 `POST /messages/{member}` writes through

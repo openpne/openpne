@@ -18,7 +18,8 @@ one column at the middle of the row in one type. Only a place's name can be pres
 
 [`headerOf`](../../resources/js/lib/member-chrome.ts) chooses that name for both the header and the
 place bar, and [`HeaderName`](../../resources/js/components/header-name.tsx) draws it in both. The
-header ends in the menu, which a talk's search stands beside; there a name too long for the middle
+header ends in the menu, which the search of a talk, of the list of rooms or of the conversations stands
+beside; there a name too long for the middle
 runs toward the site mark. There is no back control: swipe, the browser and the site mark are the ways
 out. A compose sheet keeps its own header and draws no bottom tabs
 ([feature-modules.md](feature-modules.md), "Surface responsibilities").
@@ -102,13 +103,19 @@ again at the head of the content column as a sticky place bar
 face. Content starts 32px below the bar on every screen that has one; a screen with none keeps the
 frame's own 32px above its content. A hub's action stands at the end of the bar, as its h1 is not
 drawn; a screen whose h1 is drawn keeps its action beside the h1. A talk's search stands at the end of
-the bar all the same, since the talk opens at its foot, away from the h1.
+the bar all the same, since the talk opens at its foot, away from the h1, and that of a hub before its
+action.
 
 The bar is one height on every screen that has one, and the shell publishes it there as
 `--modern-place-bar`. Whatever sticks below the bar adds it to its own offset (`top-below-place-*`),
 an anchor adds it to its scroll margin (`scroll-mt-below-place-*`), and a focused control in
 `<main>` outside a sticky element takes it, with the phone's header and bottom tabs, as its scroll
-margin. A screen with no place bar leaves the variable unset.
+margin. A screen with no place bar leaves the variable unset. What floats above the bottom tabs or the composer
+counts as well, as `--modern-over-foot`: the shell sets it where it draws the action button on a phone, and a
+floating control of a page's own is marked `data-over-foot`.
+
+A form the server refused is brought to its first refused field
+([`focus-first-error.ts`](../../resources/js/lib/focus-first-error.ts)), which the field's own `aria-invalid` finds.
 
 ## Content kinds
 

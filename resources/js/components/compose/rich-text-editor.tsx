@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { EditorContent, useEditor } from '@tiptap/react';
 import type { Editor } from '@tiptap/core';
@@ -653,14 +653,14 @@ export default function RichTextEditor({
         }),
     );
 
-    const editor = useEditor({ ...baseOptions, immediatelyRender: false, shouldRerenderOnTransaction: true });
-
-    // The construction-time attributes are read once; push changes (a validation error arriving
-    // after mount must toggle aria-invalid/aria-describedby on the live editable).
+    // Among the options, since useEditor puts its options back on every render: attributes set on the editor
+    // alone, such as an error that arrives after mount, would last until the next one.
     const attributesKey = JSON.stringify(attributes);
-    useEffect(() => {
-        editor?.setOptions({ editorProps: { attributes: composeEditorAttributes(JSON.parse(attributesKey) as Record<string, string>) } });
-    }, [editor, attributesKey]);
+    const editorProps = useMemo(
+        () => ({ ...baseOptions.editorProps, attributes: composeEditorAttributes(JSON.parse(attributesKey) as Record<string, string>) }),
+        [baseOptions, attributesKey],
+    );
+    const editor = useEditor({ ...baseOptions, editorProps, immediatelyRender: false, shouldRerenderOnTransaction: true });
 
     const isCompact = useIsCompact();
 

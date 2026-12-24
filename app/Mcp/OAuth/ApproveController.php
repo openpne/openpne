@@ -51,7 +51,7 @@ class ApproveController
 
         // Another tab's request is left in the session: only the screen that holds its token ends it.
         if (! is_string($session->get('authToken')) || ! hash_equals($session->get('authToken'), $token)) {
-            return ConsentPage::ended($request, __('This connection request has expired. Please start again from the app.'));
+            return ConsentPage::unanswerable($request, $request->validated('request'));
         }
 
         /** @var Member $viewer */
@@ -113,7 +113,7 @@ class ApproveController
         }
 
         if ($done === null) {
-            return ConsentPage::ended($request, __('This connection request has expired. Please start again from the app.'));
+            return ConsentPage::unanswerable($request, $id);
         }
 
         [$response, $member, $clientId] = $done;

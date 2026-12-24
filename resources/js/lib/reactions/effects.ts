@@ -66,8 +66,6 @@ export function playEffect(effect: ReactionEffect, on: Element, force = false): 
         for (let i = 0; i < 9; i++) {
             const copy = document.createElement('span');
             copy.style.fontSize = '24px';
-            // In the admin panel's preview Alpine would bind the copy again, outside the data its attributes name.
-            copy.setAttribute('x-ignore', '');
             copy.append(face.cloneNode(true));
             const x = spread(150);
             const y = -150 - Math.random() * 130;

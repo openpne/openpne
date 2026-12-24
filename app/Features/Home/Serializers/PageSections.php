@@ -32,7 +32,7 @@ final class PageSections
      *
      * @param  Collection<int, Diary>  $diaries  images.file eager-loaded by the caller
      * @param  Collection<int, TimelinePost>  $posts
-     * @return list<array{source: 'diary'|'timeline', href: string, image: array}>
+     * @return list<array{source: 'diary'|'timeline', href: string, at: string, image: array}>
      */
     public static function photos(Collection $diaries, Collection $posts): array
     {
@@ -60,7 +60,7 @@ final class PageSections
      * so a caller whose shaping costs something per picture pays only for the tiles shown.
      *
      * @param  list<array{source: string, at: \DateTimeInterface, id: int, href: string, images: iterable<array>}>  $parents
-     * @return list<array{source: string, href: string, image: array}>
+     * @return list<array{source: string, href: string, at: string, image: array}>
      */
     public static function photosFromParents(array $parents): array
     {
@@ -71,7 +71,7 @@ final class PageSections
         $photos = [];
         foreach ($parents as $parent) {
             foreach ($parent['images'] as $image) {
-                $photos[] = ['source' => $parent['source'], 'href' => $parent['href'], 'image' => $image];
+                $photos[] = ['source' => $parent['source'], 'href' => $parent['href'], 'at' => $parent['at']->format(DATE_ATOM), 'image' => $image];
 
                 if (count($photos) === self::PHOTOS) {
                     return $photos;

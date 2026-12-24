@@ -1,5 +1,17 @@
 <?php
 
+use App\Admin\AdminApp;
+use App\Admin\Http\ContentController;
+use App\Admin\Http\DashboardController;
+use App\Admin\Http\FilesController;
+use App\Admin\Http\FreshProof;
+use App\Admin\Http\GroupsController;
+use App\Admin\Http\InvitesController;
+use App\Admin\Http\ItemsController;
+use App\Admin\Http\MembersController;
+use App\Admin\Http\OperationHistoryController;
+use App\Admin\Http\SettingsController;
+use App\Admin\Members\MemberOperation;
 use App\Auth\PassportKeys;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Captcha\Captcha;
@@ -79,6 +91,7 @@ use App\Http\Controllers\LinkCardImageController;
 use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\PublicFileController;
 use App\Http\Controllers\SecurityTxtController;
+use App\Http\Controllers\SignedInDownloadController;
 use App\Http\Controllers\SiteIconController;
 use App\Http\Controllers\UploadBoxFileController;
 use App\Http\Middleware\AsBackgroundFetch;
@@ -87,6 +100,7 @@ use App\Http\Middleware\EnsureMemberInviteAllowed;
 use App\Http\Middleware\EnsureOpenRegistration;
 use App\Http\Middleware\EnsureTimelinePostingEnabled;
 use App\Http\Middleware\EnsureWebPublicDiaryEnabled;
+use App\Http\Middleware\LandOnDownloadPage;
 use App\Http\Middleware\NoReferrer;
 use App\Http\Middleware\NoStore;
 use App\Http\Middleware\RedirectOpenpne2Urls;
@@ -130,8 +144,7 @@ Route::post('/locale', function (Request $request) {
         }
     }
 
-    // A full page load: the React i18n provider reads `locale` only at app boot, so an XHR-followed
-    // 302 would leave it on the old locale.
+    // A full page load leaves nothing that was drawn, or fetched ahead, in the old locale.
     $target = SameOriginReferer::namedOr($request, route('home'));
     if ($request->header('X-Inertia')) {
         return Inertia::location($target);
@@ -155,6 +168,62 @@ Route::post('/admin/locale/session', function (Request $request) {
 
 // Under /admin so EnsureAdministrator gates it.
 Route::post('/admin/members/export', MemberExportController::class)->name('admin.members.export');
+
+// The screens of the admin app (App\Admin\AdminApp). Under /admin so EnsureAdministrator gates them, and kept by no browser:
+// after a sign-out, Back with the network cut off would show the members and their addresses.
+Route::middleware(NoStore::class.':recorded')->group(function () {
+    Route::prefix('/admin/members')->name('admin.members')->group(function () {
+        Route::get('/', [MembersController::class, 'index']);
+        Route::post('/proof', FreshProof::class)->name('.proof');
+        Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->whereIn('operation', MemberOperation::cases())->name('.operate')
+            ->missing(fn (Request $request) => MembersController::gone($request));
+    });
+    Route::prefix('/admin/posts')->name('admin.posts')->group(function () {
+        Route::get('/', [ContentController::class, 'index']);
+        Route::delete('/{kind}/{id}', [ContentController::class, 'destroy'])->where('id', '[0-9]{1,18}')->name('.destroy');
+    });
+    Route::prefix('/admin/files')->name('admin.files')->group(function () {
+        Route::get('/', [FilesController::class, 'index']);
+        Route::post('/upload', [FilesController::class, 'store'])->name('.upload');
+        Route::post('/delete', [FilesController::class, 'destroy'])->name('.destroy');
+    });
+    Route::prefix('/admin/groups')->name('admin.groups')->missing(fn (Request $request) => GroupsController::gone($request))->group(function () {
+        Route::get('/', [GroupsController::class, 'index']);
+        Route::get('/{group}/edit', [GroupsController::class, 'edit'])->whereNumber('group')->name('.edit');
+        Route::post('/{group}', [GroupsController::class, 'update'])->whereNumber('group')->name('.update');
+        Route::delete('/{group}', [GroupsController::class, 'destroy'])->whereNumber('group')->name('.destroy');
+        Route::post('/{group}/default', [GroupsController::class, 'makeDefault'])->whereNumber('group')->name('.default');
+        Route::post('/{group}/members', [GroupsController::class, 'addAllMembers'])->whereNumber('group')->name('.members');
+    });
+    Route::get('/admin/operations', OperationHistoryController::class)->name('admin.operations');
+    // The addresses of the lists that the posts screen took the place of.
+    foreach (['diaries' => 'diaries', 'diary-comments' => 'diary-comments', 'group-topics' => 'topics', 'group-events' => 'events'] as $old => $kind) {
+        Route::redirect("/admin/{$old}/{any?}", "/admin/posts?kind={$kind}")->where('any', '.*');
+    }
+    Route::get('/admin', [DashboardController::class, 'show'])->name('admin.dashboard');
+    Route::post('/admin/dashboard/default-group', [DashboardController::class, 'createDefaultGroup'])->name('admin.dashboard.default_group');
+    Route::prefix('/admin/invite-members')->name('admin.invites')->group(function () {
+        Route::get('/', [InvitesController::class, 'index']);
+        Route::post('/', [InvitesController::class, 'send'])->name('.send');
+        Route::post('/revoke', [InvitesController::class, 'revoke'])->name('.revoke');
+        Route::post('/links/{link}/stop', [InvitesController::class, 'stopLink'])->whereNumber('link')->name('.stop_link')
+            ->missing(fn () => InvitesController::linkGone());
+    });
+    Route::prefix('/admin/{items}')->where(['items' => implode('|', array_keys(AdminApp::items())), 'id' => '[0-9]{1,18}'])->name('admin.items')->group(function () {
+        Route::get('/', [ItemsController::class, 'index']);
+        Route::post('/', [ItemsController::class, 'store'])->name('.store');
+        Route::get('/create', [ItemsController::class, 'create'])->name('.create');
+        Route::put('/order', [ItemsController::class, 'reorder'])->name('.reorder');
+        Route::get('/{id}/edit', [ItemsController::class, 'edit'])->name('.edit');
+        Route::post('/{id}', [ItemsController::class, 'update'])->name('.update');
+        Route::put('/{id}/enabled', [ItemsController::class, 'enable'])->name('.enable');
+        Route::delete('/{id}', [ItemsController::class, 'destroy'])->name('.destroy');
+    });
+    Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
+        Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
+        Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
+    });
+});
 
 // Under /admin so EnsureAdministrator gates it.
 Route::post('/admin/site-icon/raster', [SiteIconRasterController::class, 'store'])->name('admin.site_icon.raster');
@@ -472,12 +541,16 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     }
 
     // OpenPNE 3 upload-plugin links (/f/show/{id}.{ext}); the extension is whatever the uploader's name ended in.
-    Route::get('/f/show/{file}', [LegacyUploadFileController::class, 'show'])
+    Route::get('/f/show/{file}', [LegacyUploadFileController::class, 'show'])->middleware(LandOnDownloadPage::class)
         ->where('file', '[0-9]+(\\..*)?')->name('file.legacy_upload');
+    Route::get(SignedInDownloadController::PREFIX.'/f/show/{file}', [SignedInDownloadController::class, 'legacy'])
+        ->where('file', '[0-9]+(\\..*)?')->name('file.legacy_upload.signed_in');
 
     // An upload-box file's pasted address, outside the unit's gate so switching the page off keeps pasted links working.
-    Route::get('/f/{file}', [UploadBoxFileController::class, 'show'])
+    Route::get('/f/{file}', [UploadBoxFileController::class, 'show'])->middleware(LandOnDownloadPage::class)
         ->where('file', '[A-Za-z0-9]{40}(\\.[^/]*)?')->name('file.upload_box');
+    Route::get(SignedInDownloadController::PREFIX.'/f/{file}', [SignedInDownloadController::class, 'uploadBox'])
+        ->where('file', '[A-Za-z0-9]{40}(\\.[^/]*)?')->name('file.upload_box.signed_in');
 
     Route::middleware(EnsureFeatureEnabled::class.':uploadFile')->controller(UploadFileController::class)->group(function () {
         Route::get('/files', 'index')->name('upload_file.index');
@@ -937,7 +1010,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // OpenPNE 3 /community/* redirects, GET only: a POST submit is not a bookmarkable URL.
     Route::prefix('community')->middleware(EnsureFeatureEnabled::class.':group')->group(function () {
         $byQueryId = fn (string $route) => function (Request $request) use ($route) {
-            abort_unless(ctype_digit((string) $request->query('id')), 404);
+            $id = $request->query('id');
+            abort_unless(is_string($id) && ctype_digit($id), 404);
 
             return redirect()->route($route, ['group' => $request->integer('id')]
                 + array_diff_key($request->query(), ['id' => null]));

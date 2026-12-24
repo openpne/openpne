@@ -121,7 +121,7 @@ function WordStickers({
                         aria-pressed={word === words}
                         onClick={() => onWords(word)}
                         className={cn(
-                            'min-h-9 max-w-full rounded-full border border-input bg-background px-3 text-sm transition-colors hover:border-selected/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            'min-h-9 max-w-full rounded-full border border-input bg-background px-3 text-sm transition-colors hover:border-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                             word === words && 'border-selected bg-selected/10',
                         )}
                     >

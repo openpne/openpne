@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\AdminOperations;
 
+use App\Admin\AdminApp;
 use App\Mail\Template\MailTemplate;
 use App\Models\AdminOperation;
 use App\Models\Member;
@@ -121,9 +122,13 @@ final class AdminOperationText
     /** @param  string|null  $screen  the page's class name without its namespace; one renamed or removed since has no label */
     private static function screen(?string $screen): ?string
     {
-        $page = 'App\\Filament\\Pages\\'.$screen;
+        if ($screen === null) {
+            return null;
+        }
 
-        return $screen !== null && class_exists($page) ? $page::getNavigationLabel() : null;
+        $page = collect(AdminApp::SETTINGS)->first(static fn (string $settings): bool => class_basename($settings) === $screen, 'App\\Filament\\Pages\\'.$screen);
+
+        return class_exists($page) ? $page::getNavigationLabel() : null;
     }
 
     /** Null for an item that only its screen names. */

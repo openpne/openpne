@@ -92,3 +92,8 @@ calls by design. Regenerate only when:
 
 - release preparation finds upstream drift (roughly annual), or
 - operational signals (reject patterns in the security log, an incident) suggest the floor is weak.
+
+# openssl.cnf
+
+Handed to OpenSSL when `php artisan passport:keys` makes the OAuth signing keys, so that the host's own
+file is not needed (`docs/internals/runtime.md`, "OAuth signing keys").

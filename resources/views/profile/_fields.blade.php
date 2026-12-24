@@ -8,6 +8,16 @@
         $valueKey = "profile.{$id}";
         $current = old($valueKey, $field->value);
         $fieldId = 'profile_'.$profile->name.'_value';
+        // What the browser may fill in, for the ready-made fields that ask for the member's own.
+        $autocomplete = match ($profile->name) {
+            'op_preset_birthday' => 'bday',
+            'op_preset_country' => 'country',
+            'op_preset_postal_code' => 'postal-code',
+            'op_preset_region' => 'address-level1',
+            'op_preset_sex' => 'sex',
+            'op_preset_telephone_number' => 'tel',
+            default => null,
+        };
         $widgetClass = match ($profile->form_type) {
             'checkbox' => 'input_checkbox',
             'radio' => 'input_radio',
@@ -27,7 +37,7 @@
                     @break
 
                 @case('select')
-                    <select id="{{ $fieldId }}" name="profile[{{ $id }}]">
+                    <select id="{{ $fieldId }}" name="profile[{{ $id }}]"@if ($autocomplete) autocomplete="{{ $autocomplete }}"@endif>
                         <option value="">{{ __('Please Select') }}</option>
                         @foreach ($profile->choices($lang) as $choice)
                             <option value="{{ $choice['id'] }}" @selected((string) $current === (string) $choice['id'])>{{ $choice['caption'] }}</option>
@@ -53,11 +63,11 @@
                     @break
 
                 @case('date')
-                    <input type="date" class="input_text" id="{{ $fieldId }}" name="profile[{{ $id }}]" value="{{ $current }}">
+                    <input type="date" class="input_text" id="{{ $fieldId }}" name="profile[{{ $id }}]" value="{{ $current }}"@if ($autocomplete) autocomplete="{{ $autocomplete }}"@endif>
                     @break
 
                 @case('country_select')
-                    <select id="{{ $fieldId }}" name="profile[{{ $id }}]">
+                    <select id="{{ $fieldId }}" name="profile[{{ $id }}]"@if ($autocomplete) autocomplete="{{ $autocomplete }}"@endif>
                         <option value="">{{ __('Please Select') }}</option>
                         @foreach (app(\App\Services\CountryListService::class)->getOptions($lang) as $code => $countryName)
                             <option value="{{ $code }}" @selected((string) $current === $code)>{{ $countryName }}</option>
@@ -67,7 +77,7 @@
 
                 @case('region_select')
                     @php $regionOptions = app(\App\Services\RegionListService::class)->getOptions($profile->value_type, $lang); @endphp
-                    <select id="{{ $fieldId }}" name="profile[{{ $id }}]">
+                    <select id="{{ $fieldId }}" name="profile[{{ $id }}]"@if ($autocomplete) autocomplete="{{ $autocomplete }}"@endif>
                         <option value="">{{ __('Please Select') }}</option>
                         @if (($profile->value_type ?: 'string') === 'string')
                             @foreach ($regionOptions as $countryName => $regions)
@@ -86,7 +96,7 @@
                     @break
 
                 @default
-                    <input type="text" class="input_text" id="{{ $fieldId }}" name="profile[{{ $id }}]" value="{{ $current }}">
+                    <input type="text" class="input_text" id="{{ $fieldId }}" name="profile[{{ $id }}]" value="{{ $current }}"@if ($autocomplete) autocomplete="{{ $autocomplete }}"@endif>
             @endswitch
 
             @error($valueKey)<p class="error">{{ $message }}</p>@enderror

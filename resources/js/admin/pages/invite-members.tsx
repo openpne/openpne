@@ -1,0 +1,266 @@
+import { router, useForm } from '@inertiajs/react';
+import { CircleX } from 'lucide-react';
+import { useRef } from 'react';
+import { DataList, type Column, type ListProps } from '@/admin/components/data-list';
+import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
+import { useSaveKey } from '@/admin/use-save-key';
+import { useConfirm, type ConfirmOptions } from '@/components/confirm-dialog';
+import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
+import { Heading } from '@/components/ui/heading';
+import { Panel } from '@/components/ui/surface';
+import { Textarea } from '@/components/ui/textarea';
+import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
+
+interface PendingLink {
+    id: number;
+    email: string;
+    source: string;
+    byMember: boolean;
+    inviter: string | null;
+    createdAt: string | null;
+    expiresAt: string | null;
+}
+
+interface InviteLink {
+    id: number;
+    member: string;
+    uses: number;
+    maxUses: number | null;
+    createdAt: string | null;
+    expiresAt: string;
+}
+
+/** App\Admin\Members\InviteMembers::toProps() */
+interface Props extends ScreenProps {
+    full: boolean;
+    list: ListProps<PendingLink>;
+    maxSelected: number;
+    inviteLinks: InviteLink[];
+}
+
+export default function InviteMembersPage({ title, url, note, links, full, list, maxSelected, inviteLinks }: Props) {
+    return (
+        <>
+            <ScreenHead title={title} note={note} links={links} />
+            {/* The list stays when the form gives way: revoking a link is one way to free a seat. */}
+            {full ? <NoSeatLeft /> : <InviteForm url={url} />}
+            <PendingLinks url={url} list={list} maxSelected={maxSelected} />
+            {inviteLinks.length > 0 && <InviteLinks url={url} links={inviteLinks} />}
+        </>
+    );
+}
+
+function NoSeatLeft() {
+    const t = useT();
+
+    return (
+        <Panel>
+            <div className="space-y-2 text-sm">
+                <p>{t('The site is at its member capacity, so no one can be invited.')}</p>
+                <p>{t('To invite someone, remove a member, revoke a pending link below or raise the member capacity.')}</p>
+            </div>
+        </Panel>
+    );
+}
+
+function InviteForm({ url }: { url: string }) {
+    const t = useT();
+    const form = useForm({ emails: '' });
+    const formRef = useRef<HTMLFormElement>(null);
+    useUnsavedGuard(form.data.emails.trim() !== '');
+    useSaveKey(formRef);
+
+    return (
+        <Panel>
+            <form
+                ref={formRef}
+                noValidate
+                className="max-w-3xl space-y-4"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!form.processing) {
+                        form.post(url, {
+                            preserveScroll: 'errors',
+                            onSuccess: () => form.setData({ emails: '' }),
+                        });
+                    }
+                }}
+            >
+                <Field
+                    label={t('Email addresses')}
+                    help={t('Enter one email address per line. Each receives a registration link.')}
+                    error={form.errors.emails}
+                    required
+                >
+                    <Textarea
+                        rows={6}
+                        inputMode="email"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        value={form.data.emails}
+                        onChange={(event) => form.setData('emails', event.target.value)}
+                    />
+                </Field>
+                <Button type="submit" loading={form.processing}>
+                    {t('Send invitations')}
+                </Button>
+            </form>
+        </Panel>
+    );
+}
+
+function PendingLinks({ url, list, maxSelected }: { url: string; list: ListProps<PendingLink>; maxSelected: number }) {
+    const t = useT();
+    const confirm = useConfirm();
+    const columns: Column<PendingLink>[] = [
+        { key: 'email', label: t('Email address'), phone: 'title', cell: (row) => <span className="wrap-anywhere">{row.email}</span> },
+        { key: 'source', label: t('Type'), nowrap: true, cell: (row) => row.source },
+        { key: 'inviter', label: t('Invited by'), cell: (row) => row.inviter },
+        { key: 'created_at', label: t('Issued at'), sortable: true, nowrap: true, cell: (row) => row.createdAt },
+        { key: 'expires_at', label: t('Expires at'), nowrap: true, cell: (row) => row.expiresAt },
+    ];
+
+    const revoke = async (ids: number[], question: ConfirmOptions, before?: () => void) => {
+        if (await confirm({ ...question, danger: true, whole: true })) {
+            before?.();
+            // From its top, where the page says what came of it.
+            router.post(`${url}/revoke`, { ids });
+        }
+    };
+
+    return (
+        <section className="space-y-3">
+            <div className="space-y-1">
+                <Heading as="h2" variant="section">
+                    {t('Pending registration links')}
+                </Heading>
+                <p className="text-sm text-muted-foreground">
+                    {t('Invitations and sign-up requests whose link has not been used yet. Each link works until it is used, expires or is revoked.')}
+                </p>
+            </div>
+            {list.meta.total === 0 && list.state.q === '' ? (
+                <Panel>
+                    <p className="text-sm text-muted-foreground">{t('No pending links')}</p>
+                </Panel>
+            ) : (
+                <DataList
+                    name="pending-links"
+                    title={t('Pending registration links')}
+                    list={list}
+                    columns={columns}
+                    searchLabel={t('Email address')}
+                    rowLabel={(row) => row.email}
+                    rowActions={(row) => (
+                        <EndButton
+                            label={t('Revoke link')}
+                            of={row.email}
+                            onClick={() =>
+                                void revoke([row.id], {
+                                    title: t('Revoke this link?'),
+                                    description: [
+                                        t(
+                                            ':email can no longer register with this link, nor with one reissued on this row since this list was shown. They are not told.',
+                                            { email: row.email },
+                                        ),
+                                        ...(row.byMember
+                                            ? [
+                                                  t(
+                                                      'If you invite the address again yourself, registering will not make them a %friend% of the member who invited them.',
+                                                  ),
+                                              ]
+                                            : []),
+                                    ].join('\n'),
+                                    confirmLabel: t('Revoke link'),
+                                })
+                            }
+                        />
+                    )}
+                    maxChosen={maxSelected}
+                    bulkActions={(ids, clear) => (
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() =>
+                                void revoke(
+                                    ids,
+                                    {
+                                        title: t('Revoke the selected links?'),
+                                        description: t(
+                                            'The selected links stop working, as does a link reissued on the same row since this list was shown, unless it became an administrator role invite. The people they were sent to are not told.',
+                                        ),
+                                        confirmLabel: t('Revoke selected links'),
+                                    },
+                                    clear,
+                                )
+                            }
+                        >
+                            {t('Revoke selected links')}
+                        </Button>
+                    )}
+                />
+            )}
+        </section>
+    );
+}
+
+function InviteLinks({ url, links }: { url: string; links: InviteLink[] }) {
+    const t = useT();
+    const confirm = useConfirm();
+
+    const stop = async (link: InviteLink) => {
+        const sure = await confirm({
+            title: t('Stop this invite link?'),
+            description: t('No one can register with it any more, including people who have already been mailed.'),
+            confirmLabel: t('Stop link'),
+            danger: true,
+            whole: true,
+        });
+        if (sure) {
+            router.post(`${url}/links/${link.id}/stop`);
+        }
+    };
+
+    return (
+        <section className="space-y-3">
+            <div className="space-y-1">
+                <Heading as="h2" variant="section">
+                    {t('Invite links')}
+                </Heading>
+                <p className="text-sm text-muted-foreground">{t('Invite links members have made that still work.')}</p>
+            </div>
+            <Panel flush>
+                <ul className="divide-y divide-border">
+                    {links.map((link) => (
+                        <li key={link.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+                            <div className="flex min-w-0 flex-1 flex-wrap gap-x-6 gap-y-1">
+                                <span className="min-w-0 flex-[1_1_100%] wrap-anywhere">{link.member}</span>
+                                <span className="text-muted-foreground">
+                                    {t('Registered')}: {link.uses} / {link.maxUses ?? t('No limit')}
+                                </span>
+                                <span className="text-muted-foreground">
+                                    {t('Issued at')}: {link.createdAt}
+                                </span>
+                                <span className="text-muted-foreground">
+                                    {t('Expires at')}: {link.expiresAt}
+                                </span>
+                            </div>
+                            <EndButton label={t('Stop link')} of={link.member} onClick={() => void stop(link)} />
+                        </li>
+                    ))}
+                </ul>
+            </Panel>
+        </section>
+    );
+}
+
+/** What ends one link, at the end of its row. */
+function EndButton({ label, of, onClick }: { label: string; of: string; onClick: () => void }) {
+    return (
+        <Button variant="ghost" size="sm" className="shrink-0" aria-label={`${label}: ${of}`} onClick={onClick}>
+            <CircleX className="size-4" aria-hidden />
+            <span className="max-sm:hidden whitespace-nowrap">{label}</span>
+        </Button>
+    );
+}

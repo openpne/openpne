@@ -1,4 +1,4 @@
-// Classic's chips and the admin panel's previews ask for an effect with this event, from the control it plays on.
+// Classic's chips ask for an effect with this event, from the control it plays on.
 import { playEffect, type ReactionEffect } from '@/lib/reactions/effects';
 
 document.addEventListener('reaction-effect:play', (event) => {

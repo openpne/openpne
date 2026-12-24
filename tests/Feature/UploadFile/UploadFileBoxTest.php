@@ -165,7 +165,7 @@ class UploadFileBoxTest extends TestCase
         $this->actingAs($blocked)->get("/f/{$file->name}.pdf")->assertNotFound();
         $this->freshRequestState();
         $this->get("/f/{$file->name}.pdf")->assertRedirect(route('login'));
-        $this->assertSame(url("/f/{$file->name}.pdf"), session('url.intended'));
+        $this->assertSame(url("/signed-in/f/{$file->name}.pdf"), session('url.intended'));
     }
 
     public function test_only_an_upload_answers_at_the_name_form(): void

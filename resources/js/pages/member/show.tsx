@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Activity, ChevronRight, IdCard } from 'lucide-react';
+import { ChevronRight, Clock, IdCard } from 'lucide-react';
 import { UserText } from '@/components/user-text';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
@@ -97,7 +97,7 @@ export default function MemberShow() {
             )}
 
             {(photos || diaries) && (
-                <HomeSection title={t('Recent moments')} icon={Activity} bodyClassName="space-y-5">
+                <HomeSection title={t('Recent moments')} icon={Clock} bodyClassName="space-y-5">
                     {photos && (
                         <SubSection title={t('Recent photos')}>
                             <PhotoGrid photos={recentPhotos} />

@@ -3,6 +3,7 @@ import { type useShrunkPick } from '@/components/images-field';
 import { assignToInput } from '@/lib/file-drop';
 import { useT } from '@/lib/i18n';
 import { useDropTarget } from '@/lib/use-drop-target';
+import { useSubmitHold } from '@/lib/use-submit-hold';
 import { cn } from '@/lib/utils';
 
 /**
@@ -16,6 +17,8 @@ export function SingleImageInput({
     paste = false,
     pictures = true,
     picked,
+    'aria-invalid': invalid,
+    'aria-describedby': describedBy,
 }: {
     id: string;
     name?: string;
@@ -24,14 +27,19 @@ export function SingleImageInput({
     paste?: boolean;
     pictures?: boolean;
     picked: ReturnType<typeof useShrunkPick> & { dialog?: ReactNode; pending?: boolean };
+    /** From the `Field` around it. */
+    'aria-invalid'?: boolean;
+    'aria-describedby'?: string;
 }) {
     const t = useT();
     const input = useRef<HTMLInputElement>(null);
     const pending = picked.pending === true;
+    const noteId = picked.note !== null ? `${id}-note` : undefined;
     // This holds a submit the browser makes (a button or Enter) of the form around the input, and nothing posted another way.
     useEffect(() => {
         input.current?.setCustomValidity(pending ? t('The picture is still being prepared.') : '');
     }, [pending, t]);
+    useSubmitHold(input, picked.busy);
     const dragging = useDropTarget(input, {
         onFiles: (files) => {
             if (input.current) {
@@ -52,6 +60,8 @@ export function SingleImageInput({
                 accept={pictures ? picked.accept : undefined}
                 onChange={picked.pick}
                 required={required}
+                aria-invalid={invalid}
+                aria-describedby={[describedBy, noteId].filter(Boolean).join(' ') || undefined}
                 className={cn(
                     'block w-full rounded-md text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-sm file:text-secondary-foreground hover:file:bg-secondary/80',
                     dragging && 'ring-2 ring-ring ring-offset-2 ring-offset-background',
@@ -61,7 +71,7 @@ export function SingleImageInput({
             {picked.busy && <p className="mt-1 text-xs text-muted-foreground">{pictures ? t('Processing images…') : t('Processing attachments…')}</p>}
             {picked.dialog}
             {picked.note !== null && (
-                <p role="alert" className="mt-1 text-xs text-destructive">
+                <p id={noteId} role="alert" className="mt-1 text-xs text-destructive">
                     {picked.note}
                 </p>
             )}

@@ -232,7 +232,7 @@ Then follow the guide the site was installed by, from this release's tree:
 - **On a shared host**: "Updating" in
   [installing-on-a-shared-host.md](installing-on-a-shared-host.md#updating).
 - **From an archive**: [updating.md](updating.md#from-a-release-archive).
-- **A git checkout**: [updating.md](updating.md#steps). In step 4, fetch from where you pushed
+- **A git checkout**: [updating.md](updating.md#from-a-git-checkout). In step 4, fetch from where you pushed
   and check out `site-NEW` instead of the tag. To go back, check out `site-OLD` instead of the release: the
   release alone does not have the site's changes.
 

@@ -41,7 +41,7 @@ class InitialsAvatarProviderTest extends TestCase
         Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
 
-        $response = $this->get('/admin');
+        $response = $this->get('/admin/banner-images');
 
         $response->assertOk();
         $response->assertDontSee('ui-avatars.com');

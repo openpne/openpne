@@ -17,7 +17,7 @@ class EditProfileFields
     /** @return Collection<int, EditableField> */
     public function __invoke(Member $member): Collection
     {
-        $current = $member->memberProfiles()->get()->groupBy('profile_id');
+        $current = $member->memberProfiles()->orderBy('id')->get()->groupBy('profile_id');
 
         return Profile::query()
             ->with(['translations', 'options.translations'])

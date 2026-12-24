@@ -92,7 +92,7 @@ function AddSticker({ url, nameLength }: { url: string; nameLength: number }) {
             >
                 <Input id="sticker-name" value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} required />
             </Field>
-            <Button type="submit" loading={form.processing} disabled={image.busy}>
+            <Button type="submit" loading={form.processing}>
                 {t('Add')}
             </Button>
         </form>

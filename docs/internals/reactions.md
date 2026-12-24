@@ -58,7 +58,7 @@ version is handed out all the same, since a late link card is reported through i
 Each row names an effect ([`effects.ts`](../../resources/js/lib/reactions/effects.ts)), and only the
 member who presses sees it. The press leaves its intent and the chip it lights plays it, since the picker
 that was pressed is gone by then; a chip lit by a poll plays nothing. Under `prefers-reduced-motion` nothing
-plays, and the admin preview says so. Classic and the admin panel ask for the effect with a
+plays, and the admin preview says so. Classic asks for the effect with a
 `reaction-effect:play` event, answered by `reaction-effects-classic.ts`.
 
 ## One write path, one lock per surface
@@ -126,7 +126,9 @@ unit test cannot see that height, so no test pins it.
 
 Where a cursor can point, the bar is revealed by `:hover` and `:focus-visible` (and held out while
 a control of its own is expanded or acknowledging), never `:focus-within`, since a click leaves
-focus on what was clicked and would keep the bar out over a row nobody is on. Where there is no
+focus on what was clicked and would keep the bar out over a row nobody is on. It covers the end of the
+row's first line, so a link there, or a control marked `data-under-bar`, keeps it away while the
+keyboard stands on that and no pointer is on the row; the next Tab into the bar brings it. Where there is no
 cursor its controls are `sr-only` rather than hidden: a screen reader on a touch screen cannot hold
 a press, and these buttons are that reader's only way to what the sheet offers. `pointer-events` is
 what keeps an invisible control from answering a finger on a hybrid machine; nothing in the coarse
@@ -149,6 +151,9 @@ sends no `Accept` header has always had JSON, so the missing header cannot be wh
   page of a paginated thread is not on the screen the fallback lands on.
 - The list of who reacted has no Classic fragment: the script draws it from the JSON index Modern
   reads. Only the friends' line is drawn with the page.
+- The options to add are drawn once a request and filled in for each box
+  ([`ClassicPicker`](../../app/Features/Reactions/ClassicPicker.php)): a page has a box for every post
+  and reply, and each offers the whole vocabulary.
 - Every button in the box carries its own `formaction` (add for an emoji the viewer does not hold,
   remove for one it does). The script posts to the pressed button's `formAction`, and a button
   without the attribute reports the page's own URL.

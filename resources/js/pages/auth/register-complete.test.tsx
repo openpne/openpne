@@ -31,13 +31,13 @@ test('the fixed address is the username a password manager saves the new passwor
     expect(address.getAttribute('autocomplete')).toBe('username');
     expect(address.value).toBe('newcomer@example.com');
     expect(address.readOnly).toBe(true);
-    expect(screen.getByLabelText('Password').getAttribute('autocomplete')).toBe('new-password');
+    expect(screen.getByLabelText('Password *').getAttribute('autocomplete')).toBe('new-password');
 });
 
 test('the name field is labelled with the nickname term', () => {
     renderWithProviders(<RegisterComplete />);
 
-    const nickname = screen.getByLabelText('%nickname%');
+    const nickname = screen.getByLabelText('%nickname% *');
     expect(nickname.getAttribute('name')).toBe('name');
     expect(nickname.getAttribute('autocomplete')).toBe('nickname');
     expect(nickname.getAttribute('maxlength')).toBe('255');
