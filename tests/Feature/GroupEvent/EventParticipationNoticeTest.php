@@ -6,8 +6,6 @@ namespace Tests\Feature\GroupEvent;
 
 use App\Features\GroupEvent\Actions\SetParticipation;
 use App\Features\GroupTopic\TopicReadAccess;
-use App\Filament\Resources\GroupEvents\Pages\ViewGroupEvent;
-use App\Filament\Resources\GroupEvents\RelationManagers\EventMembersRelationManager;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventMember;
@@ -17,12 +15,10 @@ use App\Notifications\GroupEvent\EventParticipationNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
-use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Livewire\Livewire;
 use Tests\Concerns\FakesWebPushTransport;
 use Tests\TestCase;
 
@@ -180,8 +176,7 @@ class EventParticipationNoticeTest extends TestCase
         $this->join($this->member('Aki'));
 
         $this->actingAsAdmin();
-        Livewire::test(EventMembersRelationManager::class, ['ownerRecord' => $this->event, 'pageClass' => ViewGroupEvent::class])
-            ->callAction(TestAction::make('delete')->table(GroupEventMember::query()->sole()));
+        $this->delete('/admin/posts/participants/'.GroupEventMember::query()->sole()->id);
 
         $this->assertSame(0, $this->event->participantCount());
         $this->assertSame([], $this->news());

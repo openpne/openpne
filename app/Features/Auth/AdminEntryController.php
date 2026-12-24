@@ -8,6 +8,7 @@ use App\Auth\AdminEntry;
 use App\Auth\Reauth\ReauthMethods;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureAdministrator;
 use App\Http\Requests\Auth\AdminEntryRequest;
 use App\Http\Requests\Member\ReauthConfirmRequest;
 use App\Models\Member;
@@ -31,6 +32,10 @@ class AdminEntryController extends Controller
     {
         $member = $request->user();
         abort_unless($member instanceof Member && $member->canAccessPanel(Filament::getPanel('admin')), 403);
+
+        if (AdminEntry::awaitsSecondFactor($member)) {
+            return $this->secondFactorFirst($request);
+        }
 
         $again = $request->query->has(self::AGAIN);
         if (! $again && AdminEntry::holds($request->session(), $member)) {
@@ -73,6 +78,11 @@ class AdminEntryController extends Controller
         $member = $request->user();
         assert($member instanceof Member);
 
+        // The proof stands, but opens nothing: the screen says what is missing.
+        if (AdminEntry::awaitsSecondFactor($member)) {
+            return redirect()->route('member.admin_entry');
+        }
+
         AdminEntry::stamp($request->session(), $member);
 
         SecurityLog::event('admin.entered', [
@@ -81,6 +91,24 @@ class AdminEntryController extends Controller
         ]);
 
         return $this->onward($request);
+    }
+
+    private function secondFactorFirst(Request $request): Response|View
+    {
+        // The set-up opens the entry only on the way to the panel (AdminEntry::completeSetup()).
+        EnsureAdministrator::returnTo($request->session()->get('url.intended'));
+
+        if (SurfaceResolver::resolve($request, 'auth') === SurfaceResolver::CLASSIC) {
+            return view('auth.admin-two-factor', [
+                'passkeyUrl' => ReauthPurpose::PasskeyAdd->classicReturnUrl(),
+                'appUrl' => ReauthPurpose::MfaSetup->classicReturnUrl(),
+            ]);
+        }
+
+        return Inertia::render('auth/admin-two-factor', [
+            'passkeyUrl' => ReauthPurpose::PasskeyAdd->modernUrl(),
+            'appUrl' => ReauthPurpose::MfaSetup->modernUrl(),
+        ]);
     }
 
     private function onward(Request $request): RedirectResponse

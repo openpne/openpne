@@ -79,14 +79,14 @@ export function ConfirmDialogHost() {
             }}
         >
             <AlertDialog.Portal>
-                <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
+                <AlertDialog.Overlay className="fixed inset-screen z-50 bg-black/50 backdrop-blur-sm" />
                 <AlertDialog.Content
                     onCloseAutoFocus={(event) => {
                         event.preventDefault();
                         setConfirmedFrom(null);
                         opener.current?.focus({ preventScroll: true });
                     }}
-                    className="fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card text-card-foreground shadow-xl"
+                    className="fixed left-1/2 top-[calc(50%+var(--viewport-pan,0px))] z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card text-card-foreground shadow-xl"
                 >
                     {opts && (
                         <>

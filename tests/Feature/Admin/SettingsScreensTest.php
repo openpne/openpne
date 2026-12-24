@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
+use App\Admin\Members\InviteMembers;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Admin\Settings\SettingField;
 use App\Admin\Settings\SettingSection;
@@ -16,7 +17,6 @@ use App\Features\Profile\ProfilePageVisibility;
 use App\Features\Profile\ProfileVisibilityPolicy;
 use App\Features\Timeline\TimelineAutoPost;
 use App\Features\Timeline\TimelinePosting;
-use App\Filament\Pages\InviteMembers;
 use App\Models\AdminOperation;
 use App\Models\Member;
 use App\Notifications\Settings\NotificationChannel;
@@ -193,7 +193,7 @@ class SettingsScreensTest extends TestCase
     {
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'invite');
         $this->get(RegistrationSettings::getUrl())->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('links', [['label' => InviteMembers::getNavigationLabel(), 'url' => InviteMembers::getUrl(), 'inApp' => false]]));
+            ->where('links', [['label' => InviteMembers::getNavigationLabel(), 'url' => InviteMembers::getUrl(), 'inApp' => true]]));
 
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'closed');
         $this->get(RegistrationSettings::getUrl())->assertInertia(fn (AssertableInertia $page) => $page->where('links', []));

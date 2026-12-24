@@ -106,7 +106,7 @@ export function PollDialog({ draft, onDone, onClose }: { draft: PollDraft | null
             <DialogContent
                 closeLabel={t('Close')}
                 aria-describedby={undefined}
-                className="top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+                className="top-[calc(1rem+var(--viewport-pan,0px))] max-h-[calc(100dvh-2rem)] overflow-y-auto"
                 // A stray press must not cost what was written; Cancel and the close button say it on purpose.
                 onInteractOutside={(event) => written && event.preventDefault()}
                 onEscapeKeyDown={(event) => written && event.preventDefault()}

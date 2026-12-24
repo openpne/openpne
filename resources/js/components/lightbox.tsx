@@ -120,7 +120,7 @@ export function Lightbox({
             <DialogPrimitive.Portal>
                 {/* No backdrop-blur: a full-viewport backdrop-filter recomposites every frame, which
                     is the one thing a finger-tracking drag cannot afford. */}
-                <DialogPrimitive.Overlay ref={deck.scrimRef} className="lightbox-scrim fixed inset-0 z-50 bg-black/90" />
+                <DialogPrimitive.Overlay ref={deck.scrimRef} className="lightbox-scrim fixed inset-screen z-50 bg-black/90" />
                 <DialogPrimitive.Content
                     ref={deck.contentRef}
                     aria-describedby={undefined}
@@ -166,7 +166,7 @@ export function Lightbox({
                             '--lb-chrome-bottom': 'calc(2.5rem + env(safe-area-inset-bottom))',
                         } as CSSProperties
                     }
-                    className={cn('fixed inset-0 z-50 text-scrim-foreground outline-none', pinched ? 'touch-auto' : 'touch-pinch-zoom')}
+                    className={cn('fixed inset-screen z-50 text-scrim-foreground outline-none', pinched ? 'touch-auto' : 'touch-pinch-zoom')}
                 >
                     <DialogPrimitive.Title className="sr-only">{t('Image')}</DialogPrimitive.Title>
 

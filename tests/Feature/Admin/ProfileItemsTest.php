@@ -231,6 +231,49 @@ class ProfileItemsTest extends TestCase
         $this->assertSame(['/Red'], $this->labels($profile));
     }
 
+    public function test_what_another_administrator_did_to_the_options_since_stays(): void
+    {
+        $profile = Profile::factory()->create(['form_type' => 'select']);
+        $red = $this->option($profile, '赤', 1);
+        $blue = $this->option($profile, '青', 2);
+        $were = $this->props("/admin/profiles/{$profile->id}/edit")['values']['options'];
+        $red->setLabel('ja_JP', '朱');
+        $red->update(['sort_order' => 3]);
+
+        $sent = $were;
+        $sent[1]['caption_ja'] = '紺';
+        $this->post("/admin/profiles/{$profile->id}", ['options' => [...$sent, ['id' => -1, 'caption_ja' => '緑', 'caption_en' => '']], 'options_were' => $were])->assertSessionHasNoErrors();
+
+        $this->assertSame(['紺/', '朱/', '緑/'], $this->labels($profile));
+        $this->assertNotContains('items.reordered ', $this->operations());
+
+        $this->post("/admin/profiles/{$profile->id}", ['options' => array_reverse($were), 'options_were' => $were])->assertSessionHasNoErrors();
+        $this->assertSame([$blue->id, $red->id], $profile->options()->limit(2)->pluck('id')->all());
+    }
+
+    public function test_an_option_longer_than_allowed_is_only_asked_about_when_it_is_changed(): void
+    {
+        $profile = Profile::factory()->create(['form_type' => 'select']);
+        $this->option($profile, str_repeat('長', 300), 1);
+        $this->option($profile, '青', 2);
+        $were = $this->props("/admin/profiles/{$profile->id}/edit")['values']['options'];
+
+        $sent = $were;
+        $sent[1]['caption_ja'] = '紺';
+        $this->post("/admin/profiles/{$profile->id}", ['options' => $sent, 'options_were' => $were])->assertSessionHasNoErrors();
+        $this->assertStringContainsString('紺', $this->labels($profile)[1]);
+
+        $sent[0]['caption_ja'] .= '長';
+        $this->post("/admin/profiles/{$profile->id}", ['options' => $sent, 'options_were' => $were])->assertSessionHasErrors('options.0.caption_ja');
+    }
+
+    public function test_a_field_without_a_place_is_listed_first_as_members_see_it(): void
+    {
+        $unplaced = Profile::factory()->create(['sort_order' => null]);
+
+        $this->assertSame($unplaced->id, $this->props('/admin/profiles')['groups'][0]['items'][0]['id']);
+    }
+
     public function test_the_options_of_a_former_choice_field_wait_for_it_to_be_one_again(): void
     {
         $profile = Profile::factory()->create(['form_type' => 'select']);

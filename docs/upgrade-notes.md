@@ -38,6 +38,16 @@ the rest. Class names leave out the leading `App\`.
   `Admin\Items`, with their forms in `resources/js/admin/pages` (`profile-form.tsx`, `group-category-form.tsx`,
   `reaction-form.tsx`, `sticker-form.tsx`). A field the site added goes in the class's `values()`, `rules()` and `save()`, and in the
   form. The options of a profile item are saved with its form.
+- **The dashboard and the member invites are no longer Filament pages**: `Filament\Widgets` is gone, and
+  what its widgets showed comes from `Admin\Dashboard` (`FirstSteps`, `Statistics`, `Dashboard`) with
+  `resources/js/admin/pages/dashboard.tsx`. A Filament widget of the site's own or of a package has no dashboard to stand on
+  any more: show its figure as a line of `Statistics::toProps()`, or give it a Filament page of its own.
+  `Filament\Pages\InviteMembers` is `Admin\Members\InviteMembers` with `Admin\Http\InvitesController` and
+  `resources/js/admin/pages/invite-members.tsx`. The route `filament.admin.pages.dashboard` is `admin.dashboard`.
+- **The admin lists of diaries, diary comments, topics and events are one screen**, `Admin\Content\ContentScreen` at `/admin/posts`,
+  with a tab for each kind, topic and event comments included. `Filament\Resources\` `Diaries`, `DiaryComments`, `GroupTopics`
+  and `GroupEvents` are gone: the query, search, order and row are in `Admin\Content\ContentList`, the columns in
+  `resources/js/admin/pages/posts.tsx`. The old addresses lead to the tab.
 - **A package or a page of the site's own that links to a moved screen by its old name** (that route, or
   `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
   is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on
@@ -80,6 +90,9 @@ the rest. Class names leave out the leading `App\`.
 - **Classic views**: the notices of new messages and requests are drawn in the first information box
   of the home (`home/partials/caution-lines`), and pictures whole instead of cut to a square. A form
   that is posted twice within 3 seconds is sent once.
+- **The shrink of pictures in the browser** keeps a picture that is light at its own size as large as it is. In
+  `config/openpne.php`, `images.browser_shrink.max_edge` is now only the long side of one that is too heavy for that (a
+  photo); `as_picked_edge` is the side up to which a file goes up as picked.
 - **`react-easy-crop`** is version 6.
 - **Laravel's defaults for packages OpenPNE does not use** are gone: `composer.json` no longer publishes
   `laravel-assets` after an update or allows Pest's plugin, and `phpunit.xml` no longer switches Pulse, Telescope and

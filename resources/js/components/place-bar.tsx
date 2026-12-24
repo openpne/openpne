@@ -26,7 +26,7 @@ function Bar({ children }: { children: ReactNode }) {
         // the card too.
         <div
             data-testid="place-bar"
-            className="sticky top-(--modern-top-offset) z-20 -mx-4 mb-8 hidden h-(--modern-place-bar) min-w-0 items-center gap-3 border-b border-border bg-background px-4 pt-3 lg:flex"
+            className="sticky top-offset-0 z-20 -mx-4 mb-8 hidden h-(--modern-place-bar) min-w-0 items-center gap-3 border-b border-border bg-background px-4 pt-3 lg:flex"
         >
             {children}
         </div>

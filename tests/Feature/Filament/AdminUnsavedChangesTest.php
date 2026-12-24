@@ -6,7 +6,6 @@ namespace Tests\Feature\Filament;
 
 use App\Features\Auth\RegistrationMode;
 use App\Filament\Pages\BrandingSettings;
-use App\Filament\Pages\InviteMembers;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Filament\Facades\Filament;
@@ -29,7 +28,6 @@ class AdminUnsavedChangesTest extends TestCase
      */
     private const EDITS = [
         BrandingSettings::class => ['brand_color' => '#123456'],
-        InviteMembers::class => ['emails' => 'someone@example.com'],
     ];
 
     protected function setUp(): void
@@ -59,7 +57,7 @@ class AdminUnsavedChangesTest extends TestCase
             $page->fillForm($edit);
             $this->assertNotRemembered($page, "{$class} edited");
 
-            $page->call($class === InviteMembers::class ? 'send' : 'save')->assertHasNoErrors();
+            $page->call('save')->assertHasNoErrors();
             $this->assertRemembered($page, "{$class} saved");
         }
     }

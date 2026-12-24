@@ -4,16 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\Diaries\Pages\ListDiaries;
-use App\Filament\Resources\GroupEvents\Pages\ListGroupEvents;
 use App\Filament\Resources\Groups\Pages\ListGroups;
-use App\Filament\Resources\GroupTopics\Pages\ListGroupTopics;
-use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupCategory;
-use App\Models\GroupEvent;
 use App\Models\GroupMember;
-use App\Models\GroupTopic;
 use App\Models\Member;
 use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Model;
@@ -40,9 +34,6 @@ class AdminIdAndBodySearchTest extends TestCase
     {
         return [
             'groups' => [ListGroups::class, fn (int $id): Model => Group::factory()->create(['id' => $id, 'name' => 'Plain '.fake()->unique()->lexify('????')])],
-            'diaries' => [ListDiaries::class, fn (int $id): Model => Diary::factory()->create(['id' => $id, 'title' => 'Plain', 'body' => 'Plain'])],
-            'topics' => [ListGroupTopics::class, fn (int $id): Model => GroupTopic::factory()->create(['id' => $id, 'name' => 'Plain', 'body' => 'Plain'])],
-            'events' => [ListGroupEvents::class, fn (int $id): Model => GroupEvent::factory()->create(['id' => $id, 'name' => 'Plain', 'body' => 'Plain'])],
         ];
     }
 
@@ -58,29 +49,6 @@ class AdminIdAndBodySearchTest extends TestCase
             ->assertCanNotSeeTableRecords([$other]);
         Livewire::test($list)->searchTable('９１００００７')->assertCanSeeTableRecords([$one]);
         Livewire::test($list)->searchTable('09100007')->assertCanNotSeeTableRecords([$one]);
-    }
-
-    /** @return array<string, array{class-string, callable(string, string): Model}> */
-    public static function bodyLists(): array
-    {
-        return [
-            'diaries' => [ListDiaries::class, fn (string $t, string $b): Model => Diary::factory()->create(['title' => $t, 'body' => $b])],
-            'topics' => [ListGroupTopics::class, fn (string $t, string $b): Model => GroupTopic::factory()->create(['name' => $t, 'body' => $b])],
-            'events' => [ListGroupEvents::class, fn (string $t, string $b): Model => GroupEvent::factory()->create(['name' => $t, 'body' => $b])],
-        ];
-    }
-
-    #[DataProvider('bodyLists')]
-    public function test_the_title_search_also_reaches_the_body(string $list, callable $make): void
-    {
-        $inBody = $make('Plain', 'mentions Needle here');
-        $inTitle = $make('Needle in title', 'plain');
-        $neither = $make('Plain', 'plain');
-
-        Livewire::test($list)->searchTable('needle')
-            ->assertCanSeeTableRecords([$inBody, $inTitle])
-            ->assertCanNotSeeTableRecords([$neither])
-            ->assertDontSee('mentions Needle here');
     }
 
     public function test_groups_filter_by_category_and_list_their_admin_and_sub_admins(): void

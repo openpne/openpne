@@ -12,11 +12,15 @@ in as any member does, so everything below about members holds for them.
   stolen session that is used within the period keeps it open. Making an administrator and removing
   a member's two-factor authentication also need the proof to be under 15 minutes old, since each
   leaves a way in that outlives the session.
-- **Two-factor is not required.** The dashboard reminds an administrator holding no second factor
+- **Two-factor is not required unless the host says so.** `OPENPNE_ADMIN_REQUIRE_TWO_FACTOR=true` keeps the panel closed to an
+  administrator without a second factor ([administrators.md](administrators.md#the-panels-entry)). It is the host's setting, so
+  no administrator can turn it off. The first factor is still set up on the password alone, so
+  whoever has the password of an administrator who never set one up can set up their own; the mail
+  about it carries the link that takes it back. By default, the dashboard reminds an administrator holding no second factor
   to set one up, and one holding a factor but no usable recovery code to make some. Without a factor, or with one registered in the last seven days
   ([Taking back a registration](#taking-back-a-registration)), whoever reads the administrator's mailbox can reset the
   password and open the panel. This deviates from NIST SP 800-63B-4's AAL2-for-administrators SHOULD: a
-  blanket requirement is impractical for the operator population.
+  requirement on every site is impractical for the operator population.
 - **The login page and the entry screen are member pages.** On a site with
   `OPENPNE_OPERATOR_RAW_HTML`, their Classic slots and the Modern inserts print an administrator's HTML, so one
   administrator's script can read another's password as it is typed, and a script on any member
@@ -120,7 +124,8 @@ would delivering a second factor or a one-time access code to the administrator.
 Accepted residual: whoever has the member's screen while a set-up is shown can confirm it within
 its grant's ten minutes.
 
-There is no site-wide setting that requires a second factor: it is the member's choice.
+No setting requires a second factor of members: it is the member's choice. The host can require one of
+[administrators](#administrators).
 
 ## Member passkeys
 
@@ -627,7 +632,7 @@ session's previous URL ([sessions.md](sessions.md#the-previous-url)). `no-referr
 `redirect()->back()` nothing else to follow, so a refused submission names its form
 (`RegistrationController::register()`, `ResetPasswordController`), and a form that can stand on any
 page, the language switch and the admin bar's, sends the page it is on for
-`SameOriginReferer::namedOr()`. `NoStore:recorded` is for a form
+`SameOriginReferer::namedOr()`. `NoStore:recorded` is for the screens of the admin panel and for a form
 whose URL carries no secret.
 
 Deliberately not set:

@@ -6,7 +6,6 @@ namespace App\Listeners\Auth;
 
 use App\Auth\AdminEntry;
 use App\Models\Member;
-use App\Support\AdminRealm;
 use App\Support\SecurityLog;
 use Illuminate\Auth\Events\Login;
 
@@ -19,14 +18,11 @@ class StampAdminEntry
 {
     public function handle(Login $event): void
     {
-        $intended = session('url.intended');
-
-        if ($event->guard !== 'member' || ! $event->user instanceof Member || ! $event->user->isAdministrator()
-            || ! is_string($intended) || ! AdminRealm::matchesUrl($intended)) {
+        if ($event->guard !== 'member' || ! $event->user instanceof Member
+            || ! AdminEntry::stampOnTheWay(app('session.store'), $event->user)) {
             return;
         }
 
-        AdminEntry::stamp(app('session.store'), $event->user);
         SecurityLog::event('admin.entered', ['member_id' => $event->user->getKey(), 'via' => 'login']);
     }
 }

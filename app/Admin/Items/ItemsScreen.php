@@ -22,6 +22,9 @@ abstract class ItemsScreen extends Screen
     /** Whether administrators put them in order (`sort_order`). */
     public const bool ORDERED = true;
 
+    /** Where the site lists one without a place: first, as the databases do, or last. */
+    protected const bool UNPLACED_LAST = false;
+
     /** What one of them is called. */
     abstract public static function itemLabel(): string;
 
@@ -240,10 +243,15 @@ abstract class ItemsScreen extends Screen
         }, attempts: 3);
     }
 
-    /** @return Builder<TModel> as the site reads them: one without a place comes last */
+    /** @return Builder<TModel> as the site reads them */
     private function ordered(): Builder
     {
-        return $this->query()->when(static::ORDERED, fn (Builder $query) => $query->orderByRaw('sort_order IS NULL, sort_order'))->orderBy('id');
+        $query = $this->query();
+        if (static::ORDERED) {
+            static::UNPLACED_LAST ? $query->orderByRaw('sort_order IS NULL, sort_order') : $query->orderBy('sort_order');
+        }
+
+        return $query->orderBy('id');
     }
 
     /** The place after every other item. */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Filament;
 
 use App\Admin\AdminApp;
+use App\Admin\Dashboard\Dashboard;
 use App\Admin\Items\GroupCategories;
 use App\Admin\Items\Profiles;
 use App\Admin\Items\SiteReactions;
@@ -28,7 +29,6 @@ use App\Admin\Settings\Screens\TimelineSettings;
 use App\Filament\Pages\BrandingSettings;
 use App\Filament\Pages\MailTemplateSettings;
 use Filament\Facades\Filament;
-use Filament\Pages\Dashboard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -65,15 +65,14 @@ class AdminNavigationConventionsTest extends TestCase
 
         $screens = array_filter(
             [...array_values($panel->getPages()), ...array_values($panel->getResources())],
-            // Filament's own Dashboard sits above the groups by design.
             fn (string $screen): bool => str_starts_with($screen, 'App\\Filament\\')
-                && $screen !== Dashboard::class
                 && $screen::shouldRegisterNavigation(),
         );
 
         $this->assertNotEmpty($screens, 'The admin panel registers navigable screens to check.');
 
-        return [...array_values($screens), ...AdminApp::SCREENS];
+        // The dashboard sits above the groups by design.
+        return [...array_values($screens), ...array_diff(AdminApp::SCREENS, [Dashboard::class])];
     }
 
     public function test_every_screen_sits_in_a_registered_group(): void

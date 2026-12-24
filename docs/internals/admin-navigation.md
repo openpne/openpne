@@ -6,7 +6,7 @@ The admin sidebar is the way back to the site, the Dashboard and five groups, re
 | Group | Holds |
 |-------|-------|
 | *(blank, first)* | The way back to the site, a panel navigation item rather than a screen |
-| *(ungrouped)* | The panel landing page |
+| *(ungrouped)* | [`Dashboard`](../../app/Admin/Dashboard/Dashboard.php), at the panel's own address |
 | Members | The people on the site, and how they get in |
 | Content | What members posted, for moderation |
 | Settings | What an operator configures |
@@ -40,7 +40,7 @@ Each is an [`App\Admin\Screen`](../../app/Admin/Screen.php) of one of three kind
 
 ## Placement
 
-Every entry of `App\Filament` and `App\Admin` declares its group and an explicit `$navigationSort`, unique within its
+Every entry of `App\Filament` and `App\Admin` but the dashboard declares its group and an explicit `$navigationSort`, unique within its
 group, and each of the five groups holds at least one entry. An omitted sort falls back to discovery
 order, which tracks the filesystem rather than any intent.
 

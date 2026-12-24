@@ -21,8 +21,9 @@ class Gadget extends Model
         return $this->hasMany(GadgetConfig::class);
     }
 
+    /** The last of a name, as the site takes it: nothing in the table keeps a name to one row. */
     public function config(string $name): ?string
     {
-        return $this->configs->firstWhere('name', $name)?->value;
+        return $this->configs->where('name', $name)->last()?->value;
     }
 }

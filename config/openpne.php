@@ -62,12 +62,18 @@ return [
         // What the pickers of both surfaces re-encode on the member's device before the upload, switched off per site by
         // SnsSettingKey::ImageUploadBrowserShrink; jpeg_quality also writes a Modern area pick, switched or not (docs/internals/images.md, "Shrinking in the browser").
         'browser_shrink' => [
-            'max_edge' => 2048,
+            // The long side of a picture that is too heavy at its own size, as most photos are.
+            'max_edge' => 2560,
+            // Up to this side, and passthrough_kb, a picture goes up as picked.
+            'as_picked_edge' => 2048,
+            // Over it, a picture that comes out no heavier than this at its own size is not scaled.
+            'whole_jpeg_kb' => 1024,
+            'whole_png_kb' => 2048,
             // An elongated picture (a flyer, a long screenshot) is held by its short side instead, up to the longer long side.
             'elongated_short_edge' => 1200,
             'elongated_long_edge' => 5000,
             'passthrough_kb' => 2048,
-            'jpeg_quality' => 82,
+            'jpeg_quality' => 85,
         ],
         'allowed_sizes' => [
             // OpenPNE 3's default set.
@@ -302,12 +308,17 @@ return [
     | for scripts written against OpenPNE 3, which loaded it on every page. It
     | does nothing unless 'operator_raw_html' is on.
     |
+    | 'admin_two_factor_required' keeps the admin panel closed to an administrator
+    | holding neither an authenticator app nor a passkey. The host's decision too.
+    | See docs/internals/administrators.md.
+    |
     */
 
     'security' => [
         'force_https' => (bool) env('OPENPNE_FORCE_HTTPS', env('APP_ENV') === 'production'),
         'operator_raw_html' => (bool) env('OPENPNE_OPERATOR_RAW_HTML', false),
         'operator_jquery' => (bool) env('OPENPNE_OPERATOR_JQUERY', false),
+        'admin_two_factor_required' => (bool) env('OPENPNE_ADMIN_REQUIRE_TWO_FACTOR', false),
     ],
 
     /*

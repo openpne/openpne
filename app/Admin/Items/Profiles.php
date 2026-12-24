@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\NestedRules;
 use Illuminate\Validation\Rule;
 
 /**
@@ -143,7 +144,7 @@ final class Profiles extends ItemsScreen
             'info_ja' => (string) $item->getInfo('ja_JP'),
             'info_en' => (string) $item->getInfo('en'),
             ...($this->isLocked($item) ? [] : array_map(static fn (mixed $value): mixed => $value ?? '', $item->only(self::STRUCTURE))),
-            ...($this->takesOptions($item) ? ['options' => $this->options($item), 'removed_options' => []] : []),
+            ...($this->takesOptions($item) ? ['options' => $this->options($item), 'options_were' => $this->options($item), 'removed_options' => []] : []),
             ...$item->only(self::SWITCHES),
             'default_visibility' => $item->default_visibility->value,
         ];
@@ -157,6 +158,22 @@ final class Profiles extends ItemsScreen
             'caption_ja' => $option->getLabel('ja_JP'),
             'caption_en' => $option->getLabel('en'),
         ])->all() : [];
+    }
+
+    /** @return array<int, array{caption_ja: string, caption_en: string}> the options as the form was opened with them */
+    private static function byId(mixed $options): array
+    {
+        $byId = [];
+        foreach (is_array($options) ? $options : [] as $option) {
+            if (is_array($option) && is_scalar($option['id'] ?? null)) {
+                $byId[(int) $option['id']] = array_map(
+                    static fn (mixed $label): string => is_scalar($label) ? (string) $label : '',
+                    ['caption_ja' => $option['caption_ja'] ?? null, 'caption_en' => $option['caption_en'] ?? null],
+                );
+            }
+        }
+
+        return $byId;
     }
 
     private function isLocked(Profile $item): bool
@@ -300,20 +317,24 @@ final class Profiles extends ItemsScreen
      */
     private function optionRules(Profile $item, array $values): array
     {
-        // One brought from OpenPNE 3 without a Japanese label is no reason to refuse a change of something else.
-        $unlabelled = array_column(array_filter($this->options($item), static fn (array $option): bool => $option['caption_ja'] === ''), 'id');
+        // A label not touched is no reason to refuse a change of another one: OpenPNE 3 kept to no length, nor to a Japanese label.
+        $were = self::byId($values['options_were']);
         $sent = is_array($values['options']) ? $values['options'] : [];
+        $rules = static fn (string $name, string $presence): NestedRules => Rule::forEach(static function (mixed $value, string $attribute) use ($sent, $were, $name, $presence): array {
+            $id = data_get($sent, explode('.', $attribute)[1].'.id');
+            $untouched = is_scalar($id) && isset($were[(int) $id]) && $were[(int) $id][$name] === (is_scalar($value) ? (string) $value : '');
+
+            return $untouched ? ['nullable', 'string'] : [$presence, 'string', 'max:255'];
+        });
 
         return [
             'options' => ['present', 'array', 'list', 'max:1000'],
             'options.*' => ['array'],
             'options.*.id' => ['required', 'integer'],
-            'options.*.caption_ja' => Rule::forEach(static function (mixed $value, string $attribute) use ($sent, $unlabelled): array {
-                $id = data_get($sent, (int) explode('.', $attribute)[1].'.id');
-
-                return [in_array($id, $unlabelled, false) ? 'nullable' : 'required', 'string', 'max:255'];
-            }),
-            'options.*.caption_en' => ['nullable', 'string', 'max:255'],
+            'options.*.caption_ja' => $rules('caption_ja', 'required'),
+            'options.*.caption_en' => $rules('caption_en', 'nullable'),
+            'options_were' => ['array'],
+            'options_were.*' => ['array'],
             'removed_options' => ['array'],
             'removed_options.*' => ['integer'],
         ];
@@ -363,7 +384,7 @@ final class Profiles extends ItemsScreen
 
         // Apart from it: a delete retries its own transaction after a deadlock with a member's save.
         if (isset($values['options']) && ($isNew || array_intersect(['options', 'removed_options'], $changed) !== [])) {
-            $this->saveOptions($item, $values['options'], array_map(intval(...), $values['removed_options'] ?? []), $isNew);
+            $this->saveOptions($item, $values['options'], self::byId($values['options_were'] ?? []), array_map(intval(...), $values['removed_options'] ?? []), $isNew);
         }
     }
 
@@ -381,13 +402,14 @@ final class Profiles extends ItemsScreen
     }
 
     /**
-     * An option another administrator added since the form was opened stays, after those sent, and one
-     * deleted since does not come back.
+     * What was changed in the form, and nothing else: a label or an order another administrator has set
+     * since stays, an option they added comes after those sent, and one they deleted does not come back.
      *
      * @param  list<array{id: int|string, caption_ja?: string|null, caption_en?: string|null}>  $sent
+     * @param  array<int, array{caption_ja: string, caption_en: string}>  $were  as the form was opened with them
      * @param  list<int>  $removed
      */
-    private function saveOptions(Profile $item, array $sent, array $removed, bool $isNew): void
+    private function saveOptions(Profile $item, array $sent, array $were, array $removed, bool $isNew): void
     {
         $options = $item->options()->with('translations')->orderBy('id')->get()->keyBy('id');
         foreach ($options->only($removed) as $option) {
@@ -398,13 +420,18 @@ final class Profiles extends ItemsScreen
         $order = [];
         $place = (int) $options->max('sort_order');
         foreach ($sent as $label) {
-            $option = (int) $label['id'] > 0 ? $options->get((int) $label['id']) : new ProfileOption(['profile_id' => $item->getKey(), 'sort_order' => $place += 10]);
+            $id = (int) $label['id'];
+            $option = $id > 0 ? $options->get($id) : new ProfileOption(['profile_id' => $item->getKey(), 'sort_order' => $place += 10]);
             if ($option === null) {
                 continue;
             }
-            $labels = ['ja_JP' => (string) ($label['caption_ja'] ?? ''), 'en' => (string) ($label['caption_en'] ?? '')];
             $created = ! $option->exists;
-            if ($created || $labels['ja_JP'] !== $option->getLabel('ja_JP') || $labels['en'] !== $option->getLabel('en')) {
+            $labels = array_filter(
+                ['ja_JP' => (string) ($label['caption_ja'] ?? ''), 'en' => (string) ($label['caption_en'] ?? '')],
+                static fn (string $value, string $lang): bool => $value !== ($were[$id][$lang === 'en' ? 'caption_en' : 'caption_ja'] ?? null) && $value !== $option->getLabel($lang),
+                ARRAY_FILTER_USE_BOTH,
+            );
+            if ($created || $labels !== []) {
                 $created ? $option->save() : $this->recorder->editing($option);
                 foreach ($labels as $lang => $value) {
                     // A blank label must not leave the one before it.
@@ -417,16 +444,23 @@ final class Profiles extends ItemsScreen
             $order[] = (int) $option->getKey();
         }
 
-        $current = $item->options()->orderBy('id')->pluck('id')->map(intval(...))->all();
-        $order = [...$order, ...array_diff($current, $order)];
-        if ($order !== $current) {
-            $reorder = static function () use ($order): void {
-                foreach ($order as $position => $id) {
-                    ProfileOption::query()->whereKey($id)->update(['sort_order' => $position + 1]);
-                }
-            };
-            $isNew ? $reorder() : $this->recorder->reordering(ProfileOption::class, $reorder);
+        $ids = array_map(static fn (array $label): int => (int) $label['id'], $sent);
+        // Those from before in the order they had, then the new ones.
+        $inPlace = [...array_intersect(array_keys($were), $ids), ...array_filter($ids, static fn (int $id): bool => $id <= 0)];
+        if ($ids !== $inPlace) {
+            $isNew ? $this->reorderOptions($item, $order) : $this->recorder->reordering(ProfileOption::class, fn () => $this->reorderOptions($item, $order));
         }
+    }
+
+    /** @param  list<int>  $order */
+    private function reorderOptions(Profile $item, array $order): void
+    {
+        DB::transaction(function () use ($item, $order): void {
+            $current = $item->options()->orderBy('id')->lockForUpdate()->pluck('id')->map(intval(...))->all();
+            foreach ([...array_values(array_intersect($order, $current)), ...array_values(array_diff($current, $order))] as $position => $id) {
+                ProfileOption::query()->whereKey($id)->update(['sort_order' => $position + 1]);
+            }
+        }, attempts: 3);
     }
 
     protected function deleteNote(): string
