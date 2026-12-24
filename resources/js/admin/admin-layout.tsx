@@ -28,6 +28,8 @@ interface NavigationGroup {
 
 export type AdminPageProps = PageProps & { panelName: string; navigation: NavigationGroup[] };
 
+const lines = (message: string) => <span className="break-words whitespace-pre-line">{message}</span>;
+
 export function AdminLayout({ children }: { children?: ReactNode }) {
     const t = useT();
     const { panelName: title, flash } = usePage<AdminPageProps>().props;
@@ -67,8 +69,8 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                     <Navigation />
                 </aside>
                 <main id="main" className="min-w-0 flex-1 space-y-4 px-3 py-5 pb-safe-4 outline-none sm:px-6 lg:px-8">
-                    {flash.status && <FlashMessage>{flash.status}</FlashMessage>}
-                    {flash.error && <FlashMessage variant="error">{flash.error}</FlashMessage>}
+                    {flash.status && <FlashMessage>{lines(flash.status)}</FlashMessage>}
+                    {flash.error && <FlashMessage variant="error">{lines(flash.error)}</FlashMessage>}
                     {children}
                 </main>
             </div>

@@ -2,14 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Filament;
+namespace Tests\Feature\Admin;
 
-use App\Filament\Pages\MailTemplateSettings;
 use App\Mail\Template\MailTemplate;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 use Closure;
-use Filament\Facades\Filament;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\MigratesUpgradeTargetsOnce;
@@ -30,7 +28,6 @@ class FirstSettingsSaveRaceTest extends TestCase
         }
 
         $this->openSecondConnection();
-        Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
     }
 
@@ -60,9 +57,7 @@ class FirstSettingsSaveRaceTest extends TestCase
         $template = array_values(array_filter(MailTemplate::cases(), fn (MailTemplate $t) => $t->isConfigurable()))[0];
         $ran = $this->duringSave('mail_templates', fn () => DB::table('mail_templates')->insert(['key' => $template->value, 'is_enabled' => true]));
 
-        $page = app(MailTemplateSettings::class);
-        $save = fn () => DB::transaction(fn () => $this->saveTemplate($template, ['enabled' => true, 'ja__body' => 'new wording']));
-        Closure::bind($save, $page, MailTemplateSettings::class)();
+        $this->put("/admin/mail-template-settings/{$template->value}", ['ja__body' => 'new wording'])->assertSessionHasNoErrors();
 
         $this->assertTrue($ran());
         $this->assertDatabaseHas('mail_template_translations', ['locale' => 'ja', 'body' => 'new wording']);
@@ -77,9 +72,7 @@ class FirstSettingsSaveRaceTest extends TestCase
         $ran = $this->duringSave('mail_template_translations', fn () => DB::table('mail_template_translations')
             ->insert(['mail_template_id' => $otherId, 'locale' => 'en', 'body' => 'new wording']));
 
-        $page = app(MailTemplateSettings::class);
-        $save = fn () => DB::transaction(fn () => $this->saveTemplate($template, ['enabled' => true, 'ja__body' => $template->defaultBody('ja'), 'en__body' => 'new wording']));
-        Closure::bind($save, $page, MailTemplateSettings::class)();
+        $this->put("/admin/mail-template-settings/{$template->value}", ['en__body' => 'new wording'])->assertSessionHasNoErrors();
 
         $this->assertTrue($ran());
         $this->assertSame(2, DB::table('mail_template_translations')->where(['locale' => 'en', 'body' => 'new wording'])->count());

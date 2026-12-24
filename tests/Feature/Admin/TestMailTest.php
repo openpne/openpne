@@ -2,20 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Filament;
+namespace Tests\Feature\Admin;
 
-use App\Filament\Pages\MailTemplateSettings;
+use App\Http\Middleware\SetLocale;
 use App\Models\Member;
 use App\SiteCheck\MailTest;
 use Closure;
-use Filament\Facades\Filament;
-use Filament\Notifications\Livewire\Notifications;
-use Filament\Notifications\NotificationMailbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
@@ -30,6 +27,8 @@ class TestMailTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const URL = '/admin/mail-template-settings';
+
     /** @var list<Email> */
     private array $sent = [];
 
@@ -39,8 +38,8 @@ class TestMailTest extends TestCase
     {
         parent::setUp();
 
-        Filament::setCurrentPanel('admin');
         $this->app->setLocale('en');
+        $this->withoutVite()->withSession([SetLocale::ADMIN_SESSION_KEY => 'en']);
         $this->admin = Member::factory()->administrator()->create(['email' => 'admin@site.test']);
         $this->actingAsAdmin($this->admin);
         config([
@@ -60,11 +59,8 @@ class TestMailTest extends TestCase
         Queue::fake();
         Member::factory()->administrator()->create();
 
-        Livewire::test(MailTemplateSettings::class)
-            ->mountAction('testMail')
-            ->assertMountedActionModalSee('It goes to your own address, admin@site.test.')
-            ->callMountedAction()
-            ->assertNotified('The test mail was sent');
+        $this->get(self::URL)->assertInertia(fn (AssertableInertia $page) => $page->where('testAddress', 'admin@site.test'));
+        $this->press('The test mail was sent');
 
         Queue::assertNothingPushed();
         $this->assertCount(1, $this->sent);
@@ -141,11 +137,24 @@ class TestMailTest extends TestCase
         $this->assertStringContainsString('"[username]": "535 no [password] […]"', $reason);
     }
 
-    public function test_the_reply_is_shown_as_text(): void
+    /** One of broken bytes would fail as JSON. */
+    public function test_the_reply_is_shown_as_it_came(): void
     {
-        $this->mailer('good', fn () => throw new RuntimeException("550 <img src=x onerror=alert(1)>\r\n\xff bad"));
+        $this->mailer('good', fn () => throw new RuntimeException("550 <b>\r\n\xff bad"));
 
-        $this->assertStringContainsString('550 &lt;img src=x onerror=alert(1)&gt; ? bad', $this->press('The test mail could not be sent'));
+        $this->assertStringContainsString('550 <b> ? bad', $this->press('The test mail could not be sent'));
+    }
+
+    public function test_the_presses_are_limited_and_the_result_is_told_once(): void
+    {
+        foreach (range(1, 5) as $press) {
+            $this->press('The test mail was sent');
+        }
+        $this->post(self::URL.'/test')->assertRedirect(self::URL)->assertSessionHas('error');
+        $this->assertCount(5, $this->sent);
+
+        $this->get(self::URL);
+        $this->get(self::URL)->assertInertia(fn (AssertableInertia $page) => $page->where('flash.error', null)->where('flash.status', null));
     }
 
     /** @param Closure(): \Throwable $failure */
@@ -178,15 +187,15 @@ class TestMailTest extends TestCase
 
     private function press(string $title): string
     {
-        Livewire::test(MailTemplateSettings::class)->callAction('testMail');
-        app(NotificationMailbox::class)->flush();
-        $shown = new Notifications;
-        $shown->mount();
-        $shown->pullNotifications();
-        $notification = $shown->notifications->sole();
-        $this->assertSame($title, $notification->getTitle());
+        $this->post(self::URL.'/test')->assertRedirect(self::URL);
+        $flash = [];
+        $this->get(self::URL)->assertInertia(function (AssertableInertia $page) use (&$flash): void {
+            $flash = $page->toArray()['props']['flash'];
+        });
+        $shown = $flash[$title === 'The test mail was sent' ? 'status' : 'error'];
+        $this->assertStringStartsWith("{$title}\n", $shown);
 
-        return (string) $notification->getBody();
+        return substr($shown, strlen($title) + 1);
     }
 
     /** @param Closure(Email): void $send */

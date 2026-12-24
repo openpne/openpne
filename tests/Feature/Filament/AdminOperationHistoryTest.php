@@ -8,7 +8,6 @@ use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Actions\WithdrawMember;
-use App\Filament\Pages\MailTemplateSettings;
 use App\Filament\Resources\AdminOperations\Pages\ListAdminOperations;
 use App\Filament\Resources\Files\Pages\ListFiles;
 use App\Filament\Resources\Groups\Pages\EditGroup;
@@ -263,9 +262,7 @@ class AdminOperationHistoryTest extends TestCase
     public function test_a_mail_template(): void
     {
         $template = collect(MailTemplate::cases())->first(fn (MailTemplate $one): bool => $one->isSendable());
-        Livewire::test(MailTemplateSettings::class)
-            ->callAction(TestAction::make('edit')->table($template->value), ['ja__subject' => 'Changed'])
-            ->assertHasNoFormErrors();
+        $this->put("/admin/mail-template-settings/{$template->value}", ['ja__subject' => 'Changed'])->assertSessionHasNoErrors();
         $operation = $this->only(AdminOperationType::SettingsChanged);
         $this->assertSame([$template->value], $operation->details['items']);
         $this->assertSame($template->caption(), AdminOperationText::note($operation));
