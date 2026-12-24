@@ -110,6 +110,8 @@ the rest. Class names leave out the leading `App\`.
 - **`Outbound\OutboundTimeout::seconds()`** is `Outbound\OutboundLimit::of()`, with the same arguments; it now reads the size limits as well.
 - **`concurrently`** is gone: `composer dev` runs Laravel's `php artisan dev`, which starts the same four processes
   and leaves the others running when one stops. It asks npm for its runner at each start, so it needs the network.
+- **`Files\FileStorage::readStream()`** throws `Files\StoredBytesMissingException`, a `RuntimeException`, for a file it holds nothing of.
+  A storage of the site's own should throw it too: the MCP tools then leave that picture out and answer with the others.
 - **The serializers of the MCP tools** for diaries, topics and events (`McpDiarySerializer`, `McpGroupTopicSerializer`,
   `McpGroupEventSerializer`, `McpBoardSerializer`) take the reactions of the post and of its comments as their last arguments.
   `McpTalkSerializer::reactions()` and `reactionsSchema()` are `chips()` and `schema()` of

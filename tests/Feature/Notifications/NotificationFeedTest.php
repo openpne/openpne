@@ -7,16 +7,20 @@ namespace Tests\Feature\Notifications;
 use App\Features\Group\GroupRole;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Diary;
+use App\Models\DiaryComment;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\GroupEventComment;
 use App\Models\GroupMember;
 use App\Models\GroupTopic;
+use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
+use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Support\Stream\StreamCursor;
 use App\Support\ViewerRelations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,6 +29,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\PinsOrderBy;
 use Tests\TestCase;
 
@@ -257,6 +262,51 @@ class NotificationFeedTest extends TestCase
 
         $this->actingAs($viewer)->post("/notifications/{$row->getKey()}/open")
             ->assertRedirect('/diary/'.$diary->getKey());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function commentRows(): iterable
+    {
+        foreach (['diary', 'topic', 'event'] as $thread) {
+            yield "a comment on a {$thread}" => [$thread, false];
+            yield "a reaction to a comment on a {$thread}" => [$thread, true];
+        }
+    }
+
+    #[DataProvider('commentRows')]
+    public function test_open_lands_on_the_comment_a_row_is_about(string $thread, bool $reaction): void
+    {
+        [$viewer, $actor] = Member::factory()->count(2)->create()->all();
+        [$parent, $comments, $path, $kind, $reactable] = match ($thread) {
+            'diary' => [Diary::factory()->create(['member_id' => $viewer->getKey()]), DiaryComment::factory(), '/diary/', 'diary_commented', 'diaryComment'],
+            'topic' => [GroupTopic::factory()->create(['member_id' => $viewer->getKey()]), GroupTopicComment::factory(), '/topics/', 'group_topic_commented', 'groupTopicComment'],
+            'event' => [GroupEvent::factory()->create(['member_id' => $viewer->getKey()]), GroupEventComment::factory(), '/events/', 'group_event_commented', 'groupEventComment'],
+        };
+        $made = collect(range(1, 41))->map(fn (int $number) => $comments->create([$parent->getForeignKey() => $parent->getKey(), 'member_id' => $viewer->getKey(), 'number' => $number]));
+        $open = function (int|array $commentId) use ($viewer, $actor, $thread, $parent, $kind, $reactable, $reaction) {
+            $ids = ["{$thread}_id" => $parent->getKey(), 'comment_id' => $commentId];
+            $row = $reaction
+                ? $this->seedRow($viewer, ReactionReceivedNotification::KIND, ['reactable_type' => $reactable, 'reactable_id' => $commentId, ...$ids])
+                : $this->seedRow($viewer, $kind, ['commenter_id' => $actor->getKey(), 'reason' => 'reply', ...$ids]);
+
+            return $this->actingAs($viewer)->post("/notifications/{$row->getKey()}/open");
+        };
+        $url = $path.$parent->getKey();
+
+        // Newest first, 20 a page: 41 to 22, 21 to 2, and 1.
+        foreach ([40 => '', 21 => '', 20 => '?page=2', 1 => '?page=2', 0 => '?page=3'] as $index => $page) {
+            $id = $made[$index]->getKey();
+            $open($id)->assertRedirect("{$url}{$page}#comment-{$id}");
+            config()->set('openpne.surface_mode', 'classic_default');
+            $this->get($url.$page)->assertOk()->assertSee('id="comment-'.$id.'"', false);
+            config()->set('openpne.surface_mode', 'modern_default');
+            $this->assertContains($id, array_column($this->get($url.$page)->assertOk()->viewData('page')['props']['thread']['comments'], 'id'));
+        }
+
+        $made[0]->delete();
+        // Gone, or no id at all.
+        $open($made[0]->getKey())->assertRedirect($url);
+        $open([$made[1]->getKey()])->assertRedirect($url);
     }
 
     public function test_open_redirects_a_diary_post_to_the_diary(): void

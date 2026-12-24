@@ -4,7 +4,7 @@ import { YoutubeVideos } from '@/components/youtube-videos';
 import { PollField } from '@/components/polls/poll-field';
 import { Polls } from '@/components/polls/poll';
 import { Head, useForm, usePage } from '@inertiajs/react';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, type FormEvent } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
@@ -25,6 +25,7 @@ import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
 import { useOwnComment } from '@/lib/use-own-comment';
+import { useBriefly } from '@/lib/use-landed-row';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
@@ -52,20 +53,6 @@ interface ShowProps extends PageProps {
     reactionVocabulary: ReactionOption[];
     /** Fresh on every server render, so a reply posted or deleted resets what a write was answered with. */
     renderGeneration: string;
-}
-
-const HIGHLIGHT_MS = 2_000;
-
-/** The value for as long as a reader needs to find the row it names, once. */
-function useBriefly(id: number | null): number | null {
-    const [shown, setShown] = useState(id);
-    useEffect(() => {
-        const timer = setTimeout(() => setShown(null), HIGHLIGHT_MS);
-
-        return () => clearTimeout(timer);
-    }, []);
-
-    return shown;
 }
 
 export default function TimelineShow() {

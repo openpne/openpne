@@ -43,6 +43,24 @@ final class GroupEventCommentThread
         return new self($event, $comments, $total, $ascending, $page, $lastPage);
     }
 
+    /**
+     * The page, in the order a thread opens with, that a comment is on; none for the first.
+     *
+     * @return array{page?: int}
+     */
+    public static function pageOf(GroupEventComment $comment): array
+    {
+        $newer = GroupEventComment::where('group_event_id', $comment->group_event_id)->where('id', '>', $comment->getKey())->count();
+
+        return $newer < self::SIZE ? [] : ['page' => intdiv($newer, self::SIZE) + 1];
+    }
+
+    /** Where a comment is read, at the comment itself. */
+    public static function addressOf(GroupEventComment $comment): string
+    {
+        return route('group.events.show', ['event' => $comment->group_event_id, ...self::pageOf($comment)], absolute: false)."#comment-{$comment->getKey()}";
+    }
+
     public function hasPages(): bool
     {
         return $this->lastPage > 1;

@@ -38,6 +38,7 @@ These are the defaults; a site can change each one.
 | [`post-talk-message`](#post-talk-message) | yes | `group`, `groupTalk` |
 | [`read-diary`](#read-diary) | no | `diary` |
 | [`read-diary-images`](#read-diary-images) | no | `diary` |
+| [`read-direct-message-images`](#read-direct-message-images) | no | `directMessage` |
 | [`read-direct-messages`](#read-direct-messages) | no | `directMessage` |
 | [`read-event`](#read-event) | no | `group`, `groupEvent` |
 | [`read-event-images`](#read-event-images) | no | `group`, `groupEvent` |
@@ -739,6 +740,45 @@ The pictures attached to a diary entry, or to one of its comments, as image data
 - `size` (string, optional, one of `thumbnail`, `original`, default `thumbnail`): thumbnail: fitted into a 640px box, which is enough to see what a picture is and a fraction of the context the original costs. original: the full-size re-encode the site keeps of the upload (never the uploaded bytes themselves) — ask for it only when the detail decides something.
 - `number` (integer, optional, at least 1): The pictures in one slot rather than all of them. On the entry it is the slot the picture was attached in, which nothing keeps to one picture; on a comment, whose pictures have no slots, it is their position in the comment, counting from 1. Omit it for every picture, which is also the way to learn the numbers and ids.
 - `image_id` (integer, optional, at least 1): One picture exactly, by the id the answer reports beside its number; an id is an entry picture's or a comment picture's as the answer that reported it was, so pass the same comment_id with it.
+
+### Answer
+
+The content is the pictures, as image data; `structuredContent` describes them:
+
+- `images` (array of objects in one of 2 forms)
+  - Item form 1 (object)
+    - `number` (integer)
+    - `id` (integer)
+    - `width` (integer or null)
+    - `height` (integer or null)
+    - `mimeType` (string)
+    - `byteSize` (integer)
+  - Item form 2 (object)
+    - `number` (integer)
+    - `id` (integer)
+    - `unavailable` (boolean, one of `true`)
+
+### Limits
+
+- Bytes of pictures in one answer: 8388608
+
+## `read-direct-message-images`
+
+**Read the pictures on a direct message**
+
+The pictures attached to one message of your direct-message conversation with a member, as image data. read-direct-messages says which messages have any, in imageCount.
+
+- Abilities: `mcp:read`
+- Feature switches: `directMessage`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `member_id` (integer, required, at least 1): The other member of the conversation, as list-conversations reports it in memberId.
+- `message_id` (integer, required, at least 1): The message to look at, as read-direct-messages reports it in id.
+- `size` (string, optional, one of `thumbnail`, `original`, default `thumbnail`): thumbnail: fitted into a 640px box, which is enough to see what a picture is and a fraction of the context the original costs. original: the full-size re-encode the site keeps of the upload (never the uploaded bytes themselves) — ask for it only when the detail decides something.
+- `number` (integer, optional, at least 1): The pictures in one slot, by the slot number the answer reports; nothing keeps a slot to one picture. Omit it for every picture, which is also the way to learn the numbers and ids.
+- `image_id` (integer, optional, at least 1): One picture exactly, by the id the answer reports beside its number.
 
 ### Answer
 

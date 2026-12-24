@@ -48,7 +48,8 @@ not a position in a dense sequence.
 page by `id` instead, and for their own reason
 ([group-boards.md](group-boards.md#comment-threads-page-by-id)): the two pagers are ports of two
 different OpenPNE 3 configurations, not one shape that drifted. The `read-diary` MCP tool orders the
-same thread by `(number, id)` too.
+same thread by `(number, id)` too. A comment has no page of its own: `DiaryCommentThread::addressOf()` counts what is
+newer and gives the page it is on now, with the row's `#comment-ID`.
 
 Modern reuses the same pager, as the boards do, so it does not serialize an unbounded thread in one
 response either. Modern shows no size switch — the board pagers have none, and one control set serves
