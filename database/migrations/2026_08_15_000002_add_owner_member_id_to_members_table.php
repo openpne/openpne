@@ -85,7 +85,9 @@ return new class extends Migration
             return;
         }
 
-        DB::statement(sprintf('ALTER TABLE `members` DROP CONSTRAINT `%s`', self::CHECK));
+        // MySQL takes DROP CONSTRAINT from 8.0.19 only, and MariaDB takes no DROP CHECK.
+        $keyword = DB::getDriverName() === 'mariadb' ? 'CONSTRAINT' : 'CHECK';
+        DB::statement(sprintf('ALTER TABLE `members` DROP %s `%s`', $keyword, self::CHECK));
     }
 
     private function onSqlite(): bool
