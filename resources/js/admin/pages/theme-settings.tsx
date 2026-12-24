@@ -63,6 +63,7 @@ export default function ThemeSettingsPage({ title, url, note, links, sections, l
                                         {frame.label && <p className="text-sm">{frame.label}</p>}
                                         <iframe
                                             sandbox=""
+                                            tabIndex={-1}
                                             title={frame.title}
                                             srcDoc={frame.html}
                                             className="block h-(--header) w-full"
