@@ -81,7 +81,7 @@ class SearchEntries
             // alone and reads each talk whole. A joined talk is always readable (GroupTalkAccess).
             SearchKind::Talk => [
                 GroupMessage::query()->whereIn('group_id', DB::table('group_members')->where('member_id', $viewer->getKey())->pluck('group_id')),
-                'group_messages_group_id_created_at_id_index',
+                'group_messages_group_id_created_at_id_member_id_index',
             ],
         };
     }

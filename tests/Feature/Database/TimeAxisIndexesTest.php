@@ -41,7 +41,8 @@ class TimeAxisIndexesTest extends TestCase
     {
         $this->assertContains(['member_id', 'created_at'], $this->indexColumns('diaries'));
         $this->assertContains(['member_id', 'in_reply_to_id', 'created_at'], $this->indexColumns('timeline_posts'));
-        $this->assertContains(['group_id', 'created_at', 'id'], $this->indexColumns('group_messages'));
+        $this->assertContains(['group_id', 'created_at', 'id', 'member_id'], $this->indexColumns('group_messages'));
+        $this->assertNotContains(['group_id', 'created_at', 'id'], $this->indexColumns('group_messages'));
     }
 
     public function test_no_index_leads_with_the_unused_thread_id(): void
@@ -54,6 +55,11 @@ class TimeAxisIndexesTest extends TestCase
     public function test_unread_messages_are_counted_without_reading_the_whole_mailbox(): void
     {
         $this->assertContains(['recipient_id', 'read_at', 'recipient_deleted_at', 'recipient_purged_at'], $this->indexColumns('direct_message_recipients'));
+    }
+
+    public function test_the_birthdays_are_read_from_an_index_alone(): void
+    {
+        $this->assertContains(['profile_id', 'value_datetime', 'visibility', 'member_id'], $this->indexColumns('member_profiles'));
     }
 
     /** @return list<list<string>> */
