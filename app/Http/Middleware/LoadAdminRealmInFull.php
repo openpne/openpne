@@ -28,7 +28,7 @@ final class LoadAdminRealmInFull
         }
 
         // The admin app says so itself: the member app runs under the same header and has none of these pages.
-        if (! $request->hasHeader(self::ADMIN_APP) || ! AdminApp::serves(url($request->path()))) {
+        if (! $request->hasHeader(self::ADMIN_APP) || ! AdminApp::answers($request)) {
             return self::inFull($request->fullUrl());
         }
 

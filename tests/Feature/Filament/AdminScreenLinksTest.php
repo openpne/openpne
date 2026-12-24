@@ -20,8 +20,6 @@ use App\Filament\Pages\ThemeSettings;
 use App\Filament\Resources\Diaries\Pages\ListDiaries;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Filament\Resources\Groups\Pages\ListGroups;
-use App\Filament\Resources\Members\Pages\ListMembers;
-use App\Filament\Resources\Profiles\ProfileResource;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Filament\Facades\Filament;
@@ -65,7 +63,6 @@ class AdminScreenLinksTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, $registration->value);
 
         $links = [
-            ListMembers::class => [RegistrationSettings::getUrl(), ProfileResource::getUrl('index')],
             InviteMembers::class => [RegistrationSettings::getUrl()],
             ListDiaries::class => [DiarySettings::getUrl()],
             ListGroups::class => [GroupSettings::getUrl(), GroupCategoryResource::getUrl('index')],

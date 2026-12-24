@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Lists;
+
+use App\Admin\Members\MemberOperation;
+use App\Features\AdminOperations\AdminOperationText;
+use App\Features\Member\ListedSecondFactor;
+use App\Filament\Support\CollatedSearch;
+use App\Filament\Support\IdSearch;
+use App\Models\Member;
+use App\Support\Database\SearchCollation;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+/** @extends AdminList<Member> */
+final class MemberList extends AdminList
+{
+    /** Set from a link only (MemberListScreen::urlFor()). */
+    public const string MEMBER_FILTER = 'member';
+
+    public function __construct(private readonly Member $actor) {}
+
+    protected function query(): Builder
+    {
+        return Member::query()->withExists('passkeys')->with('inviter');
+    }
+
+    protected function searches(): array
+    {
+        return [IdSearch::exact(), CollatedSearch::on('name'), CollatedSearch::on('email')];
+    }
+
+    protected function sorts(): array
+    {
+        return [
+            'id' => fn (Builder $query, string $direction) => $query->orderBy('id', $direction),
+            'name' => fn (Builder $query, string $direction) => SearchCollation::orderBy($query, 'name', $direction),
+            'created_at' => fn (Builder $query, string $direction) => $query->orderBy('created_at', $direction)->orderBy('id', 'desc'),
+            'last_login_at' => fn (Builder $query, string $direction) => $query->orderBy('last_login_at', $direction)->orderBy('id', 'desc'),
+        ];
+    }
+
+    protected function filters(): array
+    {
+        return [
+            ListFilter::yesNo('administrator', __('Administrator'), fn (Builder $query, bool $yes) => $yes
+                ? $query->whereNotNull('admin_granted_at')
+                : $query->whereNull('admin_granted_at')),
+            ListFilter::yesNo('login_rejected', __('Login rejected'), fn (Builder $query, bool $yes) => $query->where('is_login_rejected', $yes)),
+            ListFilter::fromLink(self::MEMBER_FILTER, 'ID', IdSearch::exact()),
+        ];
+    }
+
+    protected function row(Model $record): array
+    {
+        return [
+            'id' => (int) $record->getKey(),
+            'name' => (string) $record->name,
+            'email' => $record->email,
+            'isAdministrator' => $record->isAdministrator(),
+            'isLoginRejected' => (bool) $record->is_login_rejected,
+            'hasTwoFactor' => ListedSecondFactor::held($record),
+            'createdAt' => self::time($record->created_at),
+            'lastLoginAt' => self::time($record->last_login_at),
+            'inviter' => $record->inviter_id === null ? null : AdminOperationText::member($record->inviter, (int) $record->inviter_id),
+            'operations' => array_column(MemberOperation::offered($record, $this->actor), 'value'),
+        ];
+    }
+}

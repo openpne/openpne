@@ -8,7 +8,6 @@ use App\Filament\Resources\Diaries\Pages\ListDiaries;
 use App\Filament\Resources\GroupEvents\Pages\ListGroupEvents;
 use App\Filament\Resources\Groups\Pages\ListGroups;
 use App\Filament\Resources\GroupTopics\Pages\ListGroupTopics;
-use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupCategory;
@@ -40,7 +39,6 @@ class AdminIdAndBodySearchTest extends TestCase
     public static function idLists(): array
     {
         return [
-            'members' => [ListMembers::class, fn (int $id): Model => Member::factory()->create(['id' => $id, 'name' => 'Plain', 'email' => fake()->unique()->lexify('????????').'@example.com'])],
             'groups' => [ListGroups::class, fn (int $id): Model => Group::factory()->create(['id' => $id, 'name' => 'Plain '.fake()->unique()->lexify('????')])],
             'diaries' => [ListDiaries::class, fn (int $id): Model => Diary::factory()->create(['id' => $id, 'title' => 'Plain', 'body' => 'Plain'])],
             'topics' => [ListGroupTopics::class, fn (int $id): Model => GroupTopic::factory()->create(['id' => $id, 'name' => 'Plain', 'body' => 'Plain'])],

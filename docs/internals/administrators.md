@@ -48,7 +48,7 @@ in the phone menu's nav list (`AdminPanelRow`, from the shared `auth.user.canAcc
 in a bar above every page drawn for a GET and in the settings side menu (read in Blade). The administrator may hide the
 bar for themselves (the `ClassicAdminBar` preference); the side menu then also offers to show it again.
 Another member's profile also links to that member's row, the panel's member list narrowed to them
-(`MemberResource::urlFor()`), and offers no operation itself.
+(`MemberListScreen::urlFor()`), and offers no operation itself.
 All of them ask `Member::canAccessPanel()` of the viewer, so no member page tells one member that
 another is an administrator. The panel's sidebar opens with the way back to the site
 ([Admin navigation](admin-navigation.md)). The links are display only: the panel's gate and entry
@@ -77,9 +77,9 @@ route it gates, and each request it lets through starts the period again.
   every address and profile value off the site; all three are rare, so they also need the
   mark's `proven_at` to be within 15 minutes (`AdminEntry::provenRecently()`). Only a stamp sets `proven_at`; the
   requests that keep the mark alive do not move it, and a mark stamped before it existed has none.
-  `FreshAdminEntry` checks it when the action opens and again when it runs, since a modal can stay
-  open past the window; the export runs as a plain POST that streams the file, so its controller
-  makes the second check. A stale proof changes nothing and moves the window to the entry with
+  The member list asks the server for it before it opens the dialog (`FreshProof`), and the server checks
+  it again whenever the operation or the export runs, since a dialog can stay
+  open past the window. A stale proof changes nothing and moves the window to the entry with
   `?again`, which shows the form over a live mark, and from there back to the page. The
   administrator chooses the action again; carrying it over would skip its confirmation.
 - **A lapsed mark** sends a GET page visit or a Livewire update to the entry screen; Livewire

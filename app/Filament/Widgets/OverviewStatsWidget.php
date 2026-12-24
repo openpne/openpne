@@ -2,12 +2,12 @@
 
 namespace App\Filament\Widgets;
 
+use App\Admin\Members\MemberListScreen;
 use App\Features\AiAccount\AiAccountSettings;
 use App\Features\Auth\CapacityState;
 use App\Features\Auth\MemberCapacity;
 use App\Filament\Resources\Diaries\DiaryResource;
 use App\Filament\Resources\Groups\GroupResource;
-use App\Filament\Resources\Members\MemberResource;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -50,7 +50,7 @@ class OverviewStatsWidget extends StatsOverviewWidget
             Stat::make(__('New members this month'), number_format($newMembers))
                 ->description($this->delta($newMembersDelta))
                 ->descriptionColor($newMembersDelta >= 0 ? 'success' : 'gray')
-                ->url(MemberResource::getUrl('index')),
+                ->url(MemberListScreen::getUrl()),
 
             Stat::make(__('%Diaries% this month'), number_format($diaries))
                 ->description($this->delta($diariesDelta))
@@ -77,7 +77,7 @@ class OverviewStatsWidget extends StatsOverviewWidget
         $capacity = app(MemberCapacity::class);
         $limit = $capacity->limit();
         $stat = Stat::make(__('Member count'), number_format($capacity->members()).($limit === null ? '' : ' / '.number_format($limit)))
-            ->url(MemberResource::getUrl('index'));
+            ->url(MemberListScreen::getUrl());
         if ($limit === null) {
             return $stat;
         }

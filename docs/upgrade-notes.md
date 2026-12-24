@@ -16,6 +16,14 @@ the rest. Class names leave out the leading `App\`.
   are now classes of the same names in `Admin\Settings\Screens`, at the same addresses. A field the site added
   to one goes in its `sections()` as a `SettingField`. Pages and resources of the site's own in `app/Filament` work as
   before and stand in the sidebar of these screens too.
+- **The admin member list is no longer a Filament resource**: `Filament\Resources\Members` is `Admin\Lists\MemberList`
+  (the query, search, order, filters and row), `Admin\Members\MemberOperation` with `Admin\Http\MembersController` (what is done
+  to a member) and `resources/js/admin/pages/members.tsx` (the columns). `MemberResource::urlFor()` is
+  `Admin\Members\MemberListScreen::urlFor()`, and the route `filament.admin.resources.members.index` is `admin.members`.
+- **A package or a page of the site's own that links to a moved screen by its old name** (that route, or
+  `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
+  is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on
+  the moved screens.
 
 ## 4.0.0-alpha.5
 

@@ -1,18 +1,15 @@
-import { Head, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
-import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
+import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { SettingControl, type SettingField, type SettingValue } from '@/admin/components/setting-control';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 /** App\Admin\Settings\SettingsScreen::toProps(). */
-interface Props {
-    title: string;
-    url: string;
-    links: ScreenRow[];
+interface Props extends ScreenProps {
     sections: {
         title: string | null;
         description: string | null;
@@ -54,15 +51,7 @@ function SettingsForm({ title, url, links, sections }: Props) {
 
     return (
         <div className="max-w-3xl space-y-4">
-            <Head title={title} />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <Heading>{title}</Heading>
-                {links.map((screen) => (
-                    <ScreenLink key={screen.url} screen={screen} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                        {screen.label}
-                    </ScreenLink>
-                ))}
-            </div>
+            <ScreenHead title={title} links={links} />
             <form
                 ref={formRef}
                 className="space-y-4"

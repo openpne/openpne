@@ -175,6 +175,6 @@ function LanguageSwitch() {
 }
 
 /** For a form the browser itself sends; the visits carry the cookie's. */
-function csrfToken(): string {
+export function csrfToken(): string {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 }

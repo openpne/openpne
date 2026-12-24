@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Members\MemberListScreen;
 use App\Admin\Settings\Screens;
 use App\Admin\Settings\SettingsScreen;
 use Filament\Events\ServingFilament;
@@ -11,6 +12,7 @@ use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Http\Request;
 
 /**
  * The admin screens served by Inertia (resources/js/admin.tsx), beside the Filament panel that holds the
@@ -18,6 +20,12 @@ use Illuminate\Contracts\Support\Htmlable;
  */
 final class AdminApp
 {
+    /** @var list<class-string<Screen>> */
+    public const SCREENS = [
+        MemberListScreen::class,
+        ...self::SETTINGS,
+    ];
+
     /** @var list<class-string<SettingsScreen>> */
     public const SETTINGS = [
         Screens\RegistrationSettings::class,
@@ -38,7 +46,19 @@ final class AdminApp
     /** Whether a URL opens a screen of this app, so that a visit can swap it in. */
     public static function serves(string $url): bool
     {
-        return in_array(strtok($url, '?#'), array_map(static fn (string $screen): string => $screen::getUrl(), self::SETTINGS), true);
+        return in_array(strtok($url, '?#'), array_map(static fn (string $screen): string => $screen::getUrl(), self::SCREENS), true);
+    }
+
+    /** Whether a request is this app's to answer: for one of its screens, or for an operation, whose address is under the screen's. */
+    public static function answers(Request $request): bool
+    {
+        foreach (self::SCREENS as $screen) {
+            if ($request->is('admin/'.$screen::slug()) || (! $request->isMethod('GET') && $request->is('admin/'.$screen::slug().'/*'))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return list<NavigationItem> this app's rows of the panel's sidebar */
@@ -49,7 +69,7 @@ final class AdminApp
             ->group($screen::getNavigationGroup(...))
             ->sort($screen::getNavigationSort())
             ->icon($screen::getNavigationIcon())
-            ->url($screen::getUrl(...)), self::SETTINGS);
+            ->url($screen::getUrl(...)), self::SCREENS);
     }
 
     /**

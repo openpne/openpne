@@ -22,7 +22,6 @@ use App\Filament\Resources\GroupEvents\RelationManagers\EventMembersRelationMana
 use App\Filament\Resources\Groups\Pages\EditGroup;
 use App\Filament\Resources\Groups\Pages\ListGroups;
 use App\Filament\Resources\GroupTopics\Pages\ListGroupTopics;
-use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Filament\Resources\Navigations\Pages\EditNavigation;
 use App\Filament\Resources\Navigations\Pages\ListNavigations;
 use App\Filament\Resources\Pages\EditPage;
@@ -370,17 +369,17 @@ class AdminOperationHistoryTest extends TestCase
     {
         $member = Member::factory()->create();
 
-        Livewire::test(ListMembers::class)->callTableAction('ban', $member);
+        $this->post("/admin/members/{$member->id}/reject-login")->assertSessionHas('status');
         $operation = $this->only(AdminOperationType::MemberBanned);
         $this->assertByAdmin($operation);
         $this->assertSame($member->id, $operation->member_id);
         AdminOperation::query()->delete();
 
-        Livewire::test(ListMembers::class)->callTableAction('unban', $member);
+        $this->post("/admin/members/{$member->id}/allow-login")->assertSessionHas('status');
         $this->only(AdminOperationType::MemberUnbanned);
         AdminOperation::query()->delete();
 
-        Livewire::test(ListMembers::class)->callTableAction('delete', $member);
+        $this->post("/admin/members/{$member->id}/withdraw")->assertSessionHas('status');
         $operation = $this->only(AdminOperationType::MemberWithdrawn);
         $this->assertSame('Withdrew Withdrawn member (ID: '.$member->id.')', AdminOperationText::headline($operation));
         $this->assertStringNotContainsString($member->name, json_encode($operation->getAttributes()), 'a withdrawn member leaves only an id');

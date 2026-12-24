@@ -113,8 +113,8 @@ members are valid targets, since removing their factors gives the panel no power
 is enforced on every request.
 
 **Removal alone opens no account to the panel**, because nothing in the panel sets a member's
-password or address or signs in as them (`MemberEmailWritersTest` for the address): the member resource has only its list page and the
-actions `MemberResourceTest` pins. Adding any of those would make removal a direct takeover, as
+password or address or signs in as them (`MemberEmailWritersTest` for the address): the member list has no page for one member and only
+the operations of `MemberOperation`, which `MemberOperationsTest` pins. Adding any of those would make removal a direct takeover, as
 would delivering a second factor or a one-time access code to the administrator.
 
 Accepted residual: whoever has the member's screen while a set-up is shown can confirm it within
