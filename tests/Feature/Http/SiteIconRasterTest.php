@@ -201,6 +201,7 @@ class SiteIconRasterTest extends TestCase
 
         $this->setSnsSetting(SnsSettingKey::BrandFaviconFallback, FaviconFallback::None);
         $this->actingAsAdmin($admin)->get('/admin')->assertOk()->assertSee('data-site-icon-raster', false);
+        $this->get('/admin/files')->assertOk()->assertSee('data-site-icon-raster', false);
 
         $this->send(as: $admin)->assertNoContent();
         $this->actingAsAdmin($admin)->get('/admin')->assertOk()->assertDontSee('data-site-icon-raster', false);

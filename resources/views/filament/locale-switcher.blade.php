@@ -6,7 +6,7 @@
 
 {{-- Styling lives in CSS, not inline hover handlers: those wrote a light-mode colour back onto the
      element on mouseout, defeating the .dark override. Filament panel vars (--gray-*) do not
-     auto-flip, so dark mode is handled with .dark overrides, as in widgets/mfa-reminder.blade.php. --}}
+     auto-flip, so dark mode is handled with .dark overrides. --}}
 <button
     type="button"
     class="op-locale-switch"

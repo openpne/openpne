@@ -9,10 +9,8 @@ use App\Filament\Pages\BannerSettings;
 use App\Filament\Pages\BrandingSettings;
 use App\Filament\Pages\DesignSettings;
 use App\Filament\Pages\FeatureSettings;
-use App\Filament\Pages\GadgetLayoutSettings;
 use App\Filament\Pages\GroupSettings;
 use App\Filament\Pages\HtmlInsertionSettings;
-use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\LandingPageSettings;
 use App\Filament\Pages\LoginScreenSettings;
 use App\Filament\Pages\SitePolicySettings;
@@ -45,10 +43,8 @@ class AdminUnsavedChangesTest extends TestCase
         BrandingSettings::class => ['brand_color' => '#123456'],
         DesignSettings::class => ['customizing_css' => 'body { color: red }'],
         FeatureSettings::class => ['feature_diary_enabled' => false],
-        GadgetLayoutSettings::class => ['gadget_home_layout' => 'layoutB'],
         GroupSettings::class => ['group_topic_comment_reply' => true],
         HtmlInsertionSettings::class => ['modern_html_head' => '<meta name="a" content="b">'],
-        InviteMembers::class => ['emails' => 'someone@example.com'],
         LandingPageSettings::class => ['home_notice' => 'お知らせ'],
         LoginScreenSettings::class => ['login_message' => 'Hello'],
         SitePolicySettings::class => ['user_agreement' => 'Terms'],
@@ -85,7 +81,7 @@ class AdminUnsavedChangesTest extends TestCase
             $page->fillForm($edit);
             $this->assertNotRemembered($page, "{$class} edited");
 
-            $page->call($class === InviteMembers::class ? 'send' : 'save')->assertHasNoErrors();
+            $page->call('save')->assertHasNoErrors();
             $this->assertRemembered($page, "{$class} saved");
         }
     }

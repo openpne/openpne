@@ -3,10 +3,8 @@
 namespace Tests\Feature\Filament;
 
 use App\Filament\Resources\Files\Pages\ListFiles;
-use App\Filament\Resources\GroupCategories\Pages\ListGroupCategories;
 use App\Filament\Resources\Groups\GroupResource;
 use App\Filament\Resources\Groups\Pages\ListGroups;
-use App\Filament\Resources\Profiles\Pages\ListProfiles;
 use App\Models\Group;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -114,9 +112,7 @@ class SearchAndNameOrderTest extends TestCase
     {
         return [
             'groups' => [ListGroups::class],
-            'group categories' => [ListGroupCategories::class],
             'files' => [ListFiles::class],
-            'profile fields' => [ListProfiles::class],
         ];
     }
 

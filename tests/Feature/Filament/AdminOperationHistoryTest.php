@@ -2,27 +2,20 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Admin\Members\InviteMembers;
 use App\Features\AdminOperations\AdminOperationCategory;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\MailTemplateSettings;
 use App\Filament\Pages\TermSettings;
 use App\Filament\Resources\AdminOperations\Pages\ListAdminOperations;
 use App\Filament\Resources\Files\Pages\ListFiles;
-use App\Filament\Resources\Gadgets\Pages\EditGadget;
-use App\Filament\Resources\GroupCategories\Pages\CreateGroupCategory;
-use App\Filament\Resources\GroupCategories\Pages\EditGroupCategory;
 use App\Filament\Resources\Groups\Pages\EditGroup;
 use App\Filament\Resources\Groups\Pages\ListGroups;
-use App\Filament\Resources\Navigations\Pages\EditNavigation;
-use App\Filament\Resources\Navigations\Pages\ListNavigations;
 use App\Filament\Resources\Pages\EditPage;
-use App\Filament\Resources\Profiles\Pages\EditProfile;
-use App\Filament\Resources\Profiles\RelationManagers\ProfileOptionsRelationManager;
 use App\Mail\Template\MailTemplate;
 use App\Models\AdminOperation;
 use App\Models\Diary;
@@ -36,16 +29,12 @@ use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\Navigation;
 use App\Models\Profile;
-use App\Models\ProfileOption;
 use App\Models\TimelinePost;
 use App\Services\SnsSettingService;
 use App\Services\TermService;
 use App\Support\Housekeeping;
 use App\Support\SnsSettingKey;
-use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
@@ -168,40 +157,6 @@ class AdminOperationHistoryTest extends TestCase
         $this->assertSame(['count' => 3], $this->only(AdminOperationType::FilesDeleted)->details);
     }
 
-    public function test_items_an_administrator_sets_up(): void
-    {
-        Livewire::test(CreateGroupCategory::class)->fillForm(['name' => 'Sports'])->call('create')->assertHasNoFormErrors();
-        $this->assertSame('Sports', $this->only(AdminOperationType::ItemCreated)->details['name']);
-        AdminOperation::query()->delete();
-
-        $category = GroupCategory::where('name', 'Sports')->firstOrFail();
-        Livewire::test(EditGroupCategory::class, ['record' => $category->id])->fillForm(['name' => 'Music'])->call('save')->assertHasNoFormErrors();
-        $this->assertSame('Music', $this->only(AdminOperationType::ItemUpdated)->details['name']);
-        AdminOperation::query()->delete();
-
-        Livewire::test(EditGroupCategory::class, ['record' => $category->id])->callAction('delete');
-        $this->assertSame('Music', $this->only(AdminOperationType::ItemDeleted)->details['name']);
-    }
-
-    /** A profile item's options are edited in a table inside its page, which raises no page event. */
-    public function test_profile_item_options(): void
-    {
-        $profile = Profile::factory()->create(['form_type' => 'select', 'name' => 'custom_choice']);
-        $manager = fn () => Livewire::test(ProfileOptionsRelationManager::class, ['ownerRecord' => $profile, 'pageClass' => EditProfile::class]);
-
-        $manager()->callAction(TestAction::make(CreateAction::class)->table(), ['caption_ja' => 'Red'])->assertHasNoFormErrors();
-        $this->assertSame('Red', $this->only(AdminOperationType::ItemCreated)->details['name']);
-        AdminOperation::query()->delete();
-
-        $option = ProfileOption::firstOrFail();
-        $manager()->callAction(TestAction::make(EditAction::class)->table($option), ['caption_ja' => 'Blue'])->assertHasNoFormErrors();
-        $this->assertSame('Blue', $this->only(AdminOperationType::ItemUpdated)->details['name']);
-        AdminOperation::query()->delete();
-
-        $manager()->callAction(TestAction::make(DeleteAction::class)->table($option));
-        $this->assertSame('Blue', $this->only(AdminOperationType::ItemDeleted)->details['name']);
-    }
-
     public function test_an_edit_that_changes_nothing_is_not_recorded(): void
     {
         $navigation = Navigation::create(['type' => 'secure_global', 'uri' => '/about', 'sort_order' => 1]);
@@ -211,23 +166,21 @@ class AdminOperationHistoryTest extends TestCase
         $option = $profile->options()->create(['sort_order' => 1]);
         $option->setLabel('ja_JP', 'Red');
         $pages = [
-            EditNavigation::class => $navigation->id,
-            EditGadget::class => $gadget->id,
-            EditProfile::class => $profile->id,
             EditGroup::class => Group::factory()->create(['description' => ''])->id,
-            EditGroupCategory::class => GroupCategory::factory()->create()->id,
         ];
 
         foreach ($pages as $page => $id) {
             Livewire::test($page, ['record' => $id])->call('save')->assertHasNoFormErrors();
             $this->assertSame(0, AdminOperation::count(), $page);
         }
-        Livewire::test(ProfileOptionsRelationManager::class, ['ownerRecord' => $profile, 'pageClass' => EditProfile::class])
-            ->callAction(TestAction::make(EditAction::class)->table($option))->assertHasNoFormErrors();
-        Livewire::test(ListNavigations::class)->set('activeTab', 'secure_global')->call('reorderTable', [$navigation->id]);
+        $this->post("/admin/profiles/{$profile->id}", ['options' => [['id' => $option->id, 'caption_ja' => 'Red', 'caption_en' => '']]])->assertSessionHasNoErrors()->assertRedirect();
+        $this->post('/admin/group-categories/'.GroupCategory::factory()->create()->id)->assertSessionHasNoErrors()->assertRedirect();
+        $this->post("/admin/navigations/{$navigation->id}")->assertSessionHasNoErrors()->assertRedirect();
+        $this->post("/admin/gadgets/{$gadget->id}", ['config_title' => ''])->assertSessionHasNoErrors()->assertRedirect();
+        $this->put('/admin/navigations/order', ['ids' => [$navigation->id]])->assertRedirect();
         $this->assertDatabaseCount('admin_operations', 0);
 
-        Livewire::test(EditNavigation::class, ['record' => $navigation->id])->fillForm(['caption_ja' => 'Contact'])->call('save')->assertHasNoFormErrors();
+        $this->post("/admin/navigations/{$navigation->id}", ['caption_ja' => 'Contact'])->assertSessionHasNoErrors();
         $this->assertSame('Contact', $this->only(AdminOperationType::ItemUpdated)->details['name'], 'a label alone is a change');
     }
 
@@ -258,7 +211,7 @@ class AdminOperationHistoryTest extends TestCase
         $navigation = Navigation::create(['type' => 'secure_global', 'uri' => '/about', 'sort_order' => 1]);
         $navigation->setTranslation('ja_JP', 'About us');
 
-        Livewire::test(ListNavigations::class)->set('activeTab', 'secure_global')->callTableAction('delete', $navigation->fresh());
+        $this->delete("/admin/navigations/{$navigation->id}")->assertRedirect();
 
         $this->assertSame('About us', $this->only(AdminOperationType::ItemDeleted)->details['name']);
     }
@@ -268,7 +221,7 @@ class AdminOperationHistoryTest extends TestCase
         $navigation = Navigation::create(['type' => 'secure_global', 'uri' => '/group/search', 'sort_order' => 1]);
         $navigation->setTranslation('ja_JP', '%community%検索');
 
-        Livewire::test(ListNavigations::class)->set('activeTab', 'secure_global')->callTableAction('delete', $navigation->fresh());
+        $this->delete("/admin/navigations/{$navigation->id}")->assertRedirect();
 
         $this->app->setLocale('ja');
         $this->assertStringContainsString('グループ検索', AdminOperationText::headline($this->only(AdminOperationType::ItemDeleted)));
@@ -278,7 +231,7 @@ class AdminOperationHistoryTest extends TestCase
     {
         $ids = array_map(fn (int $n): int => Navigation::create(['type' => 'secure_global', 'uri' => "/{$n}", 'sort_order' => $n])->id, [1, 2]);
 
-        Livewire::test(ListNavigations::class)->set('activeTab', 'secure_global')->call('reorderTable', array_reverse($ids));
+        $this->put('/admin/navigations/order', ['ids' => array_reverse($ids)])->assertRedirect();
 
         $this->assertSame(AdminOperationSubject::Navigation, $this->only(AdminOperationType::ItemsReordered)->subject);
     }
@@ -309,11 +262,11 @@ class AdminOperationHistoryTest extends TestCase
     {
         $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'diaryList', 'sort_order' => 0]);
 
-        Livewire::test(EditGadget::class, ['record' => $gadget->getKey()])->call('save')->assertHasNoFormErrors();
+        $this->post("/admin/gadgets/{$gadget->id}", ['config_max' => '5'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'max']);
         $this->assertDatabaseCount('admin_operations', 0);
 
-        Livewire::test(EditGadget::class, ['record' => $gadget->getKey()])->fillForm(['config_max' => '10'])->call('save')->assertHasNoFormErrors();
+        $this->post("/admin/gadgets/{$gadget->id}", ['config_max' => '10'])->assertSessionHasNoErrors();
         $this->assertDatabaseCount('admin_operations', 1);
     }
 
@@ -391,7 +344,7 @@ class AdminOperationHistoryTest extends TestCase
     {
         Mail::fake();
 
-        Livewire::test(InviteMembers::class)->fillForm(['emails' => "a@example.com\nb@example.com"])->call('send');
+        $this->post(InviteMembers::getUrl(), ['emails' => "a@example.com\nb@example.com"]);
 
         $operation = $this->only(AdminOperationType::InvitationsSent);
         $this->assertSame(['count' => 2], $operation->details);

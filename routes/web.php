@@ -2,7 +2,10 @@
 
 use App\Admin\AdminApp;
 use App\Admin\Http\ContentController;
+use App\Admin\Http\DashboardController;
 use App\Admin\Http\FreshProof;
+use App\Admin\Http\InvitesController;
+use App\Admin\Http\ItemsController;
 use App\Admin\Http\MembersController;
 use App\Admin\Http\SettingsController;
 use App\Auth\PassportKeys;
@@ -179,6 +182,25 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
     foreach (['diaries' => 'diaries', 'diary-comments' => 'diary-comments', 'group-topics' => 'topics', 'group-events' => 'events'] as $old => $kind) {
         Route::redirect("/admin/{$old}/{any?}", "/admin/posts?kind={$kind}")->where('any', '.*');
     }
+    Route::get('/admin', [DashboardController::class, 'show'])->name('admin.dashboard');
+    Route::post('/admin/dashboard/default-group', [DashboardController::class, 'createDefaultGroup'])->name('admin.dashboard.default_group');
+    Route::prefix('/admin/invite-members')->name('admin.invites')->group(function () {
+        Route::get('/', [InvitesController::class, 'index']);
+        Route::post('/', [InvitesController::class, 'send'])->name('.send');
+        Route::post('/revoke', [InvitesController::class, 'revoke'])->name('.revoke');
+        Route::post('/links/{link}/stop', [InvitesController::class, 'stopLink'])->whereNumber('link')->name('.stop_link')
+            ->missing(fn () => InvitesController::linkGone());
+    });
+    Route::prefix('/admin/{items}')->where(['items' => implode('|', array_keys(AdminApp::items())), 'id' => '[0-9]{1,18}'])->name('admin.items')->group(function () {
+        Route::get('/', [ItemsController::class, 'index']);
+        Route::post('/', [ItemsController::class, 'store'])->name('.store');
+        Route::get('/create', [ItemsController::class, 'create'])->name('.create');
+        Route::put('/order', [ItemsController::class, 'reorder'])->name('.reorder');
+        Route::get('/{id}/edit', [ItemsController::class, 'edit'])->name('.edit');
+        Route::post('/{id}', [ItemsController::class, 'update'])->name('.update');
+        Route::put('/{id}/enabled', [ItemsController::class, 'enable'])->name('.enable');
+        Route::delete('/{id}', [ItemsController::class, 'destroy'])->name('.destroy');
+    });
     Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
         Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
         Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');

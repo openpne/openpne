@@ -36,7 +36,7 @@ redirects to `/admin`.
   writes it. The panel and its Livewire requests follow it.
 - **The dashboard** opens with what the site still needs, while anything is left
   ([runtime.md](runtime.md#site-check)), and reminds an administrator holding no second factor to add one in the member
-  settings, and one holding a factor but no usable recovery code to make some. No panel widget polls, so a dashboard left open does not
+  settings, and one holding a factor but no usable recovery code to make some. Nothing in the panel polls, so a dashboard left open does not
   keep [the panel's entry](#the-panels-entry) open.
 - **Registering through an administrator invite** lands on the panel, whatever URL the visitor
   asked for before.
@@ -207,7 +207,8 @@ rest of the [scheduled cleanup](runtime.md#scheduled-tasks).
   from a save that changes nothing. A settings page takes a `SettingsSnapshot` before its save and
   records the difference after it; one whose form is a single setting group extends
   [`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php), or `SettingGroupPage` while it is a Filament
-  page, which does so for it. The row holds the class's short name, by which the history finds the screen's label. Any other operation calls `RecordAdminOperation` where it is done:
+  page, which does so for it. Every [`ItemsScreen`](../../app/Admin/Items/ItemsScreen.php) is
+  recorded by the controller they share, through the same recorder. The row of a settings page holds the class's short name, by which the history finds the screen's label. Any other operation calls `RecordAdminOperation` where it is done:
   the member actions, the panel's own actions, the timeline's delete on the member pages and the
   `openpne:*` commands that act on a member or a setting, which have no administrator to name.
 - **After the operation, never instead of it.** The row is written once the operation is durable, and

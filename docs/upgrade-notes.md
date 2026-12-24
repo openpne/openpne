@@ -28,6 +28,22 @@ the rest. Class names leave out the leading `App\`.
   (the query, search, order, filters and row), `Admin\Members\MemberOperation` with `Admin\Http\MembersController` (what is done
   to a member) and `resources/js/admin/pages/members.tsx` (the columns). `MemberResource::urlFor()` is
   `Admin\Members\MemberListScreen::urlFor()`, and the route `filament.admin.resources.members.index` is `admin.members`.
+- **Gadgets, their layout and the navigation are no longer Filament screens**: `Filament\Resources\Gadgets` and
+  `Filament\Resources\Navigations` are `Admin\Items\Gadgets` and `Admin\Items\Navigations`, with their forms in
+  `resources/js/admin/pages/gadget-form.tsx` and `navigation-form.tsx`, and `Filament\Pages\GadgetLayoutSettings` is the class of
+  the same name in `Admin\Settings\Screens`. A gadget kind the site added needs no change: the form is drawn from its `configFields()`.
+  Their order is set by dragging, with the arrow keys or with two buttons, and no longer by a number.
+- **Profile items, group categories, reactions and picture stickers are no longer Filament resources**:
+  `Filament\Resources\` `Profiles`, `GroupCategories`, `SiteReactions` and `SiteStickers` are the classes of the same names in
+  `Admin\Items`, with their forms in `resources/js/admin/pages` (`profile-form.tsx`, `group-category-form.tsx`,
+  `reaction-form.tsx`, `sticker-form.tsx`). A field the site added goes in the class's `values()`, `rules()` and `save()`, and in the
+  form. The options of a profile item are saved with its form.
+- **The dashboard and the member invites are no longer Filament pages**: `Filament\Widgets` is gone, and
+  what its widgets showed comes from `Admin\Dashboard` (`FirstSteps`, `Statistics`, `Dashboard`) with
+  `resources/js/admin/pages/dashboard.tsx`. A Filament widget of the site's own or of a package has no dashboard to stand on
+  any more: show its figure as a line of `Statistics::toProps()`, or give it a Filament page of its own.
+  `Filament\Pages\InviteMembers` is `Admin\Members\InviteMembers` with `Admin\Http\InvitesController` and
+  `resources/js/admin/pages/invite-members.tsx`. The route `filament.admin.pages.dashboard` is `admin.dashboard`.
 - **The admin lists of diaries, diary comments, topics and events are one screen**, `Admin\Content\ContentScreen` at `/admin/posts`,
   with a tab for each kind, topic and event comments included. `Filament\Resources\` `Diaries`, `DiaryComments`, `GroupTopics`
   and `GroupEvents` are gone: the query, search, order and row are in `Admin\Content\ContentList`, the columns in
