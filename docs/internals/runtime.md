@@ -286,6 +286,12 @@ anything does; a warning or a line it could not check does not count. `--only=be
 ([`WebCheck`](../../app/SiteCheck/WebCheck.php)) fetches the site from `APP_URL` through
 [`SiteFetcher`](../../app/SiteCheck/SiteFetcher.php) ([outbound-http.md](outbound-http.md)).
 
+A migration recorded in the database that the release does not have fails the check: the database
+is a later release's, as after going back without restoring its copy, or an update left the site's
+own changes behind. A release therefore keeps every
+migration an earlier one shipped (`release-compat.sh migrations` holds it to that); squashing them
+means changing the check too.
+
 The admin dashboard lists what is not yet done of the settings an operator can put right
 ([`FirstStepsWidget`](../../app/Filament/Widgets/FirstStepsWidget.php)), in the check's own lines:
 [`SettingsCheck`](../../app/SiteCheck/SettingsCheck.php) judges both. The dashboard leaves out what

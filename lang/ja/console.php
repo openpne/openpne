@@ -2,6 +2,7 @@
 
 return [
     'check' => [
+        'release' => 'OpenPNE :version',
         'heading_before' => 'インストール前に確認できること',
         'heading_installed' => 'インストールしたサイト',
         'heading_web' => 'Web から(:url)',
@@ -50,6 +51,7 @@ return [
         'db_not_installed' => 'データベースにテーブルがまだありません: :php artisan openpne:install',
         'db_migrations' => 'migration はすべて適用済みです。',
         'db_migrations_pending' => '未適用の migration が :count 件あります。docs/updating.md の手順で適用してください。',
+        'db_migrations_ahead' => 'このバージョンに無い migration が :count 件、データベースに適用されています(最後は :last)。より新しいバージョンのものか、このサイトに加えた改変のもので、いまのプログラムにはありません。そのバージョンか改変を入れるか、アップデート前に取ったデータベースのコピーを戻してください(docs/updating.md の "If a step fails")。',
         'db_initial' => '初期データが入っています。',
         'db_initial_missing' => '初期データがありません: :php artisan openpne:install',
         'site_name' => 'サイトの名前が付いています。',
@@ -60,6 +62,7 @@ return [
         'site_administrator' => '管理者がいます。',
         'site_administrator_missing' => 'ログインできる管理者がいないので、誰も管理画面を開けません。まだ登録していない人は :php artisan openpne:admin:invite <メールアドレス>、登録済みのメンバーは :php artisan openpne:admin:grant <メールアドレス> で管理者にしてください。',
         'db_unreadable' => 'データベースのテーブルを読めませんでした: :reason',
+        'site_maintenance' => 'サイトはメンテナンス中で、閉じています。:php artisan up で開きます。',
         'tree_htaccess' => 'サイトの一番上のフォルダに .htaccess があります。',
         'tree_htaccess_missing' => ':path/.htaccess がありません。配布物から戻してください。無いと、このフォルダを公開しているサーバーで .env やデータベースが読めてしまいます。',
         'data_htaccess' => 'openpne-data/ に .htaccess があります。',

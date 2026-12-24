@@ -14,6 +14,7 @@ use App\SiteCheck\SettingsCheck;
 use App\SiteCheck\SiteLayout;
 use App\SiteCheck\SqliteSupport;
 use App\SiteCheck\Verdict;
+use App\Support\ReleaseMarker;
 use Illuminate\Console\Command;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 
@@ -53,6 +54,9 @@ class CheckCommand extends Command
         $installed = file_exists($layout->envFile);
         $findings = [];
 
+        if (($version = ReleaseMarker::version()) !== null) {
+            $this->line(OutputFormatter::escape($this->say('release', ['version' => $version])));
+        }
         if ($only === null || $only === 'before') {
             $findings = [...$findings, ...$this->part('heading_before', [], fn (): array => (new BeforeInstallCheck($layout, $this->laravel->make(SqliteSupport::class), $this->laravel->make(PhpCommand::class)))->run($installed))];
         }

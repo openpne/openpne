@@ -11,6 +11,16 @@ final class ReleaseMarker
 
     public static function sha(): ?string
     {
+        return self::value('sha');
+    }
+
+    public static function version(): ?string
+    {
+        return self::value('version');
+    }
+
+    private static function value(string $key): ?string
+    {
         $path = base_path(self::FILE);
 
         if (! is_file($path)) {
@@ -18,10 +28,10 @@ final class ReleaseMarker
         }
 
         foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
-            if (str_starts_with($line, 'sha=')) {
-                $sha = trim(substr($line, 4));
+            if (str_starts_with($line, $key.'=')) {
+                $value = trim(substr($line, strlen($key) + 1));
 
-                return $sha === '' ? null : $sha;
+                return $value === '' ? null : $value;
             }
         }
 

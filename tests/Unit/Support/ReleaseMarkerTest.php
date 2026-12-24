@@ -36,6 +36,14 @@ class ReleaseMarkerTest extends TestCase
         file_put_contents($this->dir.'/RELEASE', "ref=main\nsha=00917cda \nbuilt=2026-10-27\n");
 
         $this->assertSame('00917cda', ReleaseMarker::sha());
+        $this->assertNull(ReleaseMarker::version());
+    }
+
+    public function test_the_version_line_is_read(): void
+    {
+        file_put_contents($this->dir.'/RELEASE', "version=4.0.0-alpha.9\nsha=00917cda\n");
+
+        $this->assertSame('4.0.0-alpha.9', ReleaseMarker::version());
     }
 
     public function test_a_file_without_a_sha_line_is_null(): void
