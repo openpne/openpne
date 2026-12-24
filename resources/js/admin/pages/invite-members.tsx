@@ -115,25 +115,11 @@ function PendingLinks({ url, list, maxSelected }: { url: string; list: ListProps
     const t = useT();
     const confirm = useConfirm();
     const columns: Column<PendingLink>[] = [
-        {
-            key: 'email',
-            label: t('Email address'),
-            phone: 'title',
-            cell: (row) => <span className="wrap-anywhere">{row.email}</span>,
-        },
-        { key: 'source', label: t('Type'), cell: (row) => <span className="whitespace-nowrap">{row.source}</span> },
+        { key: 'email', label: t('Email address'), phone: 'title', cell: (row) => <span className="wrap-anywhere">{row.email}</span> },
+        { key: 'source', label: t('Type'), nowrap: true, cell: (row) => row.source },
         { key: 'inviter', label: t('Invited by'), cell: (row) => row.inviter },
-        {
-            key: 'created_at',
-            label: t('Issued at'),
-            sortable: true,
-            cell: (row) => row.createdAt,
-        },
-        {
-            key: 'expires_at',
-            label: t('Expires at'),
-            cell: (row) => row.expiresAt,
-        },
+        { key: 'created_at', label: t('Issued at'), sortable: true, nowrap: true, cell: (row) => row.createdAt },
+        { key: 'expires_at', label: t('Expires at'), nowrap: true, cell: (row) => row.expiresAt },
     ];
 
     const revoke = async (ids: number[], question: ConfirmOptions, before?: () => void) => {

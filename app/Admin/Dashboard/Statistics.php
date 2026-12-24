@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Admin\Dashboard;
 
 use App\Admin\AdminApp;
+use App\Admin\Content\ContentKind;
+use App\Admin\Content\ContentScreen;
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Features\AiAccount\AiAccountSettings;
 use App\Features\Auth\CapacityState;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationMode;
-use App\Filament\Resources\Diaries\DiaryResource;
 use App\Filament\Resources\Groups\GroupResource;
 use App\Models\Diary;
 use App\Models\Group;
@@ -37,7 +38,7 @@ final class Statistics
             $this->memberCount(),
             $this->aiAccountCount(),
             self::thisMonth(__('New members this month'), Member::query()->whereNull('owner_member_id'), MemberListScreen::class),
-            self::thisMonth(__('%Diaries% this month'), Diary::query(), DiaryResource::class),
+            self::thisMonth(__('%Diaries% this month'), Diary::query(), ContentScreen::class, ContentScreen::urlFor(ContentKind::Diaries)),
             self::statistic(__('%Communities%'), number_format(Group::query()->count()), screen: GroupResource::class),
             self::statistic(
                 __('Active %communities% (last 30 days)'),
@@ -133,7 +134,7 @@ final class Statistics
      * @param  class-string  $screen
      * @return array<string, mixed>
      */
-    private static function thisMonth(string $label, Builder $query, string $screen): array
+    private static function thisMonth(string $label, Builder $query, string $screen, ?string $url = null): array
     {
         $month = now()->startOfMonth();
         $now = (clone $query)->where('created_at', '>=', $month)->count();
@@ -144,16 +145,26 @@ final class Statistics
             number_format($now),
             ($change > 0 ? '+' : '').number_format($change).' '.__('vs last month'),
             screen: $screen,
+            url: $url,
         );
     }
 
     /**
      * @param  'low'|'bad'|null  $tone
      * @param  class-string|null  $screen
+     * @param  string|null  $url  a place on that screen
      * @return array<string, mixed>
      */
-    private static function statistic(string $label, string $value, ?string $note = null, ?string $tone = null, ?string $screen = null): array
+    private static function statistic(string $label, string $value, ?string $note = null, ?string $tone = null, ?string $screen = null, ?string $url = null): array
     {
-        return ['label' => $label, 'value' => $value, 'note' => $note, 'tone' => $tone, 'screen' => $screen === null ? null : AdminApp::link($screen)];
+        $link = $screen === null ? null : AdminApp::link($screen);
+
+        return [
+            'label' => $label,
+            'value' => $value,
+            'note' => $note,
+            'tone' => $tone,
+            'screen' => $link !== null && $url !== null ? [...$link, 'url' => $url] : $link,
+        ];
     }
 }

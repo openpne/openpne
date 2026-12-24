@@ -16,7 +16,6 @@ use App\Filament\Pages\HtmlInsertionSettings;
 use App\Filament\Pages\LandingPageSettings;
 use App\Filament\Pages\LoginScreenSettings;
 use App\Filament\Pages\ThemeSettings;
-use App\Filament\Resources\Diaries\Pages\ListDiaries;
 use App\Filament\Resources\Groups\Pages\ListGroups;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
@@ -61,7 +60,6 @@ class AdminScreenLinksTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, $registration->value);
 
         $links = [
-            ListDiaries::class => [DiarySettings::getUrl()],
             ListGroups::class => [GroupSettings::getUrl(), GroupCategories::getUrl()],
             GroupSettings::class => [GroupCategories::getUrl()],
             LoginScreenSettings::class => [LandingPageSettings::getUrl()],

@@ -9,6 +9,7 @@ import InviteMembersPage from '@/admin/pages/invite-members';
 import ItemsPage from '@/admin/pages/items';
 import MembersPage from '@/admin/pages/members';
 import NavigationFormPage from '@/admin/pages/navigation-form';
+import PostsPage from '@/admin/pages/posts';
 import ProfileFormPage from '@/admin/pages/profile-form';
 import ReactionFormPage from '@/admin/pages/reaction-form';
 import SettingsPage from '@/admin/pages/settings';
@@ -27,6 +28,7 @@ const pages = {
     dashboard: DashboardPage,
     'invite-members': InviteMembersPage,
     members: MembersPage,
+    posts: PostsPage,
     settings: SettingsPage,
     items: ItemsPage,
     'navigation-form': NavigationFormPage,

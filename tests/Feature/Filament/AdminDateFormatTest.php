@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\GroupEvents\Pages\ListGroupEvents;
-use App\Models\GroupEvent;
+use App\Filament\Resources\Groups\Pages\ListGroups;
+use App\Models\Group;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
@@ -34,31 +34,14 @@ class AdminDateFormatTest extends TestCase
      */
     public function test_an_instant_renders_as_sortable_digits_without_seconds(): void
     {
-        GroupEvent::factory()->create([
-            'created_at' => '2026-08-10 09:05:16',
-            'open_date' => '2026-08-14',
-        ]);
+        Group::factory()->create(['created_at' => '2026-08-10 09:05:16']);
 
-        $rendered = Livewire::test(ListGroupEvents::class)->assertSuccessful()->html();
+        $rendered = Livewire::test(ListGroups::class)->assertSuccessful()->html();
 
         $this->assertStringContainsString('2026-08-10 09:05', $rendered);
         $this->assertStringNotContainsString('2026-08-10 09:05:16', $rendered, 'seconds reached a display');
         // Filament's own default, which the panel replaces.
         $this->assertStringNotContainsString('Aug 10, 2026', $rendered);
-    }
-
-    /** An event's open date is a calendar day; giving it a time would invent one. */
-    public function test_a_civil_date_renders_without_a_time(): void
-    {
-        GroupEvent::factory()->create([
-            'created_at' => '2026-08-10 09:05:16',
-            'open_date' => '2026-08-14',
-        ]);
-
-        $rendered = Livewire::test(ListGroupEvents::class)->assertSuccessful()->html();
-
-        $this->assertStringContainsString('2026-08-14', $rendered);
-        $this->assertStringNotContainsString('2026-08-14 00:00', $rendered);
     }
 
     /**

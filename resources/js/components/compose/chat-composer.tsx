@@ -313,7 +313,7 @@ export function ChatComposer({
                 BLEED_EDGES,
                 // The transition is for the bottom bar leaving when someone writes: the var
                 // jumps, but the length it computes to is what animates.
-                'sticky bottom-0 z-10 border-t border-border bg-background px-3 pt-2 pb-offset-2 transition-[padding-bottom] duration-200 motion-reduce:transition-none sm:px-4',
+                'sticky bottom-screen z-10 border-t border-border bg-background px-3 pt-2 pb-offset-2 transition-[padding-bottom] duration-200 motion-reduce:transition-none sm:px-4',
                 dragging && 'ring-2 ring-ring ring-inset',
             )}
         >

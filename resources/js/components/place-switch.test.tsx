@@ -206,7 +206,7 @@ test('while open, a sheet over the page takes every press outside the panel', as
     const sheet = document.querySelector<HTMLElement>('[data-place-backdrop]');
     // A page control can opt back into pointer events under Radix's modal, so the sheet must too.
     expect(sheet?.className).toContain('pointer-events-auto');
-    expect(sheet?.className).toContain('fixed inset-0');
+    expect(sheet?.className).toContain('fixed inset-screen');
     // Above the header and the talk's jump-to-latest pill, both z-20.
     expect(sheet?.className).toContain('z-40');
     expect(panel()!.contains(sheet)).toBe(false);

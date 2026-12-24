@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Content\ContentScreen;
 use App\Admin\Dashboard\Dashboard;
 use App\Admin\Items\ItemsScreen;
 use App\Admin\Members\InviteMembers;
@@ -29,6 +30,7 @@ final class AdminApp
         Dashboard::class,
         MemberListScreen::class,
         InviteMembers::class,
+        ContentScreen::class,
         ...self::ITEMS,
         ...self::SETTINGS,
     ];

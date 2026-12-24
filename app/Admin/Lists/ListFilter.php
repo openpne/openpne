@@ -26,6 +26,15 @@ final class ListFilter
         return new self($name, $label, ['1' => __('Yes'), '0' => __('No')], fn (Builder $query, string $value): mixed => $apply($query, $value === '1'));
     }
 
+    /**
+     * @param  array<int|string, string>  $options  label by value
+     * @param  Closure(Builder<*>, string): mixed  $apply
+     */
+    public static function choice(string $name, string $label, array $options, Closure $apply): self
+    {
+        return new self($name, $label, $options, $apply);
+    }
+
     /** @param  Closure(Builder<*>, string): mixed  $apply */
     public static function fromLink(string $name, string $label, Closure $apply): self
     {

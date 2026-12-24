@@ -1,6 +1,7 @@
 <?php
 
 use App\Admin\AdminApp;
+use App\Admin\Http\ContentController;
 use App\Admin\Http\DashboardController;
 use App\Admin\Http\FreshProof;
 use App\Admin\Http\InvitesController;
@@ -170,6 +171,14 @@ Route::prefix('/admin/members')->name('admin.members')->group(function () {
     Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->name('.operate')
         ->missing(fn (Request $request) => MembersController::gone($request));
 });
+Route::prefix('/admin/posts')->name('admin.posts')->group(function () {
+    Route::get('/', [ContentController::class, 'index']);
+    Route::delete('/{kind}/{id}', [ContentController::class, 'destroy'])->where('id', '[0-9]{1,18}')->name('.destroy');
+});
+// The addresses of the lists that the posts screen took the place of.
+foreach (['diaries' => 'diaries', 'diary-comments' => 'diary-comments', 'group-topics' => 'topics', 'group-events' => 'events'] as $old => $kind) {
+    Route::redirect("/admin/{$old}/{any?}", "/admin/posts?kind={$kind}")->where('any', '.*');
+}
 Route::get('/admin', [DashboardController::class, 'show'])->name('admin.dashboard');
 Route::post('/admin/dashboard/default-group', [DashboardController::class, 'createDefaultGroup'])->name('admin.dashboard.default_group');
 Route::prefix('/admin/invite-members')->name('admin.invites')->group(function () {
@@ -179,7 +188,7 @@ Route::prefix('/admin/invite-members')->name('admin.invites')->group(function ()
     Route::post('/links/{link}/stop', [InvitesController::class, 'stopLink'])->whereNumber('link')->name('.stop_link')
         ->missing(fn () => InvitesController::linkGone());
 });
-Route::prefix('/admin/{items}')->where(['items' => implode('|', array_keys(AdminApp::items())), 'id' => '[0-9]+'])->name('admin.items')->group(function () {
+Route::prefix('/admin/{items}')->where(['items' => implode('|', array_keys(AdminApp::items())), 'id' => '[0-9]{1,18}'])->name('admin.items')->group(function () {
     Route::get('/', [ItemsController::class, 'index']);
     Route::post('/', [ItemsController::class, 'store'])->name('.store');
     Route::get('/create', [ItemsController::class, 'create'])->name('.create');

@@ -36,6 +36,10 @@ the rest. Class names leave out the leading `App\`.
   any more: show its figure as a line of `Statistics::toProps()`, or give it a Filament page of its own.
   `Filament\Pages\InviteMembers` is `Admin\Members\InviteMembers` with `Admin\Http\InvitesController` and
   `resources/js/admin/pages/invite-members.tsx`. The route `filament.admin.pages.dashboard` is `admin.dashboard`.
+- **The admin lists of diaries, diary comments, topics and events are one screen**, `Admin\Content\ContentScreen` at `/admin/posts`,
+  with a tab for each kind, topic and event comments included. `Filament\Resources\` `Diaries`, `DiaryComments`, `GroupTopics`
+  and `GroupEvents` are gone: the query, search, order and row are in `Admin\Content\ContentList`, the columns in
+  `resources/js/admin/pages/posts.tsx`. The old addresses lead to the tab.
 - **A package or a page of the site's own that links to a moved screen by its old name** (that route, or
   `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
   is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on
