@@ -76,6 +76,7 @@ class LinkCardVisibilityTest extends TestCase
     public function test_the_author_takes_the_card_off_for_everyone_and_puts_it_back(CardContext $kind): void
     {
         $record = $this->record($kind);
+        $another = $this->record($kind);
         $updatedAt = $record->fresh()?->getAttribute('updated_at');
         $this->travel(5)->minutes();
 
@@ -86,6 +87,7 @@ class LinkCardVisibilityTest extends TestCase
         foreach ([$this->author, $this->reader, null] as $viewer) {
             $this->assertNull($this->attached($record, $viewer)['linkCard']);
         }
+        $this->assertNotNull($this->attached($another, $this->reader)['linkCard'], 'the same link elsewhere keeps its card');
         $this->assertEquals($updatedAt, $record->fresh()?->getAttribute('updated_at'));
 
         $this->postJson($this->address($kind, $record), ['hidden' => false, 'link' => self::URL])

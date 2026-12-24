@@ -6,6 +6,7 @@ declare(strict_types=1);
 //   seed.php member <name>             one member, who can sign in
 //   seed.php admin <name>              one who can also open the admin panel
 //   seed.php group <name> <id> [<id>…]  a group, run by the first member and joined by the others
+//   seed.php link-card <url> <title>  the preview of a page elsewhere, as if it had been fetched
 //   seed.php long-names                a member with long names on every screen, and those screens
 
 use App\Features\Diary\Actions\CreateComment;
@@ -32,8 +33,13 @@ use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Data\TimelinePostFormData;
+use App\LinkCard\LinkUrl;
 use App\Models\Group;
+use App\Models\LinkCard;
 use App\Models\Member;
+use App\Services\SnsSettingService;
+use App\Support\LinkCardStatus;
+use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\UploadedFile;
@@ -77,6 +83,13 @@ if (($argv[1] ?? '') === 'group') {
     exit(0);
 }
 
+if (($argv[1] ?? '') === 'link-card') {
+    app(SnsSettingService::class)->put(SnsSettingKey::LinkCardEnabled, true);
+    $card = LinkCard::create(['url_hash' => LinkUrl::hash($argv[2]), 'url' => $argv[2], 'title' => $argv[3], 'status' => LinkCardStatus::Ok, 'fetched_at' => now(), 'expires_at' => now()->addWeek()]);
+    echo json_encode($card->id);
+    exit(0);
+}
+
 $reader = $member('山田花子');
 // Without a space to break at, and with a word longer than a phone is wide.
 $friends = array_map($member, [
@@ -91,7 +104,8 @@ foreach ($friends as $friend) {
 $run(SendFriendRequest::class, $member('はじめましてよろしくお願いします田中です'), $reader, 'はじめまして。同じ山の会にいる田中です。');
 
 $long = '写真とカメラと旅の思い出をゆっくり語り合うための大人の集まり';
-$url = 'https://example.com/a/very/long/address/that/has/no/place/to/break/at/all.html';
+// A host that exists nowhere: a site that draws link previews asks for this page.
+$url = 'https://photos.example/a/very/long/address/that/has/no/place/to/break/at/all.html';
 $groups = array_map(static fn (string $name): Group => $group($friends[0], $name), [$long, 'International_Photography_and_Travel_Enthusiasts_Association', '読書会']);
 
 // A date of another year is the longest one a row carries.
