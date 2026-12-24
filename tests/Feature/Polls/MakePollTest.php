@@ -129,7 +129,7 @@ class MakePollTest extends PollTestCase
         $refused($this->written(options: ['a', 'b', 'a ']), 'poll.options.0');
         $refused($this->written(options: range('a', 'k')), 'poll.options');
         $refused($this->written(closes_at: now()->subMinute()->toIso8601String()), 'poll.closes_at');
-        foreach (['9999-12-31T23:59-12:00', '+12025-01-01T00:00:00Z', '@253402300800'] as $tooFar) {
+        foreach (['9999-12-31T23:59-12:00', '+12025-01-01T00:00:00Z', '@253402300800', '116649-12-25T21:00'] as $tooFar) {
             $refused($this->written(closes_at: $tooFar), 'poll.closes_at');
         }
         $refused($this->written(extra: 1), 'poll');
