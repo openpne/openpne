@@ -223,16 +223,32 @@ where the engine would not:
   failed ones included, so an insert later in the same migration does not reuse an id. Only a
   rebuild inside one Blueprint is covered: a migration that rebuilds a table across several
   (creating a copy, copying the rows, dropping the original, renaming the copy) or in raw SQL
-  restores the mark itself. The rebuild also drops the table's triggers and nothing puts them back,
-  so a migration that may rebuild a table holding triggers drops them if they exist and creates them
-  again: a `dropColumn()` rebuilds below SQLite 3.35 and keeps them from 3.35. Doing that in one
-  transaction with the rebuild means turning foreign keys off before the transaction opens: SQLite
-  ignores the pragma inside one, and the rebuild's `DROP TABLE` would cascade.
+  restores the mark itself.
 
 Nothing restores a mark lowered another way: `TRUNCATE`, an `ALTER TABLE … AUTO_INCREMENT` that
 lowers it, a dump restored without it, an upgrade from OpenPNE 3 (it carries rows, not marks), a
 rebuild run before this existed, or a row another process inserts between a rebuild and the
 restore, which is one reason an update runs in maintenance mode ([updating.md](../updating.md)).
+
+## Triggers
+
+On SQLite some rules that MySQL holds as a `CHECK` are triggers, and the rebuild above drops the
+table's triggers. `App\Database\SQLiteSchemaBuilder` puts them back after the Blueprint, failed ones
+included, as long as the table is there. Before the first statement it refuses two kinds of rebuild:
+
+- **Inside a transaction with foreign keys on**, of a table that another one, or the table itself, refers to. SQLite ignores the
+  pragma that turns them off there, so the rebuild's `DROP TABLE` would delete or clear the referring
+  rows. Turn them off before the transaction opens.
+- **With a rename of the table or a column in the same Blueprint**, of a table with triggers: their text
+  has the old name.
+
+The rebuild's own rename runs with `legacy_alter_table` on. Without it SQLite checks every trigger
+there, and one on another table that names the rebuilt one stops it with the table gone.
+
+A migration that drops a column a trigger names drops that trigger first and creates it
+again as it should be. From SQLite 3.35 a column drop fails while a trigger names the column; below
+it, the rebuild would put back a trigger that fails at every write. A migration that rebuilds a table
+across several Blueprints or in raw SQL puts the triggers back itself.
 
 ## Release marker
 
