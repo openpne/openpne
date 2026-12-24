@@ -60,6 +60,11 @@ to it (`useFootKept`): without that, the message just sent would lie under the c
 the bar and the pointer are at rest, because the press that leaves the field also brings the tabs back,
 and a list moving under that press would take its click.
 
+iOS may leave the page panned after its keyboard is gone, and the bars then stand in the middle of the
+screen. [`viewport-realign.ts`](../../resources/js/lib/viewport-realign.ts) scrolls the page to where it
+is seen once no field is in use, which brings them back. No desktop browser imitates that keyboard, so a
+change there is checked on a real iPhone, in the app added to the Home Screen.
+
 ## The menu drawer
 
 [`NavDrawer`](../../resources/js/components/nav-drawer.tsx) is the header's mirror, and its foot
