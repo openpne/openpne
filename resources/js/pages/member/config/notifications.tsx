@@ -1,15 +1,13 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SettingsSubpage } from '@/components/settings-subpage';
+import { TalkNotifyMenu, type TalkNotifyLevel } from '@/components/talk-notify-menu';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Heading } from '@/components/ui/heading';
 import { InstantRadioGroup } from '@/components/ui/instant-radio-group';
-import { xsrfHeader } from '@/lib/csrf';
-import { raiseHttpFailure, raiseUnanswered } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { currentSubscription, isIosNotInstalled, permissionState, PUSH_REPLACED_EVENT, subscribeThisDevice, unsubscribeThisDevice } from '@/lib/push';
-import { requestUnreadRefresh } from '@/lib/unread-refresh';
 import type { PageProps } from '@/types';
 
 interface KindRow {
@@ -30,14 +28,15 @@ interface Group {
     kinds: KindRow[];
 }
 
-interface MutedRoom {
+interface TalkRoomChoice {
     id: number;
     name: string;
+    level: TalkNotifyLevel;
 }
 
 interface NotificationsProps extends PageProps {
     form: { groups: Group[] };
-    mutedRooms: MutedRoom[];
+    talkRooms: TalkRoomChoice[];
     pushSettings: { enabled: boolean };
 }
 
@@ -46,7 +45,7 @@ type TriState = 'all' | 'friends' | 'off';
 
 const CHANNELS: Channel[] = ['web', 'mail'];
 
-/** The category whose settings a per-room mute is an exception to. */
+/** The category whose settings a room's own choice is an exception to. */
 const TALK_GROUP = 'group_talk';
 
 /**
@@ -171,60 +170,38 @@ function PushSection() {
     );
 }
 
-/**
- * Unmuting here is the same POST the room's own toggle makes, so the two can never disagree, and it
- * rings the shell for the badges that change with it (lib/unread-refresh.ts).
- */
-function MutedRoomsSection() {
+/** The rooms with a choice of their own, changed here as on their talk screens. */
+function TalkRoomsSection() {
     const t = useT();
-    const { mutedRooms } = usePage<NotificationsProps>().props;
-    const [unmuting, setUnmuting] = useState<number | null>(null);
+    const { talkRooms } = usePage<NotificationsProps>().props;
+    const section = useRef<HTMLDivElement>(null);
+    const shown = useRef(talkRooms.length);
 
-    if (mutedRooms.length === 0) {
-        return null;
-    }
-
-    const unmute = async (groupId: number, from: HTMLElement) => {
-        if (unmuting !== null) {
-            return;
+    // A room that goes back to following the settings leaves the list, with the focus in its row.
+    useEffect(() => {
+        if (talkRooms.length < shown.current && document.activeElement === document.body) {
+            section.current?.focus();
         }
-        setUnmuting(groupId);
-        try {
-            const response = await fetch(`/groups/${groupId}/talk/mute`, {
-                method: 'POST',
-                headers: { ...xsrfHeader(), 'Content-Type': 'application/json', Accept: 'application/json' },
-                credentials: 'same-origin',
-                body: JSON.stringify({ muted: false }),
-            });
-
-            if (response.ok) {
-                router.reload({ only: ['mutedRooms'] });
-                requestUnreadRefresh();
-            } else {
-                raiseHttpFailure(response.status, from);
-            }
-        } catch {
-            raiseUnanswered(from);
-        } finally {
-            setUnmuting(null);
-        }
-    };
+        shown.current = talkRooms.length;
+    }, [talkRooms.length]);
 
     return (
-        <div className="space-y-2">
-            <Heading as="h3" variant="minor">{t('Muted %communities%')}</Heading>
-            <ul className="space-y-2">
-                {mutedRooms.map((room) => (
-                    <li key={room.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                        <Link href={`/groups/${room.id}/talk`} className="min-w-0 wrap-anywhere text-sm text-link hover:underline">
-                            {room.name}
-                        </Link>
-                        <Button variant="outline" size="sm" loading={unmuting === room.id} onClick={(event) => void unmute(room.id, event.currentTarget)}>
-                            {t('Unmute')}
-                        </Button>
-                    </li>
-                ))}
-            </ul>
+        <div ref={section} tabIndex={-1} className="space-y-2 outline-none">
+            {talkRooms.length > 0 && (
+                <>
+                    <Heading as="h3" variant="minor">{t('%Communities% with their own setting')}</Heading>
+                    <ul className="space-y-2">
+                        {talkRooms.map((room) => (
+                            <li key={room.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                                <Link href={`/groups/${room.id}/talk`} className="min-w-0 wrap-anywhere text-sm text-link hover:underline">
+                                    {room.name}
+                                </Link>
+                                <TalkNotifyMenu groupId={room.id} name={room.name} level={room.level} onSaved={() => router.reload({ only: ['talkRooms'] })} />
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
         </div>
     );
 }
@@ -280,7 +257,7 @@ export default function NotificationSettings() {
                             <Heading as="h2" variant="section" divided>{group.caption}</Heading>
                             {group.key === TALK_GROUP && (
                                 <p className="text-sm text-muted-foreground">
-                                    {t('Applies to every %community% you belong to. To quiet one %community%, use Mute on its talk screen.')}
+                                    {t('Applies to every %community% you belong to. A %community%\'s talk screen has a choice for that %community% alone.')}
                                 </p>
                             )}
                             {singles.map((kind) => (
@@ -340,7 +317,7 @@ export default function NotificationSettings() {
                                     })}
                                 </div>
                             )}
-                            {group.key === TALK_GROUP && <MutedRoomsSection />}
+                            {group.key === TALK_GROUP && <TalkRoomsSection />}
                         </section>
                     );
                 })}

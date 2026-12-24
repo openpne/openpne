@@ -7,6 +7,7 @@ namespace App\Features\Diary\Serializers;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Polls\Serializers\McpPollSerializer;
+use App\Features\Reactions\Serializers\McpReactionSerializer;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
@@ -48,9 +49,11 @@ class McpDiarySerializer
      * entries with the account.
      *
      * @param  Collection<int, DiaryComment>  $comments
-     * @return array{diaryId: int, title: string, body: string, poll: array<string, mixed>|null, visibility: string, commentCount: int, imageCount: int, fileCount: int, authorId: int, authorName: string, authorIsAi: bool, createdAt: string, comments: list<array<string, mixed>>}
+     * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions  the entry's own
+     * @param  array<int, list<array{emoji: string, count: int, mine: bool}>>  $commentReactions  keyed by comment id
+     * @return array{diaryId: int, title: string, body: string, poll: array<string, mixed>|null, visibility: string, commentCount: int, imageCount: int, fileCount: int, authorId: int, authorName: string, authorIsAi: bool, createdAt: string, reactions: list<array<string, mixed>>, comments: list<array<string, mixed>>}
      */
-    public static function detail(Diary $diary, Collection $comments, Member $viewer): array
+    public static function detail(Diary $diary, Collection $comments, Member $viewer, array $reactions, array $commentReactions): array
     {
         return [
             'diaryId' => (int) $diary->getKey(),
@@ -61,7 +64,8 @@ class McpDiarySerializer
             ...self::counts($diary),
             ...self::author($diary),
             'createdAt' => $diary->created_at->toIso8601String(),
-            'comments' => $comments->map(fn (DiaryComment $comment): array => self::comment($comment, $viewer))->values()->all(),
+            'reactions' => McpReactionSerializer::chips($reactions),
+            'comments' => $comments->map(fn (DiaryComment $comment): array => self::comment($comment, $viewer, $commentReactions[$comment->getKey()] ?? []))->values()->all(),
         ];
     }
 
@@ -69,9 +73,10 @@ class McpDiarySerializer
      * A comment carries no format column — OpenPNE 3 has none either — so its body is already the
      * plain text it is stored as.
      *
-     * @return array{id: int, number: int, body: string, poll: array<string, mixed>|null, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string}
+     * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions
+     * @return array{id: int, number: int, body: string, poll: array<string, mixed>|null, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string, reactions: list<array<string, mixed>>}
      */
-    public static function comment(DiaryComment $comment, Member $viewer): array
+    public static function comment(DiaryComment $comment, Member $viewer, array $reactions): array
     {
         $author = $comment->member;
 
@@ -88,6 +93,7 @@ class McpDiarySerializer
             'authorName' => $author?->name,
             'authorIsAi' => $author === null ? null : $author->isAiAccount(),
             'createdAt' => $comment->created_at->toIso8601String(),
+            'reactions' => McpReactionSerializer::chips($reactions),
         ];
     }
 
@@ -150,13 +156,14 @@ class McpDiarySerializer
 
     /**
      * @param  array{rows: Collection<int, DiaryComment>, hasMore: bool}  $page  rows loaded with `diary`
+     * @param  array<int, list<array{emoji: string, count: int, mine: bool}>>  $reactions  keyed by comment id
      * @return array{comments: list<array<string, mixed>>, hasMore: bool, lastDiaryCommentId: int|null}
      */
-    public static function commentFeed(array $page, ?int $after, Member $viewer): array
+    public static function commentFeed(array $page, ?int $after, Member $viewer, array $reactions): array
     {
         return [
             'comments' => $page['rows']->map(fn (DiaryComment $comment) => [
-                ...self::comment($comment, $viewer),
+                ...self::comment($comment, $viewer, $reactions[$comment->getKey()] ?? []),
                 'diaryId' => (int) $comment->diary_id,
                 'diaryTitle' => DiaryTitle::label($comment->diary),
             ])->values()->all(),
@@ -196,6 +203,7 @@ class McpDiarySerializer
             'body' => $schema->string()->required(),
             'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
             ...self::entrySchema($schema),
+            'reactions' => McpReactionSerializer::schema($schema)->required(),
             'comments' => $schema->array()->items(self::commentSchema($schema))->required(),
         ]);
     }
@@ -248,6 +256,7 @@ class McpDiarySerializer
             'authorName' => $schema->string()->nullable()->required(),
             'authorIsAi' => $schema->boolean()->nullable()->required(),
             'createdAt' => $schema->string()->required(),
+            'reactions' => McpReactionSerializer::schema($schema)->required(),
         ];
     }
 }

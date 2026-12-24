@@ -147,14 +147,24 @@ keep its ETag after the fact was recorded and stay a still in every browser that
 OpenPNE 3, or one evicted from the cache disk — and records the facts of every row missing them; a
 first view does the same. Whether a GIF or WebP animates is recorded only under a processor that
 keeps frames. A picture the processor refuses stays refused until `warm --retry-failed`
-or `rebuild` asks again. `rebuild` discards every derived file of every picture — older encoder
-directories included, which nothing else reclaims — and makes the canonicals afresh; it is for bytes
+or `rebuild` asks again. `rebuild` discards every derived file of every picture and makes the canonicals afresh; it is for bytes
 that changed under an unchanged key (a GD or libvips update, a damaged cache disk), a quality or
 processor change already being a new key. It discards a picture's files only once the new canonical
 is in hand, and a short streak of refused writes or processor outages ends the run, since a full
 disk would otherwise empty the cache. A row stored under an image type this version does not show
 as a picture (`image/bmp`, which OpenPNE 3's unvalidated API upload could write) is counted as
 unshown and listed.
+
+`openpne:image-cache prune` gives disk back. Alone it deletes what no view reads again: the directories of
+encoders no longer in use (a change of quality, processor or generation) and the temporary files of writes
+that died. With `--days=N` it also deletes the canonicals made more than N days ago. A canonical is about
+as large as the stored picture, several times all the sizes drawn from it together, and once those are drawn
+it is read only for the full size; the next such view makes it again, at the cost of one decode, and it then
+stays for N days more. The age is that of the file, since nothing records a read: the fast path answers
+without the framework, and a filesystem's access times are often off. The sizes themselves are kept
+whatever their age. A canonical whose stored bytes are gone is kept, and so is a refusal's marker; one made
+under higher limits than the present ones is deleted like any other and then refused, so raise the limits
+first. `warm` makes every missing canonical, so a site that prunes them does not also run it by schedule.
 
 ## Upload size
 
@@ -201,7 +211,9 @@ Losing pixels blurs text and line art more than the JPEG quality does, and a scr
 percent even comes out heavier than it was. Such pictures are light at their own size, so a picture the
 server can decode whole (`ImageUploadPolicy::whole()`) is first written at that size, and stays so up to
 `whole_jpeg_kb` or `whole_png_kb`. One over it, as most photos are, is scaled to `max_edge` on its long
-side, or, where PHP's memory does not hold a square of that edge, to `as_picked_edge`. A PNG over it with no
+side, or, where PHP's memory does not hold a square of that edge, to `as_picked_edge`. Whatever its shape,
+a picture that would then still count more pixels than the processor takes (`ImageUploadPolicy::pixels()`),
+or one light enough to go as picked that does, is scaled until it does not. A PNG over it with no
 transparency is written as a JPEG instead, by the same two steps; one with transparency is scaled to
 `as_picked_edge`, where a cut-out photo still fits the upload cap as a PNG. The check reads a small copy, so
 a clear spot of a few pixels in a large picture can be missed.
@@ -288,7 +300,7 @@ megapixels (25600000 is 25.6). The app does not send its limit with each request
 and the app cannot read the sidecar's setting.
 
 Switching changes the encoder directory of every cache key, so each picture is made afresh on its next
-view or by `openpne:image-cache warm`; `rebuild` reclaims the old directories. After a switch to
+view or by `openpne:image-cache warm`; `prune` reclaims the old directories. After a switch to
 `gd`, a picture only the sidecar could read (a HEIC; an AVIF unless the host's GD was built with AVIF
 support) is refused on its first view, a marker under GD's own encoder directory; it is served again
 after a switch back.
@@ -378,7 +390,8 @@ processor, the quality, and whether `ext-exif` is present — so any of those ch
 variant, not a stale one. The key does **not** carry library or host versions (intervention/image,
 GD, libvips, their codecs): a change there has to bump `ImageTransform::GENERATION`. Adding a
 segment to the key is itself such a change: every variant regenerates on its next request, and the
-superseded files stay on the cache disk until `rebuild` or until their File is deleted.
+superseded files stay on the cache disk until `openpne:image-cache prune` or `rebuild`, or until their File is
+deleted.
 
 Every inline raster answer — `/cache/img/…` variants, the `w_h` original, `/file/{name}`, the banner
 and public routes — carries the canonical's or the variant's key hashed as its `ETag`

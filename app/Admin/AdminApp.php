@@ -9,11 +9,13 @@ use App\Admin\Dashboard\Dashboard;
 use App\Admin\Files\FileListScreen;
 use App\Admin\Groups\GroupListScreen;
 use App\Admin\Items\ItemsScreen;
+use App\Admin\Mail\MailTemplateSettings;
 use App\Admin\Members\InviteMembers;
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Operations\OperationHistoryScreen;
+use App\Admin\Settings\FormScreen;
 use App\Admin\Settings\Screens;
-use App\Admin\Settings\SettingsScreen;
+use App\Admin\System\CacheTools;
 use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
@@ -39,31 +41,46 @@ final class AdminApp
         OperationHistoryScreen::class,
         ...self::ITEMS,
         ...self::SETTINGS,
+        MailTemplateSettings::class,
+        CacheTools::class,
     ];
 
     /** @var list<class-string<ItemsScreen>> */
     public const ITEMS = [
         Items\Navigations::class,
         Items\Gadgets::class,
+        Items\BannerImages::class,
         Items\Profiles::class,
         Items\GroupCategories::class,
         Items\SiteReactions::class,
         Items\SiteStickers::class,
     ];
 
-    /** @var list<class-string<SettingsScreen>> */
+    /** @var list<class-string<FormScreen>> */
     public const SETTINGS = [
+        Screens\ThemeSettings::class,
         Screens\GadgetLayoutSettings::class,
+        Screens\BannerSettings::class,
+        Screens\DesignSettings::class,
+        Screens\SnsBaseSettings::class,
         Screens\RegistrationSettings::class,
         Screens\MemberPrivacySettings::class,
+        Screens\SitePolicySettings::class,
+        Screens\TermSettings::class,
+        Screens\HtmlInsertionSettings::class,
+        Screens\LoginScreenSettings::class,
+        Screens\LandingPageSettings::class,
+        Screens\FeatureSettings::class,
         Screens\TimelineSettings::class,
         Screens\DiarySettings::class,
+        Screens\GroupSettings::class,
+        Screens\StickerSettings::class,
         Screens\ImageSettings::class,
         Screens\LinkCardSettings::class,
         Screens\AiSettings::class,
     ];
 
-    /** @return array<string, class-string<SettingsScreen>> by the last part of the address */
+    /** @return array<string, class-string<FormScreen>> by the last part of the address */
     public static function settings(): array
     {
         return self::bySlug(self::SETTINGS);
@@ -73,6 +90,12 @@ final class AdminApp
     public static function items(): array
     {
         return self::bySlug(self::ITEMS);
+    }
+
+    /** Whether a request is the save of a settings screen, or of something under its address. */
+    public static function savesSettings(Request $request): bool
+    {
+        return $request->isMethod('PUT') && array_any([...self::SETTINGS, MailTemplateSettings::class], static fn (string $screen): bool => $request->is('admin/'.$screen::slug(), 'admin/'.$screen::slug().'/*'));
     }
 
     /** Whether a URL opens a screen of this app, so that a visit can swap it in. */
@@ -130,7 +153,9 @@ final class AdminApp
      */
     public static function link(string $screen): array
     {
-        return ['label' => $screen::getNavigationLabel(), 'url' => $screen::getUrl(), 'inApp' => self::serves($screen::getUrl())];
+        $url = $screen::getUrl();
+
+        return ['label' => $screen::getNavigationLabel(), 'url' => $url, 'inApp' => self::serves($url)];
     }
 
     /**

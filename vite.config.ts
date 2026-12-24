@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
+import { reactDictionaryOnly } from './resources/js/build/react-dictionary.ts';
 
 /** Emitted as a plain asset, not an entry: a module script runs deferred, after the head insert that calls `$`. */
 function operatorJquery(): Plugin {
@@ -70,6 +71,7 @@ export default defineConfig(({ mode }) => {
                 refresh: true,
             }),
             react(),
+            reactDictionaryOnly(__dirname),
             tailwindcss(),
             operatorJquery(),
             classicWithoutTheApp(),

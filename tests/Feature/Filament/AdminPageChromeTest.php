@@ -5,18 +5,16 @@ declare(strict_types=1);
 namespace Tests\Feature\Filament;
 
 use App\Features\Auth\RegistrationMode;
-use App\Filament\Resources\Pages\ListPage;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Filament\Facades\Filament;
-use Filament\Resources\Pages\ListRecords;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * The page-chrome conventions from docs/internals/admin-navigation.md: a list page carries no
- * breadcrumbs, and no section heading repeats the page title.
+ * The page-chrome conventions from docs/internals/admin-navigation.md: no section
+ * heading repeats the page title.
  */
 class AdminPageChromeTest extends TestCase
 {
@@ -35,36 +33,6 @@ class AdminPageChromeTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, RegistrationMode::Invite->value);
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicDefault->value);
         config(['openpne.security.operator_raw_html' => true]);
-    }
-
-    public function test_every_resource_list_page_extends_the_breadcrumbless_base(): void
-    {
-        $checked = 0;
-
-        foreach (Filament::getCurrentPanel()->getResources() as $resource) {
-            foreach ($resource::getPages() as $registration) {
-                $page = $registration->getPage();
-
-                if (! is_subclass_of($page, ListRecords::class)) {
-                    continue;
-                }
-
-                $this->assertTrue(
-                    is_subclass_of($page, ListPage::class),
-                    "{$page} must extend ".ListPage::class.', which drops the depth-1 self-referential breadcrumb.',
-                );
-
-                $this->assertSame(
-                    ListPage::class,
-                    (new \ReflectionMethod($page, 'getBreadcrumbs'))->getDeclaringClass()->getName(),
-                    "{$page} must not override getBreadcrumbs() — that would reintroduce the trail the base removes.",
-                );
-
-                $checked++;
-            }
-        }
-
-        $this->assertGreaterThan(0, $checked, 'The admin panel registers list pages to check.');
     }
 
     /**

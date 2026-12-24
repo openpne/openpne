@@ -30,8 +30,6 @@ final class SiteReactions extends ItemsScreen
 
     private const PICTURE_NAME_LENGTH = 20;
 
-    private const PICTURE_KILOBYTES = 1024;
-
     protected static int $navigationSort = 17;
 
     protected static Heroicon $navigationIcon = Heroicon::OutlinedFaceSmile;
@@ -139,7 +137,7 @@ final class SiteReactions extends ItemsScreen
                 Rule::unique(SiteReaction::class, 'name')->ignore($item),
             ]]),
             ...($kind === ReactionKind::Word ? ['color' => ['required', Rule::enum(ReactionColor::class)]] : []),
-            ...($isPicture ? ['image' => [$item->exists ? 'nullable' : 'required', ...PostImageRules::imageRule(), 'max:'.self::PICTURE_KILOBYTES]] : []),
+            ...($isPicture ? ['image' => [$item->exists ? 'nullable' : 'required', ...PostImageRules::imageRule()]] : []),
             'effect' => ['required', Rule::enum(ReactionEffect::class)],
             'is_enabled' => ['required', 'boolean'],
         ];

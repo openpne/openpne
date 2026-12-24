@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupTalk\Queries;
 
+use App\Features\GroupTalk\TalkNotifyLevel;
 use App\Features\GroupTalk\TalkRoom;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -46,7 +47,7 @@ class JoinedTalkRooms
         return Group::query()
             ->join('group_members', 'group_members.group_id', '=', 'groups.id')
             ->where('group_members.member_id', $viewer->getKey())
-            ->select('groups.*', 'group_members.is_talk_muted', 'group_members.talk_read_at', 'group_members.talk_read_message_id')
+            ->select('groups.*', 'group_members.talk_notify_level', 'group_members.talk_read_at', 'group_members.talk_read_message_id')
             ->addSelect([
                 'latest_message_at' => NewestTalkMessage::of('groups.id', 'group_messages.created_at'),
                 'latest_message_id' => NewestTalkMessage::of('groups.id', 'group_messages.id'),
@@ -100,7 +101,7 @@ class JoinedTalkRooms
         return $groups->map(fn (Group $group): TalkRoom => new TalkRoom(
             group: $group,
             unread: $unread[$group->getKey()]['count'] ?? 0,
-            muted: (bool) $group->is_talk_muted,
+            muted: (bool) TalkNotifyLevel::tryFrom((string) $group->talk_notify_level)?->isQuiet(),
             latest: $messages->get($group->latest_message_id),
             unreadMentions: $withUnreadMentions ? ($unread[$group->getKey()]['mentions'] ?? 0) : null,
         ));

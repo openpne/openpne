@@ -5,7 +5,7 @@ import { Field } from '@/components/ui/field';
 import { useT } from '@/lib/i18n';
 
 interface Props {
-    help: string;
+    help?: string;
     error?: string;
     required: boolean;
     value: File | null;

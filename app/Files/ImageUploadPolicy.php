@@ -10,7 +10,10 @@ use App\Support\SnsSettingKey;
 /** The server's rules stay the gate; a picker that skipped this sends what it picked. */
 final class ImageUploadPolicy
 {
-    /** @return array{accept: string, shrink: array{maxEdge: int, asPickedEdge: int, whole: array{side: int, pixels: int, jpegBytes: int, pngBytes: int}, elongated: array{shortEdge: int, longEdge: int}, passthroughBytes: int, maxBytes: int, quality: float, keepsFrames: bool}|null, crop: array{maxBytes: int, quality: float}, attachmentMaxBytes: int} */
+    /** A memory_limit said to hold less than this does not make a picture smaller still: 1024 px square. */
+    private const LEAST_HELD = 1024 * 1024;
+
+    /** @return array{accept: string, shrink: array{maxEdge: int, asPickedEdge: int, whole: array{side: int, pixels: int, jpegBytes: int, pngBytes: int}, pixels: array{most: int, row: int}, elongated: array{shortEdge: int, longEdge: int}, passthroughBytes: int, maxBytes: int, quality: float, keepsFrames: bool}|null, crop: array{maxBytes: int, quality: float}, attachmentMaxBytes: int} */
     public static function shared(): array
     {
         return [
@@ -26,7 +29,7 @@ final class ImageUploadPolicy
      * Neither threshold exceeds the upload rules' own, so a picture that would be refused unshrunk
      * is shrunk.
      *
-     * @return array{maxEdge: int, asPickedEdge: int, whole: array{side: int, pixels: int, jpegBytes: int, pngBytes: int}, elongated: array{shortEdge: int, longEdge: int}, passthroughBytes: int, maxBytes: int, quality: float, keepsFrames: bool}|null
+     * @return array{maxEdge: int, asPickedEdge: int, whole: array{side: int, pixels: int, jpegBytes: int, pngBytes: int}, pixels: array{most: int, row: int}, elongated: array{shortEdge: int, longEdge: int}, passthroughBytes: int, maxBytes: int, quality: float, keepsFrames: bool}|null
      */
     public static function shrink(): ?array
     {
@@ -39,6 +42,7 @@ final class ImageUploadPolicy
             'maxEdge' => self::maxEdge(),
             'asPickedEdge' => self::asPickedEdge(),
             'whole' => self::whole(),
+            'pixels' => self::pixels(),
             'elongated' => self::elongated(),
             'passthroughBytes' => self::passthroughBytes(),
             'maxBytes' => UploadLimit::statedBytes(),
@@ -116,6 +120,21 @@ final class ImageUploadPolicy
             'jpegBytes' => min((int) config('openpne.images.browser_shrink.whole_jpeg_kb') * 1024, UploadLimit::statedBytes()),
             'pngBytes' => min((int) config('openpne.images.browser_shrink.whole_png_kb') * 1024, UploadLimit::statedBytes()),
         ];
+    }
+
+    /**
+     * The most any picture sent may count, whatever its shape, a row at its width rounded up to `row`: the
+     * processor's limit, and in process what memory_limit holds beside a picture as light as a shrunk one.
+     *
+     * @return array{most: int, row: int}
+     */
+    public static function pixels(?int $held = null): array
+    {
+        $intake = app(ImageProcessor::class)->intake();
+        $held = $intake->sideLimit() === null ? PHP_INT_MAX : $held ?? ImageSourceLimit::heldPixels(sourceBytes: self::passthroughBytes());
+
+        // The browser scales until it is within this, so it stays above what a single row counts.
+        return ['most' => max(1024, min($intake->pixelLimit(), max(self::LEAST_HELD, $held))), 'row' => $intake->pixelCost(1, 1, false)];
     }
 
     public static function passthroughBytes(): int

@@ -106,7 +106,7 @@ function TalkRooms({ rooms: { rooms, hasMore }, url, opens }: { rooms: TalkNavRo
                         >
                             <CommunityImage name={room.name} src={room.imageUrl} className="size-6" textClassName="text-3xs" decorative />
                             <span className="min-w-0 flex-1 truncate">{room.name}</span>
-                            {room.muted && <BellOff className="size-3 shrink-0" aria-label={t('Muted')} />}
+                            {room.muted && <BellOff className="size-3 shrink-0" aria-label={t('Notifications limited')} />}
                             {/* The row is one link, so the pill's phrase joins its name; a muted room
                                 keeps the number and gives up the pill's insistence. */}
                             <CountPill

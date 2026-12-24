@@ -6,7 +6,10 @@ export function useSaveKey(form: RefObject<HTMLFormElement | null>): void {
         const save = (event: KeyboardEvent) => {
             if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 's') {
                 event.preventDefault();
-                form.current?.requestSubmit();
+                // A dialog over the form is what the key would be meant for.
+                if (!document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+                    form.current?.requestSubmit();
+                }
             }
         };
         window.addEventListener('keydown', save);

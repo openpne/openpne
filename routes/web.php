@@ -1,6 +1,7 @@
 <?php
 
 use App\Admin\AdminApp;
+use App\Admin\Http\CacheToolsController;
 use App\Admin\Http\ContentController;
 use App\Admin\Http\DashboardController;
 use App\Admin\Http\FilesController;
@@ -8,9 +9,11 @@ use App\Admin\Http\FreshProof;
 use App\Admin\Http\GroupsController;
 use App\Admin\Http\InvitesController;
 use App\Admin\Http\ItemsController;
+use App\Admin\Http\MailTemplatesController;
 use App\Admin\Http\MembersController;
 use App\Admin\Http\OperationHistoryController;
 use App\Admin\Http\SettingsController;
+use App\Admin\Http\SurfaceModeController;
 use App\Admin\Members\MemberOperation;
 use App\Auth\PassportKeys;
 use App\Auth\Reauth\ReauthPurpose;
@@ -224,6 +227,15 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
         Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
         Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
     });
+    Route::prefix('/admin/mail-template-settings')->name('admin.mail_templates')->group(function () {
+        Route::get('/', [MailTemplatesController::class, 'index']);
+        Route::post('/test', [MailTemplatesController::class, 'test'])->name('.test');
+        Route::get('/{template}/edit', [MailTemplatesController::class, 'edit'])->name('.edit');
+        Route::put('/{template}', [MailTemplatesController::class, 'update'])->name('.update');
+    });
+    Route::get('/admin/cache-tools', [CacheToolsController::class, 'show'])->name('admin.cache_tools');
+    Route::post('/admin/cache-tools/clear', [CacheToolsController::class, 'clear'])->name('admin.cache_tools.clear');
+    Route::put('/admin/sns-base-settings/surface-mode', SurfaceModeController::class)->name('admin.surface_mode');
 });
 
 // Under /admin so EnsureAdministrator gates it.
@@ -1134,7 +1146,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             ->middleware('throttle:posting')->name('group.talk.store');
         // Neither is throttled as posting: one is a reading side effect and the other a preference.
         Route::post('/groups/{group}/talk/read', 'read')->whereNumber('group')->name('group.talk.read');
-        Route::post('/groups/{group}/talk/mute', 'mute')->whereNumber('group')->name('group.talk.mute');
+        Route::post('/groups/{group}/talk/notify', 'setNotifyLevel')->whereNumber('group')->name('group.talk.notify');
         Route::get('/groups/{group}/talk/messages/{message}/edit', 'edit')
             ->whereNumber(['group', 'message'])->name('group.talk.edit');
         Route::post('/groups/{group}/talk/messages/{message}/edit', 'update')

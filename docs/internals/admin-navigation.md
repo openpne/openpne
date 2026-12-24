@@ -21,10 +21,10 @@ sidebar, so a package's screens stand in either. A link from one kind to the oth
 full; `LoadAdminRealmInFull` sees to it for a redirect.
 
 Each is an [`App\Admin\Screen`](../../app/Admin/Screen.php) of one of three kinds: a
-[`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) for the settings of a group, an
+[`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) for the settings of a group (or a [`FormScreen`](../../app/Admin/Settings/FormScreen.php) with a page of its own), an
 [`AdminList`](../../app/Admin/Lists/AdminList.php) on a screen of its own for what grows with the site, and an
-[`ItemsScreen`](../../app/Admin/Items/ItemsScreen.php) for the few things an operator sets up one by one and puts in
-order (profile items, reactions, gadgets). Every settings screen shares one controller, as does every items screen, and so the operation history.
+[`ItemsScreen`](../../app/Admin/Items/ItemsScreen.php) for the few things an operator sets up one by one
+(profile items, reactions, gadgets, banner images). Every settings screen shares one controller, as does every items screen, and so the operation history.
 
 ## Naming
 
@@ -61,7 +61,7 @@ Those are the package's to place and label; the five groups keep their relative 
   [`SettingGroup`](../../app/Support/SettingGroup.php), rendered by the page that already owns that
   group. On a [`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) that is one
   `SettingField` in its `sections()`; the save, the check of the value and the operation history
-  follow from it. A new sidebar entry is the second choice — a sidebar that grows a row per feature stops
+  follow from it. A save sends only the settings changed on the page, and text is stored as it was typed. A new sidebar entry is the second choice — a sidebar that grows a row per feature stops
   being scannable, and the cost lands on every operator, not just the one using the new feature.
 - **One home per screen.** A screen appears in the sidebar exactly once. Other ways to reach it are
   links inside the pages that need them, never a second entry. A new header or hint link of this
@@ -96,6 +96,6 @@ pins the order, so a new settings screen fails it until it is given a place.
   has saved; left out, the saved page would go on asking. The Inertia screens use `useUnsavedGuard`, as
   the member pages do.
 
-[`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces the first two,
+[`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces the first,
 [`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) the third,
 [`AdminUnsavedChangesTest`](../../tests/Feature/Filament/AdminUnsavedChangesTest.php) the last.

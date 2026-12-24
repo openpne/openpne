@@ -7,10 +7,6 @@ use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Actions\WithdrawMember;
-use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\MailTemplateSettings;
-use App\Filament\Pages\TermSettings;
-use App\Filament\Resources\Pages\EditPage;
 use App\Mail\Template\MailTemplate;
 use App\Models\AdminOperation;
 use App\Models\Diary;
@@ -24,17 +20,13 @@ use App\Models\Navigation;
 use App\Models\Profile;
 use App\Models\TimelinePost;
 use App\Services\SnsSettingService;
-use App\Services\TermService;
 use App\Support\Housekeeping;
 use App\Support\SnsSettingKey;
-use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
-use Filament\Resources\Pages\EditRecord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
-use Livewire\Livewire;
 use Tests\Concerns\ActsAsAdmin;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\TestCase;
@@ -134,17 +126,6 @@ class AdminOperationHistoryTest extends TestCase
         $this->assertSame('Contact', $this->only(AdminOperationType::ItemUpdated)->details['name'], 'a label alone is a change');
     }
 
-    public function test_every_edit_page_can_tell_an_edit_from_a_save_that_changes_nothing(): void
-    {
-        foreach (Filament::getPanel('admin')->getResources() as $resource) {
-            foreach ($resource::getPages() as $page) {
-                if (is_subclass_of($page->getPage(), EditRecord::class)) {
-                    $this->assertTrue(is_subclass_of($page->getPage(), EditPage::class), $page->getPage());
-                }
-            }
-        }
-    }
-
     public function test_a_deleted_navigation_item_is_named_though_its_labels_go_with_it(): void
     {
         $navigation = Navigation::create(['type' => 'secure_global', 'uri' => '/about', 'sort_order' => 1]);
@@ -179,7 +160,7 @@ class AdminOperationHistoryTest extends TestCase
     {
         $this->captureSecurityLog();
 
-        Livewire::test(DesignSettings::class)->fillForm([SnsSettingKey::CustomCss->value => '.SECRET{}'])->call('save')->assertHasNoFormErrors();
+        $this->put('/admin/design-settings', ['customizing_css' => '.SECRET{}'])->assertSessionHasNoErrors();
 
         $operation = $this->only(AdminOperationType::SettingsChanged);
         $this->assertByAdmin($operation);
@@ -188,13 +169,6 @@ class AdminOperationHistoryTest extends TestCase
         $logged = $this->assertOneSecurityEvent('admin.operation');
         $this->assertSame('customizing_css', $logged['items']);
         $this->assertStringNotContainsString('SECRET', json_encode($logged));
-    }
-
-    public function test_a_save_that_changes_nothing_is_not_recorded(): void
-    {
-        Livewire::test(TermSettings::class)->call('save')->assertHasNoFormErrors();
-
-        $this->assertDatabaseCount('admin_operations', 0);
     }
 
     public function test_storing_the_defaults_a_gadget_was_drawn_with_is_not_recorded(): void
@@ -209,40 +183,21 @@ class AdminOperationHistoryTest extends TestCase
         $this->assertDatabaseCount('admin_operations', 1);
     }
 
-    /** The OpenPNE 3 upgrade stores every term, those left at their default included; the first save drops these rows. */
-    public function test_dropping_a_term_row_that_held_the_default_is_not_recorded(): void
+    public function test_a_mail_template(): void
     {
-        DB::table('term_overrides')->insert(['name' => 'friend', 'locale' => 'en', 'value' => TermService::defaults('en')['friend']]);
-
-        Livewire::test(TermSettings::class)->call('save')->assertHasNoFormErrors();
-
-        $this->assertDatabaseCount('term_overrides', 0);
-        $this->assertDatabaseCount('admin_operations', 0);
-    }
-
-    public function test_terms_and_mail_templates(): void
-    {
-        Livewire::test(TermSettings::class)->set('data', array_map(
-            fn (mixed $value): mixed => $value === 'friend' ? 'pal' : $value,
-            Livewire::test(TermSettings::class)->get('data'),
-        ))->call('save')->assertHasNoFormErrors();
-        $this->assertSame('TermSettings', $this->only(AdminOperationType::SettingsChanged)->details['screen']);
-        AdminOperation::query()->delete();
-
         $template = collect(MailTemplate::cases())->first(fn (MailTemplate $one): bool => $one->isSendable());
-        Livewire::test(MailTemplateSettings::class)
-            ->callAction(TestAction::make('edit')->table($template->value), ['ja__subject' => 'Changed'])
-            ->assertHasNoFormErrors();
+        $this->put("/admin/mail-template-settings/{$template->value}", ['ja__subject' => 'Changed'])->assertSessionHasNoErrors();
         $operation = $this->only(AdminOperationType::SettingsChanged);
         $this->assertSame([$template->value], $operation->details['items']);
         $this->assertSame($template->caption(), AdminOperationText::note($operation));
+        $this->assertStringContainsString('Mail template settings', AdminOperationText::headline($operation));
     }
 
     /** Every settings page with a form has to record its save. */
     public function test_every_settings_page_records_its_save(): void
     {
         $unrecorded = [];
-        foreach ([...glob(app_path('Filament/Pages/*.php')), app_path('Filament/Support/SettingGroupPage.php')] as $file) {
+        foreach (glob(app_path('Filament/Pages/*.php')) as $file) {
             $source = file_get_contents($file);
             if (str_contains($source, 'function save(') && preg_match('/\$before->record\((self|static)::class, PanelActor::current\(\)\);/', $source) !== 1) {
                 $unrecorded[] = basename($file);

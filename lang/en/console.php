@@ -124,6 +124,7 @@ return [
         'web_upload' => 'Upload sizes on the web: upload_max_filesize :upload, post_max_size :post.',
         'web_upload_low' => 'Upload sizes on the web are too small (upload_max_filesize :upload, post_max_size :post): set them to at least :need_upload and :need_post where the web\'s PHP takes them (the php_admin_value lines of docs/installing.md, step 4), or on a shared host in the PHP settings of its control panel.',
         'web_cgi_opcache' => 'The web runs PHP as CGI (:sapi) with no opcache.file_cache, so a page can take a second while the code is compiled again. Choose the module version if the host offers it, or set opcache.file_cache to a directory of yours in the PHP settings of the host\'s control panel.',
+        'web_opcache_off' => 'OPcache is off in the web\'s PHP, so every page takes a fraction of a second more while the code is compiled again. Set opcache.enable to 1 in the web\'s php.ini, or on a shared host in the PHP settings of its control panel.',
         'web_runner_unwritable' => 'The web\'s PHP cannot write to :path: it runs as another user, or lacks permission. This site needs the web to run PHP as this account.',
         'web_runner_unknown' => 'Whether the web runs PHP as this account could not be told.',
         'web_runner' => 'The web runs PHP as this account.',

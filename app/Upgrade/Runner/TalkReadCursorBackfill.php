@@ -74,8 +74,10 @@ final class TalkReadCursorBackfill implements Phase
     /** @return int memberships written */
     private function backfill(): int
     {
+        // Ordered by the group as well, or MySQL sorts the group's whole talk again for each of its members
+        // (docs/internals/ordering.md, "Correlated reads").
         $latest = static fn (string $column): string => "(SELECT `m`.`{$column}` FROM `group_messages` AS `m`"
-            .' WHERE `m`.`group_id` = `group_members`.`group_id` ORDER BY `m`.`created_at` DESC, `m`.`id` DESC LIMIT 1)';
+            .' WHERE `m`.`group_id` = `group_members`.`group_id` ORDER BY `m`.`group_id` DESC, `m`.`created_at` DESC, `m`.`id` DESC LIMIT 1)';
 
         $silent = DB::update(
             'UPDATE `group_members` SET `talk_read_at` = ?, `talk_read_message_id` = 0'

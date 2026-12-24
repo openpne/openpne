@@ -3,6 +3,7 @@
 namespace Tests\Feature\GroupTalk\Queries;
 
 use App\Features\GroupTalk\Queries\GroupTalkMentionRecipients;
+use App\Features\GroupTalk\TalkNotifyLevel;
 use App\Models\Group;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -20,7 +21,7 @@ class GroupTalkMentionRecipientsTest extends TestCase
         $group = Group::factory()->create();
         $author = $this->joined($group);
         $named = $this->joined($group);
-        $muted = $this->joined($group, muted: true);
+        $muted = $this->joined($group, level: TalkNotifyLevel::Mentions);
         $gone = Member::factory()->create();
         $banned = $this->joined($group, $this->banned());
         $blocking = $this->joined($group);

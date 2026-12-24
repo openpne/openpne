@@ -4,18 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
-use App\Admin\Items\GroupCategories;
-use App\Admin\Settings\Screens\DiarySettings;
-use App\Admin\Settings\Screens\TimelineSettings;
+use App\Admin\Settings\Screens\DesignSettings;
+use App\Admin\Settings\Screens\HtmlInsertionSettings;
+use App\Admin\Settings\Screens\ThemeSettings;
 use App\Features\Auth\RegistrationMode;
 use App\Filament\Pages\BrandingSettings;
-use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\FeatureSettings;
-use App\Filament\Pages\GroupSettings;
-use App\Filament\Pages\HtmlInsertionSettings;
-use App\Filament\Pages\LandingPageSettings;
-use App\Filament\Pages\LoginScreenSettings;
-use App\Filament\Pages\ThemeSettings;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Filament\Facades\Filament;
@@ -59,17 +52,9 @@ class AdminScreenLinksTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, $registration->value);
 
         $links = [
-            GroupSettings::class => [GroupCategories::getUrl()],
-            LoginScreenSettings::class => [LandingPageSettings::getUrl()],
-            LandingPageSettings::class => [LoginScreenSettings::getUrl()],
-            FeatureSettings::class => [DiarySettings::getUrl(), TimelineSettings::getUrl(), GroupSettings::getUrl()],
             BrandingSettings::class => [ThemeSettings::getUrl()],
-            DesignSettings::class => [HtmlInsertionSettings::getUrl()],
-            HtmlInsertionSettings::class => [DesignSettings::getUrl()],
         ];
         $opens = [
-            LandingPageSettings::getUrl() => LandingPageSettings::canAccess(),
-            LoginScreenSettings::getUrl() => LoginScreenSettings::canAccess(),
             ThemeSettings::getUrl() => ThemeSettings::canAccess(),
             DesignSettings::getUrl() => DesignSettings::canAccess(),
             HtmlInsertionSettings::getUrl() => HtmlInsertionSettings::canAccess(),
@@ -108,14 +93,5 @@ class AdminScreenLinksTest extends TestCase
         $html = Livewire::test(BrandingSettings::class)->html();
 
         $this->assertSame(1, substr_count($html, 'href="'.ThemeSettings::getUrl().'"'));
-    }
-
-    public function test_the_home_and_notice_description_names_no_surface_on_a_modern_only_site(): void
-    {
-        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernOnly->value);
-
-        Livewire::test(LandingPageSettings::class)
-            ->assertSee('ホームの上に出すお知らせ')
-            ->assertDontSee('モダン');
     }
 }

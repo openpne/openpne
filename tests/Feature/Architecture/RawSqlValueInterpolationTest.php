@@ -28,10 +28,10 @@ class RawSqlValueInterpolationTest extends TestCase
             '"{$ym} as ym, count(*) as total")' => 'the month expression is chosen per driver by the code',
         ],
         'app/Features/Home/Queries/TalkBurstCandidates.php' => [
-            '"{$messageCount} as message_count")' => 'a score term, a literal of the code\'s own written once for the select and MariaDB\'s ORDER BY',
-            '"{$authorCount} as author_count")' => 'a score term, a literal of the code\'s own written once for the select and MariaDB\'s ORDER BY',
-            '"{$reactionCount} as reaction_count")' => 'a score term, a literal of the code\'s own written once for the select and MariaDB\'s ORDER BY',
-            '"{$messageCount} + {$authorCount} + {$reactionCount} desc"),' => 'the score terms, literals of the code\'s own',
+            '"{$messageCount} as message_count")' => 'a score term, a literal of the code\'s own written once for the select and the ORDER BY',
+            '"{$authorCount} as author_count")' => 'a score term, a literal of the code\'s own written once for the select and the ORDER BY',
+            '"{$reactionCount} as reaction_count")' => 'a score term, a literal of the code\'s own written once for the select and the ORDER BY',
+            '"{$messageCount} + {$authorCount} + {$reactionCount} desc")' => 'the score terms, literals of the code\'s own',
         ],
         'app/Features/Timeline/Queries/MentionCandidates.php' => [
             '"{$length}(members.name) <= ?", [self::MAX_NAME])' => 'the length function is chosen per driver by the code',
@@ -46,6 +46,9 @@ class RawSqlValueInterpolationTest extends TestCase
             '"{$expr} >= ?", [$from]);' => 'the age expression is chosen per driver by the code; the bound is bound',
             '"{$expr} <= ?", [$to]);' => 'the age expression is chosen per driver by the code; the bound is bound',
             '"(({$effAge} <= {$this->clearanceCase()}) AND (({$effAge} <> 0) OR ({$allowWeb})))",' => 'the age visibility expression is composed by the code from enum values and driver-chosen column names; the viewer id is bound',
+        ],
+        'app/Filament/Support/CollatedSearch.php' => [
+            '"/*+ SUBQUERY(MATERIALIZATION) */ {$key}"), $boolean);' => 'the key column is the model\'s own, wrapped by the grammar',
         ],
         'app/Support/Database/SearchCollation.php' => [
             '"{$subject} LIKE {$term} ESCAPE ?", $bindings, $boolean);' => 'the column is the caller\'s own, wrapped by the grammar, and the collation is the connection\'s configuration; the pattern and the escape character are bound',

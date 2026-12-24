@@ -29,7 +29,7 @@ drops it for good once they do not.
 
 The page is handed `WordSticker::offered()` as `stickers`, null while the `stickers` unit is off
 ([feature-toggles.md](feature-toggles.md)). The words and the looks are the site's, set on
-[`StickerSettings`](../../app/Filament/Pages/StickerSettings.php).
+[`StickerSettings`](../../app/Admin/Settings/Screens/StickerSettings.php).
 
 **The standard words have no row.** Saved as they stand, or emptied, they are stored as `''` and read
 in each member's language. They were chosen from the words most used on Japanese messengers, casual but

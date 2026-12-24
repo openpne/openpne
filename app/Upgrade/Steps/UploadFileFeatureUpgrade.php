@@ -61,7 +61,7 @@ class UploadFileFeatureUpgrade extends UpgradeStep
         return ['id'];
     }
 
-    /** The admin Features page's first save writes this key as '0', which the '1' scope leaves out. */
+    /** Switched off on the admin Features page this key is '0', which the '1' scope leaves out. */
     public function targetFilter(): ?string
     {
         return "`key` = '".SnsSettingKey::FeatureUploadFileEnabled->value."' AND `value` = '1'";

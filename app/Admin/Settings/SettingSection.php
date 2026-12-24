@@ -20,6 +20,11 @@ final readonly class SettingSection
         return new self($this->fields, $title, $description);
     }
 
+    public function described(string $description): self
+    {
+        return new self($this->fields, $this->title, $description);
+    }
+
     /**
      * @param  callable(SettingField): mixed  $value
      * @return array<string, mixed>

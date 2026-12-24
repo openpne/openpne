@@ -68,7 +68,7 @@ class AdminLocaleSwitchTest extends TestCase
     public function test_panel_header_renders_the_locale_switcher(): void
     {
         $this->actingAsAdmin()
-            ->get('/admin/banner-images')
+            ->get('/admin/branding-settings')
             ->assertOk()
             ->assertSee('locale/session');
     }

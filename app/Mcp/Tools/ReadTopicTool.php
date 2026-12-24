@@ -8,6 +8,8 @@ use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\GroupTopic\Queries\ShowTopic;
 use App\Features\GroupTopic\Serializers\McpGroupTopicSerializer;
+use App\Features\Reactions\Queries\ReactionAggregates;
+use App\Models\GroupTopicComment;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -24,7 +26,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ReadTopicTool extends GroupTopicTool
 {
-    public function handle(Request $request, ShowTopic $show): Response|ResponseFactory
+    public function handle(Request $request, ShowTopic $show, ReactionAggregates $reactions): Response|ResponseFactory
     {
         $validated = $request->validate([
             'topic_id' => ['required', 'integer', 'min:1'],
@@ -45,13 +47,16 @@ class ReadTopicTool extends GroupTopicTool
             ->orderBy('id')
             ->limit(GroupTopicCommentThread::SIZE + 1)
             ->get();
+        $comments = $rows->take(GroupTopicCommentThread::SIZE);
 
         return Response::structured(['topic' => McpGroupTopicSerializer::detail(
             $topic,
-            $rows->take(GroupTopicCommentThread::SIZE),
+            $comments,
             $rows->count() > GroupTopicCommentThread::SIZE,
             $after,
             $member,
+            $reactions->of($member, $topic),
+            $reactions($member, GroupTopicComment::class, $comments->modelKeys()),
         )]);
     }
 

@@ -5,19 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Filament;
 
 use App\Features\Auth\RegistrationMode;
-use App\Filament\Pages\BannerSettings;
 use App\Filament\Pages\BrandingSettings;
-use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\FeatureSettings;
-use App\Filament\Pages\GroupSettings;
-use App\Filament\Pages\HtmlInsertionSettings;
-use App\Filament\Pages\LandingPageSettings;
-use App\Filament\Pages\LoginScreenSettings;
-use App\Filament\Pages\SitePolicySettings;
-use App\Filament\Pages\SnsBaseSettings;
-use App\Filament\Pages\StickerSettings;
-use App\Filament\Pages\TermSettings;
-use App\Filament\Pages\ThemeSettings;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Filament\Facades\Filament;
@@ -39,19 +27,7 @@ class AdminUnsavedChangesTest extends TestCase
      * @var array<class-string, array<string, mixed>>
      */
     private const EDITS = [
-        BannerSettings::class => ['top_before_mode' => 'html'],
         BrandingSettings::class => ['brand_color' => '#123456'],
-        DesignSettings::class => ['customizing_css' => 'body { color: red }'],
-        FeatureSettings::class => ['feature_diary_enabled' => false],
-        GroupSettings::class => ['group_topic_comment_reply' => true],
-        HtmlInsertionSettings::class => ['modern_html_head' => '<meta name="a" content="b">'],
-        LandingPageSettings::class => ['home_notice' => 'お知らせ'],
-        LoginScreenSettings::class => ['login_message' => 'Hello'],
-        SitePolicySettings::class => ['user_agreement' => 'Terms'],
-        SnsBaseSettings::class => ['sns_title' => 'A title'],
-        StickerSettings::class => ['sticker_words' => 'Hello'],
-        TermSettings::class => ['ja__friend' => '友だち'],
-        ThemeSettings::class => ['classic_theme' => 'cerulean'],
     ];
 
     protected function setUp(): void

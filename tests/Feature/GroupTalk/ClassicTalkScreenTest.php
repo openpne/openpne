@@ -164,7 +164,7 @@ class ClassicTalkScreenTest extends TalkTestCase
             ->assertOk()
             ->assertSee('hello all')
             ->assertDontSee('data-timeline-compose', false)
-            ->assertDontSee(route('group.talk.mute', $open), false);
+            ->assertDontSee(route('group.talk.notify', $open), false);
         $this->actingAs($outsider)->get($this->talk($closed))->assertNotFound();
         $this->actingAs($outsider)->get(route('group.talk.rows', $closed))->assertNotFound();
     }
@@ -421,30 +421,19 @@ class ClassicTalkScreenTest extends TalkTestCase
         $this->assertDatabaseMissing('group_members', ['group_id' => $group->getKey(), 'member_id' => $outsider->getKey()]);
     }
 
-    public function test_the_mute_form_toggles_and_returns(): void
+    public function test_the_notification_form_saves_what_was_chosen_and_shows_it(): void
     {
         $group = $this->group();
         $member = $this->memberOf($group);
 
-        $this->actingAs($member)->get($this->talk($group))->assertSee('value="'.__('Mute').'"', false);
-        $this->actingAs($member)->post(route('group.talk.mute', $group), ['muted' => '1'])
-            ->assertRedirect($this->talk($group))
-            ->assertSessionHas('status', __('Muted.'));
-        $this->assertDatabaseHas('group_members', ['group_id' => $group->getKey(), 'member_id' => $member->getKey(), 'is_talk_muted' => true]);
-        $this->actingAs($member)->get($this->talk($group))->assertSee('value="'.__('Unmute').'"', false);
-    }
+        foreach (['none', 'all', ''] as $level) {
+            $form = $this->form($this->actingAs($member)->get($this->talk($group))->getContent(), route('group.talk.notify', $group));
+            $this->actingAs($member)->post($form->getAttribute('action'), ['level' => $level] + $this->fieldsOf($form))
+                ->assertRedirect($this->talk($group))->assertSessionHas('status', __('Settings updated.'));
 
-    public function test_the_rendered_mute_form_is_what_toggles(): void
-    {
-        $group = $this->group();
-        $member = $this->memberOf($group);
-        $muted = fn (): bool => (bool) DB::table('group_members')
-            ->where('group_id', $group->getKey())->where('member_id', $member->getKey())->value('is_talk_muted');
-
-        foreach ([true, false] as $expected) {
-            $form = $this->form($this->actingAs($member)->get($this->talk($group))->getContent(), route('group.talk.mute', $group));
-            $this->actingAs($member)->post($form->getAttribute('action'), $this->fieldsOf($form))->assertRedirect($this->talk($group));
-            $this->assertSame($expected, $muted());
+            $this->assertDatabaseHas('group_members', ['group_id' => $group->getKey(), 'member_id' => $member->getKey(), 'talk_notify_level' => $level === '' ? null : $level]);
+            $shown = preg_match('/<option value="(\w*)"\s+selected/', $this->actingAs($member)->get($this->talk($group))->getContent(), $match) === 1 ? $match[1] : '';
+            $this->assertSame($level, $shown);
         }
     }
 

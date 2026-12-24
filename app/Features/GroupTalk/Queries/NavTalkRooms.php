@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupTalk\Queries;
 
+use App\Features\GroupTalk\TalkNotifyLevel;
 use App\Files\FileOwners;
 use App\Models\Group;
 use App\Models\Member;
@@ -38,7 +39,7 @@ class NavTalkRooms
                     // A sidebar row paints its image at 24px, so 48 is the whitelisted size that covers it at 2x.
                     'imageUrl' => $group->image?->thumbnailUrl(48, 48, square: true),
                     'unread' => $unread[$group->getKey()]['count'] ?? 0,
-                    'muted' => (bool) $group->is_talk_muted,
+                    'muted' => (bool) TalkNotifyLevel::tryFrom((string) $group->talk_notify_level)?->isQuiet(),
                 ];
             })->values()->all(),
             'hasMore' => $rows->count() > $limit,

@@ -3,7 +3,9 @@
 namespace App\Auth;
 
 use Illuminate\Auth\EloquentUserProvider;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use SensitiveParameter;
 
 /**
  * An AI account (members.owner_member_id) reaches the site only through a personal access token, so
@@ -20,5 +22,15 @@ class MemberUserProvider extends EloquentUserProvider
     protected function newModelQuery($model = null)
     {
         return parent::newModelQuery($model)->whereNull('owner_member_id');
+    }
+
+    /** What the password reset finds its member by. */
+    public function retrieveByCredentials(#[SensitiveParameter] array $credentials): ?Authenticatable
+    {
+        $named = array_filter($credentials, fn (string $key) => ! str_contains($key, 'password'), ARRAY_FILTER_USE_KEY);
+
+        return array_keys($named) === ['email'] && is_string($named['email'])
+            ? LoginAddress::member($this->newModelQuery(), $named['email'])
+            : parent::retrieveByCredentials($credentials);
     }
 }

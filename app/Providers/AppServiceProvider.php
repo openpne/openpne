@@ -8,6 +8,7 @@ use App\Auth\SessionGuard;
 use App\Captcha\AltchaCaptcha;
 use App\Captcha\Captcha;
 use App\Captcha\ConfigurableCaptcha;
+use App\Database\PatientConnector;
 use App\Database\SQLiteConnection;
 use App\Features\GroupTalk\GroupTalkNotifyDefault;
 use App\Features\Home\UnreadCounts;
@@ -63,6 +64,8 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Connectors\MariaDbConnector;
+use Illuminate\Database\Connectors\MySqlConnector;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
@@ -101,6 +104,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Registered before any connection is made, so migrations get it too (docs/internals/runtime.md, "Row ids").
         Connection::resolverFor('sqlite', fn ($pdo, $database, $prefix, $config) => new SQLiteConnection($pdo, $database, $prefix, $config));
+        $this->app->bind('db.connector.mysql', fn () => new PatientConnector(new MySqlConnector));
+        $this->app->bind('db.connector.mariadb', fn () => new PatientConnector(new MariaDbConnector));
 
         SniffedType::install();
 

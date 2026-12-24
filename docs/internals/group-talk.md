@@ -153,7 +153,7 @@ page's own scrolls happen and cannot be told from the reader's.
 
 Past [`TalkAbsenceDigest::THRESHOLD`](../../app/Features/GroupTalk/Queries/TalkAbsenceDigest.php) the
 page ships `unreadDigest`, whose count is the snapshot's and whose faces and pictures are a bounded
-sample from the boundary read through `UnreadTalkScope`. Mute does not hide the card: mute quiets the
+sample from the boundary read through `UnreadTalkScope`. A quieted room keeps the card: the choice quiets the
 badge and the notifications, not what the room says when opened. One card is drawn, at the separator or
 in the banner's place ([`digestPlacement()`](../../resources/js/lib/chat/unread.ts)), and spending its
 catch-up withdraws it without re-reading the snapshot.
@@ -162,7 +162,7 @@ catch-up withdraws it without re-reading the snapshot.
 
 A room's row and the group page's talk card count unread **messages**;
 the nav badge ([`CountGroupsWithUnreadTalk`](../../app/Features/GroupTalk/Queries/CountGroupsWithUnreadTalk.php))
-counts **groups** with anything unread, muted ones excluded, because a message count is dominated by
+counts **groups** with anything unread, quieted ones excluded, because a message count is dominated by
 the busiest group and says nothing about where to go next.
 
 All of them hold to [`UnreadTalkScope`](../../app/Features/GroupTalk/UnreadTalkScope.php), the badge by
@@ -172,13 +172,24 @@ tuple, and `member_id IS NULL OR member_id != viewer`. The NULL arm is load-bear
 the page still shows. The counted set is the rendered set, per
 [History carries no per-row filter](#history-carries-no-per-row-filter).
 
-### Mute
+### One room's notifications
 
-`is_talk_muted` is set by posting the state to move to, not a flip, so a double tap settles. A muted
-room leaves the nav badge but keeps its own count, de-emphasized: the member asked for quiet, not to
-lose track. Mute stops the per-message broadcast and never a mention
-([What talk notifies](#what-talk-notifies)). The member's mutes are listed together on the notification
-settings page ([notifications.md](notifications.md#the-per-member-catalog)).
+`group_members.talk_notify_level` is the member's choice for one room
+([`TalkNotifyLevel`](../../app/Features/GroupTalk/TalkNotifyLevel.php)); null is no choice.
+
+| | A message | A mention | A reaction | Nav badge |
+|---|---|---|---|---|
+| null | as the settings say | as the settings say | as the settings say | counted |
+| `all` | in the feed and pushed, mail as the settings say | the same | as the settings say | counted |
+| `mentions` | nothing | as the settings say | nothing | not counted |
+| `none` | nothing | nothing | nothing | not counted |
+
+`mentions` and `none` quiet the room (`isQuiet()`): it leaves the badge but keeps its own count,
+de-emphasized, since the member asked for quiet, not to lose track. `mentions` is what the mute of
+earlier releases did, and a muted room became it. Null and `mentions` therefore differ also on a site
+that notifies only mentions: the badge still counts the first. The level to move to is posted, so a
+double tap settles. The rooms with a choice are listed together on the notification settings page
+([notifications.md](notifications.md#the-per-member-catalog)).
 
 ## The joined-group list is a room list
 
@@ -264,8 +275,9 @@ is asked when the sender enqueues and again in `shouldSend()`, because a talk ma
 a queued job can outlive the facts it was enqueued under
 ([notifications.md](notifications.md#delivery-time-re-checks)). Three asymmetries are deliberate:
 
-- **Mute gates the broadcast and never a mention.** Being named is addressed to one person and outranks
-  the room's quiet; a member who wants no mention mail turns the catalog kind off.
+- **`mentions` gates the broadcast, `none` a mention too.** Being named is addressed to one person, so
+  the quiet that lets it through is a choice of its own
+  ([One room's notifications](#one-rooms-notifications)).
 - **A block gates both**, though history does not filter by block: history is the record, a
   notification puts two people in front of each other.
 - **An already-read message is not broadcast.** The broadcast is dispatched after

@@ -59,11 +59,11 @@ class GroupMemberUpgrade extends UpgradeStep
 
     /**
      * The talk columns have no OpenPNE 3 source: the read cursor is written by TalkReadCursorBackfill
-     * once the messages have landed, and nothing starts muted (docs/internals/group-talk.md, "The cursor is snapshotted, not defaulted").
+     * once the messages have landed, and no room starts with a notification choice (docs/internals/group-talk.md, "The cursor is snapshotted, not defaulted").
      */
     public function targetDefaults(): array
     {
-        return ['talk_read_at', 'talk_read_message_id', 'is_talk_muted'];
+        return ['talk_read_at', 'talk_read_message_id', 'talk_notify_level'];
     }
 
     /**

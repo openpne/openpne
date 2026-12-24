@@ -6,6 +6,7 @@ use App\Features\Block\BlockLookup;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
+use App\Support\Database\CountAfterCut;
 use App\Support\Visibility;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,7 +22,7 @@ class DiaryCommentHistory
     /** @return Collection<int, Diary> */
     public function __invoke(Member $viewer, int $limit = 5): Collection
     {
-        return $this->query($viewer)->limit($limit)->get();
+        return CountAfterCut::load($this->query($viewer)->limit($limit)->get(), 'comments');
     }
 
     /**
@@ -32,22 +33,16 @@ class DiaryCommentHistory
      */
     public function summaries(Member $viewer, int $limit = 5): Collection
     {
-        return $this->forSummary($this->query($viewer))->limit($limit)->get();
+        return CountAfterCut::load($this->query($viewer)->with('member.avatar.file')->limit($limit)->get(), 'comments', 'pictures');
     }
 
     /** @return LengthAwarePaginator<int, Diary> */
     public function paginateSummaries(Member $viewer, int $perPage = 20): LengthAwarePaginator
     {
-        return $this->forSummary($this->query($viewer))->with('images.file')->paginate($perPage)->withQueryString();
-    }
+        $page = $this->query($viewer)->with(['member.avatar.file', 'images.file'])->paginate($perPage)->withQueryString();
+        CountAfterCut::load($page->getCollection(), 'comments', 'pictures');
 
-    /**
-     * @param  Builder<Diary>  $query
-     * @return Builder<Diary>
-     */
-    private function forSummary(Builder $query): Builder
-    {
-        return $query->with('member.avatar.file')->withCount('pictures');
+        return $page;
     }
 
     /**
@@ -57,17 +52,19 @@ class DiaryCommentHistory
      */
     public function paginate(Member $viewer, int $perPage = 20): LengthAwarePaginator
     {
-        return $this->query($viewer)->paginate($perPage)->withQueryString();
+        $page = $this->query($viewer)->paginate($perPage)->withQueryString();
+        CountAfterCut::load($page->getCollection(), 'comments');
+
+        return $page;
     }
 
-    /** @return Builder<Diary> */
+    /** @return Builder<Diary> the counts come after the cut: with them here every diary the member commented on is counted */
     private function query(Member $viewer): Builder
     {
         $viewerId = $viewer->getKey();
 
         $query = Diary::query()
             ->with('member')
-            ->withCount('comments')
             ->addSelect(['last_comment_time' => DiaryComment::query()
                 ->selectRaw('MAX(diary_comments.created_at)')
                 ->whereColumn('diary_comments.diary_id', 'diaries.id')

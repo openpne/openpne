@@ -85,7 +85,7 @@ final class ReactionNotificationChannel
             || $reactor->is($recipient)
             || BlockLookup::hasAnyBlockBetween($recipient, $reactor)
             || ! $content->canView($recipient)
-            || $content->isMutedFor($recipient)) {
+            || $content->isQuietedFor($recipient)) {
             return null;
         }
 

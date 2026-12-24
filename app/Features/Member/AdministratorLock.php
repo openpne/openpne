@@ -20,7 +20,10 @@ final class AdministratorLock
      */
     public static function hold(): Collection
     {
+        // The index is named because MariaDB otherwise walks every member of a small site and locks them all.
+        // MySQL can still walk the whole index where many of its entries are deleted and not yet purged.
         return Member::query()
+            ->forceIndex('members_admin_granted_at_index')
             ->whereNotNull('admin_granted_at')
             ->orderBy('id')
             ->lockForUpdate()
