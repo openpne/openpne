@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Architecture;
+
+use Symfony\Component\Finder\Finder;
+use Tests\TestCase;
+
+/**
+ * A membership starts with the talk read to its newest message; without the snapshot everything said before the
+ * joining counts as unread (docs/internals/group-talk.md, "The cursor is snapshotted, not defaulted"). TalkReadCursorSnapshotTest runs each path, and
+ * a new one is added to both.
+ */
+class GroupMembershipWritersTest extends TestCase
+{
+    public function test_every_writer_of_a_membership_snapshots_the_read_cursor(): void
+    {
+        $writes = "/\\bmembers\\(\\)->\\w*(create|insert|save|attach|sync)\\w*\\(|table\\('group_members'\\)->\\w*(insert|upsert)\\w*\\(|\\bGroupMember::(query\\(\\)->)?\\w*(create|insert|upsert)\\w*\\(|new GroupMember\\b/i";
+
+        $found = [];
+        foreach ((new Finder)->files()->in(app_path())->exclude('Upgrade')->name('*.php')->contains($writes) as $file) {
+            $path = 'app/'.str_replace('\\', '/', $file->getRelativePathname());
+            $found[] = $path;
+            $this->assertStringContainsString('TalkReadCursor::snapshot(', $file->getContents(), "{$path} adds a member without the read cursor");
+        }
+        sort($found);
+
+        $this->assertSame([
+            'app/Features/Group/Actions/AddAllMembers.php',
+            'app/Features/Group/Actions/ApproveMember.php',
+            'app/Features/Group/Actions/CreateGroup.php',
+            'app/Features/Group/Actions/JoinDefaultGroups.php',
+            'app/Features/Group/Actions/JoinGroup.php',
+        ], $found);
+    }
+}

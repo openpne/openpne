@@ -411,8 +411,9 @@ Talk's [`ReactionSurface`](reactions.md#one-write-path-one-lock-per-surface) is
 [`TalkWriteLock`](../../app/Features/GroupTalk/TalkWriteLock.php): the group row exclusively, then the
 message re-read under it. The add, the remove, a message's purge and the group teardown all take the
 group row first, which keeps them from deadlocking and makes the version's increment the group's
-serialization point. A single-connection test cannot show the order; the tests pin the refusal and the
-rollback.
+serialization point. A single-connection test cannot show the order;
+[`TalkReactionLockOrderTest`](../../tests/Feature/GroupTalk/TalkReactionLockOrderTest.php) shows it on
+MySQL and MariaDB.
 
 ## The row's action bar
 

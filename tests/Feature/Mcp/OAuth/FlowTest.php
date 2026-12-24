@@ -14,9 +14,12 @@ use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\CapturesSecurityLog;
 
 class FlowTest extends OAuthTestCase
 {
+    use CapturesSecurityLog;
+
     private const MISSING_WRITE = 'This token may only read';
 
     protected function setUp(): void
@@ -37,6 +40,25 @@ class FlowTest extends OAuthTestCase
                 ->assertStatus(400)
                 ->assertJsonPath('error', 'invalid_redirect_uri');
         }
+    }
+
+    public function test_a_registration_and_an_approval_are_each_logged_once(): void
+    {
+        $viewer = Member::factory()->create();
+        $this->captureSecurityLog();
+
+        $client = $this->registerClient(['https://client.example/callback', 'http://127.0.0.1:65000/cb']);
+        $registered = $this->assertOneSecurityEvent('oauth.client.registered');
+        $this->assertEquals([$client['client_id'], 'client.example 127.0.0.1'], [$registered['client_id'], $registered['redirect_hosts']]);
+
+        [, $challenge] = $this->pkce();
+        $this->redirectQuery($this->consent($viewer, $this->authorizeUrl($client['client_id'], $challenge), ['actor' => 'self', 'read_only' => '1']));
+
+        $approved = $this->assertOneSecurityEvent('oauth.consent.approved');
+        $this->assertEquals(
+            [$viewer->getKey(), $viewer->getKey(), $client['client_id'], true],
+            [$approved['member_id'], $approved['actor_id'], $approved['client_id'], $approved['read_only']],
+        );
     }
 
     /** @return array<string, array{string}> */
