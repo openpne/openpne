@@ -206,8 +206,12 @@ on to the [steps](#steps).
    php artisan route:clear
    php artisan view:clear
    php artisan event:clear
-   php artisan filament:optimize-clear
    ```
+
+   When the running release is 4.0.0-alpha.5 or older, also run `php artisan filament:optimize-clear`, and
+   after the next step delete `public/js/filament`, `public/css/filament`, `public/fonts/filament` and
+   `storage/app/private/livewire-tmp`, which can hold pictures picked in the old admin panel.
+   Later releases use none of them.
 
    Not `optimize:clear`: that also runs `cache:clear`, which empties the application cache — the
    login throttle's counters among what it holds.

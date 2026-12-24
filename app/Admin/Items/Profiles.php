@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Admin\Items;
 
+use App\Admin\Operations\PanelOperationRecorder;
 use App\Features\Profile\Actions\DeleteProfileOption;
-use App\Filament\Support\PanelOperationRecorder;
 use App\Models\Profile;
 use App\Models\ProfileOption;
 use App\Rules\MaxBytes;
@@ -13,7 +13,6 @@ use App\Services\CountryListService;
 use App\Services\PresetProfileService;
 use App\Support\Visibility;
 use Closure;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -41,8 +40,6 @@ final class Profiles extends ItemsScreen
     private const STRUCTURE = ['name', 'form_type', 'value_type', 'value_regexp', 'value_min', 'value_max', 'is_unique'];
 
     protected static int $navigationSort = 4;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedIdentification;
 
     public function __construct(
         private readonly PresetProfileService $presets,

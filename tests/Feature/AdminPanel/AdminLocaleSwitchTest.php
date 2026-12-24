@@ -6,13 +6,11 @@ namespace Tests\Feature\AdminPanel;
 
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Support\InstallsPanelExtension;
 use Tests\TestCase;
 
 /** OpenPNE 3 keeps the admin culture in the session, apart from the member config. */
 class AdminLocaleSwitchTest extends TestCase
 {
-    use InstallsPanelExtension;
     use RefreshDatabase;
 
     public function test_session_only_switch_does_not_touch_the_administrators_member_locale(): void
@@ -65,13 +63,5 @@ class AdminLocaleSwitchTest extends TestCase
             ->post('/locale', ['locale' => 'en']);
 
         $this->assertSame('en', $member->fresh()->locale);
-    }
-
-    public function test_panel_header_renders_the_locale_switcher(): void
-    {
-        $this->actingAsAdmin()
-            ->get('/admin/add-on-page')
-            ->assertOk()
-            ->assertSee('locale/session');
     }
 }

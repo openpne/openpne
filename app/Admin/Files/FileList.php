@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Admin\Files;
 
 use App\Admin\Lists\AdminList;
+use App\Admin\Lists\CollatedSearch;
+use App\Admin\Lists\IdSearch;
 use App\Admin\Lists\ListFilter;
 use App\Features\AdminOperations\AdminOperationSubject;
-use App\Filament\Support\CollatedSearch;
-use App\Filament\Support\IdSearch;
 use App\Models\DirectMessage;
 use App\Models\File;
 use App\Models\GroupMessage;

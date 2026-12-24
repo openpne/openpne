@@ -137,8 +137,7 @@ abstract class TestCase extends BaseTestCase
     /**
      * A request sent through here starts and ends with an empty memoized cache and no noted file
      * owners, as in production where both live for one request; the test container outlives the
-     * request, so the scope is closed by hand (Livewire's test requests go through its own broker and
-     * keep theirs).
+     * request, so the scope is closed by hand.
      */
     public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
     {

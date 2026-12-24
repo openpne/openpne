@@ -16,7 +16,7 @@ use Illuminate\Foundation\Application;
 final class BootCaches
 {
     /** Each of them replaces a cache, or all of them. */
-    private const COMMANDS = ['optimize', 'config:cache', 'route:cache', 'event:cache', 'filament:cache-components'];
+    private const COMMANDS = ['optimize', 'config:cache', 'route:cache', 'event:cache'];
 
     /** What the files were when the running command began: changed since, the caches it makes are already old. */
     private static ?string $before = null;
@@ -71,7 +71,6 @@ final class BootCaches
             ...glob($base.'/routes/*.php') ?: [],
             ...glob($base.'/bootstrap/*.php') ?: [],
             ...glob($base.'/app/Providers/{,*/}*.php', GLOB_BRACE) ?: [],
-            ...glob($base.'/app/Filament/{*,*/*,*/*/*}', GLOB_BRACE) ?: [],
             ...glob($base.'/app/Listeners/{,*/}*.php', GLOB_BRACE) ?: [],
             // The sign-in of outside apps has its routes only where there are keys (PassportKeys).
             ...glob($app->storagePath('oauth-*.key')) ?: [],
@@ -94,8 +93,6 @@ final class BootCaches
             $app->getCachedConfigPath(),
             $app->getCachedRoutesPath(),
             $app->getCachedEventsPath(),
-            // Filament has `optimize` list the panel's screens too: with one gone since, every page of the site fails.
-            $app->bootstrapPath('cache/filament/panels/admin.php'),
         ];
     }
 

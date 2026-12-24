@@ -6,7 +6,6 @@ use App\Features\Block\BlockLookup;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Visibility;
-use Filament\Facades\Filament;
 
 /**
  * The row-level counterpart of {@see TimelineVisibilityScope}, which has to answer the same rule
@@ -67,6 +66,6 @@ final class TimelineAccess
     public static function offersDelete(?Member $viewer, TimelinePost $post): bool
     {
         return $viewer !== null
-            && ($viewer->is($post->member) || $viewer->canAccessPanel(Filament::getPanel('admin')));
+            && ($viewer->is($post->member) || $viewer->canAccessAdmin());
     }
 }

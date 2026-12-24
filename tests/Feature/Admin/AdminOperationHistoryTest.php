@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Filament;
+namespace Tests\Feature\Admin;
 
 use App\Admin\Members\InviteMembers;
 use App\Features\AdminOperations\AdminOperationSubject;
@@ -22,7 +22,6 @@ use App\Models\TimelinePost;
 use App\Services\SnsSettingService;
 use App\Support\Housekeeping;
 use App\Support\SnsSettingKey;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -45,7 +44,6 @@ class AdminOperationHistoryTest extends TestCase
         parent::setUp();
 
         app()->setLocale('en');
-        Filament::setCurrentPanel('admin');
         $this->admin = $this->createAdmin();
         $this->actingAsAdmin($this->admin);
         AdminOperation::query()->delete();
@@ -191,20 +189,6 @@ class AdminOperationHistoryTest extends TestCase
         $this->assertSame([$template->value], $operation->details['items']);
         $this->assertSame($template->caption(), AdminOperationText::note($operation));
         $this->assertStringContainsString('Mail template settings', AdminOperationText::headline($operation));
-    }
-
-    /** Every settings page with a form has to record its save. */
-    public function test_every_settings_page_records_its_save(): void
-    {
-        $unrecorded = [];
-        foreach (glob(app_path('Filament/Pages/*.php')) as $file) {
-            $source = file_get_contents($file);
-            if (str_contains($source, 'function save(') && preg_match('/\$before->record\((self|static)::class, PanelActor::current\(\)\);/', $source) !== 1) {
-                $unrecorded[] = basename($file);
-            }
-        }
-
-        $this->assertSame([], $unrecorded);
     }
 
     public function test_member_operations(): void

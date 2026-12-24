@@ -169,9 +169,7 @@ first. `warm` makes every missing canonical, so a site that prunes them does not
 ## Upload size
 
 Every image upload is held to one per-file cap, [`UploadLimit`](../../app/Files/UploadLimit.php)
-(`OPENPNE_IMAGE_MAX_UPLOAD_KB`). The admin forms upload through Livewire's temporary endpoint before
-Filament validates, so `FilesServiceProvider` sets that endpoint's rule to the same cap. That rule
-is global to Livewire uploads, which is fine while every one of them is an image.
+(`OPENPNE_IMAGE_MAX_UPLOAD_KB`). The admin forms are held to it by the same rule as the member forms.
 
 A stored image has a second pair of caps, [`ImageSourceLimit`](../../app/Files/ImageSourceLimit.php),
 on what the processor will read and decode, whatever the upload rules were when the bytes arrived — a

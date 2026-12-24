@@ -20,7 +20,7 @@ class NotContextWord implements DataAwareRule, ValidationRule
     /** (Sub)tokens shorter than this are too generic to gate on — the false-positive floor. */
     private const MIN_TOKEN = 4;
 
-    /** Validation-data keys (last dot-segment) that carry a context word; Filament nests under `data.*`. */
+    /** Validation-data keys (last dot-segment) that carry a context word. */
     private const CONTEXT_KEYS = ['email', 'name'];
 
     /** @var array<string, mixed> */

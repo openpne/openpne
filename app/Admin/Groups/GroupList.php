@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Admin\Groups;
 
 use App\Admin\Lists\AdminList;
+use App\Admin\Lists\CollatedSearch;
+use App\Admin\Lists\IdSearch;
 use App\Admin\Lists\ListFilter;
 use App\Features\Group\GroupRole;
-use App\Filament\Support\CollatedSearch;
-use App\Filament\Support\IdSearch;
 use App\Models\Group;
 use App\Models\GroupCategory;
 use App\Models\GroupMember;

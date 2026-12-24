@@ -9,7 +9,6 @@ use App\Features\Stickers\Actions\SaveSiteSticker;
 use App\Features\Stickers\PictureSticker;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Models\Sticker;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
@@ -19,8 +18,6 @@ use Illuminate\Support\Arr;
 final class SiteStickers extends ItemsScreen
 {
     protected static int $navigationSort = 19;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedPhoto;
 
     public function __construct(private readonly SaveSiteSticker $saveSticker, private readonly DeleteSticker $deleteSticker) {}
 

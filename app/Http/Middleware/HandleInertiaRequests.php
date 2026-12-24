@@ -21,7 +21,6 @@ use App\Support\Feature;
 use App\Support\LayoutHooks;
 use App\Support\SnsSettingKey;
 use Closure;
-use Filament\Facades\Filament;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -123,7 +122,7 @@ class HandleInertiaRequests extends Middleware
                     'isAi' => $user->isAiAccount(),
                     // Shown only to the member it describes, so no member page tells one member another
                     // is an administrator (docs/internals/administrators.md, "Links between the realms").
-                    'canAccessAdmin' => $user->canAccessPanel(Filament::getPanel('admin')),
+                    'canAccessAdmin' => $user->canAccessAdmin(),
                 ] : null,
             ],
             // A guest gets a constant all-false map in the same shape, so this prop discloses no toggle

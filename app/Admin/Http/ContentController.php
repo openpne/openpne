@@ -6,7 +6,7 @@ namespace App\Admin\Http;
 
 use App\Admin\Content\ContentKind;
 use App\Admin\Content\ContentScreen;
-use App\Filament\Support\PanelOperationRecorder;
+use App\Admin\Operations\PanelOperationRecorder;
 use App\Http\Controllers\Controller;
 use App\Support\SameOriginReferer;
 use Illuminate\Database\Eloquent\ModelNotFoundException;

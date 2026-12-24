@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Registered in the `web` group and again on the Filament panel stack, which does not inherit `web`.
  * `Referrer-Policy` and the CSP are set only when absent so a token screen can tighten them
  * (NoReferrer); what is deliberately not set is in docs/internals/security.md.
  */

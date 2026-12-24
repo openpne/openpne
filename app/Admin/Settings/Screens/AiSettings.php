@@ -9,13 +9,10 @@ use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
-use Filament\Support\Icons\Heroicon;
 
 final class AiSettings extends SettingsScreen
 {
     protected static int $navigationSort = 22;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedCpuChip;
 
     public static function getNavigationLabel(): string
     {

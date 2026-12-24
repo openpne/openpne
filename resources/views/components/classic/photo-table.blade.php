@@ -28,7 +28,7 @@
             <tr class="text">
                 @for ($j = ($i * $col) - $col; $j < $i * $col; $j++)
                     @php($item = $list[$j] ?? null)
-                    <td>@if ($item)<a href="{{ $item['url'] }}">{{ $item['name'] }}@isset($item['count']) ({{ $item['count'] }})@endisset</a><x-classic.ai-mark :is-ai="$item['isAi'] ?? false" />@isset($item['action']) <a href="{{ $item['action']['url'] }}">{{ $item['action']['label'] }}</a>@endisset@endif</td>
+                    <td>@if ($item)<a href="{{ $item['url'] }}">{{ $item['name'] }}@isset($item['count']) ({{ $item['count'] }})@endisset</a><x-classic.ai-mark :is-ai="$item['isAi'] ?? false" />@isset($item['action']) <a href="{{ $item['action']['url'] }}">{{ $item['action']['label'] }}</a>@endisset{{ '' }}@endif</td>
                 @endfor
             </tr>
         @endfor

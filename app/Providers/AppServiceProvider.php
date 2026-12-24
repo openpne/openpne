@@ -206,7 +206,7 @@ class AppServiceProvider extends ServiceProvider
         SiteTimezone::assertUsable((string) config('app.timezone'));
         BootCaches::listen($this->app->make(Dispatcher::class), $this->app);
 
-        // Registered after the package providers' listeners (Livewire's asset injection among them), so it measures the body they leave.
+        // Registered after the package providers' listeners so it measures the body they leave.
         Event::listen(RequestHandled::class, DeclareContentLength::class);
 
         if (config('openpne.security.force_https')) {

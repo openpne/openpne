@@ -9,13 +9,10 @@ use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
-use Filament\Support\Icons\Heroicon;
 
 final class DiarySettings extends SettingsScreen
 {
     protected static int $navigationSort = 14;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedBookOpen;
 
     public static function getNavigationLabel(): string
     {

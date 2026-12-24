@@ -13,7 +13,6 @@ use App\Mail\Template\UnsupportedMailTemplateSyntaxException;
 use App\Models\Member;
 use App\Rules\MaxBytes;
 use Closure;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
@@ -26,8 +25,6 @@ final class MailTemplateSettings extends Screen
     private const int BODY_MAX_BYTES = 65535;
 
     protected static int $navigationSort = 6;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedEnvelope;
 
     public static function getNavigationGroup(): string
     {

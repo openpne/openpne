@@ -123,17 +123,12 @@ final class AdminOperationText
     /** @param  string|null  $screen  the page's class name without its namespace; one renamed or removed since has no label */
     private static function screen(?string $screen): ?string
     {
-        if ($screen === null) {
-            return null;
-        }
+        // What the look editor took the place of.
+        $page = in_array($screen, ['BrandingSettings', 'LoginScreenSettings', 'LandingPageSettings'], true)
+            ? LookScreen::class
+            : array_find(AdminApp::SCREENS, static fn (string $each): bool => class_basename($each) === $screen);
 
-        $page = match (true) {
-            // What the look editor took the place of.
-            in_array($screen, ['BrandingSettings', 'LoginScreenSettings', 'LandingPageSettings'], true) => LookScreen::class,
-            default => collect(AdminApp::SCREENS)->first(static fn (string $each): bool => class_basename($each) === $screen, 'App\\Filament\\Pages\\'.$screen),
-        };
-
-        return class_exists($page) ? $page::getNavigationLabel() : null;
+        return $page === null ? null : $page::getNavigationLabel();
     }
 
     /** Null for an item that only its screen names. */

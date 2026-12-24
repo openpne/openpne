@@ -1,14 +1,14 @@
 <?php
 
-namespace App\Filament\Support;
+namespace App\Admin\Lists;
 
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
-/** A table's ID column as an exact-match search: a word that is not a whole number matches nothing here. */
+/** A list's ID column as an exact-match search: a word that is not a whole number matches nothing here. */
 final class IdSearch
 {
-    /** @return Closure(Builder<*>, string): Builder<*> a column's searchable(query:) */
+    /** @return Closure(Builder<*>, string): Builder<*> for AdminList::searches() */
     public static function exact(): Closure
     {
         return function (Builder $query, string $search): Builder {

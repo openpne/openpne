@@ -6,7 +6,6 @@ namespace App\Admin\Content;
 
 use App\Admin\Screen;
 use App\Admin\Settings\Screens\DiarySettings;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Http\Request;
 
 /** What members wrote, for moderation: also what an administrator cannot open on the member pages, such as a private diary. */
@@ -16,8 +15,6 @@ final class ContentScreen extends Screen
     public const string TAB = 'kind';
 
     protected static int $navigationSort = 2;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedChatBubbleBottomCenterText;
 
     public static function slug(): string
     {

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Filament;
+namespace Tests\Feature\Admin;
 
-use App\Filament\Support\CollatedSearch;
+use App\Admin\Lists\CollatedSearch;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;

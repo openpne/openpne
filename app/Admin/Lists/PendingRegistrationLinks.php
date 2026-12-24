@@ -6,7 +6,6 @@ namespace App\Admin\Lists;
 
 use App\Features\Auth\Actions\RevokeRegistrationLink;
 use App\Features\Auth\RegistrationTokenSource;
-use App\Filament\Support\CollatedSearch;
 use App\Models\RegistrationToken;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;

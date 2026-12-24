@@ -18,7 +18,6 @@ use App\Services\SnsSettingService;
 use App\Support\ClassicTheme;
 use App\Support\ClassicThemes;
 use App\Support\SnsSettingKey;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -30,8 +29,6 @@ final class ThemeSettings extends FormScreen
     private const string REMOVE_LOGO = 'remove_classic_logo';
 
     protected static int $navigationSort = 0;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedSwatch;
 
     public static function getNavigationLabel(): string
     {

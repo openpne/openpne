@@ -24,8 +24,6 @@ class SecurityHeadersTest extends TestCase
 
     public function test_the_admin_panel_ships_the_baseline_headers(): void
     {
-        // The Filament panel keeps its own middleware stack (no `web` group), so this is a
-        // real regression surface — without SecurityHeaders registered there, /admin ships none.
         $this->actingAsAdmin()
             ->get('/admin')
             ->assertOk()

@@ -10,14 +10,11 @@ use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Support\Feature;
 use App\Support\SettingGroup;
-use Filament\Support\Icons\Heroicon;
 
 /** A switch for every {@see Feature} (docs/internals/feature-toggles.md). */
 final class FeatureSettings extends SettingsScreen
 {
     protected static int $navigationSort = 12;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedPuzzlePiece;
 
     public static function getNavigationLabel(): string
     {

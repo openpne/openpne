@@ -15,7 +15,6 @@ use App\Models\Member;
 use App\Support\AdminRealm;
 use App\Support\SecurityLog;
 use App\Support\SurfaceResolver;
-use Filament\Facades\Filament;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +30,7 @@ class AdminEntryController extends Controller
     public function show(Request $request): Response|View|RedirectResponse
     {
         $member = $request->user();
-        abort_unless($member instanceof Member && $member->canAccessPanel(Filament::getPanel('admin')), 403);
+        abort_unless($member instanceof Member && $member->canAccessAdmin(), 403);
 
         if (AdminEntry::awaitsSecondFactor($member)) {
             return $this->secondFactorFirst($request);
@@ -115,6 +114,6 @@ class AdminEntryController extends Controller
     {
         $intended = $request->session()->pull('url.intended');
 
-        return redirect()->to(is_string($intended) && AdminRealm::matchesUrl($intended) ? $intended : Filament::getPanel('admin')->getUrl());
+        return redirect()->to(is_string($intended) && AdminRealm::matchesUrl($intended) ? $intended : url('/admin'));
     }
 }

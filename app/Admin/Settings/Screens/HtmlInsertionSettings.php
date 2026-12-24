@@ -11,14 +11,11 @@ use App\Support\OperatorContent;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
-use Filament\Support\Icons\Heroicon;
 
 /** The operator HTML the Modern root view prints raw (docs/internals/security.md, "Administrator content"). */
 final class HtmlInsertionSettings extends SettingsScreen
 {
     protected static int $navigationSort = 9;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedCodeBracket;
 
     public static function getNavigationLabel(): string
     {

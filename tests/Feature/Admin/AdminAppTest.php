@@ -5,20 +5,21 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
+use App\Admin\AdminRows;
 use App\Auth\AdminEntry;
+use App\Features\Auth\RegistrationMode;
 use App\Http\Middleware\LoadAdminRealmInFull;
 use App\Http\Middleware\SetLocale;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
-use Filament\Facades\Filament;
-use Filament\Navigation\NavigationItem;
-use Filament\Panel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\HtmlString;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 /** What stands between the admin app and everyone and everything outside it. */
@@ -119,29 +120,68 @@ class AdminAppTest extends TestCase
         $this->get('/admin/diary-settings', [...self::VISIT, 'X-Inertia-Version' => (string) Inertia::getVersion()])->assertOk()->assertHeader('X-Inertia');
     }
 
-    /** Whichever way a package adds its rows, they stand in this sidebar as in the panel's. */
+    /** Every address the sidebar and the screens link to, on each kind of site, opens; one that does not open is on neither. */
+    #[DataProvider('sites')]
+    public function test_every_screen_opens_or_is_refused_and_linked_nowhere(SurfaceMode $surface, RegistrationMode $registration, bool $raw): void
+    {
+        config(['openpne.security.operator_raw_html' => $raw]);
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, $surface->value);
+        $this->setSnsSetting(SnsSettingKey::RegistrationMode, $registration->value);
+        $this->actingAsAdmin();
+
+        $linked = [];
+        foreach (AdminApp::SCREENS as $screen) {
+            $response = $this->get($screen::getUrl());
+            if ($screen::canAccess()) {
+                $props = $response->assertOk()->inertiaProps();
+                $linked = [...$linked, ...array_column($props['links'] ?? [], 'url')];
+            } else {
+                $this->assertContains($response->getStatusCode(), [403, 404], $screen);
+            }
+        }
+
+        $open = array_map(fn (string $screen): string => $screen::getUrl(), array_filter(AdminApp::SCREENS, fn (string $screen): bool => $screen::canAccess()));
+        $this->assertSame([], array_values(array_diff($linked, $open)));
+        $listed = array_merge(...array_column(AdminApp::navigation(), 'items'));
+        $this->assertSame(url('/'), $listed[0]['url']);
+        $this->assertSame(url('/admin'), $listed[1]['url']);
+        sort($open);
+        $rows = array_column(array_slice($listed, 1), 'url');
+        sort($rows);
+        $this->assertSame($open, $rows);
+    }
+
+    /** @return array<string, array{SurfaceMode, RegistrationMode, bool}> */
+    public static function sites(): array
+    {
+        return [
+            'Classic only' => [SurfaceMode::ClassicOnly, RegistrationMode::Invite, false],
+            'Modern only, closed' => [SurfaceMode::ModernOnly, RegistrationMode::Closed, false],
+            'both, raw' => [SurfaceMode::ClassicDefault, RegistrationMode::Open, true],
+        ];
+    }
+
     public function test_the_sidebar_holds_a_package_s_rows(): void
     {
-        $panel = Filament::getPanel('admin');
-        $panel->navigationItems([
-            NavigationItem::make('manual')->label(new HtmlString('The <b>manual</b> &amp; more'))->url('https://example.com/manual', shouldOpenInNewTab: true)->badge('42')->group('Package'),
-            NavigationItem::make('heading')->label('Heading')->group('Package'),
-            NavigationItem::make('under')->label('Under')->url('/admin/under')->group('Package')->parentItem('Heading'),
-        ]);
-        $panel->bootUsing(fn (Panel $panel) => $panel->navigationItems([NavigationItem::make('booted')->label('Booted')->url('/admin/booted')->group('Package')]));
-        Filament::serving(fn () => Filament::registerNavigationItems([NavigationItem::make('served')->label('Served')->url('/admin/served')->group('Package')]));
+        $rows = app(AdminRows::class);
+        $rows->add(fn (): array => ['group' => __('System'), 'label' => 'Report', 'url' => url('/admin/report')]);
+        $rows->add(fn (): array => ['group' => 'Package', 'label' => 'Manual', 'url' => 'https://example.com/manual']);
+        $rows->add(fn (): ?array => null);
+        $rows->add(fn (): array => throw new RuntimeException('broken'));
+        Exceptions::fake();
 
-        $rows = [];
-        $this->actingAsAdmin()->get('/admin/diary-settings')->assertInertia(function (AssertableInertia $page) use (&$rows): void {
-            $rows = collect($page->toArray()['props']['navigation'])->firstWhere('label', 'Package')['items'];
-        });
-        $rows = array_column($rows, null, 'label');
+        $groups = $this->actingAsAdmin()->get('/admin/diary-settings')->assertOk()->inertiaProps('navigation');
 
-        $this->assertEqualsCanonicalizing(['The manual & more', 'Heading', 'Booted', 'Served'], array_keys($rows));
-        $this->assertSame('42', $rows['The manual & more']['badge']);
-        $this->assertTrue($rows['The manual & more']['newTab']);
-        $this->assertFalse($rows['The manual & more']['inApp']);
-        $this->assertNull($rows['Heading']['url']);
-        $this->assertSame(['Under'], array_column($rows['Heading']['children'], 'label'));
+        $this->assertSame([null, null, ...array_map(__(...), AdminApp::GROUPS), 'Package'], array_column($groups, 'label'));
+        $this->assertSame(['label' => 'Report', 'url' => url('/admin/report'), 'inApp' => false], array_last(array_column($groups, null, 'label')[__('System')]['items']));
+        $this->assertSame([['label' => 'Manual', 'url' => 'https://example.com/manual', 'inApp' => false]], array_last($groups)['items']);
+        Exceptions::assertReported(RuntimeException::class);
+    }
+
+    public function test_the_page_is_titled_with_the_site_and_the_panel(): void
+    {
+        $page = $this->actingAsAdmin()->get('/admin/members');
+
+        $page->assertSee('<title inertia>'.e(sns_name().' '.__('Admin panel')).'</title>', false);
     }
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Filament;
+namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
 use App\Admin\Dashboard\Dashboard;
@@ -12,6 +12,7 @@ use App\Admin\Items\SiteReactions;
 use App\Admin\Items\SiteStickers;
 use App\Admin\Look\LookScreen;
 use App\Admin\Mail\MailTemplateSettings;
+use App\Admin\Screen;
 use App\Admin\Settings\Screens\AiSettings;
 use App\Admin\Settings\Screens\DiarySettings;
 use App\Admin\Settings\Screens\FeatureSettings;
@@ -26,54 +27,32 @@ use App\Admin\Settings\Screens\SnsBaseSettings;
 use App\Admin\Settings\Screens\StickerSettings;
 use App\Admin\Settings\Screens\TermSettings;
 use App\Admin\Settings\Screens\TimelineSettings;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
  * The sidebar conventions from docs/internals/admin-navigation.md: five groups, every entry placed
- * and sorted explicitly, no two entries reading alike. They bind App\Filament and App\Admin; a screen a package
- * adds to the panel is the package's to place.
+ * and sorted explicitly, no two entries reading alike. A row a package adds is the
+ * package's to place.
  */
 class AdminNavigationConventionsTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** The groups AdminPanelProvider registers, by translation key. */
-    private const GROUP_KEYS = ['Members', 'Content', 'Settings', 'Appearance (Classic)', 'System'];
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        Filament::setCurrentPanel('admin');
-    }
-
     /**
-     * Built from what the panel registers rather than from getNavigation(), which only returns what
-     * the current request may see: InviteMembers hides itself on a closed registration mode and the
-     * Classic appearance screens hide themselves on modern_only, so a canAccess()-derived set would
-     * let those screens drift out of contract unchecked.
+     * Not the sidebar of a request, which leaves out what it may not open: InviteMembers on a closed
+     * registration mode, the Classic appearance screens on modern_only. A site's own screens are its own to place and label.
      *
-     * @return list<class-string>
+     * @return list<class-string<Screen>> the dashboard sits above the groups by design
      */
     private function navigableScreens(): array
     {
-        $panel = Filament::getCurrentPanel();
-
-        $screens = array_filter(
-            [...array_values($panel->getPages()), ...array_values($panel->getResources())],
-            fn (string $screen): bool => str_starts_with($screen, 'App\\Filament\\')
-                && $screen::shouldRegisterNavigation(),
-        );
-
-        // The dashboard sits above the groups by design.
-        return [...array_values($screens), ...array_diff(AdminApp::SCREENS, [Dashboard::class])];
+        return array_values(array_filter(AdminApp::SCREENS, fn (string $screen): bool => $screen !== Dashboard::class && str_starts_with($screen, 'App\\Admin\\')));
     }
 
     public function test_every_screen_sits_in_a_registered_group(): void
     {
-        $groups = array_map(fn (string $key): string => __($key), self::GROUP_KEYS);
+        $groups = array_map(fn (string $key): string => __($key), AdminApp::GROUPS);
 
         foreach ($this->navigableScreens() as $screen) {
             $this->assertContains(
@@ -88,7 +67,7 @@ class AdminNavigationConventionsTest extends TestCase
     {
         $held = array_map(fn (string $screen): ?string => $screen::getNavigationGroup(), $this->navigableScreens());
 
-        foreach (self::GROUP_KEYS as $key) {
+        foreach (AdminApp::GROUPS as $key) {
             $this->assertContains(__($key), $held, "The {$key} group lost its last screen; drop the group or give it one.");
         }
     }

@@ -10,30 +10,27 @@ The threats the panel's entry answers are in [security.md](security.md), "Admini
 
 ## The admin panel
 
-`Member::canAccessPanel()` is true for a member holding the role who is not an AI account and whose
+`Member::canAccessAdmin()` is true for a member holding the role who is not an AI account and whose
 login is not rejected. `EnsureAdministrator` asks it on every admin-realm request
-([sessions.md](sessions.md), "Realms"), from the `web` group and from the panel's own
-stack, since panel pages do not pass the `web` group and Livewire's uploads, previews and the
-Filament export and import downloads do not pass the panel's. Before the role it runs `auth.session`,
+([sessions.md](sessions.md), "Realms"), from the `web` group. Before the role it runs `auth.session`,
 which signs out a session whose password has changed since it signed in; it is the only
 `auth.session` on the admin realm. After the role it asks for [the panel's
 entry](#the-panels-entry). A guest is sent to the member login
 and, once signed in, back to the URL they asked for; a member the panel refuses gets 403. The only
-admin-realm route it leaves alone is `/admin/logout`, which Filament's own check guards; an
+admin-realm route it leaves alone is `/admin/logout`; an
 architecture test lists every admin-realm route and requires the gate ahead of route-model binding
 on each. The panel has no login page of its own; `/admin/login`
 redirects to `/admin`.
 
-- **Logging out of the panel** logs the member out and lands on the member login. A member whose
-  role was taken while the panel was open gets 403 there, and logs out from the member pages.
-- **Authorization is the gate.** Every Resource and RelationManager sets
-  `$shouldSkipAuthorization`, so Filament never asks the member policies, which would judge the
-  administrator as the content's reader or author; no code names an `admin` guard. An architecture
-  test holds both.
+- **Logging out of the panel** logs the member out and lands on the member login. So it does for a member
+  whose role was taken while the panel was open; every other address of the panel gives them 403.
+- **Authorization is the gate.** No screen of the panel asks the member policies, which would judge the
+  administrator as the content's reader or author; no code names an `admin` guard, which an
+  architecture test holds.
 - **The panel's language** is a session toggle (`/admin/locale/session`) under a key of its own,
   as OpenPNE 3 kept the admin culture apart from the member's in either direction
   ([i18n.md](i18n.md)): it never writes `members.locale`, and the member pages' toggle never
-  writes it. The panel and its Livewire requests follow it.
+  writes it. The whole panel follows it.
 - **The dashboard** opens with what the site still needs, while anything is left
   ([runtime.md](runtime.md#site-check)), and reminds an administrator holding no second factor to add one in the member
   settings, and one holding a factor but no usable recovery code to make some. Nothing in the panel polls, so a dashboard left open does not
@@ -49,7 +46,7 @@ in a bar above every page drawn for a GET and in the settings side menu (read in
 bar for themselves (the `ClassicAdminBar` preference); the side menu then also offers to show it again.
 Another member's profile also links to that member's row, the panel's member list narrowed to them
 (`MemberListScreen::urlFor()`), and offers no operation itself.
-All of them ask `Member::canAccessPanel()` of the viewer, so no member page tells one member that
+All of them ask `Member::canAccessAdmin()` of the viewer, so no member page tells one member that
 another is an administrator. The panel's sidebar opens with the way back to the site
 ([Admin navigation](admin-navigation.md)). The links are display only: the panel's gate and entry
 decide on arrival as for any URL.
@@ -90,11 +87,10 @@ route it gates, and each request it lets through starts the period again.
   Completing that set-up on the way to the panel stamps the mark: it has just taken the member's
   re-authentication and the new factor, and an authenticator app's code is refused a second time. A login or proof
   given before that stamps nothing. The member pages, and what the role allows there, stay open.
-- **A lapsed mark** sends a GET page visit or a Livewire update to the entry screen; Livewire
-  follows the redirect with the whole window. The entry returns to the page visited, or else to the
+- **A lapsed mark** sends a page visit to the entry screen, a visit within the panel with the whole
+  window. The entry returns to the page visited, or else to the
   last page the session opened when that is on the admin realm, or else to the panel's front. Any
-  other request (an image, an upload, a background fetch) gets 403; a refused Livewire upload reports
-  through an update, which then moves the window. What a form held is lost, as when the
+  other request (an image, an upload, a background fetch) gets 403. What a form held is lost, as when the
   panel's own session used to expire.
 
 ## The role
@@ -201,10 +197,10 @@ rest of the [scheduled cleanup](runtime.md#scheduled-tasks).
 - **What is not recorded.** Looking at something, except that a member list export is recorded; a
   settings save that changes nothing; and what an administrator does on the member pages as any member
   can, such as deleting their own post there. A withdrawal cut off part way is recorded when it is finished.
-- **Where it is written.** Filament's create, edit and delete actions and pages are recorded in one place,
-  `PanelOperationRecorder`, from Filament's events, so a new resource needs only a case in
-  `AdminOperationSubject` for its name and `EditPage` as the base of its edit page, which tells an edit
-  from a save that changes nothing. A settings page takes a `SettingsSnapshot` before its save and
+- **Where it is written.** What is created, edited, put in order or deleted is recorded through one class,
+  [`PanelOperationRecorder`](../../app/Admin/Operations/PanelOperationRecorder.php), which tells an edit
+  from a save that changes nothing; a new kind of thing needs a case in `AdminOperationSubject` for its
+  name. A settings page takes a `SettingsSnapshot` before its save and
   records the difference after it; one whose form is a single setting group extends
   [`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php), which does so for it. Every [`ItemsScreen`](../../app/Admin/Items/ItemsScreen.php) is
   recorded by the controller they share, through the same recorder. The row of a settings page holds the class's short name, by which the history finds the screen's label. Any other operation calls `RecordAdminOperation` where it is done:

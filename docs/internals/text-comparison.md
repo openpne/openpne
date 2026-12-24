@@ -94,19 +94,16 @@ itself. `ensureVaried` bounds that over all the terms of a search, by how much t
 repeat as the engine's collation compares them (`SearchCollation::characterKeys`): 19 of one
 character pass and 20 do not.
 
-### Filament
+### The admin panel
 
-Filament's own search SQL compares through the column's collation, and told to fold case it lowers
-the column in SQL and the term in PHP, which disagree for some letters (`İstanbul`, `ΟΣ`) so that a
-name would not find itself. Filament also requires every word of the term, each in any column. The
-panel does not use its SQL: each searchable text column passes a `searchable(query:)` built on
-`CollatedSearch` or `SearchCollation`, and an ID column matches whole numbers exactly (`IdSearch`). The
-lists of `app/Admin` name the same two in `searches()`.
+A list of the panel names how each of its columns is searched in `AdminList::searches()`: text through
+[`CollatedSearch`](../../app/Admin/Lists/CollatedSearch.php) or `SearchCollation`, and an ID as a whole
+number ([`IdSearch`](../../app/Admin/Lists/IdSearch.php)). Every word of the term has to match, each in any
+of them.
 
 ### Guards
 
-`SearchCollationSeamTest` fails on a `LIKE` outside the helper or a `searchable()` without `query:`,
-unless listed with a reason.
+`SearchCollationSeamTest` fails on a `LIKE` outside the helper, unless listed with a reason.
 A name order that skips the helper is not caught; it falls back to the column's own order.
 
 ## MariaDB

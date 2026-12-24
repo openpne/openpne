@@ -2,7 +2,7 @@
 
 OpenPNE 4 serves three UI surfaces:
 
-- **Admin** — Filament.
+- **Admin** — React + Inertia, an app of its own beside Modern's (see [admin-navigation.md](admin-navigation.md)).
 - **Classic** — Blade, OpenPNE 3-compatible surface (see [classic-compatibility.md](classic-compatibility.md)).
 - **Modern** — React + Inertia, the long-term product surface.
 
@@ -32,13 +32,12 @@ contract; the folders are how we keep them visible.
 
 ## Terminology: Serializer, not Resource
 
-A feature's output transformer is a **Serializer**, never a "Resource". Filament
-calls its admin CRUD classes "Resources", so reusing the word for feature
-serialization collides in the same codebase. A Serializer may internally use a
+A feature's output transformer is a **Serializer**, never a "Resource": to
+Laravel that is one way of writing one. A Serializer may internally use a
 Laravel `JsonResource`, but the feature folder is `Serializers/`, and in practice
 serializers are plain classes with static methods returning explicit array
 shapes — see [`FriendSerializer`](../../app/Features/Friend/Serializers/FriendSerializer.php).
-A **Filament Resource** is an admin presentation adapter, not a shared contract.
+A **row of an admin list** (`AdminList::row()`) is the admin's own presentation, not a shared contract.
 
 ## Boundary rules
 
@@ -49,7 +48,7 @@ A **Filament Resource** is an admin presentation adapter, not a shared contract.
 - Serialization for Inertia / a future API goes in **Serializers**. Eloquent
   models do not cross the network through `toArray()`; they go through a
   serializer so the exposed columns stay explicit.
-- Controllers, Blade views, Inertia pages, and Filament Resources stay thin.
+- Controllers, Blade views, Inertia pages, and admin screens stay thin.
 - A surface may freely vary route, layout, redirect, and visual components. It
   must **not** fork a feature's rules, side effects, or compatibility behavior
   per surface.
@@ -248,7 +247,7 @@ A styled ui component takes its look from its variants, and `className` on one c
 what its contract names (`shadcn/no-restyle`); the unstyled Radix slots — a trigger, a close — are
 dressed by their caller.
 
-**Admin** (Filament) may use plain CRUD for simple, non-behavioral master data
+**Admin** may use plain CRUD for simple, non-behavioral master data
 (labels, categories, basic config). For SNS-meaningful operations — anything with
 a side effect, such as deleting a diary/comment/member, approving a join request,
 or member withdrawal — it calls the shared **Action**, so cleanup and side
@@ -259,7 +258,7 @@ checks: its acting member is an administrator, who must not pass for the author.
 A `Delete*` Action that gates on the acting member therefore splits in two:
 `__invoke(Member $actor, …)` keeps the frontend's author/actor check, and an
 author-less `purge(…)` core holds the actual deletion + cleanup. Member adapters
-call `__invoke`; the Filament Resource calls `purge` directly (the gate is the
+call `__invoke`; the admin controller calls `purge` directly (the gate is the
 authorization). The cleanup
 lives once, in `purge` — or in a private core both call, when the actor check
 must run under the cleanup's own lock (`DeleteGroup`). Member withdrawal is the
@@ -349,7 +348,7 @@ name like `isBlocked` is avoided.
 
 ## Side effects
 
-Actions own a feature's side effects. Controllers, views, and Filament Resources
+Actions own a feature's side effects. Controllers, views, and admin screens
 do not independently send mail, update unread state, delete files, or repair
 counters.
 

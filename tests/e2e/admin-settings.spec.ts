@@ -84,3 +84,18 @@ test('a text setting is stored as it was typed', async ({ newAdministrator }) =>
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 });
+
+test('the panel is made dark for this browser, and stays so on the next screen', async ({ newAdministrator }) => {
+    const { page } = await newAdministrator('Dora');
+    const dark = page.locator('html.dark');
+
+    await page.goto('/admin/diary-settings');
+    await expect(dark).toHaveCount(0);
+    await page.getByRole('button', { name: 'Appearance' }).click();
+    await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+    await expect(dark).toHaveCount(1);
+    await page.goto('/admin/members');
+    await expect(dark).toHaveCount(1);
+    await page.getByRole('button', { name: 'Appearance' }).click();
+    await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeChecked();
+});

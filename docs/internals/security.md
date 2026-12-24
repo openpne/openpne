@@ -603,7 +603,7 @@ A body that is not a form, such as JSON, is refused with 413 past `OPENPNE_MAX_B
 ([`bootstrap/body-length-cap.php`](../../bootstrap/body-length-cap.php)) before the framework reads
 it: [`public/index.php`](../../public/index.php) checks it after the maintenance and image fast-path
 answers and before the autoloader, so a longer body is never decoded. The limit is one value for
-every route and equals Livewire's `payload.max_size` (pinned by a test). A few extreme inputs that
+every route. A few extreme inputs that
 pass validation, such as fields of characters JSON escapes, still go over it.
 
 - A form type, its media type cut at the first `;`, `,` or space as PHP's form parser cuts it, is left
@@ -617,9 +617,8 @@ pass validation, such as fields of characters JSON escapes, still go over it.
 
 ## Response headers
 
-`SecurityHeaders` sets one baseline. It is registered in the `web` group **and** on the Filament
-panel's own stack: the panel does not inherit the `web` group, so the admin pages, the highest-value
-clickjacking target, would otherwise ship none of it.
+`SecurityHeaders` sets one baseline. It is registered in the `web` group, which the admin pages, the
+highest-value clickjacking target, pass too.
 
 It is prepended to the `web` group: a response that aborts inside the group unwinds only through
 the middleware it had already entered, so a slot at the end would miss the 419, the guest redirect
@@ -644,8 +643,8 @@ whose URL carries no secret.
 
 Deliberately not set:
 
-- **A content CSP (`script-src`)**: the Vite/Inertia bundle has no nonce or hash wiring, and the
-  absence is also what lets the panel's inline Livewire/Alpine scripts run.
+- **A content CSP (`script-src`)**: the Vite/Inertia bundle has no nonce or hash wiring, nor have
+  the inline scripts of the shells, and operators' own HTML may hold scripts.
 - **`frame-src`**: a pressed YouTube frame loads `https://www.youtube-nocookie.com`, and operators'
   own HTML (Classic's free areas) may frame other sites. A policy adding `frame-src`, or `child-src`
   or `default-src` with no `frame-src`, which iframes fall back to, has to allow that origin. The

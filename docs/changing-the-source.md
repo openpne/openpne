@@ -39,8 +39,7 @@ Changes that meet the fewest conflicts later:
   table beside them does.
 - **Read a setting of your own through `config()`**, from a file of your own in `config/` that calls `env()`.
   Anywhere else `env()` answers nothing once `php artisan optimize` has run.
-- **Never edit `vendor/`, `public/build/` or `public/js/filament/`.** They are made again for every
-  release. For a changed dependency, name your own copy of it in `composer.json` or `package.json`.
+- **Never edit `vendor/` or `public/build/`.** They are made again for every release. For a changed dependency, name your own copy of it in `composer.json` or `package.json`.
 
 ## Record it
 

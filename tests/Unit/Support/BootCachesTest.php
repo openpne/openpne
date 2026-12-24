@@ -21,7 +21,7 @@ use Tests\TestCase;
 /** On a site of its own: the caches of the running application are not touched. */
 class BootCachesTest extends TestCase
 {
-    private const CACHES = ['config.php', 'routes-v7.php', 'events.php', 'filament/panels/admin.php'];
+    private const CACHES = ['config.php', 'routes-v7.php', 'events.php'];
 
     private string $base;
 
@@ -32,7 +32,7 @@ class BootCachesTest extends TestCase
         parent::setUp();
 
         $this->base = sys_get_temp_dir().'/openpne-boot-'.bin2hex(random_bytes(6));
-        foreach (['bootstrap/cache/filament/panels', 'app/Filament/Pages', 'app/Providers', 'config', 'routes', 'app/Listeners/Friend', 'vendor/composer'] as $directory) {
+        foreach (['bootstrap/cache', 'app/Providers', 'config', 'routes', 'app/Listeners/Friend', 'vendor/composer'] as $directory) {
             mkdir("{$this->base}/{$directory}", recursive: true);
         }
         foreach (['.env' => 'APP_NAME=a', 'config/app.php' => '<?php', 'routes/web.php' => '<?php', 'app/Providers/AppServiceProvider.php' => '<?php', 'app/Listeners/Friend/Notify.php' => '<?php'] as $file => $content) {
@@ -85,7 +85,6 @@ class BootCachesTest extends TestCase
             'a provider' => [fn (string $base) => touch("{$base}/app/Providers/AppServiceProvider.php", 1)],
             'a route' => [fn (string $base) => file_put_contents("{$base}/routes/web.php", '<?php // more')],
             'a setting file' => [fn (string $base) => touch("{$base}/config/app.php", 1)],
-            'a screen of the admin panel gone' => [fn (string $base) => touch("{$base}/app/Filament/Pages", 1)],
             'the keys of OAuth' => [fn (string $base) => mkdir("{$base}/storage") && touch("{$base}/storage/oauth-private.key")],
             'a new listener' => [fn (string $base) => file_put_contents("{$base}/app/Listeners/Friend/Another.php", '<?php')],
         ];
