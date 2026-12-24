@@ -65,7 +65,7 @@ export interface Chrome {
     tabsLabel?: ChromeLabel;
     /** Rendered only for a signed-in member. */
     action?: ChromeAction;
-    /** The search inside this screen, a control in the bar at every width: a conversation opens at its foot, away from its heading. */
+    /** The search of what this screen lists or holds, a control in the bar at every width: a conversation opens at its foot, away from its heading. */
     find?: ChromeAction;
     width: 'standard' | 'narrow';
     gap: '4' | '6' | '8';
@@ -300,7 +300,7 @@ const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events', units:
 
 const boardUnits = (props: Record<string, unknown>) => ({ topic: enabled(props, 'groupTopic'), event: enabled(props, 'groupEvent') });
 
-export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'group';
+export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'group' | 'talk' | 'message';
 
 const SEARCH_KIND_LABELS: Record<SearchKind, ChromeLabel> = {
     diary: DIARIES,
@@ -308,7 +308,12 @@ const SEARCH_KIND_LABELS: Record<SearchKind, ChromeLabel> = {
     topic: t('%Topics%'),
     event: t('Events'),
     group: COMMUNITIES,
+    talk: t('Talk'),
+    message: MESSAGES,
 };
+
+const FIND_TALK: ChromeAction = { href: '/search/talk', label: t('Search the talk'), icon: Search };
+const FIND_MESSAGE: ChromeAction = { href: '/search/message', label: t('Search messages'), icon: Search };
 
 /** The keyword goes along (with what is typed since, through `draftParam`), so a reader who finds nothing in one kind only has to press the next. */
 const searchTabs = (props: Record<string, unknown>, active: SearchKind | 'member', keyword: string): Partial<Chrome> => {
@@ -450,6 +455,8 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
                   tabsLabel: COMMUNITIES,
                   tabs: communityTabs('joined', boardUnits(props)),
                   action: CREATE_COMMUNITY,
+                  // The rows are talk rooms; the groups themselves are searched under All.
+                  find: enabled(props, 'groupTalk') ? FIND_TALK : undefined,
               }
             : { mode: 'contextual', title: COMMUNITIES, scope: memberScope(owner, 'groups') };
     },
@@ -572,7 +579,7 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         tabsLabel: FRIENDS,
         tabs: friendTabs('requests'),
     }),
-    'message/conversations/index': () => ({ mode: 'section', title: MESSAGES, action: NEW_MESSAGE }),
+    'message/conversations/index': () => ({ mode: 'section', title: MESSAGES, action: NEW_MESSAGE, find: FIND_MESSAGE }),
     // A withdrawn counterpart has no place to open and no name for the bar to carry, so the room
     // falls back to a heading.
     'message/conversation/index': (props) => {

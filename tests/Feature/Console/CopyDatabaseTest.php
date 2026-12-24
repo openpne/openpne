@@ -18,9 +18,9 @@ use Tests\Concerns\FakesDatabaseServer;
 use Tests\TestCase;
 
 /**
- * The copy runs from the app's own connection, so the mysql CI lane exercises the direction this
- * command exists for (MySQL → SQLite), and SQLite → MySQL where a test copies back, while the sqlite
- * lane covers SQLite → SQLite; the tests that need a hand-built schema stand up both sides themselves.
+ * The copy runs from the app's own connection, so the mysql and mariadb CI lanes exercise server →
+ * SQLite, and SQLite → server where a test copies back, while the sqlite lane covers SQLite → SQLite.
+ * The tests that need a hand-built schema stand up both sides themselves.
  */
 class CopyDatabaseTest extends TestCase
 {
@@ -31,16 +31,7 @@ class CopyDatabaseTest extends TestCase
     private array $temporary = [];
 
     /** @var array<string, string> connection name => database */
-    private array $temporaryMysql = [];
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        if (DB::connection()->getDriverName() === 'mariadb' && $this->name() !== 'test_a_mariadb_site_is_refused_as_the_source') {
-            $this->markTestSkipped('The command does not copy MariaDB yet.');
-        }
-    }
+    private array $temporaryServer = [];
 
     protected function tearDown(): void
     {
@@ -49,7 +40,7 @@ class CopyDatabaseTest extends TestCase
             @unlink($path);
         }
 
-        foreach ($this->temporaryMysql as $connection => $database) {
+        foreach ($this->temporaryServer as $connection => $database) {
             DB::purge($connection);
             DB::connection('copy_admin')->statement("drop database if exists `{$database}`");
         }
@@ -117,7 +108,7 @@ class CopyDatabaseTest extends TestCase
     }
 
     /**
-     * The source's own rows stand for a MySQL site, which hands a date back as `Y-m-d`, and on the
+     * The source's own rows stand for a MySQL or MariaDB site, which hands a date back as `Y-m-d`, and on the
      * sqlite lane for a SQLite site copied before dates were normalised.
      */
     public function test_a_date_arrives_on_sqlite_in_the_form_eloquent_writes_there_and_goes_back_unchanged(): void
@@ -141,31 +132,29 @@ class CopyDatabaseTest extends TestCase
             DB::connection('copy_target')->table('home_issues')->orderBy('number')->pluck('issue_date')->all(),
         );
 
-        $mysql = DB::connection()->getDriverName() === 'mysql';
-        $mysql ? $this->emptyMysqlDatabase('copy_back') : $this->temporaryConnection('copy_back');
+        $server = DB::connection()->getDriverName() !== 'sqlite';
+        $server ? $this->emptyServerDatabase('copy_back') : $this->temporaryConnection('copy_back');
 
         $this->assertSame(0, Artisan::call('openpne:copy-database', ['--from' => 'copy_target', '--to' => 'copy_back']), Artisan::output());
 
         $this->assertSame(
-            $mysql ? ['2026-12-09', '2026-12-10'] : ['2026-12-09 00:00:00', '2026-12-10 00:00:00'],
+            $server ? ['2026-12-09', '2026-12-10'] : ['2026-12-09 00:00:00', '2026-12-10 00:00:00'],
             DB::connection('copy_back')->table('home_issues')->orderBy('number')->pluck('issue_date')->all(),
         );
     }
 
-    public function test_another_database_on_the_same_mysql_server_is_not_taken_for_the_targets_tables(): void
+    public function test_another_database_on_the_same_server_is_not_taken_for_the_targets_tables(): void
     {
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('Needs a MySQL server.');
-        }
+        $this->requireServer();
 
-        $this->emptyMysqlDatabase('copy_neighbour');
+        $this->emptyServerDatabase('copy_neighbour');
         DB::connection('copy_neighbour')->statement('create table neighbour_only (id int primary key)');
 
         $this->temporaryConnection('copy_target');
         $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])->assertSuccessful();
 
         // Only the target side is asserted: a table only the source lists draws a warning, not a refusal.
-        $this->emptyMysqlDatabase('copy_back');
+        $this->emptyServerDatabase('copy_back');
         $this->assertSame(0, Artisan::call('openpne:copy-database', ['--from' => 'copy_target', '--to' => 'copy_back']), Artisan::output());
     }
 
@@ -185,82 +174,111 @@ class CopyDatabaseTest extends TestCase
         );
     }
 
-    #[TestWith(['pgsql', '[copy_target] uses the [pgsql] driver; only SQLite and MySQL are supported.'])]
-    #[TestWith(['mariadb', '[copy_target] uses the [mariadb] driver, which this command does not copy to or from yet.'])]
-    public function test_it_refuses_a_driver_other_than_sqlite_and_mysql_before_touching_it(string $driver, string $refusal): void
+    /** The ids and dates of a site on a server survive a copy to SQLite and back, which is also the way between two servers. */
+    public function test_a_server_gets_back_what_it_gave_and_does_not_reuse_a_deleted_id(): void
     {
-        config(['database.connections.copy_target' => ['driver' => $driver, 'host' => '203.0.113.1', 'database' => 'openpne']]);
+        $this->requireServer();
 
-        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])
-            ->expectsOutputToContain($refusal)
-            ->assertFailed();
-    }
+        $name = "It's a \\test\nmember 日本語 🍣 ";
+        $bytes = random_bytes(4096);
+        $member = Member::factory()->create(['name' => $name]);
+        $file = File::factory()->create(['byte_size' => strlen($bytes)]);
+        app(DbBlobFileStorage::class)->writeStream($file, $this->stream($bytes));
+        $deleted = Member::factory()->create();
+        DB::table('members')->where('id', $deleted->id)->delete();
 
-    public function test_it_refuses_a_mariadb_server_on_either_side_before_writing(): void
-    {
         $this->temporaryConnection('copy_target');
-        $this->fakeDatabaseServer('10.11.19-MariaDB-ubu2204', 'copy_target');
+        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])->assertSuccessful();
+        $this->emptyServerDatabase('copy_back');
+        $this->assertSame(0, Artisan::call('openpne:copy-database', ['--from' => 'copy_target', '--to' => 'copy_back']), Artisan::output());
 
-        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])
-            ->expectsOutputToContain('[copy_target] is MariaDB 10.11.19, which this command does not copy to or from yet.')
-            ->assertFailed();
-        $this->assertFalse(DB::connection('copy_target')->getSchemaBuilder()->hasTable('migrations'));
-
-        $from = (string) config('database.default');
-        $this->fakeDatabaseServer('11.8.9-MariaDB-ubu2404', $from);
-
-        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])
-            ->expectsOutputToContain("[{$from}] is MariaDB 11.8.9, which this command does not copy to or from yet.")
-            ->assertFailed();
-        $this->assertFalse(DB::connection('copy_target')->getSchemaBuilder()->hasTable('migrations'));
+        $back = DB::connection('copy_back');
+        $this->assertEquals(DB::table('members')->find($member->id), $back->table('members')->find($member->id));
+        $this->assertSame($bytes, $back->table('file_bin')->where('file_id', $file->id)->value('bin'));
+        $this->assertGreaterThan($deleted->id, $this->insertMember('copy_back'));
     }
 
-    public function test_it_refuses_to_copy_onto_a_mysql_server_below_the_floor_before_writing(): void
+    public function test_files_larger_together_than_one_packet_reach_a_server(): void
     {
+        $this->requireServer();
+
         $this->temporaryConnection('copy_target');
-        $this->fakeDatabaseServer('8.0.16', 'copy_target');
+        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])->assertSuccessful();
 
-        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])
-            ->expectsOutputToContain('[copy_target] is MySQL 8.0.16, and OpenPNE runs on MySQL 8.0.17 or later only.')
-            ->assertFailed();
-        $this->assertFalse(DB::connection('copy_target')->getSchemaBuilder()->hasTable('migrations'));
+        $source = DB::connection('copy_target');
+        $packet = (int) DB::scalar('select @@max_allowed_packet');
+        $size = 3 * 1024 * 1024;
+        $files = intdiv($packet, $size) + 1;
+
+        if ($files > 25) {
+            $this->markTestSkipped('The server takes a packet too large to fill in a test.');
+        }
+
+        foreach (range(1, $files) as $id) {
+            $source->table('files')->insert(['id' => $id, 'name' => "large-{$id}", 'type' => 'image/png', 'byte_size' => $size, 'created_at' => now(), 'updated_at' => now()]);
+            $source->table('file_bin')->insert(['file_id' => $id, 'bin' => str_repeat(chr($id), $size), 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        $this->emptyServerDatabase('copy_back');
+        $this->assertSame(0, Artisan::call('openpne:copy-database', ['--from' => 'copy_target', '--to' => 'copy_back']), Artisan::output());
+        $this->assertSame($files, DB::connection('copy_back')->table('file_bin')->whereRaw('length(bin) = ?', [$size])->count());
     }
 
-    public function test_a_site_whose_settings_open_a_mysql_server_below_the_floor_can_be_copied_off_it(): void
+    public function test_it_refuses_a_driver_it_does_not_copy_before_touching_it(): void
     {
+        config(['database.connections.copy_target' => ['driver' => 'pgsql', 'host' => '203.0.113.1', 'database' => 'openpne']]);
+
+        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])
+            ->expectsOutputToContain('[copy_target] uses the [pgsql] driver; only SQLite, MySQL and MariaDB are supported.')
+            ->assertFailed();
+    }
+
+    #[TestWith(['mysql', '10.11.19-MariaDB-ubu2204', 'is MariaDB 10.11.19, which needs a connection of the [mariadb] driver.'])]
+    #[TestWith(['mariadb', '8.4.7', 'is MySQL 8.4.7, which needs a connection of the [mysql] driver.'])]
+    public function test_it_refuses_a_connection_whose_driver_is_not_its_servers_on_either_side(string $driver, string $version, string $refusal): void
+    {
+        $this->temporaryConnection('copy_file');
+        $this->unreachableConnection('copy_server', $driver);
+        $this->fakeDatabaseServer($version, 'copy_server');
+
+        foreach ([['--from' => 'copy_file', '--to' => 'copy_server'], ['--from' => 'copy_server', '--to' => 'copy_file']] as $sides) {
+            $this->artisan('openpne:copy-database', $sides)->expectsOutputToContain('[copy_server] '.$refusal)->assertFailed();
+        }
+
+        $this->assertFalse(DB::connection('copy_file')->getSchemaBuilder()->hasTable('migrations'));
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function serversBelowTheFloor(): array
+    {
+        return [
+            'MySQL' => ['mysql', '8.0.16', 'is MySQL 8.0.16, and OpenPNE runs on MySQL 8.0.17 or later only.'],
+            'MariaDB' => ['mariadb', '10.6.23-MariaDB', 'is MariaDB 10.6.23, and OpenPNE runs on MariaDB 10.11 or later only.'],
+        ];
+    }
+
+    #[DataProvider('serversBelowTheFloor')]
+    public function test_a_server_below_the_floor_is_refused_as_the_target_and_as_a_source_that_does_not_open(string $driver, string $version, string $refusal): void
+    {
+        $this->temporaryConnection('copy_file');
+        $this->unreachableConnection('copy_server', $driver);
+        $this->fakeDatabaseServer($version, 'copy_server');
+
+        foreach ([['--from' => 'copy_file', '--to' => 'copy_server'], ['--from' => 'copy_server', '--to' => 'copy_file']] as $sides) {
+            $this->artisan('openpne:copy-database', $sides)->expectsOutputToContain('[copy_server] '.$refusal)->assertFailed();
+        }
+    }
+
+    public function test_a_site_whose_settings_open_a_server_below_the_floor_can_be_copied_off_it(): void
+    {
+        $this->requireServer();
         $this->temporaryConnection('copy_target');
         $member = Member::factory()->create();
-        $this->fakeDatabaseServer('8.0.16', (string) config('database.default'));
+        $this->fakeDatabaseServer(DB::connection()->getDriverName() === 'mariadb' ? '10.6.23-MariaDB' : '8.0.16', (string) config('database.default'));
 
         $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])->assertSuccessful();
 
         $this->assertTrue(DB::connection('copy_target')->table('members')->where('id', $member->getKey())->exists());
-    }
-
-    public function test_a_source_below_the_floor_that_refuses_the_connection_is_named(): void
-    {
-        $this->temporaryConnection('copy_target');
-        config(['database.connections.copy_source' => [...config('database.connections.mysql'), 'url' => null, 'host' => '127.0.0.1', 'port' => 1]]);
-        $this->fakeDatabaseServer('8.0.16', 'copy_source');
-
-        $this->artisan('openpne:copy-database', ['--from' => 'copy_source', '--to' => 'copy_target'])
-            ->expectsOutputToContain('[copy_source] is MySQL 8.0.16, and OpenPNE runs on MySQL 8.0.17 or later only.')
-            ->assertFailed();
-    }
-
-    public function test_a_mariadb_site_is_refused_as_the_source(): void
-    {
-        if (DB::connection()->getDriverName() !== 'mariadb') {
-            $this->markTestSkipped('Needs the MariaDB test connection.');
-        }
-
-        $this->temporaryConnection('copy_target');
-        $from = (string) config('database.default');
-
-        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])
-            ->expectsOutputToContain("[{$from}] uses the [mariadb] driver, which this command does not copy to or from yet.")
-            ->assertFailed();
-        $this->assertFalse(DB::connection('copy_target')->getSchemaBuilder()->hasTable('migrations'));
     }
 
     public function test_the_reactions_the_migration_wrote_on_the_target_give_way_to_the_sites(): void
@@ -288,6 +306,34 @@ class CopyDatabaseTest extends TestCase
         $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])
             ->expectsOutputToContain('already holds rows')
             ->assertFailed();
+    }
+
+    public function test_a_file_named_beside_the_sites_database_url_is_the_one_opened(): void
+    {
+        $source = $this->handBuiltSchema('copy_source');
+        $source->table('things')->insert(['id' => 1, 'label' => 'kept']);
+        $target = $this->handBuiltSchema('copy_target');
+
+        // Every connection in config/database.php reads the one DB_URL.
+        $url = 'mysql://root@127.0.0.1:1/openpne';
+        config(['database.connections.copy_source.url' => $url, 'database.connections.copy_target.url' => $url]);
+
+        $this->artisan('openpne:copy-database', ['--from' => 'copy_source', '--to' => 'copy_target'])->assertSuccessful();
+
+        $this->assertSame('kept', $target->table('things')->where('id', 1)->value('label'));
+    }
+
+    public function test_the_database_named_replaces_the_one_in_the_url_of_the_connections_own_kind(): void
+    {
+        $source = $this->handBuiltSchema('copy_source');
+        $source->table('things')->insert(['id' => 1, 'label' => 'kept']);
+        $target = $this->handBuiltSchema('copy_target');
+        $path = config('database.connections.copy_target.database');
+        config(['database.connections.copy_target.url' => 'sqlite:////nowhere/site.sqlite']);
+
+        $this->artisan('openpne:copy-database', ['--from' => 'copy_source', '--to' => 'copy_target', '--to-database' => $path])->assertSuccessful();
+
+        $this->assertSame('kept', $target->table('things')->where('id', 1)->value('label'));
     }
 
     public function test_it_refuses_to_copy_a_database_onto_itself(): void
@@ -377,6 +423,18 @@ class CopyDatabaseTest extends TestCase
         ]);
     }
 
+    private function requireServer(): void
+    {
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            $this->markTestSkipped('Needs a MySQL or MariaDB server.');
+        }
+    }
+
+    private function unreachableConnection(string $name, string $driver): void
+    {
+        config(["database.connections.{$name}" => [...config("database.connections.{$driver}"), 'url' => null, 'host' => '127.0.0.1', 'port' => 1]]);
+    }
+
     /** The scratch file is removed in tearDown. */
     private function temporaryConnection(string $name): void
     {
@@ -397,13 +455,13 @@ class CopyDatabaseTest extends TestCase
      * Created over a connection of its own, since DDL on the default one would commit the test's
      * transaction; dropped in tearDown.
      */
-    private function emptyMysqlDatabase(string $name): void
+    private function emptyServerDatabase(string $name): void
     {
         $default = config('database.connections.'.config('database.default'));
         config(['database.connections.copy_admin' => $default]);
 
         $database = $default['database'].'_'.$name;
-        $this->temporaryMysql[$name] = $database;
+        $this->temporaryServer[$name] = $database;
         DB::connection('copy_admin')->statement("drop database if exists `{$database}`");
         DB::connection('copy_admin')->statement("create database `{$database}`");
 

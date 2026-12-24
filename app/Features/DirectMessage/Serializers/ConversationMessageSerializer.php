@@ -10,6 +10,7 @@ use App\Files\PostAttachments;
 use App\LinkCard\BodyAttachments;
 use App\Models\DirectMessage;
 use App\Models\Member;
+use App\Support\SearchExcerpt;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 
@@ -54,6 +55,28 @@ class ConversationMessageSerializer
                 ->all(),
             'hasOlder' => $page->hasOlder,
             'hasNewer' => $page->hasNewer,
+        ];
+    }
+
+    /**
+     * `counterpart` names the conversation the message opens in, null for the withdrawn bucket.
+     * `SearchDirectMessages` supplies the one recipient of a sent message.
+     *
+     * @param  list<string>  $terms
+     * @return array{id: int, excerpt: string, createdAt: string, isOwn: bool, counterpart: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null}
+     */
+    public static function searchResult(DirectMessage $message, Member $viewer, array $terms): array
+    {
+        $isOwn = (int) $message->sender_id === (int) $viewer->getKey();
+        $counterpart = $isOwn ? $message->recipients->first()?->recipient : $message->sender;
+
+        return [
+            'id' => (int) $message->getKey(),
+            // The term may stand in either, and the conversation shows both.
+            'excerpt' => SearchExcerpt::of($message->subject.' '.$message->body, $terms),
+            'createdAt' => self::instant($message->created_at),
+            'isOwn' => $isOwn,
+            'counterpart' => $counterpart === null ? null : DirectMessageSerializer::memberRef($counterpart),
         ];
     }
 

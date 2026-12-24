@@ -96,6 +96,12 @@ test("a guest's hub is named in the bar with no action in it", () => {
     expect(placeBar()?.querySelector('a, button')).toBeNull();
 });
 
+test('a hub that is searched has its search in the bar before its action', () => {
+    arrive('message/conversations/index');
+
+    expect([...(placeBar()?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(['/search/message', '/messages/new']);
+});
+
 test('home stands no bar and draws its action nowhere in the frame, the FAB answering below lg alone', () => {
     arrive('dashboard', { modernHome: 'whats_new' });
 

@@ -675,17 +675,13 @@ the role, in the admin panel's member list or with `php artisan openpne:admin:gr
 
 ## After the install
 
+Go through [Keep the site safe](#keep-the-site-safe) before the first members come.
+
 - **A member who can use neither their password nor their mailbox** cannot reset the password by mail.
   Once you are sure who is asking, `php artisan openpne:member:change-email <id or current address> <new address>`
   gives them an address they read, and they set a new password from the login page. If they lost their
   second factor as well, an administrator removes it in the admin panel's member list. The admin panel
   cannot change an address, so that an administrator cannot take over a member's account.
-- **Requiring two-factor authentication of administrators**: `OPENPNE_ADMIN_REQUIRE_TWO_FACTOR=true` in
-  `.env` opens the admin panel only to administrators who have set up an authenticator app or a
-  passkey. One who has not is led to the setting when they open the panel; `php artisan openpne:admin:list` shows who that is.
-  An administrator who lost their device uses a recovery code, or has another administrator remove their second factor
-  in the member list. When neither is possible, `php artisan openpne:member:disable-mfa <address>`
-  removes it on the server, and they sign in with the password and set up a new one.
 - **Back up** the database, `.env` (it holds `APP_KEY`), `storage/oauth-private.key` and
   `storage/oauth-public.key` if step 3 made them. The stored files are in the database. For SQLite,
   `php artisan openpne:backup-sqlite /path/to/copy.sqlite` in the app root writes a consistent copy
@@ -708,6 +704,68 @@ the role, in the admin panel's member list or with `php artisan openpne:admin:gr
   from an archive brings a new one, and [updating.md](updating.md) closes it again.
 - `storage/` and `.env` can live outside the release's directory as well
   ([runtime.md](internals/runtime.md)); an update then carries neither.
+
+## Keep the site safe
+
+What a site that serves people should have, in one place, on a server of its own and on a shared host.
+`php artisan openpne:check` looks at the lines marked *(checked)*: run it after the install, after an
+update and after a change to the server.
+
+**On the server**
+
+- **`APP_ENV=production` and `APP_DEBUG=false`** *(checked)*. Debug pages show settings and source to
+  whoever causes an error.
+- **Only `public/` is served** *(checked)*. On a shared host, `--parent-url` checks the folder around the
+  site as well ([After setup](installing-on-a-shared-host.md#4-after-setup)).
+- **HTTPS, with `http://` sent on to it** ([step 5](#5-https-and-a-proxy-in-front)), and a certificate
+  that renews itself.
+- **`TRUSTED_PROXIES` names the proxies in front, and nothing else.** Left out *(checked)*, the limits on
+  sign-in attempts count all members as one; too wide *(not checked)*, a visitor can give any address as their own.
+- **The settings, the database and `storage/` are the site user's alone.** `.env` is `600` *(checked)*,
+  and [step 2](#2-write-the-settings) closes the others. `.env` and the database hold the site's keys and
+  the members' data: do not send them to anyone, put them in a public repository or paste them into a
+  report.
+- **The database takes no connection from the internet.** On a server of its own, only the web (80 and
+  443) and SSH need to be reachable from outside.
+- **The system, PHP and the web server get their security updates**, on a server you administer. On Ubuntu
+  the package `unattended-upgrades` installs them by itself. On a shared host this is the host's part, and
+  choosing a PHP that is still maintained is yours.
+
+**In the site**
+
+- **Require two-factor authentication of administrators**: `OPENPNE_ADMIN_REQUIRE_TWO_FACTOR=true` in
+  `.env` opens the admin panel only to administrators who have set up an authenticator app or a
+  passkey. One who has not is led to the setting when they open the panel;
+  `php artisan openpne:admin:list` shows who that is. An administrator who lost their device uses a
+  recovery code, or has another administrator remove their second factor in the member list. When
+  neither is possible, `php artisan openpne:member:disable-mfa <address>` removes it on the server, and
+  they sign in with the password and set up a new one.
+- **Keep the administrators few.** Every administrator can do everything in the panel.
+  `php artisan openpne:admin:revoke <address>` takes the role from one who no longer needs it.
+- **Choose who may register**, in *Settings → Registration settings*. A new site takes members by
+  invitation; under *Anyone can register*, whoever finds the site can read what is shown to all members.
+- **Leave `OPENPNE_OPERATOR_RAW_HTML` off** unless the site needs it: it lets an administrator, or
+  whoever gets into an administrator's account, run script on every member's page.
+
+**From then on**
+
+- **Update when a release comes out.** A fix for a vulnerability is published as a new release, and
+  earlier ones are not patched ([SECURITY.md](../SECURITY.md)). To hear of one, watch the repository on
+  GitHub (*Watch → Custom → Releases*), or follow <https://github.com/openpne/openpne/releases.atom> in a
+  feed reader.
+- **Keep backups somewhere else too**, and see once that one can be restored. A copy on the server goes
+  with the server. It holds what the database does, so keep it as closely ([After the
+  install](#after-the-install)).
+- **Know where to look.** `storage/logs/security-<date>.log` holds sign-ins, failed ones included, and
+  changes to accounts, for 90 days (`LOG_SECURITY_DAYS`). *System → Operation history* in the admin panel
+  holds what administrators did.
+- **When an administrator's account may be in someone else's hands**, take the role from it with
+  `php artisan openpne:admin:revoke <address>` first. That works whoever holds the password, but not on
+  the last administrator: give the role to another member before (`openpne:admin:grant`). See with
+  `openpne:admin:list` that nobody else was made one. Then put the account right: its address
+  (`openpne:member:change-email`), any second factor its owner did not set up
+  (`openpne:member:disable-mfa` removes them all and signs the account out), and a new password. Look
+  through the operation history before giving the role back.
 
 ## Moving from an address under a path
 

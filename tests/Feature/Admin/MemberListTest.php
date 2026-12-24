@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Admin\Items\Profiles;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Features\Member\Export\MemberCsv;
-use App\Filament\Resources\Profiles\ProfileResource;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -146,8 +146,8 @@ class MemberListTest extends TestCase
             ->where('title', __('Member list'))
             ->where('links.0.url', RegistrationSettings::getUrl())
             ->where('links.0.inApp', true)
-            ->where('links.1.url', ProfileResource::getUrl('index'))
-            ->where('links.1.inApp', false)
+            ->where('links.1.url', Profiles::getUrl())
+            ->where('links.1.inApp', true)
             ->where('export', ['url' => route('admin.members.export'), 'maxSelected' => MemberCsv::MAX_SELECTED])
             ->etc());
     }

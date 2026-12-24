@@ -21,7 +21,6 @@ use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
-use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Resources\Events\RecordCreated;
@@ -76,15 +75,9 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
-            ->pages([
-                Dashboard::class,
-            ])
             // A page with a form of its own takes part through Filament's HasUnsavedDataChangesAlert, and
             // calls rememberData() once it has saved; the create and edit pages have both.
             ->unsavedChangesAlerts()
-            // Only our own dashboard widgets are discovered; Filament's default Account/Info cards
-            // are intentionally not registered (logout stays in the top-right user menu).
-            ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             // Labels are closures: a bare __() evaluates at boot, and a group whose label mismatches its
             // screens' getNavigationGroup() silently drops to the end.
             ->navigationGroups([
@@ -131,7 +124,7 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::BODY_END,
-                fn (): View => view('filament.site-icon-raster'),
+                fn (): View => view('partials.site-icon-raster'),
             )
             ->renderHook(
                 PanelsRenderHook::STYLES_AFTER,

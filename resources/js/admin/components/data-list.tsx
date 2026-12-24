@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, Columns3 } from 'lucide-react';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { Pagination, type PaginationMeta } from '@/components/pagination';
 import { SearchSubmitButton } from '@/components/search-submit-button';
 import { Button } from '@/components/ui/button';
@@ -44,14 +44,17 @@ export interface Column<Row> {
 interface Props<Row> {
     /** Names the list in what this browser remembers of its columns. */
     name: string;
+    /** The title of the screen, which the table is read out by. */
+    title: string;
     list: ListProps<Row>;
     columns: Column<Row>[];
-    /** The words the search box asks for. */
-    searchLabel: string;
+    /** The words the search box asks for; without them there is none. */
+    searchLabel?: string;
     rowLabel: (row: Row) => string;
-    rowActions?: (row: Row) => ReactNode;
+    /** `leave` takes the row out of what is chosen, for one that is deleted. */
+    rowActions?: (row: Row, leave: () => void) => ReactNode;
     /** Shown while rows are chosen; those of other pages stay chosen until the search, a filter or the order changes. */
-    bulkActions?: (ids: number[]) => ReactNode;
+    bulkActions?: (ids: number[], clear: () => void) => ReactNode;
     maxChosen?: number;
 }
 
@@ -69,8 +72,19 @@ export function DataList<Row extends { id: number }>(props: Props<Row>) {
     return <Rows key={url} {...props} />;
 }
 
-function Rows<Row extends { id: number }>({ name, list, columns, searchLabel, rowLabel, rowActions, bulkActions, maxChosen = Infinity }: Props<Row>) {
+function Rows<Row extends { id: number }>({
+    name,
+    title,
+    list,
+    columns,
+    searchLabel,
+    rowLabel,
+    rowActions,
+    bulkActions,
+    maxChosen = Infinity,
+}: Props<Row>) {
     const t = useT();
+    useEffect(focusAgain, []);
     const listed = `${name} ${JSON.stringify(list.state)}`;
     const [chosen, setChosenState] = useState<ReadonlySet<number>>(() => (kept?.list === listed ? kept.ids : new Set()));
     useEffect(() => {
@@ -129,7 +143,7 @@ function Rows<Row extends { id: number }>({ name, list, columns, searchLabel, ro
                     <p role="status" className="text-muted-foreground">
                         {ids.length > 0 ? t(':count selected', { count: ids.length }) : entriesPhrase(t, list.meta.total)}
                     </p>
-                    {ids.length > 0 && bulkActions?.(ids)}
+                    {ids.length > 0 && bulkActions?.(ids, clear)}
                     {ids.length > 0 && (
                         <Button variant="ghost" size="sm" onClick={clear}>
                             {t('Clear All')}
@@ -139,15 +153,16 @@ function Rows<Row extends { id: number }>({ name, list, columns, searchLabel, ro
                 {list.rows.length === 0 && <p className="px-4 py-10 text-center text-sm text-muted-foreground">{t('Nothing found.')}</p>}
 
                 <div className={cn('relative overflow-x-auto max-md:hidden', list.rows.length === 0 && 'hidden')}>
-                    <table className="w-full text-sm">
-                        <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-                            <tr>
+                    <table aria-label={title} className="w-full text-sm">
+                        <thead className="text-left text-xs text-muted-foreground">
+                            <tr className="bg-muted">
                                 {bulkActions && <th className="w-12 px-4">{all}</th>}
                                 {shown.map((column) => (
                                     <HeadCell key={column.key} column={column} sort={list.state.sort} />
                                 ))}
                                 {rowActions && (
-                                    <th className="w-14">
+                                    // Stays in view where the table is wider than the window; what passes under it must not show through.
+                                    <th className="sticky right-0 w-14 bg-inherit">
                                         <span className="sr-only">{t('Operations')}</span>
                                     </th>
                                 )}
@@ -155,14 +170,28 @@ function Rows<Row extends { id: number }>({ name, list, columns, searchLabel, ro
                         </thead>
                         <tbody className="divide-y divide-border">
                             {list.rows.map((row) => (
-                                <tr key={row.id} className={cn('transition-colors hover:bg-muted/40', chosen.has(row.id) && 'bg-muted/60')}>
+                                <tr key={row.id} className={cn('transition-colors hover:bg-muted', chosen.has(row.id) ? 'bg-muted' : 'bg-card')}>
                                     {bulkActions && <td className="px-4">{box(row)}</td>}
-                                    {shown.map((column) => (
-                                        <td key={column.key} className={cn('h-14 px-3 py-2 break-words', column.nowrap && 'whitespace-nowrap')}>
-                                            {column.cell(row) ?? <None />}
-                                        </td>
-                                    ))}
-                                    {rowActions && <td className="pr-2 text-right">{rowActions(row)}</td>}
+                                    {shown.map((column) => {
+                                        const heading = column.phone === 'title';
+                                        const Cell = heading ? 'th' : 'td';
+
+                                        return (
+                                            <Cell
+                                                key={column.key}
+                                                scope={heading ? 'row' : undefined}
+                                                className={cn(
+                                                    'h-14 px-3 py-2 text-left font-normal break-words [&_:focus]:scroll-mr-16',
+                                                    column.nowrap && 'whitespace-nowrap',
+                                                )}
+                                            >
+                                                {column.cell(row) ?? <None />}
+                                            </Cell>
+                                        );
+                                    })}
+                                    {rowActions && (
+                                        <td className="sticky right-0 bg-inherit pr-2 text-right">{rowActions(row, () => choose([row], false))}</td>
+                                    )}
                                 </tr>
                             ))}
                         </tbody>
@@ -188,20 +217,45 @@ function Rows<Row extends { id: number }>({ name, list, columns, searchLabel, ro
                                     );
                                 })}
                             </div>
-                            {rowActions?.(row)}
+                            {rowActions?.(row, () => choose([row], false))}
                         </li>
                     ))}
                 </ul>
             </Panel>
-            <Pagination meta={list.meta} />
+            <div data-again="pages" onClick={(event) => rememberPager(event, list.meta.currentPage)}>
+                <Pagination meta={list.meta} />
+            </div>
         </div>
     );
 }
 
 const None = () => <span className="text-muted-foreground">-</span>;
 
+/** What was last used to change the list, by its `data-again`: the list is drawn anew, and the focus goes back to it. */
+let used: string | null = null;
+
+function focusAgain(): void {
+    const [name, end] = (used ?? '').split(':');
+    used = null;
+    // A phone would open its keyboard over the list.
+    if (name === '' || (name === 'search' && window.matchMedia?.('(pointer: coarse)').matches)) {
+        return;
+    }
+    const found = document.querySelector<HTMLElement>(`[data-again="${name}"]`) ?? document.querySelector<HTMLElement>('[data-again="search"]');
+    const links = found?.querySelectorAll<HTMLElement>('a') ?? [];
+    (end === undefined ? found : links[end === 'next' ? links.length - 1 : 0])?.focus({ preventScroll: true });
+}
+
+function rememberPager(event: MouseEvent, page: number): void {
+    const link = (event.target as Element).closest('a');
+    if (link !== null && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        used = Number(new URL(link.href).searchParams.get('page')) > page ? 'pages:next' : 'pages:previous';
+    }
+}
+
 /** The address with these changed, back at the first page. */
-function visit(changes: Record<string, string>): void {
+function visit(changes: Record<string, string>, by: string): void {
+    used = by;
     const params = new URLSearchParams(window.location.search);
     params.delete('page');
     for (const [key, value] of Object.entries(changes)) {
@@ -216,7 +270,7 @@ function visit(changes: Record<string, string>): void {
 
 function HeadCell<Row>({ column, sort }: { column: Column<Row>; sort: string }) {
     if (!column.sortable) {
-        return <th className="px-3 font-normal whitespace-nowrap">{column.label}</th>;
+        return <th className="h-11 px-3 font-normal whitespace-nowrap">{column.label}</th>;
     }
     const direction = sort === column.key ? 'ascending' : sort === `-${column.key}` ? 'descending' : undefined;
     const Arrow = direction === 'descending' ? ArrowDown : ArrowUp;
@@ -225,8 +279,9 @@ function HeadCell<Row>({ column, sort }: { column: Column<Row>; sort: string }) 
         <th aria-sort={direction} className="px-3 font-normal whitespace-nowrap">
             <button
                 type="button"
+                data-again={`sort-${column.key}`}
                 className="group inline-flex min-h-11 items-center gap-1 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                onClick={() => visit({ sort: direction === 'ascending' ? `-${column.key}` : column.key })}
+                onClick={() => visit({ sort: direction === 'ascending' ? `-${column.key}` : column.key }, `sort-${column.key}`)}
             >
                 {column.label}
                 <Arrow className={cn('size-3.5', direction === undefined && 'opacity-0 group-hover:opacity-50')} aria-hidden />
@@ -244,48 +299,58 @@ function Controls<Row>({
 }: {
     list: ListProps<Row>;
     columns: Column<Row>[];
-    searchLabel: string;
+    searchLabel?: string;
     hidden: string[];
     setHidden: (hidden: string[]) => void;
 }) {
     const t = useT();
     const [search, setSearch] = useState(state.q);
     // With the words in the box, also when Enter was not pressed on them.
-    const go = (changes: Record<string, string> = {}) => visit({ q: search.trim(), ...changes });
+    const go = (by: string, changes: Record<string, string> = {}) => visit({ q: search.trim(), ...changes }, by);
 
     return (
         <div className="flex flex-wrap items-center gap-2">
-            <form
-                role="search"
-                className="relative w-full sm:w-72"
-                onSubmit={(event: FormEvent) => {
-                    event.preventDefault();
-                    go();
-                }}
-            >
-                <Input
-                    type="search"
-                    enterKeyHint="search"
-                    variant="search"
-                    aria-label={searchLabel}
-                    placeholder={searchLabel}
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                />
-                <SearchSubmitButton />
-            </form>
+            {searchLabel && (
+                <form
+                    role="search"
+                    className="relative w-full sm:w-72"
+                    onSubmit={(event: FormEvent) => {
+                        event.preventDefault();
+                        go('search');
+                    }}
+                >
+                    <Input
+                        type="search"
+                        data-again="search"
+                        enterKeyHint="search"
+                        variant="search"
+                        aria-label={searchLabel}
+                        placeholder={searchLabel}
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                    />
+                    <SearchSubmitButton />
+                </form>
+            )}
             {filters.map(({ name, label, options }) => {
                 const value = state.filters[name] ?? '';
                 if (options === null) {
                     return value === '' ? null : (
-                        <Button key={name} variant="secondary" size="sm" onClick={() => go({ [name]: '' })} title={t('Show all')}>
+                        <Button key={name} variant="secondary" size="sm" onClick={() => go(name, { [name]: '' })} title={t('Show all')}>
                             {label}: {value} ×
                         </Button>
                     );
                 }
 
                 return (
-                    <Select key={name} aria-label={label} className="w-auto" value={value} onChange={(event) => go({ [name]: event.target.value })}>
+                    <Select
+                        key={name}
+                        data-again={name}
+                        aria-label={label}
+                        className="w-auto"
+                        value={value}
+                        onChange={(event) => go(name, { [name]: event.target.value })}
+                    >
                         <option value="">{`${label}: ${t('All')}`}</option>
                         {options.map((option) => (
                             <option key={option.value} value={option.value}>{`${label}: ${option.label}`}</option>
@@ -294,15 +359,23 @@ function Controls<Row>({
                 );
             })}
             {/* The table's headings do this where there is a table. */}
-            <Select aria-label={t('Order')} className="w-auto md:hidden" value={state.sort} onChange={(event) => go({ sort: event.target.value })}>
-                <option value="">{t('Order')}</option>
-                {columns
-                    .filter((column) => column.sortable)
-                    .flatMap((column) => [
-                        <option key={column.key} value={column.key}>{`${column.label} ↑`}</option>,
-                        <option key={`-${column.key}`} value={`-${column.key}`}>{`${column.label} ↓`}</option>,
-                    ])}
-            </Select>
+            {columns.some((column) => column.sortable) && (
+                <Select
+                    data-again="order"
+                    aria-label={t('Order')}
+                    className="w-auto md:hidden"
+                    value={state.sort}
+                    onChange={(event) => go('order', { sort: event.target.value })}
+                >
+                    <option value="">{t('Order')}</option>
+                    {columns
+                        .filter((column) => column.sortable)
+                        .flatMap((column) => [
+                            <option key={column.key} value={column.key}>{`${column.label} ↑`}</option>,
+                            <option key={`-${column.key}`} value={`-${column.key}`}>{`${column.label} ↓`}</option>,
+                        ])}
+                </Select>
+            )}
             <Popover>
                 <PopoverTrigger asChild>
                     <Button variant="outline" className="sm:ml-auto">
