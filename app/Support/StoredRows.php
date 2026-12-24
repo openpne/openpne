@@ -8,7 +8,7 @@ use Closure;
 use Illuminate\Support\Facades\Cache;
 
 /** Rows an administrator edits, kept in the cache until the save that clears them (docs/internals/runtime.md, "Cache reads"). */
-final class CachedRows
+final class StoredRows
 {
     /**
      * A save may commit and clear the cache between the read of the rows and the write of the entry, which would then

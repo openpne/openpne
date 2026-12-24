@@ -6,10 +6,10 @@ namespace App\Services;
 
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Models\Navigation;
-use App\Support\CachedRows;
 use App\Support\Feature;
 use App\Support\NavigationHidden;
 use App\Support\NavigationUri;
+use App\Support\StoredRows;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Cache;
@@ -134,7 +134,7 @@ class NavigationService
      */
     private function grouped(): array
     {
-        return CachedRows::remember(self::CACHE_KEY, self::CACHE_TTL, function (): array {
+        return StoredRows::remember(self::CACHE_KEY, self::CACHE_TTL, function (): array {
             if (! Schema::hasTable('navigations')) {
                 return [];
             }

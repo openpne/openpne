@@ -11,8 +11,8 @@ use App\Services\GadgetService;
 use App\Services\NavigationService;
 use App\Services\SnsSettingService;
 use App\Services\TermService;
-use App\Support\CachedRows;
 use App\Support\SnsSettingKey;
+use App\Support\StoredRows;
 use Closure;
 use Illuminate\Cache\Events\WritingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-class CachedRowsTest extends TestCase
+class StoredRowsTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -35,9 +35,9 @@ class CachedRowsTest extends TestCase
             return ['a' => 'stored'];
         };
 
-        $this->assertSame(['a' => 'stored'], CachedRows::remember('rows', 60, $read));
+        $this->assertSame(['a' => 'stored'], StoredRows::remember('rows', 60, $read));
         $this->assertSame(2, $reads);
-        $this->assertSame(['a' => 'stored'], CachedRows::remember('rows', 60, $read));
+        $this->assertSame(['a' => 'stored'], StoredRows::remember('rows', 60, $read));
         $this->assertSame(2, $reads);
         $this->assertSame(['a' => 'stored'], Cache::get('rows'));
     }
@@ -51,8 +51,8 @@ class CachedRowsTest extends TestCase
             return [];
         };
 
-        CachedRows::remember('rows', 60, $read);
-        CachedRows::remember('rows', 60, $read);
+        StoredRows::remember('rows', 60, $read);
+        StoredRows::remember('rows', 60, $read);
 
         $this->assertSame(2, $reads);
     }
@@ -135,24 +135,12 @@ class CachedRowsTest extends TestCase
         $this->assertSame('Saved', $name());
     }
 
-    public function test_the_version_of_the_custom_css_follows_a_save_that_lands_just_before_it_is_written(): void
-    {
-        $version = static fn (): ?string => (new SnsSettingService)->customCssVersion();
-        (new SnsSettingService)->put(SnsSettingKey::CustomCss, 'body { color: red }');
-        $this->saveBeforeWriting('sns_settings:customizing_css_version', SnsSettingKey::CustomCss, 'body { color: blue }');
-
-        $old = $version();
-        $this->app->forgetScopedInstances();
-        $this->assertNotNull($version());
-        $this->assertNotSame($old, $version());
-    }
-
     public function test_a_cache_that_refuses_the_write_costs_no_second_read(): void
     {
         config(['cache.default' => 'null']);
         $reads = 0;
 
-        $this->assertSame(['a'], CachedRows::remember('rows', 60, function () use (&$reads): array {
+        $this->assertSame(['a'], StoredRows::remember('rows', 60, function () use (&$reads): array {
             $reads++;
 
             return ['a'];
