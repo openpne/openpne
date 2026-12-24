@@ -23,15 +23,7 @@
                 <details class="reactionAdd">
                     <summary title="{{ __('Add a reaction') }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.267 2.08a10 10 0 1 0 8.653 8.653"/><path d="M15 10V9"/><path d="M16 5h6"/><path d="M16.472 15a6 6 0 0 1-8.943 0"/><path d="M19 2v6"/><path d="M9 10V9"/></svg><span class="reactionLabel">{{ __('Add a reaction') }}</span></summary>
                     <span class="reactionPicker" role="group" aria-label="{{ __('Reactions') }}">
-                        {{-- In the site's order, with a new block wherever it turns from emoji to the site's own or back. --}}
-                        @foreach (collect($vocabulary)->chunkWhile(fn (array $option, int $key, $chunk): bool => isset($option['face']) === isset($chunk->last()['face'])) as $run)
-                            <span class="{{ isset($run->first()['face']) ? 'reactionPickerOwn' : 'reactionPickerEmoji' }}">
-                                @foreach ($run as $option)
-                                    @php($mine = collect($chips)->contains(fn (array $chip): bool => $chip['emoji'] === $option['emoji'] && $chip['mine']))
-                                    <button type="submit" name="emoji" value="{{ $option['emoji'] }}" formaction="{{ $mine ? $delete : $store }}" aria-pressed="{{ $mine ? 'true' : 'false' }}" data-reaction-effect="{{ $option['effect'] }}"><x-reaction-face :emoji="$option['emoji']" :face="$option['face'] ?? null" /></button>
-                                @endforeach
-                            </span>
-                        @endforeach
+                        {{ app(\App\Features\Reactions\ClassicPicker::class)->draw($vocabulary, $chips, $store, $delete) }}
                     </span>
                 </details>
                 @endif

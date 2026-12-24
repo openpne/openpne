@@ -14,7 +14,11 @@ class ListFriends
     public function __invoke(Member $viewer, Member $owner, int $perPage = 20): LengthAwarePaginator
     {
         // Without withQueryString(), page 2 of another member's list silently becomes the viewer's own.
-        return $this->query($viewer, $owner)->withCount('friendships')->paginate($perPage)->withQueryString();
+        $page = $this->query($viewer, $owner)->paginate($perPage)->withQueryString();
+        // After the cut: SQLite counts every friend of the owner before it sorts them (docs/internals/ordering.md, "Counts after the cut").
+        $page->loadCount('friendships');
+
+        return $page;
     }
 
     /**
@@ -24,7 +28,7 @@ class ListFriends
      */
     public function take(Member $viewer, Member $owner, int $limit): Collection
     {
-        return $this->query($viewer, $owner)->withCount('friendships')->limit($limit)->get();
+        return $this->query($viewer, $owner)->limit($limit)->get()->loadCount('friendships');
     }
 
     public function count(Member $viewer, Member $owner): int

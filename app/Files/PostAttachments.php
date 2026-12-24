@@ -4,10 +4,12 @@ namespace App\Files;
 
 use App\Models\File;
 use App\Models\TimelinePost;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A post's slot rows hold pictures and files alike; this is where the two are told apart, by the
@@ -27,7 +29,9 @@ final class PostAttachments
      */
     public static function pictures(HasMany $slots): HasMany
     {
-        return $slots->whereIn('file_id', self::pictureFileIds());
+        self::onlyPictures($slots->getQuery(), $slots->getRelated()->qualifyColumn('file_id'));
+
+        return $slots;
     }
 
     /**
@@ -39,17 +43,25 @@ final class PostAttachments
      */
     public static function nonPictures(HasMany $slots): HasMany
     {
-        return $slots->whereIn('file_id', File::query()->select('id')->whereNotIn('type', ImageSpec::rasterMimes()));
+        $slots->getQuery()->whereExists(self::file($slots->getRelated()->qualifyColumn('file_id'))->whereNotIn('type', ImageSpec::rasterMimes()));
+
+        return $slots;
     }
 
     /**
-     * The `file_id` subquery behind pictures(), for a slot query built outside the relation.
+     * The condition behind pictures(), for a slot query built outside the relation. It asks about each
+     * slot's own file: SQLite answers an `IN (select id from files ...)` by listing every file of the site.
      *
-     * @return Builder<File>
+     * @param  EloquentBuilder<covariant Model>|Builder  $slots
      */
-    public static function pictureFileIds(): Builder
+    public static function onlyPictures(EloquentBuilder|Builder $slots, string $fileId): void
     {
-        return File::query()->select('id')->whereIn('type', ImageSpec::rasterMimes());
+        $slots->whereExists(self::file($fileId)->whereIn('type', ImageSpec::rasterMimes()));
+    }
+
+    private static function file(string $fileId): Builder
+    {
+        return DB::table('files')->selectRaw('1')->whereColumn('files.id', $fileId);
     }
 
     /**

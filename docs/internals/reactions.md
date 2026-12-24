@@ -149,6 +149,9 @@ sends no `Accept` header has always had JSON, so the missing header cannot be wh
   page of a paginated thread is not on the screen the fallback lands on.
 - The list of who reacted has no Classic fragment: the script draws it from the JSON index Modern
   reads. Only the friends' line is drawn with the page.
+- The options to add are drawn once a request and filled in for each box
+  ([`ClassicPicker`](../../app/Features/Reactions/ClassicPicker.php)): a page has a box for every post
+  and reply, and each offers the whole vocabulary.
 - Every button in the box carries its own `formaction` (add for an emoji the viewer does not hold,
   remove for one it does). The script posts to the pressed button's `formAction`, and a button
   without the attribute reports the page's own URL.
