@@ -50,7 +50,7 @@ export default function ConfigEmail({ email, reauth }: Props) {
     return (
         <SettingsSubpage title={t('Change email address')}>
             <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">{`${t('Current email address')}: ${email}`}</p>
+                <p className="wrap-anywhere text-sm text-muted-foreground">{`${t('Current email address')}: ${email}`}</p>
                 {!formShown ? (
                     <FormActions>
                         <Button onClick={() => setDialog({ open: true, notice: null })}>{t('Change your email address')}</Button>

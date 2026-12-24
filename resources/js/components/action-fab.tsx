@@ -36,7 +36,7 @@ function Fab({ action, extended }: { action: ChromeAction; extended: boolean }) 
             <span
                 className={cn(
                     'overflow-hidden whitespace-nowrap transition-[max-width,margin,opacity] motion-reduce:transition-none',
-                    extended ? 'ml-2 max-w-48 opacity-100' : 'ml-0 max-w-0 opacity-0',
+                    extended ? 'ml-2 max-w-[min(18rem,calc(100vw-6.5rem))] opacity-100' : 'ml-0 max-w-0 opacity-0',
                 )}
             >
                 {label}

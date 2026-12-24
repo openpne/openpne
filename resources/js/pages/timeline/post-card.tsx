@@ -82,15 +82,15 @@ export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActi
                     )}
                 </RevealBar>
             )}
-            <div className="flex items-center justify-between gap-3 text-sm">
-                <div className="flex min-w-0 items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-3 text-sm">
+                <div className="flex min-w-0 max-w-max grow basis-34 items-center gap-2">
                     <Link href={`/member/${post.author.id}/timeline`} className="flex min-w-0 items-center gap-2 text-link hover:underline">
                         <Avatar id={post.author.id} name={post.author.name} src={post.author.imageUrl} color={post.author.avatarColor} isAi={post.author.isAi} size="md" decorative />
                         <span className="truncate">{post.author.name}</span>
                     </Link>
                     <AiChip isAi={post.author.isAi} />
                 </div>
-                <div className="flex shrink-0 items-center gap-2 text-muted-foreground">
+                <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-x-2 text-muted-foreground">
                     <CountBadge icon={MessageCircle} count={post.replyCount} srLabel={repliesPhrase(t, post.replyCount)} />
                     <Link href={`/timeline/${post.id}`} className="hover:text-foreground hover:underline">
                         <Timestamp at={post.createdAt} preset="relative" />

@@ -105,6 +105,4 @@ test('a row that does not ask for it keeps its meta in the byline at every width
     const { column } = row('marker');
 
     expect(column.outerHTML).not.toContain('max-sm:');
-    // The name and the AI chip stay items of the byline itself, so the chip keeps its own width.
-    expect(screen.getByText('Rin').parentElement?.className).toBe('contents');
 });

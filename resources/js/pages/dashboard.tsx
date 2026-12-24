@@ -60,7 +60,7 @@ function AnnouncementsPanel({ announcements }: { announcements: Announcements })
                     {adminTransfers.map((transfer) => (
                         <ListRow key={transfer.groupId} rowLink chevron>
                             <Users className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-                            <span className="min-w-0 flex-1 text-sm text-foreground">
+                            <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
                                 <Link href={`/groups/${transfer.groupId}`} className={stretchedLink}>
                                     {t('The administrator of :name asks you to take over the administration.', { name: transfer.groupName })}
                                 </Link>
@@ -70,7 +70,7 @@ function AnnouncementsPanel({ announcements }: { announcements: Announcements })
                     {groupApprovals.map((approval) => (
                         <ListRow key={approval.groupId} rowLink chevron>
                             <Users className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-                            <span className="min-w-0 flex-1 text-sm text-foreground">
+                            <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
                                 <Link href={`/groups/${approval.groupId}/members/pending`} className={stretchedLink}>
                                     {approval.count === 1
                                         ? t('1 join request for :community', { community: approval.groupName })
@@ -82,7 +82,7 @@ function AnnouncementsPanel({ announcements }: { announcements: Announcements })
                     {friendRequests > 0 && (
                         <ListRow rowLink chevron>
                             <UserPlus className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-                            <span className="min-w-0 flex-1 text-sm text-foreground">
+                            <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
                                 <Link href="/friend/requests" className={stretchedLink}>
                                     {friendRequests === 1 ? t('1 pending %friend% request') : t(':count pending %friend% requests', { count: friendRequests })}
                                 </Link>
@@ -92,7 +92,7 @@ function AnnouncementsPanel({ announcements }: { announcements: Announcements })
                     {unreadMessages > 0 && (
                         <ListRow rowLink chevron>
                             <Mail className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-                            <span className="min-w-0 flex-1 text-sm text-foreground">
+                            <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
                                 <Link href="/messages" className={stretchedLink}>
                                     {unreadMessages === 1
                                         ? t('1 conversation with new messages')

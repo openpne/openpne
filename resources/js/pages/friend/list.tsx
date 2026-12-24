@@ -40,8 +40,8 @@ export default function FriendList() {
                     <Panel flush>
                         <List>
                             {friends.data.map((friend) => (
-                                <ListRow key={friend.id}>
-                                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                                <ListRow key={friend.id} className="flex-wrap">
+                                    <div className="flex min-w-0 max-w-max grow basis-34 items-center gap-2">
                                         <Link href={`/member/${friend.id}`} className="flex min-w-0 items-center gap-3 text-foreground hover:underline">
                                             <Avatar id={friend.id} name={friend.name} src={friend.imageUrl} color={friend.avatarColor} isAi={friend.isAi} size="md" decorative />
                                             <span className="min-w-0 truncate">{friend.name}</span>
@@ -49,7 +49,7 @@ export default function FriendList() {
                                         <AiChip isAi={friend.isAi} />
                                     </div>
                                     {isOwner && (
-                                        <button type="button" onClick={() => unlinkFriend(friend.id, friend.name)} className={cn(dangerActionClass, 'shrink-0 text-sm')}>
+                                        <button type="button" onClick={() => unlinkFriend(friend.id, friend.name)} className={cn(dangerActionClass, 'ml-auto shrink-0 text-sm')}>
                                             {t('Remove %friend%')}
                                         </button>
                                     )}

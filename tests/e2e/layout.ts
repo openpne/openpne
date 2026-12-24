@@ -7,7 +7,7 @@ const FEWEST_CHARACTERS = 3;
  * What a reader could not read on the page as it stands: text past the edge of the screen, text cut
  * to almost nothing, and text lying over other text or an icon.
  */
-export function unreadable(page: Page): Promise<string[]> {
+export function unreadable(page: Page, fewest = FEWEST_CHARACTERS): Promise<string[]> {
     return page.evaluate(async (fewest) => {
         // A component that asks for the width from a script answers a new one a frame later.
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -86,5 +86,5 @@ export function unreadable(page: Page): Promise<string[]> {
         });
 
         return [...faults];
-    }, FEWEST_CHARACTERS);
+    }, fewest);
 }

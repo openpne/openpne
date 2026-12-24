@@ -25,6 +25,10 @@ without a row for it. Writing a value equal to the default is therefore not a re
 The page is Classic + Modern ([`MemberConfigController`](../../app/Features/Member/MemberConfigController.php),
 canonical `member.config`).
 
+- **Saved as chosen.** On Modern a choice among a few is saved by the click or tap that makes it, with
+  no save button. The arrow keys, which choose in a native radio group, only move the focus there, and
+  Space or Enter chooses: each step would otherwise save, an audience of the whole web included. Use
+  [`InstantRadioGroup`](../../resources/js/components/ui/instant-radio-group.tsx) for such a setting.
 - **Age visibility.** On Modern it is saved with the profile-edit form, as shown even when unchanged:
   the default is a hardcoded Private with no operator default to keep following, and the form
   showed a concrete value the member affirmed by saving.

@@ -20,7 +20,7 @@ export interface MemberActionsProfile {
  * The two friend states are whole sentences, one of them carrying a member's name, so their pill has
  * to wrap — the button base would otherwise hold them on one line and push them off a phone.
  */
-const SENTENCE = 'whitespace-normal text-left';
+const SENTENCE = 'text-left';
 
 /** A guest gets no entry at all: every one of them targets a route behind the login wall. */
 export function MemberActions({ profile }: { profile: MemberActionsProfile }) {

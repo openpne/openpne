@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 // The class set each axis stands for, written as the base, a variant, a size and the extras a call
 // site used to add by hand, compared as a set since cn() may reorder.
 const BASE =
-    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-field text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]';
+    'inline-flex items-center justify-center gap-2 max-w-full shrink-0 rounded-field text-center text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]';
 const OLD = {
     default: 'bg-primary text-primary-foreground hover:bg-primary/90',
     secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
@@ -26,7 +26,7 @@ describe('each axis renders the class set its call sites used to add by hand', (
         ['a floating jump', cn(BASE, OLD.secondary, OLD.sm, 'pointer-events-auto shadow-md'), cn(buttonVariants({ variant: 'secondary', size: 'sm', elevated: true }), 'pointer-events-auto')],
         ['a muted icon', cn(BASE, OLD.ghost, OLD.icon, 'shrink-0 text-muted-foreground'), cn(buttonVariants({ variant: 'ghost', size: 'icon', tone: 'muted' }), 'shrink-0')],
         ['a pill', cn(BASE, OLD.default, OLD.sm, 'rounded-full'), cn(buttonVariants({ size: 'sm', shape: 'pill' }))],
-        ['an outline pill that wraps', cn(BASE, OLD.outline, OLD.sm, 'rounded-full whitespace-normal text-center'), cn(buttonVariants({ variant: 'outline', size: 'sm', shape: 'pill' }), 'whitespace-normal text-center')],
+        ['an outline pill', cn(BASE, OLD.outline, OLD.sm, 'rounded-full'), cn(buttonVariants({ variant: 'outline', size: 'sm', shape: 'pill' }))],
         ['the default', cn(BASE, OLD.default, OLD.sizeDefault), cn(buttonVariants())],
     ])('%s', (_name, before, after) => {
         expect(classes(after)).toEqual(classes(before));

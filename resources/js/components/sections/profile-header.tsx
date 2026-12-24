@@ -92,7 +92,7 @@ export function ProfileHeader({
                 </div>
 
                 <div className="mt-2 flex min-w-0 items-center gap-2">
-                    <Heading as={as} variant="display" className="min-w-0 truncate">
+                    <Heading as={as} variant="display" className="min-w-0">
                         {profile.name}
                     </Heading>
                     <AiChip isAi={profile.isAi} />

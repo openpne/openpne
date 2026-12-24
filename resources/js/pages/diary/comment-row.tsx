@@ -10,6 +10,7 @@ import { ICON_BUTTON, ReactionAdd, RowReactionChips, type RowReactions } from '@
 import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
 import { rowSheetOpens } from '@/components/row/row-sheet';
 import { Timestamp } from '@/components/timestamp';
+import { yieldingName } from '@/components/ui/surface';
 import { Tip } from '@/components/ui/tooltip';
 import { UserText } from '@/components/user-text';
 import { useT } from '@/lib/i18n';
@@ -58,18 +59,24 @@ export function DiaryCommentRow({
             )}
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Avatar id={comment.author?.id ?? 0} name={comment.author?.name ?? ''} src={comment.author?.imageUrl ?? null} color={comment.author?.avatarColor ?? null} isAi={comment.author?.isAi ?? false} size="md" decorative />
-                {comment.author && linkAuthor ? (
-                    <Link href={`/member/${comment.author.id}`} className="truncate text-link hover:underline">
-                        {comment.author.name}
-                    </Link>
-                ) : comment.author ? (
-                    <span className="truncate text-foreground">{comment.author.name}</span>
-                ) : (
-                    <span className="truncate">{t('%Withdrawn_member%')}</span>
-                )}
-                <AiChip isAi={comment.author?.isAi ?? false} />
-                <span className="ml-auto shrink-0">#{comment.number}</span>
-                <Timestamp at={comment.createdAt} preset="relative" className="shrink-0" />
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+                    <span className={cn(yieldingName, 'flex items-center gap-2')}>
+                        {comment.author && linkAuthor ? (
+                            <Link href={`/member/${comment.author.id}`} className="truncate text-link hover:underline">
+                                {comment.author.name}
+                            </Link>
+                        ) : comment.author ? (
+                            <span className="truncate text-foreground">{comment.author.name}</span>
+                        ) : (
+                            <span className="truncate">{t('%Withdrawn_member%')}</span>
+                        )}
+                        <AiChip isAi={comment.author?.isAi ?? false} />
+                    </span>
+                    <span className="ml-auto flex shrink-0 items-center gap-2">
+                        <span>#{comment.number}</span>
+                        <Timestamp at={comment.createdAt} preset="relative" />
+                    </span>
+                </div>
             </div>
             <p className="mt-1 whitespace-pre-wrap break-words">
                 <UserText text={comment.body} />

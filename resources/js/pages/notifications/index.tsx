@@ -32,7 +32,7 @@ export default function NotificationsIndex() {
             <PushPrompt />
             {/* Both controls cluster right and take the same weight: one framed and one bare would
                 read as an inconsistency rather than as a hierarchy. */}
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
                 {(unread?.notifications ?? 0) > 0 && (
                     <Button
                         variant="outline"
