@@ -28,13 +28,6 @@ test('each effect moves something, and none does not', () => {
     }
 });
 
-test('Alpine is told to leave the copies of a face it drew alone', () => {
-    playEffect('rise', chip());
-    const copies = document.querySelectorAll('body > [aria-hidden] [data-reaction-face]');
-    assert.equal(copies.length, 9);
-    copies.forEach((copy) => assert.ok(copy.closest('[x-ignore]')));
-});
-
 test('nothing moves for a reader who asked for less motion, unless they ask for this one', () => {
     still = true;
     playEffect('confetti', chip());

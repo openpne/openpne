@@ -1,6 +1,5 @@
 import { ItemForm, useItemForm, type ItemFormProps } from '@/admin/components/item-form';
-import { useShrunkPick } from '@/components/images-field';
-import { SingleImageInput } from '@/components/single-image-input';
+import { PictureField, usePicture } from '@/admin/components/picture-field';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
@@ -15,28 +14,25 @@ interface Props extends ItemFormProps<{ image: File | null; url: string; name: s
 export default function BannerImageFormPage(props: Props) {
     const t = useT();
     const form = useItemForm(props);
-    const picked = useShrunkPick(form.values.image, (image) => form.change({ image }));
+    const picture = usePicture(form.values.image, props.image);
 
     return (
         <ItemForm page={props} form={form}>
             <Panel>
                 <div className="space-y-6">
-                    {!props.isNew && (
-                        <div className="space-y-2 text-sm">
-                            <p>{t('Current image')}</p>
-                            {props.image && <img src={props.image} alt={props.itemName} className="max-h-72 max-w-full" />}
-                            <p className="text-xs text-muted-foreground">{props.dimensions ?? '—'}</p>
+                    {picture && (
+                        <div className="space-y-2">
+                            <img src={picture} alt="" className="max-h-72 max-w-full" />
+                            {!form.values.image && <p className="text-xs text-muted-foreground">{props.dimensions}</p>}
                         </div>
                     )}
-                    <Field
-                        label={t('Image')}
-                        htmlFor="banner-image"
+                    <PictureField
                         help={props.isNew ? undefined : t('Upload a new image to replace the current one.')}
                         error={form.errors.image}
                         required={props.isNew}
-                    >
-                        <SingleImageInput id="banner-image" picked={picked} />
-                    </Field>
+                        value={form.values.image}
+                        onChange={(image) => form.change({ image })}
+                    />
                     <Field label={t('Link URL')} error={form.errors.url}>
                         <Input {...form.field('url')} />
                     </Field>

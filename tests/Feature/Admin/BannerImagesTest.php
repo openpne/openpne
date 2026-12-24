@@ -65,7 +65,7 @@ class BannerImagesTest extends TestCase
             ->component('items', false)
             ->where('ordered', false)
             ->where('groups.0.items.0.name', '#'.$image->id)
-            ->where('groups.0.items.0.image', route('banner.image', $image->file->name))
+            ->where('groups.0.items.0.banner', route('banner.image', $image->file->name))
             ->where('groups.0.items.0.lines', ['60 × 20', 'https://ad.example.test'])
             ->where('groups.0.items.0.marks', [__('Top banner (after login)')]));
         $this->put(self::URL.'/order', ['ids' => [$image->id]])->assertNotFound();

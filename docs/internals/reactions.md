@@ -58,7 +58,7 @@ version is handed out all the same, since a late link card is reported through i
 Each row names an effect ([`effects.ts`](../../resources/js/lib/reactions/effects.ts)), and only the
 member who presses sees it. The press leaves its intent and the chip it lights plays it, since the picker
 that was pressed is gone by then; a chip lit by a poll plays nothing. Under `prefers-reduced-motion` nothing
-plays, and the admin preview says so. Classic and the admin panel ask for the effect with a
+plays, and the admin preview says so. Classic asks for the effect with a
 `reaction-effect:play` event, answered by `reaction-effects-classic.ts`.
 
 ## One write path, one lock per surface

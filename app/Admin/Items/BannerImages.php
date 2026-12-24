@@ -77,7 +77,7 @@ final class BannerImages extends ItemsScreen
             self::name($item),
             lines: [$item->dimensionsLabel(), $item->url],
             marks: $item->banners->map(static fn (Banner $banner): string => BannerSettings::placementLabel($banner->name))->all(),
-            extra: ['image' => self::imageUrl($item)],
+            extra: ['banner' => self::imageUrl($item)],
         );
     }
 

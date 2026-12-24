@@ -11,8 +11,12 @@ use App\Features\AdminOperations\AdminOperationType;
 use App\Models\AdminOperation;
 use App\Models\BannerImage;
 use App\Models\Gadget;
+use App\Models\GroupCategory;
 use App\Models\Member;
 use App\Models\Navigation;
+use App\Models\Profile;
+use App\Models\SiteReaction;
+use App\Models\Sticker;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -54,6 +58,10 @@ class ItemsScreensTest extends TestCase
             'navigations' => Navigation::create(['type' => 'default', 'uri' => "/{$n}", 'sort_order' => $n * 10]),
             'gadgets' => Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => $n * 10]),
             'banner-images' => BannerImage::factory()->create(),
+            'profiles' => Profile::factory()->create(['sort_order' => $n * 10]),
+            'group-categories' => GroupCategory::factory()->create(['sort_order' => $n * 10]),
+            'site-reactions' => SiteReaction::factory()->create(['sort_order' => $n * 10]),
+            'site-stickers' => Sticker::factory()->create(['sort_order' => $n * 10]),
         }, [1, 2, 3]);
     }
 

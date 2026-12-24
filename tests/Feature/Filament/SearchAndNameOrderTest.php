@@ -5,12 +5,10 @@ namespace Tests\Feature\Filament;
 use App\Filament\Resources\Diaries\Pages\ListDiaries;
 use App\Filament\Resources\DiaryComments\Pages\ListDiaryComments;
 use App\Filament\Resources\Files\Pages\ListFiles;
-use App\Filament\Resources\GroupCategories\Pages\ListGroupCategories;
 use App\Filament\Resources\GroupEvents\Pages\ListGroupEvents;
 use App\Filament\Resources\Groups\GroupResource;
 use App\Filament\Resources\Groups\Pages\ListGroups;
 use App\Filament\Resources\GroupTopics\Pages\ListGroupTopics;
-use App\Filament\Resources\Profiles\Pages\ListProfiles;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -137,11 +135,9 @@ class SearchAndNameOrderTest extends TestCase
             'diaries' => [ListDiaries::class],
             'diary comments' => [ListDiaryComments::class],
             'groups' => [ListGroups::class],
-            'group categories' => [ListGroupCategories::class],
             'topics' => [ListGroupTopics::class],
             'events' => [ListGroupEvents::class],
             'files' => [ListFiles::class],
-            'profile fields' => [ListProfiles::class],
         ];
     }
 

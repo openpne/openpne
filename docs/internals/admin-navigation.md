@@ -24,7 +24,7 @@ Each is an [`App\Admin\Screen`](../../app/Admin/Screen.php) of one of three kind
 [`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) for the settings of a group (or a [`FormScreen`](../../app/Admin/Settings/FormScreen.php) with a page of its own), an
 [`AdminList`](../../app/Admin/Lists/AdminList.php) on a screen of its own for what grows with the site, and an
 [`ItemsScreen`](../../app/Admin/Items/ItemsScreen.php) for the few things an operator sets up one by one
-(gadgets, navigation, banner images). Every settings screen shares one controller, as does every items screen, and so the operation history.
+(profile items, reactions, gadgets, banner images). Every settings screen shares one controller, as does every items screen, and so the operation history.
 
 ## Naming
 

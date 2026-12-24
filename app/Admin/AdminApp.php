@@ -36,6 +36,10 @@ final class AdminApp
         Items\Navigations::class,
         Items\Gadgets::class,
         Items\BannerImages::class,
+        Items\Profiles::class,
+        Items\GroupCategories::class,
+        Items\SiteReactions::class,
+        Items\SiteStickers::class,
     ];
 
     /** @var list<class-string<FormScreen>> */

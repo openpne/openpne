@@ -8,10 +8,14 @@ import BaseSettingsPage from '@/admin/pages/base-settings';
 import CacheToolsPage from '@/admin/pages/cache-tools';
 import DesignSettingsPage from '@/admin/pages/design-settings';
 import GadgetFormPage from '@/admin/pages/gadget-form';
+import GroupCategoryFormPage from '@/admin/pages/group-category-form';
 import ItemsPage from '@/admin/pages/items';
 import MembersPage from '@/admin/pages/members';
 import NavigationFormPage from '@/admin/pages/navigation-form';
+import ProfileFormPage from '@/admin/pages/profile-form';
+import ReactionFormPage from '@/admin/pages/reaction-form';
 import SettingsPage from '@/admin/pages/settings';
+import StickerFormPage from '@/admin/pages/sticker-form';
 import ThemeSettingsPage from '@/admin/pages/theme-settings';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
 import { SyncLocaleWithServer } from '@/components/sync-locale';
@@ -35,6 +39,10 @@ const pages = {
     'navigation-form': NavigationFormPage,
     'gadget-form': GadgetFormPage,
     'banner-image-form': BannerImageFormPage,
+    'group-category-form': GroupCategoryFormPage,
+    'profile-form': ProfileFormPage,
+    'reaction-form': ReactionFormPage,
+    'sticker-form': StickerFormPage,
 };
 
 installUnsavedGuard(router);

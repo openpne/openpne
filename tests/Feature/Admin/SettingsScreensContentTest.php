@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
+use App\Admin\Items\GroupCategories;
 use App\Admin\Settings\Screens\BannerSettings;
 use App\Admin\Settings\Screens\DesignSettings;
 use App\Admin\Settings\Screens\FeatureSettings;
@@ -14,7 +15,6 @@ use App\Admin\Settings\Screens\LandingPageSettings;
 use App\Admin\Settings\Screens\LoginScreenSettings;
 use App\Admin\Settings\Screens\ThemeSettings;
 use App\Features\Stickers\StickerLook;
-use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Http\Middleware\SetLocale;
 use App\Services\SnsSettingService;
 use App\SiteCheck\SettingsCheck;
@@ -126,7 +126,7 @@ class SettingsScreensContentTest extends TestCase
         foreach (AdminApp::SETTINGS as $screen) {
             $this->assertSame(! in_array($screen, $closed, true), in_array($screen::getUrl(), $sidebar, true), $screen);
         }
-        $this->assertSame([GroupCategoryResource::getUrl('index')], array_column($props['links'], 'url'));
+        $this->assertSame([GroupCategories::getUrl()], array_column($props['links'], 'url'));
         if ($modern) {
             $this->assertSame([LandingPageSettings::getUrl()], array_column($this->props('login-screen-settings')['links'], 'url'));
             $this->assertSame([LoginScreenSettings::getUrl()], array_column($this->props('landing-page-settings')['links'], 'url'));
