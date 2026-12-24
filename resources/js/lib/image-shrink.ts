@@ -100,10 +100,9 @@ export async function shrink(file: File, upload: ImageUploadPolicy): Promise<Fil
         const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
         try {
             const long = Math.max(bitmap.width, bitmap.height);
-            const edgeScale = Math.min(1, policy.maxEdge / long);
             // Held by its long side alone, a tall flyer or a long screenshot comes out too narrow to read.
             const { shortEdge, longEdge } = policy.elongated;
-            let scale = Math.min(1, Math.max(edgeScale, Math.min(shortEdge / Math.min(bitmap.width, bitmap.height), longEdge / long)));
+            const scaleTo = (edge: number) => Math.min(1, Math.max(edge / long, Math.min(shortEdge / Math.min(bitmap.width, bitmap.height), longEdge / long)));
             // A PNG the canvas would not downscale gains nothing from the trip: the canvas writes an
             // unoptimised PNG, often a larger one, so up to the upload cap it goes as picked.
             const unchanged = file.size <= (file.type === 'image/png' ? policy.maxBytes : policy.passthroughBytes);
@@ -113,21 +112,22 @@ export async function shrink(file: File, upload: ImageUploadPolicy): Promise<Fil
                 return file;
             }
             let type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            const { whole } = policy;
+            const clear = type === 'image/png' && hasTransparency(bitmap);
+            // A PNG with transparency cannot become a JPEG, and at maxEdge a cut-out photo outgrows the cap.
+            const down = scaleTo(clear ? policy.asPickedEdge : policy.maxEdge);
             // Its size is what text and line art lose first, and they are light at their own: a picture the
             // server can decode is written whole, and scaled only where that comes out heavy.
-            const { whole } = policy;
-            const scales = scale < 1 && heldWhole(bitmap.width, bitmap.height, whole) ? [1, scale] : [scale];
+            const scales = down < 1 && heldWhole(bitmap.width, bitmap.height, whole) ? [1, down] : [down];
             // As a JPEG a heavy PNG keeps more of its text at its own size than as a PNG scaled down.
-            const opaque = type === 'image/png' && scale < 1 && !hasTransparency(bitmap);
+            const opaque = type === 'image/png' && !clear;
             let written = await encodeLight(bitmap, opaque ? scales.slice(0, 1) : scales, type, policy.quality, type === 'image/png' ? whole.pngBytes : whole.jpegBytes);
             if (opaque && (written.blob === null || written.blob.size > whole.pngBytes)) {
                 type = 'image/jpeg';
                 written = await encodeLight(bitmap, scales, type, policy.quality, whole.jpegBytes);
             }
-            let { blob } = written;
-            scale = written.scale;
-            // A PNG of dense text can come out over the upload cap, where the server would refuse it. As a
-            // JPEG it keeps its size, and with it its text, where a smaller PNG would not.
+            let { blob, scale } = written;
+            // Over the upload cap, where the server would refuse it, a PNG with transparency goes on white.
             if (blob !== null && type === 'image/png' && blob.size > policy.maxBytes) {
                 type = 'image/jpeg';
                 blob = await encode(bitmap, scale, type, policy.quality);

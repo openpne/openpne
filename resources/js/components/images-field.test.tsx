@@ -141,6 +141,27 @@ test.each([
     expect([canvas.width, canvas.height]).toEqual([outWidth, outHeight]);
 });
 
+test('a cut-out photo is scaled to the edge where its PNG fits the cap, so its transparency stays', async () => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 4000, height: 3000, close: () => {} }));
+    // 4.5 MB at 2048 px, 7 MB at 2560.
+    const { canvas } = canvasAnswering((type) => (type === 'image/png' ? 1.5 : 0.1), 0);
+
+    const out = await shrink(bytes(1024, 'image/png'), page.imageUpload);
+
+    expect(out.type).toBe('image/png');
+    expect([canvas.width, canvas.height]).toEqual([2048, 1536]);
+});
+
+test('a heavy opaque PNG that needs no scaling becomes a JPEG too', async () => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 2560, height: 1440, close: () => {} }));
+    const { canvas } = canvasAnswering((type) => (type === 'image/png' ? 1 : 0.4));
+
+    const out = await shrink(bytes(1024, 'image/png'), page.imageUpload);
+
+    expect(out.type).toBe('image/jpeg');
+    expect([canvas.width, canvas.height]).toEqual([2560, 1440]);
+});
+
 test('a heavy PNG with transparency stays a PNG and is scaled', async () => {
     vi.stubGlobal('createImageBitmap', async () => ({ width: 3000, height: 4000, close: () => {} }));
     const { canvas } = canvasAnswering(() => 0.5, 0);
@@ -148,7 +169,7 @@ test('a heavy PNG with transparency stays a PNG and is scaled', async () => {
     const out = await shrink(bytes(1024, 'image/png'), page.imageUpload);
 
     expect(out.type).toBe('image/png');
-    expect([canvas.width, canvas.height]).toEqual([1920, 2560]);
+    expect([canvas.width, canvas.height]).toEqual([1536, 2048]);
 });
 
 test.each([

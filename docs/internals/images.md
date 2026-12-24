@@ -197,7 +197,9 @@ percent even comes out heavier than it was. Such pictures are light at their own
 server can decode whole (`ImageUploadPolicy::whole()`) is first written at that size, and stays so up to
 `whole_jpeg_kb` or `whole_png_kb`. One over it, as most photos are, is scaled to `max_edge` on its long
 side, or, where PHP's memory does not hold a square of that edge, to `as_picked_edge`. A PNG over it with no
-transparency is written as a JPEG instead, by the same two steps.
+transparency is written as a JPEG instead, by the same two steps; one with transparency is scaled to
+`as_picked_edge`, where a cut-out photo still fits the upload cap as a PNG. The check reads a small copy, so
+a clear spot of a few pixels in a large picture can be missed.
 
 An elongated picture, a flyer or a long screenshot, would come out of `max_edge` too narrow for its text to
 be read, so it is scaled to `elongated_short_edge` on its short side instead, as long as its long side stays
