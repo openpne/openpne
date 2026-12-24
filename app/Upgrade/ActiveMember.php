@@ -48,28 +48,39 @@ final class ActiveMember
     }
 
     /**
+     * SQL: the member `$table`.`$column` names, or NULL where the source has no such member row, for
+     * the columns OpenPNE 3 clears when the member withdraws. A site converted from OpenPNE 2 keeps
+     * the withdrawn member's id there instead.
+     */
+    public static function knownMember(string $table, string $column): string
+    {
+        return '(SELECT `known_member`.`id` FROM '.SourceRef::table('member')." AS `known_member` WHERE `known_member`.`id` = `{$table}`.`{$column}`)";
+    }
+
+    /**
      * Every OpenPNE 3 FK onto `member.id` that no step drops through memberRefs(), with its treatment
      * (docs/internals/upgrade.md, "Members who never activated"). A REFUSE `scope` replaces the FROM
      * step's filter and must describe every row whose member id reaches a target column;
-     * `scopeColumns` are the extra columns it reads.
+     * `scopeColumns` are the extra columns it reads. `missingAuthor` marks a column read through
+     * knownMember(): only its inactive members are refused, and the missing ones are a warning.
      *
-     * @return array<string, array{treatment: string, scope?: string, scopeBranches?: array<string, string>, scopeColumns?: list<string>, reason?: string}>
+     * @return array<string, array{treatment: string, scope?: string, scopeBranches?: array<string, string>, scopeColumns?: list<string>, missingAuthor?: true, reason?: string}>
      */
     public static function references(): array
     {
         return [
             // --- REFUSE: content, where an inactive author is an assumption violation ---
             'diary.member_id' => ['treatment' => self::REFUSE],
-            'diary_comment.member_id' => ['treatment' => self::REFUSE],
-            'community_topic.member_id' => ['treatment' => self::REFUSE],
-            'community_topic_comment.member_id' => ['treatment' => self::REFUSE],
-            'community_event.member_id' => ['treatment' => self::REFUSE],
-            'community_event_comment.member_id' => ['treatment' => self::REFUSE],
+            'diary_comment.member_id' => ['treatment' => self::REFUSE, 'missingAuthor' => true],
+            'community_topic.member_id' => ['treatment' => self::REFUSE, 'missingAuthor' => true],
+            'community_topic_comment.member_id' => ['treatment' => self::REFUSE, 'missingAuthor' => true],
+            'community_event.member_id' => ['treatment' => self::REFUSE, 'missingAuthor' => true],
+            'community_event_comment.member_id' => ['treatment' => self::REFUSE, 'missingAuthor' => true],
             'community_event_member.member_id' => ['treatment' => self::REFUSE],
-            'message.member_id' => ['treatment' => self::REFUSE],
+            'message.member_id' => ['treatment' => self::REFUSE, 'missingAuthor' => true],
             // Scoped to both paths out of this table (every receipt of a sent message, and the one
             // send-list row folded onto a draft), not the FROM step's sent-only filter.
-            'message_send_list.member_id' => ['treatment' => self::REFUSE,
+            'message_send_list.member_id' => ['treatment' => self::REFUSE, 'missingAuthor' => true,
                 'scope' => self::migratedSendListRow(), 'scopeColumns' => ['id', 'message_id']],
             // Only the selector's admin_confirm row becomes pending_admin_member_id; the other position
             // names are read for the community role, which carries no member id.

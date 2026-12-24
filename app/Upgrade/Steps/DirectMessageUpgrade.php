@@ -2,6 +2,7 @@
 
 namespace App\Upgrade\Steps;
 
+use App\Upgrade\ActiveMember;
 use App\Upgrade\Column;
 use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
@@ -23,7 +24,7 @@ class DirectMessageUpgrade extends UpgradeStep
     {
         return [
             'id' => Column::source('id'),
-            'sender_id' => Column::source('member_id'),
+            'sender_id' => Column::expr(ActiveMember::knownMember('message', 'member_id'), uses: ['member_id']),
             'draft_recipient_id' => Column::expr($this->draftRecipientExpr(), uses: ['is_send', 'id']),
             'subject' => Column::source('subject'),
             'body' => Column::source('body'),
@@ -73,7 +74,7 @@ class DirectMessageUpgrade extends UpgradeStep
     private function draftRecipientExpr(): string
     {
         return 'CASE WHEN `is_send` = 0 THEN '
-            .'(SELECT `message_send_list`.`member_id` FROM '.SourceRef::table('message_send_list').' `message_send_list` '
+            .'(SELECT '.ActiveMember::knownMember('message_send_list', 'member_id').' FROM '.SourceRef::table('message_send_list').' `message_send_list` '
             .'WHERE `message_send_list`.`message_id` = `message`.`id` AND '.self::draftRecipientRowSelector().' LIMIT 1) '
             .'ELSE NULL END';
     }

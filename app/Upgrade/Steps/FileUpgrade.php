@@ -5,6 +5,7 @@ namespace App\Upgrade\Steps;
 use App\Upgrade\ActiveMember;
 use App\Upgrade\Audience;
 use App\Upgrade\Column;
+use App\Upgrade\SourceParents;
 use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
@@ -60,13 +61,14 @@ class FileUpgrade extends UpgradeStep
      * The OpenPNE 3 `table.file_id` references this step assigns an owner to, keyed by "table.column"
      * (suffixed "#type" where one column is owned by several types with disjoint `extra`s) for the
      * coverage audit. Each value is the morph alias plus the columns the owner id is read from:
-     * `id` the owner-id source column, optional `extra` an extra correlation appended to the WHERE.
+     * `id` the owner-id source column, optional `extra` an extra correlation appended to the WHERE. A row
+     * whose own parent is gone owns nothing, as its step leaves it behind (SourceParents).
      *
      * @return array<string, array{type: string, table: string, file: string, id: string, extra?: string}>
      */
     public function ownedFileReferences(): array
     {
-        return [
+        $references = [
             // Only an activated member owns the avatar: MemberImageUpgrade drops the join row for a
             // skipped one, so claiming it here would point related_entity_id at no member.
             'member_image.file_id' => ['type' => 'member', 'table' => 'member_image', 'file' => 'file_id', 'id' => 'member_id',
@@ -80,7 +82,7 @@ class FileUpgrade extends UpgradeStep
             'community_topic_comment_image.file_id' => ['type' => 'groupTopicComment', 'table' => 'community_topic_comment_image', 'file' => 'file_id', 'id' => 'post_id'],
             'community_event_image.file_id' => ['type' => 'groupEvent', 'table' => 'community_event_image', 'file' => 'file_id', 'id' => 'post_id'],
             'community_event_comment_image.file_id' => ['type' => 'groupEventComment', 'table' => 'community_event_comment_image', 'file' => 'file_id', 'id' => 'post_id'],
-            'message_file.file_id' => ['type' => 'directMessage', 'table' => 'message_file', 'file' => 'file_id', 'id' => 'message_id', 'extra' => ' AND '.DirectMessageUpgrade::parentExists('message_file', 'message_id')],
+            'message_file.file_id' => ['type' => 'directMessage', 'table' => 'message_file', 'file' => 'file_id', 'id' => 'message_id'],
             // The banner image row itself is the owner (groups/messages own by the parent id;
             // banners own through the banner_image pool, mirroring how the app stores them).
             'banner_image.file_id' => ['type' => 'bannerImage', 'table' => 'banner_image', 'file' => 'file_id', 'id' => 'id'],
@@ -91,6 +93,15 @@ class FileUpgrade extends UpgradeStep
             'activity_image.file_id#groupMessage' => ['type' => 'groupMessage', 'table' => 'activity_image', 'file' => 'file_id', 'id' => 'activity_data_id',
                 'extra' => ' AND '.ActivityThread::imageOf(ActivityThread::landsInGroup('activity_data'))],
         ];
+
+        foreach ($references as &$reference) {
+            $parents = SourceParents::carried($reference['table']);
+            if ($parents !== null) {
+                $reference['extra'] = ($reference['extra'] ?? '').' AND '.$parents;
+            }
+        }
+
+        return $references;
     }
 
     /**
@@ -133,15 +144,15 @@ class FileUpgrade extends UpgradeStep
 
     /**
      * One reference's owner rows as a SELECT of file_id / owner_type / owner_id, for a query over every
-     * owner at once (the shared-file preflight).
+     * owner at once (the shared-file preflight). Two rows naming a file that is gone share nothing.
      *
      * @param  array{type: string, table: string, file: string, id: string, extra?: string}  $reference
      */
     public static function ownerRowsSelect(array $reference): string
     {
         return sprintf(
-            "SELECT `%2\$s`.`%3\$s` AS `file_id`, '%4\$s' AS `owner_type`, `%2\$s`.`%5\$s` AS `owner_id` FROM %1\$s AS `%2\$s` WHERE `%2\$s`.`%3\$s` IS NOT NULL%6\$s",
-            SourceRef::table($reference['table']), $reference['table'], $reference['file'], $reference['type'], $reference['id'], $reference['extra'] ?? '',
+            "SELECT `%2\$s`.`%3\$s` AS `file_id`, '%4\$s' AS `owner_type`, `%2\$s`.`%5\$s` AS `owner_id` FROM %1\$s AS `%2\$s` WHERE EXISTS (SELECT 1 FROM %7\$s AS `held` WHERE `held`.`id` = `%2\$s`.`%3\$s`)%6\$s",
+            SourceRef::table($reference['table']), $reference['table'], $reference['file'], $reference['type'], $reference['id'], $reference['extra'] ?? '', SourceRef::table('file'),
         );
     }
 

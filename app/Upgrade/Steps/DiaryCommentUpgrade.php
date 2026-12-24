@@ -2,6 +2,7 @@
 
 namespace App\Upgrade\Steps;
 
+use App\Upgrade\ActiveMember;
 use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
@@ -21,7 +22,7 @@ class DiaryCommentUpgrade extends UpgradeStep
         return [
             'id' => Column::source('id'),
             'diary_id' => Column::source('diary_id'),
-            'member_id' => Column::source('member_id'),
+            'member_id' => Column::expr(ActiveMember::knownMember('diary_comment', 'member_id'), uses: ['member_id']),
             'number' => Column::source('number'),
             'body' => Column::source('body'),
             'created_at' => Column::source('created_at'),

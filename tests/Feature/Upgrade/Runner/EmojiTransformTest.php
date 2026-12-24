@@ -84,6 +84,25 @@ class EmojiTransformTest extends UpgradeSqlTestCase
         $this->assertEquals($plainUpdatedAt, $plain->fresh()->updated_at);
     }
 
+    public function test_a_body_with_no_room_for_the_emoji_keeps_its_codes(): void
+    {
+        // [i:1] is five bytes and its emoji six; the column holds 65,535.
+        $full = str_repeat('[i:1]', 10).str_repeat('a', 65480);
+        $diary = Diary::factory()->create(['title' => 't[i:1]', 'body' => $full]);
+        $next = Diary::factory()->create(['body' => 'b[i:98]']);
+
+        $lines = $this->runTransform(['diaries']);
+
+        $this->assertSame($full, $diary->fresh()->body);
+        $this->assertSame('b'.EmojiMap::convert('[i:98]'), $next->fresh()->body);
+        $this->assertContains('WARN '.EmojiTransform::W_NO_ROOM.': '.EmojiTransform::noRoomMessage('diaries', 1, [$diary->id]), $lines);
+        $this->assertDatabaseHas('openpne4_upgrade_state', ['step_key' => 'emoji_diaries', 'status' => UpgradeState::STATUS_COMPLETED]);
+
+        // Stopped after that chunk: the resume starts past the row and still names it.
+        UpgradeState::query()->where('step_key', 'emoji_diaries')->update(['status' => UpgradeState::STATUS_RUNNING]);
+        $this->assertContains('WARN '.EmojiTransform::W_NO_ROOM.': '.EmojiTransform::noRoomMessage('diaries', 1, [$diary->id]), $this->runTransform(['diaries']));
+    }
+
     public function test_only_changed_rows_are_counted(): void
     {
         Diary::factory()->create(['title' => 'a[i:1]', 'body' => 'plain']);            // rewritten

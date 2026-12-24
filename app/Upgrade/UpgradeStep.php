@@ -134,8 +134,8 @@ abstract class UpgradeStep
     }
 
     /**
-     * The step's WHERE clause: its own filter() plus a guard per memberRefs() entry. Everything that
-     * reads the filter must read it through here — the compiler emits it, and the verifier counts the
+     * The step's WHERE clause: its own filter(), a guard per memberRefs() entry, and the rows its
+     * source table hangs on (SourceParents). Everything that reads the filter must read it through here — the compiler emits it, and the verifier counts the
      * source rows with it, so a guard missing from either side would show up as a row-count mismatch.
      */
     final public function effectiveFilter(): ?string
@@ -144,6 +144,11 @@ abstract class UpgradeStep
             fn (string $column): string => ActiveMember::referenceGuard($this->sourceTable(), $column),
             $this->memberRefs(),
         );
+
+        $parents = SourceParents::carried($this->sourceTable());
+        if ($parents !== null) {
+            $clauses[] = $parents;
+        }
 
         if ($this->filter() !== null) {
             array_unshift($clauses, '('.$this->filter().')');
@@ -176,7 +181,7 @@ abstract class UpgradeStep
                 $used[$name] = true;
             }
         }
-        foreach (array_merge($this->filterColumns(), $this->memberRefs()) as $name) {
+        foreach (array_merge($this->filterColumns(), $this->memberRefs(), array_keys(SourceParents::OF[$this->sourceTable()] ?? [])) as $name) {
             $used[$name] = true;
         }
 

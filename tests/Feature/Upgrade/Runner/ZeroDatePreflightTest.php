@@ -7,7 +7,6 @@ use App\Upgrade\Runner\ZeroDatePreflight;
 use App\Upgrade\SourceSchema;
 use App\Upgrade\Steps\DiaryUpgrade;
 use App\Upgrade\Steps\DirectMessageUpgrade;
-use App\Upgrade\Steps\GroupEventUpgrade;
 use App\Upgrade\Steps\GroupJoinRequestUpgrade;
 use App\Upgrade\Steps\GroupMemberUpgrade;
 use App\Upgrade\Steps\MemberProfileUpgrade;
@@ -31,7 +30,7 @@ class ZeroDatePreflightTest extends UpgradeSqlTestCase
 
     protected function sourceTables(): array
     {
-        return ['member', 'member_config', 'community_member', 'community_member_position', 'community_event', 'message', 'message_send_list', 'deleted_message', 'message_type', 'profile', 'profile_option', 'member_profile'];
+        return ['member', 'member_config', 'community_member', 'community_member_position', 'message', 'message_send_list', 'deleted_message', 'message_type', 'profile', 'profile_option', 'member_profile'];
     }
 
     protected function tearDown(): void
@@ -87,6 +86,7 @@ class ZeroDatePreflightTest extends UpgradeSqlTestCase
         // GroupMemberUpgrade copies updated_at under is_pre = 0; GroupJoinRequestUpgrade (is_pre = 1) does not copy it.
         $this->seedCommunityMember(1, $member->id, isPre: 1);
         $this->seedCommunityMember(2, $member->id, isPre: 0);
+        $this->seedReferencedRows();
         $this->withoutStrictMode(fn () => DB::table('community_member')->where('id', 1)->update(['updated_at' => self::ZERO]));
 
         $this->assertSame([], $this->inspect([new GroupMemberUpgrade, new GroupJoinRequestUpgrade]));
@@ -101,12 +101,14 @@ class ZeroDatePreflightTest extends UpgradeSqlTestCase
 
     public function test_a_nullable_source_column_offers_null(): void
     {
-        $this->seedEvent(5);
-        $this->withoutStrictMode(fn () => DB::table('community_event')->where('id', 5)->update(['application_deadline' => self::ZERO]));
+        $member = $this->activeMember();
+        DB::table('profile')->insert(['id' => 10, 'name' => 'op_preset_birthday', 'form_type' => 'date', 'value_type' => 'string', 'default_public_flag' => 1, 'created_at' => '2018-01-01 00:00:00', 'updated_at' => '2018-01-01 00:00:00']);
+        $this->seedMemberProfile(1000, $member->id, 10);
+        $this->withoutStrictMode(fn () => DB::table('member_profile')->where('id', 1000)->update(['value' => '2010-00-00', 'value_datetime' => '2010-00-00 00:00:00']));
 
-        $errors = $this->inspect([new GroupEventUpgrade]);
+        $errors = $this->inspect([new MemberProfileUpgrade]);
 
-        $this->assertSame([ZeroDatePreflight::zeroDateMessage('GroupEventUpgrade', 'group_events', 'application_deadline', 'community_event', ['application_deadline'], false, 1, [5], true)], $errors);
+        $this->assertCount(1, $errors);
         $this->assertStringContainsString('(or NULL)', $errors[0]);
     }
 
@@ -141,7 +143,7 @@ class ZeroDatePreflightTest extends UpgradeSqlTestCase
         ], $this->inspect([new DirectMessageUpgrade]));
     }
 
-    public function test_a_zero_last_login_read_by_subquery_is_an_error(): void
+    public function test_a_zero_last_login_is_a_member_who_never_signed_in(): void
     {
         $member = $this->activeMember();
         $this->withoutStrictMode(fn () => DB::table('member_config')->insert([
@@ -149,11 +151,7 @@ class ZeroDatePreflightTest extends UpgradeSqlTestCase
             'name_value_hash' => md5('lastLogin'.self::ZERO), 'created_at' => '2018-01-01 00:00:00', 'updated_at' => '2018-01-01 00:00:00',
         ]));
 
-        // Both the carried value (the step's own SELECT) and the row it is read from are named.
-        $this->assertSame([
-            ZeroDatePreflight::zeroDateMessage('MemberUpgrade', 'members', 'last_login_at', 'member', [], true, 1, [$member->id], false),
-            ZeroDatePreflight::zeroDateReadMessage('MemberUpgrade', 'member_config', 'value_datetime', 1, [70], true),
-        ], $this->inspect([new MemberUpgrade]));
+        $this->assertSame([], $this->inspect([new MemberUpgrade]));
     }
 
     public function test_a_sentinel_the_step_maps_to_null_is_not_an_error_but_a_zero_month_is(): void
@@ -254,11 +252,6 @@ class ZeroDatePreflightTest extends UpgradeSqlTestCase
     private function seedCommunityMember(int $id, int $memberId, int $isPre): void
     {
         DB::table('community_member')->insert(['id' => $id, 'community_id' => 1, 'member_id' => $memberId, 'is_pre' => $isPre, 'is_receive_mail_pc' => 0, 'is_receive_mail_mobile' => 0, 'created_at' => '2018-01-01 00:00:00', 'updated_at' => '2018-01-01 00:00:00']);
-    }
-
-    private function seedEvent(int $id): void
-    {
-        DB::table('community_event')->insert(['id' => $id, 'community_id' => 1, 'member_id' => null, 'name' => 'Event', 'body' => 'Body', 'event_updated_at' => '2019-06-07 01:02:03', 'open_date' => '2019-07-01 00:00:00', 'open_date_comment' => '', 'area' => '', 'application_deadline' => '2019-06-30 00:00:00', 'capacity' => 20, 'created_at' => '2018-03-04 12:34:56', 'updated_at' => '2019-06-07 01:02:03']);
     }
 
     private function seedMessage(int $id, int $memberId, int $isDeleted): void

@@ -51,6 +51,7 @@ class GroupEventImageUpgradeSqlTest extends UpgradeSqlTestCase
 
     private function runUpgrade(UpgradeStep $step): void
     {
+        $this->seedReferencedRows();
         DB::statement((new InsertSelectCompiler)->compile($step));
     }
 

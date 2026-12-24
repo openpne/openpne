@@ -30,6 +30,7 @@ class GroupUpgradeSqlTest extends UpgradeSqlTestCase
     {
         return [
             'member',
+            'file',
             'community_category',
             'community',
             'community_config',
@@ -218,6 +219,7 @@ class GroupUpgradeSqlTest extends UpgradeSqlTestCase
             'created_at' => '2016-01-01 00:00:00',
             'updated_at' => '2016-01-01 00:00:00',
         ]);
+        DB::table('file')->insert(['id' => 42, 'name' => 'top', 'type' => 'image/png', 'created_at' => '2016-02-02 00:00:00', 'updated_at' => '2016-02-02 00:00:00']);
         $this->seedGroup(120, 'Photo Club', categoryId: null, fileId: 42);
 
         $this->runUpgrade(new GroupUpgrade);
@@ -287,6 +289,7 @@ class GroupUpgradeSqlTest extends UpgradeSqlTestCase
 
     private function runUpgrade(UpgradeStep $step): void
     {
+        $this->seedReferencedRows();
         DB::statement((new InsertSelectCompiler)->compile($step));
     }
 

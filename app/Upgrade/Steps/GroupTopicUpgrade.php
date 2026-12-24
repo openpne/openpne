@@ -2,6 +2,7 @@
 
 namespace App\Upgrade\Steps;
 
+use App\Upgrade\ActiveMember;
 use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
@@ -21,7 +22,7 @@ class GroupTopicUpgrade extends UpgradeStep
         return [
             'id' => Column::source('id'),
             'group_id' => Column::source('community_id'),
-            'member_id' => Column::source('member_id'),
+            'member_id' => Column::expr(ActiveMember::knownMember('community_topic', 'member_id'), uses: ['member_id']),
             'name' => Column::source('name'),
             'body' => Column::source('body'),
             'bumped_at' => Column::source('created_at'),

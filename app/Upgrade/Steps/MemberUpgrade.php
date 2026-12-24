@@ -87,21 +87,22 @@ class MemberUpgrade extends UpgradeStep
     /** The latest `member_config` value for a name (no (member_id, name) unique exists), else NULL. */
     private function memberConfigValueLatest(string $name): string
     {
-        return $this->memberConfigLatest('value', $name);
+        return $this->memberConfigLatest('`value`', $name);
     }
 
     /**
      * The typed `value_datetime` of the latest row, not the free-text `value` copy OpenPNE 3 writes
-     * beside it: strict sql_mode would abort the step on a malformed text date.
+     * beside it: strict sql_mode would abort the step on a malformed text date. A site converted from OpenPNE 2
+     * holds the zero date for a member who never signed in.
      */
     private function memberConfigDatetimeLatest(string $name): string
     {
-        return $this->memberConfigLatest('value_datetime', $name);
+        return $this->memberConfigLatest(Column::zeroDateAsNull('`value_datetime`'), $name);
     }
 
-    private function memberConfigLatest(string $column, string $name): string
+    private function memberConfigLatest(string $select, string $name): string
     {
-        return "(SELECT `{$column}` FROM ".SourceRef::table('member_config')." WHERE `member_id` = `member`.`id` AND `name` = '{$name}' ORDER BY `id` DESC LIMIT 1)";
+        return "(SELECT {$select} FROM ".SourceRef::table('member_config')." WHERE `member_id` = `member`.`id` AND `name` = '{$name}' ORDER BY `id` DESC LIMIT 1)";
     }
 
     /**

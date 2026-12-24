@@ -403,6 +403,7 @@ final class StepRegistry
         return [
             // Flattened onto typed groups columns.
             'register_policy' => 'groups.register_policy (open→Open, close→Approval; missing→Open), GroupUpgrade.',
+            'register_poricy' => 'groups.register_policy where the community has no register_policy: the name a conversion from OpenPNE 2 wrote it under.',
             'description' => 'groups.description, GroupUpgrade.',
             'public_flag' => 'groups.topic_read_access (public→Everyone, auth_commu_member→MembersOnly; missing→Everyone), GroupUpgrade. Shared read gate for both the topic board and events (OpenPNE 3 reads the same config for both).',
             'topic_authority' => 'groups.topic_post_authority (public→Members, admin_only→AdminsOnly; missing→Members), GroupUpgrade. Shared post gate for both the topic board and events.',

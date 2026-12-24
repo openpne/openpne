@@ -2,6 +2,7 @@
 
 namespace App\Upgrade\Steps;
 
+use App\Upgrade\ActiveMember;
 use App\Upgrade\Column;
 use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
@@ -23,7 +24,7 @@ class DirectMessageRecipientUpgrade extends UpgradeStep
         return [
             'id' => Column::source('id'),
             'direct_message_id' => Column::source('message_id'),
-            'recipient_id' => Column::source('member_id'),
+            'recipient_id' => Column::expr(ActiveMember::knownMember('message_send_list', 'member_id'), uses: ['member_id']),
             'read_at' => Column::expr('CASE WHEN `is_read` = 1 THEN `message_send_list`.`updated_at` ELSE NULL END', uses: ['is_read', 'updated_at']),
             'recipient_deleted_at' => Column::expr($this->deletedAtExpr(), uses: ['is_deleted', 'member_id', 'id', 'updated_at']),
             'recipient_purged_at' => Column::expr($this->purgedAtExpr(), uses: ['is_deleted', 'member_id', 'id']),
