@@ -8,18 +8,13 @@ use App\Features\Group\Queries\SearchGroups;
 use App\Features\GroupTalk\Queries\GroupTalkMentionCandidates;
 use App\Features\Member\Queries\SearchMembers;
 use App\Features\Timeline\Queries\MentionCandidates;
-use App\Filament\Resources\Profiles\Pages\ListProfiles;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\Member;
 use App\Models\MemberProfile;
 use App\Models\Profile;
-use Filament\Facades\Filament;
-use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -40,7 +35,6 @@ class SearchCollationSitesTest extends TestCase
             'timeline mention candidates' => ['mentionCandidate'],
             'talk mention candidates' => ['talkMentionCandidate'],
             'message recipient candidates' => ['recipientCandidate'],
-            'admin profile field search by caption' => ['profileCaption'],
         ];
     }
 
@@ -161,19 +155,5 @@ class SearchCollationSitesTest extends TestCase
         $member = Member::factory()->create(['name' => $stored]);
 
         return app(RecipientCandidates::class)(Member::factory()->create(), $term)->contains($member);
-    }
-
-    private function profileCaption(string $stored, string $term): bool
-    {
-        Filament::setCurrentPanel('admin');
-        $this->actingAsAdmin();
-        // The name column is searched too, and the factory's names carry an underscore.
-        $profile = Profile::factory()->create(['form_type' => 'input', 'name' => 'f'.Str::lower(Str::random(12))]);
-        $profile->setTranslation('ja_JP', $stored);
-        $profile->setTranslation('en', $stored);
-
-        $records = Livewire::test(ListProfiles::class)->searchTable($term)->instance()->getTableRecords();
-
-        return collect($records instanceof Paginator ? $records->items() : $records)->contains(fn (Profile $row): bool => $row->is($profile));
     }
 }

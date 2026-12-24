@@ -33,6 +33,10 @@ final class AdminApp
     public const ITEMS = [
         Items\Navigations::class,
         Items\Gadgets::class,
+        Items\Profiles::class,
+        Items\GroupCategories::class,
+        Items\SiteReactions::class,
+        Items\SiteStickers::class,
     ];
 
     /** @var list<class-string<SettingsScreen>> */

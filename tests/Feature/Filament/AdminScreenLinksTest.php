@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Admin\Items\GroupCategories;
 use App\Admin\Settings\Screens\DiarySettings;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Admin\Settings\Screens\TimelineSettings;
@@ -18,7 +19,6 @@ use App\Filament\Pages\LandingPageSettings;
 use App\Filament\Pages\LoginScreenSettings;
 use App\Filament\Pages\ThemeSettings;
 use App\Filament\Resources\Diaries\Pages\ListDiaries;
-use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Filament\Resources\Groups\Pages\ListGroups;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
@@ -65,8 +65,8 @@ class AdminScreenLinksTest extends TestCase
         $links = [
             InviteMembers::class => [RegistrationSettings::getUrl()],
             ListDiaries::class => [DiarySettings::getUrl()],
-            ListGroups::class => [GroupSettings::getUrl(), GroupCategoryResource::getUrl('index')],
-            GroupSettings::class => [GroupCategoryResource::getUrl('index')],
+            ListGroups::class => [GroupSettings::getUrl(), GroupCategories::getUrl()],
+            GroupSettings::class => [GroupCategories::getUrl()],
             LoginScreenSettings::class => [LandingPageSettings::getUrl()],
             LandingPageSettings::class => [LoginScreenSettings::getUrl()],
             FeatureSettings::class => [DiarySettings::getUrl(), TimelineSettings::getUrl(), GroupSettings::getUrl()],

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
-type Values = Record<string, string | number | boolean | File | null | (string | number)[]>;
+type Values = Record<string, string | number | boolean | File | null | (string | number)[] | Record<string, string | number>[]>;
 
 /** App\Admin\Items\ItemsScreen::pageProps() */
 export interface ItemFormProps<V> extends ScreenProps {
@@ -27,15 +27,18 @@ export function useItemForm<V extends object>({ values, isNew, saveUrl }: ItemFo
     const current = { ...values, ...form.data } as V;
     useUnsavedGuard(Object.keys(form.data).length > 0);
 
-    const change = (changes: Partial<V>) => {
-        const next: Values = { ...form.data, ...(changes as Values) };
-        for (const name of Object.keys(changes)) {
-            if (next[name] === (values as Values)[name]) {
-                delete next[name];
+    // On what the form holds by then: a picture is set a second time once it has been made smaller.
+    const change = (changes: Partial<V>) =>
+        form.setData((data: Values) => {
+            const next: Values = { ...data, ...(changes as Values) };
+            for (const name of Object.keys(changes)) {
+                if (next[name] === (values as Values)[name]) {
+                    delete next[name];
+                }
             }
-        }
-        form.setData(next);
-    };
+
+            return next;
+        });
 
     return {
         values: current,
@@ -48,7 +51,7 @@ export function useItemForm<V extends object>({ values, isNew, saveUrl }: ItemFo
             onChange: (event: { target: { value: string } }) => change({ [name]: event.target.value } as unknown as Partial<V>),
         }),
         /** For a change that takes others with it. */
-        replace: (next: (changes: Values) => Values) => form.setData(next(form.data)),
+        replace: (next: (changes: Values) => Values) => form.setData(next),
         save: () => {
             if (!form.processing) {
                 form.transform((data) => (isNew ? { ...(values as Values), ...data } : data));

@@ -25,6 +25,11 @@ the rest. Class names leave out the leading `App\`.
   `resources/js/admin/pages/gadget-form.tsx` and `navigation-form.tsx`, and `Filament\Pages\GadgetLayoutSettings` is the class of
   the same name in `Admin\Settings\Screens`. A gadget kind the site added needs no change: the form is drawn from its `configFields()`.
   Their order is set by dragging, or with the arrow keys, and no longer by a number.
+- **Profile items, group categories, reactions and picture stickers are no longer Filament resources**:
+  `Filament\Resources\` `Profiles`, `GroupCategories`, `SiteReactions` and `SiteStickers` are the classes of the same names in
+  `Admin\Items`, with their forms in `resources/js/admin/pages` (`profile-form.tsx`, `group-category-form.tsx`,
+  `reaction-form.tsx`, `sticker-form.tsx`). A field the site added goes in the class's `values()`, `rules()` and `save()`, and in the
+  form. The options of a profile item are saved with its form.
 - **A package or a page of the site's own that links to a moved screen by its old name** (that route, or
   `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
   is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on

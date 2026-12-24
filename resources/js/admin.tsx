@@ -3,10 +3,14 @@ import { LaravelReactI18nProvider } from 'laravel-react-i18n';
 import { createRoot } from 'react-dom/client';
 import { AdminLayout } from '@/admin/admin-layout';
 import GadgetFormPage from '@/admin/pages/gadget-form';
+import GroupCategoryFormPage from '@/admin/pages/group-category-form';
 import ItemsPage from '@/admin/pages/items';
 import MembersPage from '@/admin/pages/members';
 import NavigationFormPage from '@/admin/pages/navigation-form';
+import ProfileFormPage from '@/admin/pages/profile-form';
+import ReactionFormPage from '@/admin/pages/reaction-form';
 import SettingsPage from '@/admin/pages/settings';
+import StickerFormPage from '@/admin/pages/sticker-form';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
 import { SyncLocaleWithServer } from '@/components/sync-locale';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -23,6 +27,10 @@ const pages = {
     items: ItemsPage,
     'navigation-form': NavigationFormPage,
     'gadget-form': GadgetFormPage,
+    'group-category-form': GroupCategoryFormPage,
+    'profile-form': ProfileFormPage,
+    'reaction-form': ReactionFormPage,
+    'sticker-form': StickerFormPage,
 };
 
 installUnsavedGuard(router);

@@ -102,6 +102,11 @@
 
 @theme {
     --color-youtube: #ff0000;
+    /* The page of either mode, to show something on both at once. */
+    --color-sample-light: #fff;
+    --color-sample-light-text: #44403c;
+    --color-sample-dark: #1c1917;
+    --color-sample-dark-text: #d6d3d1;
 }
 
 /* The nav drawer's slide, from the edge its trigger stands on. Radix keeps the sheet mounted while
