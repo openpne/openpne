@@ -6,6 +6,7 @@ import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
 import type { TimelinePostEntry } from './types';
+import { offering } from '@/lib/test-reactions';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -41,7 +42,7 @@ const reply: TimelinePostEntry = {
     editedAt: null, canEdit: false, canDelete: false,
 };
 
-const reactions = { chips: [], vocabulary: ['\u{1F44D}'], onToggle: vi.fn(), onShowReactors: vi.fn() };
+const reactions = { chips: [], vocabulary: offering('\u{1F44D}'), onToggle: vi.fn(), onShowReactors: vi.fn() };
 
 const card = {
     url: 'https://www.example.com/article',

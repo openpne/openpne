@@ -1,9 +1,10 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { DetailReactionChips, RowReactionChips, reactorNames } from './reaction-bar';
+import { DetailReactionChips, RowReactionChips, quickReactions, reactorNames } from './reaction-bar';
 import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
+import { offering } from '@/lib/test-reactions';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -14,7 +15,7 @@ afterEach(() => {
 });
 
 const chips = [{ emoji: '\u{1F44D}', count: 2, mine: false }];
-const vocabulary = ['\u{1F44D}'];
+const vocabulary = offering('\u{1F44D}');
 const url = '/timeline/7/reactions';
 
 test('a list row with chips gives a reader who may react the toggles and the add button, and no reactor button', () => {
@@ -251,4 +252,33 @@ test('a finger on a chip opens no tip and reads nothing (Radix leaves a pointerd
 
     expect(fetch).not.toHaveBeenCalled();
     expect(chip.getAttribute('aria-describedby')).toBeNull();
+});
+
+const word = { emoji: 'site:9', effect: 'rise' as const, face: { name: 'Same here', color: '#1d4ed8', imageUrl: null } };
+const picture = { emoji: 'site:4', effect: 'none' as const, face: { name: 'Onigiri', color: null, imageUrl: '/a.png' } };
+
+test('a word and a picture are named, on a chip that brings no face of its own too', () => {
+    renderWithProviders(<RowReactionChips reactions={{ chips: [{ emoji: 'site:9', count: 1, mine: true }, { emoji: 'site:4', count: 2, mine: false, face: picture.face }], vocabulary: [word, picture], onToggle: vi.fn() }} />);
+
+    expect(screen.getByRole('button', { name: 'Same here 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Onigiri 2' })).toBeTruthy();
+});
+
+test('a chip the site no longer offers asks who reacted, unless it is the reader\'s own, which is taken back', () => {
+    const onToggle = vi.fn();
+    const onShowReactors = vi.fn();
+    const chip = { emoji: 'site:9', count: 2, mine: false, face: word.face };
+    const { rerender } = renderWithProviders(<RowReactionChips reactions={{ chips: [chip], vocabulary, onToggle, onShowReactors }} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Same here 2' }));
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(onShowReactors).toHaveBeenCalledWith('site:9');
+
+    rerender(<RowReactionChips reactions={{ chips: [{ ...chip, mine: true }], vocabulary, onToggle, onShowReactors }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Same here 2' }));
+    expect(onToggle).toHaveBeenCalledWith('site:9', true);
+});
+
+test('the quick reactions leave words out', () => {
+    expect(quickReactions([word, picture, ...offering('a', 'b', 'c')]).map((option) => option.emoji)).toEqual(['site:4', 'a', 'b']);
 });

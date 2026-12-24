@@ -180,7 +180,7 @@ class TalkReactionPollTest extends TalkReactionTestCase
 
         $this->actingAs($this->memberOf($group))
             ->get("/groups/{$group->getKey()}/talk")
-            ->assertInertia(fn ($page) => $page->where('reactionVocabulary.0', $this->emoji(0)));
+            ->assertInertia(fn ($page) => $page->where('reactionVocabulary.0.emoji', $this->emoji(0)));
     }
 
     public function test_switched_off_the_version_goes_on_and_no_row_carries_a_reaction(): void

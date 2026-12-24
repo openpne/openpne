@@ -19,6 +19,9 @@ trait MigratesUpgradeTargetsOnce
 {
     use DatabaseTruncation;
 
+    /** @var list<string> its migration fills it, and nothing would again before the next test */
+    protected array $exceptTables = ['site_reactions'];
+
     protected function truncateDatabaseTables(): void
     {
         // Never touch RefreshDatabaseState off MySQL and MariaDB: on SQLite's :memory: RefreshDatabase pairs

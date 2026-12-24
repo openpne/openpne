@@ -35,7 +35,16 @@ class AddTalkReactionTool extends TalkReactionTool
 
     protected function emojiSchema(JsonSchema $schema): Type
     {
-        return $schema->string()->enum(ReactionVocabulary::all())->required()
-            ->description('One of the site\'s emoji.');
+        $names = [];
+        foreach (ReactionVocabulary::offered() as $option) {
+            if (isset($option['face'])) {
+                $names[] = $option['emoji'].' is "'.$option['face']['name'].'"';
+            }
+        }
+        $emoji = $schema->string()->required()
+            ->description('One of the site\'s reactions.'.($names === [] ? '' : ' Of its own: '.implode(', ', $names).'.'));
+
+        // An empty enum is no valid schema; the site then offers nothing, and the rule refuses whatever is sent.
+        return ($all = ReactionVocabulary::all()) === [] ? $emoji : $emoji->enum($all);
     }
 }

@@ -12,6 +12,7 @@ use App\Mcp\Tools\AddTalkReactionTool;
 use App\Mcp\Tools\ReadTalkMessagesTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Models\Member;
+use App\Models\SiteReaction;
 use App\Notifications\GroupTalk\GroupTalkReactedNotification;
 use App\Support\Feature;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +52,29 @@ class TalkReactionToolTest extends TalkToolsTestCase
         ])->assertOk();
 
         $this->assertDatabaseCount('reactions', 1);
+    }
+
+    public function test_a_word_of_the_sites_own_is_named_in_the_schema_and_the_answer(): void
+    {
+        $group = $this->group();
+        $owner = $this->memberOf($group);
+        $message = $this->say($group, $owner, 'done: deployed');
+        $word = SiteReaction::factory()->create(['name' => 'わかる']);
+        $this->acting($owner);
+
+        OpenPneServer::tool(AddTalkReactionTool::class, ['group_id' => $group->getKey(), 'message_id' => $message->getKey(), 'emoji' => $word->token()])
+            ->assertOk()
+            ->assertStructuredContent([
+                'messageId' => $message->getKey(),
+                'reactions' => [['emoji' => $word->token(), 'count' => 1, 'mine' => true, 'name' => 'わかる']],
+            ]);
+
+        $schema = app(AddTalkReactionTool::class)->toArray()['inputSchema']['properties']['emoji'];
+        $this->assertContains($word->token(), $schema['enum']);
+        $this->assertStringContainsString($word->token().' is "わかる"', $schema['description']);
+
+        SiteReaction::query()->update(['is_enabled' => false]);
+        $this->assertArrayNotHasKey('enum', app(AddTalkReactionTool::class)->toArray()['inputSchema']['properties']['emoji']);
     }
 
     public function test_adding_notifies_the_messages_author(): void

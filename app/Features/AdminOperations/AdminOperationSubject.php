@@ -18,6 +18,7 @@ use App\Models\GroupTopicComment;
 use App\Models\Navigation;
 use App\Models\Profile;
 use App\Models\ProfileOption;
+use App\Models\SiteReaction;
 use App\Models\TimelinePost;
 use Illuminate\Database\Eloquent\Model;
 
@@ -40,6 +41,7 @@ enum AdminOperationSubject: string
     case Navigation = 'navigation';
     case Gadget = 'gadget';
     case BannerImage = 'banner_image';
+    case SiteReaction = 'site_reaction';
 
     public static function of(Model $record): ?self
     {
@@ -67,6 +69,7 @@ enum AdminOperationSubject: string
             Navigation::class => self::Navigation,
             Gadget::class => self::Gadget,
             BannerImage::class => self::BannerImage,
+            SiteReaction::class => self::SiteReaction,
             default => null,
         };
     }
@@ -76,6 +79,7 @@ enum AdminOperationSubject: string
     {
         return in_array($this, [
             self::GroupCategory, self::Profile, self::ProfileOption, self::Navigation, self::Gadget, self::BannerImage,
+            self::SiteReaction,
         ], true);
     }
 
@@ -98,6 +102,7 @@ enum AdminOperationSubject: string
             self::Navigation => __('Navigation item'),
             self::Gadget => __('Gadget'),
             self::BannerImage => __('Banner image'),
+            self::SiteReaction => __('Reaction'),
         };
     }
 }

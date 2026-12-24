@@ -15,6 +15,7 @@ import type { DiarySummary } from '../diary/types';
 import { TimelineFeedList } from '../timeline/feed-list';
 import { timelineReactionEndpoints } from '../timeline/reactions';
 import type { TimelinePostEntry } from '../timeline/types';
+import type { ReactionOption } from '@/lib/reactions/types';
 
 type Results =
     | { kind: 'diary'; entries: SearchEntries<DiarySummary> }
@@ -30,7 +31,7 @@ type SearchProps = PageProps &
         streamGeneration: string;
         headUrl: string | null;
         viewerId: number;
-        reactionVocabulary: string[];
+        reactionVocabulary: ReactionOption[];
     };
 
 export default function SearchIndex() {

@@ -18,7 +18,7 @@
     <script src="{{ versioned_asset('js/classic-timeline-more.js') }}" defer></script>
     <script src="{{ versioned_asset('js/classic-timeago.js') }}" defer></script>
     <script src="{{ versioned_asset('js/classic-timeline-dialogs.js') }}" defer></script>
-    @if (($reactionVocabulary ?? []) !== [])
+    @if (isset($reactionVocabulary) && auth()->check() && \App\Support\Feature::Reactions->enabled())
         @include('reactions._classic-scripts')
     @endif
 @endonce

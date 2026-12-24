@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { ReactionFace } from '@/components/reactions/reaction-face';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
 import { Spinner } from '@/components/spinner';
@@ -76,7 +77,9 @@ export function ReactorsDialog({
                         {groups.map((group) => (
                             <section key={group.emoji}>
                                 <p className="flex items-center gap-1 text-sm text-muted-foreground">
-                                    <span className="text-lg">{group.emoji}</span>
+                                    <span className="text-lg">
+                                        <ReactionFace emoji={group.emoji} face={group.face} />
+                                    </span>
                                     <span className="tabular-nums">{group.count}</span>
                                 </p>
                                 <ul className="mt-1 space-y-1">

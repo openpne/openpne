@@ -6,6 +6,7 @@ import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
 import type { TalkMessage } from './types';
+import { offering } from '@/lib/test-reactions';
 
 // useT reads the Inertia page for its term map, which a component test has no page to give it.
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
@@ -57,7 +58,7 @@ function renderRow(
                 onReply={props.onReply ?? vi.fn()}
                 onJumpToReply={props.onJumpToReply ?? vi.fn()}
                 canReply={props.canReply ?? true}
-                reactions={{ chips: [], vocabulary: ['👍'], canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
+                reactions={{ chips: [], vocabulary: offering('👍'), canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
         </ul>,
     );
@@ -75,7 +76,7 @@ function renderInertRow(onOpenActions: (row: HTMLElement) => void = vi.fn()) {
                 onReply={vi.fn()}
                 onJumpToReply={vi.fn()}
                 canReply={false}
-                reactions={{ chips: [], vocabulary: ['\u{1F44D}'], canReact: false, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
+                reactions={{ chips: [], vocabulary: offering('\u{1F44D}'), canReact: false, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
         </ul>,
     );
@@ -148,7 +149,7 @@ test.each([false, true])('a row (grouped: %s) offers reacting, replying and dele
                 onJumpToReply={vi.fn()}
                 canReply={true}
                 grouped={grouped}
-                reactions={{ chips: [], vocabulary: ['👍'], canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
+                reactions={{ chips: [], vocabulary: offering('👍'), canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
         </ul>,
     );
@@ -251,7 +252,7 @@ test('a folded row keeps its time in the gutter, spoken as well as drawn', () =>
                 onJumpToReply={vi.fn()}
                 canReply={true}
                 grouped
-                reactions={{ chips: [], vocabulary: ['👍'], canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
+                reactions={{ chips: [], vocabulary: offering('👍'), canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
         </ul>,
     );
@@ -455,7 +456,7 @@ test('a folded row by an AI account speaks the AI mark, in words no copy picks u
                 onJumpToReply={vi.fn()}
                 canReply={true}
                 grouped
-                reactions={{ chips: [], vocabulary: ['👍'], canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
+                reactions={{ chips: [], vocabulary: offering('👍'), canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
         </ul>,
     );

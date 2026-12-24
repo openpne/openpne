@@ -14,6 +14,7 @@ import { type ReactionEndpoints, useReactions } from '@/lib/reactions/use-reacti
 import { useRowActionsHint } from '@/lib/use-row-actions-hint';
 import type { TopicThread } from '@/pages/community/types';
 import { BoardCommentRow } from '@/pages/group/board-comment-row';
+import type { ReactionOption } from '@/lib/reactions/types';
 
 interface BoardCommentsProps {
     /** `/topics` or `/events`, which every address of a post and of its comments starts with. */
@@ -24,7 +25,7 @@ interface BoardCommentsProps {
     /** The comment form's post is on its way. */
     sending: boolean;
     reactionEndpoints: ReactionEndpoints;
-    reactionVocabulary: string[];
+    reactionVocabulary: ReactionOption[];
     renderGeneration: string;
     /** The comment form, or the notice in its place, under the list. */
     children: ReactNode;

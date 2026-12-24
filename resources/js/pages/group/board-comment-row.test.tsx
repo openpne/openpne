@@ -6,6 +6,7 @@ import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
 import type { TopicComment } from '@/pages/community/types';
+import { offering } from '@/lib/test-reactions';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -38,7 +39,7 @@ const comment: TopicComment = {
 };
 
 test('a group member sees the chips under the body with a way to add one', () => {
-    renderWithProviders(<BoardCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: ['\u{1F44D}'], onToggle: vi.fn(), onShowReactors: vi.fn() }} />);
+    renderWithProviders(<BoardCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: offering('\u{1F44D}'), onToggle: vi.fn(), onShowReactors: vi.fn() }} />);
 
     // At the end of the chips alone; the bar offers it only on a row with none.
     expect(screen.getAllByRole('button', { name: 'Add a reaction' })).toHaveLength(1);
@@ -47,14 +48,14 @@ test('a group member sees the chips under the body with a way to add one', () =>
 });
 
 test('a reader who is not a member sees the counts and nothing to press', () => {
-    renderWithProviders(<BoardCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: ['\u{1F44D}'] }} />);
+    renderWithProviders(<BoardCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: offering('\u{1F44D}') }} />);
 
     expect(screen.getByText('1')).toBeTruthy();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
 });
 
 test('only a deletable comment offers the delete control, as an icon in the bar rather than a link in the flow', () => {
-    renderWithProviders(<BoardCommentRow comment={{ ...comment, deletable: true }} onDelete={vi.fn()} reactions={{ chips: [], vocabulary: ['\u{1F44D}'], onToggle: vi.fn() }} />);
+    renderWithProviders(<BoardCommentRow comment={{ ...comment, deletable: true }} onDelete={vi.fn()} reactions={{ chips: [], vocabulary: offering('\u{1F44D}'), onToggle: vi.fn() }} />);
 
     const remove = screen.getByRole('button', { name: 'Delete' });
     expect(remove.textContent).toBe('');
@@ -67,7 +68,7 @@ test('a finger held on the row hands the row to the page; a press on a chip does
     stubCoarsePointer();
     const onOpenActions = vi.fn();
     const onShowReactors = vi.fn();
-    renderWithProviders(<BoardCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: ['\u{1F44D}'], onToggle: vi.fn(), onShowReactors, reactorsUrl: '/x' }} onOpenActions={onOpenActions} />);
+    renderWithProviders(<BoardCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: offering('\u{1F44D}'), onToggle: vi.fn(), onShowReactors, reactorsUrl: '/x' }} onOpenActions={onOpenActions} />);
     const row = screen.getByRole('listitem');
 
     fireEvent.pointerDown(screen.getByRole('button', { name: /1/ }), { pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10 });

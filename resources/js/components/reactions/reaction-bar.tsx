@@ -2,7 +2,9 @@ import { SmilePlus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tip, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import type { ReactionChip, ReactorGroup } from '@/lib/reactions/types';
+import { ReactionFace, faceOf } from '@/components/reactions/reaction-face';
+import { intendEffect, playIntended } from '@/lib/reactions/effects';
+import type { ReactionChip, ReactionOption, ReactorGroup } from '@/lib/reactions/types';
 import { useT } from '@/lib/i18n';
 import { useLongPress } from '@/lib/use-long-press';
 import { cn } from '@/lib/utils';
@@ -20,7 +22,7 @@ const CHIP_THEIRS = 'border-input text-muted-foreground';
 
 export interface RowReactions {
     chips: ReactionChip[];
-    vocabulary: string[];
+    vocabulary: ReactionOption[];
     /** Both absent for a reader who may not react here: the chips stay as counts. */
     onToggle?: (emoji: string, mine: boolean) => void;
     /** With an emoji when asked from that emoji's chip, so the list can lead with it. */
@@ -31,20 +33,16 @@ export interface RowReactions {
 
 /** A list row's chips: nothing at all until someone has reacted, and then the add button at the end. */
 export function RowReactionChips({ reactions }: { reactions: RowReactions }) {
-    return <ReactionChips {...chipProps(reactions)} add={reactions.chips.length > 0 ? addProps(reactions) : undefined} />;
+    return <ReactionChips {...chipProps(reactions)} onAdd={reactions.chips.length > 0 ? reactions.onToggle : undefined} />;
 }
 
 /** A detail page's one item: the add button stands with or without chips, since nothing else on the page offers it. */
 export function DetailReactionChips({ reactions }: { reactions: RowReactions }) {
-    return <ReactionChips {...chipProps(reactions)} add={addProps(reactions)} />;
+    return <ReactionChips {...chipProps(reactions)} onAdd={reactions.onToggle} />;
 }
 
 function chipProps(reactions: RowReactions) {
-    return { chips: reactions.chips, onToggle: reactions.onToggle, onShowReactors: reactions.onShowReactors, reactorsUrl: reactions.reactorsUrl };
-}
-
-function addProps(reactions: RowReactions) {
-    return reactions.onToggle === undefined ? undefined : { vocabulary: reactions.vocabulary, onPick: reactions.onToggle };
+    return { chips: reactions.chips, vocabulary: reactions.vocabulary, onToggle: reactions.onToggle, onShowReactors: reactions.onShowReactors, reactorsUrl: reactions.reactorsUrl };
 }
 
 export const ICON_BUTTON =
@@ -52,23 +50,23 @@ export const ICON_BUTTON =
 
 export function ReactionChips({
     chips,
+    vocabulary,
     onToggle,
     onShowReactors,
     reactorsUrl,
-    add,
+    onAdd,
 }: {
     chips: ReactionChip[];
+    vocabulary: ReactionOption[];
     /** Absent for a reader who may not post here: the chips stay, the way to change them does not. */
     onToggle?: (emoji: string, mine: boolean) => void;
     /** Absent for a reader the names are not offered to. */
     onShowReactors?: (emoji?: string) => void;
     reactorsUrl?: string;
-    /** Given with a vocabulary, the add button closes the row and the row is drawn even with no chips. */
-    add?: { vocabulary: string[]; onPick: (emoji: string, mine: boolean) => void };
+    /** Given with a vocabulary to pick from, the add button closes the row and the row is drawn even with no chips. */
+    onAdd?: (emoji: string, mine: boolean) => void;
 }) {
-    if (add !== undefined && add.vocabulary.length === 0) {
-        add = undefined;
-    }
+    const add = vocabulary.length > 0 ? onAdd : undefined;
     if (chips.length === 0 && add === undefined) {
         return null;
     }
@@ -79,14 +77,14 @@ export function ReactionChips({
             {chips.map((chip) =>
                 onToggle === undefined ? (
                     <span key={chip.emoji} className={cn(CHIP_BASE, chip.mine ? CHIP_MINE : CHIP_THEIRS)}>
-                        <span>{chip.emoji}</span>
+                        <ReactionFace emoji={chip.emoji} face={faceOf(chip, vocabulary)} />
                         <span className="tabular-nums">{chip.count}</span>
                     </span>
                 ) : (
-                    <Chip key={chip.emoji} chip={chip} onToggle={onToggle} onShowReactors={onShowReactors} reactorsUrl={reactorsUrl} />
+                    <Chip key={chip.emoji} chip={chip} vocabulary={vocabulary} onToggle={onToggle} onShowReactors={onShowReactors} reactorsUrl={reactorsUrl} />
                 ),
             )}
-            {add !== undefined && <ReactionAdd chips={chips} vocabulary={add.vocabulary} onPick={add.onPick} />}
+            {add !== undefined && <ReactionAdd chips={chips} vocabulary={vocabulary} onPick={add} />}
         </div>
     );
 }
@@ -100,11 +98,13 @@ const READ_AFTER_MS = 250;
  */
 function Chip({
     chip,
+    vocabulary,
     onToggle,
     onShowReactors,
     reactorsUrl,
 }: {
     chip: ReactionChip;
+    vocabulary: ReactionOption[];
     onToggle: (emoji: string, mine: boolean) => void;
     onShowReactors?: (emoji?: string) => void;
     reactorsUrl?: string;
@@ -124,6 +124,14 @@ function Chip({
         reading.current?.abort();
     };
     useEffect(() => stop, []);
+    useEffect(() => {
+        if (chip.mine && self.current !== null) {
+            playIntended(chip.emoji, self.current);
+        }
+    }, [chip.mine, chip.emoji]);
+    const option = vocabulary.find((candidate) => candidate.emoji === chip.emoji);
+    // Switched off by the site since it was given: it can be taken back but not added, so for anyone else a press names who gave it.
+    const closed = option === undefined && !chip.mine;
     // Focused before the list opens: a held finger never focused the chip, and the list gives focus back to whatever held it.
     const press = useLongPress(
         () => {
@@ -137,12 +145,22 @@ function Chip({
         <button
             ref={self}
             type="button"
-            aria-pressed={chip.mine}
-            onClick={() => onToggle(chip.emoji, chip.mine)}
+            aria-pressed={closed ? undefined : chip.mine}
+            onClick={() => {
+                if (closed) {
+                    onShowReactors?.(chip.emoji);
+
+                    return;
+                }
+                if (!chip.mine && option !== undefined) {
+                    intendEffect(option.emoji, option.effect);
+                }
+                onToggle(chip.emoji, chip.mine);
+            }}
             className={cn(CHIP_BASE, chip.mine ? CHIP_MINE : `${CHIP_THEIRS} hover:bg-accent hover:text-accent-foreground`)}
             {...press}
         >
-            <span>{chip.emoji}</span>
+            <ReactionFace emoji={chip.emoji} face={faceOf(chip, vocabulary)} />
             <span className="tabular-nums">{chip.count}</span>
         </button>
     );
@@ -223,10 +241,44 @@ const PICKER_BUTTON =
     'inline-flex items-center justify-center rounded-full border border-transparent text-lg transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 // Three is what fits before the bar crowds the row it floats over.
-export const QUICK_REACTIONS = 3;
+const QUICK_REACTIONS = 3;
+
+/** The first few of the site's order that are no wider than an emoji. */
+export function quickReactions(vocabulary: ReactionOption[]): ReactionOption[] {
+    return vocabulary.filter((option) => option.face === undefined || option.face.imageUrl !== null).slice(0, QUICK_REACTIONS);
+}
+
+/** In the site's order, with a new block wherever it turns from emoji to the site's own or back. */
+export function ReactionPicker({ chips, vocabulary, onPick, size = 'picker' }: { chips: ReactionChip[]; vocabulary: ReactionOption[]; onPick: (emoji: string, mine: boolean) => void; size?: 'picker' | 'sheet' }) {
+    const runs: { key: string; own: boolean; options: ReactionOption[] }[] = [];
+    for (const option of vocabulary) {
+        const own = option.face !== undefined;
+        const run = runs.at(-1);
+        if (run?.own === own) {
+            run.options.push(option);
+        } else {
+            runs.push({ key: option.emoji, own, options: [option] });
+        }
+    }
+
+    return (
+        <div className={cn('flex flex-col', size === 'sheet' ? 'gap-4' : 'gap-2')}>
+            {runs.map((run) => (
+                <div
+                    key={run.key}
+                    // Four emoji to a row rather than wrapping: a set meant to be scanned should not change shape with its own length.
+                    className={size === 'picker' ? 'flex flex-wrap gap-1' : run.own ? 'flex flex-wrap justify-center gap-2' : 'grid grid-cols-4 justify-items-center gap-y-2'}
+                >
+                    {/* In the sheet a held one keeps its own colours: written after these, they replace rather than sit under. */}
+                    <ReactionPickerGrid chips={chips} vocabulary={run.options} onPick={onPick} size={size} buttonClassName={size === 'sheet' ? 'size-12 text-2xl border-input bg-muted' : undefined} />
+                </div>
+            ))}
+        </div>
+    );
+}
 
 /**
- * One source for both places the picker is offered, so the two cannot drift into different answers to
+ * One source for every place an emoji is offered, so they cannot drift into different answers to
  * the same question. The buttons come loose rather than in a box: what encloses them is the caller's
  * business.
  */
@@ -234,17 +286,20 @@ export function ReactionPickerGrid({
     chips,
     vocabulary,
     onPick,
+    size = 'picker',
     buttonClassName = 'size-10',
 }: {
     chips: ReactionChip[];
-    vocabulary: string[];
+    vocabulary: ReactionOption[];
     onPick: (emoji: string, mine: boolean) => void;
+    /** How large a word or a picture is drawn. */
+    size?: 'chip' | 'picker' | 'sheet';
     /** The tap target: a cursor's bar and popover work at 32–40px, a thumb's sheet wants past the 44 floor. */
     buttonClassName?: string;
 }) {
     return (
         <>
-            {vocabulary.map((emoji) => {
+            {vocabulary.map(({ emoji, effect, face }) => {
                 const mine = chips.some((chip) => chip.emoji === emoji && chip.mine);
 
                 return (
@@ -252,10 +307,15 @@ export function ReactionPickerGrid({
                         key={emoji}
                         type="button"
                         aria-pressed={mine}
-                        onClick={() => onPick(emoji, mine)}
-                        className={cn(PICKER_BUTTON, buttonClassName, mine && 'border-selected bg-selected/10')}
+                        onClick={() => {
+                            if (!mine) {
+                                intendEffect(emoji, effect);
+                            }
+                            onPick(emoji, mine);
+                        }}
+                        className={cn(PICKER_BUTTON, buttonClassName, face?.imageUrl === null && 'w-auto px-1.5', mine && 'border-selected bg-selected/10')}
                     >
-                        {emoji}
+                        <ReactionFace emoji={emoji} face={face} size={size} />
                     </button>
                 );
             })}
@@ -270,7 +330,7 @@ export function ReactionAdd({
 }: {
     chips: ReactionChip[];
     /** What this site offers, as the page was rendered with it — never a copy held in the bundle. */
-    vocabulary: string[];
+    vocabulary: ReactionOption[];
     onPick: (emoji: string, mine: boolean) => void;
 }) {
     const t = useT();
@@ -292,9 +352,9 @@ export function ReactionAdd({
                 </PopoverTrigger>
             </Tip>
             {/* Portalled because the card the list stands in clips its overflow, and capped at four
-                columns so a set this list does not choose cannot run off a phone's edge. */}
-            <PopoverContent side="top" align="end" aria-label={t('Reactions')} className="flex w-max max-w-[13.5rem] flex-wrap gap-1">
-                <ReactionPickerGrid
+                columns so a set this list does not choose cannot run off a phone's edge, nor a long one off its top. */}
+            <PopoverContent side="top" align="end" aria-label={t('Reactions')} className="max-h-[min(24rem,var(--radix-popover-content-available-height))] w-max max-w-[13.5rem] overflow-y-auto">
+                <ReactionPicker
                     chips={chips}
                     vocabulary={vocabulary}
                     onPick={(emoji, mine) => {

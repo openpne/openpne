@@ -1,6 +1,6 @@
 # Reactions
 
-An emoji a member puts on a piece of content, in the one `reactions` table
+An emoji, or a word or picture of the site's own, that a member puts on a piece of content, in the one `reactions` table
 ([`app/Features/Reactions`](../../app/Features/Reactions)). Each surface owns its screens, its
 routes and its authorization, and shares everything below. A reaction moves no read position or
 unread count of the content it is on; it notifies the content's author through one row per content ([notifications.md](notifications.md#reaction-rows)).
@@ -18,6 +18,28 @@ code points on both engines ([stored text](text-comparison.md#stored-text)), so 
 
 ## The vocabulary
 
+What a site's members may add is the enabled rows of `site_reactions`, in `sort_order`, which
+administrators set under Reaction settings. The migration writes the eight emoji every site begins
+with, and a later one that the software should bring comes by a migration too. A row is an emoji, a word on
+one of the colors of [`ReactionColor`](../../app/Features/Reactions/ReactionColor.php), or a picture.
+
+- **`reactions.emoji` holds a token**: the emoji itself, or `site:{id}` for a word or a picture, so
+  renaming one or replacing its picture changes it wherever it was given.
+- **A chip carries its own `face`** when it is not an emoji, since a page left open, or a poll, may
+  bring one that the page's vocabulary does not have. A chip drawn ahead of the server's answer takes it
+  from the vocabulary.
+- **Switched off is a state.** What was given stays and can be taken back but not added; a press on a
+  chip the viewer does not hold opens the list of who reacted (Modern), or the chip is no button
+  (Classic). With every row switched off no page offers a way to add one.
+- **Deleting a word or a picture takes away what was given**
+  ([`DeleteSiteReaction`](../../app/Features/Reactions/Actions/DeleteSiteReaction.php)). It is
+  switched off first, and the row goes after what was given, so a deletion that breaks off can be asked
+  for again; `AddReaction` refuses a token whose row is gone, and a second sweep takes what came before
+  that. Deleting its file, as the Files list can, goes the same way through the file's observer. An open
+  talk room draws the chip until it is reloaded. An emoji's row cannot be deleted.
+- **A picture is a public File**, since a web-public diary shows its chips to guests, and is drawn from
+  its 120-pixel variant, which is still for an animated upload.
+
 [`ReactionVocabulary`](../../app/Features/Reactions/ReactionVocabulary.php) is read by the add rule
 and shipped to every page's picker as the `reactionVocabulary` prop. A prop is fixed at render time,
 so a tab left open across a deploy goes on offering what it was rendered with; the server closes
@@ -30,6 +52,14 @@ While the `reactions` feature unit is off
 to add one; the add rule and the MCP tool schema keep `all()`, behind their closed gates. Talk's
 version is handed out all the same, since a late link card is reported through it too
 ([group-talk.md](group-talk.md#the-version-is-the-second-watermark)).
+
+## The effect of a press
+
+Each row names an effect ([`effects.ts`](../../resources/js/lib/reactions/effects.ts)), and only the
+member who presses sees it. The press leaves its intent and the chip it lights plays it, since the picker
+that was pressed is gone by then; a chip lit by a poll plays nothing. Under `prefers-reduced-motion` nothing
+plays, and the admin preview says so. Classic and the admin panel ask for the effect with a
+`reaction-effect:play` event, answered by `reaction-effects-classic.ts`.
 
 ## One write path, one lock per surface
 
@@ -125,9 +155,10 @@ sends no `Accept` header has always had JSON, so the missing header cannot be wh
 
 ## Reclaiming the rows
 
-Three paths take reactions away, and only the last is a cascade:
+Four paths take reactions away, and only the last is a cascade:
 
 - the content's own delete, sweeping under the surface's lock in the same transaction;
 - the container's teardown (a group's purge, a member's withdrawal for the posts, replies, diaries
   and those diaries' comments that go with the member row), likewise under the lock;
+- the deletion of the site's own word or picture (above), which takes no surface's lock;
 - the reacting member's withdrawal (`member_id` is a real foreign key).

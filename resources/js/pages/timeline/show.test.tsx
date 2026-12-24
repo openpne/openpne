@@ -5,6 +5,7 @@ import TimelineShow from './show';
 import type { TimelinePostEntry } from './types';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
+import { offering } from '@/lib/test-reactions';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -53,7 +54,7 @@ const post: TimelinePostEntry = {
 };
 
 function renderShow(canPost: boolean, over: Record<string, unknown> = {}) {
-    inertia.page = { component: 'timeline/show', url: '/timeline/7', props: { post, replies: [], viewerId: 1, canPost, reactionVocabulary: ['\u{1F44D}'], renderGeneration: 'g1', ...over } };
+    inertia.page = { component: 'timeline/show', url: '/timeline/7', props: { post, replies: [], viewerId: 1, canPost, reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', ...over } };
 
     return renderWithProviders(<TimelineShow />);
 }

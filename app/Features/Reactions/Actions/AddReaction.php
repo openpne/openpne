@@ -8,6 +8,7 @@ use App\Features\Reactions\ReactionSurface;
 use App\Features\Reactions\ReactorLock;
 use App\Models\Member;
 use App\Models\Reaction;
+use App\Models\SiteReaction;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +25,12 @@ class AddReaction
     {
         return DB::transaction(function () use ($member, $reactable, $emoji, $surface): bool {
             if (! ReactorLock::hold($member) || ! $surface->hold($reactable)) {
+                throw new ReactionRefused;
+            }
+
+            // The rule that passed it may be older than its deletion, which sweeps what was committed before the row went.
+            $own = SiteReaction::idOf($emoji);
+            if ($own !== null && ! SiteReaction::query()->whereKey($own)->sharedLock()->exists()) {
                 throw new ReactionRefused;
             }
 

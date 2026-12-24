@@ -18,9 +18,10 @@ import { useLongPress } from '@/lib/use-long-press';
 import { cn } from '@/lib/utils';
 import { messageLink } from './message-sheet';
 import { canCopyLink, rowSheetOpens } from '@/components/row/row-sheet';
-import { ICON_BUTTON, QUICK_REACTIONS, ReactionAdd, ReactionChips, ReactionPickerGrid } from '@/components/reactions/reaction-bar';
+import { ICON_BUTTON, quickReactions, ReactionAdd, ReactionChips, ReactionPickerGrid } from '@/components/reactions/reaction-bar';
 import { PRESS_ROW, REVEAL_BAR, REVEAL_ROW } from '@/components/row/reveal-bar';
 import type { TalkMessage, TalkReplyReference } from './types';
+import type { ReactionOption } from '@/lib/reactions/types';
 
 /**
  * The excerpt is bounded server-side (`ChatPreview`); the visible cut is this line's `truncate`.
@@ -78,7 +79,7 @@ function ReplyHeader({ reference, onJump }: { reference: TalkReplyReference; onJ
  */
 export interface TalkRowReactions {
     chips: ChatReactionChip[];
-    vocabulary: string[];
+    vocabulary: ReactionOption[];
     /** Reacting is speaking in the room: a reader who may not post sees the chips and cannot move them. */
     canReact: boolean;
     onToggle: (emoji: string, mine: boolean) => void;
@@ -225,7 +226,8 @@ export function TalkMessageRow({
             <FileChips files={message.files} className="mt-2" />
             <ReactionChips
                 chips={reactions.chips}
-                onToggle={canReact ? reactions.onToggle : undefined}
+                vocabulary={reactions.vocabulary}
+                onToggle={reactions.canReact ? reactions.onToggle : undefined}
                 onShowReactors={reactions.onShowReactors}
                 reactorsUrl={reactions.reactorsUrl}
             />
@@ -244,8 +246,9 @@ export function TalkMessageRow({
                     <div className="flex items-center gap-1 pointer-coarse:hidden">
                         <ReactionPickerGrid
                             chips={reactions.chips}
-                            vocabulary={reactions.vocabulary.slice(0, QUICK_REACTIONS)}
+                            vocabulary={quickReactions(reactions.vocabulary)}
                             onPick={reactions.onToggle}
+                            size="chip"
                             buttonClassName="size-8 text-base"
                         />
                     </div>

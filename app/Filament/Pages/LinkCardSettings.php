@@ -19,7 +19,7 @@ use Illuminate\Contracts\Support\Htmlable;
  */
 class LinkCardSettings extends SettingGroupPage
 {
-    protected static ?int $navigationSort = 18;
+    protected static ?int $navigationSort = 19;
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {

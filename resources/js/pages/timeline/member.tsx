@@ -9,6 +9,7 @@ import { TimelineFeedList } from './feed-list';
 import { NewPosts } from './new-posts';
 import { timelineReactionEndpoints } from './reactions';
 import type { TimelineStream, TimelinePostAuthor } from './types';
+import type { ReactionOption } from '@/lib/reactions/types';
 
 interface MemberProps extends PageProps {
     owner: TimelinePostAuthor;
@@ -19,7 +20,7 @@ interface MemberProps extends PageProps {
     headUrl: string | null;
     /** Null on a cursor page, which holds no head to extend. */
     pollUrl: string | null;
-    reactionVocabulary: string[];
+    reactionVocabulary: ReactionOption[];
 }
 
 export default function TimelineMember() {

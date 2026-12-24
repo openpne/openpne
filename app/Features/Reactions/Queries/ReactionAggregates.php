@@ -2,6 +2,7 @@
 
 namespace App\Features\Reactions\Queries;
 
+use App\Features\Reactions\ReactionVocabulary;
 use App\Models\Member;
 use App\Support\Feature;
 use Illuminate\Database\Eloquent\Model;
@@ -19,9 +20,9 @@ class ReactionAggregates
      * @param  class-string<Model>  $reactable  the content's model; its morph alias is read from it,
      *                                          never written as a literal
      * @param  list<int>  $ids
-     * @return array<int, list<array{emoji: string, count: int, mine: bool}>> keyed by content id;
-     *                                                                        content nobody reacted to has no key at all,
-     *                                                                        and none has one while the reactions unit is off
+     * @return array<int, list<array{emoji: string, count: int, mine: bool, face?: array{name: string, color: string|null, imageUrl: string|null}}>> keyed by content id;
+     *                                                                                                                                               content nobody reacted to has no key at all,
+     *                                                                                                                                               and none has one while the reactions unit is off
      */
     public function __invoke(?Member $viewer, string $reactable, array $ids): array
     {
@@ -54,7 +55,7 @@ class ReactionAggregates
             ];
         }
 
-        return $chips;
+        return array_filter(ReactionVocabulary::dressAll($chips));
     }
 
     /** @return list<array{emoji: string, count: int, mine: bool}> */

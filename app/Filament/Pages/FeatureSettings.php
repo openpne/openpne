@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Features\AdminOperations\SettingsSnapshot;
+use App\Filament\Resources\SiteReactions\SiteReactionResource;
 use App\Filament\Support\PanelActor;
 use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
@@ -202,6 +203,7 @@ class FeatureSettings extends Page
             Feature::Diary => DiarySettings::class,
             Feature::Timeline => TimelineSettings::class,
             Feature::Group => GroupSettings::class,
+            Feature::Reactions => SiteReactionResource::class,
             default => null,
         };
     }

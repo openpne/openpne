@@ -215,7 +215,7 @@ class BoardReactionTest extends BoardReactionTestCase
                 ->where('topic.reactions', [['emoji' => $this->emoji(2), 'count' => 1, 'mine' => true]])
                 ->where('thread.comments.0.reactions', [])
                 ->where('thread.comments.1.reactions', [['emoji' => $this->emoji(1), 'count' => 1, 'mine' => true]])
-                ->where('reactionVocabulary.0', $this->emoji(0))
+                ->where('reactionVocabulary.0.emoji', $this->emoji(0))
                 ->has('renderGeneration'));
 
         $this->assertCount(2, $reads, 'one read for the body and one for the page of comments');
@@ -248,7 +248,7 @@ class BoardReactionTest extends BoardReactionTestCase
             ->assertInertia(fn ($page) => $page
                 ->where('event.reactions', [['emoji' => $this->emoji(1), 'count' => 1, 'mine' => true]])
                 ->where('thread.comments.0.reactions', [['emoji' => $this->emoji(0), 'count' => 1, 'mine' => true]])
-                ->where('reactionVocabulary.0', $this->emoji(0)));
+                ->where('reactionVocabulary.0.emoji', $this->emoji(0)));
     }
 
     /** A non-member reads the page with the counts and no way to react: `canComment` already says so. */
