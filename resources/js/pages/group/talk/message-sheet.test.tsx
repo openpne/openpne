@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { TalkMessageSheet } from './message-sheet';
 import { fakeT } from '@/lib/test-i18n';
@@ -246,4 +247,25 @@ test('editing from the sheet names the row for focus to come back to', () => {
 
     expect(spies.onEdit).toHaveBeenCalledTimes(1);
     expect(spies.onClose).toHaveBeenCalled();
+});
+
+test('replying leaves the focus in the field it opened, not on the row the sheet was raised from', async () => {
+    const row = document.body.appendChild(document.createElement('button'));
+    const field = document.body.appendChild(document.createElement('textarea'));
+    function Page() {
+        const [shown, setShown] = useState(true);
+        const none = () => {};
+
+        return shown && <TalkMessageSheet message={message()} chips={[]} vocabulary={VOCABULARY} canReact canReply onToggle={none} onShowReactors={none} onReply={() => setTimeout(() => field.focus())} onEdit={none} onDelete={none} returnFocusTo={row} onSelectText={none} onClose={() => setShown(false)} />;
+    }
+    renderWithProviders(<Page />);
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(document.activeElement).toBe(field);
+
+    row.remove();
+    field.remove();
 });

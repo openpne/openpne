@@ -417,6 +417,20 @@ class FriendRoutesTest extends TestCase
         Event::assertDispatched(FriendRequestAccepted::class);
     }
 
+    public function test_asking_someone_who_had_already_asked_says_they_are_friends_now(): void
+    {
+        $alice = Member::factory()->create();
+        $bob = Member::factory()->create();
+
+        $this->actingAs($bob)->post('/friend/link', ['target_id' => $alice->getKey()])
+            ->assertSessionHas('status', __('%Friend% request sent.'));
+        $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey()])
+            ->assertRedirect(route('member.profile.show', $bob))
+            ->assertSessionHas('status', __('%Friend% request accepted.'));
+
+        $this->assertDatabaseCount('friendships', 2);
+    }
+
     public function test_accept_without_pending_request_flashes_error(): void
     {
         $alice = Member::factory()->create();

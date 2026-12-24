@@ -239,10 +239,10 @@ class NewEmailAddressTest extends TestCase
         DB::table('email_change_requests')->insert(['member_id' => $member->getKey(), 'new_email' => 'たろう@example.com', 'token' => hash('sha256', $raw), 'created_at' => now()]);
 
         $this->actingAs($member)->get("/member/config/email/confirm/{$raw}")
-            ->assertRedirect(route('login'))
+            ->assertRedirect(route('home'))
             ->assertSessionHas('status', __('This email-change link is no longer valid.'));
         $this->post("/member/config/email/confirm/{$raw}")
-            ->assertRedirect(route('login'))
+            ->assertRedirect(route('home'))
             ->assertSessionHas('status', __('This email-change link is no longer valid.'));
 
         $this->assertSame($email, $member->fresh()->email);

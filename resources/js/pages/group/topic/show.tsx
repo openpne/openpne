@@ -86,7 +86,7 @@ export default function GroupTopicShow() {
 
             </Panel>
 
-            <BoardComments board="/topics" postId={topic.id} thread={thread} canComment={canComment} reactionEndpoints={topicCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
+            <BoardComments board="/topics" postId={topic.id} thread={thread} canComment={canComment} sending={form.processing} reactionEndpoints={topicCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
                 {canComment ? (
                     <Panel title={t('Post a comment')}>
                         <form onSubmit={submitComment} className="space-y-3">

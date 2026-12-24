@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupTalk;
 
+use App\Features\Group\GroupMembership;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
@@ -128,6 +129,7 @@ class GroupTalkController extends Controller
             'canPost' => $permissions->canPost,
             // Only a member holds a cursor or a mute, so only a member is offered either.
             'isMember' => $permissions->canPost,
+            'joinPending' => ! $permissions->canPost && GroupMembership::isPending($group, $viewer),
             'isMuted' => $permissions->canPost && GroupTalkPermissions::isMuted($group, $viewer),
             // Fixed at render time: the divider names the line the reader opened on, while the
             // shared `unread` badge prop goes on tracking the live count.

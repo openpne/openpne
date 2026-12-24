@@ -128,7 +128,7 @@ export default function GroupEventShow() {
 
             </Panel>
 
-            <BoardComments board="/events" postId={event.id} thread={thread} canComment={canComment} reactionEndpoints={eventCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
+            <BoardComments board="/events" postId={event.id} thread={thread} canComment={canComment} sending={form.processing} reactionEndpoints={eventCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
                 {canComment ? (
                     <Panel title={t('Post a new event comment')}>
                         <form onSubmit={submitComment} className="space-y-3">

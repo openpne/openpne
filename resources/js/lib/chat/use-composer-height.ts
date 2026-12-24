@@ -12,7 +12,8 @@ export function useComposerHeight(composer: RefObject<HTMLElement | null>): void
             return;
         }
         const observer = new ResizeObserver(() => main.style.setProperty('--modern-composer', `${bar.offsetHeight}px`));
-        observer.observe(bar);
+        // The tabs' room is padding, which the content box does not count.
+        observer.observe(bar, { box: 'border-box' });
 
         return () => {
             observer.disconnect();

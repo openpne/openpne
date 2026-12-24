@@ -73,8 +73,13 @@ class TalkMuteTest extends TalkTestCase
             ->assertInertia(fn ($page) => $page->where('isMuted', true));
 
         // A reader who is not a member is offered neither control.
-        $this->actingAs(Member::factory()->create())->get("/groups/{$group->getKey()}/talk")
-            ->assertInertia(fn ($page) => $page->where('isMember', false)->where('isMuted', false));
+        $reader = Member::factory()->create();
+        $this->actingAs($reader)->get("/groups/{$group->getKey()}/talk")
+            ->assertInertia(fn ($page) => $page->where('isMember', false)->where('isMuted', false)->where('joinPending', false));
+
+        DB::table('group_join_requests')->insert(['group_id' => $group->getKey(), 'member_id' => $reader->getKey(), 'created_at' => now()]);
+        $this->actingAs($reader)->get("/groups/{$group->getKey()}/talk")
+            ->assertInertia(fn ($page) => $page->where('joinPending', true));
     }
 
     public function test_leaving_clears_the_mute(): void

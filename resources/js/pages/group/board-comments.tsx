@@ -21,6 +21,8 @@ interface BoardCommentsProps {
     postId: number;
     thread: TopicThread;
     canComment: boolean;
+    /** The comment form's post is on its way. */
+    sending: boolean;
     reactionEndpoints: ReactionEndpoints;
     reactionVocabulary: string[];
     renderGeneration: string;
@@ -29,7 +31,7 @@ interface BoardCommentsProps {
 }
 
 /** A topic's comments and an event's: the list with its pager, the reactions on a row, and its actions. */
-export function BoardComments({ board, postId, thread, canComment, reactionEndpoints, reactionVocabulary, renderGeneration, children }: BoardCommentsProps) {
+export function BoardComments({ board, postId, thread, canComment, sending, reactionEndpoints, reactionVocabulary, renderGeneration, children }: BoardCommentsProps) {
     const t = useT();
     const confirm = useConfirm();
     const sheet = useRowSheet();
@@ -47,7 +49,8 @@ export function BoardComments({ board, postId, thread, canComment, reactionEndpo
 
     const deleteComment = async (commentId: number, opener: HTMLElement | null = null) => {
         if (await confirm({ title: t('Delete this comment?'), confirmLabel: t('Delete'), danger: true, opener })) {
-            router.post(`${board}/comments/${commentId}/delete`, {}, { preserveScroll: true });
+            // Beside a comment on its way, not in its place: its dropped answer would leave the text in the form, to be sent twice.
+            router.post(`${board}/comments/${commentId}/delete`, {}, { preserveScroll: true, async: sending, showProgress: true });
         }
     };
 

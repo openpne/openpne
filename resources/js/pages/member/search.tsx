@@ -56,7 +56,7 @@ export default function MemberSearch() {
     const submit = (e: FormEvent) => {
         e.preventDefault();
         router.get('/member/search', { name, profile, date, monthday, age }, {
-            preserveState: false,
+            preserveState: true,
             onStart: () => setSearching(true),
             onFinish: () => setSearching(false),
         });

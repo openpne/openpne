@@ -1,5 +1,5 @@
 import { Copy, Link, Pencil, Reply, TextSelect, Trash2, Users } from 'lucide-react';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { ActionSheet, SHEET_GROUP, SHEET_ITEM } from './action-sheet';
 import { SHEET_TARGET } from './reveal-bar';
 import type { SelectableText } from './select-text-sheet';
@@ -87,7 +87,10 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
     const canCopy = canCopyText(body);
     const canLink = link !== undefined && canCopyLink();
     const hasBody = body.trim() !== '';
+    // Replying takes the focus to the field it opens, and the closing sheet must not take it back to the row.
+    const back = useRef(returnFocusTo);
     useLayoutEffect(() => {
+        back.current = returnFocusTo;
         if (returnFocusTo === null) {
             return;
         }
@@ -109,7 +112,7 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
         ) : undefined;
 
     return (
-        <ActionSheet open openedByPress onOpenChange={(next) => !next && onClose()} title={title ?? t('Post actions')} subject={subject} scrim="light" returnFocusTo={{ current: returnFocusTo }}>
+        <ActionSheet open openedByPress onOpenChange={(next) => !next && onClose()} title={title ?? t('Post actions')} subject={subject} scrim="light" returnFocusTo={back}>
             {canReact && vocabulary.length > 0 && (
                 // Four to a row rather than wrapping: a set meant to be scanned should not
                 // change shape with its own length.
@@ -135,6 +138,7 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
                             type="button"
                             className={SHEET_ITEM}
                             onClick={() => {
+                                back.current = null;
                                 onClose();
                                 onReply();
                             }}

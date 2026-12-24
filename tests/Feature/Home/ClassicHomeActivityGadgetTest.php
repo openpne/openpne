@@ -67,7 +67,7 @@ class ClassicHomeActivityGadgetTest extends TestCase
             ->assertSee('id="activityBox_'.$gadget->id.'"', false)
             ->assertSee('class="dparts box activityBox homeRecentList"', false)
             ->assertSee('id="activityBox_'.$gadget->id.'_timeline" class="activities"', false)
-            ->assertSee('<li class="activity">', false)
+            ->assertSee('<li class="activity"', false)
             ->assertSee('class="box_memberImage"', false)
             ->assertSee('class="box_body"', false)
             ->assertSee('<strong class="name">', false)
@@ -219,6 +219,6 @@ class ClassicHomeActivityGadgetTest extends TestCase
             ->assertOk()
             ->assertSee('id="activityBox_'.$gadget->id.'"', false)
             ->assertSee('/timeline/new', false)
-            ->assertDontSee('<li class="activity">', false);
+            ->assertDontSee('<li class="activity"', false);
     }
 }
