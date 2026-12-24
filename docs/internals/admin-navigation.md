@@ -61,7 +61,7 @@ Those are the package's to place and label; the five groups keep their relative 
   [`SettingGroup`](../../app/Support/SettingGroup.php), rendered by the page that already owns that
   group. On a [`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) that is one
   `SettingField` in its `sections()`; the save, the check of the value and the operation history
-  follow from it. A new sidebar entry is the second choice — a sidebar that grows a row per feature stops
+  follow from it. A save sends only the settings changed on the page, and text is stored as it was typed. A new sidebar entry is the second choice — a sidebar that grows a row per feature stops
   being scannable, and the cost lands on every operator, not just the one using the new feature.
 - **One home per screen.** A screen appears in the sidebar exactly once. Other ways to reach it are
   links inside the pages that need them, never a second entry. A new header or hint link of this

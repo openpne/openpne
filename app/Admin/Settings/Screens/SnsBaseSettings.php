@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Settings\Screens;
+
+use App\Admin\Http\SurfaceModeController;
+use App\Admin\Settings\SettingField;
+use App\Admin\Settings\SettingSection;
+use App\Admin\Settings\SettingsScreen;
+use App\Services\SnsSettingService;
+use App\Support\SettingGroup;
+use App\Support\SnsSettingKey;
+use App\Support\SurfaceMode;
+use Filament\Support\Icons\Heroicon;
+
+/** The surface mode stands apart from the form and is switched on its own ({@see SurfaceModeController}), so a save here never writes it. */
+final class SnsBaseSettings extends SettingsScreen
+{
+    protected static int $navigationSort = 1;
+
+    protected static Heroicon $navigationIcon = Heroicon::OutlinedIdentification;
+
+    public static function getNavigationLabel(): string
+    {
+        return __('Basic SNS settings');
+    }
+
+    public static function groups(): array
+    {
+        return [SettingGroup::Base];
+    }
+
+    public function note(): string
+    {
+        return __('The SNS name, title and administrator email address, and the surface mode: whether the site serves the Classic screens, the Modern screens or both.');
+    }
+
+    public function sections(): array
+    {
+        return [
+            SettingSection::of(
+                SettingField::text(SnsSettingKey::SnsName)->storedByAnySave(),
+                SettingField::text(SnsSettingKey::SnsTitle),
+                SettingField::text(SnsSettingKey::AdminMailAddress),
+            ),
+        ];
+    }
+
+    public function component(): string
+    {
+        return 'base-settings';
+    }
+
+    protected function extraProps(): array
+    {
+        // Past every cache tier: the switch goes through only while this is what is stored.
+        $stored = app(SnsSettingService::class)->stored(SnsSettingKey::SurfaceMode);
+        $current = SnsSettingKey::SurfaceMode->decode($stored);
+
+        return [
+            'surfaceMode' => [
+                'label' => SnsSettingKey::SurfaceMode->label(),
+                'url' => route('admin.surface_mode'),
+                'stored' => $stored,
+                'current' => $current->value,
+                'modes' => array_map(static fn (SurfaceMode $mode): array => [
+                    'value' => $mode->value,
+                    'label' => __($mode->label()),
+                    'description' => __($mode->description()),
+                    'notes' => $mode === $current ? [] : array_map(static fn (string $note): string => __($note), $mode->switchNotes($current)),
+                ], [SurfaceMode::ClassicDefault, SurfaceMode::ModernDefault, SurfaceMode::ModernOnly, SurfaceMode::ClassicOnly]),
+            ],
+        ];
+    }
+}

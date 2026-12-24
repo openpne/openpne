@@ -2,6 +2,7 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { LaravelReactI18nProvider } from 'laravel-react-i18n';
 import { createRoot } from 'react-dom/client';
 import { AdminLayout } from '@/admin/admin-layout';
+import BaseSettingsPage from '@/admin/pages/base-settings';
 import GadgetFormPage from '@/admin/pages/gadget-form';
 import ItemsPage from '@/admin/pages/items';
 import MembersPage from '@/admin/pages/members';
@@ -18,6 +19,7 @@ import { installUnsavedGuard } from '@/lib/unsaved-guard';
 import type { PageProps } from '@/types';
 
 const pages = {
+    'base-settings': BaseSettingsPage,
     members: MembersPage,
     settings: SettingsPage,
     items: ItemsPage,

@@ -19,8 +19,8 @@ test('an administrator changes a setting, is asked before leaving it unsaved, an
 
     await menu.getByRole('link', { name: 'AI account settings' }).click();
     await expect(page.getByRole('heading', { name: 'AI account settings', level: 1 })).toBeVisible();
-    await menu.getByRole('link', { name: 'Sticker settings', exact: true }).click();
-    await expect(page).toHaveURL(/\/admin\/sticker-settings$/);
+    await menu.getByRole('link', { name: 'Term settings' }).click();
+    await expect(page).toHaveURL(/\/admin\/term-settings$/);
     await page.goBack();
     await menu.getByRole('link', { name: 'Link preview settings' }).click();
     await expect(preview).toBeChecked({ checked: !before });
@@ -62,5 +62,22 @@ test('a settings screen reached with Back shows what is stored, and a save there
     const saved = page.waitForResponse((response) => response.request().method() === 'PUT');
     await page.keyboard.press('Control+s');
     expect((await saved).request().postDataJSON()).toEqual({ allow_web_public_age: false });
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+});
+
+test('a text setting is stored as it was typed', async ({ newAdministrator }) => {
+    const { page } = await newAdministrator('Mona');
+
+    await page.goto('/admin/login-screen-settings');
+    const message = page.getByLabel('Login screen message');
+    await message.fill('  # Hello\n\n');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(message).toHaveValue('  # Hello\n\n');
+
+    // The other tests of this site find the setting as it was.
+    await message.fill('');
+    await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 });

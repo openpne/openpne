@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Admin\Settings\Screens\HtmlInsertionSettings;
 use App\Features\AdminOperations\SettingsSnapshot;
 use App\Filament\Concerns\HiddenWhenModernOnly;
 use App\Filament\Concerns\PhoneSurfaceSubheading;

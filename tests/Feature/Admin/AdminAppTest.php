@@ -14,6 +14,7 @@ use Filament\Facades\Filament;
 use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\HtmlString;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
@@ -60,6 +61,20 @@ class AdminAppTest extends TestCase
             ->assertStatus(409)
             ->assertHeader('X-Inertia-Location', route('member.admin_entry'));
         $this->assertDatabaseMissing('sns_settings', ['key' => 'diary_search_enabled']);
+    }
+
+    /** TLS ends at a proxy that is not in TRUSTED_PROXIES: the request reads http, and OPENPNE_FORCE_HTTPS makes the links https. */
+    public function test_it_answers_where_links_are_https_and_the_request_reads_http(): void
+    {
+        URL::forceScheme('https');
+        $this->actingAsAdmin();
+
+        $this->get('http://localhost/admin/members')->assertOk(); // the version is known from here on
+        $this->get('http://localhost/admin/members', [...self::VISIT, 'X-Inertia-Version' => (string) Inertia::getVersion()])->assertOk();
+        $this->put('http://localhost/admin/diary-settings', ['diary_search_enabled' => false], self::VISIT)
+            ->assertStatus(303)
+            ->assertRedirect('https://localhost/admin/diary-settings');
+        $this->assertDatabaseHas('sns_settings', ['key' => 'diary_search_enabled', 'value' => '0']);
     }
 
     public function test_a_visit_from_the_member_app_loads_the_page_in_full(): void

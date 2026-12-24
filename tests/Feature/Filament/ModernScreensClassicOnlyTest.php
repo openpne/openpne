@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Admin\Settings\Screens\LandingPageSettings;
+use App\Admin\Settings\Screens\LoginScreenSettings;
 use App\Filament\Pages\BannerSettings;
 use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\LandingPageSettings;
-use App\Filament\Pages\LoginScreenSettings;
 use App\Filament\Pages\ThemeSettings;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;

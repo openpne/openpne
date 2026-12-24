@@ -5,6 +5,7 @@ use App\Admin\Http\FreshProof;
 use App\Admin\Http\ItemsController;
 use App\Admin\Http\MembersController;
 use App\Admin\Http\SettingsController;
+use App\Admin\Http\SurfaceModeController;
 use App\Auth\PassportKeys;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Captcha\Captcha;
@@ -182,6 +183,7 @@ Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () 
     Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
     Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
 });
+Route::put('/admin/sns-base-settings/surface-mode', SurfaceModeController::class)->name('admin.surface_mode');
 
 // Under /admin so EnsureAdministrator gates it.
 Route::post('/admin/site-icon/raster', [SiteIconRasterController::class, 'store'])->name('admin.site_icon.raster');

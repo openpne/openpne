@@ -56,7 +56,7 @@ class OperatorContentSinkTest extends TestCase
         sort($readers);
 
         $this->assertSame([
-            'Filament/Pages/HtmlInsertionSettings.php',
+            'Admin/Settings/Screens/HtmlInsertionSettings.php',
             'Services/SnsSettingService.php',
             'Support/OperatorContent.php',
             'Support/SnsSettingKey.php',

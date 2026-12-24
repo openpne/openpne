@@ -1,7 +1,7 @@
 import { useForm } from '@inertiajs/react';
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
-import { SettingControl, type SettingField, type SettingValue } from '@/admin/components/setting-control';
+import { SettingControl, sameValue, type SettingField, type SettingValue } from '@/admin/components/setting-control';
 import { useSaveKey } from '@/admin/use-save-key';
 import { Button } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
@@ -10,7 +10,7 @@ import { useT } from '@/lib/i18n';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 /** App\Admin\Settings\SettingsScreen::toProps(). */
-interface Props extends ScreenProps {
+export interface SettingsProps extends ScreenProps {
     sections: {
         title: string | null;
         description: string | null;
@@ -18,12 +18,12 @@ interface Props extends ScreenProps {
     }[];
 }
 
-/** Keyed on the screen, since a form keeps its values across a visit to another one. */
-export default function SettingsPage(props: Props) {
+/** What stands below the settings is saved on its own. Keyed on the screen, since a form keeps its values across a visit to another one. */
+export default function SettingsPage(props: SettingsProps & { children?: ReactNode }) {
     return <SettingsForm key={props.url} {...props} />;
 }
 
-function SettingsForm({ title, url, note, links, sections }: Props) {
+function SettingsForm({ title, url, note, links, sections, children }: SettingsProps & { children?: ReactNode }) {
     const t = useT();
     // Only what was changed here, so a save leaves the rest as another tab or administrator has set it since.
     const form = useForm<Record<string, SettingValue>>({});
@@ -34,11 +34,15 @@ function SettingsForm({ title, url, note, links, sections }: Props) {
 
     const change = (field: SettingField, value: SettingValue) => {
         const changes = { ...form.data, [field.name]: value };
-        if (String(value) === String(field.value)) {
+        // While a save is on its way, the stored value may be about to change under this one.
+        if (!form.processing && sameValue(value, field.value)) {
             delete changes[field.name];
         }
         form.setData(changes);
     };
+
+    const stored = Object.fromEntries(sections.flatMap((section) => section.fields).map((field) => [field.name, field.value]));
+    const isOff = (name: string) => (form.data[name] ?? stored[name]) === false;
 
     return (
         <div className="max-w-3xl space-y-4">
@@ -49,19 +53,29 @@ function SettingsForm({ title, url, note, links, sections }: Props) {
                 onSubmit={(event) => {
                     event.preventDefault();
                     if (!form.processing) {
-                        // A saved page starts from its top again, where it says so.
-                        form.put(url, { preserveScroll: 'errors', onSuccess: () => form.setData({}) });
+                        const sent = form.data;
+                        form.put(url, {
+                            // A saved page starts from its top again, where it says so.
+                            preserveScroll: 'errors',
+                            // What was changed after the save left is still to be saved.
+                            onSuccess: () =>
+                                form.setData((data) =>
+                                    Object.fromEntries(Object.entries(data).filter(([name, value]) => sent[name] === undefined || !sameValue(value, sent[name]))),
+                                ),
+                        });
                     }
                 }}
             >
                 {sections.map((section, index) => (
                     <Panel key={section.title ?? index}>
                         <div className="space-y-6">
-                            {section.title && (
+                            {(section.title || section.description) && (
                                 <div className="space-y-1">
-                                    <Heading as="h2" variant="section">
-                                        {section.title}
-                                    </Heading>
+                                    {section.title && (
+                                        <Heading as="h2" variant="section">
+                                            {section.title}
+                                        </Heading>
+                                    )}
                                     {section.description && <p className="text-sm text-muted-foreground">{section.description}</p>}
                                 </div>
                             )}
@@ -71,6 +85,7 @@ function SettingsForm({ title, url, note, links, sections }: Props) {
                                     field={field}
                                     value={form.data[field.name] ?? field.value}
                                     error={form.errors[field.name]}
+                                    disabled={field.partOf !== null && isOff(field.partOf)}
                                     onChange={(value) => change(field, value)}
                                 />
                             ))}
@@ -81,6 +96,7 @@ function SettingsForm({ title, url, note, links, sections }: Props) {
                     {t('Save')}
                 </Button>
             </form>
+            {children}
         </div>
     );
 }

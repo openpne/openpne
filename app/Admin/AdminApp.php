@@ -38,10 +38,18 @@ final class AdminApp
     /** @var list<class-string<SettingsScreen>> */
     public const SETTINGS = [
         Screens\GadgetLayoutSettings::class,
+        Screens\SnsBaseSettings::class,
         Screens\RegistrationSettings::class,
         Screens\MemberPrivacySettings::class,
+        Screens\SitePolicySettings::class,
+        Screens\HtmlInsertionSettings::class,
+        Screens\LoginScreenSettings::class,
+        Screens\LandingPageSettings::class,
+        Screens\FeatureSettings::class,
         Screens\TimelineSettings::class,
         Screens\DiarySettings::class,
+        Screens\GroupSettings::class,
+        Screens\StickerSettings::class,
         Screens\ImageSettings::class,
         Screens\LinkCardSettings::class,
         Screens\AiSettings::class,
@@ -59,18 +67,27 @@ final class AdminApp
         return self::bySlug(self::ITEMS);
     }
 
+    /** Whether a request is the save of a settings screen, or of something under its address. */
+    public static function savesSettings(Request $request): bool
+    {
+        return $request->isMethod('PUT') && array_any(self::SETTINGS, static fn (string $screen): bool => $request->is('admin/'.$screen::slug(), 'admin/'.$screen::slug().'/*'));
+    }
+
     /** Whether a URL opens a screen of this app, so that a visit can swap it in. */
     public static function serves(string $url): bool
     {
         $path = Str::after((string) strtok($url, '?#'), url('/admin').'/');
 
-        return array_any(self::SCREENS, static fn (string $screen): bool => $screen::serves($path));
+        return self::servesPath($path);
     }
 
-    /** Whether a request is this app's to answer: for one of its screens, or for an operation, whose address is under the screen's. */
+    /**
+     * Whether a request is this app's to answer: for one of its screens, or for an operation, whose address
+     * is under the screen's. By the path alone: behind a proxy the request can read http where links are https.
+     */
     public static function answers(Request $request): bool
     {
-        return self::serves($request->url())
+        return self::servesPath(Str::after($request->path(), 'admin/'))
             || (! $request->isMethod('GET') && array_any(self::SCREENS, static fn (string $screen): bool => $request->is('admin/'.$screen::slug().'/*')));
     }
 
@@ -110,7 +127,9 @@ final class AdminApp
      */
     public static function link(string $screen): array
     {
-        return ['label' => $screen::getNavigationLabel(), 'url' => $screen::getUrl(), 'inApp' => self::serves($screen::getUrl())];
+        $url = $screen::getUrl();
+
+        return ['label' => $screen::getNavigationLabel(), 'url' => $url, 'inApp' => self::serves($url)];
     }
 
     /**
@@ -129,6 +148,12 @@ final class AdminApp
                 'badge' => $item->getBadge(),
                 'children' => self::rows($item->getChildItems()),
             ])->all());
+    }
+
+    /** @param  string  $path  under /admin, without the slash before it */
+    private static function servesPath(string $path): bool
+    {
+        return array_any(self::SCREENS, static fn (string $screen): bool => $screen::serves($path));
     }
 
     /**

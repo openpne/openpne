@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature\Filament;
 
 use App\Admin\Settings\Screens\RegistrationSettings;
+use App\Admin\Settings\Screens\SnsBaseSettings;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\RegistrationMode;
 use App\Features\Group\Actions\CreateDefaultGroup;
 use App\Features\Group\GroupRole;
 use App\Features\Group\JoinPolicy;
 use App\Filament\Pages\InviteMembers;
-use App\Filament\Pages\SnsBaseSettings;
 use App\Filament\Resources\Groups\GroupResource;
 use App\Filament\Widgets\FirstStepsWidget;
 use App\Models\AdminOperation;
@@ -76,10 +76,8 @@ class FirstStepsWidgetTest extends TestCase
         config(['app.name' => 'OpenPNE', 'mail.from.address' => 'hello@example.com']);
         $this->assertCount(2, FirstStepsWidget::steps());
 
-        Livewire::test(SnsBaseSettings::class)
-            ->fillForm([SnsSettingKey::SnsName->value => 'Harbor', SnsSettingKey::AdminMailAddress->value => 'owner@site.test'])
-            ->call('save')
-            ->assertHasNoFormErrors();
+        $this->put(SnsBaseSettings::getUrl(), [SnsSettingKey::SnsName->value => 'Harbor', SnsSettingKey::AdminMailAddress->value => 'owner@site.test'])
+            ->assertSessionHasNoErrors();
 
         $this->assertSame([], FirstStepsWidget::steps());
     }

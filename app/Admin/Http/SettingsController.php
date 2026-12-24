@@ -17,7 +17,9 @@ final class SettingsController extends Controller
 {
     public function show(string $settings): Response
     {
-        return Inertia::render('settings', $this->screen($settings)->toProps());
+        $screen = $this->screen($settings);
+
+        return Inertia::render($screen->component(), $screen->toProps());
     }
 
     public function update(Request $request, string $settings): RedirectResponse

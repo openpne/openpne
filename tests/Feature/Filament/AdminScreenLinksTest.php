@@ -5,17 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature\Filament;
 
 use App\Admin\Settings\Screens\DiarySettings;
+use App\Admin\Settings\Screens\GroupSettings;
+use App\Admin\Settings\Screens\HtmlInsertionSettings;
 use App\Admin\Settings\Screens\RegistrationSettings;
-use App\Admin\Settings\Screens\TimelineSettings;
 use App\Features\Auth\RegistrationMode;
 use App\Filament\Pages\BrandingSettings;
 use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\FeatureSettings;
-use App\Filament\Pages\GroupSettings;
-use App\Filament\Pages\HtmlInsertionSettings;
 use App\Filament\Pages\InviteMembers;
-use App\Filament\Pages\LandingPageSettings;
-use App\Filament\Pages\LoginScreenSettings;
 use App\Filament\Pages\ThemeSettings;
 use App\Filament\Resources\Diaries\Pages\ListDiaries;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
@@ -66,18 +62,11 @@ class AdminScreenLinksTest extends TestCase
             InviteMembers::class => [RegistrationSettings::getUrl()],
             ListDiaries::class => [DiarySettings::getUrl()],
             ListGroups::class => [GroupSettings::getUrl(), GroupCategoryResource::getUrl('index')],
-            GroupSettings::class => [GroupCategoryResource::getUrl('index')],
-            LoginScreenSettings::class => [LandingPageSettings::getUrl()],
-            LandingPageSettings::class => [LoginScreenSettings::getUrl()],
-            FeatureSettings::class => [DiarySettings::getUrl(), TimelineSettings::getUrl(), GroupSettings::getUrl()],
             BrandingSettings::class => [ThemeSettings::getUrl()],
             DesignSettings::class => [HtmlInsertionSettings::getUrl()],
-            HtmlInsertionSettings::class => [DesignSettings::getUrl()],
         ];
         $opens = [
             InviteMembers::getUrl() => InviteMembers::canAccess(),
-            LandingPageSettings::getUrl() => LandingPageSettings::canAccess(),
-            LoginScreenSettings::getUrl() => LoginScreenSettings::canAccess(),
             ThemeSettings::getUrl() => ThemeSettings::canAccess(),
             DesignSettings::getUrl() => DesignSettings::canAccess(),
             HtmlInsertionSettings::getUrl() => HtmlInsertionSettings::canAccess(),
@@ -116,14 +105,5 @@ class AdminScreenLinksTest extends TestCase
         $html = Livewire::test(BrandingSettings::class)->html();
 
         $this->assertSame(1, substr_count($html, 'href="'.ThemeSettings::getUrl().'"'));
-    }
-
-    public function test_the_home_and_notice_description_names_no_surface_on_a_modern_only_site(): void
-    {
-        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernOnly->value);
-
-        Livewire::test(LandingPageSettings::class)
-            ->assertSee('ホームの上に出すお知らせ')
-            ->assertDontSee('モダン');
     }
 }

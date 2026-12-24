@@ -22,9 +22,9 @@ final class DiarySettings extends SettingsScreen
         return __('%Diary% settings');
     }
 
-    public static function group(): SettingGroup
+    public static function groups(): array
     {
-        return SettingGroup::Diary;
+        return [SettingGroup::Diary];
     }
 
     public function sections(): array

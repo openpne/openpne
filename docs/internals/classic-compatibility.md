@@ -279,9 +279,8 @@ surface a setting affects, so an operator is never misled that a Classic-only cu
 Modern — except on a single-surface install (`modern_only`, `classic_only`), where helper copy must
 not mention surfaces at all (the *Appearance (Classic)* group name is the one fixed anchor, since the
 upgrade guide and the upgrade runner's messages point at it). There the other surface's screens are hidden
-([`ClassicAppearance`](../../app/Admin/ClassicAppearance.php), or for a Filament page
-[`HiddenWhenModernOnly`](../../app/Filament/Concerns/HiddenWhenModernOnly.php);
-[`HiddenWhenClassicOnly`](../../app/Filament/Concerns/HiddenWhenClassicOnly.php)), each page hides
+(`canAccess()` of the screen; [`ClassicAppearance`](../../app/Admin/ClassicAppearance.php) has the
+Classic ones', or for a Filament page [`HiddenWhenModernOnly`](../../app/Filament/Concerns/HiddenWhenModernOnly.php)), each page hides
 its own sections and switches for the other surface, and a hidden stored value is neither shown nor
 rewritten.
 

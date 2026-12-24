@@ -37,6 +37,7 @@ class SettingsScreensTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+        config(['openpne.security.operator_raw_html' => true]); // without it one of the screens does not open
         $this->actingAsAdmin();
     }
 
@@ -53,7 +54,7 @@ class SettingsScreensTest extends TestCase
         $screen = AdminApp::settings()[$slug];
 
         $this->assertEqualsCanonicalizing(
-            array_column(SnsSettingKey::inGroup($screen::group()), 'value'),
+            array_column(array_merge(...array_map(SnsSettingKey::inGroup(...), $screen::groups())), 'value'),
             array_keys((new $screen)->rules()),
         );
     }
@@ -79,6 +80,8 @@ class SettingsScreensTest extends TestCase
                 'toggle' => ! $field['value'],
                 'number' => $field['value'] + 1,
                 'choice', 'layout' => collect($field['options'])->pluck('value')->first(fn (string $value): bool => $value !== $field['value']),
+                'text', 'textarea' => 'a@example.jp', // short enough for a sticker
+                'checks' => array_slice($field['value'], 1),
             };
         }
 
@@ -110,6 +113,18 @@ class SettingsScreensTest extends TestCase
             'below the range' => ['diary-settings', 'diary_search_period_days', '-1'],
             'above the range' => ['ai-settings', 'ai_account_limit', 101],
             'no number' => ['ai-settings', 'ai_account_limit', ''],
+            'a blank name' => ['sns-base-settings', 'sns_name', '  '],
+            'a long name' => ['sns-base-settings', 'sns_name', str_repeat('あ', 256)],
+            'no address' => ['sns-base-settings', 'admin_mail_address', 'not-an-email'],
+            // One byte over the TEXT column, which a count of characters would let through.
+            'over the column' => ['site-policy-settings', 'user_agreement', str_repeat('あ', 21845).'a'],
+            'over the column, on a tier of its own' => ['landing-page-settings', 'home_notice', str_repeat('あ', 21845).'a'],
+            'no text' => ['login-screen-settings', 'login_message', null],
+            'a list for a text' => ['login-screen-settings', 'login_message', ['a']],
+            'a long word' => ['sticker-settings', 'sticker_words', "fine\n".str_repeat('あ', 13)],
+            'too many words' => ['sticker-settings', 'sticker_words', implode("\n", range(1, 21))],
+            'no look' => ['sticker-settings', 'sticker_looks', []],
+            'an unknown look' => ['sticker-settings', 'sticker_looks', ['pop', 'nope']],
             'not a switch' => ['link-card-settings', 'link_card_enabled', 'maybe'],
         ];
     }

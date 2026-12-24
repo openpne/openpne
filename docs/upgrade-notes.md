@@ -11,10 +11,12 @@ the rest. Class names leave out the leading `App\`.
 
 ## 4.0.0-alpha.6
 
-- **Seven admin settings pages are no longer Filament pages**: `Filament\Pages\` `RegistrationSettings`,
-  `MemberPrivacySettings`, `TimelineSettings`, `DiarySettings`, `ImageSettings`, `LinkCardSettings` and `AiSettings`
-  are now classes of the same names in `Admin\Settings\Screens`, at the same addresses. A field the site added
-  to one goes in its `sections()` as a `SettingField`. Pages and resources of the site's own in `app/Filament` work as
+- **Fifteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,
+  `MemberPrivacySettings`, `SitePolicySettings`, `HtmlInsertionSettings`, `LoginScreenSettings`, `LandingPageSettings`,
+  `FeatureSettings`, `TimelineSettings`, `DiarySettings`, `GroupSettings`, `StickerSettings`, `ImageSettings`,
+  `LinkCardSettings` and `AiSettings` are now classes of the same names in `Admin\Settings\Screens`,
+  at the same addresses. A field the site added to one goes in its `sections()` as a `SettingField`. Their parent
+  `Filament\Support\SettingGroupPage` and the trait `Filament\Concerns\HiddenWhenClassicOnly` are gone. Pages and resources of the site's own in `app/Filament` work as
   before and stand in the sidebar of these screens too.
 - **The admin member list is no longer a Filament resource**: `Filament\Resources\Members` is `Admin\Lists\MemberList`
   (the query, search, order, filters and row), `Admin\Members\MemberOperation` with `Admin\Http\MembersController` (what is done

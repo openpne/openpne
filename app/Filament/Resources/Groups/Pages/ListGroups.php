@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\Groups\Pages;
 
-use App\Filament\Pages\GroupSettings;
+use App\Admin\Settings\Screens\GroupSettings;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Filament\Resources\Groups\GroupResource;
 use App\Filament\Resources\Pages\ListPage;
