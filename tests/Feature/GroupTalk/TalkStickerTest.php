@@ -77,7 +77,7 @@ class TalkStickerTest extends TalkTestCase
         $this->author->forceFill(['locale' => 'ja'])->save();
         $url = "/groups/{$this->talk->getKey()}/talk";
         $this->actingAs($this->author)->get($url)->assertInertia(fn (Assert $page) => $page
-            ->has('stickers.words', 8)
+            ->has('stickers.words', 7)
             ->where('stickers.words.0', '了解です')
             ->has('stickers.looks', 8)
             ->where('stickers.maxLength', 12));

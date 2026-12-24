@@ -32,8 +32,8 @@ The page is handed `WordSticker::offered()` as `stickers`, null while the `stick
 [`StickerSettings`](../../app/Filament/Pages/StickerSettings.php).
 
 **The standard words have no row.** Saved as they stand, or emptied, they are stored as `''` and read
-in each member's language. They were chosen from the words most used on Japanese messengers, in a tone
-between formal and casual, and short, since a long phrase does not read as a sticker.
+in each member's language. They were chosen from the words most used on Japanese messengers, casual but
+not blunt (了解です, not 了解！), and short, since a long phrase does not read as a sticker.
 
 The looks show whichever was touched last, an offered word or the field, when the field's words fit.
 One press sends. Words from the field leave it as any send does; an offered word leaves the draft, its

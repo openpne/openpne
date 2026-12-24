@@ -75,7 +75,7 @@ final class WordSticker
     public static function shippedWords(): string
     {
         return implode("\n", str_starts_with(app()->getLocale(), 'ja')
-            ? ['了解です', 'ありがとう！', 'お願いします', 'おつかれさま！', 'おはよう！', 'いいですね！', 'おめでとう！', 'ごめんなさい']
-            : ['Got it', 'Thank you!', 'Please', 'Well done!', 'Good morning', 'Nice!', 'Congrats!', 'Sorry']);
+            ? ['了解です', 'ありがとう', 'よろしく', 'おつかれさま', 'いいね', 'おめでとう', 'ごめんなさい']
+            : ['Got it', 'Thanks', 'Please', 'Good work', 'Nice', 'Congrats', 'Sorry']);
     }
 }
