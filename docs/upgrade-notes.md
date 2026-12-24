@@ -13,8 +13,8 @@ the rest. Class names leave out the leading `App\`.
 
 - **Coming from 4.0.0-alpha.4**, the merge reports a conflict in `tests/Feature/Design/CustomizingCssEndpointTest.php` also where the
   site did not touch it. Take the release's file.
-- **Fifteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,
-  `MemberPrivacySettings`, `SitePolicySettings`, `HtmlInsertionSettings`, `LoginScreenSettings`, `LandingPageSettings`,
+- **Thirteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,
+  `MemberPrivacySettings`, `SitePolicySettings`, `HtmlInsertionSettings`,
   `FeatureSettings`, `TimelineSettings`, `DiarySettings`, `GroupSettings`, `StickerSettings`, `ImageSettings`,
   `LinkCardSettings` and `AiSettings` are now classes of the same names in `Admin\Settings\Screens`,
   at the same addresses. A field the site added to one goes in its `sections()` as a `SettingField`. Their parent
@@ -66,6 +66,14 @@ the rest. Class names leave out the leading `App\`.
   `resources/js/admin/pages/invite-members.tsx`. The route `filament.admin.pages.dashboard` is `admin.dashboard`.
 - **Mail templates are no longer a Filament page**: `Filament\Pages\MailTemplateSettings` is `Admin\Mail\MailTemplateSettings`, with
   its pages in `resources/js/admin/pages` (`mail-templates.tsx`, `mail-template-form.tsx`), and what its test mail did is `Admin\Mail\TestMail`.
+- **The logo and color, home and notice, and login page settings are one screen with a preview**, `Admin\Look\LookScreen`,
+  drawn by `resources/js/admin/pages/look.tsx`. `Filament\Pages\BrandingSettings`, `LandingPageSettings` and
+  `LoginScreenSettings` are gone, and their addresses lead there. What a joined group's row opens (`modern_group_list`)
+  is set on the group settings. A field the site added to one of the three goes in `LookScreen::toProps()`,
+  `Admin\Http\LookController` and `look.tsx`.
+- **The blocks of the Modern home** (`resources/js/pages/home/issue.tsx` and `pages/dashboard.tsx`) are drawn through
+  `HomeBlocks`, in the order the site chose. A block the site added is listed in `Features\Home\HomeBlocks::SHIPPED` and
+  named in `look.tsx`, or stands outside `HomeBlocks` and keeps its place.
 - **A package or a page of the site's own that links to a moved screen by its old name** (that route, or
   `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
   is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on

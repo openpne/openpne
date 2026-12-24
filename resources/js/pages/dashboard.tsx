@@ -9,6 +9,7 @@ import { ActivityRow, type CommunityActivityEntry } from './community/activity-r
 import { DiaryRow } from './diary/diary-row';
 import type { DiarySummary } from './diary/types';
 import { FirstStepsCard, type FirstStep } from './home/first-steps';
+import { HomeBlocks, type HomeBlock } from './home/home-blocks';
 import { JoinedEventsPanel } from './home/joined-events';
 import { SiteNotice, type SiteNoticeBody } from './home/site-notice';
 import type { UpcomingEvent } from './home/types';
@@ -37,6 +38,7 @@ interface DashboardProps extends PageProps {
     /** Empty where `/` serves the other home page. */
     joinedEvents: UpcomingEvent[];
     notice: SiteNoticeBody | null;
+    blocks?: HomeBlock[];
 }
 
 /**
@@ -133,7 +135,7 @@ function DigestSection({ title, viewAllHref, children }: { title: string; viewAl
 
 export default function Dashboard() {
     const t = useT();
-    const { auth, announcements, newcomer, friendDiaries, diaries, commentedDiaries, timeline, groupActivity, myDiaries, firstSteps, joinedEvents, enabledFeatures, notice, modernHome } =
+    const { auth, announcements, newcomer, friendDiaries, diaries, commentedDiaries, timeline, groupActivity, myDiaries, firstSteps, joinedEvents, enabledFeatures, notice, modernHome, blocks } =
         usePage<DashboardProps>().props;
     const user = auth.user;
 
@@ -155,65 +157,65 @@ export default function Dashboard() {
 
             <FirstStepsCard steps={firstSteps} />
 
-            <JoinedEventsPanel events={joinedEvents} />
-
-            {newcomer && firstSteps.length === 0 && <WelcomePanel name={user.name} enabledFeatures={enabledFeatures} />}
-
-            {!newcomer && nothingToShow && (
-                <Panel>
-                    <p className="text-sm text-muted-foreground">{t('There are no new posts.')}</p>
-                </Panel>
-            )}
-
             {/* A section's rows arrive empty once its unit is switched off; the check keeps the
                 header and its deep links from outliving them. */}
-            {enabledFeatures.diary && enabledFeatures.friend && friendDiaries.length > 0 && (
-                <DigestSection title={t('%Diaries% of %My_friends%')} viewAllHref="/diary/listFriend">
-                    {friendDiaries.map((diary) => (
-                        <DiaryRow key={diary.id} diary={diary} />
-                    ))}
-                </DigestSection>
-            )}
-
-            {enabledFeatures.diary && diaries.length > 0 && (
-                <DigestSection title={t('Latest %diaries%')} viewAllHref="/diary/list">
-                    {diaries.map((diary) => (
-                        <DiaryRow key={diary.id} diary={diary} />
-                    ))}
-                </DigestSection>
-            )}
-
-            {enabledFeatures.diary && commentedDiaries.length > 0 && (
-                <DigestSection title={t('%Diary% Comment History')} viewAllHref="/diary/comment/history">
-                    {commentedDiaries.map((diary) => (
-                        <DiaryRow key={diary.id} diary={diary} />
-                    ))}
-                </DigestSection>
-            )}
-
-            {enabledFeatures.diary && myDiaries.length > 0 && (
-                <DigestSection title={t('My recent %diaries%')} viewAllHref={`/diary/listMember/${user.id}`}>
-                    {myDiaries.map((diary) => (
-                        <DiaryRow key={diary.id} diary={diary} />
-                    ))}
-                </DigestSection>
-            )}
-
-            {enabledFeatures.group && groupActivity.length > 0 && (
-                <DigestSection title={t('Recent %community% activity')} viewAllHref="/groups/recent">
-                    {groupActivity.map((entry) => (
-                        <ActivityRow key={`${entry.kind}-${entry.id}`} entry={entry} />
-                    ))}
-                </DigestSection>
-            )}
-
-            {enabledFeatures.timeline && timeline.length > 0 && (
-                <DigestSection title={t('%Activity%')} viewAllHref="/timeline">
-                    {timeline.map((post) => (
-                        <TimelineRow key={post.id} post={post} />
-                    ))}
-                </DigestSection>
-            )}
+            <HomeBlocks
+                order={blocks}
+                greeting={
+                    newcomer
+                        ? firstSteps.length === 0 && <WelcomePanel name={user.name} enabledFeatures={enabledFeatures} />
+                        : nothingToShow && (
+                              <Panel>
+                                  <p className="text-sm text-muted-foreground">{t('There are no new posts.')}</p>
+                              </Panel>
+                          )
+                }
+                blocks={{
+                    joinedEvents: joinedEvents.length > 0 && <JoinedEventsPanel events={joinedEvents} />,
+                    friendDiaries: enabledFeatures.diary && enabledFeatures.friend && friendDiaries.length > 0 && (
+                        <DigestSection title={t('%Diaries% of %My_friends%')} viewAllHref="/diary/listFriend">
+                            {friendDiaries.map((diary) => (
+                                <DiaryRow key={diary.id} diary={diary} />
+                            ))}
+                        </DigestSection>
+                    ),
+                    diaries: enabledFeatures.diary && diaries.length > 0 && (
+                        <DigestSection title={t('Latest %diaries%')} viewAllHref="/diary/list">
+                            {diaries.map((diary) => (
+                                <DiaryRow key={diary.id} diary={diary} />
+                            ))}
+                        </DigestSection>
+                    ),
+                    commentedDiaries: enabledFeatures.diary && commentedDiaries.length > 0 && (
+                        <DigestSection title={t('%Diary% Comment History')} viewAllHref="/diary/comment/history">
+                            {commentedDiaries.map((diary) => (
+                                <DiaryRow key={diary.id} diary={diary} />
+                            ))}
+                        </DigestSection>
+                    ),
+                    myDiaries: enabledFeatures.diary && myDiaries.length > 0 && (
+                        <DigestSection title={t('My recent %diaries%')} viewAllHref={`/diary/listMember/${user.id}`}>
+                            {myDiaries.map((diary) => (
+                                <DiaryRow key={diary.id} diary={diary} />
+                            ))}
+                        </DigestSection>
+                    ),
+                    groupActivity: enabledFeatures.group && groupActivity.length > 0 && (
+                        <DigestSection title={t('Recent %community% activity')} viewAllHref="/groups/recent">
+                            {groupActivity.map((entry) => (
+                                <ActivityRow key={`${entry.kind}-${entry.id}`} entry={entry} />
+                            ))}
+                        </DigestSection>
+                    ),
+                    timeline: enabledFeatures.timeline && timeline.length > 0 && (
+                        <DigestSection title={t('%Activity%')} viewAllHref="/timeline">
+                            {timeline.map((post) => (
+                                <TimelineRow key={post.id} post={post} />
+                            ))}
+                        </DigestSection>
+                    ),
+                }}
+            />
         </>
     );
 }

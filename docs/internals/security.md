@@ -617,7 +617,8 @@ clickjacking target, would otherwise ship none of it.
 
 It is prepended to the `web` group: a response that aborts inside the group unwinds only through
 the middleware it had already entered, so a slot at the end would miss the 419, the guest redirect
-and the implicit-binding 404. `SetLocale` needs the session, so it sits right after
+and the implicit-binding 404. The one response a frame may hold is the look editor's preview, on this site alone
+([look-editor.md](look-editor.md#the-preview)). `SetLocale` needs the session, so it sits right after
 `ShareErrorsFromSession` and ahead of the first middleware that can abort, with
 `PreventRequestForgery` joined to the priority list as that anchor (`bootstrap/app.php`).
 

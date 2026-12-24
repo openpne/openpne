@@ -30,7 +30,7 @@ Each is an [`App\Admin\Screen`](../../app/Admin/Screen.php) of one of three kind
 
 - **Members / Content** entries are plain entity nouns — what the screen lists (`Diaries`,
   `Files`). Term-configurable nouns go through `%term%` placeholders (see [i18n](i18n.md)).
-- **Settings** entries read `<Subject> settings` (`Logo & color settings`, `%Diary% settings`; ending in
+- **Settings** entries read `<Subject> settings` (`Site look settings`, `%Diary% settings`; ending in
   `設定` in Japanese), so an entry says what it configures without needing its group for context.
 - **No two entries may render the same label**, in either locale. This follows from the two rules
   above rather than standing on its own: one subject named twice means two screens claim one job.
@@ -91,11 +91,7 @@ pins the order, so a new settings screen fails it until it is given a place.
 - **No global search in the top bar.** Filament's global search finds the record titles of a few
   resources, never the settings screens, while a box above every page reads as searching the whole
   panel. Each list keeps its own table search.
-- **A page asks before unsaved changes are lost**, through Filament's `unsavedChangesAlerts()`. A
-  page with a form of its own uses `HasUnsavedDataChangesAlert` and calls `rememberData()` once it
-  has saved; left out, the saved page would go on asking. The Inertia screens use `useUnsavedGuard`, as
-  the member pages do.
+- **A page asks before unsaved changes are lost**: a Filament form through `unsavedChangesAlerts()`, an
+  Inertia screen through `useUnsavedGuard`, as the member pages do.
 
-[`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces the first,
-[`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) the third,
-[`AdminUnsavedChangesTest`](../../tests/Feature/Filament/AdminUnsavedChangesTest.php) the last.
+[`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) enforces the third.

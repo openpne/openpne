@@ -66,7 +66,7 @@ final class Gadgets extends ItemsScreen
     {
         return $this->phoneNote() === null
             ? null
-            : __('Gadgets appear only on the Classic screens: every phone visitor gets the Modern screens. The Modern home shows its own notice and the Modern login screen its own message, edited under Settings > Home & notice settings and Settings > Login page settings.');
+            : __('Gadgets appear only on the Classic screens: every phone visitor gets the Modern screens. The Modern home shows its own notice and the Modern login screen its own message, edited under Settings > Site look settings.');
     }
 
     /** By context (App\Gadgets\GadgetLayout::CONTEXTS). */
@@ -291,8 +291,8 @@ final class Gadgets extends ItemsScreen
             $field->formType === 'markdown' ? __('Markdown is available.') : null,
             match (true) {
                 ! $isBody || ! SurfaceResolver::modernAvailable() => null,
-                $context === 'home' && $kind->name() === 'informationBox' => __('The Modern home shows a notice of its own, edited under Settings > Home & notice settings.'),
-                $context === 'login' && $kind->name() === 'freeArea' => __('The Modern login screen shows a message of its own, edited under Settings > Login page settings.'),
+                $context === 'home' && $kind->name() === 'informationBox' => __('The Modern home shows a notice of its own, edited under Settings > Site look settings.'),
+                $context === 'login' && $kind->name() === 'freeArea' => __('The Modern login screen shows a message of its own, edited under Settings > Site look settings.'),
                 default => null,
             },
         ])) ?: null;

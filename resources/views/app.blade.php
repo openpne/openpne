@@ -7,7 +7,7 @@
     $themeColor = $brandColor ?? \App\Support\BrandColor::DEFAULT;
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme-color-light="{{ $themeColor }}"@if ($brandColor) style="--primary: {{ $brandColor }}; --primary-foreground: {{ $brandForeground }}"@endif>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme-color-light="{{ $themeColor }}"@if (request()->is(\App\Admin\Look\LookScreen::PREVIEW_PATH)) data-look-preview @endif @if ($brandColor) style="--primary: {{ $brandColor }}; --primary-foreground: {{ $brandForeground }}"@endif>
 <head>
     <meta charset="utf-8">
     {{-- viewport-fit=cover: without it iOS insets the viewport itself and reports 0 for every

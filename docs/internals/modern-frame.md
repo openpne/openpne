@@ -29,7 +29,8 @@ out. A compose sheet keeps its own header and draws no bottom tabs
 The mark is the square logo, or a badge of the brand color with the site's initial. Where the mark
 stands beside the site name (the sidebar, the menu drawer and the login screens), an uploaded wide logo takes the
 place of both ([`BrandLockup`](../../resources/js/components/brand-lockup.tsx)). Each logo may have a
-version for dark mode, which is never used without its counterpart.
+version for dark mode, which is never used without its counterpart. They are set in the look editor
+([look-editor.md](look-editor.md)).
 
 ## Place sections
 

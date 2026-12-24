@@ -47,7 +47,7 @@ export function SiteNotice({ notice }: { notice: SiteNoticeBody | null }) {
     const folded = overflows && !open;
 
     return (
-        <section aria-labelledby={titleId}>
+        <section aria-labelledby={titleId} data-look="notice">
             {/* The administrator's text heads itself, as OpenPNE 3's informationBox did. */}
             <h2 id={titleId} className="sr-only">
                 {t('Notice from the site')}

@@ -6,13 +6,12 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
 use App\Admin\Items\GroupCategories;
+use App\Admin\Look\LookScreen;
 use App\Admin\Settings\Screens\BannerSettings;
 use App\Admin\Settings\Screens\DesignSettings;
 use App\Admin\Settings\Screens\FeatureSettings;
 use App\Admin\Settings\Screens\GadgetLayoutSettings;
 use App\Admin\Settings\Screens\HtmlInsertionSettings;
-use App\Admin\Settings\Screens\LandingPageSettings;
-use App\Admin\Settings\Screens\LoginScreenSettings;
 use App\Admin\Settings\Screens\ThemeSettings;
 use App\Features\Stickers\StickerLook;
 use App\Http\Middleware\SetLocale;
@@ -47,8 +46,6 @@ class SettingsScreensContentTest extends TestCase
     {
         return [
             'terms' => ['site-policy-settings', SnsSettingKey::UserAgreement],
-            'login message' => ['login-screen-settings', SnsSettingKey::LoginMessage],
-            'home notice' => ['landing-page-settings', SnsSettingKey::HomeNotice],
             'raw HTML' => ['html-insertion-settings', SnsSettingKey::ModernHtmlBodyEnd],
         ];
     }
@@ -106,18 +103,13 @@ class SettingsScreensContentTest extends TestCase
             ThemeSettings::class => ! $surface->classicAvailable(),
             BannerSettings::class => ! $surface->classicAvailable(),
             DesignSettings::class => ! $surface->classicAvailable(),
-            LoginScreenSettings::class => ! $modern,
-            LandingPageSettings::class => ! $modern,
             HtmlInsertionSettings::class => ! $modern || ! $raw,
         ]));
 
         foreach (AdminApp::SETTINGS as $screen) {
             $opens = ! in_array($screen, $closed, true);
             $this->get($screen::getUrl())->assertStatus($opens ? 200 : 403);
-            $this->put($screen::getUrl(), ['login_message' => 'x', 'modern_html_head' => 'x', 'home_notice' => 'x'])->assertStatus($opens ? 303 : 403);
-        }
-        foreach (['login_message', 'home_notice'] as $key) {
-            $this->assertSame($modern, DB::table('sns_settings')->where('key', $key)->exists());
+            $this->put($screen::getUrl(), ['modern_html_head' => 'x'])->assertStatus($opens ? 303 : 403);
         }
         $this->assertSame($modern && $raw, DB::table('sns_settings')->where('key', 'modern_html_head')->exists());
 
@@ -127,10 +119,6 @@ class SettingsScreensContentTest extends TestCase
             $this->assertSame(! in_array($screen, $closed, true), in_array($screen::getUrl(), $sidebar, true), $screen);
         }
         $this->assertSame([GroupCategories::getUrl()], array_column($props['links'], 'url'));
-        if ($modern) {
-            $this->assertSame([LandingPageSettings::getUrl()], array_column($this->props('login-screen-settings')['links'], 'url'));
-            $this->assertSame([LoginScreenSettings::getUrl()], array_column($this->props('landing-page-settings')['links'], 'url'));
-        }
         if ($modern && $raw) {
             $this->assertSame($surface->classicAvailable() ? [DesignSettings::getUrl()] : [], array_column($this->props('html-insertion-settings')['links'], 'url'));
         }
@@ -140,7 +128,7 @@ class SettingsScreensContentTest extends TestCase
     public function test_a_single_surface_site_reads_nothing_of_surfaces(): void
     {
         $this->withSession([SetLocale::ADMIN_SESSION_KEY => 'ja']);
-        $slugs = ['login-screen-settings', 'landing-page-settings', 'html-insertion-settings', 'group-settings'];
+        $slugs = ['html-insertion-settings', 'group-settings'];
         $texts = function (string $slug): string {
             $props = $this->props($slug);
 
@@ -165,7 +153,7 @@ class SettingsScreensContentTest extends TestCase
     {
         $this->setSnsSetting(SnsSettingKey::GroupTopicCommentReply, true);
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernOnly->value);
-        $this->assertSame(['group_talk_notify_default'], array_column($this->fields('group-settings'), 'name'));
+        $this->assertSame(['group_talk_notify_default', 'modern_group_list'], array_column($this->fields('group-settings'), 'name'));
 
         // As sent by a page left open since before the change.
         $this->put('/admin/group-settings', ['group_talk_notify_default' => 'all', 'group_topic_comment_reply' => false])->assertSessionHasNoErrors();
@@ -246,12 +234,12 @@ class SettingsScreensContentTest extends TestCase
     }
 
     /** A migrated site keeps OpenPNE 3's word for a group, so a name built from a site term would not be the one these point at. */
-    public function test_the_upgrade_report_and_its_guide_point_at_the_home_settings_by_their_name(): void
+    public function test_the_upgrade_report_and_its_guide_point_at_the_look_settings_by_their_name(): void
     {
         app()->setLocale('en');
-        $name = LandingPageSettings::getNavigationLabel();
+        $name = LookScreen::getNavigationLabel();
 
-        $this->assertSame('Home & notice settings', $name);
+        $this->assertSame('Site look settings', $name);
         $this->assertSame(2, substr_count((string) file_get_contents(app_path('Upgrade/Runner/UpgradeRunner.php')), "the {$name} page"));
         $this->assertStringContainsString("the {$name} page", (string) file_get_contents(app_path('Upgrade/Runner/HomeNoticeStamp.php')));
         $this->assertStringContainsString("the {$name} page", (string) file_get_contents(base_path('docs/upgrading-from-openpne3.md')));

@@ -14,6 +14,7 @@ import GroupFormPage from '@/admin/pages/group-form';
 import GroupsPage from '@/admin/pages/groups';
 import InviteMembersPage from '@/admin/pages/invite-members';
 import ItemsPage from '@/admin/pages/items';
+import LookPage from '@/admin/pages/look';
 import MailTemplateFormPage from '@/admin/pages/mail-template-form';
 import MailTemplatesPage from '@/admin/pages/mail-templates';
 import MembersPage from '@/admin/pages/members';
@@ -39,6 +40,7 @@ import { installViewportPan } from '@/lib/viewport-pan';
 
 const pages = {
     'base-settings': BaseSettingsPage,
+    look: LookPage,
     'design-settings': DesignSettingsPage,
     'theme-settings': ThemeSettingsPage,
     'banner-settings': BannerSettingsPage,
@@ -74,7 +76,8 @@ void createInertiaApp({
         visitOptions: (_href: string, options: { headers?: Record<string, string> }) => ({ headers: { ...options.headers, 'X-Admin-App': '1' } }),
     },
     resolve: (name) => pages[name as keyof typeof pages],
-    layout: () => AdminLayout,
+    // The look editor fills the window with its preview.
+    layout: (name: string) => (name === 'look' ? undefined : AdminLayout),
     setup({ el, App, props }) {
         installHttpExceptionHandling();
         installKeepFocus();

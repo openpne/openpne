@@ -10,10 +10,12 @@ use Dom\HTMLDocument;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\InstallsPanelExtension;
 use Tests\TestCase;
 
 class AdminPanelLinksTest extends TestCase
 {
+    use InstallsPanelExtension;
     use RefreshDatabase;
 
     public function test_modern_tells_an_administrator_about_their_own_panel_access(): void
@@ -50,7 +52,7 @@ class AdminPanelLinksTest extends TestCase
     {
         Filament::setCurrentPanel('admin');
 
-        $html = $this->actingAsAdmin()->get('/admin/branding-settings')->assertOk()->getContent();
+        $html = $this->actingAsAdmin()->get('/admin/add-on-page')->assertOk()->getContent();
         $groups = HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelectorAll('.fi-sidebar-nav-groups > .fi-sidebar-group');
         $links = fn (int $i): array => array_map(
             fn (Element $a): array => [$a->getAttribute('href'), trim($a->textContent)],

@@ -11,6 +11,7 @@ use App\Services\SnsSettingService;
 use App\Support\FaviconFallback;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
+use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -36,8 +37,9 @@ class SaveBrandingSettings
      *                                                   absent key keeps the stored token.
      * @param  ?string  $brandColor  null keeps the stored value and leaves the generated icon as drawn
      * @param  ?FaviconFallback  $fallback  null keeps the stored value
+     * @param  (Closure(): void)|null  $with  other settings of the same save, written in its transaction
      */
-    public function __invoke(?string $brandColor, array $files = [], ?FaviconFallback $fallback = null): void
+    public function __invoke(?string $brandColor, array $files = [], ?FaviconFallback $fallback = null, ?Closure $with = null): void
     {
         // Reject unknown keys before storing anything: persist() would silently drop them and the
         // uploaded file would outlive the save as an orphan.
@@ -70,7 +72,12 @@ class SaveBrandingSettings
                 $tokens[$key] = $file->name;
             }
 
-            $superseded = DB::transaction(fn (): array => $this->persist($brandColor, $tokens, $fallback), attempts: 3);
+            $superseded = DB::transaction(function () use ($brandColor, $tokens, $fallback, $with): array {
+                $superseded = $this->persist($brandColor, $tokens, $fallback);
+                $with?->__invoke();
+
+                return $superseded;
+            }, attempts: 3);
         } catch (Throwable $e) {
             foreach ($stored as $file) {
                 $file->delete();
@@ -83,10 +90,9 @@ class SaveBrandingSettings
         // be handed a file that is already gone.
         $this->settings->clearCache();
 
-        // A Branding save is the operator's one way to have the generated icon drawn again. One that takes the
-        // uploaded favicon away needs the drawing at once.
-        $favicon = SnsSettingKey::BrandFaviconFile->value;
-        if ($brandColor !== null && ! (array_key_exists($favicon, $files) && $files[$favicon] === null)) {
+        // A new color, or an icon uploaded and taken away later, is the operator's way to have the generated icon drawn
+        // again. A save that takes the uploaded one away needs the drawing at once.
+        if ($brandColor !== null || ($files[SnsSettingKey::BrandFaviconFile->value] ?? null) !== null) {
             try {
                 $this->raster->prune('');
             } catch (Throwable $e) {

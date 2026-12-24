@@ -16,6 +16,7 @@ use App\Features\Home\Serializers\HomeIssueSerializer;
 use App\Http\Controllers\Controller;
 use App\Models\HomeIssue;
 use App\Models\Member;
+use App\Support\ModernHome;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -75,6 +76,7 @@ class HomeIssueController extends Controller
         ['previous' => $previous, 'next' => $next] = $adjacent($issue);
 
         return Inertia::render('home/archive', [
+            'blocks' => HomeBlocks::of(ModernHome::Issue),
             ...HomeIssueSerializer::page($issue, $show($viewer, $issue), $previous, $next, CarbonImmutable::now()),
             'monthDays' => HomeIssueSerializer::refs(($this->inMonth)(HomeIssueMonth::of($issue->issue_date))),
             'notice' => null,
