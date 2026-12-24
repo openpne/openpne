@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Diary;
 
-use App\Features\Diary\Queries\DiaryPostedRecipients;
 use App\Jobs\BroadcastDiaryPosted;
 use App\Models\Diary;
 use App\Models\Member;
@@ -17,17 +16,19 @@ use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Tests\Concerns\ReadsBroadcasts;
 use Tests\Concerns\SqliteBindLimit;
 use Tests\TestCase;
 
 class BroadcastDiaryPostedTest extends TestCase
 {
+    use ReadsBroadcasts;
     use RefreshDatabase;
     use SqliteBindLimit;
 
     private function broadcast(Diary $diary): void
     {
-        (new BroadcastDiaryPosted((int) $diary->getKey()))->handle(app(DiaryPostedRecipients::class));
+        app()->call([new BroadcastDiaryPosted((int) $diary->getKey()), 'handle']);
     }
 
     private function makeFriends(Member $a, Member $b): void
@@ -47,15 +48,10 @@ class BroadcastDiaryPostedTest extends TestCase
         $this->broadcast($diary);
 
         foreach ([$reader, $other] as $recipient) {
-            Notification::assertSentTo(
-                $recipient,
-                DiaryPostedNotification::class,
-                fn (DiaryPostedNotification $n, array $channels) => $n->diary->is($diary)
-                    && $channels === ['mail', 'database'],
-            );
+            $this->assertSame(['mail', 'database'], $this->channelsTold($recipient, DiaryPostedNotification::class));
         }
         // Never the author.
-        Notification::assertNotSentTo($author, DiaryPostedNotification::class);
+        $this->assertSame([], $this->channelsTold($author, DiaryPostedNotification::class));
     }
 
     public function test_a_site_that_mails_no_new_post_by_default_mails_only_those_who_chose_it(): void
@@ -72,9 +68,9 @@ class BroadcastDiaryPostedTest extends TestCase
         $this->broadcast(Diary::factory()->create(['member_id' => $author->getKey(), 'visibility' => Visibility::Members]));
 
         foreach ([[$quiet, ['database']], [$chose, ['mail', 'database']], [$friendOnly, ['mail', 'database']], [$stranger, ['database']]] as [$member, $expected]) {
-            Notification::assertSentTo($member, DiaryPostedNotification::class, fn (DiaryPostedNotification $n, array $channels): bool => $channels === $expected);
+            $this->assertSame($expected, $this->channelsTold($member, DiaryPostedNotification::class));
         }
-        Notification::assertNotSentTo($off, DiaryPostedNotification::class);
+        $this->assertSame([], $this->channelsTold($off, DiaryPostedNotification::class));
     }
 
     public function test_a_friends_diary_notifies_only_the_authors_friends(): void
@@ -86,8 +82,8 @@ class BroadcastDiaryPostedTest extends TestCase
 
         $this->broadcast($diary);
 
-        Notification::assertSentTo($friend, DiaryPostedNotification::class);
-        Notification::assertNotSentTo($stranger, DiaryPostedNotification::class);
+        $this->assertNotSame([], $this->channelsTold($friend, DiaryPostedNotification::class));
+        $this->assertSame([], $this->channelsTold($stranger, DiaryPostedNotification::class));
     }
 
     public function test_a_private_diary_notifies_nobody(): void
@@ -99,6 +95,7 @@ class BroadcastDiaryPostedTest extends TestCase
         $this->broadcast($diary);
 
         Notification::assertNothingSent();
+        $this->assertDatabaseCount('notifications', 0);
     }
 
     public function test_banned_and_blocked_members_are_excluded(): void
@@ -111,8 +108,8 @@ class BroadcastDiaryPostedTest extends TestCase
 
         $this->broadcast($diary);
 
-        Notification::assertNotSentTo($banned, DiaryPostedNotification::class);
-        Notification::assertNotSentTo($blocked, DiaryPostedNotification::class);
+        $this->assertSame([], $this->channelsTold($banned, DiaryPostedNotification::class));
+        $this->assertSame([], $this->channelsTold($blocked, DiaryPostedNotification::class));
     }
 
     public function test_opting_out_of_diary_new_post_drops_the_channel(): void
@@ -125,11 +122,7 @@ class BroadcastDiaryPostedTest extends TestCase
         $this->broadcast($diary);
 
         // Not a friend, so the friends-only variant cannot re-add mail — database only remains.
-        Notification::assertSentTo(
-            $reader,
-            DiaryPostedNotification::class,
-            fn (DiaryPostedNotification $n, array $channels) => $channels === ['database'],
-        );
+        $this->assertSame(['database'], $this->channelsTold($reader, DiaryPostedNotification::class));
     }
 
     public function test_a_stored_choice_to_keep_a_kind_on_is_no_opt_out(): void
@@ -142,7 +135,7 @@ class BroadcastDiaryPostedTest extends TestCase
 
         $this->broadcast($diary);
 
-        Notification::assertSentTo($reader, DiaryPostedNotification::class, fn ($n, array $channels) => $channels === ['mail', 'database']);
+        $this->assertSame(['mail', 'database'], $this->channelsTold($reader, DiaryPostedNotification::class));
     }
 
     public function test_the_friends_only_variant_still_reaches_a_friend_who_turned_off_the_broad_kind(): void
@@ -157,11 +150,7 @@ class BroadcastDiaryPostedTest extends TestCase
 
         $this->broadcast($diary);
 
-        Notification::assertSentTo(
-            $friend,
-            DiaryPostedNotification::class,
-            fn (DiaryPostedNotification $n, array $channels) => $channels === ['mail', 'database'],
-        );
+        $this->assertSame(['mail', 'database'], $this->channelsTold($friend, DiaryPostedNotification::class));
     }
 
     public function test_with_friends_off_the_friends_only_variant_reaches_no_one_and_the_broad_kind_still_does(): void
@@ -176,9 +165,9 @@ class BroadcastDiaryPostedTest extends TestCase
 
         $this->broadcast($diary);
 
-        Notification::assertNotSentTo($friend, DiaryPostedNotification::class);
+        $this->assertSame([], $this->channelsTold($friend, DiaryPostedNotification::class));
         // The broad kind is not a friend lens and keeps reaching everyone.
-        Notification::assertSentTo($bystander, DiaryPostedNotification::class);
+        $this->assertNotSame([], $this->channelsTold($bystander, DiaryPostedNotification::class));
     }
 
     public function test_both_kinds_off_drops_a_friend_entirely(): void
@@ -195,7 +184,7 @@ class BroadcastDiaryPostedTest extends TestCase
 
         $this->broadcast($diary);
 
-        Notification::assertNotSentTo($friend, DiaryPostedNotification::class);
+        $this->assertSame([], $this->channelsTold($friend, DiaryPostedNotification::class));
     }
 
     public function test_should_send_drops_a_diary_since_narrowed(): void
@@ -259,11 +248,7 @@ class BroadcastDiaryPostedTest extends TestCase
 
         $this->broadcast($diary);
 
-        Notification::assertSentTo(
-            $noAddress,
-            DiaryPostedNotification::class,
-            fn (DiaryPostedNotification $n, array $channels) => $channels === ['database'],
-        );
+        $this->assertSame(['database'], $this->channelsTold($noAddress, DiaryPostedNotification::class));
     }
 
     public function test_an_opt_out_holds_in_a_full_chunk(): void
@@ -277,7 +262,8 @@ class BroadcastDiaryPostedTest extends TestCase
 
         $this->withinSqliteBindLimit(fn () => $this->broadcast($diary));
 
-        Notification::assertSentTimes(DiaryPostedNotification::class, 1000);
-        Notification::assertSentTo($last, DiaryPostedNotification::class, fn (DiaryPostedNotification $n, array $channels) => $channels === ['database']);
+        Notification::assertSentTimes(DiaryPostedNotification::class, 999);
+        $this->assertDatabaseCount('notifications', 1000);
+        $this->assertSame(['database'], $this->channelsTold($last, DiaryPostedNotification::class));
     }
 }

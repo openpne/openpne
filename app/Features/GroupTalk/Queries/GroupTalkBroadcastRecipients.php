@@ -4,9 +4,12 @@ namespace App\Features\GroupTalk\Queries;
 
 use App\Features\Block\BlockLookup;
 use App\Features\GroupTalk\TalkNotifyLevel;
+use App\Features\GroupTalk\TalkReadCursor;
 use App\Models\Group;
+use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Notifications\Settings\NotificationKind;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -67,5 +70,20 @@ class GroupTalkBroadcastRecipients
         return DB::table('group_members')
             ->where('group_id', $group->getKey())
             ->where('talk_notify_level', TalkNotifyLevel::All->value);
+    }
+
+    /**
+     * Leaves out whoever has read the room as far as $message: a member with the room open sees it arrive.
+     *
+     * @param  Builder<Member>  $audience
+     * @return Builder<Member>
+     */
+    public function restrictToUnread(Builder $audience, GroupMessage $message): Builder
+    {
+        return $audience->whereIn('id', TalkReadCursor::behind(
+            (int) $message->group_id,
+            CarbonImmutable::instance($message->created_at),
+            (int) $message->getKey(),
+        )->select('member_id'));
     }
 }

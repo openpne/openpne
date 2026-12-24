@@ -15,8 +15,8 @@ final class JobTable
 {
     /**
      * Runs $enqueue, which does nothing but queue jobs, so that its rows in the job table are committed
-     * together. Any other queue has no commit to share, and `sync` or `deferred` would hold the
-     * transaction open while it sends.
+     * together. On `deferred` the deliveries of a broadcast are stored many at a time, which needs no
+     * transaction. Any other queue has no commit to share, and `sync` would hold the transaction open while it sends.
      *
      * A connection lost on the way took every row with it, and inside a transaction the framework does
      * not reconnect, so $enqueue is run once more: a broadcast that failed here would leave out the
@@ -25,6 +25,12 @@ final class JobTable
     public static function commitTogether(Closure $enqueue): void
     {
         $queue = Queue::connection();
+
+        if ($queue instanceof DeferredQueue) {
+            $queue->together($enqueue);
+
+            return;
+        }
 
         if ($queue instanceof DatabaseQueue) {
             $database = $queue->getDatabase();
