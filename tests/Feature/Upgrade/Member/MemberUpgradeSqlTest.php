@@ -7,6 +7,7 @@ use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Steps\MemberUpgrade;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
 class MemberUpgradeSqlTest extends UpgradeSqlTestCase
@@ -254,6 +255,39 @@ class MemberUpgradeSqlTest extends UpgradeSqlTestCase
         $this->runUpgrade();
 
         $this->assertSame('2024-01-01 00:00:00', DB::table('members')->where('id', 33)->value('last_login_at'));
+    }
+
+    public function test_carries_who_invited_a_member(): void
+    {
+        // The invited member has the lower id, so the copy must not depend on the inviter's row going first.
+        $this->seedMember(60, 'Invited');
+        $this->seedMember(61, 'Inviter');
+        $this->seedInviter(60, 61);
+
+        $this->runUpgrade();
+
+        $this->assertSame(61, Member::findOrFail(60)->inviter_id);
+        $this->assertSame('Inviter', Member::findOrFail(60)->inviter->name);
+        $this->assertNull(Member::findOrFail(61)->inviter_id);
+    }
+
+    public function test_an_inviter_who_is_not_carried_is_left_out_and_the_member_kept(): void
+    {
+        $this->seedMember(62, 'InviterWithdrew'); // ON DELETE SET NULL
+        $this->seedInactiveMember(63, 'NeverActivated');
+        $this->seedMember(64, 'InvitedByInactive');
+        $this->seedInviter(64, 63);
+        $this->seedMember(65, 'InvitedByMissing');
+        Schema::withoutForeignKeyConstraints(fn () => $this->seedInviter(65, 9999));
+
+        $this->runUpgrade();
+
+        $this->assertSame([62 => null, 64 => null, 65 => null], DB::table('members')->orderBy('id')->pluck('inviter_id', 'id')->all());
+    }
+
+    private function seedInviter(int $memberId, int $inviterId): void
+    {
+        DB::table('member')->where('id', $memberId)->update(['invite_member_id' => $inviterId]);
     }
 
     private function runUpgrade(): void

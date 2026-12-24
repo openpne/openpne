@@ -20,6 +20,9 @@ final class ActiveMember
     /** SourcePreflight counts these and refuses to start on a non-zero count. */
     public const REFUSE = 'refuse';
 
+    /** The step keeps the row and leaves the target column NULL where the reference names no carried member. */
+    public const NULLED = 'nulled';
+
     /** SQL boolean: the `member` row under $alias is one the upgrade carries. */
     public static function predicate(string $alias = 'member'): string
     {
@@ -82,9 +85,10 @@ final class ActiveMember
                 'scope' => '('.implode(') OR (', NiceReactionUpgrade::carriedBranches()).')',
                 'scopeBranches' => NiceReactionUpgrade::carriedBranches(), 'scopeColumns' => ['foreign_table', 'foreign_id']],
 
+            // --- NULLED: a record about the row's own member, who is carried without it ---
+            'member.invite_member_id' => ['treatment' => self::NULLED],
+
             // --- UNUSED: no member id reaches a target row through these ---
-            'member.invite_member_id' => ['treatment' => self::UNUSED,
-                'reason' => 'Gapped by MemberUpgrade: the inviter is not carried, so no target column holds it.'],
             'deleted_message.member_id' => ['treatment' => self::UNUSED,
                 'reason' => "Correlates a message's trash/purge state with its own sender; produces a timestamp, not a member id."],
             'diary_comment_unread.member_id' => ['treatment' => self::UNUSED, 'reason' => 'No step reads it (per-member read state is not migrated).'],

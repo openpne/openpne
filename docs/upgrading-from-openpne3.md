@@ -655,6 +655,8 @@ change from a problem when you go through it.
 - **Last login** — each member's OpenPNE 3 `lastLogin` (its last-access time) is carried as the
   member's last login, and moves on as they use the site; a member OpenPNE 3 never recorded
   starts empty.
+- **Who invited a member** — carried, and shown to administrators in the member list's *Invited by*
+  column, which is hidden until you turn it on. It is empty where the inviter had already left.
 - **Sign-in address** — a member signs in with one address: the OpenPNE 3 PC address, or the mobile
   address when there was no PC address. A member who had both can no longer sign in with the mobile
   one (`W-MEMBER-MOBILE-ADDRESS` counts them); a password reset goes to the PC address. The secret
