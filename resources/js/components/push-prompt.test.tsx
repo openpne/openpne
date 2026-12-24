@@ -124,10 +124,16 @@ test('dismissing is remembered across loads; a locked storage still puts it away
 });
 
 test('on an iPhone or iPad that is not installed, the prompt points at the Home Screen instead of offering a button', () => {
+    // Such a tab has no Notification API, so the permission reads 'unsupported' there.
+    pushLib.permission = 'unsupported';
     pushLib.iosNotInstalled = true;
     configured();
     renderWithProviders(<PushPrompt />);
 
-    expect(screen.getByText('To get push notifications on iPhone or iPad, add this site to your Home Screen first.')).toBeTruthy();
+    expect(screen.getByText(/add this site to your Home Screen first/)).toBeTruthy();
     expect(enable()).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText(/add this site to your Home Screen first/)).toBeNull();
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe('1');
 });

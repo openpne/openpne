@@ -3,7 +3,7 @@ import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { GroupGrid } from '@/components/sections/group-grid';
-import { PeopleGrid } from '@/components/sections/people-grid';
+import { NamedPeopleGrid } from '@/components/sections/people-grid';
 import { BirthdaysPanel } from './birthdays';
 import { Colophon } from './colophon';
 import { UpcomingEventRow } from './event-row';
@@ -143,7 +143,7 @@ export default function HomeIssue() {
 
             {issue.newcomers && (
                 <Panel title={t('New members')}>
-                    <PeopleGrid people={issue.newcomers} />
+                    <NamedPeopleGrid people={issue.newcomers} />
                 </Panel>
             )}
 

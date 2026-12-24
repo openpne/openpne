@@ -39,6 +39,28 @@ export function seatRows(count: number): SeatRow[] {
 }
 
 /**
+ * A cap over the seat rather than a size, so a viewport too narrow to seat five faces shrinks them
+ * instead of letting the row spill out of its card.
+ */
+function Face({ person }: { person: PersonTile }) {
+    return (
+        <span className="relative mx-auto block aspect-square w-full max-w-12 rounded-full group-focus-visible:ring-2 group-focus-visible:ring-ring sm:max-w-18">
+            {person.imageUrl ? (
+                <img src={person.imageUrl} alt="" loading="lazy" className="h-full w-full rounded-full object-cover" />
+            ) : (
+                <InitialBadge
+                    aria-hidden
+                    name={person.name}
+                    color={person.avatarColor ?? derivedIdentityColor(person.name)}
+                    className="h-full w-full rounded-full text-lg"
+                />
+            )}
+            <AiCornerMark isAi={person.isAi} size="lg" />
+        </span>
+    );
+}
+
+/**
  * One list over one grid of forty columns: a list per row would have a screen reader announce a
  * formation drawn for the eye, and forty is what makes the four-seat row's inset a whole number of
  * columns. The seat, not the face, is the link: a circle hands back the corners of its own target.
@@ -69,25 +91,38 @@ export function PeopleGrid({ people }: { people: PersonTile[] }) {
                                 title={label}
                                 className="group block focus-visible:outline-none"
                             >
-                                {/* A cap over the seat rather than a size, so a viewport too narrow to seat five faces
-                                    shrinks them instead of letting the row spill out of its card. */}
-                                <span className="relative mx-auto block aspect-square w-full max-w-12 rounded-full group-focus-visible:ring-2 group-focus-visible:ring-ring sm:max-w-18">
-                                    {person.imageUrl ? (
-                                        <img src={person.imageUrl} alt="" loading="lazy" className="h-full w-full rounded-full object-cover" />
-                                    ) : (
-                                        <InitialBadge
-                                            aria-hidden
-                                            name={person.name}
-                                            color={person.avatarColor ?? derivedIdentityColor(person.name)}
-                                            className="h-full w-full rounded-full text-lg"
-                                        />
-                                    )}
-                                    <AiCornerMark isAi={person.isAi} size="lg" />
-                                </span>
+                                <Face person={person} />
                             </Link>
                         </li>
                     );
                 });
+            })}
+        </ul>
+    );
+}
+
+/**
+ * Faces with the name under each, for people the reader has not met: a newcomer seldom has a picture
+ * yet, and an initial alone says nobody. The seats are sized in rem, so enlarged text gets fewer of
+ * them to a row rather than less of each name, and still two where the text is doubled on a phone.
+ */
+export function NamedPeopleGrid({ people }: { people: PersonTile[] }) {
+    const t = useT();
+
+    return (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(4.5rem,40%),1fr))] gap-x-2 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(min(6rem,40%),1fr))] sm:gap-y-6">
+            {people.map((person) => {
+                const label = markedName(person.name, person.isAi, t);
+
+                return (
+                    <li key={person.id}>
+                        {/* aria-label because the drawn name is cut at two lines and the AI marker is aria-hidden. */}
+                        <Link href={person.href} aria-label={label} title={label} className="group block focus-visible:outline-none">
+                            <Face person={person} />
+                            <span className="mt-1.5 line-clamp-2 wrap-anywhere text-center text-xs text-foreground group-hover:underline">{person.name}</span>
+                        </Link>
+                    </li>
+                );
             })}
         </ul>
     );
