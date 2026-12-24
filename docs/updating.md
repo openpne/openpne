@@ -3,38 +3,34 @@
 Moves a site from one tagged release to a later one. (Coming from OpenPNE 3 is a different
 operation: [upgrading-from-openpne3.md](upgrading-from-openpne3.md).)
 
+**Do one of these**, whichever way the site was installed:
+
+- **From a release's archive**, the way [installing.md](installing.md) takes: read
+  [Before you start](#before-you-start), then do [From a release archive](#from-a-release-archive).
+  There is a file `RELEASE` in the site's directory.
+- **As a git checkout**: read [Before you start](#before-you-start), then do
+  [From a git checkout](#from-a-git-checkout). There is a `.git` in the site's directory.
+- **On a shared host**, by [installing-on-a-shared-host.md](installing-on-a-shared-host.md): do what
+  [that guide says](installing-on-a-shared-host.md#updating), and nothing here.
+
 An AI agent doing the update starts from [updating-with-an-agent.md](updating-with-an-agent.md), and so
 does anyone whose site changed the source: it says how to bring the changes onto the release first.
 
-The site is down for the whole update. A release can carry a migration that neither version of the
-code can run across ([runtime.md](internals/runtime.md#migrations-and-maintenance-mode)), and these
-steps do not ask whether this one does: every update is done in maintenance mode.
-
-The steps are written for a site that is a git checkout. A site installed from a release archive
-follows [From a release archive](#from-a-release-archive), which says where it differs.
+The site is down from the first of the numbered steps to the last. A release can carry a migration that
+neither version of the code can run across
+([runtime.md](internals/runtime.md#migrations-and-maintenance-mode)), and these steps do not ask
+whether this one does: every update is done in maintenance mode.
 
 ## Before you start
 
 - **Read the notes of the release you are moving to**, and of each release in between if you are
-  crossing several. `git describe --tags` names the release a checkout is on, and `cat RELEASE` in the
-  app root the one an archive is of. Several releases are crossed in one update, straight to the last:
-  the steps below are done once, and a manual step of a release in between is done at the point its
-  notes name. While the version carries `-alpha`, a release may ask for a manual step.
+  crossing several. `cat RELEASE` in the site's directory names the release an archive is of, and
+  `git describe --tags` the one a checkout is on. Several releases are crossed in one update, straight
+  to the last: the steps below are done once, and a manual step of a release in between is done at the
+  point its notes name. While the version carries `-alpha`, a release may ask for a manual step.
 - **A migration is not undone by going back.** The way back from a failed update is the backup you
-  take in step 2, restored under the release you came from. Checking out the older release against
-  a database the newer one has migrated leaves old code running on a schema it does not know.
-- **A site that has been following `main`** moves to a release only if that release contains the
-  commit the site is on. Check it with the tag you are about to check out:
-
-  ```bash
-  git fetch --tags origin
-  git merge-base --is-ancestor "$(git merge-base HEAD origin/main)" v4.0.0-alpha.N && echo ok
-  ```
-
-  No `ok` means the release does not contain your commit (or `origin/main` is not the branch the
-  site was cloned from). The site's database may then hold migrations the release's code does not
-  have, which `migrate` does not report. Wait for a release that contains your commit.
-
+  take in step 2, restored under the release you came from. The older release on a database the newer
+  one has migrated is old code running on a schema it does not know.
 - **Check the PHP**: the release you move to names the PHP it runs on in
   [What the server needs](installing.md#what-the-server-needs). From v4.0.0-alpha.2 that is 8.5 or
   8.6: a site on 8.3 or 8.4 moves to 8.5 first, for the web server, on the command line and for the
@@ -73,42 +69,137 @@ follows [From a release archive](#from-a-release-archive), which says where it d
   that `php`.
 - **A SQLite site needs the `sqlite3` extension on the command line**, for the copy step 2 takes.
 
-## Steps
+## From a release archive
 
-Run them in the app root, as the user the site runs as.
+A release that has `openpne-<version>.tar.gz` and `openpne-<version>.zip` among its assets can be
+updated to from either: the release's tree with `vendor/` and the built frontend in it, so the server
+needs neither Composer nor Node. A release without them cannot be reached this way: wait for the next
+one that has them, or build this one from source on another machine. The archive of an earlier release is
+not this release.
 
-1. **Stop the site.**
+An archive replaces the site's whole directory. The new release is made ready beside it, then takes its
+place, and the old directory stays until you remove it.
+
+Below, the site is at `/srv/openpne/site`, as [installing.md](installing.md) sets one up, runs `OLD` and
+moves to `NEW`: write your own path, and versions such as `4.0.0-alpha.N`. Run the commands without
+`sudo` as the user the site runs as (`sudo -iu openpne`; with `mod_php`, `sudo -u www-data bash`), and the
+ones with `sudo` as yourself. The site's user has to be able to write to the directory above the site
+(`/srv/openpne`), and the disk needs room there for a second release and a copy of `storage/` and of the
+database.
+
+### Get the release ready
+
+The site keeps running, and nothing in its directory changes.
+
+**Download the release**, check it, and unpack it beside the site, not over it: a file the new release
+no longer has would stay behind and still be loaded. The second line removes what an earlier try left.
+
+```bash
+cd /srv/openpne
+rm -rf openpne-NEW pristine
+curl -LO https://github.com/openpne/openpne/releases/download/vNEW/openpne-NEW.tar.gz
+curl -LO https://github.com/openpne/openpne/releases/download/vNEW/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS     # has to say OK
+tar -xzf openpne-NEW.tar.gz                       # makes /srv/openpne/openpne-NEW
+```
+
+**Give it the site's settings**, and see what the release added to them:
+
+```bash
+cp -a site/.env openpne-NEW/.env
+chmod o-rwx openpne-NEW/bootstrap/cache           # cached settings: the site user's alone
+diff site/.env.example openpne-NEW/.env.example
+```
+
+Lines that begin with `>` are new. Give `openpne-NEW/.env` what they and the release's notes show it
+needs, then let the new release read it:
+
+```bash
+(cd openpne-NEW && php artisan about --only=environment)
+```
+
+It changes nothing, and stops with a message at a setting the release no longer takes.
+
+A site that keeps `.env` or `storage/` outside its directory ([runtime.md](internals/runtime.md)) does not
+copy that one, here or in step 4, but closes `bootstrap/cache` all the same. An `.env` kept outside is the
+one the running site reads: only note here what it needs. Copy it and change it in step 2, when the site is
+down.
+
+**Bring along what was changed in the site's directory.** To see what was, compare it with the archive of
+the release the site runs, downloaded again if it is gone:
+
+```bash
+mkdir pristine
+tar -xzf openpne-OLD.tar.gz -C pristine
+diff -rq pristine/openpne-OLD site
+```
+
+`Only in site` is what was added, and `differ` what was edited. These are not changes: `.env`, `storage/`,
+`bootstrap/cache/`, `public/storage`, and a SQLite database in `database/`. If nothing else is listed, go
+on to the [steps](#steps).
+
+- **A file or a directory that was added** is copied as it is, a theme of your own for one. Copy what is
+  yours, not the directory around it: the themes a release ships are the new release's.
+
+  ```bash
+  cp -a site/public/opSkinThemePlugin/NAME openpne-NEW/public/opSkinThemePlugin/NAME
+  ```
+
+- **A file of the release that was edited** (`public/.htaccess`, `public/robots.txt`) takes your edit,
+  not your file, or the new release's own changes to it are lost. With `patch` (`sudo apt install patch`),
+  once for each such file:
+
+  ```bash
+  diff -u pristine/openpne-OLD/public/.htaccess site/public/.htaccess > htaccess.patch
+  patch openpne-NEW/public/.htaccess < htaccess.patch
+  ```
+
+  If `patch` rejects a part, stop and bring that part over by hand.
+- **Any other change to the source**, a class, a view or a screen: build an archive that has it, as
+  [updating-with-an-agent.md](updating-with-an-agent.md) says, and use that one for the release's.
+
+### Steps
+
+1. **Stop the site, and the queue worker.**
 
    ```bash
+   cd /srv/openpne/site
    php artisan down --render="errors::503"
    ```
 
    `--render` draws the maintenance page now and serves it to a page request without starting the
    application, so a page request that arrives while the code is being replaced still gets it. (A
-   request that asks for JSON is still handed to the application.) A queue worker
-   takes no new job while the site is down; wait for the job it is running, if any, to finish
-   before going on.
+   request that asks for JSON is still handed to the application.)
 
-2. **Back up**, now that nothing is writing: a dump of the database, and `.env` if it is not
-   already kept somewhere else. The stored files are in that dump. For SQLite, this writes a
-   consistent copy of the database the site's settings name:
+   Then stop the worker in whatever supervises it, or take its line out of cron and wait for a run
+   under way to end. One left running keeps the old directory's code. With
+   `QUEUE_CONNECTION=deferred` there is no worker.
 
    ```bash
-   php artisan openpne:backup-sqlite /path/to/copy.sqlite
+   sudo systemctl stop openpne-worker
    ```
 
-   An earlier copy at that path is replaced only once the new one is whole, and `copy.sqlite.lock`
-   is left beside it for the next run. The command refuses a path that would write over the
-   database or a file beside it. For MySQL, with the user and the database of `.env`
+2. **Back up**, now that nothing is writing. The stored files are in the database, and `.env` stays in
+   the old directory; one kept outside it is copied now (`cp -a /path/to/.env before-NEW.env`, in
+   `/srv/openpne`), then given what the release needs. For SQLite, this writes a consistent copy of the
+   database the site's settings name:
+
+   ```bash
+   php artisan openpne:backup-sqlite /srv/openpne/before-NEW.sqlite
+   ```
+
+   An earlier copy at that path is replaced only once the new one is whole, and
+   `before-NEW.sqlite.lock` is left beside it for the next run. The command refuses a path that would
+   write over the database or a file beside it. For MySQL, with the user and the database of `.env`
    (`mariadb-dump` for MariaDB):
 
    ```bash
-   (umask 077 && mysqldump --single-transaction --no-tablespaces -h 127.0.0.1 -u openpne -p openpne > /path/to/copy.sql)
+   (umask 077 && mysqldump --single-transaction --no-tablespaces -h 127.0.0.1 -u openpne -p openpne > /srv/openpne/before-NEW.sql)
    ```
 
    If it prints an error, stop there: without a whole copy there is no way back.
 
-3. **Remove the caches the running release built**, while its code is still the one checked out:
+3. **Remove the caches the running release built**, while its code is still the one in place:
 
    ```bash
    php artisan config:clear
@@ -120,6 +211,140 @@ Run them in the app root, as the user the site runs as.
 
    Not `optimize:clear`: that also runs `cache:clear`, which empties the application cache — the
    login throttle's counters among what it holds.
+
+4. **Copy `storage/`** into the new release. It takes the time of everything in it.
+
+   ```bash
+   cd /srv/openpne
+   rm -rf openpne-NEW/storage
+   cp -a site/storage openpne-NEW/storage
+   ```
+
+5. **Only where the database is SQLite inside the site's directory**: put step 2's copy at the same place
+   in the new release. At the default place:
+
+   ```bash
+   cp before-NEW.sqlite openpne-NEW/database/database.sqlite
+   ```
+
+   Do not copy `database.sqlite` itself: under WAL the last rows committed can still be in the `-wal`
+   file beside it ([changing-database-engine.md](changing-database-engine.md)). A MySQL database, or a
+   file that `DB_DATABASE` names outside the site's directory, stays where it is.
+
+6. **Put the release at the site's path**, so the web server, cron and the worker go on pointing where
+   they did. `openpne-OLD` must not exist beforehand: `mv` would put the site inside it.
+
+   ```bash
+   mv site openpne-OLD
+   mv openpne-NEW site
+   cd site
+   ```
+
+7. **Migrate.**
+
+   ```bash
+   php artisan migrate --force
+   ```
+
+8. **Load the new code.** Reload PHP-FPM (or whatever serves PHP) so OPcache drops the old files, with
+   `mod_php` by `sudo systemctl reload apache2`, and start the worker again, or put its line back into
+   cron. If your deployment runs `php artisan optimize`, or caches the configuration or the routes some
+   other way, do that again first.
+
+   ```bash
+   sudo systemctl reload php8.5-fpm
+   sudo systemctl start openpne-worker
+   ```
+
+9. **Open the site.**
+
+   ```bash
+   php artisan up
+   php artisan openpne:check
+   ```
+
+   The check exits with 0 when nothing is missing: every migration has run, and the web serves this
+   site on a PHP it runs on. Its first line names the release now in place. Then open the site in a
+   browser and sign in.
+
+Keep `/srv/openpne/openpne-OLD` and the copy of the database until you are sure of the new release:
+they are the way back, and they hold the site's keys and its members' data. Then remove them, with
+`pristine`, the archive and the other files the update left in `/srv/openpne`.
+
+### If a step fails
+
+Leave the site down (`php artisan down` again, if step 9 had opened it) and go back to the directory you
+came from. What members write after step 9 is not in the copy of step 2, so going back later loses it.
+
+1. **Stop the queue worker** as in step 1, if step 8 had started it.
+2. **Move the directories back.** If the failure came before step 6, the site is where it was: move
+   nothing.
+
+   ```bash
+   cd /srv/openpne
+   mv site openpne-failed
+   mv openpne-OLD site
+   ```
+
+   `openpne-failed` must not exist beforehand either.
+3. **Put the database back**, if step 7 had begun. A dump replaces only the tables it contains, and a
+   migration that ran before the failure may have created one it does not; left behind, that table stops
+   the next attempt at `migrate`. So it goes **into an emptied database**. For MySQL (`mariadb` and
+   `utf8mb4_nopad_bin` for MariaDB):
+
+   ```bash
+   mysql -h 127.0.0.1 -u openpne -p -e 'DROP DATABASE openpne; CREATE DATABASE openpne CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin'
+   mysql -h 127.0.0.1 -u openpne -p openpne < /srv/openpne/before-NEW.sql
+   ```
+
+   For SQLite, put the copy in place of the database file, and remove the `-wal` and `-shm` files
+   beside it, which belong to the file it replaces. A database inside the site's directory came back
+   with it: there is nothing to do.
+
+   ```bash
+   cd /srv/openpne
+   rm -f database.sqlite-wal database.sqlite-shm
+   cp before-NEW.sqlite database.sqlite
+   ```
+
+4. **Put back `.env`** from its copy, only if it is kept outside the site's directory and you changed it.
+5. **Open the site again**: `view:clear`, since a `storage/` outside the site's directory holds the new
+   release's compiled views, then the reload and the worker of step 8 (and `php artisan optimize`, if
+   your deployment runs it), then `up`.
+
+   ```bash
+   cd /srv/openpne/site
+   php artisan view:clear
+   sudo systemctl reload php8.5-fpm
+   sudo systemctl start openpne-worker
+   php artisan up
+   ```
+
+`openpne-failed`, or an `openpne-NEW` that was not used, holds the site's keys too: remove it once you know
+what went wrong, and before the next try.
+
+## From a git checkout
+
+A checkout is changed in place, and built on the server with Composer and Node. The steps are the ones
+[above](#steps), except that there is nothing to get ready beforehand and steps 4 to 6 are the ones below.
+Run them in the app root (it stands for `/srv/openpne/site`) as the user the site runs as, and the ones with
+`sudo` as yourself. Put the backup in a directory that user can write to and the web does not serve. In
+step 1 the worker may go on running: it takes no new job while the site is down. Wait for the job it is
+running, if any, to finish.
+
+**A site that has been following `main`** checks one more thing before step 1: it moves to a release only
+if that release contains the commit the site is on. With the tag you are about to check out:
+
+```bash
+git fetch --tags origin
+git merge-base --is-ancestor "$(git merge-base HEAD origin/main)" v4.0.0-alpha.N && echo ok
+```
+
+No `ok` means the release does not contain your commit (or `origin/main` is not the branch the
+site was cloned from). The site's database may then hold migrations the release's code does not
+have, which `migrate` does not report. Wait for a release that contains your commit.
+
+In place of steps 4 to 6:
 
 4. **Check out the release.**
 
@@ -133,7 +358,7 @@ Run them in the app root, as the user the site runs as.
    says, and checks out that branch here instead.
 
 5. **Look at what the release added to `.env.example`** and give your `.env` what it needs before
-   anything runs under the new code (`vX` is the release you came from):
+   anything runs under the new code (`vX` is the release you came from). Keep a copy of `.env` first.
 
    ```bash
    git diff vX v4.0.0-alpha.N -- .env.example
@@ -147,172 +372,21 @@ Run them in the app root, as the user the site runs as.
    npm run build
    ```
 
-7. **Migrate.**
+Steps 7 to 9 are as above. In step 8, a worker that kept running is told to load the new code instead:
 
-   ```bash
-   php artisan migrate --force
-   ```
+```bash
+php artisan queue:restart
+```
 
-8. **Make the running processes load the new code.** Reload PHP-FPM (or whatever serves PHP) so
-   OPcache drops the old files: `sudo systemctl reload php8.5-fpm`, or `reload apache2` with
-   `mod_php`. Then:
+That makes each worker exit once its current job is done; whatever supervises the worker starts it
+again, and one started by hand has to be started again by hand.
 
-   ```bash
-   php artisan queue:restart
-   ```
-
-   That makes each worker exit once its current job is done; whatever supervises the worker starts
-   it again, and one started by hand has to be started again by hand. If your deployment runs
-   `php artisan optimize`, or caches the configuration or the routes some other way, do that again
-   here.
-
-9. **Open the site.**
-
-   ```bash
-   php artisan up
-   php artisan openpne:check
-   ```
-
-   The check exits with 0 when nothing is missing: every migration has run, and the web serves this
-   site on a PHP it runs on. On a site installed from an archive its first line names the release.
-   Then open the site in a browser and sign in.
-
-## If a step fails
-
-Leave the site down and go back to the release you came from:
+**If a step fails**, leave the site down:
 
 1. Put back `.env` if you changed it.
-2. Check out that release, or the branch the site was on if it changed the source, and run step 6 for it.
-3. Restore the database **into an emptied one**. A dump replaces only the tables it contains, and a
-   migration that ran before the failure may have created one it does not; left behind, that table
-   stops the next attempt at `migrate`. For MySQL (`mariadb` and `utf8mb4_nopad_bin` for MariaDB):
-
-   ```bash
-   mysql -h 127.0.0.1 -u openpne -p -e 'DROP DATABASE openpne; CREATE DATABASE openpne CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin'
-   mysql -h 127.0.0.1 -u openpne -p openpne < /path/to/copy.sql
-   ```
-
-   For SQLite, stop the queue worker first, so that nothing holds the database open; then put the
-   copied file back in place of the database file and remove the `-wal` and `-shm` files beside
-   it, which belong to the file it replaces.
+2. Check out the release you came from, or the branch the site was on if it changed the source, and run
+   step 6 for it.
+3. Put the database back, if step 7 had begun, as [step 3 above](#if-a-step-fails) says. For SQLite,
+   stop the queue worker first, so that nothing holds the database open, and put the copy back
+   wherever the file is: one inside the checkout is the migrated one.
 4. Do step 8, start the queue worker again if you stopped it, then `php artisan up`.
-
-## From a release archive
-
-A release that has `openpne-<version>.tar.gz` and `openpne-<version>.zip` among its assets can be
-installed and updated from either: the release's tree with `vendor/` and the built frontend in it,
-so the server needs neither Composer nor Node. Check a download against the release's `SHA256SUMS`
-(`sha256sum --check --ignore-missing SHA256SUMS`).
-
-A release without them cannot be reached this way. A site that updates from archives waits for the
-next release that has one, or builds this one from source on another machine; the archive of an
-earlier release is not this release.
-
-A site installed by [installing-on-a-shared-host.md](installing-on-a-shared-host.md) updates as that
-guide says, in the directories it sets up, rather than by the steps below.
-
-An archive replaces the whole directory, so the steps differ wherever the ones above use git,
-Composer or npm. Below, the site is at `/srv/openpne/site`, as [installing.md](installing.md) sets
-one up, runs `OLD` and moves to `NEW`; use your own path and versions. The user the site runs as
-has to be able to write to the directory above it (`/srv/openpne` here), and unpacks the archive
-itself, so that the new tree is its own.
-
-- **Before you start**: there is no `main` to have followed, so that check does not apply.
-- **Step 1**, and then **stop the queue worker** rather than wait for it: stop it in whatever
-  supervises it (`sudo systemctl stop openpne-worker`), or take its line out of cron. A worker left
-  running keeps the old directory's code, and the old directory's database file if the database is
-  SQLite inside it. With `QUEUE_CONNECTION=deferred` there is no worker.
-- **Steps 2 and 3** as written.
-- **In place of steps 4 to 6**:
-
-  1. Download the release as [installing.md](installing.md#either-from-the-releases-archive) does,
-     and unpack it beside the site, not over it: a file the new release no longer has would stay
-     behind and still be loaded.
-
-     ```bash
-     tar -xzf /srv/openpne/openpne-NEW.tar.gz -C /srv/openpne   # makes /srv/openpne/openpne-NEW
-     ```
-
-  2. Carry the site's own files into it.
-
-     ```bash
-     cp -a /srv/openpne/site/.env /srv/openpne/openpne-NEW/.env
-     rm -rf /srv/openpne/openpne-NEW/storage
-     cp -a /srv/openpne/site/storage /srv/openpne/openpne-NEW/storage
-     chmod o-rwx /srv/openpne/openpne-NEW/bootstrap/cache    # if the site's own is closed to others
-     # what the release added:
-     diff /srv/openpne/site/.env.example /srv/openpne/openpne-NEW/.env.example
-     ```
-
-     Give `/srv/openpne/openpne-NEW/.env` what the last command shows it needs. The copy of
-     `storage/` takes the room and the time of everything in it. A site that keeps `.env` or `storage/` outside the
-     app root ([runtime.md](internals/runtime.md)) carries neither, and runs the `chmod` line all
-     the same: `bootstrap/cache` is in the release's tree.
-
-     - **A directory or a file you added** comes along as it is, a theme of your own for one.
-       Copy what is yours, not the directory around it: the themes a release ships are the new
-       release's.
-
-       ```bash
-       cp -a /srv/openpne/site/public/opSkinThemePlugin/NAME \
-         /srv/openpne/openpne-NEW/public/opSkinThemePlugin/NAME
-       ```
-
-     - **A file of the release that you edited** (`public/.htaccess`, `public/robots.txt`) takes
-       your edit, not your file, or the new release's own changes to it are lost. With the
-       archive of the release the site runs, and `patch` (`sudo apt install patch`):
-
-       ```bash
-       tar -xzf /srv/openpne/openpne-OLD.tar.gz -C /tmp
-       diff -u /tmp/openpne-OLD/public/.htaccess /srv/openpne/site/public/.htaccess \
-         > /tmp/htaccess.patch
-       patch /srv/openpne/openpne-NEW/public/.htaccess < /tmp/htaccess.patch
-       ```
-
-       If `patch` rejects a part, stop and bring that part over by hand.
-     - **Any other change to the source**, a class, a view or a screen: the new tree does not have it.
-       Build an archive that does, as [updating-with-an-agent.md](updating-with-an-agent.md) says, and
-       use that one for the release's.
-     - **The database**: nothing for MySQL, and nothing for a SQLite file that `DB_DATABASE` names
-       by a path outside the app root. For SQLite at the default `database/database.sqlite`, put
-       the copy step 2 made at `/srv/openpne/openpne-NEW/database/database.sqlite`. Do not copy
-       `database.sqlite` itself: under WAL the last rows committed can still be in the `-wal` file
-       beside it ([changing-database-engine.md](changing-database-engine.md)).
-
-  3. Put the release at the site's path, so the web server, cron and the worker's supervisor go on
-     pointing where they did, and enter it again: a shell that was in `/srv/openpne/site` is in the
-     directory that was moved away, whatever its prompt says.
-
-     ```bash
-     mv /srv/openpne/site /srv/openpne/openpne-OLD
-     mv /srv/openpne/openpne-NEW /srv/openpne/site
-     cd /srv/openpne/site
-     ```
-
-     `/srv/openpne/openpne-OLD` must not exist beforehand: `mv` would put the site inside it.
-
-- **Step 7** as written.
-- **Step 8**: reload PHP-FPM, run `php artisan optimize` if your deployment does, and **start the
-  worker** you stopped (`sudo systemctl start openpne-worker`).
-- **Step 9** as written.
-
-**If a step fails**, leave the site down and go back to the directory you came from:
-
-1. Stop the queue worker, if step 8 had started it.
-2. If the release had been put at the site's path, move the directories back and enter the old one
-   again. If the failure came before that, the site is where it was: move nothing.
-
-   ```bash
-   mv /srv/openpne/site /srv/openpne/openpne-failed
-   mv /srv/openpne/openpne-OLD /srv/openpne/site
-   cd /srv/openpne/site
-   ```
-
-   `/srv/openpne/openpne-failed` must not exist beforehand either.
-
-3. Do steps 1 and 3 of [If a step fails](#if-a-step-fails): the `.env` if it is kept outside the
-   app root and you changed it, and the database.
-4. `php artisan view:clear`. With `storage/` outside the app root the two releases share the
-   compiled views, and the old release would go on drawing the new one's.
-5. Reload PHP-FPM, run `php artisan optimize` if your deployment does, start the worker, then
-   `php artisan up`.
