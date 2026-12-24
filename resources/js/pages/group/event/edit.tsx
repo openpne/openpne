@@ -6,6 +6,7 @@ import { initialComposeFormat, type ComposeEditorPreference, type RecordFormat }
 import { CurrentImagesField } from '@/components/current-images-field';
 import type { GridImage } from '@/components/image-grid';
 import { ImagesField } from '@/components/images-field';
+import { PollField } from '@/components/polls/poll-field';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -13,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
+import type { PollDraft } from '@/lib/polls/types';
 import type { PageProps } from '@/types';
 import type { CommunitySummary } from '@/pages/community/types';
 
@@ -28,6 +30,7 @@ interface EditEvent {
     applicationDeadline: string | null; // Y-m-d
     capacity: number | null;
     images: GridImage[];
+    hasPoll: boolean;
     files: { id: number; name: string; sizeLabel: string }[];
 }
 
@@ -56,11 +59,12 @@ export default function GroupEventEdit() {
         application_deadline: event?.applicationDeadline ?? '',
         capacity: event?.capacity != null ? String(event.capacity) : '',
         images: [] as File[],
+        poll: null as PollDraft | null,
         remove_images: [] as number[],
         ...(format === undefined ? {} : { format }),
     });
     // Picking the input method for a new event is a setting, not writing.
-    useUnsavedGuard(isEdit ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && value.length > 0));
+    useUnsavedGuard(isEdit ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0)));
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -84,7 +88,7 @@ export default function GroupEventEdit() {
                     form={COMPOSE_FORM_ID}
                     size="sm"
                     loading={form.processing}
-                    disabled={form.data.name.trim() === '' || form.data.body.trim() === '' || form.data.area.trim() === ''}
+                    disabled={form.data.name.trim() === '' || (form.data.poll === null && form.data.body.trim() === '') || form.data.area.trim() === ''}
                 >
                     {isEdit ? t('Save') : t('Post')}
                 </Button>
@@ -130,7 +134,7 @@ export default function GroupEventEdit() {
                         onChange={(body) => form.setData('body', body)}
                         error={form.errors.body}
                         rows={8}
-                        required
+                        required={form.data.poll === null}
                         format={form.data.format}
                         onFormatChange={(format) => form.setData('format', format)}
                         editorPreference={composeEditor}
@@ -141,12 +145,14 @@ export default function GroupEventEdit() {
 
                     <ImagesField id="images" label={t('Add attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
 
+                    {!event?.hasPoll && <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />}
+
                     {/* The sheet header carries this action below lg (ComposeSheetAction above). */}
                     <Button
                         type="submit"
                         className="max-lg:hidden"
                         loading={form.processing}
-                        disabled={form.data.name.trim() === '' || form.data.body.trim() === '' || form.data.area.trim() === ''}
+                        disabled={form.data.name.trim() === '' || (form.data.poll === null && form.data.body.trim() === '') || form.data.area.trim() === ''}
                     >
                         {isEdit ? t('Save') : t('Post')}
                     </Button>

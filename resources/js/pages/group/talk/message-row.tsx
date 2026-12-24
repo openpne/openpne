@@ -12,6 +12,7 @@ import { LinkCard } from '@/components/link-card';
 import { PictureSticker } from '@/components/stickers/picture-sticker';
 import { drawsLook, Sticker } from '@/components/stickers/sticker';
 import { YoutubeVideos } from '@/components/youtube-videos';
+import { Polls } from '@/components/polls/poll';
 import { Tip } from '@/components/ui/tooltip';
 import type { ChatReactionChip } from '@/lib/chat/types';
 import { useT } from '@/lib/i18n';
@@ -234,6 +235,7 @@ export function TalkMessageRow({
             )}
             <LinkCard card={message.linkCard} className="mt-2" />
             <YoutubeVideos videos={message.videos} className="mt-2" />
+            <Polls of={message} className="mt-2" />
             <ImageGrid images={message.images} variant="boxed" className={hasBody ? 'mt-2' : grouped ? undefined : 'mt-1'} />
             <FileChips files={message.files} className="mt-2" />
             <ReactionChips

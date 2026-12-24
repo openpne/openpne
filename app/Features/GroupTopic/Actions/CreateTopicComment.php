@@ -7,6 +7,8 @@ use App\Features\GroupTopic\Events\TopicCommentPosted;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Polls\Actions\CreatePoll;
+use App\Features\Polls\PollDraft;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
 use App\Models\GroupTopic;
@@ -25,7 +27,7 @@ class CreateTopicComment
      *
      * @param  array<int, UploadedFile>  $images  attached images (slot 1..N), at most the upload cap
      */
-    public function __invoke(Member $author, GroupTopic $topic, string $body, array $images = []): GroupTopicComment
+    public function __invoke(Member $author, GroupTopic $topic, string $body, array $images = [], ?PollDraft $poll = null): GroupTopicComment
     {
         if (! GroupTopicAccess::canComment($topic, $author)) {
             throw new GroupTopicActionException(GroupTopicActionFailure::CannotComment);
@@ -34,7 +36,7 @@ class CreateTopicComment
         return $this->images->attach(
             'groupTopicComment',
             $images,
-            persist: function () use ($author, $topic, $body): GroupTopicComment {
+            persist: function () use ($author, $topic, $body, $poll): GroupTopicComment {
                 GroupTopic::whereKey($topic->getKey())->lockForUpdate()->first();
 
                 $number = (int) $topic->comments()->max('number') + 1;
@@ -44,6 +46,7 @@ class CreateTopicComment
                     'number' => $number,
                     'body' => $body,
                 ]);
+                CreatePoll::in($comment, $poll);
 
                 BoardBumpedAt::lift($topic, $comment->created_at);
 

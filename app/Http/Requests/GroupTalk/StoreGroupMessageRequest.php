@@ -3,9 +3,11 @@
 namespace App\Http\Requests\GroupTalk;
 
 use App\Features\GroupTalk\TalkBody;
+use App\Features\Polls\PollDraft;
 use App\Features\Stickers\StickerLook;
 use App\Features\Stickers\WordSticker;
 use App\Http\Requests\Concerns\MentionRules;
+use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
@@ -28,6 +30,8 @@ class StoreGroupMessageRequest extends FormRequest
         }
         // Anything else is left exactly as it came, for the `string` rule to refuse: coercing it
         // here would let an attachment carry a body of the wrong type past validation.
+
+        PollRules::prepare($this);
     }
 
     /** @return array<string, mixed> */
@@ -38,6 +42,7 @@ class StoreGroupMessageRequest extends FormRequest
             // is implicit, so `nullable` does not stop it being asked.
             'body' => ['nullable', 'string', 'max:'.TalkBody::MAX, 'required_without_all:images,image'],
             ...PostImageRules::rules(),
+            ...PollRules::rules(),
             // A talk tab open across a deploy still sends the lone `image` wire, and ignoring it would
             // 201 the body and silently drop the file.
             'image' => ['prohibits:images', ...PostImageRules::single()],
@@ -57,7 +62,7 @@ class StoreGroupMessageRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return [...PostImageRules::attributes(), 'image' => __('Images')];
+        return [...PostImageRules::attributes(), ...PollRules::attributes(), 'image' => __('Images')];
     }
 
     /**
@@ -108,5 +113,10 @@ class StoreGroupMessageRequest extends FormRequest
     public function sticker(): ?StickerLook
     {
         return WordSticker::lookFor($this->validated('body'), $this->input('sticker'), $this->pickedImages() !== []);
+    }
+
+    public function pollDraft(): ?PollDraft
+    {
+        return PollRules::draft($this->validated());
     }
 }

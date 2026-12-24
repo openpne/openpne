@@ -57,8 +57,8 @@ final class UpgradeRunner
     /** The tables a new-site install (`openpne:install`, a registration) writes, which the walk fills from OpenPNE 3 instead. */
     public const INSTALL_TABLES = ['navigations', 'navigation_translations', 'gadgets', 'profiles', 'profile_translations', 'banners', 'members'];
 
-    /** Every row of these names a member by an id no foreign key carries; reset() empties them. */
-    public const MEMBER_OWNED_TABLES = ['admin_operations', 'oauth_refresh_tokens', 'oauth_access_tokens', 'oauth_auth_codes', 'oauth_device_codes', 'personal_access_tokens', 'notifications', 'push_subscriptions', 'password_reset_tokens'];
+    /** Every row of these names a member, or a post, by an id no foreign key carries; reset() empties them. */
+    public const MEMBER_OWNED_TABLES = ['admin_operations', 'oauth_refresh_tokens', 'oauth_access_tokens', 'oauth_auth_codes', 'oauth_device_codes', 'personal_access_tokens', 'notifications', 'push_subscriptions', 'password_reset_tokens', 'polls'];
 
     public const PENDING_ADMIN_INVITE_MESSAGE = 'OpenPNE 4 table `admin_role_invites` holds an administrator invite (openpne:admin:invite), whose registration, while it is live, would make an administrator of the upgraded site. Restore the schema fresh, or rerun with --force-restart, which empties it first.';
 
@@ -815,6 +815,8 @@ final class UpgradeRunner
         // The front page's past issues name their stories by id alone, and would hold back the upgraded site's stories that take those ids.
         DB::table('home_issue_items')->delete();
         DB::table('home_issues')->delete();
+        // No cascade runs while the foreign keys are off, and nothing else names these.
+        DB::table('poll_options')->delete();
 
         foreach (self::MEMBER_OWNED_TABLES as $table) {
             DB::table($table)->delete();

@@ -1,3 +1,4 @@
+import type { PollData } from '@/lib/polls/types';
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
 import type { LinkCardData } from '@/components/link-card';
@@ -42,6 +43,8 @@ export interface DiaryDetail extends DiarySummary {
     bodyHtml: string | null; // server-rendered decoration HTML; null when the body is plain
     linkCard: LinkCardData | null; // first URL in the body, previewed; null when there is none
     videos: VideoData[];
+    poll: PollData | null;
+    linkedPoll: PollData | null;
     images: GridImage[];
     files: AttachmentFile[];
     reactions: ReactionChip[];
@@ -63,6 +66,8 @@ export interface DiaryComment {
     /** First URL in the body, previewed; null when there is none, or while it is still being fetched. */
     linkCard: LinkCardData | null;
     videos: VideoData[];
+    poll: PollData | null;
+    linkedPoll: PollData | null;
     author: DiaryAvatarAuthor | null; // null once the author has withdrawn
     createdAt: string;
     deletable: boolean; // viewer-specific, computed server-side

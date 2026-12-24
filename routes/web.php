@@ -54,6 +54,7 @@ use App\Features\Notifications\NotificationCenterController;
 use App\Features\Notifications\NotificationFeedController;
 use App\Features\Notifications\NotificationSettingsController;
 use App\Features\Notifications\PushSubscriptionController;
+use App\Features\Polls\PollController;
 use App\Features\Profile\ProfileController;
 use App\Features\Search\SearchController;
 use App\Features\Search\SearchKind;
@@ -407,6 +408,10 @@ Route::middleware(['auth.session', EnsureFeatureEnabled::class.':diary', EnsureW
     });
 });
 
+// Open to a guest, as the post it leads to may be.
+Route::get('/polls/{poll}', [PollController::class, 'show'])->whereNumber('poll')
+    ->middleware(['auth.session', EnsureFeatureEnabled::class.':polls'])->name('polls.show');
+
 // OpenPNE 3 member/invite.
 Route::middleware(['auth', 'auth.session', EnsureMemberInviteAllowed::class])->controller(InviteController::class)->group(function () {
     Route::get('/invite', 'show')->name('member.invite');
@@ -596,6 +601,15 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::controller(DiaryCommentController::class)->group(function () {
         // No GET delete-confirm twin — Modern confirms delete inline (Radix AlertDialog).
+    });
+
+    // Which unit the poll's post belongs to is asked in the controller (docs/internals/polls.md).
+    Route::prefix('polls/{poll}')->whereNumber('poll')->middleware(EnsureFeatureEnabled::class.':polls')->controller(PollController::class)->group(function () {
+        Route::post('/vote', 'vote')->middleware('throttle:reaction')->name('polls.vote');
+        Route::post('/close', 'close')->middleware('throttle:reaction')->name('polls.close');
+        Route::post('/reopen', 'reopen')->middleware('throttle:reaction')->name('polls.reopen');
+        Route::post('/delete', 'delete')->name('polls.delete');
+        Route::get('/voters', 'voters')->middleware('throttle:reaction-read')->name('polls.voters');
     });
 
     // OpenPNE 3 opTimelinePlugin.

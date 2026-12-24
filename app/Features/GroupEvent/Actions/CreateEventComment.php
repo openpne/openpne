@@ -7,6 +7,8 @@ use App\Features\GroupEvent\Events\EventCommentPosted;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\Polls\Actions\CreatePoll;
+use App\Features\Polls\PollDraft;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
 use App\Models\File;
@@ -26,16 +28,16 @@ class CreateEventComment
      *
      * @param  array<int, UploadedFile>  $images  attached images (slot 1..N), at most the upload cap
      */
-    public function __invoke(Member $author, GroupEvent $event, string $body, array $images = []): GroupEventComment
+    public function __invoke(Member $author, GroupEvent $event, string $body, array $images = [], ?PollDraft $poll = null): GroupEventComment
     {
         if (! GroupEventAccess::canComment($event, $author)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotComment);
         }
 
-        $comment = $this->images->compensating(function (callable $store) use ($author, $event, $body, $images): GroupEventComment {
+        $comment = $this->images->compensating(function (callable $store) use ($author, $event, $body, $images, $poll): GroupEventComment {
             $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->first();
 
-            return $this->persist($store, $author, $locked, $body, $images);
+            return $this->persist($store, $author, $locked, $body, $images, $poll);
         });
         $event->bumped_at = $comment->created_at;
 
@@ -49,7 +51,7 @@ class CreateEventComment
      * @param  callable(UploadedFile, string, int): File  $store
      * @param  array<int, UploadedFile>  $images
      */
-    public function persist(callable $store, Member $author, GroupEvent $event, string $body, array $images): GroupEventComment
+    public function persist(callable $store, Member $author, GroupEvent $event, string $body, array $images, ?PollDraft $poll = null): GroupEventComment
     {
         $number = (int) $event->comments()->max('number') + 1;
 
@@ -58,6 +60,7 @@ class CreateEventComment
             'number' => $number,
             'body' => $body,
         ]);
+        CreatePoll::in($comment, $poll);
 
         BoardBumpedAt::lift($event, $comment->created_at);
 

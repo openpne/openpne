@@ -21,7 +21,7 @@ vi.mock('@inertiajs/react', () => ({
     ),
     Head: () => null,
     router: { visit: () => {}, post: () => {} },
-    useForm: () => ({ data: { body: '', images: [] }, errors: {}, processing: false, setData: () => {}, post: () => {}, reset: () => {} }),
+    useForm: () => ({ data: { body: '', images: [], poll: null }, errors: {}, processing: false, setData: () => {}, post: () => {}, reset: () => {} }),
 }));
 
 afterEach(() => {
@@ -44,7 +44,7 @@ const diary: DiaryDetail = {
     thumbnails: [],
     images: [],
     files: [],
-    linkCard: null, videos: [],
+    linkCard: null, videos: [], poll: null, linkedPoll: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-19T10:00:00+09:00',
     reactions: [{ emoji: '\u{1F44D}', count: 2, mine: false }],
@@ -56,7 +56,7 @@ const comment: DiaryComment = {
     body: 'a comment',
     images: [],
     files: [],
-    linkCard: null, videos: [],
+    linkCard: null, videos: [], poll: null, linkedPoll: null,
     author: { id: 4, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-19T10:05:00+09:00',
     deletable: false,
@@ -69,7 +69,7 @@ function renderShow(user: { id: number } | null, entry: DiaryDetail = diary) {
     inertia.page = {
         component: 'diary/show',
         url: '/diary/5',
-        props: { diary: entry, thread, older: null, newer: null, auth: { user }, rowActionsHint: user === null ? null : 'shown', reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null } },
+        props: { enabledFeatures: { polls: true }, diary: entry, thread, older: null, newer: null, auth: { user }, rowActionsHint: user === null ? null : 'shown', reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null } },
     };
 
     return renderWithProviders(<DiaryShow />);

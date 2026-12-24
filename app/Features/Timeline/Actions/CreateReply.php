@@ -2,6 +2,8 @@
 
 namespace App\Features\Timeline\Actions;
 
+use App\Features\Polls\Actions\CreatePoll;
+use App\Features\Polls\PollDraft;
 use App\Features\Timeline\Events\TimelineReplyPosted;
 use App\Features\Timeline\HashtagParser;
 use App\Features\Timeline\TimelineThreadLock;
@@ -22,12 +24,12 @@ class CreateReply
      *
      * @param  list<array{member_id: int, offset: int, length: int}>  $mentions  the picker's selection, not yet resolved against $body
      */
-    public function __invoke(Member $author, TimelinePost $parent, string $body, array $mentions = []): TimelinePost
+    public function __invoke(Member $author, TimelinePost $parent, string $body, array $mentions = [], ?PollDraft $poll = null): TimelinePost
     {
         // Mentions resolve inside the transaction: resolution share-locks the mentioned members,
         // so one deleted mid-request fails resolution (row dropped, reply goes through) instead
         // of failing the FK insert (reply rolled back).
-        return DB::transaction(function () use ($author, $parent, $body, $mentions): TimelinePost {
+        return DB::transaction(function () use ($author, $parent, $body, $mentions, $poll): TimelinePost {
             // Members before the root: a withdrawal holds its member row and then its roots, so a
             // reply holding the root first deadlocks on the member row (docs/internals/timeline.md, "Reactions").
             $resolved = ($this->mentions)($author, $body, $mentions);
@@ -42,6 +44,7 @@ class CreateReply
                 'body' => $body,
                 'visibility' => $parent->visibility,
             ]);
+            CreatePoll::in($reply, $poll);
             $reply->mentions()->createMany($resolved);
             // After resolution, because a mention wins any range the two would both claim.
             $reply->tags()->createMany(HashtagParser::parse($body, $resolved));

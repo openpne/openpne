@@ -2,6 +2,7 @@
 
 namespace App\Features\Timeline\Actions;
 
+use App\Features\Polls\PollSweep;
 use App\Features\Timeline\TimelineThreadLock;
 use App\Models\Reaction;
 use App\Models\TimelinePost;
@@ -29,6 +30,7 @@ class DeleteTimelinePost
                 ->where('reactable_type', $post->getMorphClass())
                 ->whereIntegerInRaw('reactable_id', $ids)
                 ->delete();
+            PollSweep::of($post->getMorphClass(), $ids);
 
             $files = TimelinePostImage::query()
                 ->whereIntegerInRaw('timeline_post_id', $ids)

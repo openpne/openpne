@@ -84,6 +84,7 @@ class MentionRenderTest extends TestCase
         $this->postMentioning($author, $alice);
         $this->actingAs($author)->get('/timeline'); // warm the per-request caches the count would include
 
+        $this->app->forgetScopedInstances();
         DB::enableQueryLog();
         $this->actingAs($author)->get('/timeline')->assertOk();
         $oneRow = count(DB::getQueryLog());
@@ -91,6 +92,7 @@ class MentionRenderTest extends TestCase
         for ($i = 0; $i < 4; $i++) {
             $this->postMentioning($author, $alice);
         }
+        $this->app->forgetScopedInstances();
         DB::flushQueryLog();
         $this->actingAs($author)->get('/timeline')->assertOk()->assertSee($this->anchor($alice), false);
         $fiveRows = count(DB::getQueryLog());

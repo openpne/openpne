@@ -6,6 +6,7 @@ use App\Features\Group\BoardSweep;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Polls\PollSweep;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
@@ -38,6 +39,7 @@ class DeleteTopic
             }
 
             Reaction::query()->where('reactable_type', $locked->getMorphClass())->where('reactable_id', $locked->getKey())->delete();
+            PollSweep::of($locked->getMorphClass(), [(int) $locked->getKey()]);
             $comments = DB::table('group_topic_comments')->where('group_topic_id', $locked->getKey())->select('id');
 
             // The transaction's first consistent read, so its snapshot is taken under the lock above.

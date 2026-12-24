@@ -6,6 +6,7 @@ use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
 use App\Features\GroupTalk\GroupTalkPermissions;
 use App\Features\GroupTalk\TalkWriteLock;
+use App\Features\Polls\PollSweep;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,7 @@ class DeleteGroupMessage
             $files = $message->images()->with('file')->get()->pluck('file')->filter()->all();
 
             $message->reactions()->reorder()->delete();
+            PollSweep::of($message->getMorphClass(), [(int) $message->getKey()]);
             $message->delete();
 
             return $files;

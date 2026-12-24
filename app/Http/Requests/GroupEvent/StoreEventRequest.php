@@ -4,6 +4,8 @@ namespace App\Http\Requests\GroupEvent;
 
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\Polls\PollDraft;
+use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Models\Group;
 use App\Models\Member;
@@ -54,6 +56,8 @@ class StoreEventRequest extends FormRequest
         } elseif (is_string($comment)) {
             $this->merge(['open_date_comment' => rtrim($comment)]);
         }
+
+        PollRules::prepare($this);
     }
 
     /** @return array<string, mixed> */
@@ -73,6 +77,7 @@ class StoreEventRequest extends FormRequest
             // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3.
             'format' => ['sometimes', Rule::in([BodyFormat::Plain->value, BodyFormat::Markdown->value])],
             ...PostImageRules::rules(),
+            ...PollRules::rules(),
         ];
     }
 
@@ -124,6 +129,12 @@ class StoreEventRequest extends FormRequest
             'application_deadline' => __('Application deadline'),
             'capacity' => __('Capacity'),
             ...PostImageRules::attributes(),
+            ...PollRules::attributes(),
         ];
+    }
+
+    public function pollDraft(): ?PollDraft
+    {
+        return PollRules::draft($this->validated());
     }
 }

@@ -39,6 +39,10 @@ the vocabulary a page is handed ([reactions.md](reactions.md#the-vocabulary)).
 the composers are not handed anything to offer, a look sent all the same is dropped and a picture refused,
 while a message already sent keeps its own ([stickers.md](stickers.md)).
 
+`polls` gates every `/polls/` route. Off, no form offers one and none is drawn, a post sent
+with one all the same is refused, and those made before come back with the unit. The unit of the post a
+poll is in is asked as well ([polls.md](polls.md)).
+
 Deliberately **not** gated: the shared compose preview (its store path gates per feature),
 member profiles, the block list and the lifting of a block
 ([below](#what-a-disabled-unit-does-not-change)), and the `/m/*` compat redirects (their canonical target answers).

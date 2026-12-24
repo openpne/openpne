@@ -6,6 +6,7 @@ import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
+import { Polls } from '@/components/polls/poll';
 import { ICON_BUTTON, ReactionAdd, RowReactionChips, type RowReactions } from '@/components/reactions/reaction-bar';
 import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
 import { rowSheetOpens } from '@/components/row/row-sheet';
@@ -78,6 +79,7 @@ export function BoardCommentRow({
             </p>
             <LinkCard card={comment.linkCard} className="mt-2" />
             <YoutubeVideos videos={comment.videos} className="mt-2" />
+            <Polls of={comment} className="mt-2" />
             <ImageGrid images={comment.images} variant="boxed" className="mt-2" />
             <FileChips files={comment.files} className="mt-2" />
             <RowReactionChips reactions={reactions} />

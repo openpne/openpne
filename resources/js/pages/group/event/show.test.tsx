@@ -23,7 +23,7 @@ vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     router: { visit: () => {}, post: inertia.post },
     useForm: () => {
-        const data = { body: inertia.form.body, images: [], files: [] };
+        const data = { body: inertia.form.body, images: [], poll: null, files: [] };
         let transform = (value: typeof data): Record<string, unknown> => value;
 
         return {
@@ -50,7 +50,7 @@ const event: EventDetail = {
     bodyHtml: null,
     images: [],
     files: [],
-    linkCard: null, videos: [],
+    linkCard: null, videos: [], poll: null, linkedPoll: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-19T10:00:00+09:00',
     editedAt: null,
@@ -65,7 +65,7 @@ const event: EventDetail = {
     reactions: [{ emoji: '\u{1F44D}', count: 2, mine: false }],
 };
 
-const comment = { id: 22, number: 1, body: 'a comment', images: [], files: [], linkCard: null, videos: [], author: { id: 4, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false }, createdAt: '2026-09-19T10:05:00+09:00', deletable: false, reactions: [{ emoji: '\u{1F44D}', count: 1, mine: false }] };
+const comment = { id: 22, number: 1, body: 'a comment', images: [], files: [], linkCard: null, videos: [], poll: null, linkedPoll: null, author: { id: 4, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false }, createdAt: '2026-09-19T10:05:00+09:00', deletable: false, reactions: [{ emoji: '\u{1F44D}', count: 1, mine: false }] };
 
 const thread: EventThread = { comments: [], total: 0, page: 1, lastPage: 1, ascending: true, hasOlder: false, hasNewer: false, olderPage: null, newerPage: null };
 
@@ -74,6 +74,7 @@ function renderShow(canComment: boolean, reactions = event.reactions, comments: 
         component: 'group/event/show',
         url: '/events/12',
         props: {
+            enabledFeatures: { polls: true },
             group: { id: 2, name: 'A group', description: '', memberCount: 1, imageUrl: null, category: null },
             event: { ...event, reactions },
             thread: { ...thread, comments, total: comments.length },

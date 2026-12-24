@@ -336,7 +336,7 @@ class DiaryController extends Controller
 
     public function store(StoreDiaryRequest $request, CreateDiary $action): RedirectResponse
     {
-        $diary = $action($this->viewer(), $request->toData(), $request->file('images', []));
+        $diary = $action($this->viewer(), $request->toData(), $request->file('images', []), $request->pollDraft());
 
         return redirect()
             ->route('diary.show', $diary)
@@ -377,6 +377,7 @@ class DiaryController extends Controller
                 $diary,
                 $request->toData(),
                 ImageEdit::fromRequest($request),
+                $request->pollDraft(),
             );
         } catch (DiaryActionException) {
             abort(404);

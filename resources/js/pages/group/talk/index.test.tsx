@@ -20,7 +20,7 @@ const message = (id: number): TalkMessage => ({
     files: [],
     reactions: [],
     inReplyTo: null,
-    linkCard: null, videos: [],
+    linkCard: null, videos: [], poll: null, linkedPoll: null,
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: false,
     editedAt: null, canEdit: false, canDelete: false,
@@ -75,6 +75,7 @@ beforeEach(() => {
         react,
     };
     world.props = {
+        enabledFeatures: { polls: true },
         group: { id: 9, name: 'Climbers' },
         page: {},
         anchor: null,

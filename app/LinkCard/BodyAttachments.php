@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\LinkCard;
 
+use App\Features\Polls\Serializers\PollSerializer;
 use App\Models\Member;
+use App\Models\Poll;
 use App\Support\BodyFormat;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -18,11 +20,18 @@ final class BodyAttachments
     private const SOURCE_LENGTH = 100;
 
     /**
-     * @return array{linkCard: array<string, mixed>|null, videos: list<array{id: string, start: int|null, url: string, source: string, title: string|null}>}
+     * @return array{linkCard: array<string, mixed>|null, videos: list<array{id: string, start: int|null, url: string, source: string, title: string|null}>, poll: array<string, mixed>|null, linkedPoll: array<string, mixed>|null}
      */
     public static function for(Model $record, ?Member $viewer): array
     {
         $card = LinkCardSerializer::card($record, $viewer);
+        $poll = PollSerializer::of($record, $viewer);
+        $linked = $card === null ? null : self::linkedPoll($record, $viewer);
+        if ($linked !== null) {
+            $card = null;
+            // A post that links its own poll has it already.
+            $linked = $linked['id'] === ($poll['id'] ?? null) ? null : $linked;
+        }
         $videos = self::videos($record->getAttribute('body'), $record->getAttribute('format') ?? BodyFormat::Plain);
         $cardVideo = $card === null ? null : YoutubeVideo::fromUrl($card['url']);
 
@@ -34,7 +43,25 @@ final class BodyAttachments
             }
         }
 
-        return ['linkCard' => $card, 'videos' => $videos];
+        return ['linkCard' => $card, 'videos' => $videos, 'poll' => $poll, 'linkedPoll' => $linked];
+    }
+
+    /**
+     * The poll a card points at, asked for only once the card's own gates have let this reader see it.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function linkedPoll(Model $record, ?Member $viewer): ?array
+    {
+        $card = $record->getRelationValue('linkCard');
+
+        if ($card?->internal_context !== InternalCardTarget::Poll->value) {
+            return null;
+        }
+
+        $poll = app(InternalCardResolver::class)->find(InternalCardTarget::Poll, $card->internal_record_id, $viewer);
+
+        return $poll instanceof Poll ? PollSerializer::poll($poll, $viewer, away: true) : null;
     }
 
     /**

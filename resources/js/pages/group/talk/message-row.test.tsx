@@ -38,7 +38,7 @@ const message: TalkMessage = {
     files: [],
     reactions: [],
     inReplyTo: null,
-    linkCard: null, videos: [],
+    linkCard: null, videos: [], poll: null, linkedPoll: null,
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: true,
     editedAt: null, canEdit: false, canDelete: true,
@@ -490,4 +490,27 @@ test('a picture sticker is named by its body, which stands in its place once the
     fireEvent.error(picture);
     expect(screen.queryByRole('img', { name: 'Rice ball' })).toBeNull();
     expect(screen.getByText('Rice ball')).toBeTruthy();
+});
+
+test('a press held in a dialog of the row is no press on the row', async () => {
+    stubCoarsePointer();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ options: [{ id: 1, label: 'Sat', members: [{ id: 9, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false }] }] }), { status: 200 }))));
+    const onOpenActions = vi.fn();
+    renderRow(
+        {
+            poll: {
+                id: 5, question: 'Which day?', isAsked: false, multiple: false, showsNames: true, closesAt: null, ended: false, voters: 1, canVote: true, needs: null, canManage: true, url: '/polls/5', source: null,
+                options: [{ id: 1, label: 'Sat', count: 1, mine: false, faces: [] }],
+            },
+        },
+        { onOpenActions },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'See who chose' }));
+    const name = await screen.findByText('Aoi');
+    vi.useFakeTimers();
+    fireEvent.pointerDown(name, { pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10 });
+    act(() => vi.advanceTimersByTime(600));
+    vi.unstubAllGlobals();
+
+    expect(onOpenActions).not.toHaveBeenCalled();
 });

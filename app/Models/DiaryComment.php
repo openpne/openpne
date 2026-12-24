@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Files\PostAttachments;
 use App\Models\Concerns\HasLinkCard;
+use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
 use Database\Factories\DiaryCommentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class DiaryComment extends Model
 {
     use HasLinkCard;
+    use HasPoll;
     use HasReactions;
 
     protected function casts(): array

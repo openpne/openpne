@@ -1,0 +1,76 @@
+# Polls
+
+A question with 2 to 10 choices, attached to a post and drawn under its body, where a YouTube video is
+([`app/Features/Polls`](../../app/Features/Polls)). It can be made in talk, an event, a topic, a diary, a
+timeline post, and the comments and replies of these, not in a direct message.
+
+## Whose poll it is
+
+**A poll belongs to the one post it was made in, and has no rule of its own.** Who sees it is who may
+read that post, and who votes is who may comment there, both asked of the post's own access class on
+every request ([`PollHost`](../../app/Features/Polls/PollHost.php)). One post has at most one poll, and a
+poll is never moved to another.
+
+Its author, as long as they may still vote there, ends it, opens it again and deletes it. Whoever moderates
+the place deletes the post, and the poll goes with it: `pollable` has no foreign key, so every deletion of a post calls
+[`PollSweep`](../../app/Features/Polls/PollSweep.php) beside its sweep of the reactions.
+
+**A post written with no words has the question for its body**, set before validation
+([`PollRules`](../../app/Http/Requests/Concerns/PollRules.php)), as plain text. Search, excerpts, notifications and mails
+quote a body and so need no case for a poll. The poll does not repeat a question that is the body (`isAsked`).
+
+What was asked is fixed once posted: neither the question, the choices nor whether names are shown can be
+edited, since votes were given on them. A diary, a topic or an event without a poll can be given one by an edit.
+
+## Its link draws it
+
+`/polls/{id}` leads to the post, a comment's to the page of the thread it is on. Pasted in another body, it is an internal card
+([link-cards.md](link-cards.md#links-to-this-site-are-never-fetched)) that
+[`BodyAttachments`](../../app/LinkCard/BodyAttachments.php) draws as the poll itself, `linkedPoll`: the
+same votes, votable there too, with the author and the place it is from. **The audience stays the
+original post's.** Anyone else is shown the link's text and nothing that says a poll is there, and the
+address answers them as one that does not exist, or sends a guest to log in.
+
+As with every card, it is the body's first URL that is drawn, and a site on a port other than 80 and
+443 draws none. The setting for link previews does not matter, as nothing is fetched.
+
+"Post the result here" is the same link, sent as a comment or a message.
+
+## Voting
+
+One press is one vote. The request carries the choice and the state asked for, not a toggle, so a
+press that is doubled or retried settles where the member pointed. A single-choice poll moves the vote.
+A vote can be changed until the poll ends, and the results are visible to every reader throughout.
+
+- **The deadline is judged when the poll is read or voted on**, so nothing has to run at that time. The
+  form sends it as the wall time of the site's timezone. Opening an ended poll again drops a deadline that
+  has passed.
+- **A vote takes the locks a reaction on the post would**
+  ([`ChangePoll`](../../app/Features/Polls/Actions/ChangePoll.php),
+  [reactions.md](reactions.md#one-write-path-one-lock-per-surface)), then the poll's row, and asks under it whether
+  the poll has ended. In talk it moves the message's version, so open screens hear of it. Elsewhere they show it on
+  the next load.
+- **Nobody is notified** of a vote or of the end.
+
+## Names
+
+Whether names are shown is the author's choice, on by default, said on the poll before anyone votes.
+Off, nobody is told who chose what, the author included: `PollSerializer` sends no faces and `/polls/{id}/voters`
+answers 404. A guest who may read the post sees the numbers and never a name.
+
+## Reading a page of them
+
+A post announces itself to [`PollReader`](../../app/Features/Polls/Queries/PollReader.php) as it is read
+([`HasPoll`](../../app/Models/Concerns/HasPoll.php)), and the first one drawn reads the polls, votes and faces of them
+all, so a list costs the same however many polls are in it. The reader lives as long as the request.
+
+## Modern
+
+The answer to a vote is the whole poll, and every copy of it on the page takes it
+([`use-poll.ts`](../../resources/js/lib/polls/use-poll.ts)): a poll and its link may stand side by side. Presses are
+sent one after another and drawn at once.
+
+## Classic
+
+[`poll.blade.php`](../../resources/views/components/classic/poll.blade.php) draws a poll with a form for
+each choice, so voting needs no script, and the voters are a page. Making, ending and deleting one are Modern's.

@@ -2,6 +2,7 @@
 
 namespace App\Features\Group;
 
+use App\Features\Polls\PollSweep;
 use App\Models\File;
 use App\Models\Reaction;
 use Illuminate\Database\Query\Builder;
@@ -35,17 +36,17 @@ final class BoardSweep
             foreach (self::pagesOf($table, $parentColumn, (int) $parentId) as $page) {
                 $pool = [...$pool, ...$page];
                 while (count($pool) >= self::CHUNK) {
-                    self::deleteMatching(DB::table('reactions')->where('reactable_type', $alias)->whereIntegerInRaw('reactable_id', array_splice($pool, 0, self::CHUNK)));
+                    self::attached($alias, array_splice($pool, 0, self::CHUNK));
                 }
             }
         }
         if ($pool !== []) {
-            self::deleteMatching(DB::table('reactions')->where('reactable_type', $alias)->whereIntegerInRaw('reactable_id', $pool));
+            self::attached($alias, $pool);
         }
     }
 
     /**
-     * The reactions on the parent rows themselves, paged in the (group_id, bumped_at) index's order:
+     * The reactions and polls on the parent rows themselves, paged in the (group_id, bumped_at) index's order:
      * paged by id alone, MySQL 8.4 reads and sorts the whole group per page. Call inside the teardown's
      * transaction with the parent rows locked before its first consistent read, since bumped_at
      * settles both ways and a row moved behind the cursor would never be reached.
@@ -63,7 +64,7 @@ final class BoardSweep
             if ($page->isEmpty()) {
                 break;
             }
-            self::deleteMatching(DB::table('reactions')->where('reactable_type', $alias)->whereIntegerInRaw('reactable_id', $page->pluck('id')->map(fn ($id): int => (int) $id)->all()));
+            self::attached($alias, $page->pluck('id')->map(fn ($id): int => (int) $id)->all());
             $cursor = [$page->last()->bumped_at, (int) $page->last()->id];
         } while ($page->count() === self::CHUNK);
     }
@@ -118,9 +119,20 @@ final class BoardSweep
             if ($page->isEmpty()) {
                 break;
             }
-            self::deleteMatching(DB::table('reactions')->where('reactable_type', $alias)->whereIntegerInRaw('reactable_id', $page->pluck('id')->all()));
+            self::attached($alias, $page->pluck('id')->all());
             [$at, $id, $first] = [$page->last()->created_at === null ? null : (string) $page->last()->created_at, (int) $page->last()->id, false];
         } while ($page->count() === self::CHUNK);
+    }
+
+    /**
+     * What is held by the rows' alias and id, which no foreign key takes away.
+     *
+     * @param  list<int>  $ids  at most CHUNK
+     */
+    private static function attached(string $alias, array $ids): void
+    {
+        self::deleteMatching(DB::table('reactions')->where('reactable_type', $alias)->whereIntegerInRaw('reactable_id', $ids));
+        PollSweep::of($alias, $ids);
     }
 
     private static function deleteMatching(Builder $matching): void

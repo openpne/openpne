@@ -4,6 +4,8 @@ namespace App\Http\Requests\Diary;
 
 use App\Features\Diary\Data\DiaryFormData;
 use App\Features\Diary\DiaryVisibility;
+use App\Features\Polls\PollDraft;
+use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Rules\MaxBytes;
 use App\Support\BodyFormat;
@@ -17,10 +19,15 @@ class StoreDiaryRequest extends FormRequest
     // is locked out of re-editing.
     private const BODY_MAX_BYTES = 65535;
 
+    protected function prepareForValidation(): void
+    {
+        PollRules::prepare($this);
+    }
+
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return [...$this->textRules(), ...PostImageRules::rules()];
+        return [...$this->textRules(), ...PostImageRules::rules(), ...PollRules::rules()];
     }
 
     /**
@@ -61,6 +68,11 @@ class StoreDiaryRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return PostImageRules::attributes();
+        return [...PostImageRules::attributes(), ...PollRules::attributes()];
+    }
+
+    public function pollDraft(): ?PollDraft
+    {
+        return PollRules::draft($this->validated());
     }
 }

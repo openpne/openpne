@@ -59,6 +59,7 @@ class TextCollationTest extends TestCase
         'passkeys(credential_id)' => 'machine',
         'password_reset_tokens(email)' => 'identifier',
         'personal_access_tokens(token)' => 'machine',
+        'polls(pollable_type,pollable_id)' => 'machine',
         'profile_option_translations(id,lang)' => 'constant',
         'profile_translations(id,lang)' => 'constant',
         'profiles(name)' => 'name',

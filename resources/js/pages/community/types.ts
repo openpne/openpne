@@ -1,3 +1,4 @@
+import type { PollData } from '@/lib/polls/types';
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
 import type { LinkCardData } from '@/components/link-card';
@@ -110,6 +111,8 @@ export interface TopicDetail {
     files: AttachmentFile[];
     linkCard: LinkCardData | null; // first URL in the body, previewed; null when there is none
     videos: VideoData[];
+    poll: PollData | null;
+    linkedPoll: PollData | null;
     author: TopicAuthor | null;
     createdAt: string;
     editedAt: string | null; // set by a name or body edit
@@ -125,6 +128,8 @@ export interface TopicComment {
     /** First URL in the body, previewed; null when there is none, or while it is still being fetched. */
     linkCard: LinkCardData | null;
     videos: VideoData[];
+    poll: PollData | null;
+    linkedPoll: PollData | null;
     author: TopicAuthor | null;
     createdAt: string;
     deletable: boolean; // viewer-specific, computed server-side
@@ -174,6 +179,8 @@ export interface EventDetail {
     files: AttachmentFile[];
     linkCard: LinkCardData | null; // first URL in the body, previewed; null when there is none
     videos: VideoData[];
+    poll: PollData | null;
+    linkedPoll: PollData | null;
     author: TopicAuthor | null;
     createdAt: string; // ISO 8601 datetime
     editedAt: string | null; // set by a name or body edit

@@ -11,6 +11,7 @@ use App\Captcha\ConfigurableCaptcha;
 use App\Database\SQLiteConnection;
 use App\Features\GroupTalk\GroupTalkNotifyDefault;
 use App\Features\Home\UnreadCounts;
+use App\Features\Polls\Queries\PollReader;
 use App\Files\FileOwners;
 use App\Files\SniffedType;
 use App\Http\Middleware\PrefixSessionCookie;
@@ -136,6 +137,7 @@ class AppServiceProvider extends ServiceProvider
         // Same scope, same reason it is not static: it holds records read for this page's internal
         // cards, and a worker serves many jobs (see InternalCardResolver).
         $this->app->scoped(InternalCardResolver::class);
+        $this->app->scoped(PollReader::class);
 
         // Scoped for the same reason as LinkCardSettings.
         $this->app->scoped(ViewerRelations::class);

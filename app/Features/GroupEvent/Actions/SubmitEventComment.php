@@ -6,6 +6,7 @@ use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Notifications\EventParticipationRow;
+use App\Features\Polls\PollDraft;
 use App\Files\PostImages;
 use App\Models\GroupEvent;
 use App\Models\Member;
@@ -29,14 +30,14 @@ class SubmitEventComment
      * @param  array<int, UploadedFile>  $images
      * @return bool|null the new participation state when $toggleRoster, else null (comment only)
      */
-    public function __invoke(Member $member, GroupEvent $event, string $body, array $images, bool $toggleRoster): ?bool
+    public function __invoke(Member $member, GroupEvent $event, string $body, array $images, bool $toggleRoster, ?PollDraft $poll = null): ?bool
     {
         // Commenting and RSVP share the same membership gate.
         if (! GroupEventAccess::canComment($event, $member)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotComment);
         }
 
-        return $this->images->compensating(function (callable $store) use ($member, $event, $body, $images, $toggleRoster): ?bool {
+        return $this->images->compensating(function (callable $store) use ($member, $event, $body, $images, $toggleRoster, $poll): ?bool {
             $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
             // Toggle before the comment persists, like OpenPNE 3: a guard failure (closed/expired/
@@ -47,7 +48,7 @@ class SubmitEventComment
                 $this->participation->apply($member, $locked, $joined);
                 $this->row->forget($locked, $member);
             }
-            $this->comment->persist($store, $member, $locked, $body, $images);
+            $this->comment->persist($store, $member, $locked, $body, $images, $poll);
 
             return $joined;
         });

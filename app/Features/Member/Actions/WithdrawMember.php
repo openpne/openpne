@@ -15,6 +15,7 @@ use App\Features\Diary\DiaryThreadLock;
 use App\Features\Group\Actions\DeleteGroup;
 use App\Features\Group\GroupRole;
 use App\Features\Member\Events\MemberWithdrawn;
+use App\Features\Polls\PollSweep;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
 use App\Features\Timeline\TimelineThreadLock;
 use App\Models\Diary;
@@ -272,6 +273,7 @@ class WithdrawMember
                 ->where('reactable_type', $row->getMorphClass())
                 ->whereIntegerInRaw('reactable_id', $ids)
                 ->delete();
+            PollSweep::of($row->getMorphClass(), $ids);
 
             // An image lives only on a top-level post.
             if ($row->in_reply_to_id === null) {
@@ -309,6 +311,8 @@ class WithdrawMember
                 ->where('reactable_type', (new DiaryComment)->getMorphClass())
                 ->whereIntegerInRaw('reactable_id', $commentIds)
                 ->delete();
+            PollSweep::of($diary->getMorphClass(), [(int) $diary->getKey()]);
+            PollSweep::of((new DiaryComment)->getMorphClass(), $commentIds);
 
             $diaryIds[] = (int) $diary->getKey();
             array_push($allCommentIds, ...$commentIds);

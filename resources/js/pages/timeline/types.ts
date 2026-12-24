@@ -1,3 +1,4 @@
+import type { PollData } from '@/lib/polls/types';
 import type { GridImage } from '@/components/image-grid';
 import type { LinkCardData } from '@/components/link-card';
 import type { VideoData } from '@/components/youtube-videos';
@@ -27,6 +28,8 @@ export interface TimelinePostEntry {
     tags: TagEntity[]; // #hashtag ranges over the body, in body order
     linkCard: LinkCardData | null; // first URL in the body, previewed; null when there is none
     videos: VideoData[];
+    poll: PollData | null;
+    linkedPoll: PollData | null;
     author: TimelinePostAuthor;
     createdAt: string;
     /** Set by a change to the words. */

@@ -50,6 +50,12 @@ the rest. Class names leave out the leading `App\`.
 - **`Features\GroupTalk\Actions\CreateGroupMessage`** takes a `$sticker` as its last argument and
   `DirectMessageComposeData` as its last property: a `StickerLook`, a `Models\Sticker` or `null`. A class
   of the site's own that extends the action needs the same parameter.
+- **A post may carry a poll.** The actions that write a diary, a topic, an event, a timeline post, a talk
+  message or a comment, and those that edit a diary, a topic or an event, take a `Features\Polls\PollDraft`
+  or `null` as their last argument, which a class of the site's own that extends one needs too.
+  `LinkCard\BodyAttachments::for()` answers `poll` and `linkedPoll` as well: a React page of the site's own
+  that draws a body's attachments draws them with `components/polls/poll`, while `x-link-card` draws them
+  by itself on Classic. `onSend` of `components/compose/chat-composer` has the poll as its fourth argument.
 
 ## 4.0.0-alpha.4
 

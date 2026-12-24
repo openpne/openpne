@@ -21,7 +21,7 @@ vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     router: { visit: () => {}, post: () => {}, on: () => () => {}, replace: inertia.replace },
     useForm: () => ({
-        data: { body: '', mentions: [] },
+        data: { body: '', mentions: [], poll: null },
         errors: {},
         processing: false,
         setData: () => {},
@@ -46,7 +46,7 @@ const post: TimelinePostEntry = {
     files: [],
     mentions: [],
     tags: [],
-    linkCard: null, videos: [],
+    linkCard: null, videos: [], poll: null, linkedPoll: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-05T12:00:00+09:00',
     reactions: [],
@@ -54,7 +54,7 @@ const post: TimelinePostEntry = {
 };
 
 function renderShow(canPost: boolean, over: Record<string, unknown> = {}) {
-    inertia.page = { component: 'timeline/show', url: '/timeline/7', props: { post, replies: [], viewerId: 1, canPost, reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', ...over } };
+    inertia.page = { component: 'timeline/show', url: '/timeline/7', props: { enabledFeatures: { polls: true }, post, replies: [], viewerId: 1, canPost, reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', ...over } };
 
     return renderWithProviders(<TimelineShow />);
 }

@@ -17,6 +17,7 @@ use App\Features\GroupEvent\Serializers\GroupEventSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Polls\Serializers\PollSerializer;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
@@ -183,7 +184,7 @@ class GroupEventController extends Controller
     public function store(StoreEventRequest $request, Group $group, CreateEvent $action): RedirectResponse
     {
         try {
-            $event = $action($this->viewer(), $group, $request->toData(), $request->file('images', []));
+            $event = $action($this->viewer(), $group, $request->toData(), $request->file('images', []), $request->pollDraft());
         } catch (GroupEventActionException) {
             abort(404);
         }
@@ -216,6 +217,7 @@ class GroupEventController extends Controller
                     'area' => $event->area ?? '',
                     'applicationDeadline' => $event->application_deadline?->format('Y-m-d'),
                     'capacity' => $event->capacity,
+                    'hasPoll' => PollSerializer::of($event, $this->viewer()) !== null,
                     'images' => PostAttachments::partition($event->images)['images']->map([GroupEventSerializer::class, 'image'])->all(),
                     'files' => PostAttachments::partition($event->images)['files']->map([AttachmentShape::class, 'of'])->all(),
                 ],
@@ -227,7 +229,7 @@ class GroupEventController extends Controller
     public function update(UpdateEventRequest $request, GroupEvent $event, UpdateEvent $action): RedirectResponse
     {
         try {
-            $action($this->viewer(), $event, $request->toData(), ImageEdit::fromRequest($request));
+            $action($this->viewer(), $event, $request->toData(), ImageEdit::fromRequest($request), $request->pollDraft());
         } catch (GroupEventActionException) {
             abort(404);
         }

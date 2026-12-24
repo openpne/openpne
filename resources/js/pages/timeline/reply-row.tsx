@@ -4,6 +4,7 @@ import { EditedMark } from '@/components/edited-mark';
 import { EntityText } from '@/components/entity-text';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
+import { Polls } from '@/components/polls/poll';
 import { ICON_BUTTON, ReactionAdd, RowReactionChips, type RowReactions } from '@/components/reactions/reaction-bar';
 import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
 import { rowSheetOpens } from '@/components/row/row-sheet';
@@ -77,6 +78,7 @@ export function TimelineReplyRow({
             </p>
             <LinkCard card={reply.linkCard} />
             <YoutubeVideos videos={reply.videos} />
+            <Polls of={reply} />
             <RowReactionChips reactions={reactions} />
         </li>
     );

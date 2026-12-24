@@ -5,6 +5,7 @@ namespace App\Features\Diary\Actions;
 use App\Features\Diary\DiaryThreadLock;
 use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\Diary\Exceptions\DiaryActionFailure;
+use App\Features\Polls\PollSweep;
 use App\Models\DiaryComment;
 use App\Models\Member;
 use App\Models\Reaction;
@@ -36,6 +37,7 @@ class DeleteComment
                 ->where('reactable_type', $comment->getMorphClass())
                 ->where('reactable_id', $comment->getKey())
                 ->delete();
+            PollSweep::of($comment->getMorphClass(), [(int) $comment->getKey()]);
 
             $files = $comment->images()->with('file')->get()->pluck('file')->filter()->values()->all();
 

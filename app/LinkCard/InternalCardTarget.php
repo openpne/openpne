@@ -10,6 +10,8 @@ use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Polls\PollHost;
+use App\Features\Polls\Queries\PollReader;
 use App\Features\Profile\ProfileAccess;
 use App\Features\Timeline\TimelineAccess;
 use App\Files\PostAttachments;
@@ -21,6 +23,7 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\LinkCard;
 use App\Models\Member;
+use App\Models\Poll;
 use App\Models\TimelinePost;
 use App\Support\BodyFormat;
 use App\Support\BodyRenderer;
@@ -53,6 +56,9 @@ enum InternalCardTarget: string
 
     case TalkMessage = 'talk';
 
+    /** Drawn as the poll itself, not as a card ({@see BodyAttachments}). */
+    case Poll = 'poll';
+
     /**
      * The unit this kind belongs to, or null for a member, whom no unit governs.
      *
@@ -68,6 +74,7 @@ enum InternalCardTarget: string
             self::TimelinePost => Feature::Timeline,
             self::Group => Feature::Group,
             self::TalkMessage => Feature::GroupTalk,
+            self::Poll => Feature::Polls,
             self::Member => null,
         };
     }
@@ -93,6 +100,7 @@ enum InternalCardTarget: string
             self::Group => Group::with('image')->findMany($ids),
             self::Member => Member::with('avatar.file')->findMany($ids),
             self::TalkMessage => GroupMessage::with(['group', 'author', 'images.file'])->findMany($ids),
+            self::Poll => Poll::with(PollReader::withPosts())->findMany($ids),
         };
     }
 
@@ -123,6 +131,7 @@ enum InternalCardTarget: string
             // groups that admit everyone would be a second copy of the board rule, and one query for
             // a page is not worth that.
             self::Group => null,
+            self::Poll => PollReader::warm($records, $viewer),
         };
     }
 
@@ -142,6 +151,7 @@ enum InternalCardTarget: string
             self::TalkMessage => $record instanceof GroupMessage && $viewer !== null && GroupTalkAccess::canView($record->group, $viewer),
             self::Group => $record instanceof Group && $viewer !== null,
             self::Member => $record instanceof Member && ProfileAccess::canView($viewer, $record),
+            self::Poll => $record instanceof Poll && PollHost::canView($record, $viewer),
         };
     }
 
@@ -208,6 +218,7 @@ enum InternalCardTarget: string
                 'description' => ChatPreview::lineOrImages([$record->body], self::firstImage($record) !== null, $record->images->isNotEmpty()),
                 'image' => $this->firstImage($record),
             ],
+            self::Poll => ['title' => $record->question, 'description' => null, 'image' => null],
         };
 
         if ($content['title'] === '') {

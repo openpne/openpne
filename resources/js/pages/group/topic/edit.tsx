@@ -5,6 +5,7 @@ import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compos
 import { initialComposeFormat, type ComposeEditorPreference, type RecordFormat } from '@/components/compose/editor-mode';
 import { CurrentImagesField } from '@/components/current-images-field';
 import { ImagesField } from '@/components/images-field';
+import { PollField } from '@/components/polls/poll-field';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -12,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
+import type { PollDraft } from '@/lib/polls/types';
 import type { PageProps } from '@/types';
 import type { CommunitySummary, TopicDetail } from '@/pages/community/types';
 
@@ -34,10 +36,11 @@ export default function GroupTopicEdit() {
         name: topic?.name ?? '',
         body: topic?.body ?? '',
         images: [] as File[],
+        poll: null as PollDraft | null,
         remove_images: [] as number[],
         ...(format === undefined ? {} : { format }),
     });
-    useUnsavedGuard(isEdit ? form.isDirty : form.data.name !== '' || form.data.body !== '' || form.data.images.length > 0);
+    useUnsavedGuard(isEdit ? form.isDirty : form.data.name !== '' || form.data.body !== '' || form.data.images.length > 0 || form.data.poll !== null);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -61,7 +64,7 @@ export default function GroupTopicEdit() {
                     form={COMPOSE_FORM_ID}
                     size="sm"
                     loading={form.processing}
-                    disabled={form.data.name.trim() === '' || form.data.body.trim() === ''}
+                    disabled={form.data.name.trim() === '' || (form.data.poll === null && form.data.body.trim() === '')}
                 >
                     {isEdit ? t('Save') : t('Post')}
                 </Button>
@@ -81,7 +84,7 @@ export default function GroupTopicEdit() {
                         onChange={(body) => form.setData('body', body)}
                         error={form.errors.body}
                         rows={10}
-                        required
+                        required={form.data.poll === null}
                         format={form.data.format}
                         onFormatChange={(format) => form.setData('format', format)}
                         editorPreference={composeEditor}
@@ -92,12 +95,14 @@ export default function GroupTopicEdit() {
 
                     <ImagesField id="images" label={t('Add attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
 
+                    {!topic?.poll && <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />}
+
                     {/* The sheet header carries this action below lg (ComposeSheetAction above). */}
                     <Button
                         type="submit"
                         className="max-lg:hidden"
                         loading={form.processing}
-                        disabled={form.data.name.trim() === '' || form.data.body.trim() === ''}
+                        disabled={form.data.name.trim() === '' || (form.data.poll === null && form.data.body.trim() === '')}
                     >
                         {isEdit ? t('Save') : t('Post')}
                     </Button>

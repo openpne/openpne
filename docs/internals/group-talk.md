@@ -350,6 +350,7 @@ attachments and the reply reference untouched. What is talk's own
 - **The words may be emptied only beside an attachment**, as [when posting](#a-picture-is-a-message).
 - **A sticker stays one while the new words fit it**, and one sent as a picture cannot be edited: its body
   is the picture's name ([stickers.md](stickers.md)).
+- **Its poll stays as it is** ([polls.md](polls.md)), and an edit adds none.
 - **An open Modern screen is told.** The edit bumps [the version](#the-version-is-the-second-watermark)
   of the message and of the answers quoting it, since an answer draws the words it quotes. Only answers
   among the room's newest `QUOTES_REACH` messages are looked for: no index leads from a message to its
