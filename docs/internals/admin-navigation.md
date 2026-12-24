@@ -94,5 +94,4 @@ pins the order, so a new settings screen fails it until it is given a place.
 - **A page asks before unsaved changes are lost**: a Filament form through `unsavedChangesAlerts()`, an
   Inertia screen through `useUnsavedGuard`, as the member pages do.
 
-[`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces the first two,
-[`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) the third.
+[`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) enforces the third.

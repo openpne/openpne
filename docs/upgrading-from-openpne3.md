@@ -192,7 +192,8 @@ admin Banner page, or an administrator invite from `openpne:admin:invite` that n
 restore the empty schema, or rerun with `--force-restart`, which also signs everyone out and
 removes what belonged to the members it replaces: passkeys, MCP connections and API tokens,
 notifications and browser push subscriptions, and pending email changes and password
-resets. It also removes the front page's past issues. That run, not the dry run, refuses
+resets. It also removes the front page's past issues, and what was set in OpenPNE 4 since
+([Running it again](#running-it-again-loses-what-was-set-in-openpne-4)). That run, not the dry run, refuses
 before it removes anything with a `SESSION_DRIVER` other than `database` (the default), whose
 sessions it cannot remove: empty that store yourself, then rerun with `SESSION_DRIVER=database`. Under
 `--source-prefix` or `--source-database`, an OpenPNE 4 `file_bin` that already holds rows:
@@ -334,10 +335,32 @@ failed step behind, or never reached the end, resumes, and then a step this vers
 run — unless an older version completed `MemberNotificationSettingUpgrade` in it, as that copied
 the direct-message mail settings this version copies in steps of its own: that one is refused.
 That makes `--force-restart` a rehearsal tool. Once OpenPNE 4 is taking traffic, those
-tables are the live site. `--force-restart` also leaves `file_bin` as OpenPNE 4 left it: OpenPNE 4 keeps
-upload bytes in that same table, so once OpenPNE 4 has changed which files it holds (an upload, a
-replaced or deleted file), the run (the dry run too) stops before the reset on `file` and
-`file_bin` not pairing up. Rehearse again from a fresh database (stages 1 and 2).
+tables are the live site.
+
+### Running it again loses what was set in OpenPNE 4
+
+Every run builds the site from OpenPNE 3's data alone. Whether you run it again with `--force-restart`
+or into a fresh database, as the cutover does, what was done in OpenPNE 4 since the last run is gone:
+
+- **What was set in the admin panel**, or by a command such as `openpne:surface-mode`: everything under
+  *Settings* and *Appearance (Classic)*. That is the site's name and terms, who may register, the mail
+  templates, the home notice, the colors and logos, the profile items, the custom CSS, the navigation,
+  the gadgets and the banners. What OpenPNE 3 has a counterpart for comes back as it is there, the rest at
+  its default. Only the reactions are left as you set them by `--force-restart`; a fresh database starts
+  without them.
+- **The administrators.** Nobody holds the role after the run: give it again with
+  `openpne:admin:grant`.
+- **What was written or uploaded in OpenPNE 4**, and the members who registered there.
+
+`.env` stays, and so do the files you put under `public/`, a theme among them.
+
+So keep a list of what you set while you rehearse, with the texts and the logo's files, and set it again
+once the last run is [verified](#5-verify-before-switching-over). What OpenPNE 3 has a setting for is
+better changed there: then every run brings it.
+
+`--force-restart` starts only while OpenPNE 4 holds the files the upgrade brought. Once a picture was
+uploaded or deleted there, a logo for one, it stops at `file` and `file_bin` before it has removed
+anything, and the way on is a fresh database (stages 1 and 2).
 
 ### Where does a site stand?
 
@@ -380,7 +403,8 @@ lines name the OpenPNE 3 values found, how many rows hold each, and where they l
 OpenPNE 4 stored; for a diary, post or profile item 0 is anyone, 1 members, 2 friends, 3 the author
 alone; for a group's topics 1 is every signed-in member, 2 the group's members). A value outside the
 expected ones either stopped its step or landed where the rule's fallback put it, which nobody chose:
-set those rows to the audience you mean in OpenPNE 3, then upgrade again with `--force-restart`.
+set those rows to the audience you mean in OpenPNE 3, then upgrade again with `--force-restart`, which
+[loses what was set in OpenPNE 4](#running-it-again-loses-what-was-set-in-openpne-4).
 
 **A `rows:` or `registration_mode` line also fails on a change made since the upgrade ran**, in
 OpenPNE 4 or in the source. It names every setting that differs, and the first few rows of a member's
@@ -704,9 +728,11 @@ order; its `js/` is not loaded. What the package carries is yours to check befor
 ## 6. Cutover
 
 Rehearse until the dry run holds no surprises and verification passes, apart from what [your own changes in
-OpenPNE 4](#5-verify-before-switching-over) explain. Set what phone visitors will
-see, since they get the Modern surface and none of the Classic-only customisations (custom CSS and
-HTML, gadgets, navigation, banners, the theme and its logo): the color, the logo, the login
+OpenPNE 4](#5-verify-before-switching-over) explain. Decide what phone visitors will
+see, and keep a note of it: step 6 below sets it again, since the cutover starts from an empty database
+([what is lost](#running-it-again-loses-what-was-set-in-openpne-4)). They get the Modern surface and none
+of the Classic-only customisations (custom CSS and
+HTML, gadgets, navigation, banners, the theme and its logo), so set the color, the logo, the login
 message and the home notice, all under *Site look settings*. The upgrade copied the notice
 once, from the OpenPNE 3 smartphone home's boxes or
 else the information boxes at the top of its PC home (not needed on a `classic_only` site, where
@@ -743,7 +769,9 @@ Then migrate the data people will actually keep using:
    away.
 5. Repeat stages 3 through 5 against it, giving `openpne:upgrade-from-3` and
    `openpne:verify-upgrade` the same option you rehearsed with.
-6. Reapply anything you had fixed only inside OpenPNE 4 during the rehearsal. This site is built from
+6. Give the administrators their role ([stage 4](#4-run-the-upgrade)), and set again everything you had
+   set or fixed inside OpenPNE 4 during the rehearsal
+   ([the list](#running-it-again-loses-what-was-set-in-openpne-4)). This site is built from
    a different dump into a different database, so none of it is here. Mail templates are the usual
    case — the editor re-renders each one as you save it, so a fix that no longer works is refused
    rather than carried into a live site. The login message and an edited home notice are two more:

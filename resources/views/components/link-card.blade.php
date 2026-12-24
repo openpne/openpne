@@ -86,6 +86,13 @@
         </a>
     </div>
 @endif
+@if ($attached['linkCardControl'])
+    <form class="linkCardControl" method="POST" action="{{ $attached['linkCardControl']['url'] }}" style="margin: 0.4em 0">
+        @csrf
+        <input type="hidden" name="link" value="{{ $attached['linkCardControl']['link'] }}">
+        <button type="submit" name="hidden" value="{{ $attached['linkCardControl']['hidden'] ? 0 : 1 }}" style="padding: 0; border: 0; background: none; font-size: 0.85em; color: #666666; text-decoration: underline; cursor: pointer">{{ $attached['linkCardControl']['hidden'] ? __('Show link preview') : __('Hide link preview') }}</button>
+    </form>
+@endif
 <x-youtube-players :videos="$attached['videos']" />
 @foreach (array_filter([$attached['poll'], $attached['linkedPoll']]) as $poll)
     <x-classic.poll :poll="$poll" />

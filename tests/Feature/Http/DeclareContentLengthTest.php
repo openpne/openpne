@@ -6,10 +6,12 @@ use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Tests\Support\InstallsPanelExtension;
 use Tests\TestCase;
 
 class DeclareContentLengthTest extends TestCase
 {
+    use InstallsPanelExtension;
     use RefreshDatabase;
 
     public function test_a_body_declares_its_byte_length(): void
@@ -25,7 +27,7 @@ class DeclareContentLengthTest extends TestCase
     {
         Filament::setCurrentPanel('admin');
 
-        $response = $this->actingAsAdmin()->get('/admin/files');
+        $response = $this->actingAsAdmin()->get('/admin/add-on-page');
 
         $response->assertOk();
         // The injected script tag (livewire.js in debug, livewire.min.js otherwise), not Filament's own wire: markup.

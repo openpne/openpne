@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PDO;
@@ -24,10 +25,13 @@ class CopyDatabaseCommand extends Command
     /** SQLite's SQLITE_MAX_VARIABLE_NUMBER was 999 before 3.32, and this stays under it rather than probe. */
     private const PLACEHOLDER_BUDGET = 900;
 
-    /** A batch holds every BLOB in it in PHP memory at once, so binary tables get a much smaller one. */
-    private const BINARY_BATCH_ROWS = 25;
+    /**
+     * One INSERT goes to a server as one packet, and MariaDB refuses one over 16 MB by default. A row
+     * larger than this goes alone.
+     */
+    private const BATCH_BYTES = 1024 * 1024;
 
-    private const DRIVERS = ['sqlite', 'mysql'];
+    private const DRIVERS = ['sqlite', 'mysql', 'mariadb'];
 
     /** Filled by their migration, so a new target holds rows here before anyone used it: the source's replace them. */
     private const SEEDED = ['site_reactions'];
@@ -37,10 +41,10 @@ class CopyDatabaseCommand extends Command
         {--to= : Target connection}
         {--from-database= : Override the source connection\'s database name / SQLite path}
         {--to-database= : Override the target connection\'s database name / SQLite path}
-        {--chunk=500 : Rows per INSERT (clamped for tables holding BLOBs)}
+        {--chunk=500 : Rows per INSERT at most}
         {--force : Skip the production confirmation}';
 
-    protected $description = 'Copy this site\'s database onto another connection (MySQL ↔ SQLite)';
+    protected $description = 'Copy this site\'s database onto another connection (SQLite, MySQL, MariaDB)';
 
     public function handle(DatabaseServerProbe $servers): int
     {
@@ -60,16 +64,12 @@ class CopyDatabaseCommand extends Command
                 return self::FAILURE;
             }
 
+            $this->resolveUrl($name);
+
             $driver = (string) config("database.connections.{$name}.driver");
 
-            if ($driver === 'mariadb') {
-                $this->error("[{$name}] uses the [mariadb] driver, which this command does not copy to or from yet.");
-
-                return self::FAILURE;
-            }
-
             if (! in_array($driver, self::DRIVERS, true)) {
-                $this->error("[{$name}] uses the [{$driver}] driver; only SQLite and MySQL are supported.");
+                $this->error("[{$name}] uses the [{$driver}] driver; only SQLite, MySQL and MariaDB are supported.");
 
                 return self::FAILURE;
             }
@@ -86,8 +86,8 @@ class CopyDatabaseCommand extends Command
 
         foreach ([$from, $to] as $name) {
             $server = $servers->behind($name);
-            if ($server?->mariaDb === true) {
-                $this->error("[{$name}] is {$server->name()}, which this command does not copy to or from yet.");
+            if ($server !== null && $server->driver() !== DB::connection($name)->getDriverName()) {
+                $this->error("[{$name}] is {$server->name()}, which needs a connection of the [{$server->driver()}] driver.");
 
                 return self::FAILURE;
             }
@@ -139,6 +139,26 @@ class CopyDatabaseCommand extends Command
         }
 
         return true;
+    }
+
+    /**
+     * Every connection reads the one DB_URL, whose driver, host and database win over the connection's own
+     * when it opens. It belongs to the site's connection and to one of its kind; any other would open the
+     * site's database under its own name.
+     */
+    private function resolveUrl(string $connection): void
+    {
+        $config = config("database.connections.{$connection}");
+
+        if (blank($config['url'] ?? null)) {
+            return;
+        }
+
+        $resolved = (new ConfigurationUrlParser)->parseConfiguration($config);
+        $itsOwn = $connection === config('database.default') || $resolved['driver'] === $config['driver'];
+
+        config(["database.connections.{$connection}" => $itsOwn ? $resolved : [...$config, 'url' => null]]);
+        DB::purge($connection);
     }
 
     private function overrideDatabase(string $connection, mixed $database): void
@@ -323,18 +343,16 @@ class CopyDatabaseCommand extends Command
                 'columns' => array_values($names),
                 'binary' => array_fill_keys($binary, true),
                 'dates' => array_fill_keys($dates, true),
-                'batch' => $this->batchRows($chunk, count($names), $binary !== []),
+                'batch' => $this->batchRows($chunk, count($names)),
             ];
         }
 
         return $plans;
     }
 
-    private function batchRows(int $chunk, int $columns, bool $holdsBlobs): int
+    private function batchRows(int $chunk, int $columns): int
     {
-        $rows = $holdsBlobs ? min($chunk, self::BINARY_BATCH_ROWS) : $chunk;
-
-        return max(1, min($rows, intdiv(self::PLACEHOLDER_BUDGET, max(1, $columns))));
+        return max(1, min($chunk, intdiv(self::PLACEHOLDER_BUDGET, max(1, $columns))));
     }
 
     /** @param  array{type_name: string}  $column */
@@ -344,7 +362,7 @@ class CopyDatabaseCommand extends Command
     }
 
     /**
-     * Read before any cursor opens: an unbuffered MySQL source runs no other query while one is open.
+     * Read before any cursor opens: an unbuffered MySQL or MariaDB source runs no other query while one is open.
      *
      * @param  list<string>  $tables
      * @return array<string, int>|null the highest id each table has handed out, deleted rows included
@@ -503,7 +521,7 @@ class CopyDatabaseCommand extends Command
     }
 
     /**
-     * A buffered MySQL result holds the whole table in PHP memory before the first row is read, which
+     * A buffered MySQL or MariaDB result holds the whole table in PHP memory before the first row is read, which
      * file_bin alone can outgrow. It is the write PDO that is unbuffered, that being the one the
      * reads are pinned to.
      *
@@ -511,7 +529,7 @@ class CopyDatabaseCommand extends Command
      */
     private function streamSource(Connection $source): callable
     {
-        if ($source->getDriverName() !== 'mysql') {
+        if ($source->getDriverName() === 'sqlite') {
             return static fn () => null;
         }
 
@@ -534,13 +552,26 @@ class CopyDatabaseCommand extends Command
 
         $written = 0;
         $batch = [];
+        $bytes = 0;
 
         foreach ($this->authoritative($source, $table)->cursor() as $record) {
-            $batch[] = (array) $record;
+            $record = (array) $record;
+            $size = array_sum(array_map(fn (mixed $value) => strlen((string) $value), $record));
 
-            if (count($batch) >= $plan['batch']) {
+            if ($batch !== [] && $bytes + $size > self::BATCH_BYTES) {
                 $written += $this->insertBatch($target, $sql, $row, $plan, $batch);
                 $batch = [];
+                $bytes = 0;
+            }
+
+            $batch[] = $record;
+            $bytes += $size;
+
+            // Written before the next row is fetched, so that two large files are not in memory at once.
+            if (count($batch) >= $plan['batch'] || $bytes >= self::BATCH_BYTES) {
+                $written += $this->insertBatch($target, $sql, $row, $plan, $batch);
+                $batch = [];
+                $bytes = 0;
             }
         }
 
@@ -562,7 +593,7 @@ class CopyDatabaseCommand extends Command
 
                 match (true) {
                     $value === null => $statement->bindValue($position, null, PDO::PARAM_NULL),
-                    // PARAM_STR can corrupt binary data on either driver (text binding, emulated-prepare
+                    // PARAM_STR can corrupt binary data on any of the drivers (text binding, emulated-prepare
                     // quoting) — the reason App\Files\DbBlobFileStorage binds file_bin.bin as a LOB too.
                     isset($plan['binary'][$column]) => $statement->bindValue($position, $value, PDO::PARAM_LOB),
                     is_int($value), is_bool($value) => $statement->bindValue($position, (int) $value, PDO::PARAM_INT),
@@ -581,7 +612,7 @@ class CopyDatabaseCommand extends Command
 
     /**
      * SQLite keeps a date as the string it is given, and Eloquent's date cast gives it the grammar's
-     * `Y-m-d H:i:s`, so a MySQL `Y-m-d` copied as-is would compare below the same day written later.
+     * `Y-m-d H:i:s`, so a server's `Y-m-d` copied as-is would compare below the same day written later.
      */
     private static function sqliteDate(string $value): string
     {

@@ -7,13 +7,13 @@ namespace App\Admin\Dashboard;
 use App\Admin\AdminApp;
 use App\Admin\Content\ContentKind;
 use App\Admin\Content\ContentScreen;
+use App\Admin\Groups\GroupListScreen;
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Features\AiAccount\AiAccountSettings;
 use App\Features\Auth\CapacityState;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationMode;
-use App\Filament\Resources\Groups\GroupResource;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -39,7 +39,7 @@ final class Statistics
             $this->aiAccountCount(),
             self::thisMonth(__('New members this month'), Member::query()->whereNull('owner_member_id'), MemberListScreen::class),
             self::thisMonth(__('%Diaries% this month'), Diary::query(), ContentScreen::class, ContentScreen::urlFor(ContentKind::Diaries)),
-            self::statistic(__('%Communities%'), number_format(Group::query()->count()), screen: GroupResource::class),
+            self::statistic(__('%Communities%'), number_format(Group::query()->count()), screen: GroupListScreen::class),
             self::statistic(
                 __('Active %communities% (last 30 days)'),
                 number_format(self::activeGroupCount(now()->subDays(30))),

@@ -25,9 +25,9 @@ class SearchCollationSeamTest extends TestCase
         'app/Console/Commands/ImageCacheCommand.php' => [
             "'like'" => 'a constant prefix of a MIME type, never member input',
         ],
-        'app/Filament/Resources/Files/Tables/FilesTable.php' => [
-            "'LIKE'" => 'a constant prefix of a MIME type, never member input',
-            "'NOT LIKE'" => 'a constant prefix of a MIME type, never member input',
+        'app/Admin/Files/FileList.php' => [
+            "'like'" => 'a constant prefix of a MIME type, never member input',
+            "'not like'" => 'a constant prefix of a MIME type, never member input',
         ],
         'app/Console/Commands/PruneOwnerlessFilesCommand.php' => [
             "NOT LIKE 'admin!_%'" => 'a constant prefix of a generated file name',
@@ -97,11 +97,7 @@ class SearchCollationSeamTest extends TestCase
     ];
 
     /** @var array<string, array<string, string>> file => the call or component => why Filament may search there by itself */
-    private const FILAMENT_ALLOWED = [
-        'app/Filament/Resources/Groups/Schemas/GroupForm.php' => [
-            'searchable' => 'the options are a PHP array, which the browser filters',
-        ],
-    ];
+    private const FILAMENT_ALLOWED = [];
 
     /** Components that search the database with SQL of Filament's own and take no query. */
     private const FILAMENT_SEARCHERS = ['MorphToSelect', 'AttachAction', 'AssociateAction', 'SelectColumn', 'TextConstraint', 'RelationshipConstraint', 'IsRelatedToOperator'];

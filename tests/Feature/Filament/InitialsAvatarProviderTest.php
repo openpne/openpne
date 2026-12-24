@@ -6,10 +6,12 @@ use App\Filament\Support\InitialsAvatarProvider;
 use App\Models\Member;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\InstallsPanelExtension;
 use Tests\TestCase;
 
 class InitialsAvatarProviderTest extends TestCase
 {
+    use InstallsPanelExtension;
     use RefreshDatabase;
 
     public function test_the_avatar_is_an_inline_svg_of_the_initials(): void
@@ -41,7 +43,7 @@ class InitialsAvatarProviderTest extends TestCase
         Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
 
-        $response = $this->get('/admin/files');
+        $response = $this->get('/admin/add-on-page');
 
         $response->assertOk();
         $response->assertDontSee('ui-avatars.com');

@@ -86,7 +86,7 @@ export default function GroupTopicShow() {
                 <PostByline author={topic.author} at={topic.createdAt} edited={Boolean(topic.editedAt)} menu={<RowMenu items={[...(canEdit ? [{ label: t('Edit'), icon: Pencil, href: `/topics/${topic.id}/edit` }] : []), ...(canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteTopic() }] : [])]} />} />
 
                 <RichBody body={topic.body} bodyHtml={topic.bodyHtml} />
-                <LinkCard card={topic.linkCard} />
+                <LinkCard card={topic.linkCard} control={topic.linkCardControl} />
                 <YoutubeVideos videos={topic.videos} />
                 <Polls of={topic} />
                 <ImageGrid images={topic.images} variant="post" className="mt-2" />

@@ -39,14 +39,14 @@ const topic: TopicDetail = {
     bodyHtml: null,
     images: [],
     files: [],
-    linkCard: null, videos: [], poll: null, linkedPoll: null,
+    linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-19T10:00:00+09:00',
     editedAt: null,
     reactions: [{ emoji: '\u{1F44D}', count: 2, mine: false }],
 };
 
-const comment = { id: 21, number: 1, body: 'a comment', images: [], files: [], linkCard: null, videos: [], poll: null, linkedPoll: null, author: { id: 4, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false }, createdAt: '2026-09-19T10:05:00+09:00', deletable: false, reactions: [{ emoji: '\u{1F44D}', count: 1, mine: false }] };
+const comment = { id: 21, number: 1, body: 'a comment', images: [], files: [], linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null, author: { id: 4, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false }, createdAt: '2026-09-19T10:05:00+09:00', deletable: false, reactions: [{ emoji: '\u{1F44D}', count: 1, mine: false }] };
 
 const thread: TopicThread = { comments: [], total: 0, page: 1, lastPage: 1, ascending: true, hasOlder: false, hasNewer: false, olderPage: null, newerPage: null };
 

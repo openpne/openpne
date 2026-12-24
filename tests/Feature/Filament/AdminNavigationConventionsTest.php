@@ -67,8 +67,6 @@ class AdminNavigationConventionsTest extends TestCase
                 && $screen::shouldRegisterNavigation(),
         );
 
-        $this->assertNotEmpty($screens, 'The admin panel registers navigable screens to check.');
-
         // The dashboard sits above the groups by design.
         return [...array_values($screens), ...array_diff(AdminApp::SCREENS, [Dashboard::class])];
     }

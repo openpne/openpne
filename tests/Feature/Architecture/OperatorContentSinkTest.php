@@ -57,6 +57,7 @@ class OperatorContentSinkTest extends TestCase
 
         $this->assertSame([
             'Admin/Settings/Screens/HtmlInsertionSettings.php',
+            'Console/Commands/ClearHtmlCommand.php',
             'Services/SnsSettingService.php',
             'Support/OperatorContent.php',
             'Support/SnsSettingKey.php',

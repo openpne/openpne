@@ -770,9 +770,11 @@ and each admin form reads and writes only the storage of the mode in force, so s
 loses nothing.
 
 An unclosed `<script>`, `<style>` or comment in the Modern `<head>` insert, or an unclosed `<script>`
-in Classic's, swallows the rest of the page, the login screen's included. The host recovers by turning `OPENPNE_OPERATOR_RAW_HTML` off, which stops
-printing it, while an administrator signs in through to the panel (its entry screen prints the
-inserts too), then turning it back on to correct it from there.
+in Classic's, swallows the rest of the page, the login screen's included. `openpne:clear-html` lists the inserts,
+the footer and the custom CSS, and `openpne:clear-html <name>` empties one, printing what it held so that it can be corrected and
+saved again. A gadget or a banner is not among them. A host without a shell, or with the mistake in one of those, turns
+`OPENPNE_OPERATOR_RAW_HTML` off, which stops printing it, while an administrator signs in through to the panel (its entry screen
+prints the inserts too), then turns it back on to correct it from there.
 
 The Modern home notice is Markdown in both modes and never passes through `OperatorContent`.
 

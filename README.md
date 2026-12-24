@@ -107,6 +107,8 @@ as one in English.
 
 ## Security
 
+To run a site safely, go through [Keep the site safe](docs/installing.md#keep-the-site-safe).
+
 Found a vulnerability? [SECURITY.md](SECURITY.md) says how to report it privately.
 
 ## License
