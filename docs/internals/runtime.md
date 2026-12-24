@@ -334,7 +334,8 @@ first one, as a stopped install leaves: a backup and its restore take the whole 
 
 1. **A new `.env` is written only where none exists**, and not for a database that holds a site. An
    `APP_URL` other than `https://` and a host with nothing after it is refused, as the Modern pages
-   link from the root of the host. The later writes are `APP_KEY` and `TRUSTED_PROXIES`, each only
+   link from the root of the host. A pair of push keys goes in with the answers, or nothing where this
+   PHP cannot make one. The later writes are `APP_KEY` and `TRUSTED_PROXIES`, each only
    while `.env` holds it empty, the second as the operator types it, never taken from what the web
    check saw.
 2. **The cron line and the SQLite backup line it prints name PHP by `PHP_BINARY`**, except where

@@ -90,6 +90,15 @@ class InstallSeederTest extends TestCase
         $this->assertTrue($member->wantsNotification(NotificationKind::TimelineNewPost, NotificationChannel::Web));
     }
 
+    public function test_a_new_site_notifies_of_every_talk_message_on_the_site_but_not_by_mail(): void
+    {
+        $this->seed(InstallSeeder::class);
+        $member = Member::factory()->create();
+
+        $this->assertTrue($member->wantsNotification(NotificationKind::GroupTalkNewMessage, NotificationChannel::Web));
+        $this->assertFalse($member->wantsNotification(NotificationKind::GroupTalkNewMessage, NotificationChannel::Mail));
+    }
+
     public function test_a_second_run_keeps_blocking_as_the_administrator_set_it(): void
     {
         $this->seed(InstallSeeder::class);
@@ -113,6 +122,7 @@ class InstallSeederTest extends TestCase
         $this->assertTrue(DB::table('navigations')->exists());
         $this->assertTrue(Feature::Block->enabled());
         $this->assertTrue(Member::query()->sole()->wantsNotification(NotificationKind::TimelineNewPost, NotificationChannel::Mail));
+        $this->assertFalse(Member::query()->sole()->wantsNotification(NotificationKind::GroupTalkNewMessage, NotificationChannel::Web));
     }
 
     public function test_a_failing_seeder_leaves_no_partial_state(): void

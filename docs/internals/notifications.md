@@ -121,7 +121,8 @@ Some defaults are the administrator's. `group_talk_new_message`'s **web** defaul
 default is off whatever the site says. The **mail** default of the four "new post" kinds of the
 timeline and the diary, whose audience can be the whole site, is `timeline_new_post_mail_default` and
 `diary_new_post_mail_default`. Those two are on where no row is stored, so a running site and one
-upgraded from OpenPNE 3 mail as before; `openpne:install` stores them off for a new site
+upgraded from OpenPNE 3 mail as before; `openpne:install` stores them off for a new site, and
+`group_talk_notify_default` as `all`, where no row means mentions only
 ([`NewSiteSettingsSeeder`](../../database/seeders/NewSiteSettingsSeeder.php)). On such a channel
 (`NotificationKind::hasSiteDefault()`) a settings save stores no row for a value the member left as
 the site has it — the exception to the rule above. Without it, a save (the Classic form posts every
@@ -421,7 +422,9 @@ Three switches, at three scopes:
 - **The site**: a VAPID keypair (`OPENPNE_VAPID_*`, `config/webpush.php`). Absent, the feature does
   not exist — no shared prop, the subscribe endpoints 404, nothing is sent
   ([`WebPushConfig`](../../app/Notifications/Push/WebPushConfig.php) is the single predicate all three
-  read). There is no administrator setting beside it: the keys *are* the switch.
+  read). There is no administrator setting beside it: the keys *are* the switch. `openpne:setup`
+  writes a pair into a new `.env` and leaves one that exists alone; a host whose OpenSSL cannot make
+  them is set up without.
 - **The member**: `PreferenceKey::PushDelivery`, one global pause switch.
 - **The device**: a row in `push_subscriptions`, written by `POST /push/subscriptions`. The endpoint
   is the subscription's identity and is unique globally, so re-registering it under another member

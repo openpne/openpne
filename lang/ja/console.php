@@ -151,6 +151,7 @@ return [
         'key_refused' => ':path に APP_KEY を書けませんでした。書いた内容を読み戻せませんでした。もう一度このコマンドを実行してください。',
         'env_mismatch' => '.env は書いていません。:key が答えたとおりに読み戻せませんでした。もう一度このコマンドを実行してください。',
         'env_written' => ':path を書きました(このアカウントだけが読めます)。',
+        'push_keys_failed' => 'このサーバーではプッシュ通知の鍵を作れなかったため、プッシュ通知なしで始めます。後から加える方法は docs/installing.md の「Push notifications」にあります。',
         'run_again' => 'このサーバーでは proc_open が無効になっているため、書いたばかりの設定で続けられません。同じコマンドをもう一度実行すると続きから始まります。',
         'db_failed' => 'データベースが応答しません: :reason',
         'db_server_old' => 'データベースのサーバーは :server です。OpenPNE が動くのは :minimum 以上です。:path の DB_ の設定を、SQLite か、MySQL :mysql_minimum 以上か MariaDB :mariadb_minimum 以上のサーバーに変えてから、もう一度このコマンドを実行してください。',
