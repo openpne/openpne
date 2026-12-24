@@ -35,7 +35,16 @@ interface Props extends ScreenProps {
     saved: Saved;
 }
 
-const SWATCHES = ['#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#0d9488', '#7c3aed', '#db2777', '#475569'];
+const SWATCHES: Record<string, string> = {
+    '#dc2626': 'Red',
+    '#ea580c': 'Orange',
+    '#ca8a04': 'Yellow',
+    '#16a34a': 'Green',
+    '#0d9488': 'Teal',
+    '#7c3aed': 'Purple',
+    '#db2777': 'Pink',
+    '#475569': 'Gray',
+};
 
 const BLOCK_NAMES: Record<string, string> = {
     joinedEvents: 'Your upcoming events',
@@ -72,7 +81,8 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     const [empty, setEmpty] = useState<string[]>([]);
     const changes = changesOf(draft, saved);
     const unsaved = Object.keys(changes).length > 0;
-    const form = useForm({});
+    const form = useForm<Record<string, string>>({});
+    const formId = useId();
     const formRef = useRef<HTMLFormElement>(null);
     const panel = useRef<HTMLDivElement>(null);
     useUnsavedGuard(unsaved);
@@ -122,7 +132,9 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                     sent,
                     saved: fromSaved((visit.props as unknown as Props).saved),
                 }),
-            onError: () => {
+            onError: (errors) => {
+                const field = Object.keys(errors)[0] ?? '';
+                setTab(field === 'loginMessage' ? 'login' : /^(home|notice|blocks)/.test(field) ? 'home' : 'brand');
                 setEditing(true);
                 panel.current?.scrollTo({ top: 0 });
             },
@@ -153,13 +165,14 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                 <Button variant="ghost" size="icon" aria-label={t('Redo')} title={t('Redo')} disabled={future.length === 0} onClick={() => dispatch({ type: 'redo' })}>
                     <Redo2 className="size-5" aria-hidden />
                 </Button>
-                <Button disabled={!unsaved} loading={form.processing} onClick={submit}>
+                <Button type="submit" form={formId} disabled={!unsaved} loading={form.processing}>
                     {t('Save')}
                 </Button>
             </header>
 
             <main className="flex min-h-0 flex-1">
                 <form
+                    id={formId}
                     ref={formRef}
                     onSubmit={(event) => {
                         event.preventDefault();
@@ -256,6 +269,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                 <TextField
                                     label={t('Home notice')}
                                     value={draft.notice}
+                                    invalid={'notice' in form.errors}
                                     focused={active === 'notice'}
                                     onFocus={() => setActive('notice')}
                                     onChange={(notice) => change({ notice }, 'notice')}
@@ -289,6 +303,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                             <TextField
                                 label={t('Login screen message')}
                                 value={draft.loginMessage}
+                                invalid={'loginMessage' in form.errors}
                                 focused={active === 'loginMessage'}
                                 onFocus={() => setActive('loginMessage')}
                                 onChange={(loginMessage) => change({ loginMessage }, 'loginMessage')}
@@ -514,17 +529,26 @@ function Switch({ label, options, value, onPick }: { label: string; options: [bo
 }
 
 function Named({ label, help, htmlFor, children }: { label: string; help?: string; htmlFor?: string; children: ReactNode }) {
+    const id = useId();
+    const text = help ? `${id}-help` : undefined;
+
     return (
-        <div className="space-y-2">
+        <div className="space-y-2" {...(!htmlFor && { role: 'group', 'aria-labelledby': id, 'aria-describedby': text })}>
             {htmlFor ? (
                 <label htmlFor={htmlFor} className="block text-sm">
                     {label}
                 </label>
             ) : (
-                <p className="text-sm">{label}</p>
+                <p id={id} className="text-sm">
+                    {label}
+                </p>
             )}
             {children}
-            {help && <p className="text-xs text-muted-foreground">{help}</p>}
+            {help && (
+                <p id={text} className="text-xs text-muted-foreground">
+                    {help}
+                </p>
+            )}
         </div>
     );
 }
@@ -541,18 +565,18 @@ function ColorField({
     onChange: (color: string, dragging: boolean) => void;
 }) {
     const t = useT();
-    const custom = value !== '' && !SWATCHES.includes(value);
+    const custom = value !== '' && !(value in SWATCHES);
 
     return (
         <Named label={t('Site color')}>
             <div className="flex flex-wrap gap-2" onFocus={onFocus}>
-                {['', ...SWATCHES].map((color) => (
+                {['', ...Object.keys(SWATCHES)].map((color) => (
                     <button
                         key={color}
                         type="button"
                         aria-pressed={value === color}
-                        aria-label={color || t('Built-in color')}
-                        title={color || t('Built-in color')}
+                        aria-label={t(SWATCHES[color] ?? 'Built-in color')}
+                        title={t(SWATCHES[color] ?? 'Built-in color')}
                         onClick={() => onChange(color, false)}
                         style={{ '--swatch': color || standard } as CSSProperties}
                         className={cn(
@@ -682,6 +706,7 @@ function LogoPick({
     const t = useT();
     const [over, setOver] = useState(false);
     const [refused, setRefused] = useState(false);
+    const input = useRef<HTMLInputElement>(null);
     const take = (file: File | undefined) => {
         const fits = file !== undefined && accept.split(',').includes(file.type);
         setRefused(file !== undefined && !fits);
@@ -711,6 +736,7 @@ function LogoPick({
                 )}
             >
                 <input
+                    ref={input}
                     type="file"
                     accept={accept}
                     aria-label={label}
@@ -734,7 +760,11 @@ function LogoPick({
                 <button
                     type="button"
                     aria-label={`${t('Remove')}: ${label}`}
-                    onClick={() => onChange(null)}
+                    onClick={() => {
+                        onChange(null);
+                        // The button goes with the picture.
+                        input.current?.focus();
+                    }}
                     className="absolute -top-2 -right-2 flex size-7 items-center justify-center rounded-full border border-border bg-card shadow-sm hover:bg-muted"
                 >
                     <X className="size-4" aria-hidden />
@@ -752,12 +782,14 @@ function LogoPick({
 function TextField({
     label,
     value,
+    invalid,
     focused,
     onFocus,
     onChange,
 }: {
     label: string;
     value: string;
+    invalid: boolean;
     focused: boolean;
     onFocus: () => void;
     onChange: (value: string) => void;
@@ -775,7 +807,7 @@ function TextField({
 
     return (
         <Named label={label} htmlFor={id} help={t('Markdown is available.')}>
-            <Textarea ref={field} id={id} rows={6} value={value} onFocus={onFocus} onChange={(event) => onChange(event.target.value)} />
+            <Textarea ref={field} id={id} rows={6} value={value} aria-invalid={invalid || undefined} onFocus={onFocus} onChange={(event) => onChange(event.target.value)} />
         </Named>
     );
 }

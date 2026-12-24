@@ -12,7 +12,7 @@ test('the preview follows what is written, leads to its setting when pressed, an
     await page.goForward();
     await expect(preview.locator('[data-look="logo"]').first()).toBeAttached();
 
-    await page.getByRole('button', { name: '#16a34a' }).click();
+    await page.getByRole('button', { name: 'Green' }).click();
     await expect(preview.locator('html')).toHaveCSS('--primary', '#16a34a');
     // Not saved: another test's page may be drawing the site icon in the stored color.
     await page.getByRole('button', { name: 'Undo' }).click();
