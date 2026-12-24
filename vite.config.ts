@@ -1,6 +1,5 @@
 import { defineConfig, loadEnv } from 'vite';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import fs from 'node:fs';
@@ -69,11 +68,6 @@ export default defineConfig(({ mode }) => {
             laravel({
                 input: ['resources/css/app.css', 'resources/js/app.tsx', 'resources/js/altcha.ts', 'resources/js/passkeys-classic.ts', 'resources/js/shown-once-classic.ts', 'resources/js/reauth-submit-once-classic.ts', 'resources/js/image-shrink-classic.ts', 'resources/js/upload-file-classic.ts', 'resources/js/youtube-player-classic.ts'],
                 refresh: true,
-                fonts: [
-                    bunny('Instrument Sans', {
-                        weights: [400, 500, 600],
-                    }),
-                ],
             }),
             react(),
             tailwindcss(),

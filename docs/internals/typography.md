@@ -12,9 +12,8 @@ meaning something.
 
 ## Why emphasis is binary
 
-Latin glyphs render in Instrument Sans, which ships 400/500/600. Japanese never does: the `@font-face`
-`unicode-range` covers Latin only, so CJK always falls back to the platform font — Hiragino Sans,
-Noto Sans CJK, Yu Gothic — and which faces those ship varies by OS version. Put meaning on an
+No font is shipped: all text renders in the reader's platform fonts. For Japanese those are Hiragino
+Sans, Noto Sans CJK or Yu Gothic, and which faces they ship varies by OS version. Put meaning on an
 in-between step and the meaning becomes device-dependent: where a family has only 400 and 700 faces,
 CSS font matching resolves 500 down to 400 and 600 up to 700.
 
