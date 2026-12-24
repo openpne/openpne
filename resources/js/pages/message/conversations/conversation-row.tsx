@@ -22,25 +22,27 @@ export function ConversationRow({ conversation }: { conversation: ConversationRo
     return (
         <ListRow rowLink className="items-start">
             <Avatar id={counterpart?.id ?? 0} name={name} src={counterpart?.imageUrl ?? null} color={counterpart?.avatarColor ?? null} isAi={counterpart?.isAi ?? false} decorative />
-            <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-center gap-1.5">
-                    <p className="min-w-0 truncate text-base text-foreground">
-                        <Link href={href} className={stretchedLink}>
-                            {name}
-                            {/* The pill is in the other column, outside this link, so its number
-                                would belong to nothing. */}
-                            {unread > 0 && <span className="sr-only"> {unreadMessagesPhrase(t, unread)}</span>}
-                        </Link>
-                    </p>
-                    <AiChip isAi={counterpart?.isAi ?? false} />
+            <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3">
+                <div className="min-w-0 flex-1 basis-24">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                        <p className="min-w-0 truncate text-base text-foreground">
+                            <Link href={href} className={stretchedLink}>
+                                {name}
+                                {/* The pill is in the other column, outside this link, so its number
+                                    would belong to nothing. */}
+                                {unread > 0 && <span className="sr-only"> {unreadMessagesPhrase(t, unread)}</span>}
+                            </Link>
+                        </p>
+                        <AiChip isAi={counterpart?.isAi ?? false} />
+                    </div>
+                    {/* No author prefix: the row's title already names the only other person here, so a
+                        1:1 preview needs no attribution. */}
+                    <p className="mt-0.5 truncate text-sm text-muted-foreground">{latest.body}</p>
                 </div>
-                {/* No author prefix: the row's title already names the only other person here, so a
-                    1:1 preview needs no attribution. */}
-                <p className="mt-0.5 truncate text-sm text-muted-foreground">{latest.body}</p>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-1">
-                <Timestamp at={latest.createdAt} preset="relative" className="text-xs text-muted-foreground" />
-                <CountPill count={unread} />
+                <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
+                    <Timestamp at={latest.createdAt} preset="relative" className="text-xs text-muted-foreground" />
+                    <CountPill count={unread} />
+                </div>
             </div>
         </ListRow>
     );

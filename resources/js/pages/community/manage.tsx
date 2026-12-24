@@ -72,7 +72,7 @@ export default function CommunityManage() {
                                 </div>
                                 {/* The badge rides with the buttons so the identity box is name-only —
                                     otherwise a badge eats the name's width on narrow screens. */}
-                                <div className="flex shrink-0 items-center gap-2">
+                                <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
                                     {!isMember && <RoleBadge role={member.role} />}
                                     {isMember && (
                                         <Button type="button" size="sm" variant="secondary" onClick={() => drop(member)}>

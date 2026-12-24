@@ -26,38 +26,40 @@ export function RoomRow({ room, opens }: { room: TalkRoomRow; opens: ModernGroup
     return (
         <ListRow rowLink className={hasLine ? 'items-start' : 'items-center'}>
             <CommunityImage name={room.name} src={room.imageUrl} className="size-12" textClassName="text-base" decorative />
-            <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-center gap-1.5">
-                    {/* The link is named by the group and its count and nothing else: the preview
-                        changes under the reader, and the pill that prints the count sits in the
-                        other column, outside this link. */}
-                    <span className="truncate text-base text-foreground">
-                        <Link href={href} className={stretchedLink}>
-                            {room.name}
-                            {room.unread > 0 && <span className="sr-only"> {unreadMessagesPhrase(t, room.unread)}</span>}
-                        </Link>
-                    </span>
-                    {room.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t('Muted')} />}
+            <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3">
+                <div className="min-w-0 flex-1 basis-24">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                        {/* The link is named by the group and its count and nothing else: the preview
+                            changes under the reader, and the pill that prints the count sits in the
+                            other column, outside this link. */}
+                        <span className="truncate text-base text-foreground">
+                            <Link href={href} className={stretchedLink}>
+                                {room.name}
+                                {room.unread > 0 && <span className="sr-only"> {unreadMessagesPhrase(t, room.unread)}</span>}
+                            </Link>
+                        </span>
+                        {room.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t('Muted')} />}
+                    </div>
+                    {hasLine && (
+                        <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                            {latest === null ? (
+                                t('Nothing has been said in this talk yet.')
+                            ) : (
+                                <>
+                                    {speaker}
+                                    {': '}
+                                    {latest.body}
+                                </>
+                            )}
+                        </p>
+                    )}
                 </div>
-                {hasLine && (
-                    <p className="mt-0.5 truncate text-sm text-muted-foreground">
-                        {latest === null ? (
-                            t('Nothing has been said in this talk yet.')
-                        ) : (
-                            <>
-                                {speaker}
-                                {': '}
-                                {latest.body}
-                            </>
-                        )}
-                    </p>
-                )}
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-1">
-                {latest !== null && <Timestamp at={latest.createdAt} preset="relative" className="text-xs text-muted-foreground" />}
-                {/* A muted room keeps its number but gives up the pill's insistence — it is still
-                    there to be found, it just stops asking to be looked at. */}
-                <CountPill count={room.unread} className={cn(room.muted && 'bg-muted text-muted-foreground')} />
+                <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
+                    {latest !== null && <Timestamp at={latest.createdAt} preset="relative" className="text-xs text-muted-foreground" />}
+                    {/* A muted room keeps its number but gives up the pill's insistence — it is still
+                        there to be found, it just stops asking to be looked at. */}
+                    <CountPill count={room.unread} className={cn(room.muted && 'bg-muted text-muted-foreground')} />
+                </div>
             </div>
         </ListRow>
     );

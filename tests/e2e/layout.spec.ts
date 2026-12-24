@@ -39,17 +39,23 @@ const SCREENS: Record<string, [(of: Records) => string, string[]]> = {
     'a conversation': [(of) => `/messages/${of.friend}`, [FRIEND]],
     'the notifications': [() => '/notifications', [FRIEND, GROUP]],
     'the settings': [() => '/member/config', []],
+    'the notification settings': [() => '/member/config/notifications', []],
+    'the email address': [() => '/member/config/email', []],
     'a search': [() => `/search/topic?keyword=${encodeURIComponent('トピック')}`, [GROUP, TOPIC]],
 };
 
-// A small phone, a common one, a tablet, the narrowest width with the sidebar, and a desk.
-const WIDTHS = [360, 390, 768, 1024, 1440];
+// A desk zoomed to 400%, a small phone, a common one, a tablet, the narrowest width with the sidebar, and a desk.
+const WIDTHS = [320, 360, 390, 768, 1024, 1440];
 
 test.use({ locale: 'ja-JP' });
+// In one worker, so that the two share the rows: a site takes this seed once, as a group's name is its own.
+test.describe.configure({ mode: 'default' });
+let seeded: (SignIn & { records: Records }) | undefined;
+const longNames = () => (seeded ??= seed<SignIn & { records: Records }>('long-names'));
 
 test('every main screen can be read at every width, with long names on it', async ({ newVisitor }) => {
     test.setTimeout(120_000);
-    const { records, ...reader } = seed<SignIn & { records: Records }>('long-names');
+    const { records, ...reader } = longNames();
     const page = await newVisitor();
     await signIn(page, reader);
 
@@ -64,4 +70,30 @@ test('every main screen can be read at every width, with long names on it', asyn
             expect.soft(await unreadable(page), `${screen} at ${width}px`).toEqual([]);
         }
     }
+});
+
+test('every main screen can be read on a phone whose text is set to twice the size', async ({ browser, contextOptions }) => {
+    test.setTimeout(120_000);
+    const { records, ...reader } = longNames();
+    // Chromium heeds text-size-adjust on a mobile page alone.
+    const context = await browser.newContext({ ...contextOptions, viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    await signIn(page, reader);
+
+    for (const [screen, [path, texts]] of Object.entries(SCREENS)) {
+        await page.goto(path(records));
+        await expect(page.locator('main')).not.toBeEmpty();
+        // Through the CSSOM, since the page's content security policy refuses a style element.
+        await page.evaluate(() => {
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync('html { -webkit-text-size-adjust: 200% !important; }');
+            document.adoptedStyleSheets.push(sheet);
+        });
+        for (const text of texts) {
+            await expect(page.getByText(text).filter({ visible: true }).first(), screen).toBeVisible();
+        }
+        // Two characters: a preview that starts with its writer's name has less room left for the words.
+        expect.soft(await unreadable(page, 2), screen).toEqual([]);
+    }
+    await context.close();
 });

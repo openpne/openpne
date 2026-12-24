@@ -30,20 +30,26 @@ export function HomeSection({
 }) {
     return (
         <section className={HOME_CARD}>
-            <div className="flex items-center gap-2 px-4 pt-4 sm:px-5">
-                {Icon && <Icon className="size-4.5 shrink-0 text-primary" aria-hidden />}
-                <Heading as="h2" variant="section" className="min-w-0 flex-1 truncate">
-                    {title}
-                </Heading>
-                {right}
-                {viewAll && (
-                    <Link
-                        href={viewAll.href}
-                        className="flex shrink-0 items-center gap-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                        {viewAll.label}
-                        <ChevronRight className="size-4" aria-hidden />
-                    </Link>
+            <div className="flex flex-wrap items-center gap-x-2 px-4 pt-4 sm:px-5">
+                <span className="flex min-w-0 max-w-max grow basis-[12em] items-center gap-2">
+                    {Icon && <Icon className="size-4.5 shrink-0 text-primary" aria-hidden />}
+                    <Heading as="h2" variant="section" className="min-w-0 flex-1 break-words">
+                        {title}
+                    </Heading>
+                </span>
+                {(right || viewAll) && (
+                    <span className="ml-auto flex shrink-0 items-center gap-2">
+                        {right}
+                        {viewAll && (
+                            <Link
+                                href={viewAll.href}
+                                className="flex shrink-0 items-center gap-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                            >
+                                {viewAll.label}
+                                <ChevronRight className="size-4" aria-hidden />
+                            </Link>
+                        )}
+                    </span>
                 )}
             </div>
             <div className={cn('px-4 pt-3 pb-4 sm:px-5', bodyClassName)}>{children}</div>
@@ -54,8 +60,8 @@ export function HomeSection({
 export function SubSection({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
     return (
         <section>
-            <div className="mb-2 flex items-center gap-2">
-                <Heading as="h3" variant="minor" className="min-w-0 flex-1 truncate">
+            <div className="mb-2 flex flex-wrap items-center gap-x-2">
+                <Heading as="h3" variant="minor" className="min-w-0 flex-1 basis-[8em] break-words">
                     {title}
                 </Heading>
                 {right}

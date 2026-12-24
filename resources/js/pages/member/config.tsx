@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button';
 import { DangerLink } from '@/components/ui/danger-link';
 import { FormActions, FormSection, RadioCardGroup } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
+import { InstantRadioGroup } from '@/components/ui/instant-radio-group';
 import { RadioCard } from '@/components/ui/radio-card';
-import { RadioPill } from '@/components/ui/radio-pill';
 import { type ColorMode, useColorMode } from '@/lib/color-mode';
 import { passkeysPhrase, recoveryCodesLeftPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
@@ -86,7 +86,7 @@ function GroupItem({ children }: { children: ReactNode }) {
 function DetailRow({ title, value, action }: { title: string; value?: ReactNode; action: ReactNode }) {
     return (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div className="space-y-0.5">
+            <div className="min-w-0 space-y-0.5 wrap-anywhere">
                 {/* Still an h3 — a settings page is worth navigating by heading — but styled as the
                     row's content line. */}
                 <h3 className="text-base text-foreground">{title}</h3>
@@ -111,17 +111,44 @@ function SavedIndicator({ show }: { show: boolean }) {
     );
 }
 
+/**
+ * A preference saved as it is chosen, with no button of its own; SavedIndicator is the feedback that
+ * replaces the page flash, which the server omits for these on Modern. A choice that could not be
+ * saved goes back to the stored one, so the control never shows an audience that is not in force.
+ */
+function useSavedChoice(field: string, stored: string, url: string) {
+    const { data, setData, post, processing, errors, recentlySuccessful } = useForm<Record<string, string>>({ [field]: stored });
+
+    const choose = (value: string) => {
+        let saved = false;
+        setData(field, value);
+        post(url, {
+            preserveScroll: true,
+            onSuccess: () => {
+                saved = true;
+            },
+            onFinish: () => {
+                if (!saved) {
+                    setData(field, stored);
+                }
+            },
+        });
+    };
+
+    return { value: data[field] ?? stored, choose, saving: processing, error: errors[field], justSaved: recentlySuccessful };
+}
+
 export default function MemberConfig() {
     const t = useT();
     const { form, auth, push } = usePage<ConfigProps>().props;
 
     // One form per preference so saving one never resubmits another; the hooks run unconditionally,
     // and a fallback is inert because each optional section renders only when its key is present.
-    const diary = useForm({ diary_default_visibility: form.diary?.value ?? '' });
-    const profile = useForm({ profile_visibility: form.profileVisibility?.value ?? '' });
+    const diary = useSavedChoice('diary_default_visibility', form.diary?.value ?? '', '/member/config/diary');
+    const profile = useSavedChoice('profile_visibility', form.profileVisibility?.value ?? '', '/member/config/profile-visibility');
     const locale = useForm({ locale: form.locale.value });
     const surface = useForm({ preferred_surface: form.surface?.value ?? '' });
-    const autoplay = useForm({ autoplay_animations: form.autoplayAnimations?.value ?? '' });
+    const autoplay = useSavedChoice('autoplay_animations', form.autoplayAnimations?.value ?? '', '/member/config/autoplay');
     const confirm = useConfirm();
     const { absolute } = useDateFormat();
     const [ending, setEnding] = useState<string | null>(null);
@@ -149,20 +176,6 @@ export default function MemberConfig() {
     const surfaceField = form.surface;
     const autoplayField = form.autoplayAnimations;
 
-    // Preference radios apply on selection (no per-section save button); SavedIndicator is the
-    // per-control feedback that replaces the page flash, which the server omits for these on Modern.
-    const saveDiary = (value: string) => {
-        diary.setData('diary_default_visibility', value);
-        diary.post('/member/config/diary', { preserveScroll: true });
-    };
-    const saveProfileVisibility = (value: string) => {
-        profile.setData('profile_visibility', value);
-        profile.post('/member/config/profile-visibility', { preserveScroll: true });
-    };
-    const saveAutoplay = (value: string) => {
-        autoplay.setData('autoplay_animations', value);
-        autoplay.post('/member/config/autoplay', { preserveScroll: true });
-    };
     // The locale switch responds with a hard navigation (the page reloading in the chosen language
     // is the feedback), so no SavedIndicator here.
     const switchLocale = (value: string) => {
@@ -209,25 +222,16 @@ export default function MemberConfig() {
                                 headingLevel="h3"
                                 description={t('Applies to %diaries% you write from now on. Existing %diaries% keep their audience.')}
                             >
-                                <RadioCardGroup
+                                <InstantRadioGroup
                                     legend={t('Default audience for new %diaries%')}
-                                    error={diary.errors.diary_default_visibility}
-                                >
-                                    <div className="flex flex-wrap gap-2">
-                                        {diaryField.options.map((opt) => (
-                                            <RadioPill
-                                                key={opt.value}
-                                                name="diary_default_visibility"
-                                                value={opt.value}
-                                                checked={diary.data.diary_default_visibility === opt.value}
-                                                disabled={diary.processing}
-                                                onChange={(e) => saveDiary(e.target.value)}
-                                                label={t(opt.label)}
-                                            />
-                                        ))}
-                                    </div>
-                                </RadioCardGroup>
-                                <SavedIndicator show={diary.recentlySuccessful} />
+                                    name="diary_default_visibility"
+                                    options={diaryField.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+                                    value={diary.value}
+                                    onChoose={diary.choose}
+                                    disabled={diary.saving}
+                                    error={diary.error}
+                                />
+                                <SavedIndicator show={diary.justSaved} />
                             </FormSection>
                         </GroupItem>
                     )}
@@ -238,22 +242,16 @@ export default function MemberConfig() {
                                 headingLevel="h3"
                                 description={t('Each field on it still keeps its own audience.')}
                             >
-                                <RadioCardGroup legend={t('Who can see your profile page')} error={profile.errors.profile_visibility}>
-                                    <div className="flex flex-wrap gap-2">
-                                        {profileField.options.map((opt) => (
-                                            <RadioPill
-                                                key={opt.value}
-                                                name="profile_visibility"
-                                                value={opt.value}
-                                                checked={profile.data.profile_visibility === opt.value}
-                                                disabled={profile.processing}
-                                                onChange={(e) => saveProfileVisibility(e.target.value)}
-                                                label={t(opt.label)}
-                                            />
-                                        ))}
-                                    </div>
-                                </RadioCardGroup>
-                                <SavedIndicator show={profile.recentlySuccessful} />
+                                <InstantRadioGroup
+                                    legend={t('Who can see your profile page')}
+                                    name="profile_visibility"
+                                    options={profileField.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+                                    value={profile.value}
+                                    onChoose={profile.choose}
+                                    disabled={profile.saving}
+                                    error={profile.error}
+                                />
+                                <SavedIndicator show={profile.justSaved} />
                             </FormSection>
                         </GroupItem>
                     )}
@@ -280,42 +278,27 @@ export default function MemberConfig() {
                         headingLevel="h3"
                         description={t('Choose a light or dark look. Use system setting follows your device automatically.')}
                     >
-                        <RadioCardGroup legend={t('Appearance')}>
-                            <div className="flex flex-wrap gap-2">
-                                {APPEARANCE_OPTIONS.map((opt) => (
-                                    <RadioPill
-                                        key={opt.value}
-                                        name="appearance"
-                                        value={opt.value}
-                                        checked={preference === opt.value}
-                                        onChange={() => setColorMode(opt.value)}
-                                        label={t(opt.label)}
-                                    />
-                                ))}
-                            </div>
-                        </RadioCardGroup>
+                        <InstantRadioGroup
+                            legend={t('Appearance')}
+                            name="appearance"
+                            options={APPEARANCE_OPTIONS.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+                            value={preference}
+                            onChoose={setColorMode}
+                        />
                     </FormSection>
                 </GroupItem>
 
                 <GroupItem>
                     <FormSection title={t('Language')} headingLevel="h3">
                         {/* Locale labels are language autonyms, rendered verbatim (not translation keys). */}
-                        <RadioCardGroup legend={t('Language')}>
-                            <div className="flex flex-wrap gap-2">
-                                {form.locale.options.map((opt) => (
-                                    <RadioPill
-                                        key={opt.value}
-                                        name="locale"
-                                        value={opt.value}
-                                        checked={locale.data.locale === opt.value}
-                                        disabled={locale.processing}
-                                        onChange={(e) => switchLocale(e.target.value)}
-                                        // lang belongs on the visible autonym text (RadioPill spreads rest props onto the input).
-                                        label={<span lang={opt.value}>{opt.label}</span>}
-                                    />
-                                ))}
-                            </div>
-                        </RadioCardGroup>
+                        <InstantRadioGroup
+                            legend={t('Language')}
+                            name="locale"
+                            options={form.locale.options.map((opt) => ({ value: opt.value, label: <span lang={opt.value}>{opt.label}</span> }))}
+                            value={locale.data.locale}
+                            onChoose={switchLocale}
+                            disabled={locale.processing}
+                        />
                     </FormSection>
                 </GroupItem>
 
@@ -326,22 +309,16 @@ export default function MemberConfig() {
                             headingLevel="h3"
                             description={t('Animated pictures in posts play on their own. A device set to reduce motion shows them still regardless.')}
                         >
-                            <RadioCardGroup legend={t('Autoplay animated pictures')} error={autoplay.errors.autoplay_animations}>
-                                <div className="flex flex-wrap gap-2">
-                                    {autoplayField.options.map((opt) => (
-                                        <RadioPill
-                                            key={opt.value}
-                                            name="autoplay_animations"
-                                            value={opt.value}
-                                            checked={autoplay.data.autoplay_animations === opt.value}
-                                            disabled={autoplay.processing}
-                                            onChange={(e) => saveAutoplay(e.target.value)}
-                                            label={t(opt.label)}
-                                        />
-                                    ))}
-                                </div>
-                            </RadioCardGroup>
-                            <SavedIndicator show={autoplay.recentlySuccessful} />
+                            <InstantRadioGroup
+                                legend={t('Autoplay animated pictures')}
+                                name="autoplay_animations"
+                                options={autoplayField.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+                                value={autoplay.value}
+                                onChoose={autoplay.choose}
+                                disabled={autoplay.saving}
+                                error={autoplay.error}
+                            />
+                            <SavedIndicator show={autoplay.justSaved} />
                         </FormSection>
                     </GroupItem>
                 )}

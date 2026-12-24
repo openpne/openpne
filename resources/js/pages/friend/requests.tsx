@@ -16,7 +16,7 @@ interface ManageProps extends PageProps {
 
 function MemberCell({ member }: { member: FriendMember }) {
     return (
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="flex min-w-0 max-w-max grow basis-34 items-center gap-2">
             <Link href={`/member/${member.id}`} className="flex min-w-0 items-center gap-3 text-foreground hover:underline">
                 <Avatar id={member.id} name={member.name} src={member.imageUrl} color={member.avatarColor} isAi={member.isAi} size="md" decorative />
                 <span className="min-w-0 truncate">{member.name}</span>
@@ -55,12 +55,12 @@ export default function FriendRequests() {
                         ) : (
                             <List>
                                 {received.data.map((requester) => (
-                                    <ListRow key={requester.id}>
-                                        <div className="min-w-0 flex-1 space-y-1">
+                                    <ListRow key={requester.id} className="flex-wrap">
+                                        <div className="min-w-0 max-w-max grow basis-34 space-y-1">
                                             <MemberCell member={requester} />
                                             <RequestNoteText note={requester.note} />
                                         </div>
-                                        <div className="flex shrink-0 gap-2">
+                                        <div className="ml-auto flex max-w-full flex-wrap gap-2">
                                             <Button type="button" size="sm" onClick={() => accept(requester.id)}>
                                                 {t('Accept')}
                                             </Button>
@@ -83,9 +83,9 @@ export default function FriendRequests() {
                         ) : (
                             <List>
                                 {sent.data.map((target) => (
-                                    <ListRow key={target.id}>
+                                    <ListRow key={target.id} className="flex-wrap">
                                         <MemberCell member={target} />
-                                        <Button type="button" size="sm" variant="secondary" className="shrink-0" onClick={() => cancel(target.id)}>
+                                        <Button type="button" size="sm" variant="secondary" className="ml-auto" onClick={() => cancel(target.id)}>
                                             {t('Cancel request')}
                                         </Button>
                                     </ListRow>

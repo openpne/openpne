@@ -3,9 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { SettingsSubpage } from '@/components/settings-subpage';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { RadioCardGroup } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
-import { RadioPill } from '@/components/ui/radio-pill';
+import { InstantRadioGroup } from '@/components/ui/instant-radio-group';
 import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
 import { currentSubscription, isIosNotInstalled, permissionState, PUSH_REPLACED_EVENT, subscribeThisDevice, unsubscribeThisDevice } from '@/lib/push';
@@ -212,7 +211,7 @@ function MutedRoomsSection() {
             <ul className="space-y-2">
                 {mutedRooms.map((room) => (
                     <li key={room.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                        <Link href={`/groups/${room.id}/talk`} className="text-sm text-link hover:underline">
+                        <Link href={`/groups/${room.id}/talk`} className="min-w-0 wrap-anywhere text-sm text-link hover:underline">
                             {room.name}
                         </Link>
                         <Button variant="outline" size="sm" loading={unmuting === room.id} onClick={() => void unmute(room.id)}>
@@ -282,7 +281,7 @@ export default function NotificationSettings() {
                             {singles.map((kind) => (
                                 <div key={kind.kind} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                                     <span className="text-sm text-foreground">{kind.caption}</span>
-                                    <span className="flex shrink-0 gap-5">
+                                    <span className="flex flex-wrap gap-x-5 gap-y-2">
                                         {kind.channels.map((channel) => (
                                             <label key={channel} className="flex items-center gap-1.5 text-sm text-foreground">
                                                 <Checkbox
@@ -313,30 +312,25 @@ export default function NotificationSettings() {
                                         const inherited = broad.siteDefault[channel] && narrow.siteDefault[channel];
                                         const legend = inherited ? `${channelLabel[channel]} ${t('(default)')}` : channelLabel[channel];
                                         return (
-                                            <RadioCardGroup key={channel} legend={`${newPosts} — ${legend}`}>
-                                                <p aria-hidden className="pb-1.5 text-sm text-foreground">
-                                                    {channelLabel[channel]}
-                                                    {inherited && <span className="text-muted-foreground"> {t('(default)')}</span>}
-                                                </p>
-                                                <div className="flex flex-wrap gap-2">
-                                                    {options.map((opt) => (
-                                                        <RadioPill
-                                                            key={opt.value}
-                                                            name={`${group.key}-${channel}`}
-                                                            value={opt.value}
-                                                            checked={state === opt.value}
-                                                            disabled={saving}
-                                                            onChange={() =>
-                                                                save({
-                                                                    [broad.kind]: { [channel]: opt.value === 'all' },
-                                                                    [narrow.kind]: { [channel]: opt.value !== 'off' },
-                                                                })
-                                                            }
-                                                            label={opt.label}
-                                                        />
-                                                    ))}
-                                                </div>
-                                            </RadioCardGroup>
+                                            <InstantRadioGroup
+                                            key={channel}
+                                            legend={`${newPosts} — ${legend}`}
+                                            name={`${group.key}-${channel}`}
+                                            options={options}
+                                            value={state}
+                                            disabled={saving}
+                                            onChoose={(value) =>
+                                                save({
+                                                    [broad.kind]: { [channel]: value === 'all' },
+                                                    [narrow.kind]: { [channel]: value !== 'off' },
+                                                })
+                                            }
+                                            >
+                                            <p aria-hidden className="pb-1.5 text-sm text-foreground">
+                                                {channelLabel[channel]}
+                                                {inherited && <span className="text-muted-foreground"> {t('(default)')}</span>}
+                                            </p>
+                                            </InstantRadioGroup>
                                         );
                                     })}
                                 </div>

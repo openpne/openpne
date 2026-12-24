@@ -8,6 +8,7 @@ import { ICON_BUTTON, ReactionAdd, RowReactionChips, type RowReactions } from '@
 import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
 import { rowSheetOpens } from '@/components/row/row-sheet';
 import { Timestamp } from '@/components/timestamp';
+import { yieldingName } from '@/components/ui/surface';
 import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import { useLongPress } from '@/lib/use-long-press';
@@ -62,11 +63,11 @@ export function TimelineReplyRow({
                     )}
                 </RevealBar>
             )}
-            <div className="flex items-center justify-between text-sm">
-                <Link href={`/member/${reply.author.id}/timeline`} className="text-link hover:underline">
+            <div className="flex flex-wrap items-center gap-x-2 text-sm">
+                <Link href={`/member/${reply.author.id}/timeline`} className={cn(yieldingName, 'wrap-anywhere text-link hover:underline')}>
                     {reply.author.name}
                 </Link>
-                <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
+                <span className="ml-auto flex shrink-0 items-center gap-2 text-muted-foreground">
                     <Timestamp at={reply.createdAt} preset="relative" />
                     <EditedMark at={reply.editedAt} />
                 </span>

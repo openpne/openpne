@@ -12,5 +12,5 @@ export function AiChip({ isAi }: { isAi: boolean }) {
         return null;
     }
 
-    return <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{t('AI')}</span>;
+    return <span data-ai-chip className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{t('AI')}</span>;
 }

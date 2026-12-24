@@ -85,9 +85,9 @@ function GroupRowItem({ group, action }: { group: GroupRow; action: React.ReactN
     const t = useT();
 
     return (
-        <ListRow>
+        <ListRow className="flex-wrap">
             <CommunityImage name={group.name} src={group.imageUrl} className="size-10" decorative />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-32">
                 <p className="min-w-0 truncate text-foreground">
                     <Link href={`/groups/${group.id}`} className="hover:underline">
                         {group.name}
@@ -105,7 +105,7 @@ function GroupRowItem({ group, action }: { group: GroupRow; action: React.ReactN
                     )}
                 </p>
             </div>
-            {action}
+            <span className="ml-auto max-w-full shrink-0">{action}</span>
         </ListRow>
     );
 }

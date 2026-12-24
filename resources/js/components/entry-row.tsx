@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
 import { CommunityImage } from '@/components/community-image';
-import { ListRow, stretchedLink } from '@/components/ui/surface';
+import { ListRow, stretchedLink, yieldingName } from '@/components/ui/surface';
 import { commentsPhrase, participantsPhrase, repliesPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -137,31 +137,33 @@ export function EntryRow({ href, author, group, content, contentLines = 1, bylin
     const textColumn = (
         <div className={cn('min-w-0 flex-1', metaBelowOnPhone && 'max-sm:flex max-sm:flex-col')}>
             {/* `contents` makes the name and the meta items of the column, so the meta can be ordered last. */}
-            <div className={cn('flex min-h-5 min-w-0 items-center gap-1.5', metaBelowOnPhone && 'max-sm:contents')}>
-                {/* A box of its own only where the meta is below: inside the byline it would shrink past the
-                    chip, and the date would be drawn over it. */}
-                <span className={metaBelowOnPhone ? 'flex min-h-5 min-w-0 items-center gap-1.5 sm:contents' : 'contents'}>
+            <div className={cn('flex min-h-5 min-w-0 flex-wrap items-center gap-x-4 overflow-x-clip', metaBelowOnPhone && 'max-sm:contents max-sm:overflow-x-visible')}>
+                <span className={cn('flex min-h-5 items-center gap-1.5', yieldingName, metaBelowOnPhone && 'max-sm:grow-0 max-sm:basis-auto')}>
                     <span className="truncate text-sm text-foreground">{subjectName}</span>
                     <AiChip isAi={author?.isAi ?? false} />
                 </span>
                 {bylineMeta.length > 0 && (
                     <span
                         className={cn(
-                            'flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground',
-                            metaBelowOnPhone && 'max-sm:order-last max-sm:mt-0.5 max-sm:flex-wrap',
+                            // The separator after the name stands in the gap before the meta, so the line cuts it away
+                            // where the meta takes a line of its own.
+                            "relative flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground before:absolute before:-left-2.5 before:content-['·'/'']",
+                            metaBelowOnPhone && 'max-sm:order-last max-sm:mt-0.5 max-sm:before:content-none',
                         )}
                     >
                         {bylineMeta.flatMap((item, index) => [
-                            <span key={`sep-${index}`} aria-hidden className={metaBelowOnPhone && index <= firstOnPhone ? 'max-sm:hidden' : undefined}>
-                                ·
-                            </span>,
+                            index > 0 && (
+                                <span key={`sep-${index}`} aria-hidden className={metaBelowOnPhone && index <= firstOnPhone ? 'max-sm:hidden' : undefined}>
+                                    ·
+                                </span>
+                            ),
                             item,
                         ])}
                     </span>
                 )}
             </div>
             <div className="mt-0.5">{contentLine}</div>
-            {excerpt && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{excerpt}</p>}
+            {excerpt && <p className="mt-0.5 line-clamp-2 wrap-anywhere text-sm text-muted-foreground">{excerpt}</p>}
             {thumbnails && thumbnails.length > 0 && (
                 <div className="mt-2 flex gap-1.5">
                     {thumbnails.map((src, index) => (

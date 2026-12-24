@@ -10,8 +10,8 @@ import { cn } from '@/lib/utils';
  */
 function SectionHeader({ title, right, className }: { title: ReactNode; right?: ReactNode; className?: string }) {
     return (
-        <div className={cn('flex items-center gap-2 border-b border-border px-4 py-3 sm:px-5', className)}>
-            <Heading as="h2" variant="minor" className="min-w-0 flex-1 truncate">
+        <div className={cn('flex flex-wrap items-center gap-x-2 border-b border-border px-4 py-3 sm:px-5', className)}>
+            <Heading as="h2" variant="minor" className="min-w-0 flex-1 basis-[8em] break-words">
                 {title}
             </Heading>
             {right}
@@ -58,6 +58,13 @@ export function List({ children, className }: { children: ReactNode; className?:
  */
 export const stretchedLink =
     'after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring';
+
+/**
+ * For a name that shares a wrapping flex line with a date or a count. The name shortens until about
+ * six characters are left, or three where a phone doubles the text and not the em, and then the rest
+ * moves to a line of its own: a name that only shrank would be cut to nothing.
+ */
+export const yieldingName = 'min-w-0 max-w-max grow basis-[6em] has-data-ai-chip:basis-[9em]';
 
 type ListRowProps = {
     /** The row opens something: it hosts a {@link stretchedLink} in its content (on the title) and
