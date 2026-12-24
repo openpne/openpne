@@ -1,18 +1,19 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowDown, ArrowUp } from 'lucide-react';
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUp } from 'lucide-react';
+import { Fragment, memo, useCallback, useMemo, useRef, useState } from 'react';
 import { ChatArrivals } from '@/components/chat-arrivals';
-import { ChatDayHeading } from '@/components/chat-day-heading';
+import { ChatJumpToLatest } from '@/components/chat-jump-to-latest';
+import { ChatSeparators } from '@/components/chat-separators';
 import { ChatScrollDay } from '@/components/chat-scroll-day';
 import { EditBodyDialog } from '@/components/compose/edit-body-dialog';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
-import { arrivalsAfter, type ChatSeenMark } from '@/lib/chat/arrivals';
 import { chipsWithPending, isPending, noPending, withoutPending, withPending, type PendingReactions, type ReactionOp } from '@/lib/reactions/overlay';
 import { foldsInto } from '@/lib/chat/message-grouping';
 import { separatorsAbove } from '@/lib/chat/separators';
 import { digestPlacement, dividerBeforeId, readThroughBoundary } from '@/lib/chat/unread';
+import { atFoot, useChatPosition } from '@/lib/chat/use-chat-position';
 import { useChatStream } from '@/lib/chat/use-chat-stream';
 import { useScrollDay } from '@/lib/chat/use-scroll-day';
 import { useMarkRead } from '@/lib/chat/use-mark-read';
@@ -22,7 +23,6 @@ import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
 import { postEdit } from '@/lib/post-edit';
 import { requestUnreadRefresh } from '@/lib/unread-refresh';
-import { cn } from '@/lib/utils';
 import type { CommunitySummary } from '@/pages/community/types';
 import type { MentionPayloadRow } from '@/lib/mention-draft';
 import { PostHere } from '@/lib/polls/post-here';
@@ -67,15 +67,6 @@ interface TalkProps extends PageProps {
     /** What a sticker may be made of; null while the site has them switched off. */
     stickers: OfferedStickers | null;
 }
-
-const NEAR_BOTTOM_PX = 96;
-
-const HIGHLIGHT_MS = 2_000;
-
-/** One talk list per page, so the message's own id names its row without a container ref. */
-const messageElement = (id: number): Element | null => document.querySelector(`[data-talk-message-id="${id}"]`);
-
-const atFoot = (): boolean => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - NEAR_BOTTOM_PX;
 
 const appendMentions =
     (mentions: MentionPayloadRow[]) =>
@@ -172,30 +163,13 @@ export default function GroupTalkIndex() {
     const stream = useChatStream(endpoints, page, reactionEndpoints);
     const messages = stream.messages;
     const streamSend = stream.send;
-    const atLatest = stream.window.kind === 'latest';
     const generation = stream.generation;
+    const position = useChatPosition(stream, 'data-talk-message-id', anchor?.messageId ?? null);
+    const { atLatest, atBottom, arrivals, highlightId, follow } = position;
 
     // Reported only from the foot of the live window (docs/internals/group-talk.md, "Mark-read is
     // client-named, server-resolved, and monotonic").
-    const [atBottom, setAtBottom] = useState(true);
-    useMarkRead(`/groups/${group.id}/talk/read`, messages[messages.length - 1]?.id, isMember && atBottom && atLatest);
-    const [seen, setSeen] = useState<ChatSeenMark | null>(null);
-
-
-    // Membership is deliberately not part of the seen mark: the pill says what has arrived, which a
-    // reader with no stored cursor sees as plainly as anyone.
-    useEffect(() => {
-        const newest = messages[messages.length - 1];
-        if (!atBottom || !atLatest || newest === undefined) {
-            return;
-        }
-
-        setSeen((current) =>
-            current !== null && current.id === newest.id && current.at === newest.createdAt
-                ? current
-                : { at: newest.createdAt, id: newest.id },
-        );
-    }, [atBottom, atLatest, messages]);
+    useMarkRead(`/groups/${group.id}/talk/read`, messages[messages.length - 1]?.id, isMember && position.atEnd);
 
     // The line and the banner below come off the render-time snapshot, which only the reload after a
     // history restore rewrites (docs/internals/group-talk.md, "The divider is a snapshot, and the
@@ -209,23 +183,10 @@ export default function GroupTalkIndex() {
     const [catchingUp, setCatchingUp] = useState(false);
     const digestAt = digestPlacement(unreadDigest !== undefined, dividerId, backlog !== null, caughtUp);
 
-    // Zero from a history window without a gate of its own: everything loaded there is older than
-    // the mark.
-    const arrivals = arrivalsAfter(messages, seen);
     // Where the reading area begins, handed to the hook so the offset stays in the class that sets it.
     const scrollDayLine = useRef<HTMLDivElement>(null);
     const scrollDay = useScrollDay('[data-talk-message-id]', scrollDayLine, backlog !== null, () => atFoot() && atLatest);
     const scrollDayAt = scrollDay.index === null ? null : (messages[scrollDay.index]?.createdAt ?? null);
-
-    // `useT` exposes only the string form (lib/i18n), so a count of one is said in the singular here
-    // rather than by the library.
-    const latestLabel =
-        arrivals === 0 ? t('Jump to latest') : arrivals === 1 ? t('1 new message') : t(':count new messages', { count: arrivals });
-
-    // The landing is a ref because the scroll it drives happens once, on mount; the highlight is
-    // state because it expires.
-    const landing = useRef(anchor?.messageId ?? null);
-    const [highlightId, setHighlightId] = useState(landing.current);
 
     // `press` tells one press on Reply from the next, on the same message too.
     const [replyTo, setReplyTo] = useState<{ message: TalkMessage; press: number } | null>(null);
@@ -236,172 +197,15 @@ export default function GroupTalkIndex() {
         setReplyTo({ ...replyTo, message: replyToNow });
     }
 
-    // Whether the reader is at the newest message: a conversation that scrolls itself while someone
-    // is reading back through it has taken the page away from them.
-    const pinned = useRef(true);
-    const heldRow = useRef<{ id: number; top: number; generation: number } | null>(null);
-    // A move the reader asked for, spent on the first render whose generation has moved past the one
-    // it was asked from (docs/internals/group-talk.md, "Two windows, never mixed").
-    const goTo = useRef<{ target: 'divider' | 'bottom'; from: number } | { target: 'anchor'; anchorId: number; from: number } | null>(null);
-    // The pin follows new content, not new array identity: a scrollTo re-issued for a merge that
-    // moved nothing shoves the sticky composer around under iOS's keyboard pan.
-    const tail = useRef<number | undefined>(undefined);
-    // A row can grow where it stands (a link card, a chip row), which moves the foot with no new message.
-    const height = useRef(0);
-
-    useEffect(() => {
-        const onScroll = () => {
-            const foot = atFoot();
-            pinned.current = foot;
-            // Mirrored into state because mark-read has to re-run when it changes; the ref stays
-            // because the scroll-pinning layout effect needs the value without a re-render.
-            setAtBottom(foot);
-        };
-        window.addEventListener('scroll', onScroll, { passive: true });
-
-        return () => window.removeEventListener('scroll', onScroll);
-    }, []);
-
-    useLayoutEffect(() => {
-        const element = landing.current === null ? null : messageElement(landing.current);
-        if (element === null) {
-            window.scrollTo({ top: document.documentElement.scrollHeight });
-
-            return;
-        }
-
-        // Mid-viewport, so what was said around the message lands with it; a row at the top edge
-        // reads as the start of the conversation.
-        element.scrollIntoView({ block: 'center' });
-        // The scroll listener has not run to say where this left the reader, and the pin effect below
-        // is about to ask: a landing behind the newest message must not be answered as the foot.
-        pinned.current = atFoot();
-        setAtBottom(pinned.current);
-    }, []);
-
-    // Nothing re-arms the highlight, so a reader who scrolls away and back finds the message where
-    // it was rather than a second flash.
-    useEffect(() => {
-        if (highlightId === null) {
-            return;
-        }
-
-        const timer = setTimeout(() => setHighlightId(null), HIGHLIGHT_MS);
-
-        return () => clearTimeout(timer);
-    }, [highlightId]);
-
-    useLayoutEffect(() => {
-        const newest = messages[messages.length - 1]?.id;
-        const arrived = newest !== tail.current;
-        tail.current = newest;
-        const grew = document.documentElement.scrollHeight > height.current;
-        height.current = document.documentElement.scrollHeight;
-
-        const asked = goTo.current;
-        if (asked !== null && asked.from !== generation) {
-            goTo.current = null;
-            heldRow.current = null;
-            // A jump outranks both rules below: the reader named the place, so neither the held
-            // anchor nor the pin gets to answer for this render.
-            if (asked.target === 'bottom') {
-                window.scrollTo({ top: document.documentElement.scrollHeight });
-            } else if (asked.target === 'anchor') {
-                // Set from here, so the row carries the emphasis on its first paint; a parent deleted
-                // between render and click leaves no row to find.
-                messageElement(asked.anchorId)?.scrollIntoView({ block: 'center' });
-                setHighlightId(asked.anchorId);
-            } else {
-                // Mid-viewport, so the last of what was already read stays visible above the line —
-                // landing on the boundary with nothing above it reads as the start of the group.
-                document.querySelector('[data-talk-divider]')?.scrollIntoView({ block: 'center' });
-            }
-
-            return;
-        }
-
-        const held = heldRow.current;
-        // A poll that lands while the older page is still out leaves the first row where it was, and the held one waits on.
-        if (held !== null && (messages[0]?.id !== held.id || generation !== held.generation)) {
-            heldRow.current = null;
-            // History was prepended: put the message the reader was on back where it was, so the
-            // page grows upward instead of jumping.
-            const element = messageElement(held.id);
-            if (element !== null) {
-                window.scrollBy({ top: element.getBoundingClientRect().top - held.top });
-
-                return;
-            }
-        }
-
-        // Only the live window follows new arrivals: "load newer" appends a page the reader is about
-        // to read, and scrolling past it would be the page taking their place away.
-        if ((arrived || grew) && pinned.current && atLatest) {
-            window.scrollTo({ top: document.documentElement.scrollHeight });
-        }
-    }, [messages, atLatest, generation]);
-
-    const loadOlder = () => {
-        const first = messages[0];
-        const element = first === undefined ? null : messageElement(first.id);
-        heldRow.current = first !== undefined && element !== null ? { id: first.id, top: element.getBoundingClientRect().top, generation } : null;
-
-        void stream.loadOlder();
-    };
-
-    // The move is claimed before the read, since what it lands on may be committed before this
-    // handler resumes; a read that brings nothing back gives it up again.
-    const jumpToContext = (cursor: string, anchorId?: number) => {
-        const asked =
-            anchorId === undefined
-                ? { target: 'divider' as const, from: generation }
-                : { target: 'anchor' as const, anchorId, from: generation };
-        goTo.current = asked;
-        void stream.openContext(cursor).then((moved) => {
-            // Only give up the move if it is still the one this click made.
-            if (!moved && goTo.current === asked) {
-                goTo.current = null;
-            }
-        });
-    };
-
     const jumpToReply = (parent: { id: number; cursor: string }) => {
-        const element = messageElement(parent.id);
-        if (element !== null) {
-            const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            element.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-            setHighlightId(parent.id);
-
-            return;
+        if (!position.jumpToRow(parent.id)) {
+            position.jumpToContext(parent.cursor, parent.id);
         }
-
-        jumpToContext(parent.cursor, parent.id);
     };
 
-    const jumpToLatest = () => {
-        pinned.current = true;
-
-        if (atLatest) {
-            window.scrollTo({ top: document.documentElement.scrollHeight });
-
-            return;
-        }
-
-        const asked = { target: 'bottom' as const, from: generation };
-        goTo.current = asked;
-        void stream.returnToLatest().then((moved) => {
-            if (!moved && goTo.current === asked) {
-                goTo.current = null;
-            }
-        });
-    };
-
-    // The pin is claimed before the write, both because a send always lands you on your own words
-    // and because what the write commits may be rendered before this handler resumes.
     const send = async (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string, poll?: PollDraft) => {
-        pinned.current = true;
         const parent = replyTo;
-        await streamSend(body, images, (form) => {
+        await follow(() => streamSend(body, images, (form) => {
             appendMentions(mentions)(form);
             if (sticker !== undefined) {
                 form.append('sticker', sticker);
@@ -413,20 +217,16 @@ export default function GroupTalkIndex() {
             if (parent !== null) {
                 form.append('reply_to_message_id', String(parent.message.id));
             }
-        });
+        }));
         // Reached only when the write lands, and cleared only if it is still the reply just sent: a
         // refusal leaves the staged reply standing, and one staged mid-flight survives.
         setReplyTo((current) => (current?.message.id === parent?.message.id && current?.press === parent?.press ? null : current));
-        setAtBottom(true);
     };
 
     // Stable, since every poll in the list hears of a change to it. Never in answer to the staged message.
     const postHere = useCallback(
-        async (body: string) => {
-            pinned.current = true;
-            await streamSend(body, []);
-        },
-        [streamSend],
+        (body: string) => follow(() => streamSend(body, [])),
+        [streamSend, follow],
     );
 
     // No message id is this endpoint's "read through the latest", resolved server-side
@@ -541,11 +341,11 @@ export default function GroupTalkIndex() {
                             digest={unreadDigest}
                             onMarkAllRead={markAllRead}
                             marking={catchingUp}
-                            onJump={() => jumpToContext(backlog.cursor)}
+                            onJump={() => position.jumpToContext(backlog.cursor)}
                             className="w-full max-w-sm shadow-md"
                         />
                     ) : (
-                        <Button size="sm" variant="secondary" elevated onClick={() => jumpToContext(backlog.cursor)}>
+                        <Button size="sm" variant="secondary" elevated onClick={() => position.jumpToContext(backlog.cursor)}>
                             <ArrowUp className="size-4" aria-hidden />
                             {jumpToUnreadPhrase(t, backlog.count)}
                         </Button>
@@ -559,7 +359,7 @@ export default function GroupTalkIndex() {
             <PostHere value={canPost ? postHere : null}>
                 <Panel flush variant="bleed" className="mb-0 lg:mb-4">
                     {stream.hasOlder && (
-                        <Button variant="row" size="row" edge="bottom" loading={stream.loadingOlder} onClick={loadOlder}>
+                        <Button variant="row" size="row" edge="bottom" loading={stream.loadingOlder} onClick={position.loadOlder}>
                             {t('Load older messages')}
                         </Button>
                     )}
@@ -590,36 +390,21 @@ export default function GroupTalkIndex() {
 
                                 return (
                                 <Fragment key={message.id}>
-                                    {above.includes('day') && <ChatDayHeading at={message.createdAt} />}
-                                    {above.includes('unread') && (
-                                        // Inside the row rather than being it: an <li role="separator">
-                                        // is the one thing axe's `list` rule refuses.
-                                        <li
-                                            data-talk-divider=""
-                                            className={cn('px-4 pb-4 sm:px-5', above[0] === 'unread' ? 'pt-4' : 'pt-0')}
-                                        >
-                                            <div role="separator" aria-label={t('Unread from here')} className="flex items-center gap-3">
-                                                <span aria-hidden className="h-px flex-1 bg-selected/50" />
-                                                <span aria-hidden className="text-xs text-selected">
-                                                    {t('Unread from here')}
-                                                </span>
-                                                <span aria-hidden className="h-px flex-1 bg-selected/50" />
-                                            </div>
-                                            {digestAt === 'divider' && unreadDigest !== undefined && (
-                                                // No jump here: the reader is already standing on the
-                                                // boundary.
-                                                <TalkUnreadDigestCard
-                                                    digest={unreadDigest}
-                                                    onMarkAllRead={markAllRead}
-                                                    marking={catchingUp}
-                                                    // Tinted, because here the card lies on the panel's
-                                                    // own surface: at bg-card it would be a box drawn on
-                                                    // its own colour, with only a hairline to find it by.
-                                                    className="mt-2 bg-muted/40"
-                                                />
-                                            )}
-                                        </li>
-                                    )}
+                                    <ChatSeparators above={above} at={message.createdAt}>
+                                        {digestAt === 'divider' && unreadDigest !== undefined && (
+                                            // No jump here: the reader is already standing on the
+                                            // boundary.
+                                            <TalkUnreadDigestCard
+                                                digest={unreadDigest}
+                                                onMarkAllRead={markAllRead}
+                                                marking={catchingUp}
+                                                // Tinted, because here the card lies on the panel's
+                                                // own surface: at bg-card it would be a box drawn on
+                                                // its own colour, with only a hairline to find it by.
+                                                className="mt-2 bg-muted/40"
+                                            />
+                                        )}
+                                    </ChatSeparators>
                                     <TalkRow
                                         message={message}
                                         chips={chipsWithPending(message.reactions ?? NO_CHIPS, pendingReactions, message.id)}
@@ -645,30 +430,7 @@ export default function GroupTalkIndex() {
                 </Panel>
             </PostHere>
 
-            {/* Sticky rather than fixed: what fixed would centre the pill in is the viewport, which
-                is wider than the column at lg. */}
-            {!atBottom && (
-                // `mb-0` because zero height still takes the margin the page puts under every child
-                // but the last, which would cost the pill 16px of page each time it appears.
-                <div data-over-foot className="pointer-events-none sticky bottom-offset-17 z-20 mb-0 flex h-0 items-end justify-center">
-                    <Button
-                        size="sm"
-                        variant="secondary"
-                        elevated
-                        // Leaves the focus in the composer: losing it brings the tabs back, which lifts this button
-                        // from under the press before the click.
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={jumpToLatest}
-                        className="pointer-events-auto"
-                    >
-                        <ArrowDown className="size-4" aria-hidden />
-                        {/* A separate word from the banner's "unread" above: that one is the server's
-                            cursor, this one is what has landed since the reader was last at the
-                            foot. */}
-                        {latestLabel}
-                    </Button>
-                </div>
-            )}
+            {!atBottom && <ChatJumpToLatest arrivals={arrivals} onJump={position.jumpToLatest} className="bottom-offset-17" />}
 
             {reactorsFor !== null && (
                 <ReactorsDialog url={`/groups/${group.id}/talk/messages/${reactorsFor.id}/reactions`} emoji={reactorsFor.emoji} returnFocusTo={reactorsFor.opener} onClose={closeReactors} />

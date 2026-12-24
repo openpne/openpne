@@ -164,7 +164,7 @@ unchanged.
 
 The two conversation surfaces share their **frontend stream** ([`lib/chat/`](../../resources/js/lib/chat/):
 the window state machine, the merge rules, the poll, the divider and mark-read reporting drawn
-over them, and the rule that folds a run). Tables, queries and serializers
+over them, the rule that folds a run, and where the reader stands and is moved to). Tables, queries and serializers
 are each feature's own, and that separation is a contract rather than an accident: a private message
 between two people and a message in a room are the same shape on screen and different things in the
 system. Concretely, a direct message parses no `@mentions` and no `#hashtags`, so it creates no rows
