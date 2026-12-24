@@ -10,6 +10,7 @@ use App\Files\ImageCache;
 use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
 use App\Files\ImageTransform;
+use App\Files\StoredBytesMissingException;
 use App\Models\File;
 use App\Models\Member;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 
@@ -41,7 +43,7 @@ trait AnswersWithImages
     /** English like every other message on this wire; the translated userMessage() is for the web forms. */
     private const PROCESSOR_DOWN = 'Image processing is temporarily unavailable. Try again in a moment.';
 
-    private const ALL_REFUSED = 'The picture(s) asked for cannot be drawn: the site could not process the stored bytes.';
+    private const ALL_REFUSED = 'The picture(s) asked for cannot be drawn: the stored bytes are missing, or the site could not process them.';
 
     /** @return array<string, list<string>> the arguments every one of these tools takes, beside those naming the post */
     protected function pictureRules(): array
@@ -158,6 +160,12 @@ trait AnswersWithImages
                 continue;
             } catch (ImageProcessorUnavailableException) {
                 return Response::error(self::PROCESSOR_DOWN);
+            } catch (StoredBytesMissingException $e) {
+                // Lost, or taken off its post since the rows were read. A line and no trace, as a post can hold many.
+                Log::warning($e->getMessage());
+                $described[] = ['number' => $number, 'id' => $id, 'unavailable' => true];
+
+                continue;
             }
 
             $read += strlen($bytes);

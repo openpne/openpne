@@ -17,7 +17,10 @@ use App\Models\File;
 use App\Models\Member;
 use App\Support\Feature;
 use App\Support\Visibility;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
+use RuntimeException;
 use Tests\Fixtures\CountedByteStream;
 use Tests\Fixtures\CountingFileStorage;
 use Tests\Support\ImageBytes;
@@ -174,6 +177,39 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
 
         // Exactly the drawable two come back as pictures, so skipping the unavailable entry pairs them up.
         $this->assertSame(2, $this->imageBlocks($this->read(['diary_id' => $diary->getKey()])));
+    }
+
+    public function test_a_picture_whose_bytes_are_gone_is_reported_in_its_slot_and_any_other_failure_takes_the_call(): void
+    {
+        Log::spy();
+        $author = Member::factory()->create();
+        $diary = $this->diary($author);
+        $first = $this->attach($diary, 1);
+        $lost = $this->attach($diary, 2);
+        app(FileStorage::class)->delete($lost);
+        app(ImageCache::class)->purge($lost);
+
+        $this->acting($author);
+
+        foreach (['thumbnail', 'original'] as $size) {
+            $response = $this->read(['diary_id' => $diary->getKey(), 'size' => $size])
+                ->assertOk()
+                ->assertStructuredContent(fn ($json) => $json
+                    ->count('images', 2)
+                    ->where('images.0.id', $this->attachmentId($first))
+                    ->where('images.1', ['number' => 2, 'id' => $this->attachmentId($lost), 'unavailable' => true])
+                    ->etc());
+            $this->assertSame(1, $this->imageBlocks($response));
+        }
+        Log::shouldHaveReceived('warning')->with("No stored bytes for file [{$lost->getKey()}].")->twice();
+
+        $this->read(['diary_id' => $diary->getKey(), 'number' => 2])->assertHasErrors(['cannot be drawn']);
+
+        // The lost one among them, so its bytes being gone does not excuse a failure of another kind.
+        $cache = Mockery::mock(ImageCache::class);
+        $cache->shouldReceive('bytes')->andThrow(new RuntimeException('the disk failed'));
+        $this->app->instance(ImageCache::class, $cache);
+        $this->read(['diary_id' => $diary->getKey()])->assertHasErrors(['the disk failed']);
     }
 
     public function test_naming_a_refused_picture_is_an_error_not_an_empty_answer(): void

@@ -235,7 +235,8 @@ tools serve, through its own queries and actions. A conversation is addressed by
 member id, as `/messages/{member}` is; the withdrawn bucket, which names no member, is listed but not
 addressable, so its `unread` cannot be cleared from here. Reading is not narrowed by a block, as it is
 not on the screen: both sides keep the conversation they had, so `read-direct-messages` answers for
-a member whose profile is refused to the caller.
+a member whose profile is refused to the caller. `read-direct-message-images` finds its message through the same
+`ConversationScope`, so what the caller has trashed is out of its reach though the web still serves the file until the purge.
 
 Writing is the chat send, under `StoreChatMessageRequest::MAX_BODY`, with the recipient notified
 after the commit, and `DirectMessageAccess::canSend` is the gate, as it is on the screen. Sends are
@@ -258,7 +259,7 @@ Text, plus picture bytes when a call asks for them. The MCP serializers
 ([`McpTalkSerializer`](../../app/Features/GroupTalk/Serializers/McpTalkSerializer.php) and its
 direct-message, diary, timeline, topic and event siblings) report attachments as counts, so a reader knows a message is not
 only what it says. No tool fetches a file's bytes; a picture's are fetched by naming the talk message,
-diary entry, timeline post, topic or event that holds it, or the comment or reply (the pictures of a direct message are counted only), through
+direct message, diary entry, timeline post, topic or event that holds it, or the comment or reply, through
 [`ImageCache`](../../app/Files/ImageCache.php), the generator the web routes already use, at a
 geometry from `ImageTransform::fromGeometry()`, so the size
 whitelist that stops a URL driving arbitrary thumbnail generation
@@ -267,7 +268,7 @@ whitelist that stops a URL driving arbitrary thumbnail generation
 **Thumbnails are the default.** A picture costs a client far more context than the message it hangs
 on and a thumbnail is enough to see what one is, so `size=original` is for when the detail decides
 something. Both are drawn from the canonical ([security](security.md), "Inline delivery is
-re-encoded"). A picture the processor refused is reported as `unavailable` in its slot while the
+re-encoded"). A picture the processor refused, or whose stored bytes are gone with no cached copy left, is reported as `unavailable` in its slot while the
 others still answer, so a client pairs the returned pictures with `structuredContent.images[*]` in
 order **after skipping the `unavailable` entries**. A call in which nothing could be drawn is an
 error, as is a processor outage.

@@ -62,7 +62,7 @@ class DbBlobFileStorage implements FileStorage
         $row = $part(0, self::PART_BYTES);
 
         if ($row === null) {
-            throw new RuntimeException("No stored bytes for file [{$file->id}].");
+            throw new StoredBytesMissingException("No stored bytes for file [{$file->id}].");
         }
 
         $total = (int) $row->total;

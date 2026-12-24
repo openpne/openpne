@@ -21,6 +21,7 @@ use App\Mcp\Tools\PostDiaryTool;
 use App\Mcp\Tools\PostTalkMessageTool;
 use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
+use App\Mcp\Tools\ReadDirectMessageImagesTool;
 use App\Mcp\Tools\ReadDirectMessagesTool;
 use App\Mcp\Tools\ReadEventImagesTool;
 use App\Mcp\Tools\ReadEventTool;
@@ -72,6 +73,7 @@ class OpenPneServer extends Server
         RemoveTalkReactionTool::class,
         ListConversationsTool::class,
         ReadDirectMessagesTool::class,
+        ReadDirectMessageImagesTool::class,
         SendDirectMessageTool::class,
         MarkDirectMessagesReadTool::class,
         ListDiariesTool::class,

@@ -3,8 +3,8 @@
 namespace Tests\Support;
 
 use App\Files\FileStorage;
+use App\Files\StoredBytesMissingException;
 use App\Models\File;
-use RuntimeException;
 
 /** A backend outside the database: a rolled-back transaction leaves its bytes in place, so only compensation removes them. */
 final class MemoryFileStorage implements FileStorage
@@ -20,7 +20,7 @@ final class MemoryFileStorage implements FileStorage
     public function readStream(File $file)
     {
         if (! isset($this->bytes[$file->name])) {
-            throw new RuntimeException("No stored bytes for file [{$file->name}].");
+            throw new StoredBytesMissingException("No stored bytes for file [{$file->name}].");
         }
 
         $stream = fopen('php://temp', 'r+b');
