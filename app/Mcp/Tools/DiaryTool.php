@@ -32,15 +32,4 @@ abstract class DiaryTool extends McpTool
             throw ValidationException::withMessages(['images' => ['This tool does not take pictures: post the text alone.']]);
         }
     }
-
-    /**
-     * This path meets no TrimStrings middleware, so whitespace-only text is trimmed to empty here.
-     * A non-string is left as it came for the `string` rule to refuse rather than coerced.
-     */
-    protected static function trimmed(Request $request, string $key): mixed
-    {
-        $value = $request->get($key);
-
-        return is_string($value) ? trim($value) : $value;
-    }
 }

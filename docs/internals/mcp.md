@@ -167,7 +167,7 @@ addressed to the caller. That is the reason an agent can poll one call: a room w
 addressed to the caller is a room asking them for something, and a room list that only said "twelve
 unread" would leave the client reading every one of them to find out. It is the same unread predicate
 as `unread`, narrowed to messages that **name the caller or answer something they said** — being
-replied to is being spoken to, though a reply notifies only where the site broadcasts every message
+replied to is being spoken to, though a reply notifies only a member who is told of every message
 ([group-talk.md](group-talk.md#what-talk-notifies)). It counts messages, so a line that does both is
 one message waiting. Only this tool asks for it — the counts every web page draws are the ones the
 nav needs, and a subselect nobody reads is a subselect every page pays for.

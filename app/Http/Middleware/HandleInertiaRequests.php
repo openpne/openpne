@@ -7,6 +7,7 @@ use App\Admin\Look\LookScreen;
 use App\Auth\MemberSessions;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
+use App\Files\GeneratedIcon;
 use App\Files\ImageUploadPolicy;
 use App\Models\Member;
 use App\Notifications\Push\WebPushConfig;
@@ -101,6 +102,7 @@ class HandleInertiaRequests extends Middleware
                 'timezone' => config('app.timezone'),
                 'imageUpload' => fn () => ImageUploadPolicy::shared(),
                 'terms' => fn () => $this->termsForClient($locale),
+                'iconRaster' => fn () => app(GeneratedIcon::class)->wantedRaster(),
             ];
         }
 

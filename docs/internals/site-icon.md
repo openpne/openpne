@@ -41,8 +41,9 @@ Android cuts it to its own shape. An upload carries no such promise, and Android
 built-in one when unset) and the initial of the site name, by the same rule as the Modern brand mark
 ([`Initial`](../../app/Support/Initial.php) is the server twin of `computeInitial` in
 `resources/js/lib/identity-mark.ts`). A raster letter needs a font, and none is shipped, so the raster
-forms — the ICO and the home-screen PNGs — are drawn by an administrator's browser: a body-end hook on
-every admin page (`resources/views/partials/site-icon-raster.blade.php`) draws the SVG onto a canvas
+forms — the ICO and the home-screen PNGs — are drawn by an administrator's browser: every admin page
+carries what to draw while a raster is missing (`iconRaster`), the answer to a save included, and
+[`draw-icon-raster.ts`](../../resources/js/admin/draw-icon-raster.ts) draws the SVG onto a canvas
 in each size with the fonts of that administrator's machine and posts the PNGs to
 `/admin/site-icon/raster`, which [`GeneratedIconRaster`](../../app/Files/GeneratedIconRaster.php)
 keeps on the image cache disk. The 32 px one keeps the rounded corners and
@@ -54,5 +55,5 @@ rather than a day. The `none` state draws too: its home screen shows the generat
 Every generated URL carries `v`, the icon's version. The one exception is an upload that cannot fill
 a size (too small, refused, or the processor down), which answers with the generated icon under the
 upload's own URL for the day it is cached; a changed brand color or a later draw replaces it in
-place. The hook therefore draws while a favicon is uploaded too: the save that stores the upload discards
+place. The panel therefore draws while a favicon is uploaded too: the save that stores the upload discards
 the drawn rasters, the next admin page draws them again, and the save that takes the upload away keeps them.

@@ -16,10 +16,10 @@ class AllowMemberLogin
         $member->is_login_rejected = false;
         $member->save();
 
-        SecurityLog::event('member.unbanned', [
+        app(RecordAdminOperation::class)(AdminOperationType::MemberUnbanned, $actor, (int) $member->getKey());
+        rescue(fn () => SecurityLog::event('member.unbanned', [
             'member_id' => $member->getKey(),
             'admin_member_id' => $actor->getKey(),
-        ]);
-        app(RecordAdminOperation::class)(AdminOperationType::MemberUnbanned, $actor, (int) $member->getKey());
+        ]));
     }
 }

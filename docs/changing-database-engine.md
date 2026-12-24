@@ -25,14 +25,13 @@ kana together too, but kanji nearly in code point order. Run the searches
 your members actually run against the copy before you let anyone else near it
 ([how each engine compares](internals/text-comparison.md)).
 
-**Email addresses and usernames.** A member's email address and an administrator's username compare
-without case on every engine. MySQL and MariaDB also treat as one what differs in the case of any letter, not
-only ASCII, in width, in hiragana and katakana, in small and full-size kana, in compatibility forms
-(`①` and `1`) or in the kind of space inside the value, where SQLite folds only the case of ASCII
-letters: a copy from SQLite to MySQL or MariaDB stops on two addresses or usernames that differ only
-that way, and one between MySQL and MariaDB could stop only on rare letters, most of them newer than
-Unicode 9, which the two treat differently. Every other value compares
-exactly on every engine: two groups whose names differ only in case are two groups.
+**Email addresses.** A member's email address compares without case on every engine. MySQL and MariaDB
+also treat as one what differs in the case of any letter, not only ASCII, in width, in hiragana and
+katakana, in small and full-size kana, in compatibility forms (`①` and `1`) or in the kind of space
+inside the value, where SQLite folds only the case of ASCII letters: a copy from SQLite to MySQL or
+MariaDB stops on two addresses that differ only that way, and one between MySQL and MariaDB could stop
+only on rare letters, most of them newer than Unicode 9, which the two treat differently. Every other
+value compares exactly on every engine: two groups whose names differ only in case are two groups.
 
 **What one file costs and buys.** Sessions, the cache and the queue are all database-backed by
 default, so on SQLite they share the site's single file with its content. Under SQLite's default

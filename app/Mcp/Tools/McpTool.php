@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
+use App\Http\Middleware\ScrubMalformedInput;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\McpAbilities;
 use App\Models\Member;
@@ -11,6 +12,7 @@ use App\Support\Feature;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Support\Str;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tool;
@@ -89,6 +91,17 @@ abstract class McpTool extends Tool
         $member = $request->user();
 
         return $member instanceof Member ? $member : throw new AuthenticationException;
+    }
+
+    /**
+     * What a member wrote, as the web's middleware (TrimStrings, then ScrubMalformedInput) would leave it: a tool's
+     * arguments come from the raw body, which meets neither. A non-string is left for the `string` rule to refuse.
+     */
+    protected static function text(Request $request, string $key): mixed
+    {
+        $value = $request->get($key);
+
+        return is_string($value) ? ScrubMalformedInput::scrub(Str::trim($value)) : $value;
     }
 
     protected function refused(): Response

@@ -3,6 +3,7 @@
 namespace App\Notifications\GroupEvent;
 
 use App\Features\Group\GroupBoardNotificationEligibility;
+use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
 use App\Models\Group;
@@ -65,7 +66,7 @@ class EventCommentBroadcastNotification extends Notification implements FeatureN
             'topic_name' => $this->event->name,
             'nickname' => MemberDisplayName::of($this->commenter),
             'body' => $this->comment->body,
-            'url' => route('group.events.show', ['event' => $this->event->getKey()]),
+            'url' => url(GroupEventCommentThread::addressOf($this->comment)),
         ]);
     }
 

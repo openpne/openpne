@@ -61,10 +61,10 @@ class RejectMemberLogin
             return;
         }
 
-        SecurityLog::event('member.banned', [
+        app(RecordAdminOperation::class)(AdminOperationType::MemberBanned, $actor, (int) $member->getKey());
+        rescue(fn () => SecurityLog::event('member.banned', [
             'member_id' => $member->getKey(),
             'admin_member_id' => $actor->getKey(),
-        ]);
-        app(RecordAdminOperation::class)(AdminOperationType::MemberBanned, $actor, (int) $member->getKey());
+        ]));
     }
 }

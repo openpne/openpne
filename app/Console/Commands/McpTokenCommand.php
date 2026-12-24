@@ -53,13 +53,13 @@ class McpTokenCommand extends Command
 
         // Logged and printed only after the Action's transaction committed, so a rolled-back issue
         // is never reported as one.
-        SecurityLog::event('token.issued', [
+        app(RecordAdminOperation::class)(AdminOperationType::TokenIssued, null, (int) $member->getKey());
+        rescue(fn () => SecurityLog::event('token.issued', [
             'member_id' => (int) $member->getKey(),
             'name' => McpAbilities::TOKEN_NAME,
             'abilities' => implode(' ', $token->accessToken->abilities),
             'via' => 'cli',
-        ]);
-        app(RecordAdminOperation::class)(AdminOperationType::TokenIssued, null, (int) $member->getKey());
+        ]));
 
         // The only moment the credential is legible: the row keeps a SHA-256 of it and no log carries it.
         $this->info("Token issued for member [{$this->label($member)}]. Copy it now — it is not shown again.");
@@ -79,15 +79,15 @@ class McpTokenCommand extends Command
             return self::FAILURE;
         }
 
-        SecurityLog::event('token.revoked', [
+        if ($deleted > 0) {
+            app(RecordAdminOperation::class)(AdminOperationType::TokenRevoked, null, (int) $member->getKey());
+        }
+        rescue(fn () => SecurityLog::event('token.revoked', [
             'member_id' => (int) $member->getKey(),
             'name' => McpAbilities::TOKEN_NAME,
             'count' => $deleted,
             'via' => 'cli',
-        ]);
-        if ($deleted > 0) {
-            app(RecordAdminOperation::class)(AdminOperationType::TokenRevoked, null, (int) $member->getKey());
-        }
+        ]));
 
         $this->info("Revoked {$deleted} MCP token(s) for member [{$this->label($member)}].");
 

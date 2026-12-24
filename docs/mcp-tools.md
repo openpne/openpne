@@ -595,7 +595,7 @@ Add a comment to a diary you can read, as yourself. The entry's author is notifi
 
 **Post a talk message**
 
-Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and cannot be edited by these tools afterwards. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified.
+Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and cannot be edited by these tools afterwards. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified unless they chose no notifications for the room.
 
 - Abilities: `mcp:read`, `mcp:write`
 - Feature switches: `group`, `groupTalk`

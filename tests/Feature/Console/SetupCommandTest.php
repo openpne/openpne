@@ -726,6 +726,31 @@ class SetupCommandTest extends TestCase
         $this->assertFileDoesNotExist($this->root.'/other.sqlite');
     }
 
+    /** The cache may hold what a shell held when it was made, so the settings are read anew, with what this shell holds left to be refused. */
+    public function test_cached_settings_are_put_away_and_a_new_process_goes_on_with_env(): void
+    {
+        $this->withEnv();
+        $cache = $this->cacheSettings();
+        $this->shellEnv('DB_URL', 'sqlite:///other.sqlite');
+
+        $this->runSetup()->expectsOutputToContain('were put away')->assertSuccessful();
+
+        $this->assertFileDoesNotExist($cache);
+        $this->assertCount(1, $this->hostState['spawned']);
+        $this->assertSame('sqlite:///other.sqlite', $this->hostState['spawned'][0][1]['DB_URL']);
+    }
+
+    public function test_cached_settings_on_a_host_without_proc_open_are_put_away_for_the_next_run(): void
+    {
+        $this->withEnv();
+        $this->hostState['spawn'] = false;
+        $cache = $this->cacheSettings();
+
+        $this->runSetup()->expectsOutputToContain('Run the same command again to continue')->assertFailed();
+
+        $this->assertFileDoesNotExist($cache);
+    }
+
     public function test_an_empty_app_key_is_set_through_a_file_beside_env(): void
     {
         $this->shellEnv('APP_KEY', '');
@@ -1391,6 +1416,14 @@ class SetupCommandTest extends TestCase
         }
 
         return $contents;
+    }
+
+    private function cacheSettings(): string
+    {
+        file_put_contents($this->root.'/config-cache.php', '<?php return [];');
+        $this->shellEnv('APP_CONFIG_CACHE', $this->root.'/config-cache.php');
+
+        return $this->root.'/config-cache.php';
     }
 
     /** Sets $key as a shell would before running the command, undone in tearDown. */

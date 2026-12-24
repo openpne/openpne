@@ -62,15 +62,15 @@ class ForceChangeMemberEmail
             return new MemberEmailChange($result);
         }
 
-        // Logged before the fallible send, so a dead queue cannot hide the record.
-        SecurityLog::event('email.changed', [
+        // Recorded before the fallible send, so a dead queue cannot hide the record.
+        app(RecordAdminOperation::class)(AdminOperationType::MemberEmailChanged, null, (int) $member->getKey());
+        rescue(fn () => SecurityLog::event('email.changed', [
             'guard' => 'member',
             'member_id' => $member->getKey(),
             'old_email' => $oldEmail,
             'new_email' => $newEmail,
             'via' => 'cli',
-        ]);
-        app(RecordAdminOperation::class)(AdminOperationType::MemberEmailChanged, null, (int) $member->getKey());
+        ]));
 
         // A stored address that differed only in case or outer whitespace reaches the mailbox that is still theirs.
         if (! in_array(Str::lower(Str::trim($oldEmail)), ['', $newEmail], true)) {

@@ -145,15 +145,15 @@ class WithdrawMember
         // `sessions.user_id` carries no foreign key; the start left every device's row, and a sign-in since adds one.
         rescue(fn () => SessionRevocation::purgeDeletedMemberSessions($memberId));
 
-        // Before the dispatch: enqueueing listeners is fallible and must not suppress the audit record.
-        SecurityLog::event('member.withdrawn', [
-            'member_id' => $memberId,
-            'actor' => $actor === null ? 'self' : 'admin',
-            'admin_member_id' => $actor?->getKey(),
-        ]);
+        // Before the dispatch: enqueueing listeners is fallible and must not suppress the audit records.
         if ($actor !== null) {
             app(RecordAdminOperation::class)(AdminOperationType::MemberWithdrawn, $actor, $memberId);
         }
+        rescue(fn () => SecurityLog::event('member.withdrawn', [
+            'member_id' => $memberId,
+            'actor' => $actor === null ? 'self' : 'admin',
+            'admin_member_id' => $actor?->getKey(),
+        ]));
 
         MemberWithdrawn::dispatch($memberId, $name, $email, $locale, $wasAiAccount);
     }

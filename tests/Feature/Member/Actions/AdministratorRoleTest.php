@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Member\Actions;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\AdministratorRoleResult;
+use App\Features\Member\Actions\AllowMemberLogin;
+use App\Features\Member\Actions\DisableMemberMfaByAdministrator;
+use App\Features\Member\Actions\ForceChangeMemberEmail;
 use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\RevokeAdministrator;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Models\AdminOperation;
 use App\Models\Diary;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -111,6 +116,44 @@ class AdministratorRoleTest extends TestCase
         $this->assertSame(AdministratorRoleResult::Revoked, $this->revoke($member));
 
         Exceptions::assertReportedCount(2);
+    }
+
+    /** The operation stands, so neither log may keep the history from saying so, nor the security one from answering. */
+    public function test_every_operation_on_a_member_is_in_the_history_although_no_log_can_be_written(): void
+    {
+        $actor = $this->administrator();
+        $member = Member::factory()->create();
+        $member->forceFill(['two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
+        $operations = [
+            AdminOperationType::MemberBanned->value => fn () => app(RejectMemberLogin::class)($member, $actor),
+            AdminOperationType::MemberUnbanned->value => fn () => app(AllowMemberLogin::class)($member, $actor),
+            AdminOperationType::MemberMfaDisabled->value => fn () => app(DisableMemberMfaByAdministrator::class)($member, $actor),
+            AdminOperationType::MemberEmailChanged->value => fn () => app(ForceChangeMemberEmail::class)($member, 'new@example.com'),
+            AdminOperationType::SettingsChanged->value => fn () => app(RecordAdminOperation::class)(AdminOperationType::SettingsChanged, $actor),
+            AdminOperationType::MemberWithdrawn->value => fn () => app(WithdrawMember::class)($member, $actor),
+        ];
+
+        config(['logging.default' => 'unwritable', 'logging.channels.unwritable' => ['driver' => 'single', 'path' => '/dev/null/laravel.log'],
+            'logging.channels.security' => ['driver' => 'single', 'path' => '/dev/null/security.log']]);
+        Log::forgetChannel('security');
+        foreach ($operations as $operation) {
+            rescue($operation, report: false);
+        }
+
+        $this->assertSame(array_keys($operations), AdminOperation::where('operation', '!=', AdminOperationType::AdministratorGranted)->orderBy('id')->pluck('operation')->map->value->all());
+    }
+
+    public function test_a_ban_whose_security_event_cannot_be_written_answers_as_done(): void
+    {
+        $member = Member::factory()->create();
+        $this->actingAsAdmin($this->createAdmin());
+        Exceptions::fake();
+        config(['logging.channels.security' => ['driver' => 'single', 'path' => '/dev/null/security.log']]);
+        Log::forgetChannel('security');
+
+        $this->post("/admin/members/{$member->id}/reject-login")->assertSessionHas('status');
+
+        Exceptions::assertReported(UnexpectedValueException::class);
     }
 
     public function test_a_grant_is_refused_for_who_cannot_hold_the_role(): void

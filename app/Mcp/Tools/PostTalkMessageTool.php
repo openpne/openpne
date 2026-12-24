@@ -27,7 +27,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('post-talk-message')]
 #[Title('Post a talk message')]
-#[Description('Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and cannot be edited by these tools afterwards. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified.')]
+#[Description('Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and cannot be edited by these tools afterwards. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified unless they chose no notifications for the room.')]
 #[Writes]
 class PostTalkMessageTool extends TalkTool
 {
@@ -39,10 +39,8 @@ class PostTalkMessageTool extends TalkTool
             return $refused;
         }
 
-        $body = $request->get('body');
-        // This path meets no TrimStrings middleware; a non-string is left as it came for the `string`
-        // rule to refuse rather than coerced.
-        $body = is_string($body) ? trim(TalkBody::normalize($body)) : $body;
+        $body = self::text($request, 'body');
+        $body = is_string($body) ? TalkBody::normalize($body) : $body;
 
         /** @var array{group_id: int, body: string, reply_to_message_id?: int} $validated */
         $validated = Validator::make(
