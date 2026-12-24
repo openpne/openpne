@@ -32,7 +32,7 @@ class ViewerRelationsFlushTest extends TestCase
         // The talk read cursor and the mute flag: columns on group_members, never the membership or
         // the role, and both are written on the render path a memo is warmed for.
         'Features/GroupTalk/TalkReadCursor.php',
-        'Features/GroupTalk/Actions/SetTalkMute.php',
+        'Features/GroupTalk/Actions/SetTalkNotifyLevel.php',
         // Reads group_members to decide who a mention may name; writes mention rows.
         'Features/Timeline/Actions/ResolveMentions.php',
         // The relation definitions themselves.

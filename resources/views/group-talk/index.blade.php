@@ -1,5 +1,7 @@
 @extends('layouts.classic')
 
+@use('App\Features\GroupTalk\TalkNotifyLevel')
+
 @php($title = __(':name talk', ['name' => $group->name]))
 
 @section('title', $title)
@@ -30,11 +32,21 @@
         <div data-timeline-pager><x-classic.stream-pager :older-url="$olderUrl" :newer-url="$newerUrl" /></div>
         @if ($canPost)
             <div class="operation">
-                <form method="POST" action="{{ route('group.talk.mute', $group) }}">
+                <form method="POST" action="{{ route('group.talk.notify', $group) }}">
                     @csrf
-                    <input type="hidden" name="muted" value="{{ $isMuted ? '0' : '1' }}">
+                    <p>
+                        <label>{{ __('Notifications of this %community%') }}
+                            <select name="level">
+                                <option value="">{{ __('As in your notification settings') }}</option>
+                                @foreach (TalkNotifyLevel::cases() as $level)
+                                    <option value="{{ $level->value }}" @selected($notifyLevel === $level)>{{ __($level->label()) }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                    </p>
+                    <p>{{ __($notifyLevel?->description() ?? TalkNotifyLevel::defaultDescription($newMessagesNotified)) }}</p>
                     <ul class="moreInfo button">
-                        <li><input type="submit" class="input_submit" value="{{ $isMuted ? __('Unmute') : __('Mute') }}"></li>
+                        <li><input type="submit" class="input_submit" value="{{ __('Save') }}"></li>
                     </ul>
                 </form>
             </div>

@@ -62,7 +62,7 @@ class NotificationSettingsPageTest extends TestCase
                 ->where('form.groups.4.key', 'group_talk')
                 ->has('form.groups.4.kinds', 2)
                 ->where('form.groups.4.kinds.0.kind', 'group_talk_mention')
-                ->where('form.groups.4.kinds.0.caption', __('When you are mentioned in a %community% talk message (delivered even while the %community% is muted)'))
+                ->where('form.groups.4.kinds.0.caption', __('When you are mentioned in a %community% talk message (except in a %community% whose talk notifications you set to none)'))
                 // Its web toggle reads the site default, which an OSS install leaves at mentions-only.
                 ->where('form.groups.4.kinds.1.kind', 'group_talk_new_message')
                 ->where('form.groups.4.kinds.1.web', false)
@@ -99,20 +99,21 @@ class NotificationSettingsPageTest extends TestCase
             );
     }
 
-    public function test_the_modern_page_lists_the_members_muted_rooms(): void
+    public function test_the_modern_page_lists_the_rooms_with_a_choice_of_their_own(): void
     {
         $member = Member::factory()->create();
         $muted = Group::factory()->create(['name' => 'Anvil']);
-        GroupMember::factory()->create(['group_id' => $muted->getKey(), 'member_id' => $member->getKey(), 'is_talk_muted' => true]);
+        GroupMember::factory()->create(['group_id' => $muted->getKey(), 'member_id' => $member->getKey(), 'talk_notify_level' => 'mentions']);
         $audible = Group::factory()->create(['name' => 'Bellows']);
         GroupMember::factory()->create(['group_id' => $audible->getKey(), 'member_id' => $member->getKey()]);
 
         $this->actingAs($member)->get('/member/config/notifications')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->has('mutedRooms', 1)
-                ->where('mutedRooms.0.id', $muted->getKey())
-                ->where('mutedRooms.0.name', 'Anvil'),
+                ->has('talkRooms', 1)
+                ->where('talkRooms.0.id', $muted->getKey())
+                ->where('talkRooms.0.name', 'Anvil')
+                ->where('talkRooms.0.level', 'mentions'),
             );
     }
 
@@ -348,19 +349,19 @@ class NotificationSettingsPageTest extends TestCase
         $this->assertFalse($never->fresh()->wantsNotification(NotificationKind::TimelineNewPost, NotificationChannel::Mail));
     }
 
-    public function test_classic_category_page_explains_the_talk_settings_reach_and_lists_the_muted_rooms(): void
+    public function test_classic_category_page_explains_the_talk_settings_reach_and_lists_the_rooms_with_their_own(): void
     {
         $member = Member::factory()->create();
         $muted = Group::factory()->create(['name' => 'Anvil']);
-        GroupMember::factory()->create(['group_id' => $muted->getKey(), 'member_id' => $member->getKey(), 'is_talk_muted' => true]);
+        GroupMember::factory()->create(['group_id' => $muted->getKey(), 'member_id' => $member->getKey(), 'talk_notify_level' => 'mentions']);
         $audible = Group::factory()->create(['name' => 'Bellows']);
         GroupMember::factory()->create(['group_id' => $audible->getKey(), 'member_id' => $member->getKey()]);
 
         $this->actingAs($member)->get('/member/config?category=notification')
             ->assertOk()
-            ->assertSee(__('Applies to every %community% you belong to. To quiet one %community%, use Mute on its talk screen.'))
-            ->assertSee(__('Muted %communities%'))
-            ->assertSee('Anvil')
+            ->assertSee(__('Applies to every %community% you belong to. A %community%\'s talk screen has a choice for that %community% alone.'))
+            ->assertSee(__('%Communities% with their own setting'))
+            ->assertSee('Anvil</a> ('.__('Only mentions').')', false)
             ->assertSee(route('group.talk.show', ['group' => $muted->getKey()]), false)
             ->assertDontSee('Bellows');
     }

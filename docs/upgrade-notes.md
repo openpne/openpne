@@ -46,6 +46,12 @@ the rest. Class names leave out the leading `App\`.
   `import * as Tabs from '@radix-ui/react-tabs'`.
 - **`concurrently`** is gone: `composer dev` runs Laravel's `php artisan dev`, which starts the same four processes
   and leaves the others running when one stops. It asks npm for its runner at each start, so it needs the network.
+- **Talk's mute is a choice of three**: the column `group_members.is_talk_muted` is
+  `talk_notify_level` (null, `all`, `mentions` or `none`; a muted room became `mentions`). In `Features\GroupTalk\`,
+  `Actions\SetTalkMute` is `Actions\SetTalkNotifyLevel`, `Queries\MutedTalkRooms` is `Queries\TalkNotifyExceptions`,
+  `GroupTalkPermissions::isMuted()` is `notifyLevel()`, and `GroupTalkNotificationEligibility::canReceive()` is
+  `canReceiveMention()`. The route `group.talk.mute` is `group.talk.notify` and takes `level`, and the talk page has
+  the prop `notifyLevel` where it had `isMuted`.
 
 ## 4.0.0-alpha.5
 

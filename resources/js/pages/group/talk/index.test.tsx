@@ -41,7 +41,7 @@ vi.mock('@inertiajs/react', () => ({
 vi.mock('@/lib/chat/use-chat-stream', () => ({ useChatStream: () => world.stream }));
 vi.mock('@/lib/chat/use-mark-read', () => ({ useMarkRead: () => {} }));
 vi.mock('./composer', () => ({ TalkComposer: ({ replyTo }: { replyTo: TalkMessage | null }) => <p>answering {replyTo?.body ?? 'nobody'}</p> }));
-vi.mock('./mute-toggle', () => ({ TalkMuteToggle: () => null }));
+vi.mock('@/components/talk-notify-menu', () => ({ TalkNotifyMenu: () => null }));
 
 vi.mock('./message-row', () => ({
     TalkMessageRow: ({ message: row, reactions, onReply }: { message: TalkMessage; reactions: TalkRowReactions; onReply: () => void }) => {
@@ -81,7 +81,8 @@ beforeEach(() => {
         anchor: null,
         canPost: true,
         isMember: true,
-        isMuted: false,
+        notifyLevel: null,
+        newMessagesNotified: true,
         talkUnreadSnapshot: null,
         reactionsVersion: 0,
         reactionVocabulary: offering('👍'),

@@ -77,11 +77,11 @@ class TalkNewMessageNotificationTest extends TalkTestCase
             ->handle(app(GroupTalkBroadcastRecipients::class), app(MailTemplateService::class));
     }
 
-    private function mute(Group $group, Member $member): void
+    private function choose(Group $group, Member $member, string $level): void
     {
         DB::table('group_members')
             ->where('group_id', $group->getKey())->where('member_id', $member->getKey())
-            ->update(['is_talk_muted' => true]);
+            ->update(['talk_notify_level' => $level]);
     }
 
     private function readUpTo(Member $member, GroupMessage $message): void
@@ -122,9 +122,10 @@ class TalkNewMessageNotificationTest extends TalkTestCase
 
         Notification::assertNothingSent();
         $this->assertNotEmpty($queries, 'the job must have run — an empty log would pass the check below for free');
-        $this->assertTrue(
-            $queries->filter(fn (string $query): bool => str_contains($query, 'group_members'))->isEmpty(),
-            'a mentions-only site must exit before the audience query',
+        $this->assertSame(
+            [1, 0],
+            [$queries->filter(fn (string $query): bool => str_contains($query, 'talk_notify_level'))->count(), $queries->filter(fn (string $query): bool => str_contains($query, 'member_blocks'))->count()],
+            'a mentions-only site must exit after asking whether anyone wants every message, before the audience query',
         );
     }
 
@@ -184,32 +185,54 @@ class TalkNewMessageNotificationTest extends TalkTestCase
         Notification::assertSentTo($other, GroupTalkMessagePostedNotification::class);
     }
 
-    public function test_a_muted_member_hears_nothing(): void
+    public function test_a_member_who_quieted_the_room_hears_nothing(): void
     {
         Notification::fake();
         $this->notifyEveryMessage();
         $group = $this->group();
         $author = $this->memberOf($group);
-        $muted = $this->joined($group);
-        $this->mute($group, $muted);
+        $quiet = $this->joined($group);
+        $this->choose($group, $quiet, 'mentions');
 
         $this->broadcast($this->message($group, $author));
 
-        Notification::assertNotSentTo($muted, GroupTalkMessagePostedNotification::class);
+        Notification::assertNotSentTo($quiet, GroupTalkMessagePostedNotification::class);
     }
 
     /** The audience query itself, not just the delivery gate that runs after it. */
-    public function test_the_audience_query_leaves_out_a_muted_member(): void
+    public function test_the_audience_query_leaves_out_a_member_who_quieted_the_room(): void
     {
         $group = $this->group();
         $author = $this->memberOf($group);
-        $muted = $this->joined($group);
+        $quiet = $this->joined($group);
         $listening = $this->joined($group, 'Carol');
-        $this->mute($group, $muted);
+        $this->choose($group, $quiet, 'mentions');
 
         $audience = app(GroupTalkBroadcastRecipients::class)->viewers($group, $author)->pluck('id')->all();
 
         $this->assertSame([$listening->getKey()], $audience);
+    }
+
+    public function test_a_room_set_to_every_message_outranks_the_settings_and_leaves_mail_to_them(): void
+    {
+        $group = $this->group();
+        $author = $this->memberOf($group);
+        [$chose, $refused, $elsewhere] = [$this->joined($group), $this->joined($group, 'Carol'), $this->joined($group, 'Dave')];
+        $this->choose($group, $chose, 'all');
+        $this->choose($group, $refused, 'all');
+        DB::table('group_members')->insert(['group_id' => $this->group()->getKey(), 'member_id' => $elsewhere->getKey(), 'role' => 1, 'talk_notify_level' => 'all', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->broadcast($this->message($group, $author));
+
+        $this->assertSame([1, 1, 0], array_map(fn (Member $member): int => $this->roomRows($member, $group)->count(), [$chose, $refused, $elsewhere]));
+        $this->assertSame(0, $this->sentMailCount());
+
+        $this->notifyEveryMessage();
+        $refused->setNotificationSetting(NotificationKind::GroupTalkNewMessage, NotificationChannel::Web, false);
+        $newest = $this->message($group, $author, 'again');
+        $this->broadcast($newest);
+
+        $this->assertSame((int) $newest->getKey(), $this->roomRows($refused, $group)->first()->data['message_id']);
     }
 
     public function test_banned_and_blocked_members_are_excluded(): void
@@ -319,7 +342,8 @@ class TalkNewMessageNotificationTest extends TalkTestCase
     public static function changedAfterEnqueue(): array
     {
         return [
-            'muted the room' => ['mute'],
+            'wants only mentions' => ['mentions'],
+            'wants nothing' => ['none'],
             'left the group' => ['leave'],
             'read the message' => ['read'],
         ];
@@ -338,7 +362,7 @@ class TalkNewMessageNotificationTest extends TalkTestCase
         $this->assertTrue($notification->shouldSend($target, 'database'));
 
         match ($change) {
-            'mute' => $this->mute($group, $target),
+            'mentions', 'none' => $this->choose($group, $target, $change),
             'leave' => DB::table('group_members')->where('member_id', $target->getKey())->delete(),
             'read' => $this->readUpTo($target, $message),
         };

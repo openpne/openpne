@@ -8,7 +8,7 @@ use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTalk\Actions\MarkTalkRead;
-use App\Features\GroupTalk\Actions\SetTalkMute;
+use App\Features\GroupTalk\Actions\SetTalkNotifyLevel;
 use App\Features\GroupTalk\Actions\UpdateGroupMessage;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\Queries\GroupTalkMentionCandidates;
@@ -30,9 +30,13 @@ use App\Http\Requests\GroupTalk\MarkTalkReadRequest;
 use App\Http\Requests\GroupTalk\StoreGroupMessageRequest;
 use App\Http\Requests\GroupTalk\UpdateGroupMessageRequest;
 use App\LinkCard\LinkCardSync;
+use App\Mail\Template\MailTemplate;
+use App\Mail\Template\MailTemplateService;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Notifications\Settings\NotificationChannel;
+use App\Notifications\Settings\NotificationKind;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use Carbon\CarbonImmutable;
@@ -41,6 +45,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Inertia\Inertia;
@@ -108,7 +113,8 @@ class GroupTalkController extends Controller
             'reactionVocabulary' => ReactionVocabulary::offered(),
             'permissions' => $permissions,
             'canPost' => $permissions->canPost,
-            'isMuted' => $permissions->canPost && GroupTalkPermissions::isMuted($group, $viewer),
+            'notifyLevel' => $permissions->canPost ? GroupTalkPermissions::notifyLevel($group, $viewer) : null,
+            'newMessagesNotified' => $permissions->canPost && self::newMessagesNotified($viewer),
             'replyTo' => $permissions->canPost ? $this->liveMessage($group, $request->query('reply') ?? old('reply_to_message_id')) : null,
             'olderUrl' => $olderCursor === null ? null : route('group.talk.show', ['group' => $group, 'before' => $olderCursor]),
             'newerUrl' => $isHead ? null : route('group.talk.show', $group),
@@ -131,10 +137,11 @@ class GroupTalkController extends Controller
             'page' => GroupMessageSerializer::page($page, $permissions, $reactions($viewer, GroupMessage::class, $page->messages->map(fn (GroupMessage $message): int => (int) $message->getKey())->all()), $replies($group, $page->messages)),
             'anchor' => $anchor === null ? null : ['messageId' => $anchor->getKey()],
             'canPost' => $permissions->canPost,
-            // Only a member holds a cursor or a mute, so only a member is offered either.
+            // Only a member holds a cursor or a notification choice, so only a member is offered either.
             'isMember' => $permissions->canPost,
             'joinPending' => ! $permissions->canPost && GroupMembership::isPending($group, $viewer),
-            'isMuted' => $permissions->canPost && GroupTalkPermissions::isMuted($group, $viewer),
+            'notifyLevel' => $permissions->canPost ? GroupTalkPermissions::notifyLevel($group, $viewer)?->value : null,
+            'newMessagesNotified' => $permissions->canPost && self::newMessagesNotified($viewer),
             // Fixed at render time: the divider names the line the reader opened on, while the
             // shared `unread` badge prop goes on tracking the live count.
             'talkUnreadSnapshot' => GroupMessageSerializer::unreadSnapshot($snapshot),
@@ -379,22 +386,30 @@ class GroupTalkController extends Controller
         return response()->noContent();
     }
 
-    public function mute(Request $request, Group $group, SetTalkMute $action): Response|RedirectResponse
+    public function setNotifyLevel(Request $request, Group $group, SetTalkNotifyLevel $action): Response|RedirectResponse
     {
         abort_unless(GroupTalkAccess::canView($group, $this->viewer()), 404);
-        $muted = (bool) $request->validate(['muted' => ['required', 'boolean']])['muted'];
+        $level = TalkNotifyLevel::tryFrom((string) $request->validate(['level' => ['present', 'nullable', Rule::enum(TalkNotifyLevel::class)]])['level']);
 
         try {
-            $action($this->viewer(), $group, $muted);
+            $action($this->viewer(), $group, $level);
         } catch (GroupTalkActionException) {
             abort(404);
         }
 
         if (! $request->wantsJson()) {
-            return redirect()->route('group.talk.show', $group)->with('status', $muted ? __('Muted.') : __('Unmuted.'));
+            return redirect()->route('group.talk.show', $group)->with('status', __('Settings updated.'));
         }
 
         return response()->noContent();
+    }
+
+    /** What a room with no choice of its own does, for the words beside that option. */
+    private static function newMessagesNotified(Member $viewer): bool
+    {
+        return $viewer->wantsNotification(NotificationKind::GroupTalkNewMessage, NotificationChannel::Web)
+            || ($viewer->wantsNotification(NotificationKind::GroupTalkNewMessage, NotificationChannel::Mail)
+                && app(MailTemplateService::class)->isEnabled(MailTemplate::GroupTalkMessageNotified));
     }
 
     public function edit(Request $request, Group $group, GroupMessage $message): View|RedirectResponse

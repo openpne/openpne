@@ -1,5 +1,6 @@
 @extends('layouts.classic')
 
+@use('App\Features\GroupTalk\TalkNotifyLevel')
 @use('App\Support\Surface')
 @use('App\Features\Member\MemberConfigCategory')
 @use('App\Support\LocalizedDate')
@@ -164,7 +165,7 @@
                             <tr><th colspan="2">{{ $group['caption'] }}</th></tr>
                             @if ($group['key'] === 'group_talk')
                                 <tr>
-                                    <td colspan="2">{{ __('Applies to every %community% you belong to. To quiet one %community%, use Mute on its talk screen.') }}</td>
+                                    <td colspan="2">{{ __('Applies to every %community% you belong to. A %community%\'s talk screen has a choice for that %community% alone.') }}</td>
                                 </tr>
                             @endif
                             @foreach ($group['kinds'] as $kind)
@@ -188,15 +189,15 @@
                                     </td>
                                 </tr>
                             @endforeach
-                            {{-- The rooms quieted one at a time, where the settings they are the exceptions to
-                                 are. Unmuting stays on the talk screen, which is where the control lives. --}}
-                            @if ($group['key'] === 'group_talk' && count($mutedTalkRooms) > 0)
+                            {{-- The rooms with a choice of their own, where the settings they are the exceptions to
+                                 are. Changing it stays on the talk screen, which is where the control lives. --}}
+                            @if ($group['key'] === 'group_talk' && count($talkNotifyExceptions) > 0)
                                 <tr>
-                                    <th>{{ __('Muted %communities%') }}</th>
+                                    <th>{{ __('%Communities% with their own setting') }}</th>
                                     <td>
                                         <ul>
-                                            @foreach ($mutedTalkRooms as $room)
-                                                <li><a href="{{ route('group.talk.show', ['group' => $room['id']]) }}">{{ $room['name'] }}</a></li>
+                                            @foreach ($talkNotifyExceptions as $room)
+                                                <li><a href="{{ route('group.talk.show', ['group' => $room['id']]) }}">{{ $room['name'] }}</a> ({{ __(TalkNotifyLevel::from($room['level'])->label()) }})</li>
                                             @endforeach
                                         </ul>
                                     </td>

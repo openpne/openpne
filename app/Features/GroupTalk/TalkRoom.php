@@ -10,6 +10,7 @@ final class TalkRoom
     public function __construct(
         public readonly Group $group,
         public readonly int $unread,
+        /** The member quieted it, whether or not a mention still gets through. */
         public readonly bool $muted,
         public readonly ?GroupMessage $latest,
         /** How many of the unread name the viewer, or null when the read did not ask. */

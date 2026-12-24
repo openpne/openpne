@@ -125,7 +125,7 @@ class UnreadTalkTest extends TalkTestCase
         ]);
 
         $this->actingAs($viewer)
-            ->postJson("/groups/{$group->getKey()}/talk/mute", ['muted' => true])
+            ->postJson("/groups/{$group->getKey()}/talk/notify", ['level' => 'mentions'])
             ->assertNoContent();
 
         $this->assertSame(0, $this->navCount($viewer), 'a muted group is not what the nav badge is for');
