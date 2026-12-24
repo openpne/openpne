@@ -30,8 +30,6 @@ class LegacyUploadFileController extends Controller
 
         $headers = ['Cache-Control' => 'private, max-age=0, must-revalidate'];
 
-        return FileResponse::isRaster($found)
-            ? $responses->inline($request, $found, $headers)
-            : $responses->attachment($request, $found, $headers);
+        return $responses->send($request, $found, $headers);
     }
 }

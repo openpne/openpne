@@ -254,7 +254,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
     }, [claimMove, fetchPage, fold]);
 
     const send = useCallback(
-        async (body: string, images: File[] = [], appendFields?: (form: FormData) => void) => {
+        async (body: string, images: File[] = [], appendFields?: (form: FormData) => void): Promise<number> => {
             if (endpoints.send === undefined) {
                 throw new Error('this conversation is read-only: no send endpoint was declared');
             }
@@ -297,6 +297,8 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             // What was written just before this one is not on screen yet, and the row now below it is
             // about to be reported as read.
             pollNow.current();
+
+            return message.id;
         },
         [endpoints, fold, returnToLatest],
     );

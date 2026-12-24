@@ -165,7 +165,7 @@ export default function GroupTalkIndex() {
     const streamSend = stream.send;
     const generation = stream.generation;
     const position = useChatPosition(stream, 'data-talk-message-id', anchor?.messageId ?? null);
-    const { atLatest, atBottom, arrivals, highlightId, follow } = position;
+    const { atLatest, atBottom, arrivals, highlightId, landOn } = position;
 
     // Reported only from the foot of the live window (docs/internals/group-talk.md, "Mark-read is
     // client-named, server-resolved, and monotonic").
@@ -205,7 +205,7 @@ export default function GroupTalkIndex() {
 
     const send = async (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string, poll?: PollDraft) => {
         const parent = replyTo;
-        await follow(() => streamSend(body, images, (form) => {
+        const id = await streamSend(body, images, (form) => {
             appendMentions(mentions)(form);
             if (sticker !== undefined) {
                 form.append('sticker', sticker);
@@ -217,7 +217,8 @@ export default function GroupTalkIndex() {
             if (parent !== null) {
                 form.append('reply_to_message_id', String(parent.message.id));
             }
-        }));
+        });
+        landOn(id);
         // Reached only when the write lands, and cleared only if it is still the reply just sent: a
         // refusal leaves the staged reply standing, and one staged mid-flight survives.
         setReplyTo((current) => (current?.message.id === parent?.message.id && current?.press === parent?.press ? null : current));
@@ -225,8 +226,8 @@ export default function GroupTalkIndex() {
 
     // Stable, since every poll in the list hears of a change to it. Never in answer to the staged message.
     const postHere = useCallback(
-        (body: string) => follow(() => streamSend(body, [])),
-        [streamSend, follow],
+        async (body: string) => landOn(await streamSend(body, [])),
+        [streamSend, landOn],
     );
 
     // No message id is this endpoint's "read through the latest", resolved server-side

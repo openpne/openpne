@@ -26,7 +26,7 @@ class FileResponse
     }
 
     /**
-     * The validator is the canonical's cache key, checked before any bytes are read; $headers carries
+     * The one way out for a file, so that no route can send a picture as it was uploaded; $headers carries
      * the route's own Cache-Control.
      *
      * @param  array<string, string>  $headers
@@ -34,7 +34,22 @@ class FileResponse
      * @throws CanonicalUnavailableException
      * @throws ImageProcessorUnavailableException
      */
-    public function inline(Request $request, File $file, array $headers): Response
+    public function send(Request $request, File $file, array $headers): Response
+    {
+        return self::isRaster($file)
+            ? $this->inline($request, $file, $headers)
+            : $this->attachment($request, $file, $headers);
+    }
+
+    /**
+     * The validator is the canonical's cache key, checked before any bytes are read.
+     *
+     * @param  array<string, string>  $headers
+     *
+     * @throws CanonicalUnavailableException
+     * @throws ImageProcessorUnavailableException
+     */
+    private function inline(Request $request, File $file, array $headers): Response
     {
         $format = (string) $file->imageFormat();
         $headers += [
@@ -61,7 +76,7 @@ class FileResponse
      *
      * @param  array<string, string>  $headers
      */
-    public function attachment(Request $request, File $file, array $headers): Response
+    private function attachment(Request $request, File $file, array $headers): Response
     {
         $headers += [
             'Content-Type' => 'application/octet-stream',

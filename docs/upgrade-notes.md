@@ -52,6 +52,8 @@ the rest. Class names leave out the leading `App\`.
   `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
   is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on
   the moved screens.
+- **`Files\FileResponse::inline()` and `attachment()`** are private: `send()` takes the same arguments and picks one by the
+  file's type, so that no route sends a picture as it was uploaded.
 - **`phpseclib/phpseclib`** is no longer installed: `replace` in `composer.json` leaves it out. OpenPNE used it only
   to make the keys of `passport:keys`, which OpenSSL now makes. A site whose own code or added package uses it
   takes that line out and runs `composer update phpseclib/phpseclib`. In `tests/Feature/Architecture/LeftOutPackagesTest.php`

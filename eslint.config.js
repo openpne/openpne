@@ -134,7 +134,7 @@ export default tseslint.config(
         rules: {
             '@typescript-eslint/no-floating-promises': [
                 'error',
-                { allowForKnownSafeCalls: [{ from: 'package', name: ['test', 'describe', 'it'], package: 'node:test' }] },
+                { allowForKnownSafeCalls: [{ from: 'package', name: ['test', 'describe', 'it', 'suite', 'skip', 'only', 'todo'], package: 'node:test' }] },
             ],
         },
     },

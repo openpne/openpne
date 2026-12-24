@@ -16,10 +16,14 @@ class GroupMembershipWritersTest extends TestCase
 {
     public function test_every_writer_of_a_membership_snapshots_the_read_cursor(): void
     {
-        $writes = "/\\bmembers\\(\\)->\\w*(create|insert|save|attach|sync)\\w*\\(|table\\('group_members'\\)->\\w*(insert|upsert)\\w*\\(|\\bGroupMember::(query\\(\\)->)?\\w*(create|insert|upsert)\\w*\\(|new GroupMember\\b/i";
+        // Without spaces, so that a chain broken over lines is the same chain.
+        $writes = "/->(members|groupMemberships)\\(\\)->\\w*(create|insert|save|attach|sync)\\w*\\(|table\\('group_members'\\)->\\w*(insert|upsert)\\w*\\(|\\bGroupMember::(query\\(\\)->)?\\w*(create|insert|upsert)\\w*\\(|newGroupMember\\b/i";
 
         $found = [];
-        foreach ((new Finder)->files()->in(app_path())->exclude('Upgrade')->name('*.php')->contains($writes) as $file) {
+        foreach ((new Finder)->files()->in(app_path())->exclude('Upgrade')->name('*.php') as $file) {
+            if (preg_match($writes, (string) preg_replace('/\s+/', '', $file->getContents())) !== 1) {
+                continue;
+            }
             $path = 'app/'.str_replace('\\', '/', $file->getRelativePathname());
             $found[] = $path;
             $this->assertStringContainsString('TalkReadCursor::snapshot(', $file->getContents(), "{$path} adds a member without the read cursor");

@@ -72,11 +72,12 @@ export default function MessageConversation() {
     const scrollDayAt = scrollDay.index === null ? null : (messages[scrollDay.index]?.createdAt ?? null);
 
     const send = async (body: string, images: File[], sticker?: string) => {
-        await position.follow(() => streamSend(body, images, (form) => {
+        const id = await streamSend(body, images, (form) => {
             if (sticker !== undefined) {
                 form.append('sticker', sticker);
             }
-        }));
+        });
+        position.landOn(id);
     };
 
     // Built once so the list's bottom rhythm and the pill's offset answer to the same fact: whether

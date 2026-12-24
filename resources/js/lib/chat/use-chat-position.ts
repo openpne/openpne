@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { arrivalsAfter, type ChatSeenMark } from './arrivals.ts';
 import type { ChatStreamRow } from './types';
 import type { useChatStream } from './use-chat-stream.ts';
@@ -50,9 +50,10 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
     const [highlightId, setHighlightId] = useState(landing.current);
 
     const pinned = useRef(true);
-    // The reader's own write is out. Apart from the pin, which any scroll before the answer rewrites: the
-    // phone's tabs coming back under the composer make one.
-    const following = useRef(false);
+    // The message the reader has just written. Apart from the pin, which any scroll before the answer
+    // rewrites: the phone's tabs coming back under the composer make one.
+    const [written, setWritten] = useState<number | null>(null);
+    const landedOn = useRef<number | null>(null);
     const heldRow = useRef<{ id: number; top: number; generation: number } | null>(null);
     // A move the reader asked for, spent on the first render whose generation has moved past the one
     // it was asked from (docs/internals/group-talk.md, "Two windows, never mixed").
@@ -112,6 +113,20 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
         const grew = document.documentElement.scrollHeight > height.current;
         height.current = document.documentElement.scrollHeight;
 
+        if (written !== landedOn.current) {
+            landedOn.current = written;
+            if (atLatest) {
+                // The newest thing the reader did, so whatever was still being waited for is dropped.
+                goTo.current = null;
+                heldRow.current = null;
+                pinned.current = true;
+                toFoot();
+                setAtBottom(true);
+
+                return;
+            }
+        }
+
         const asked = goTo.current;
         if (asked !== null && asked.from !== generation) {
             goTo.current = null;
@@ -150,12 +165,10 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
 
         // Only the live window follows new arrivals: "load newer" appends a page the reader is about
         // to read, and scrolling past it would be the page taking their place away.
-        if ((arrived || grew) && (pinned.current || following.current) && atLatest) {
-            following.current = following.current && !arrived;
-            pinned.current = true;
+        if ((arrived || grew) && pinned.current && atLatest) {
             toFoot();
         }
-    }, [messages, atLatest, generation, rowAttribute]);
+    }, [messages, atLatest, generation, rowAttribute, written]);
 
     // The move is claimed before the read, since what it lands on may be committed before the read
     // resolves; a read that brings nothing back gives it up again, if it is still the one asked for.
@@ -177,18 +190,9 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
          *  gate of its own: everything loaded there is older than the mark. */
         arrivals: arrivalsAfter(messages, seen),
         highlightId,
-        /** Runs the reader's own write, which lands them on their own words wherever they were reading.
-         *  Claimed before it goes out, since what it commits may be rendered before its answer is handled. */
-        follow: useCallback(async (write: () => Promise<void>): Promise<void> => {
-            following.current = true;
-            try {
-                await write();
-            } catch (failure) {
-                following.current = false;
-                throw failure;
-            }
-            setAtBottom(true);
-        }, []),
+        /** The reader has written the message of this id: they are brought to their own words, wherever
+         *  they were reading. Not before the write is answered, since it may be refused. */
+        landOn: setWritten,
         loadOlder: () => {
             const first = messages[0];
             const element = first === undefined ? null : rowOf(rowAttribute, first.id);

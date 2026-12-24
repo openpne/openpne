@@ -138,35 +138,47 @@ test('a message that is not loaded cannot be jumped to by its row', () => {
     expect(result.current.jumpToRow(99)).toBe(false);
 });
 
-test('the reader who writes is brought to their words, though a scroll came between the press and the answer', async () => {
+test('the reader who writes is brought to their words once the write is answered, and only then', () => {
     const { result, rerender } = position(stream());
     leaveTheFoot();
     vi.mocked(window.scrollTo).mockClear();
 
-    await act(async () => {
-        const sent = result.current.follow(async () => {});
-        fireEvent.scroll(window);
-        await sent;
-    });
-    height = 5100;
+    // Someone else wrote while the reader's own was out.
     rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4)] }) });
-    expect(window.scrollTo).toHaveBeenCalledWith({ top: 5100 });
+    expect(window.scrollTo).not.toHaveBeenCalled();
 
-    // Spent: the next one that arrives while they read back moves nobody.
+    height = 5100;
+    const answered = stream({ messages: [message(1), message(2), message(3), message(4), message(5)] });
+    rerender({ on: answered });
+    act(() => result.current.landOn(5));
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 5100 }]]);
+
     fireEvent.scroll(window);
     vi.mocked(window.scrollTo).mockClear();
+    rerender({ on: stream({ messages: [...answered.messages, message(6)] }) });
+    expect(window.scrollTo).not.toHaveBeenCalled();
+});
+
+test('a write answered after the reader went back to a history window moves nobody, then or later', () => {
+    const { result, rerender } = position(stream({ window: { kind: 'history' } }), 2);
+    leaveTheFoot();
+    vi.mocked(window.scrollTo).mockClear();
+
+    act(() => result.current.landOn(5));
     rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4), message(5)] }) });
     expect(window.scrollTo).not.toHaveBeenCalled();
 });
 
-test('a refused write leaves the reader where they were when someone else writes', async () => {
-    const { result, rerender } = position(stream());
+test('older messages that land after the reader wrote do not take them off their words', () => {
+    const { result, rerender } = position(stream({ messages: [message(2), message(3)] }));
     leaveTheFoot();
+    act(() => result.current.loadOlder());
+    rerender({ on: stream({ messages: [message(2), message(3), message(4)] }) });
+    act(() => result.current.landOn(4));
     vi.mocked(window.scrollTo).mockClear();
 
-    await act(async () => {
-        await expect(result.current.follow(() => Promise.reject(new Error('refused')))).rejects.toThrow('refused');
-    });
+    height = 6000;
     rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4)] }) });
-    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(window.scrollBy).not.toHaveBeenCalled();
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 6000 });
 });
