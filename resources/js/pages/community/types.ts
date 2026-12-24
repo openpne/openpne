@@ -161,6 +161,7 @@ export interface EventSummary {
     author: TopicAuthor | null;
     bumpedAt: string; // ISO 8601: the last comment's instant, or the post's when there is none
     openDate: string; // Y-m-d civil date, no instant — format with civilDate, never as an instant
+    openTime: string | null; // H:i on the site's clock
 }
 
 export interface EventDetail {
@@ -178,6 +179,7 @@ export interface EventDetail {
     editedAt: string | null; // set by a name or body edit
     reactions: ReactionChip[];
     openDate: string; // Y-m-d (date only)
+    openTime: string | null; // H:i on the site's clock
     openDateComment: string;
     area: string;
     areaVideos: VideoData[];

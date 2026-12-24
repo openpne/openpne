@@ -10,6 +10,7 @@ export interface CommunityActivityEntry {
     commentCount: number;
     participantCount: number | null; // event roster size; null on topics (no roster)
     openDate: string | null; // Y-m-d on events; null on topics
+    openTime: string | null; // H:i, on an event that has one
     group: { id: number; name: string; imageUrl: string | null };
     bumpedAt: string;
 }
@@ -31,7 +32,7 @@ export function ActivityRow({ entry }: { entry: CommunityActivityEntry }) {
                     <BoardStamp commentCount={entry.commentCount} bumpedAt={entry.bumpedAt} />
                 ) : (
                     <>
-                        {t('Open date')}: <CivilDate value={entry.openDate} />
+                        {t('Open date')}: <CivilDate value={entry.openDate} time={entry.openTime} />
                         <EventBoardStamp commentCount={entry.commentCount} bumpedAt={entry.bumpedAt} />
                     </>
                 )

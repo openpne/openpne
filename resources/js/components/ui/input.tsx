@@ -31,10 +31,10 @@ export function Input({ className, variant, ...props }: Props) {
         <input
             className={cn(
                 inputVariants({ variant }),
-                // iOS Safari sizes a date field by its own UA rules and ignores the author width, so
+                // iOS Safari sizes a date or time field by its own UA rules and ignores the author width, so
                 // appearance-none puts the box back under this stylesheet and the value part is
                 // left-aligned to sit like every other input's text.
-                props.type === 'date' && 'appearance-none [&::-webkit-date-and-time-value]:text-left',
+                (props.type === 'date' || props.type === 'time') && 'appearance-none [&::-webkit-date-and-time-value]:text-left',
                 className,
             )}
             {...props}

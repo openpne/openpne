@@ -90,7 +90,7 @@ export default function GroupEventShow() {
                 <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
                     <dt className="text-muted-foreground">{t('Open date')}</dt>
                     <dd>
-                        <CivilDate value={event.openDate} weekday />
+                        <CivilDate value={event.openDate} time={event.openTime} weekday />
                         {event.openDateComment && <span className="text-muted-foreground"> ({event.openDateComment})</span>}
                     </dd>
                     {event.area && (

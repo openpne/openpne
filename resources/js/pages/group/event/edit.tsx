@@ -22,6 +22,7 @@ interface EditEvent {
     body: string;
     format: string; // BodyFormat: 'plain' | 'op3' | 'markdown'
     openDate: string; // Y-m-d
+    openTime: string | null; // H:i
     openDateComment: string;
     area: string;
     applicationDeadline: string | null; // Y-m-d
@@ -49,6 +50,7 @@ export default function GroupEventEdit() {
         name: event?.name ?? '',
         body: event?.body ?? '',
         open_date: event?.openDate ?? '',
+        open_time: event?.openTime ?? '',
         open_date_comment: event?.openDateComment ?? '',
         area: event?.area ?? '',
         application_deadline: event?.applicationDeadline ?? '',
@@ -95,9 +97,15 @@ export default function GroupEventEdit() {
                         <Input id="name" type="text" required value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
                     </Field>
 
-                    <Field label={t('Open date')} htmlFor="open_date" error={form.errors.open_date}>
-                        <Input id="open_date" type="date" required value={form.data.open_date} onChange={(e) => form.setData('open_date', e.target.value)} />
-                    </Field>
+                    <div className="flex flex-wrap gap-4">
+                        <Field label={t('Open date')} htmlFor="open_date" error={form.errors.open_date} className="min-w-0 flex-1 basis-41">
+                            <Input id="open_date" type="date" required value={form.data.open_date} onChange={(e) => form.setData('open_date', e.target.value)} />
+                        </Field>
+
+                        <Field label={t('Start time')} htmlFor="open_time" error={form.errors.open_time} className="min-w-0 flex-1 basis-33">
+                            <Input id="open_time" type="time" value={form.data.open_time} onChange={(e) => form.setData('open_time', e.target.value)} />
+                        </Field>
+                    </div>
 
                     <Field label={t('Note')} htmlFor="open_date_comment">
                         <Input id="open_date_comment" type="text" value={form.data.open_date_comment} onChange={(e) => form.setData('open_date_comment', e.target.value)} />

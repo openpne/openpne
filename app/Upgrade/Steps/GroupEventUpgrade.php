@@ -47,10 +47,11 @@ class GroupEventUpgrade extends UpgradeStep
      * format stays at its plain default and edited_at null: OpenPNE 3 community events carry no
      * rich-text decoration and cannot tell an edit from a comment. link_card_id / link_card_synced_at
      * stay null: OpenPNE 3 has no equivalent, and a null link_card_synced_at is the "never examined"
-     * state the read path fetches a card for.
+     * state the read path fetches a card for. open_time stays null: OpenPNE 3 has the time only in the free
+     * text of open_date_comment, which is carried as written; a time misread out of it would mislead.
      */
     public function targetDefaults(): array
     {
-        return ['format', 'link_card_id', 'link_card_synced_at', 'edited_at'];
+        return ['format', 'link_card_id', 'link_card_synced_at', 'edited_at', 'open_time'];
     }
 }

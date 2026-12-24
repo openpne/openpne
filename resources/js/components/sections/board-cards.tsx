@@ -36,7 +36,7 @@ export function BoardCards({ rows, icon: Icon }: { rows: BoardCardRow[]; icon: L
                                 <Icon className="size-4 shrink-0 text-primary" aria-hidden />
                                 <span className="min-w-0 truncate text-base text-foreground">{row.name}</span>
                             </span>
-                            <span className="ml-auto shrink-0 text-xs text-muted-foreground">{row.date}</span>
+                            <span className="ml-auto max-w-full text-xs text-muted-foreground">{row.date}</span>
                         </div>
                         {(row.commentCount > 0 || (row.participantCount ?? 0) > 0) && (
                             <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">

@@ -42,7 +42,7 @@ export default function GroupEventIndex() {
                                     content={event.name}
                                     date={
                                         <>
-                                            {t('Open date')}: <CivilDate value={event.openDate} weekday />
+                                            {t('Open date')}: <CivilDate value={event.openDate} time={event.openTime} weekday />
                                             <EventBoardStamp commentCount={event.commentCount} bumpedAt={event.bumpedAt} />
                                         </>
                                     }

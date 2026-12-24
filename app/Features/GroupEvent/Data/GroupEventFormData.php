@@ -20,5 +20,8 @@ final readonly class GroupEventFormData
         public ?int $capacity,
         // null when the request omitted format: create defaults to Plain, update preserves the current.
         public ?BodyFormat $format = null,
+        // H:i, or '' for no time. Null when the request omitted the field, as a form opened before the
+        // field existed does: update then preserves the current.
+        public ?string $open_time = null,
     ) {}
 }

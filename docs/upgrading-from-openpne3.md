@@ -611,6 +611,8 @@ change from a problem when you go through it.
 - **Sub-admins** — a community's sub-admins can delete anyone's topic, event or comment in their
   group, which OpenPNE 3 left to the admin alone. Editing another member's topic or event is still
   the admin's.
+- **Event start time** — events have a start time field of their own, which OpenPNE 3 had not. An
+  upgraded event has it empty, and a time written in the note beside the date stays there as written.
 - **Admin hand-over** — when a community's only admin leaves the site, the longest-standing member
   takes over (OpenPNE 3 preferred a sub-admin), and any pending hand-over is cancelled rather than
   left to replace that member. A hand-over request still pending in OpenPNE 3 is carried until it is

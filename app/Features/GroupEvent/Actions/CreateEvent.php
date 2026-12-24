@@ -37,6 +37,7 @@ class CreateEvent
                 'name' => $data->name,
                 'body' => $data->body,
                 'open_date' => $data->open_date,
+                'open_time' => $data->open_time ?: null,
                 'open_date_comment' => $data->open_date_comment,
                 'area' => $data->area,
                 'application_deadline' => $data->application_deadline,

@@ -55,6 +55,7 @@ const event: EventDetail = {
     createdAt: '2026-09-19T10:00:00+09:00',
     editedAt: null,
     openDate: '2026-10-01',
+    openTime: null,
     openDateComment: '',
     area: '',
     areaVideos: [],

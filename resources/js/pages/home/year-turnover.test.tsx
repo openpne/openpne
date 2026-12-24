@@ -62,6 +62,7 @@ test('an event row left open into the new year takes the old year on', () => {
                     id: 5,
                     name: 'Last walk',
                     openDate: '2026-12-31',
+                    openTime: null,
                     participantCount: 0,
                     commentCount: 0,
                     bumpedAt: '2026-12-01T00:00:00Z',

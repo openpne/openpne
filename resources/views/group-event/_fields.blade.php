@@ -19,7 +19,10 @@
     <td>
         {{-- A native date input, kept on purpose; OpenPNE 3 drew a year input with month / day selects. --}}
         <input type="date" class="input_text" id="community_event_open_date" name="open_date" value="{{ old('open_date', $e?->open_date?->format('Y-m-d')) }}" required>
+        <label for="community_event_open_time">{{ __('Start time') }}</label>
+        <input type="time" class="input_text" id="community_event_open_time" name="open_time" value="{{ old('open_time', $e?->open_time) }}">
         @error('open_date')<p class="error">{{ $message }}</p>@enderror
+        @error('open_time')<p class="error">{{ $message }}</p>@enderror
     </td>
 </tr>
 <tr>

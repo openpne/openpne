@@ -210,6 +210,7 @@ class GroupEventController extends Controller
                     'body' => $event->body,
                     'format' => $event->format->value,
                     'openDate' => $event->open_date->format('Y-m-d'),
+                    'openTime' => $event->open_time,
                     'openDateComment' => $event->open_date_comment ?? '',
                     'area' => $event->area ?? '',
                     'applicationDeadline' => $event->application_deadline?->format('Y-m-d'),

@@ -97,7 +97,7 @@ class AnnounceOnTimelineTest extends TestCase
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey(), 'name' => 'Marathon']);
         $event = GroupEvent::factory()->create([
             'group_id' => $group->getKey(), 'member_id' => $author->getKey(), 'name' => 'Picnic',
-            'open_date' => '2026-06-04 00:00:00', 'open_date_comment' => '13:00',
+            'open_date' => '2026-06-04 00:00:00', 'open_time' => '13:00', 'open_date_comment' => 'Rain or shine',
         ]);
 
         $listener = app(AnnounceOnTimeline::class);
@@ -109,7 +109,7 @@ class AnnounceOnTimelineTest extends TestCase
             'visibility' => Visibility::Members->value,
         ]);
         $this->assertDatabaseHas('timeline_posts', [
-            'body' => "[Group event] Picnic (Runners, June 4, 2026 13:00)\nhttp://sns.example/events/{$event->getKey()}",
+            'body' => "[Group event] Picnic (Runners, June 4, 2026 13:00 Rain or shine)\nhttp://sns.example/events/{$event->getKey()}",
             'visibility' => Visibility::Members->value,
         ]);
     }

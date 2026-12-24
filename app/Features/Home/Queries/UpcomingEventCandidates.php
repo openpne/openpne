@@ -38,6 +38,8 @@ final class UpcomingEventCandidates
             ->where('group_events.open_date', '<=', $now->addDays($days))
             ->withCount(['comments', 'participants'])
             ->orderBy('group_events.open_date')
+            // An event without a time leads its day: null sorts first on every engine served.
+            ->orderBy('group_events.open_time')
             ->orderBy('group_events.id')
             ->limit($limit)
             ->get()

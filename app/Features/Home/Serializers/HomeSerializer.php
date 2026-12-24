@@ -79,7 +79,7 @@ class HomeSerializer
      * One group activity row — a topic or an event — flattened for the digest, with `kind` driving
      * the client's byline note and its link target. Callers eager-load the owning group's image.
      *
-     * @return array{kind: 'topic'|'event', id: int, name: string, commentCount: int, participantCount: int|null, openDate: string|null, group: array{id: int, name: string, imageUrl: string|null}, bumpedAt: string}
+     * @return array{kind: 'topic'|'event', id: int, name: string, commentCount: int, participantCount: int|null, openDate: string|null, openTime: string|null, group: array{id: int, name: string, imageUrl: string|null}, bumpedAt: string}
      */
     public static function activityEntry(GroupTopic|GroupEvent $row): array
     {
@@ -91,6 +91,7 @@ class HomeSerializer
             // Topics have no roster; only events carry a participant count (null suppresses the badge).
             'participantCount' => $row instanceof GroupEvent ? ($row->participants_count ?? 0) : null,
             'openDate' => $row instanceof GroupEvent ? $row->open_date->format('Y-m-d') : null,
+            'openTime' => $row instanceof GroupEvent ? $row->open_time : null,
             'group' => [
                 'id' => $row->group->getKey(),
                 'name' => $row->group->name,

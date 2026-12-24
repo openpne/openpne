@@ -43,6 +43,7 @@ class GroupEventUpgradeSqlTest extends UpgradeSqlTestCase
             'name' => 'Morning run',
             'body' => 'Meet at the gate.',
             'open_date' => '2020-05-06 00:00:00',
+            'open_time' => null,
             'open_date_comment' => '07:00 start',
             'area' => 'Yoyogi Park',
             'application_deadline' => '2020-05-05 00:00:00',

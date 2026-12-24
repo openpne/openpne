@@ -190,6 +190,26 @@ class GroupEventRoutesTest extends TestCase
         $this->assertSame(20, $event->capacity);
     }
 
+    public function test_a_start_time_is_shown_kept_by_an_older_form_and_cleared_by_an_empty_one(): void
+    {
+        $group = Group::factory()->create();
+        $this->actingAs($author = $this->joined($group));
+        $this->post(route('group.events.store', $group), $this->eventPayload(['open_time' => '07:05', 'open_date_comment' => 'Rain or shine']))->assertRedirect();
+        $event = GroupEvent::query()->whereBelongsTo($author)->sole();
+
+        $this->get(route('group.events.show', $event))->assertSeeTextInOrder(['Open date', '07:05', 'Rain or shine']);
+        $this->get(route('group.events.edit', $event))->assertSee('name="open_time" value="07:05"', false);
+
+        // A form opened before the site had the field sends none.
+        $this->post(route('group.events.update', $event), $this->eventPayload())->assertSessionHasNoErrors();
+        $this->assertSame('07:05', $event->fresh()->open_time);
+        // As stored: an engine that adds seconds would sort a copied site's events wrongly.
+        $this->assertSame('07:05', DB::table('group_events')->where('id', $event->getKey())->value('open_time'));
+
+        $this->post(route('group.events.update', $event), $this->eventPayload(['open_time' => '']))->assertSessionHasNoErrors();
+        $this->assertNull($event->fresh()->open_time);
+    }
+
     public function test_an_unauthorized_poster_gets_404_even_with_an_invalid_payload(): void
     {
         $group = Group::factory()->create();

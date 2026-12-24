@@ -60,6 +60,21 @@ class UpcomingEventCandidatesTest extends TestCase
         $this->assertSame([$today->getKey(), $later->getKey()], $this->ids(app(UpcomingEventCandidates::class)($now, 2)));
     }
 
+    public function test_the_events_of_one_day_go_by_their_start_time_after_those_without_one(): void
+    {
+        $day = $this->now()->addDay();
+        $evening = $this->on($day);
+        $morning = $this->on($day);
+        $untimed = $this->on($day);
+        $evening->update(['open_time' => '18:30']);
+        $morning->update(['open_time' => '09:00']);
+
+        $this->assertSame(
+            [$untimed->getKey(), $morning->getKey(), $evening->getKey()],
+            $this->ids(app(UpcomingEventCandidates::class)($this->now(), 10)),
+        );
+    }
+
     public function test_only_an_event_every_member_may_read_is_on_the_calendar_and_its_counts_ride_along_unscored(): void
     {
         $now = $this->now();

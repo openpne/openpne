@@ -25,6 +25,7 @@ const entry = (commentCount: number): CommunityActivityEntry => ({
     commentCount,
     participantCount: null,
     openDate: null,
+    openTime: null,
     group: { id: 5, name: 'Book club', imageUrl: null },
     bumpedAt: '2026-08-27T11:00:00+09:00',
 });
@@ -41,8 +42,9 @@ test('the stamp says what it is: the last comment when there is one, the post ot
 });
 
 test('an event row leads with its open date; a topic row has none', () => {
-    renderWithProviders(<ActivityRow entry={{ ...entry(0), kind: 'event', participantCount: 4, openDate: '2030-04-05' }} />);
-    expect(screen.getByText(/Open date:/)).toBeTruthy();
+    renderWithProviders(<ActivityRow entry={{ ...entry(0), kind: 'event', participantCount: 4, openDate: '2030-04-05', openTime: '18:30' }} />);
+    expect(screen.getByText(/Open date:/).textContent).toContain('April 5, 2030 18:30');
+    expect(document.querySelector('time')?.getAttribute('datetime')).toBe('2030-04-05T18:30');
 
     cleanup();
     renderWithProviders(<ActivityRow entry={entry(0)} />);

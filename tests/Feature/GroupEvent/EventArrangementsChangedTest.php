@@ -108,9 +108,33 @@ class EventArrangementsChangedTest extends TestCase
         return [
             'the day' => [['open_date' => '2026-05-11'], 'date'],
             'the time, written beside the day' => [['open_date_comment' => '20:00-'], 'date'],
+            'the start time' => [['open_time' => '19:30'], 'date'],
             'the place' => [['area' => 'Ueno'], 'place'],
             'both' => [['open_date' => '2026-05-11', 'area' => 'Ueno'], 'date_and_place'],
         ];
+    }
+
+    public function test_the_start_time_stands_between_the_day_and_the_note(): void
+    {
+        $this->event->update(['open_time' => '19:00', 'open_date_comment' => 'Bring a book']);
+
+        $this->assertSame('May 10, 2026 19:00 Bring a book', EventArrangements::of($this->event->fresh())->dateLine('en'));
+    }
+
+    public function test_a_change_queued_by_a_release_without_the_start_time_is_still_delivered(): void
+    {
+        $queued = str_replace(
+            ['O:'.strlen(EventArrangements::class).':"'.EventArrangements::class.'":4:', 's:8:"openTime";N;'],
+            ['O:'.strlen(EventArrangements::class).':"'.EventArrangements::class.'":3:', ''],
+            serialize(EventArrangements::of($this->event)),
+        );
+        $this->assertStringNotContainsString('openTime', $queued);
+        $previous = unserialize($queued);
+
+        $this->assertNull($previous->changeTo(EventArrangements::of($this->event)));
+        $this->assertSame('May 10, 2026 19:00-', $previous->dateLine('en'));
+        $this->event->update(['open_time' => '19:00']);
+        $this->assertSame('date', $previous->changeTo(EventArrangements::of($this->event->fresh()))?->value);
     }
 
     public function test_any_other_edit_tells_nobody(): void
