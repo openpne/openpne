@@ -49,7 +49,7 @@ final class PageSections
                 'at' => $post->created_at,
                 'id' => $post->getKey(),
                 'href' => "/timeline/{$post->getKey()}",
-                'images' => PostAttachments::partition($post->images)['images']->map([TimelinePostSerializer::class, 'image'])->all(),
+                'images' => PostAttachments::of($post)['images']->map([TimelinePostSerializer::class, 'image'])->all(),
             ]),
         ]);
     }

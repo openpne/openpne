@@ -6,6 +6,7 @@ use App\Features\Block\BlockLookup;
 use App\Models\Member;
 use App\Notifications\Settings\BroadcastChoices;
 use App\Notifications\Settings\NotificationKind;
+use App\Queue\JobTable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Notifications\Notification;
@@ -31,16 +32,18 @@ class GroupNewPostFanout
                 }
                 $choices = BroadcastChoices::among($members->pluck('id'), [$kind]);
 
-                foreach ($members as $member) {
-                    $channels = $choices->channelsFor((int) $member->getKey(), [$kind], canMail: $mailTemplateEnabled && $member->email !== null);
-                    if ($channels === []) {
-                        continue;
-                    }
+                JobTable::commitTogether(function () use ($members, $choices, $kind, $mailTemplateEnabled, $makeNotification): void {
+                    foreach ($members as $member) {
+                        $channels = $choices->channelsFor((int) $member->getKey(), [$kind], canMail: $mailTemplateEnabled && $member->email !== null);
+                        if ($channels === []) {
+                            continue;
+                        }
 
-                    $member->notify(
-                        $makeNotification($channels)->locale($member->locale ?? (string) config('app.locale')),
-                    );
-                }
+                        $member->notify(
+                            $makeNotification($channels)->locale($member->locale ?? (string) config('app.locale')),
+                        );
+                    }
+                });
             });
     }
 }

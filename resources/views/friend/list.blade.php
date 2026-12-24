@@ -7,7 +7,7 @@
     // friend/manage, where the roster carries its delete column.
     $items = $friends->map(fn ($friend) => [
         'url' => route('member.profile.show', $friend),
-        'file' => $friend->avatar?->file,
+        'file' => $friend->avatarFile(),
         'name' => $friend->name,
         'count' => $friend->friendships_count,
     ])->all();

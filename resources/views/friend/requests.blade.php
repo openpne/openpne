@@ -16,7 +16,7 @@
             <div class="item"><table><tbody>
                 @foreach ($received as $requester)
                     <tr>
-                        <td class="photo"><a href="{{ route('member.profile.show', $requester) }}"><x-classic.image :file="$requester->avatar?->file" :size="76" :alt="$requester->name" /></a><br /><a href="{{ route('member.profile.show', $requester) }}">{{ $requester->name }}</a></td>
+                        <td class="photo"><a href="{{ route('member.profile.show', $requester) }}"><x-classic.image :file="$requester->avatarFile()" :size="76" :alt="$requester->name" /></a><br /><a href="{{ route('member.profile.show', $requester) }}">{{ $requester->name }}</a></td>
                         <td>@include('partials.request-note-text', ['note' => $requester->pivot->note])</td>
                         <td>
                             <form method="POST" action="{{ route('friend.accept') }}">
@@ -47,7 +47,7 @@
             <div class="item"><table><tbody>
                 @foreach ($sent as $target)
                     <tr>
-                        <td class="photo"><a href="{{ route('member.profile.show', $target) }}"><x-classic.image :file="$target->avatar?->file" :size="76" :alt="$target->name" /></a><br /><a href="{{ route('member.profile.show', $target) }}">{{ $target->name }}</a><x-classic.ai-mark :is-ai="$target->isAiAccount()" /></td>
+                        <td class="photo"><a href="{{ route('member.profile.show', $target) }}"><x-classic.image :file="$target->avatarFile()" :size="76" :alt="$target->name" /></a><br /><a href="{{ route('member.profile.show', $target) }}">{{ $target->name }}</a><x-classic.ai-mark :is-ai="$target->isAiAccount()" /></td>
                         <td>
                             <form method="POST" action="{{ route('friend.cancel') }}">
                                 @csrf

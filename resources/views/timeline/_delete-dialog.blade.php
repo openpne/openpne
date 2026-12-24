@@ -12,7 +12,7 @@
             <div class="timeline-post-delete-confirm-context">{{ __('As an administrator, you are deleting what :name wrote.', ['name' => $post->member->name]) }}</div>
         @endunless
         <div class="timeline-post-delete-confirm-content">
-            <div class="timeline-post-member-image"><x-classic.image :file="$post->member->avatar?->file" :size="48" :alt="$post->member->name" /></div>
+            <div class="timeline-post-member-image"><x-classic.image :file="$post->member->avatarFile()" :size="48" :alt="$post->member->name" /></div>
             <div class="timeline-post-content">
                 <div class="timeline-member-name"><span class="screen-name">{{ $post->member->name }}</span><x-classic.ai-mark :is-ai="$post->member->isAiAccount()" /></div>
                 <div class="timeline-post-body"><x-timeline-body :post="$post" /></div>

@@ -33,6 +33,6 @@ final class DiaryAccess
             return false;
         }
 
-        return $diary->visibility->value <= Visibility::clearanceFor($viewer, $owner)->value;
+        return $diary->visibility->opensTo($viewer, $owner);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Files\FileOwners;
 use App\Models\Concerns\ClearsPasswordScheme;
 use App\Notifications\Auth\ResetPasswordNotification;
 use App\Notifications\HeldAddress;
@@ -403,6 +404,12 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
         return $this->notificationSetting($kind, $channel)?->is_enabled ?? $kind->defaultEnabled($channel);
     }
 
+    /** Not the notification settings: a queued notification has its channels already, and would read them again for each job. */
+    public function getQueueableRelations(): array
+    {
+        return array_values(array_diff(parent::getQueueableRelations(), ['notificationSettings']));
+    }
+
     public function hasNotificationSetting(NotificationKind $kind, NotificationChannel $channel): bool
     {
         return $this->notificationSetting($kind, $channel) !== null;
@@ -453,6 +460,18 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
     public function avatar(): HasOne
     {
         return $this->hasOne(MemberImage::class, 'member_id');
+    }
+
+    /** The avatar to draw: the row in hand is the one FilePolicy would otherwise read again to sign its URL. */
+    public function avatarFile(): ?File
+    {
+        $file = $this->avatar?->file;
+
+        if ($file !== null) {
+            app(FileOwners::class)->note($this);
+        }
+
+        return $file;
     }
 
     /**

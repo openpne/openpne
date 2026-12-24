@@ -9,6 +9,8 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Notifications\CommentReason;
+use App\Notifications\Settings\NotificationChannel;
+use App\Notifications\Settings\NotificationKind;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\ShapesAudience;
 use Tests\TestCase;
@@ -97,5 +99,23 @@ class TopicCommentNotificationRecipientsTest extends TestCase
             [[$author->getKey(), CommentReason::Reply], [$left->getKey(), CommentReason::Related]],
             $this->reasonsOf($recipients),
         );
+    }
+
+    /** The commenter waits for this, so a thread of hundreds must not ask about its commenters one by one. */
+    public function test_a_longer_thread_costs_no_more_queries(): void
+    {
+        $topic = GroupTopic::factory()->create();
+        $commenter = Member::factory()->create();
+        $costs = [];
+        foreach ([2, 6] as $more) {
+            Member::factory()->count($more)->create()->each(fn (Member $by) => $this->comment($topic, $by));
+            $costs[] = $this->countApplicationQueries(function () use ($topic, $commenter): void {
+                foreach (app(TopicCommentNotificationRecipients::class)($topic->fresh(), $commenter) as [$member]) {
+                    $member->wantsNotification(NotificationKind::GroupTopicRelatedNewPost, NotificationChannel::Web);
+                }
+            });
+        }
+
+        $this->assertSame($costs[0], $costs[1]);
     }
 }

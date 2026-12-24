@@ -201,4 +201,27 @@ class ConversationListTest extends ConversationTestCase
         $this->assertSame(3, $page->lastPage());
         $this->assertSame(['other 5', 'other 4'], $this->names($page->items()));
     }
+
+    /** Ranking every message of the viewer's is the list's cost, so the total must not ask for it again. */
+    public function test_the_total_comes_with_the_rows_and_is_right_past_the_last_page_too(): void
+    {
+        $viewer = Member::factory()->create();
+        $rankings = fn (callable $run): int => array_sum(array_filter(
+            $this->applicationQueryCounts($run),
+            fn (string $sql): bool => str_contains($sql, 'row_number()'),
+            ARRAY_FILTER_USE_KEY,
+        ));
+
+        $this->assertSame(1, $rankings(fn () => $this->assertSame(0, (new ConversationList)($viewer, 2, 1)->total())));
+
+        foreach (range(1, 5) as $i) {
+            $this->at(Member::factory()->create(), $viewer, '2026-08-14 09:0'.$i.':00');
+        }
+
+        $this->assertSame(1, $rankings(fn () => $this->assertSame(5, (new ConversationList)($viewer, 2, 3)->total())));
+
+        $past = (new ConversationList)($viewer, 2, 4);
+        $this->assertSame([], $past->items());
+        $this->assertSame([5, 3, 4], [$past->total(), $past->lastPage(), $past->currentPage()]);
+    }
 }

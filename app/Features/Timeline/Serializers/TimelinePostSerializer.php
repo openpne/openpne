@@ -27,7 +27,7 @@ class TimelinePostSerializer
      */
     public static function entry(TimelinePost $post, ?Member $viewer, array $reactions): array
     {
-        $attachments = PostAttachments::partition($post->images);
+        $attachments = PostAttachments::of($post);
         $images = $attachments['images']->map([self::class, 'image'])->all();
 
         return [
