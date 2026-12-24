@@ -1,0 +1,86 @@
+# Upgrade notes for a site that changed the source
+
+What each release removed, renamed or replaced in the code, so that a change made to a site's source
+can be brought along ([updating-with-an-agent.md](updating-with-an-agent.md)). A site that did not
+change the source needs none of it. The manual steps that every site takes are in the notes of each
+[release](https://github.com/openpne/openpne/releases), not here.
+
+The newest is first. Read every section between the release the site runs and the one it moves to.
+These are the parts a site's own code is likely to use, not a full list: step 4 of the update finds
+the rest. Class names leave out the leading `App\`.
+
+## 4.0.0-alpha.5
+
+- **`Features\GroupEvent\Actions\ToggleParticipation`** is `SetParticipation`, which takes a third
+  argument: `true` to join, `false` to cancel. It returns nothing; asking for the state the member is
+  already in succeeds.
+- **The admin settings pages** (`Filament\Pages\*Settings`) that hold one group of settings extend
+  `Filament\Support\SettingGroupPage`. `mount()`, `form()`, `content()` and `save()` moved to that parent, and each
+  page now has `settingGroup()` and `formComponents()` instead. A field the site added to one of them goes
+  in `formComponents()`. A page of the site's own, copied from one, keeps working as it is.
+- **`Features\Group\GroupNewPostFanout::run()`** takes the post's author as its second argument.
+- **`Features\Member\Actions\ConfirmMemberMfa`** returns an array instead of the recovery codes or
+  `null`.
+- **`applyUnreadPayload`** in `resources/js/lib/unread-payload` is `withUnreadPayload`, which returns the
+  props instead of writing them.
+- **Removed with nothing in their place**: `Models\Navigation::domSlug()`,
+  `Gadgets\GadgetLayout::isContext()`, `Features\Diary\DiaryCalendar::label()`, and in `resources/js` `CardHeader` (`components/card`),
+  `SectionHeader` and `Separator` (`components/ui/surface`).
+- **Classic views**: the notices of new messages and requests are drawn in the first information box
+  of the home (`home/partials/caution-lines`), and pictures whole instead of cut to a square. A form
+  that is posted twice within 3 seconds is sent once.
+- **`react-easy-crop`** is version 6.
+
+## 4.0.0-alpha.4
+
+- **`Files\DiskFileStorage`** and the setting `OPENPNE_FILES_DISK` are gone: a file's bytes are only in
+  the database. Ask the container for `Files\FileStorage`, whose methods are the same.
+- **`Services\SnsSettingService::hasCustomCss()`** is gone.
+- **`Auth\SessionRevocation::purgeMemberSessions()`** is private: `revokeMember()` signs a member out.
+- **`Features\Member\Actions\ChangeMemberPassword`** requires as its third argument the session that is
+  kept, or the reset link that was used, where it took `null`.
+- **Talk's unread counts**: `Features\GroupTalk\Queries\UnreadTalkCounts` takes the member's id and the
+  rooms' boundaries, and `Features\GroupTalk\Queries\JoinedTalkRooms::ordered()` no longer takes the
+  flag for mentions. `Features\GroupTalk\UnreadTalkScope::since()` takes a time and an id.
+- **`Features\Timeline\Queries\FriendFeed`** is no longer called as a function: use `take()`.
+- **`Features\Notifications\NotificationPreview::for()`** no longer takes the kind and returns an
+  object. The methods of `NotificationFeedSerializer` take the member who reads.
+- **Custom CSS** is served without the URLs of other sites. A stylesheet that is a file of the site's
+  own, a theme's among them, is not touched.
+
+## 4.0.0-alpha.3
+
+- **The tables of the old administrators** (`admin_users`, `admin_sessions`,
+  `admin_password_setup_tokens`) are dropped.
+- **Notes with a request**: `SendFriendRequest`, `JoinGroup` and `RequestAdminTransfer` take an
+  optional last argument with the member's note, and `JoinGroup` returns a boolean.
+- **`Features\Reactions\Queries\Reactors`** takes the viewer, or `null`, before the post.
+- **Classic forms**: the talk form's file input is named `images[]` (it was `image`), and the search box
+  gadget's text input `search_query` (it was `name`).
+- **`shrink`** moved from `resources/js/components/images-field` to `resources/js/lib/image-shrink`.
+- **Symfony's packages** are version 8. `laravel/passkeys` is 0.3.
+
+## 4.0.0-alpha.2
+
+- **Administrators are members who hold a role.** `Models\AdminUser`, its admin panel pages, the
+  `admin` guard and `admins` provider of `config/auth.php`, and `Http\Middleware\UseAdminSessionStore`
+  are gone. Use the `member` guard and `Models\Member::isAdministrator()`
+  ([administrators.md](internals/administrators.md)).
+- **Confirming a member's identity** goes through one place: `Auth\Reauth\RequiresReauth` on the
+  request. Its `asksSecondFactor()` is `requiresSecondFactor()`. The separate ones are gone:
+  `Auth\ReauthWindow`, `Features\Member\PasskeyReauth`, `Features\Member\MfaSetupReauth`,
+  `Features\AiAccount\AiTokenReauth`, `Mcp\OAuth\ConnectionReauth`, `Mcp\OAuth\ConsentReauth`, the
+  view `member/partials/reauth-fields` and the component `reauth-fields`
+  ([security.md](internals/security.md)).
+- **Actions that change how a member signs in** take the proof of identity and the session to keep, where
+  they took a session id or nothing: `DeleteAiAccount`, and in `Features\Member\Actions` those for
+  passkeys, two-factor, the recovery codes and the mail address.
+  `Auth\SessionRevocation::revokeMember()` takes a session too. `AllowMemberLogin` and `RejectMemberLogin`
+  take the administrator who acts.
+- **The sign-in code by mail and the two-factor reset link** are gone, with their classes
+  (`Features\Auth\LoginCode*`, `Features\Member\*MfaReset*`, `Models\MfaResetRequest`), views, mail templates and routes
+  (`login.code*`, `member.mfa.reset*`).
+- **Routes** `member.config.mfa.enable`, `member.config.passkeys.options` and
+  `member.config.passkeys.reauth` are gone.
+- **`Http\Requests\AiAccount\AiTokenRequest`** is `IssueAiTokenRequest`.
+- **PHP 8.5** is the oldest the code runs on.

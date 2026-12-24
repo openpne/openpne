@@ -9,15 +9,21 @@ digit. A release tagged any other way is invisible to them.
 
 ## The release branch
 
-1. **Cut `release/<version>` from `main`** at the commit the release should contain. `main` moves
+1. **Bring [docs/upgrade-notes.md](docs/upgrade-notes.md) up to the release** on `main`: a section for
+   the version, with what a site's own code may use and this release removed, renamed or replaced.
+   `git diff -M --name-status --diff-filter=DR <last tag> main -- app config lang resources routes`
+   lists the files; a public method that went or changed its arguments counts too. The paths of
+   `.agents/skills/updating-openpne/SKILL.md`, `docs/updating-with-an-agent.md` and the names of the
+   release's files stay as they are: the copy of the skill in every installed site leads there.
+2. **Cut `release/<version>` from `main`** at the commit the release should contain. `main` moves
    on; the branch is what gets reviewed and released. One release is in progress at a time. The
    branch takes changes only through pull requests: cutting it again means deleting it first.
-2. **A fix found during review goes to `main` first**, then onto the branch as a copy:
+3. **A fix found during review goes to `main` first**, then onto the branch as a copy:
    `git cherry-pick -x <commit on main>`, opened as a pull request against the branch. The
    `(cherry picked from commit …)` line has to survive into the commit that lands. A copy does not
    touch `database/migrations`: a migration added on the branch would run on updated sites in
    another order than on a fresh install. A fix that needs one means cutting the branch again.
-3. **While the branch is open, leave `.github/workflows` on `main` alone**, or copy the change to
+4. **While the branch is open, leave `.github/workflows` on `main` alone**, or copy the change to
    the branch as well: a release cannot be drafted across a difference there.
 
 An urgent fix to the last release is the same thing with another starting point: cut

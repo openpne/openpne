@@ -3,6 +3,9 @@
 Moves a site from one tagged release to a later one. (Coming from OpenPNE 3 is a different
 operation: [upgrading-from-openpne3.md](upgrading-from-openpne3.md).)
 
+An AI agent doing the update starts from [updating-with-an-agent.md](updating-with-an-agent.md), and so
+does anyone whose site changed the source: it says how to bring the changes onto the release first.
+
 The site is down for the whole update. A release can carry a migration that neither version of the
 code can run across ([runtime.md](internals/runtime.md#migrations-and-maintenance-mode)), and these
 steps do not ask whether this one does: every update is done in maintenance mode.
@@ -125,8 +128,9 @@ Run them in the app root, as the user the site runs as.
    git checkout v4.0.0-alpha.N
    ```
 
-   The checkout leaves any commit of your own behind. A site that carries local changes brings
-   them onto the release its own way, in place of this step.
+   The checkout leaves any commit of your own behind. A site that changed the source has them
+   merged with the release beforehand, as [updating-with-an-agent.md](updating-with-an-agent.md#3-bring-the-changes-onto-the-release)
+   says, and checks out that branch here instead.
 
 5. **Look at what the release added to `.env.example`** and give your `.env` what it needs before
    anything runs under the new code (`vX` is the release you came from):
@@ -178,7 +182,7 @@ Run them in the app root, as the user the site runs as.
 Leave the site down and go back to the release you came from:
 
 1. Put back `.env` if you changed it.
-2. Check out that release and run step 6 for it.
+2. Check out that release, or the branch the site was on if it changed the source, and run step 6 for it.
 3. Restore the database **into an emptied one**. A dump replaces only the tables it contains, and a
    migration that ran before the failure may have created one it does not; left behind, that table
    stops the next attempt at `migrate`. For MySQL (`mariadb` and `utf8mb4_nopad_bin` for MariaDB):
@@ -266,6 +270,9 @@ itself, so that the new tree is its own.
        ```
 
        If `patch` rejects a part, stop and bring that part over by hand.
+     - **Any other change to the source**, a class, a view or a screen: the new tree does not have it.
+       Build an archive that does, as [updating-with-an-agent.md](updating-with-an-agent.md) says, and
+       use that one for the release's.
      - **The database**: nothing for MySQL, and nothing for a SQLite file that `DB_DATABASE` names
        by a path outside the app root. For SQLite at the default `database/database.sqlite`, put
        the copy step 2 made at `/srv/openpne/openpne-NEW/database/database.sqlite`. Do not copy

@@ -58,7 +58,7 @@ docker compose exec app php artisan openpne:admin:invite you@example.com
 
 ここから開く手順書は `main` ブランチのもので、まだリリースされていない機能が書かれていることがあります。各リリースの手順書は、そのリリースの `docs/` に入っています。GitHub では、`main` の代わりにリリースのタグを選ぶと読めます。
 
-サーバーへのインストール方法は [docs/installing.md](docs/installing.md)(英語)にあります。必要なものは、PHP 8.5 か 8.6、SQLite・MySQL・MariaDB のいずれか、Web サーバー、キューのジョブを実行する手段です。サイトには専用のホスト名が要ります(`sns.example.com` のようなサブドメインでも構いません)。`https://example.com/sns/` のようなパスの下では、Modern の画面が動きません。リリースにアーカイブが付いていれば、サーバーに Composer や Node.js がなくてもインストールできます。アーカイブが付いていないリリースや、独自の変更を加えるサイトは、タグからインストールします。その場合は、両方が必要です。次のリリースへの更新手順は [docs/updating.md](docs/updating.md)(英語)にあります。
+サーバーへのインストール方法は [docs/installing.md](docs/installing.md)(英語)にあります。必要なものは、PHP 8.5 か 8.6、SQLite・MySQL・MariaDB のいずれか、Web サーバー、キューのジョブを実行する手段です。サイトには専用のホスト名が要ります(`sns.example.com` のようなサブドメインでも構いません)。`https://example.com/sns/` のようなパスの下では、Modern の画面が動きません。リリースにアーカイブが付いていれば、サーバーに Composer や Node.js がなくてもインストールできます。アーカイブが付いていないリリースや、独自の変更を加えるサイトは、タグからインストールします。その場合は、両方が必要です。次のリリースへの更新手順は [docs/updating.md](docs/updating.md)(英語)にあります。ソースコードを改変したサイトも含めて、更新は AI エージェントに任せられます([docs/updating-with-an-agent.md](docs/updating-with-an-agent.md)、英語)。
 
 SSH でログインでき、Web サーバーはホストが管理する共用のレンタルサーバーには、[docs/installing-on-a-shared-host.md](docs/installing-on-a-shared-host.md)(英語)の短い手順があります。コマンドが設定を質問し、その答えでサイトをセットアップします。更新の手順も同じ文書にあります。
 
