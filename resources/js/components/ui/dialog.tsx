@@ -12,7 +12,7 @@ export const DialogDescription = DialogPrimitive.Description;
 
 /**
  * Below sm it anchors near the top rather than the vertical center: the soft keyboard shrinks the
- * visual viewport from the bottom and would cover a centered panel.
+ * visual viewport from the bottom and would cover a centered panel. A short window scrolls it.
  */
 export function DialogContent({
     className,
@@ -25,7 +25,7 @@ export function DialogContent({
             <DialogPrimitive.Overlay className="fixed inset-screen z-50 bg-black/50 backdrop-blur-sm" />
             <DialogPrimitive.Content
                 className={cn(
-                    'fixed left-1/2 top-[calc(6rem+var(--viewport-pan,0px))] z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-card border border-border bg-background p-4 shadow-xl outline-none sm:top-[calc(50%+var(--viewport-pan,0px))] sm:-translate-y-1/2',
+                    'fixed left-1/2 top-[calc(6rem+var(--viewport-pan,0px))] z-50 max-h-[calc(100dvh-7rem)] overflow-y-auto w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-card border border-border bg-background p-4 shadow-xl outline-none sm:top-[calc(50%+var(--viewport-pan,0px))] sm:-translate-y-1/2',
                     className,
                 )}
                 {...props}

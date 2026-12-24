@@ -5,10 +5,13 @@ import { cn } from '@/lib/utils';
  * The revealing states beat `pointer-fine:pointer-events-none` by selector specificity, so a bare
  * `pointer-events-auto` would tie it and leave the controls dead to every click
  * (docs/internals/reactions.md, "The row").
+ * It stands over the row's first line, so it steps aside for what stands there, a link or a
+ * `data-under-bar` control, while that has the focus (WCAG 2.2 2.4.11)
+ * and no pointer is on the row; the next Tab into the bar brings it.
  * Visibility, not opacity, steps aside for a mouse sweeping a selection (`installDragSelect`), since no revealing state sets it.
  */
 export const REVEAL_BAR =
-    'absolute right-2 -top-1 z-10 select-none [:root[data-drag-selecting]_&]:invisible flex items-center gap-1 rounded-lg border border-border bg-card px-1 py-0.5 text-sm text-muted-foreground shadow-sm opacity-0 transition-opacity motion-reduce:transition-none pointer-fine:pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-has-[:focus-visible]:opacity-100 group-has-[:focus-visible]:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto has-[[data-ack]]:opacity-100 has-[[data-ack]]:pointer-events-auto pointer-coarse:sr-only pointer-coarse:focus-within:not-sr-only pointer-coarse:focus-within:absolute';
+    'absolute right-2 -top-1 z-10 select-none [:root[data-drag-selecting]_&]:invisible flex items-center gap-1 rounded-lg border border-border bg-card px-1 py-0.5 text-sm text-muted-foreground shadow-sm opacity-0 transition-opacity motion-reduce:transition-none pointer-fine:pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-has-[:focus-visible]:opacity-100 group-has-[:focus-visible]:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto has-[[data-ack]]:opacity-100 has-[[data-ack]]:pointer-events-auto group-[:not(:hover):has(:is(a,[data-under-bar]):focus-visible)]:pointer-events-none! group-[:not(:hover):has(:is(a,[data-under-bar]):focus-visible)]:opacity-0! pointer-coarse:sr-only pointer-coarse:focus-within:not-sr-only pointer-coarse:focus-within:absolute';
 
 /** The classes a row carries to host the bar: the bar's anchor, and a lift above its neighbours while its controls are out. */
 export const REVEAL_ROW = 'group relative hover:z-10 has-[:focus-visible]:z-10 has-[[aria-expanded=true]]:z-10 has-[[data-ack]]:z-10';

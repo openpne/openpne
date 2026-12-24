@@ -13,6 +13,7 @@ import { currentXsrfCookieName } from '@/lib/csrf';
 import { installDocumentLocale } from '@/lib/document-locale';
 import { installDragSelect } from '@/lib/drag-select';
 import { conversationVisitOptions } from '@/lib/chat/opening-scroll';
+import { installFocusFirstError } from '@/lib/focus-first-error';
 import { installHistoryRestore } from '@/lib/history-restore';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
 import { installKeepFocus } from '@/lib/keep-focus';
@@ -68,6 +69,7 @@ void createInertiaApp({
         installHttpExceptionHandling();
         installDragSelect();
         installKeepFocus();
+        installFocusFirstError(router);
         installViewportPan();
         // Before the app mounts likewise: a page that revalidates on a restore has to find the
         // record already there when it arrives.

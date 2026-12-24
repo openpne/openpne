@@ -1,9 +1,12 @@
 import { type ChangeEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import Cropper, { type Area } from 'react-easy-crop';
 import { useImageUpload, useShrunkPick } from '@/components/images-field';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Heading } from '@/components/ui/heading';
+import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import { type CropTarget, croppable, exportCrop } from '@/lib/image-crop';
 import { withinAttachmentCap } from '@/lib/image-picks';
@@ -111,6 +114,20 @@ export function useCroppedPick(
     return { ...fallback, pick, busy: fallback.busy || busy, note: fellBack ? fallback.note : null, dialog, pending: opening || source !== null };
 }
 
+/** In pixels of the frame, for a key and for a press of an arrow button. */
+const STEP = 16;
+
+// Named `t` for the i18n scanner, as in lib/member-chrome.ts.
+const t = (key: string): string => key;
+
+/** For whoever cannot drag (WCAG 2.2 2.5.7). */
+const MOVES = [
+    { key: 'ArrowLeft', label: t('Move left'), icon: ArrowLeft },
+    { key: 'ArrowUp', label: t('Move up'), icon: ArrowUp },
+    { key: 'ArrowDown', label: t('Move down'), icon: ArrowDown },
+    { key: 'ArrowRight', label: t('Move right'), icon: ArrowRight },
+];
+
 function CropDialog({
     url,
     target,
@@ -132,9 +149,19 @@ function CropDialog({
     const t = useT();
     const zoomId = useId();
     const hintId = useId();
+    const stage = useRef<HTMLDivElement | null>(null);
     const [crop, setCrop] = useState({ x: 0, y: 0 });
     const [zoom, setZoom] = useState(1);
     const [area, setArea] = useState<Area | null>(null);
+
+    // The cropper keeps the picture under the frame for its own keys alone, so a press of an arrow is one of those.
+    const move = (key: string) => {
+        const frame = stage.current?.querySelector('[role="group"]');
+        const press = (type: string) => frame?.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
+        // The release reports the area to cut from the place last drawn, so the move is drawn first.
+        flushSync(() => press('keydown'));
+        press('keyup');
+    };
 
     return (
         <Dialog
@@ -161,11 +188,11 @@ function CropDialog({
                     </DialogTitle>
                     <DialogDescription id={hintId} asChild>
                         <p className="text-sm text-muted-foreground">
-                            {t('Drag the picture or use the arrow keys to move it, and the slider to set its size.')}
+                            {t('Drag the picture or use the arrows to move it, and the slider to set its size.')}
                         </p>
                     </DialogDescription>
                 </div>
-                <div className="relative mt-3 h-72 overflow-hidden rounded-md bg-muted">
+                <div ref={stage} className="relative mt-3 h-72 overflow-hidden rounded-md bg-muted">
                     {url !== null && (
                         <Cropper
                             image={url}
@@ -174,7 +201,7 @@ function CropDialog({
                             aspect={target.aspect}
                             cropShape={target.shape === 'round' ? 'round' : 'rect'}
                             showGrid={false}
-                            keyboardStep={10}
+                            keyboardStep={STEP}
                             onCropChange={setCrop}
                             onZoomChange={setZoom}
                             onCropComplete={(_, pixels) => setArea(pixels)}
@@ -182,6 +209,15 @@ function CropDialog({
                             cropperProps={{ role: 'group', 'aria-label': t('Picture area'), 'aria-describedby': hintId }}
                         />
                     )}
+                </div>
+                <div role="group" aria-label={t('Move the picture')} className="mt-3 flex justify-center gap-2">
+                    {MOVES.map(({ key, label, icon: Icon }) => (
+                        <Tip key={key} label={t(label)}>
+                            <Button type="button" variant="outline" size="icon" onClick={() => move(key)}>
+                                <Icon className="size-4" aria-hidden />
+                            </Button>
+                        </Tip>
+                    ))}
                 </div>
                 <label htmlFor={zoomId} className="mt-3 block text-sm">
                     {t('Size')}

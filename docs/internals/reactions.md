@@ -126,7 +126,9 @@ unit test cannot see that height, so no test pins it.
 
 Where a cursor can point, the bar is revealed by `:hover` and `:focus-visible` (and held out while
 a control of its own is expanded or acknowledging), never `:focus-within`, since a click leaves
-focus on what was clicked and would keep the bar out over a row nobody is on. Where there is no
+focus on what was clicked and would keep the bar out over a row nobody is on. It covers the end of the
+row's first line, so a link there, or a control marked `data-under-bar`, keeps it away while the
+keyboard stands on that and no pointer is on the row; the next Tab into the bar brings it. Where there is no
 cursor its controls are `sr-only` rather than hidden: a screen reader on a touch screen cannot hold
 a press, and these buttons are that reader's only way to what the sheet offers. `pointer-events` is
 what keeps an invisible control from answering a finger on a hybrid machine; nothing in the coarse
