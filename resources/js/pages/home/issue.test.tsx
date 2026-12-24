@@ -557,3 +557,30 @@ test("the reader's events are headed by their day, with or without an issue", ()
     expect(screen.queryByText('Today 19:00')).toBeNull();
     expect(screen.getByText('Today')).toBeTruthy();
 });
+
+test('a new member is offered what is left to do, in place of the welcome', () => {
+    for (const issue of [issueOf(), null]) {
+        arrive({ issue, firstSteps: ['picture', 'group'] });
+
+        const card = screen.getByRole('link', { name: 'Choose a profile image' }).closest('ul') as HTMLElement;
+        expect(linksIn(card)).toEqual(['Choose a profile image -> /member/avatar', 'Join a %community% -> /groups']);
+        expect(screen.queryByText('Search members')).toBeNull();
+        cleanup();
+    }
+
+    arrive({ issue: null, firstSteps: [] });
+    expect(screen.getByText('Search members')).toBeTruthy();
+});
+
+test('the first steps are put away for good, and the welcome does not jump into their place', () => {
+    const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal('fetch', fetch);
+    arrive({ issue: null, firstSteps: ['picture'] });
+
+    act(() => screen.getByRole('button', { name: 'Dismiss' }).click());
+
+    expect(screen.queryByText('First steps')).toBeNull();
+    expect(screen.queryByText('Search members')).toBeNull();
+    expect(fetch).toHaveBeenCalledWith('/member/config/first-steps', expect.objectContaining({ method: 'POST' }));
+    vi.unstubAllGlobals();
+});
