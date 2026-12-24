@@ -263,6 +263,9 @@ Route::middleware('auth.session')->group(function () {
     // and ignored.
     Route::get('/member/profile/id/{member}/{tail?}', fn (int $member) => redirect()->route('member.profile.show', ['member' => $member]))
         ->whereNumber('member')->where('tail', '.*')->name('member.profile.raw_compat');
+    // OpenPNE 3's page of a member's photos: a member has one here, shown on the profile.
+    Route::get('/friend/showImage/{member}', fn (int $member) => redirect()->route('member.profile.show', ['member' => $member]))
+        ->whereNumber('member')->name('member.profile.photos_compat');
 });
 
 // Fortify's own routes are off: its /user/two-factor-* endpoints would bypass this app's re-auth

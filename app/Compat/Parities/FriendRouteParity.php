@@ -79,13 +79,14 @@ class FriendRouteParity extends RouteParity
             // resolved per viewer by the route itself.
             '/confirmation' => 'friend.requests',
             '/friend/link/id/:id' => 'friend.link.show',
+            '/friend/showImage/:id' => 'member.profile.show',
         ];
     }
 
     public function gaps(): array
     {
         return [
-            'friend_show_image' => 'OpenPNE 3 friend/showImage is the member photo page; the image bytes are served by FileController, but the photo page itself is not ported.',
+            'friend_show_image' => 'OpenPNE 3 friend/showImage is the member photo page; the image bytes are served by FileController, but the photo page itself is not ported and its URL answers with a redirect to the profile (compatRedirects).',
         ];
     }
 

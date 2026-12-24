@@ -1,0 +1,69 @@
+openpne:admin:grant
+openpne:admin:invite
+openpne:admin:invite --json
+openpne:admin:list
+openpne:admin:list --json
+openpne:admin:revoke
+openpne:backfill-image-dimensions
+openpne:backup-sqlite
+openpne:capacity
+openpne:check
+openpne:check --lang
+openpne:check --only
+openpne:check --parent-url
+openpne:convert-operator-html
+openpne:convert-operator-html --dry-run
+openpne:convert-operator-html --force
+openpne:copy-database
+openpne:copy-database --chunk
+openpne:copy-database --force
+openpne:copy-database --from
+openpne:copy-database --from-database
+openpne:copy-database --to
+openpne:copy-database --to-database
+openpne:image-cache
+openpne:image-cache --limit
+openpne:image-cache --retry-failed
+openpne:image-cache --since
+openpne:image-fast-path
+openpne:install
+openpne:mcp:token
+openpne:mcp:token --id
+openpne:mcp:token --read-only
+openpne:mcp:token --revoke
+openpne:mcp:tool-reference
+openpne:member:change-email
+openpne:member:disable-mfa
+openpne:member:invite
+openpne:prune-link-cards
+openpne:prune-link-cards --days
+openpne:prune-link-cards --dry-run
+openpne:prune-notifications
+openpne:prune-oauth
+openpne:prune-ownerless-files
+openpne:prune-ownerless-files --dry-run
+openpne:publish-home-issue
+openpne:publish-home-issue --date
+openpne:publish-home-issue --dry-run
+openpne:rebuild-home-issues
+openpne:rebuild-home-issues --dry-run
+openpne:rebuild-home-issues --from
+openpne:route-parity
+openpne:screen-parity
+openpne:setup
+openpne:setup --lang
+openpne:surface-mode
+openpne:timeline-backfill-hashtags
+openpne:upgrade-from-3
+openpne:upgrade-from-3 --dry-run
+openpne:upgrade-from-3 --force-restart
+openpne:upgrade-from-3 --json
+openpne:upgrade-from-3 --source-database
+openpne:upgrade-from-3 --source-prefix
+openpne:upgrade-matrix
+openpne:upgrade-status
+openpne:upgrade-status --json
+openpne:verify-upgrade
+openpne:verify-upgrade --json
+openpne:verify-upgrade --source-database
+openpne:verify-upgrade --source-prefix

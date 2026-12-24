@@ -33,7 +33,7 @@ class NavigationService
      *
      * @var list<string>
      */
-    private const SHIM_ROUTES = [];
+    private const SHIM_ROUTES = ['member.profile.photos_compat'];
 
     /**
      * Per-request memo of the GET route an internal path resolves to (null = none), keyed by path.
