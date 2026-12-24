@@ -49,6 +49,19 @@ class GroupPhotos
         return new GroupPhotoPage($this->load($group, $found), $more ? new GroupPhotoCursor(StreamCursor::of($last['post']), $last['source']) : null);
     }
 
+    /**
+     * The newest posts of one source that carry a picture. Found by the index alone, then read: where few posts have
+     * one, a read of whole rows goes through the talk itself.
+     *
+     * @return list<Model>
+     */
+    public function newest(Group $group, GroupPhotoSource $source, int $posts): array
+    {
+        $found = $this->posts($group, $source)->select(['id', 'created_at'])->orderByDesc('created_at')->orderByDesc('id')->limit($posts)->get();
+
+        return array_column($this->load($group, $found->map(fn (Model $post): array => ['source' => $source, 'post' => $post])->all()), 'post');
+    }
+
     /** @return Builder<covariant Model> */
     private function posts(Group $group, GroupPhotoSource $source): Builder
     {

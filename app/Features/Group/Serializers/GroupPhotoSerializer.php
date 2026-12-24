@@ -6,6 +6,7 @@ namespace App\Features\Group\Serializers;
 
 use App\Features\Group\GroupPhotoPage;
 use App\Features\Group\GroupPhotoSource;
+use App\Features\Group\Queries\GroupPhotos;
 use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Serializers\GroupEventSerializer;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
@@ -39,15 +40,7 @@ final class GroupPhotoSerializer
             if (! $open[$source->section()]) {
                 continue;
             }
-            $posts = match ($source) {
-                GroupPhotoSource::Talk => $group->messages(),
-                GroupPhotoSource::Topic => $group->topics(),
-                GroupPhotoSource::Event => $group->events(),
-            };
-            $posts = $posts->whereHas('pictures')->with('images.file')
-                ->orderByDesc('created_at')->orderByDesc('id')->limit(PageSections::PHOTOS)->get();
-            foreach ($posts as $post) {
-                $post->setRelation('group', $group);
+            foreach (app(GroupPhotos::class)->newest($group, $source, PageSections::PHOTOS) as $post) {
                 $parents[] = [
                     'source' => $source->value,
                     'at' => $post->created_at,

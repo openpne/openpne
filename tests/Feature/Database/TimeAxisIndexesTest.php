@@ -49,6 +49,7 @@ class TimeAxisIndexesTest extends TestCase
     {
         $this->assertNotContains('thread_id', array_column($this->indexColumns('direct_messages'), 0));
         $this->assertContains(['sender_id', 'is_draft', 'sender_deleted_at'], $this->indexColumns('direct_messages'));
+        $this->assertContains(['sender_id', 'is_draft', 'created_at', 'id'], $this->indexColumns('direct_messages'));
         $this->assertContains(['recipient_id', 'recipient_deleted_at'], $this->indexColumns('direct_message_recipients'));
     }
 

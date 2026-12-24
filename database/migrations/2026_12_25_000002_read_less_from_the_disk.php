@@ -6,11 +6,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /*
- * Both are read from the index alone. Every page asks which groups have a newer message by someone else, and read
- * the messages themselves for their author (docs/internals/group-talk.md, "Two different numbers"); Modern's home asks
- * every member's birthday. A database with little memory reads the rows from the disk each time.
+ * Three questions a database with little memory answered by reading rows from the disk each time.
  *
- * Added before the old one goes: the foreign key on group_id needs an index that leads with it.
+ * - Which groups have a newer talk message by someone else, on every page: with the author in the index, no message is
+ *   read (docs/internals/group-talk.md, "Two different numbers"). Added before the old index goes, as the
+ *   foreign key on group_id needs one that leads with it.
+ * - Every member's birthday, on Modern's home.
+ * - What was sent to an open conversation since the last look, asked every few seconds: every message the two ever
+ *   sent to anyone was read (docs/internals/direct-messages.md, "A conversation is two arms over one table").
  */
 return new class extends Migration
 {
@@ -19,6 +22,8 @@ return new class extends Migration
     private const string WITHOUT_AUTHOR = 'group_messages_group_id_created_at_id_index';
 
     private const string BIRTHDAYS = 'member_profiles_profile_id_value_datetime_index';
+
+    private const string SENT = 'direct_messages_sender_id_is_draft_created_at_id_index';
 
     public function up(): void
     {
@@ -30,6 +35,9 @@ return new class extends Migration
         }
         if (! Schema::hasIndex('member_profiles', self::BIRTHDAYS)) {
             Schema::table('member_profiles', fn (Blueprint $table) => $table->index(['profile_id', 'value_datetime', 'visibility', 'member_id'], self::BIRTHDAYS));
+        }
+        if (! Schema::hasIndex('direct_messages', self::SENT)) {
+            Schema::table('direct_messages', fn (Blueprint $table) => $table->index(['sender_id', 'is_draft', 'created_at', 'id'], self::SENT));
         }
     }
 
@@ -47,6 +55,9 @@ return new class extends Migration
         }
         if (Schema::hasIndex('member_profiles', self::BIRTHDAYS)) {
             Schema::table('member_profiles', fn (Blueprint $table) => $table->dropIndex(self::BIRTHDAYS));
+        }
+        if (Schema::hasIndex('direct_messages', self::SENT)) {
+            Schema::table('direct_messages', fn (Blueprint $table) => $table->dropIndex(self::SENT));
         }
     }
 };
