@@ -18,7 +18,7 @@ class DbBlobFileStorage implements FileStorage
     private const PART_BYTES = 1024 * 1024;
 
     /** So a large file takes larger parts instead of a number of reads that grows with it. */
-    private const MOST_PARTS = 16;
+    private const MOST_PARTS = 8;
 
     public function writeStream(File $file, $stream): void
     {

@@ -23,9 +23,9 @@ so such a site moves those bytes itself.
 
 ## Memory shape
 
-`readStream()` takes a BLOB out of its row in parts of 1 MB, or a sixteenth of it when that is more, into
+`readStream()` takes a BLOB out of its row in parts of 1 MB, or an eighth of it when that is more, into
 `php://temp`, which keeps 2 MB in memory and the rest in a temporary file. The driver holds a part up to three
-times over, so a 10 MB file costs about 4 MB of `memory_limit` instead of 30 on MySQL. The database reads the whole
+times over, so a 10 MB file costs about 5 MB of `memory_limit` instead of 30 on MySQL. The database reads the whole
 BLOB for each part, hence the bound on their number. A write buffers the whole BLOB in PHP memory. A
 single file is bounded by the upload validation layer (`UploadLimit` for a picture, `AttachmentLimit`
 for any other file) and ultimately by `memory_limit` / `max_allowed_packet`; an oversized write

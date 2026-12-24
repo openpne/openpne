@@ -78,7 +78,7 @@ class FileStorageTest extends TestCase
     {
         $part = 1024 * 1024;
 
-        return ['empty' => [0], 'a byte under one part' => [$part - 1], 'one part' => [$part], 'a byte over it' => [$part + 1], 'parts larger than the first' => [18 * $part + 7]];
+        return ['empty' => [0], 'a byte under one part' => [$part - 1], 'one part' => [$part], 'a byte over it' => [$part + 1], 'parts larger than the first' => [10 * $part + 7]];
     }
 
     public function test_reading_a_large_blob_does_not_hold_it_in_memory(): void
