@@ -26,18 +26,20 @@ const comment = { id: 21, number: 1, body: 'a comment', images: [], files: [], l
 
 const endpoints = { add: () => '', remove: () => '', reactors: () => '' };
 
-function renderComments(board: '/topics' | '/events', pages: Partial<TopicThread> = {}) {
+function commentsPage(board: '/topics' | '/events', pages: Partial<TopicThread> = {}, sending = false) {
     const thread: TopicThread = { comments: [comment], total: 1, page: 1, lastPage: 1, ascending: false, hasOlder: false, hasNewer: false, olderPage: null, newerPage: null, ...pages };
 
-    return renderWithProviders(
+    return (
         <>
-            <BoardComments board={board} postId={11} thread={thread} canComment reactionEndpoints={endpoints} reactionVocabulary={[]} renderGeneration="g1">
+            <BoardComments board={board} postId={11} thread={thread} canComment sending={sending} reactionEndpoints={endpoints} reactionVocabulary={[]} renderGeneration="g1">
                 <p>the form</p>
             </BoardComments>
             <ConfirmDialogHost />
-        </>,
+        </>
     );
 }
+
+const renderComments = (...page: Parameters<typeof commentsPage>) => renderWithProviders(commentsPage(...page));
 
 const hrefOf = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
 
@@ -69,5 +71,13 @@ test.each(['/topics', '/events'] as const)('a comment under %s is deleted on its
     expect(inertia.post).not.toHaveBeenCalled();
 
     await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' })); });
-    expect(inertia.post).toHaveBeenCalledWith(`${board}/comments/21/delete`, {}, { preserveScroll: true });
+    expect(inertia.post).toHaveBeenCalledWith(`${board}/comments/21/delete`, {}, { preserveScroll: true, async: false, showProgress: true });
+});
+
+test('a deletion goes beside a comment on its way, whose answer it would drop', async () => {
+    renderComments('/topics', {}, true);
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete' })); });
+    await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' })); });
+    expect(inertia.post).toHaveBeenCalledWith('/topics/comments/21/delete', {}, expect.objectContaining({ async: true }));
 });

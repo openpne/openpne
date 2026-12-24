@@ -257,6 +257,8 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
     useEffect(() => wipeOnPageCache(window, () => flushSync(() => setIssued(null))), []);
 
     const send = async (held: ReauthGrant) => {
+        // The button is disabled while this is out, which drops its focus.
+        const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setSending(true);
         let response: Response;
         try {
@@ -268,7 +270,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
             });
         } catch {
             setSending(false);
-            raiseHttpFailure(0);
+            raiseHttpFailure(0, from);
 
             return;
         }
@@ -293,7 +295,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
             return;
         }
         if ((response.status !== 201 && response.status !== 409) || answer === null) {
-            raiseHttpFailure(response.status);
+            raiseHttpFailure(response.status, from);
 
             return;
         }

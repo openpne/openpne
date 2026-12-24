@@ -43,7 +43,7 @@ class ClassicProfileActivityGadgetTest extends TestCase
             ->assertOk()
             ->assertSee('id="activityBox_'.$gadget->id.'"', false)
             ->assertSee('class="dparts box activityBox homeRecentList"', false)
-            ->assertSee('<li class="activity">', false)
+            ->assertSee('<li class="activity"', false)
             ->assertSee('My timeline')                                     // h3 (My %activity%, en term rendering)
             ->assertSee('MyOwnActivityBody')                               // own private post visible to self
             ->assertSee('/member/'.$viewer->getKey().'/timeline', false);  // More → timeline.member(owner)

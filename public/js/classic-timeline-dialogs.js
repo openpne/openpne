@@ -171,16 +171,13 @@
                 if (dialog && dialog.open) dialog.close();
                 if (target) target.focus();
             })
-            .catch(function (failure) {
+            .catch(function () {
                 form.removeAttribute('data-pending');
                 if (button) button.disabled = false;
                 if (loading) loading.setAttribute('hidden', '');
-                // No answer at all (the network): the plain form is the way to find out, and it
-                // lands on the confirm page or the deletion's own redirect. An answer that refused
-                // stays here, in words; the confirm page would only refuse the same way.
-                if (failure instanceof TypeError) {
-                    form.submit();
-                } else if (error) {
+                // No answer (the network) is told in the same words as a refusal. Sending the plain
+                // form then would leave the page, for a 404 where the deletion did go through.
+                if (error) {
                     error.textContent = form.getAttribute('data-error-text') || '';
                 }
             });

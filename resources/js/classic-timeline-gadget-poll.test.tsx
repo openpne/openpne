@@ -239,3 +239,30 @@ test('a page of older rows does not repeat a row the list already holds', async 
 
     expect(shown(box)).toEqual(['3', '2', '1']);
 });
+
+test('a deletion that is lost or refused says so and keeps the row, and one that is done takes it off every list', async () => {
+    const [first] = run(gadget('/timeline/rows', [1]) + '<ol><li class="activity" data-timeline-id="1"></li></ol>', dialogs);
+    const form = first.querySelector<HTMLFormElement>('[data-timeline-id="1"] form')!;
+    form.insertAdjacentHTML('beforebegin', '<dialog></dialog>');
+    form.previousElementSibling!.append(form);
+    form.insertAdjacentHTML('afterend', '<p class="timeline-post-delete-error"></p>');
+    form.setAttribute('data-error-text', 'Failed to delete.');
+    const press = async () => {
+        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        await settle();
+    };
+
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError('offline'));
+    await press();
+    expect(first.querySelector('.timeline-post-delete-error')!.textContent).toBe('Failed to delete.');
+
+    // The site answers a deletion the viewer may not make with the 404 of a row that is not there.
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('', { status: 404 }));
+    await press();
+    expect(first.querySelector('.timeline-post-delete-error')!.textContent).toBe('Failed to delete.');
+    expect(document.querySelectorAll('[data-timeline-id="1"]')).toHaveLength(2);
+
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json' } }));
+    await press();
+    expect(document.querySelectorAll('[data-timeline-id="1"]')).toHaveLength(0);
+});

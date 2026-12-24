@@ -359,7 +359,7 @@ class MemberEmailChangeTest extends TestCase
             'token' => hash('sha256', $raw), 'created_at' => now(),
         ]);
 
-        $this->actingAs($member)->post('/member/config/email/confirm/'.$raw)->assertRedirect(route('login'));
+        $this->actingAs($member)->post('/member/config/email/confirm/'.$raw)->assertRedirect(route('home'));
 
         $this->assertDatabaseMissing('email_change_requests', ['member_id' => $member->id]); // dead token voided
         $this->assertNotSame('grabbed@example.com', $member->fresh()->email); // unchanged
@@ -475,6 +475,18 @@ class MemberEmailChangeTest extends TestCase
             ->assertSessionHas('status', __('The email-address change has been cancelled.'));
 
         $this->assertDatabaseMissing('email_change_requests', ['member_id' => $member->id]);
+    }
+
+    public function test_a_signed_in_member_is_answered_on_the_home_page_which_shows_the_notice(): void
+    {
+        [$member, $raw] = $this->seedPendingWithCancelToken(str_repeat('b', 40));
+        $this->actingAs($member);
+
+        $this->post('/member/config/email/cancel/'.$raw)->assertRedirect(route('home'));
+        $this->get('/')->assertSee(__('The email-address change has been cancelled.'));
+        foreach (['cancel' => self::NOTHING_TO_CANCEL, 'confirm' => 'This email-change link is no longer valid.'] as $path => $notice) {
+            $this->get("/member/config/email/{$path}/".$raw)->assertRedirect(route('home'))->assertSessionHas('status', __($notice));
+        }
     }
 
     public function test_an_unknown_cancel_token_is_told_there_is_nothing_to_cancel(): void

@@ -134,7 +134,7 @@ class FriendController extends Controller
         $note = RequestNote::from($request, 'friend_link', $again);
 
         try {
-            $action($this->viewer(), $target, $note);
+            $friends = $action($this->viewer(), $target, $note);
         } catch (FriendActionException $e) {
             $error = $this->messageFor($e->reason, $e->retryAfter);
 
@@ -146,7 +146,7 @@ class FriendController extends Controller
             };
         }
 
-        return $this->leaveLinkScreen($request, $target, 'friend.list', status: __('%Friend% request sent.'));
+        return $this->leaveLinkScreen($request, $target, 'friend.list', status: $friends ? __('%Friend% request accepted.') : __('%Friend% request sent.'));
     }
 
     /** Classic goes to the target's profile with a notice, as OpenPNE 3's executeLink did; Modern to its own screen. */

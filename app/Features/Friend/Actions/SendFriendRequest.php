@@ -15,13 +15,14 @@ use Illuminate\Support\Facades\DB;
 
 class SendFriendRequest
 {
-    public function __invoke(Member $requester, Member $target, ?string $note = null): void
+    /** @return bool true when the target had already asked, so the two are friends now */
+    public function __invoke(Member $requester, Member $target, ?string $note = null): bool
     {
         if ($requester->is($target)) {
             throw new FriendActionException(FriendActionFailure::SelfFriendship);
         }
 
-        DB::transaction(function () use ($requester, $target, $note) {
+        return DB::transaction(function () use ($requester, $target, $note): bool {
             FriendRequestLock::acquire($requester, $target);
 
             if ($requester->isFriendsWith($target)) {
@@ -35,7 +36,7 @@ class SendFriendRequest
             if ($requester->hasPendingRequestFrom($target)) {
                 $this->autoAccept($requester, $target);
 
-                return;
+                return true;
             }
 
             if ($target->hasPendingRequestFrom($requester)) {
@@ -60,6 +61,8 @@ class SendFriendRequest
             }
 
             FriendRequested::dispatch($requester, $target);
+
+            return false;
         }, attempts: FriendRequestLock::ATTEMPTS);
     }
 

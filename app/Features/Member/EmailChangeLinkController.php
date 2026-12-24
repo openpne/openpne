@@ -26,7 +26,7 @@ class EmailChangeLinkController extends Controller
     {
         $pending = $this->pendingEmailChange($token);
         if ($pending === null || ! NewEmailAddress::accepts($pending->new_email)) {
-            return redirect()->route('login')->with('status', __('This email-change link is no longer valid.'));
+            return $this->leave(__('This email-change link is no longer valid.'));
         }
 
         if ($wrongMember = $this->rejectIfDifferentMember($pending)) {
@@ -49,7 +49,7 @@ class EmailChangeLinkController extends Controller
     {
         $pending = $this->pendingEmailChange($token);
         if ($pending === null) {
-            return redirect()->route('login')->with('status', __('This email-change link is no longer valid.'));
+            return $this->leave(__('This email-change link is no longer valid.'));
         }
 
         if ($wrongMember = $this->rejectIfDifferentMember($pending)) {
@@ -61,7 +61,7 @@ class EmailChangeLinkController extends Controller
         if (Member::whereRaw('lower(email) = ?', [$pending->new_email])->whereKeyNot($pending->member_id)->exists()) {
             $this->burn($pending);
 
-            return redirect()->route('login')->with('status', __('That email address is no longer available.'));
+            return $this->leave(__('That email address is no longer available.'));
         }
 
         // Read before the swap: the log names both addresses.
@@ -72,14 +72,14 @@ class EmailChangeLinkController extends Controller
         } catch (UniqueConstraintViolationException) {
             $this->burn($pending);
 
-            return redirect()->route('login')->with('status', __('That email address is no longer available.'));
+            return $this->leave(__('That email address is no longer available.'));
         }
 
         // A concurrent cancel or revocation voided the pending change between the lookup
         // above and the commit, or its address is one NewEmailAddress refuses — the login identifier was
         // not touched, so surface it as a dead link.
         if ($member === null) {
-            return redirect()->route('login')->with('status', __('This email-change link is no longer valid.'));
+            return $this->leave(__('This email-change link is no longer valid.'));
         }
 
         SecurityLog::event('email.changed', [
@@ -133,7 +133,7 @@ class EmailChangeLinkController extends Controller
             'new_email' => $pending->new_email,
         ]);
 
-        return redirect()->route('login')->with('status', __('The email-address change has been cancelled.'));
+        return $this->leave(__('The email-address change has been cancelled.'));
     }
 
     /**
@@ -142,8 +142,13 @@ class EmailChangeLinkController extends Controller
      */
     private function nothingToCancel(): RedirectResponse
     {
-        return redirect()->route('login')
-            ->with('status', __('This link no longer cancels anything: it was already used, was replaced, has expired, or the change is complete. If you can no longer sign in with this address, contact the site administrator.'));
+        return $this->leave(__('This link no longer cancels anything: it was already used, was replaced, has expired, or the change is complete. If you can no longer sign in with this address, contact the site administrator.'));
+    }
+
+    /** The login page sends a signed-in member on, without the status. */
+    private function leave(string $status): RedirectResponse
+    {
+        return redirect()->route(Auth::guard('member')->check() ? 'home' : 'login')->with('status', $status);
     }
 
     /** Matched on the token as well: a re-request rewrites the row in place, and the change it now holds stays. */

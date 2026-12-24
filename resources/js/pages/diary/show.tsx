@@ -78,7 +78,8 @@ export default function DiaryShow() {
 
     const deleteComment = async (commentId: number, opener: HTMLElement | null = null) => {
         if (await confirm({ title: t('Delete this comment?'), confirmLabel: t('Delete'), danger: true, opener })) {
-            router.post(`/diary/comment/delete/${commentId}`, {}, { preserveScroll: true });
+            // Beside a comment on its way, not in its place: its dropped answer would leave the text in the form, to be sent twice.
+            router.post(`/diary/comment/delete/${commentId}`, {}, { preserveScroll: true, async: form.processing, showProgress: true });
         }
     };
 

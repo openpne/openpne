@@ -5,7 +5,7 @@
 @php($author = $post->member)
 @php($avatar = $author->avatarFile())
 @php($images = \App\Files\PostAttachments::of($post)['images']->filter(fn ($image) => $image->file !== null)->take(3))
-<li class="activity">
+<li class="activity" data-timeline-id="{{ $post->getKey() }}">
     <div class="box_memberImage">
         <p><a href="{{ route('member.profile.show', $author) }}"><x-classic.image :file="$avatar" :size="48" :alt="$author->name" /></a></p>
     </div>

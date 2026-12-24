@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils';
 import type { CommunitySummary } from '@/pages/community/types';
 import type { MentionPayloadRow } from '@/lib/mention-draft';
 import type { PageProps } from '@/types';
+import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { TalkComposer } from './composer';
 import { TalkMessageRow } from './message-row';
 import { TalkMessageSheet } from './message-sheet';
@@ -46,6 +47,7 @@ interface TalkProps extends PageProps {
     anchor: { messageId: number } | null;
     canPost: boolean;
     isMember: boolean;
+    joinPending: boolean;
     isMuted: boolean;
     talkUnreadSnapshot: TalkUnreadSnapshot | null;
     /** Absent — not null — unless the backlog is large enough to be worth a catch-up card. */
@@ -140,7 +142,7 @@ export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, isMember, isMuted, talkUnreadSnapshot, unreadDigest, reactionsVersion, reactionVocabulary } =
+    const { group, page, anchor, canPost, isMember, joinPending, isMuted, talkUnreadSnapshot, unreadDigest, reactionsVersion, reactionVocabulary } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -691,11 +693,11 @@ export default function GroupTalkIndex() {
             {canPost ? (
                 <TalkComposer groupId={group.id} groupName={group.name} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} onSend={send} />
             ) : (
-                // With no composer standing on the screen's foot, this line takes back both the
-                // padding the frame gives it and the home-indicator strip.
-                <p className="text-sm text-muted-foreground max-lg:pb-offset-8">
-                    {t('Join this %community% to post.')}
-                </p>
+                // With no composer standing on the screen's foot, this takes back both the padding the
+                // frame gives it and the home-indicator strip.
+                <div className="max-lg:pb-offset-8">
+                    <MembersOnlyNotice groupId={group.id} joinPending={joinPending} message={t('To post, join this %community% first.')} />
+                </div>
             )}
         </>
     );
