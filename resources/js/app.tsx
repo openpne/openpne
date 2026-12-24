@@ -2,6 +2,7 @@ import { createInertiaApp, type ResolvedComponent, router } from '@inertiajs/rea
 import { LaravelReactI18nProvider } from 'laravel-react-i18n';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
+import { FileHandOver } from '@/components/file-hand-over';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
 import { MemberLayout } from '@/components/member-layout';
 import { PageAnnouncer } from '@/components/page-announcer';
@@ -14,6 +15,7 @@ import { installBackNav } from '@/lib/back-nav';
 import { currentXsrfCookieName } from '@/lib/csrf';
 import { installDragSelect } from '@/lib/drag-select';
 import { conversationVisitOptions } from '@/lib/chat/opening-scroll';
+import { installFileHandOver } from '@/lib/file-hand-over';
 import { installHistoryRestore } from '@/lib/history-restore';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
 import { installKeepFocus } from '@/lib/keep-focus';
@@ -67,6 +69,7 @@ void createInertiaApp({
         // session's floor rather than as a step the detail bar could offer to go back from.
         installBackNav(router);
         installHttpExceptionHandling();
+        installFileHandOver();
         installDragSelect();
         installKeepFocus();
         installViewportPan();
@@ -93,6 +96,7 @@ void createInertiaApp({
                     eats the pointer that would have raised that icon's own label. */}
                 <TooltipProvider delayDuration={500} skipDelayDuration={300} disableHoverableContent>
                     <App {...props} />
+                    <FileHandOver />
                     <HttpErrorDialog />
                     <PageAnnouncer />
                 </TooltipProvider>
