@@ -78,7 +78,7 @@ class ReactionResponseTest extends TestCase
                 $this->befriend($author, $reactor);
                 $target = $surface === 'timelinePost' ? $root : TimelinePost::factory()->replyTo($root)->create(['member_id' => $author->getKey()]);
 
-                return ['reactor' => $reactor, 'outsider' => $outsider, 'target' => $target, 'path' => "/timeline/{$target->getKey()}/reactions", 'screen' => route('timeline.show', $root)];
+                return ['reactor' => $reactor, 'outsider' => $outsider, 'target' => $target, 'path' => "/timeline/{$target->getKey()}/reactions", 'screen' => $target === $root ? route('timeline.show', $root) : route('timeline.show', ['timelinePost' => $root, 'reply' => $target->getKey()])];
             case 'topic':
             case 'topicComment':
             case 'event':
