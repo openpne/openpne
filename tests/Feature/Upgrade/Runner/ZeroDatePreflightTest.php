@@ -30,7 +30,7 @@ class ZeroDatePreflightTest extends UpgradeSqlTestCase
 
     protected function sourceTables(): array
     {
-        return ['member', 'member_config', 'community_member', 'community_member_position', 'message', 'message_send_list', 'deleted_message', 'message_type', 'profile', 'profile_option', 'member_profile'];
+        return ['member', 'member_config', 'community_member', 'community_member_position', 'message', 'message_send_list', 'deleted_message', 'message_type', 'profile', 'profile_option', 'profile_option_translation', 'member_profile'];
     }
 
     protected function tearDown(): void

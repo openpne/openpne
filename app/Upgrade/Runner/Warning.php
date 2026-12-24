@@ -32,6 +32,8 @@ final class Warning
         SourcePreflight::W_AUTHOR_MISSING => self::REVIEW,
         OrphanRowPreflight::W_ORPHAN_ROW => self::DROPPED,
         LeftPluginPreflight::W_NOT_COPIED => self::DROPPED,
+        ProfileAnswerPreflight::W_UNFIT => self::DROPPED,
+        NavigationPreflight::W_HIDDEN => self::DROPPED,
         EmojiTransform::W_NO_ROOM => self::REVIEW,
         UncopiedSettingsNotice::W_SETTING_IN_ENV => self::ENV,
         UncopiedSettingsNotice::W_SETTING_UNREADABLE => self::ENV,

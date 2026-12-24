@@ -51,10 +51,17 @@ class SearchCollationSeamTest extends TestCase
             " LIKE 'op_preset_%')))" => 'reads an OpenPNE 3 table, which keeps its own collation',
             "NOT LIKE 'op_preset_%')" => 'reads an OpenPNE 3 table, which keeps its own collation',
             "LIKE \\'op_preset_%%\\'" => 'reads an OpenPNE 3 table, which keeps its own collation',
+            " NOT LIKE 'op_preset_%'\"" => 'reads an OpenPNE 3 table, which keeps its own collation',
         ],
         'app/Upgrade/Steps/NavigationUpgrade.php' => [
             "`uri` LIKE '/%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
             "`uri` LIKE '@%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
+            "`uri` NOT LIKE '%?%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
+            " LIKE '%:id%' THEN REPLACE(" => 'a constant address of this step',
+            " LIKE '%?%' THEN '&'" => 'a constant address of this step',
+        ],
+        'app/Upgrade/Runner/ProfileAnswerPreflight.php' => [
+            "`p`.`name` not like 'op_preset_%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
         ],
         'app/Upgrade/Runner/ClassicThemeSelection.php' => [
             '`name` like ?' => 'reads an OpenPNE 3 table, which keeps its own collation',
