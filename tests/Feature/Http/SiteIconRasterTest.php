@@ -167,6 +167,16 @@ class SiteIconRasterTest extends TestCase
         $this->assertTrue(app(GeneratedIcon::class)->hasRaster());
     }
 
+    public function test_a_save_that_takes_the_uploaded_favicon_away_keeps_the_raster_that_replaces_it(): void
+    {
+        $this->send()->assertNoContent();
+
+        app(SaveBrandingSettings::class)((string) brand_color(), [SnsSettingKey::BrandFaviconFile->value => null]);
+
+        $this->freshRequestState();
+        $this->assertTrue(app(GeneratedIcon::class)->hasRaster());
+    }
+
     public function test_a_raster_that_cannot_be_discarded_does_not_fail_the_save(): void
     {
         Exceptions::fake();

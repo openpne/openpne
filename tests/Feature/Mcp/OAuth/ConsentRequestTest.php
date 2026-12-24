@@ -36,7 +36,7 @@ class ConsentRequestTest extends OAuthTestCase
 
     private const STALE = 'This connection request has expired. Please start again from the app.';
 
-    private const REPLACED = 'A newer connection request is open in another tab. Please continue there.';
+    private const REPLACED = 'A newer connection request is open. Please continue there, or start again from the app.';
 
     private const ENDED = 'This connection request has already ended.';
 

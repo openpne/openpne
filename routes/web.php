@@ -79,6 +79,7 @@ use App\Http\Controllers\LinkCardImageController;
 use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\PublicFileController;
 use App\Http\Controllers\SecurityTxtController;
+use App\Http\Controllers\SignedInDownloadController;
 use App\Http\Controllers\SiteIconController;
 use App\Http\Controllers\UploadBoxFileController;
 use App\Http\Middleware\AsBackgroundFetch;
@@ -87,6 +88,7 @@ use App\Http\Middleware\EnsureMemberInviteAllowed;
 use App\Http\Middleware\EnsureOpenRegistration;
 use App\Http\Middleware\EnsureTimelinePostingEnabled;
 use App\Http\Middleware\EnsureWebPublicDiaryEnabled;
+use App\Http\Middleware\LandOnDownloadPage;
 use App\Http\Middleware\NoReferrer;
 use App\Http\Middleware\NoStore;
 use App\Http\Middleware\RedirectOpenpne2Urls;
@@ -472,12 +474,16 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     }
 
     // OpenPNE 3 upload-plugin links (/f/show/{id}.{ext}); the extension is whatever the uploader's name ended in.
-    Route::get('/f/show/{file}', [LegacyUploadFileController::class, 'show'])
+    Route::get('/f/show/{file}', [LegacyUploadFileController::class, 'show'])->middleware(LandOnDownloadPage::class)
         ->where('file', '[0-9]+(\\..*)?')->name('file.legacy_upload');
+    Route::get(SignedInDownloadController::PREFIX.'/f/show/{file}', [SignedInDownloadController::class, 'legacy'])
+        ->where('file', '[0-9]+(\\..*)?')->name('file.legacy_upload.signed_in');
 
     // An upload-box file's pasted address, outside the unit's gate so switching the page off keeps pasted links working.
-    Route::get('/f/{file}', [UploadBoxFileController::class, 'show'])
+    Route::get('/f/{file}', [UploadBoxFileController::class, 'show'])->middleware(LandOnDownloadPage::class)
         ->where('file', '[A-Za-z0-9]{40}(\\.[^/]*)?')->name('file.upload_box');
+    Route::get(SignedInDownloadController::PREFIX.'/f/{file}', [SignedInDownloadController::class, 'uploadBox'])
+        ->where('file', '[A-Za-z0-9]{40}(\\.[^/]*)?')->name('file.upload_box.signed_in');
 
     Route::middleware(EnsureFeatureEnabled::class.':uploadFile')->controller(UploadFileController::class)->group(function () {
         Route::get('/files', 'index')->name('upload_file.index');

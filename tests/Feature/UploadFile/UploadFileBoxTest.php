@@ -8,7 +8,6 @@ use App\Files\ImageProcessingException;
 use App\Files\ImageProcessor;
 use App\Files\ImageSpec;
 use App\Files\ProcessedImage;
-use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Diary;
 use App\Models\File;
 use App\Models\Member;
@@ -130,15 +129,15 @@ class UploadFileBoxTest extends TestCase
         $this->actingAs($viewer)->get("/f/{$file->name}.a/b")->assertNotFound();
     }
 
-    public function test_a_sign_in_that_lands_on_a_file_gets_a_page_that_starts_the_download(): void
+    public function test_an_inertia_visit_is_told_to_reload(): void
     {
         $this->switchOn();
         $file = $this->boxUpload(Member::factory()->create());
 
-        $this->actingAs(Member::factory()->create())
-            ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())])
-            ->get("/f/{$file->name}.pdf")
-            ->assertOk()->assertJsonPath('component', 'auth/download')->assertJsonPath('props.url', url("/f/{$file->name}.pdf"));
+        $response = $this->actingAs(Member::factory()->create())->withHeader('X-Inertia', 'true')->get("/f/{$file->name}.pdf");
+
+        $response->assertStatus(409);
+        $this->assertSame(url("/f/{$file->name}.pdf"), $response->headers->get('X-Inertia-Location'));
     }
 
     public function test_a_picture_answers_inline_from_its_canonical(): void
@@ -166,7 +165,7 @@ class UploadFileBoxTest extends TestCase
         $this->actingAs($blocked)->get("/f/{$file->name}.pdf")->assertNotFound();
         $this->freshRequestState();
         $this->get("/f/{$file->name}.pdf")->assertRedirect(route('login'));
-        $this->assertSame(url("/f/{$file->name}.pdf"), session('url.intended'));
+        $this->assertSame(url("/signed-in/f/{$file->name}.pdf"), session('url.intended'));
     }
 
     public function test_only_an_upload_answers_at_the_name_form(): void

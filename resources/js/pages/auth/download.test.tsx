@@ -23,7 +23,7 @@ afterEach(() => {
 
 test('the download starts by itself, and the page keeps a way to start it again and a way home', () => {
     const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
-    renderWithProviders(<Download url="/f/show/3.pdf" fileName="a.pdf" />);
+    renderWithProviders(<Download url="/f/show/3.pdf" fileName="a.pdf" start />);
 
     expect(assign).toHaveBeenCalledExactlyOnceWith('/f/show/3.pdf');
     expect(remembered.set).toHaveBeenCalledWith(true);
@@ -34,7 +34,14 @@ test('the download starts by itself, and the page keeps a way to start it again 
 test('coming back to the page does not download it again', () => {
     remembered.started = true;
     const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
-    renderWithProviders(<Download url="/f/show/3.pdf" fileName="a.pdf" />);
+    renderWithProviders(<Download url="/f/show/3.pdf" fileName="a.pdf" start />);
+
+    expect(assign).not.toHaveBeenCalled();
+});
+
+test('a page loaded again does not download it again', () => {
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+    renderWithProviders(<Download url="/f/show/3.pdf" fileName="a.pdf" start={false} />);
 
     expect(assign).not.toHaveBeenCalled();
 });

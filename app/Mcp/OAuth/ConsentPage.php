@@ -81,7 +81,7 @@ final class ConsentPage
         $viewer = $request->user();
 
         return self::ended($request, ConsentRequests::replaced($request->session(), $viewer, $consentRequest)
-            ? __('A newer connection request is open in another tab. Please continue there.')
+            ? __('A newer connection request is open. Please continue there, or start again from the app.')
             : __('This connection request has expired. Please start again from the app.'));
     }
 

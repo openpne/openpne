@@ -41,4 +41,4 @@ Every generated URL carries `v`, the icon's version. The one exception is an upl
 a size (too small, refused, or the processor down), which answers with the generated icon under the
 upload's own URL for the day it is cached; a changed brand color or a later draw replaces it in
 place. The hook therefore draws while a favicon is uploaded too: the save that stores the upload discards
-the drawn rasters, and the next admin page draws them again.
+the drawn rasters, the next admin page draws them again, and the save that takes the upload away keeps them.
