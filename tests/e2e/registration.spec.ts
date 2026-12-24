@@ -17,7 +17,7 @@ test('the first administrator registers from the printed link, writes the terms 
     await page.getByRole('link', { name: 'Site policy settings' }).click();
     await page.getByLabel('Terms of service').fill('Be **kind** to one another.');
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 
     const visitor = await newVisitor();
     await visitor.goto('/terms');

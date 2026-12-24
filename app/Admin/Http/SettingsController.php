@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Admin\Http;
 
 use App\Admin\AdminApp;
-use App\Admin\Settings\SettingsScreen;
+use App\Admin\Settings\FormScreen;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
 use Illuminate\Http\RedirectResponse;
@@ -17,7 +17,9 @@ final class SettingsController extends Controller
 {
     public function show(string $settings): Response
     {
-        return Inertia::render('settings', $this->screen($settings)->toProps());
+        $screen = $this->screen($settings);
+
+        return Inertia::render($screen->component(), $screen->toProps());
     }
 
     public function update(Request $request, string $settings): RedirectResponse
@@ -31,7 +33,7 @@ final class SettingsController extends Controller
         return redirect($screen::getUrl(), 303)->with('status', __('Saved'));
     }
 
-    private function screen(string $slug): SettingsScreen
+    private function screen(string $slug): FormScreen
     {
         $screen = AdminApp::settings()[$slug];
         abort_unless($screen::canAccess(), 403);

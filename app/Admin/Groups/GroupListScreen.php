@@ -6,10 +6,10 @@ namespace App\Admin\Groups;
 
 use App\Admin\Items\GroupCategories;
 use App\Admin\Screen;
+use App\Admin\Settings\Screens\GroupSettings;
 use App\Features\Group\JoinPolicy;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
-use App\Filament\Pages\GroupSettings;
 use App\Models\Group;
 use App\Models\GroupCategory;
 use App\Rules\MaxBytes;

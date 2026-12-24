@@ -31,9 +31,9 @@ final class GadgetLayoutSettings extends SettingsScreen
         return __('Gadget layout');
     }
 
-    public static function group(): SettingGroup
+    public static function groups(): array
     {
-        return SettingGroup::GadgetLayout;
+        return [SettingGroup::GadgetLayout];
     }
 
     public function sections(): array

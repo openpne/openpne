@@ -11,10 +11,14 @@ the rest. Class names leave out the leading `App\`.
 
 ## 4.0.0-alpha.6
 
-- **Seven admin settings pages are no longer Filament pages**: `Filament\Pages\` `RegistrationSettings`,
-  `MemberPrivacySettings`, `TimelineSettings`, `DiarySettings`, `ImageSettings`, `LinkCardSettings` and `AiSettings`
-  are now classes of the same names in `Admin\Settings\Screens`, at the same addresses. A field the site added
-  to one goes in its `sections()` as a `SettingField`. Pages and resources of the site's own in `app/Filament` work as
+- **Coming from 4.0.0-alpha.4**, the merge reports a conflict in `tests/Feature/Design/CustomizingCssEndpointTest.php` also where the
+  site did not touch it. Take the release's file.
+- **Fifteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,
+  `MemberPrivacySettings`, `SitePolicySettings`, `HtmlInsertionSettings`, `LoginScreenSettings`, `LandingPageSettings`,
+  `FeatureSettings`, `TimelineSettings`, `DiarySettings`, `GroupSettings`, `StickerSettings`, `ImageSettings`,
+  `LinkCardSettings` and `AiSettings` are now classes of the same names in `Admin\Settings\Screens`,
+  at the same addresses. A field the site added to one goes in its `sections()` as a `SettingField`. Their parent
+  `Filament\Support\SettingGroupPage` and the trait `Filament\Concerns\HiddenWhenClassicOnly` are gone. Pages and resources of the site's own in `app/Filament` work as
   before and stand in the sidebar of these screens too.
 - **A broadcast** (a new post, diary, topic, event, comment on a board or talk message, and an event's changed
   date or place) writes its notification rows itself, through `Notifications\BroadcastFanout`. For these rows
@@ -43,6 +47,12 @@ the rest. Class names leave out the leading `App\`.
   `resources/js/admin/pages/gadget-form.tsx` and `navigation-form.tsx`, and `Filament\Pages\GadgetLayoutSettings` is the class of
   the same name in `Admin\Settings\Screens`. A gadget kind the site added needs no change: the form is drawn from its `configFields()`.
   Their order is set by dragging, with the arrow keys or with two buttons, and no longer by a number.
+- **So are terms, theme, custom CSS and HTML, banners and cache tools**: `Filament\Pages\` `TermSettings`, `ThemeSettings`,
+  `DesignSettings` and `BannerSettings` are the classes of the same names in `Admin\Settings\Screens`, `Filament\Pages\CacheTools` is
+  `Admin\System\CacheTools`, and `Filament\Resources\BannerImages` is `Admin\Items\BannerImages`. Gone with them:
+  `Filament\Forms\Components\BannerImagePicker`, the traits `Filament\Concerns\HiddenWhenModernOnly` (`Admin\ClassicAppearance`
+  does this for a `Screen`) and `PhoneSurfaceSubheading`, the view `filament/components/image-lightbox` with the
+  `open-image-lightbox` window event, and `filament/pages/classic-logo-bar`, which is `admin/classic-header`.
 - **Profile items, group categories, reactions and picture stickers are no longer Filament resources**:
   `Filament\Resources\` `Profiles`, `GroupCategories`, `SiteReactions` and `SiteStickers` are the classes of the same names in
   `Admin\Items`, with their forms in `resources/js/admin/pages` (`profile-form.tsx`, `group-category-form.tsx`,
@@ -54,6 +64,8 @@ the rest. Class names leave out the leading `App\`.
   any more: show its figure as a line of `Statistics::toProps()`, or give it a Filament page of its own.
   `Filament\Pages\InviteMembers` is `Admin\Members\InviteMembers` with `Admin\Http\InvitesController` and
   `resources/js/admin/pages/invite-members.tsx`. The route `filament.admin.pages.dashboard` is `admin.dashboard`.
+- **Mail templates are no longer a Filament page**: `Filament\Pages\MailTemplateSettings` is `Admin\Mail\MailTemplateSettings`, with
+  its pages in `resources/js/admin/pages` (`mail-templates.tsx`, `mail-template-form.tsx`), and what its test mail did is `Admin\Mail\TestMail`.
 - **A package or a page of the site's own that links to a moved screen by its old name** (that route, or
   `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
   is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on

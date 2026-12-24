@@ -1,7 +1,12 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import { AdminLayout, type AdminPageProps } from '@/admin/admin-layout';
+import BannerImageFormPage from '@/admin/pages/banner-image-form';
+import BannerSettingsPage from '@/admin/pages/banner-settings';
+import BaseSettingsPage from '@/admin/pages/base-settings';
+import CacheToolsPage from '@/admin/pages/cache-tools';
 import DashboardPage from '@/admin/pages/dashboard';
+import DesignSettingsPage from '@/admin/pages/design-settings';
 import FilesPage from '@/admin/pages/files';
 import GadgetFormPage from '@/admin/pages/gadget-form';
 import GroupCategoryFormPage from '@/admin/pages/group-category-form';
@@ -9,6 +14,8 @@ import GroupFormPage from '@/admin/pages/group-form';
 import GroupsPage from '@/admin/pages/groups';
 import InviteMembersPage from '@/admin/pages/invite-members';
 import ItemsPage from '@/admin/pages/items';
+import MailTemplateFormPage from '@/admin/pages/mail-template-form';
+import MailTemplatesPage from '@/admin/pages/mail-templates';
 import MembersPage from '@/admin/pages/members';
 import NavigationFormPage from '@/admin/pages/navigation-form';
 import OperationsPage from '@/admin/pages/operations';
@@ -17,6 +24,7 @@ import ProfileFormPage from '@/admin/pages/profile-form';
 import ReactionFormPage from '@/admin/pages/reaction-form';
 import SettingsPage from '@/admin/pages/settings';
 import StickerFormPage from '@/admin/pages/sticker-form';
+import ThemeSettingsPage from '@/admin/pages/theme-settings';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import '@/lib/color-mode';
@@ -30,6 +38,13 @@ import { installUnsavedGuard } from '@/lib/unsaved-guard';
 import { installViewportPan } from '@/lib/viewport-pan';
 
 const pages = {
+    'base-settings': BaseSettingsPage,
+    'design-settings': DesignSettingsPage,
+    'theme-settings': ThemeSettingsPage,
+    'banner-settings': BannerSettingsPage,
+    'cache-tools': CacheToolsPage,
+    'mail-templates': MailTemplatesPage,
+    'mail-template-form': MailTemplateFormPage,
     dashboard: DashboardPage,
     files: FilesPage,
     groups: GroupsPage,
@@ -42,6 +57,7 @@ const pages = {
     items: ItemsPage,
     'navigation-form': NavigationFormPage,
     'gadget-form': GadgetFormPage,
+    'banner-image-form': BannerImageFormPage,
     'group-category-form': GroupCategoryFormPage,
     'profile-form': ProfileFormPage,
     'reaction-form': ReactionFormPage,

@@ -23,9 +23,9 @@ final class LinkCardSettings extends SettingsScreen
         return __('Link preview settings');
     }
 
-    public static function group(): SettingGroup
+    public static function groups(): array
     {
-        return SettingGroup::LinkCard;
+        return [SettingGroup::LinkCard];
     }
 
     public function sections(): array
