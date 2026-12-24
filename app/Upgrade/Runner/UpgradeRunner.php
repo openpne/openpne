@@ -156,6 +156,8 @@ final class UpgradeRunner
             }
         }
 
+        $report->line('Checking the OpenPNE 3 data. Nothing is printed until it is done, which takes minutes on a large site.');
+
         $preflight = new SourcePreflight($this->steps(), SourceSchema::default());
         $source = $preflight->inspect($options->sourcePrefix, $options->sourceDatabase);
 
@@ -271,7 +273,7 @@ final class UpgradeRunner
             // expressible in an INSERT...SELECT), and this pass converts it before the run can
             // complete — verify-upgrade holds the cutover to zero bare-MD5 rows.
             if ($walked) {
-                $walked = (new PasswordWrap)->run($this->targetTables(), $report);
+                $walked = (new PasswordWrap($options->processes))->run($this->targetTables(), $report);
             }
 
             // Render the template activities after the walk: PHP over serialized parameters, and the

@@ -22,6 +22,7 @@ class UpgradeFromThreeCommand extends Command
         {--source-database= : Database the OpenPNE 3 source was restored into (same MySQL instance)}
         {--dry-run : Print the planned SQL without writing anything}
         {--force-restart : Clear the upgrade state and target tables, then run from scratch — the way out when a resume is refused (another naming epoch, or a different set of steps)}
+        {--processes=1 : PHP processes hashing the passwords at once; the number of CPU cores is a good value}
         {--json : Emit the run report as JSON instead of human-readable lines}';
 
     protected $description = 'Migrate OpenPNE 3 data into the OpenPNE 4 schema (single site)';
@@ -113,12 +114,27 @@ class UpgradeFromThreeCommand extends Command
             return null;
         }
 
+        $processes = (string) $this->option('processes');
+        if (preg_match('/^[1-9][0-9]?$/', $processes) !== 1) {
+            $this->precheckFailed($report, '--processes must be a whole number from 1 to 99.');
+
+            return null;
+        }
+
+        // Said here and not when the passwords' turn comes, minutes into the run.
+        if ($processes !== '1' && ! function_exists('proc_open')) {
+            $this->precheckFailed($report, 'this PHP may not start other processes (proc_open is disabled): run without --processes.');
+
+            return null;
+        }
+
         return new RunOptions(
             sourcePrefix: $prefix,
             sourceDatabase: $database,
             dryRun: (bool) $this->option('dry-run'),
             forceRestart: (bool) $this->option('force-restart'),
             verbose: $this->output->isVerbose(),
+            processes: (int) $processes,
         );
     }
 }

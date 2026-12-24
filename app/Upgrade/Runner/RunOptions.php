@@ -15,5 +15,6 @@ final class RunOptions
         public readonly bool $dryRun = false,
         public readonly bool $forceRestart = false,
         public readonly bool $verbose = false,
+        public readonly int $processes = 1,
     ) {}
 }

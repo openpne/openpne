@@ -3,8 +3,10 @@
 namespace App\Upgrade\Runner;
 
 use App\Auth\PasswordScheme;
+use Illuminate\Support\Facades\Concurrency;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -20,8 +22,11 @@ final class PasswordWrap implements Phase
 
     private const BARE_MD5 = '^[0-9a-f]{32}$';
 
-    // Each row costs a full bcrypt; the chunk bounds the per-transaction time, not memory.
+    // Rows per process. Each costs a full bcrypt; the chunk bounds the per-transaction time, not memory.
     private const CHUNK = 200;
+
+    /** Far above what 200 hashes take on a slow CPU: it only keeps a stuck process from holding the run. */
+    private const PROCESS_TIMEOUT = 600;
 
     /**
      * Explicitly bcrypt, since the scheme is named md5_bcrypt and a default-hasher change must not
@@ -29,6 +34,12 @@ final class PasswordWrap implements Phase
      * import tractable (12 would quadruple the CPU time); the first login rehashes to the app default.
      */
     private const WRAP_COST = 10;
+
+    /**
+     * @param  int  $processes  how many PHP processes hash at once; every write stays in this one
+     * @param  int  $chunk  rows per process at a time
+     */
+    public function __construct(private readonly int $processes = 1, private readonly int $chunk = self::CHUNK) {}
 
     public function plan(RunReport $report): void
     {
@@ -81,17 +92,19 @@ final class PasswordWrap implements Phase
                     ->select(['id', 'password'])
                     ->whereRaw("`password` REGEXP '".self::BARE_MD5."'")
                     ->orderBy('id')
-                    ->limit(self::CHUNK)
+                    ->limit($this->chunk * $this->processes)
                     ->get();
 
                 if ($rows->isEmpty()) {
                     break;
                 }
 
-                DB::transaction(function () use ($table, $rows): void {
-                    foreach ($rows as $row) {
-                        DB::table($table)->where('id', $row->id)->update([
-                            'password' => Hash::driver('bcrypt')->make($row->password, ['rounds' => self::WRAP_COST]),
+                $hashes = $this->hash($rows->pluck('password', 'id')->all());
+
+                DB::transaction(function () use ($table, $hashes): void {
+                    foreach ($hashes as $id => $hash) {
+                        DB::table($table)->where('id', $id)->update([
+                            'password' => $hash,
                             'password_scheme' => PasswordScheme::Md5Bcrypt->value,
                         ]);
                     }
@@ -111,5 +124,37 @@ final class PasswordWrap implements Phase
 
             return false;
         }
+    }
+
+    /**
+     * @param  array<int, string>  $md5s  by member id
+     * @return array<int, string> the bcrypt of each, by member id
+     */
+    private function hash(array $md5s): array
+    {
+        if ($this->processes === 1) {
+            return self::bcrypt($md5s);
+        }
+
+        $tasks = [];
+        foreach (array_chunk($md5s, $this->chunk, preserve_keys: true) as $part) {
+            $tasks[] = static fn (): array => self::bcrypt($part);
+        }
+
+        try {
+            return array_replace(...Concurrency::driver('process')->run($tasks, self::PROCESS_TIMEOUT));
+        } catch (Throwable $e) {
+            // The cause may be missing from $e: a fatal error is printed to the process's stdout, which it does not quote.
+            throw new RuntimeException('a process hashing the passwords failed, which running again without --processes avoids: '.$e->getMessage(), previous: $e);
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $md5s
+     * @return array<int, string>
+     */
+    private static function bcrypt(array $md5s): array
+    {
+        return array_map(static fn (string $md5): string => Hash::driver('bcrypt')->make($md5, ['rounds' => self::WRAP_COST]), $md5s);
     }
 }
