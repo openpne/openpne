@@ -1,4 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
+import { useEffect, useRef } from 'react';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { SettingControl, type SettingField, type SettingValue } from '@/admin/components/setting-control';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -26,10 +27,30 @@ export default function SettingsPage(props: Props) {
 
 function SettingsForm({ title, url, links, sections }: Props) {
     const t = useT();
-    const form = useForm<Record<string, SettingValue>>(
-        Object.fromEntries(sections.flatMap((section) => section.fields).map((field) => [field.name, field.value])),
-    );
-    useUnsavedGuard(form.isDirty);
+    // Only what was changed here, so a save leaves the rest as another tab or administrator has set it since.
+    const form = useForm<Record<string, SettingValue>>({});
+    const formRef = useRef<HTMLFormElement>(null);
+    useUnsavedGuard(Object.keys(form.data).length > 0);
+
+    useEffect(() => {
+        const save = (event: KeyboardEvent) => {
+            if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 's') {
+                event.preventDefault();
+                formRef.current?.requestSubmit();
+            }
+        };
+        window.addEventListener('keydown', save);
+
+        return () => window.removeEventListener('keydown', save);
+    }, []);
+
+    const change = (field: SettingField, value: SettingValue) => {
+        const changes = { ...form.data, [field.name]: value };
+        if (String(value) === String(field.value)) {
+            delete changes[field.name];
+        }
+        form.setData(changes);
+    };
 
     return (
         <div className="max-w-3xl space-y-4">
@@ -43,13 +64,14 @@ function SettingsForm({ title, url, links, sections }: Props) {
                 ))}
             </div>
             <form
+                ref={formRef}
                 className="space-y-4"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    form.put(url, {
-                        preserveScroll: true,
-                        onSuccess: () => form.setDefaults(),
-                    });
+                    if (!form.processing) {
+                        // A saved page starts from its top again, where it says so.
+                        form.put(url, { preserveScroll: 'errors', onSuccess: () => form.setData({}) });
+                    }
                 }}
             >
                 {sections.map((section, index) => (
@@ -69,7 +91,7 @@ function SettingsForm({ title, url, links, sections }: Props) {
                                     field={field}
                                     value={form.data[field.name] ?? field.value}
                                     error={form.errors[field.name]}
-                                    onChange={(value) => form.setData(field.name, value)}
+                                    onChange={(value) => change(field, value)}
                                 />
                             ))}
                         </div>

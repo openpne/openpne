@@ -8,7 +8,14 @@ use App\Auth\AdminEntry;
 use App\Http\Middleware\LoadAdminRealmInFull;
 use App\Http\Middleware\SetLocale;
 use App\Models\Member;
+use App\Support\SnsSettingKey;
+use App\Support\SurfaceMode;
+use Filament\Facades\Filament;
+use Filament\Navigation\NavigationItem;
+use Filament\Panel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\HtmlString;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -74,5 +81,39 @@ class AdminAppTest extends TestCase
                 ->has('navigation.0')
                 ->missing('auth')
                 ->missing('layoutHooks'));
+    }
+
+    public function test_a_classic_only_site_has_these_screens_as_well(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicOnly->value);
+
+        $this->actingAsAdmin()->get('/admin/diary-settings')->assertOk();
+        $this->get('/admin/diary-settings', [...self::VISIT, 'X-Inertia-Version' => (string) Inertia::getVersion()])->assertOk()->assertHeader('X-Inertia');
+    }
+
+    /** Whichever way a package adds its rows, they stand in this sidebar as in the panel's. */
+    public function test_the_sidebar_holds_a_package_s_rows(): void
+    {
+        $panel = Filament::getPanel('admin');
+        $panel->navigationItems([
+            NavigationItem::make('manual')->label(new HtmlString('The <b>manual</b> &amp; more'))->url('https://example.com/manual', shouldOpenInNewTab: true)->badge('42')->group('Package'),
+            NavigationItem::make('heading')->label('Heading')->group('Package'),
+            NavigationItem::make('under')->label('Under')->url('/admin/under')->group('Package')->parentItem('Heading'),
+        ]);
+        $panel->bootUsing(fn (Panel $panel) => $panel->navigationItems([NavigationItem::make('booted')->label('Booted')->url('/admin/booted')->group('Package')]));
+        Filament::serving(fn () => Filament::registerNavigationItems([NavigationItem::make('served')->label('Served')->url('/admin/served')->group('Package')]));
+
+        $rows = [];
+        $this->actingAsAdmin()->get('/admin/diary-settings')->assertInertia(function (AssertableInertia $page) use (&$rows): void {
+            $rows = collect($page->toArray()['props']['navigation'])->firstWhere('label', 'Package')['items'];
+        });
+        $rows = array_column($rows, null, 'label');
+
+        $this->assertEqualsCanonicalizing(['The manual & more', 'Heading', 'Booted', 'Served'], array_keys($rows));
+        $this->assertSame('42', $rows['The manual & more']['badge']);
+        $this->assertTrue($rows['The manual & more']['newTab']);
+        $this->assertFalse($rows['The manual & more']['inApp']);
+        $this->assertNull($rows['Heading']['url']);
+        $this->assertSame(['Under'], array_column($rows['Heading']['children'], 'label'));
     }
 }

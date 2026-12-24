@@ -30,3 +30,37 @@ test('an administrator changes a setting, is asked before leaving it unsaved, an
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 });
+
+test('a settings screen reached with Back shows what is stored, and a save there leaves the rest alone', async ({ newAdministrator }) => {
+    const { page } = await newAdministrator('Vera');
+    const menu = page.getByRole('navigation', { name: 'Menu' });
+    const open = async (name: string) => {
+        await menu.getByRole('link', { name }).click();
+        await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    };
+    const age = page.getByRole('switch');
+    const label = page.locator('main label', { has: page.getByRole('switch') });
+
+    await page.goto('/admin/member-privacy-settings');
+    await expect(age).not.toBeChecked();
+    await open('AI account settings');
+    await open('Member privacy settings');
+    await label.click();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'AI account settings', level: 1 })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Member privacy settings', level: 1 })).toBeVisible();
+    await expect(age).toBeChecked();
+
+    // Ctrl+S saves, and Enter on a switch presses it.
+    await age.focus();
+    await page.keyboard.press('Enter');
+    await expect(age).not.toBeChecked();
+    const saved = page.waitForResponse((response) => response.request().method() === 'PUT');
+    await page.keyboard.press('Control+s');
+    expect((await saved).request().postDataJSON()).toEqual({ allow_web_public_age: false });
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+});

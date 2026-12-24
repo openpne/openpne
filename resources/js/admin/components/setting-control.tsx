@@ -83,6 +83,13 @@ function Toggle({ field, on, error, onChange }: { field: Common; on: boolean; er
                         aria-invalid={error ? true : undefined}
                         aria-describedby={note ? `${id}-note` : undefined}
                         onChange={(event) => onChange(event.target.checked)}
+                        onKeyDown={(event) => {
+                            // On a switch Enter would send the form.
+                            if (event.key === 'Enter') {
+                                event.preventDefault();
+                                onChange(!on);
+                            }
+                        }}
                     />
                     <span
                         aria-hidden
@@ -91,7 +98,11 @@ function Toggle({ field, on, error, onChange }: { field: Common; on: boolean; er
                 </span>
             </label>
             {note && (
-                <p id={`${id}-note`} role={error ? 'alert' : undefined} className={error ? 'text-xs text-destructive' : 'pr-14 text-xs text-muted-foreground'}>
+                <p
+                    id={`${id}-note`}
+                    role={error ? 'alert' : undefined}
+                    className={error ? 'text-xs text-destructive' : 'pr-14 text-xs text-muted-foreground'}
+                >
                     {note}
                 </p>
             )}

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 
 export type ColorMode = 'light' | 'dark' | 'system';
 
-const STORAGE_KEY = 'openpne-color-mode';
+// The admin screens name the key the rest of the panel keeps its choice under (admin.blade.php).
+const STORAGE_KEY = (typeof document === 'undefined' ? undefined : document.documentElement.dataset.colorModeKey) ?? 'openpne-color-mode';
 
 function systemPrefersDark(): boolean {
     if (typeof window === 'undefined') return false;

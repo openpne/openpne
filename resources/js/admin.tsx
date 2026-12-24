@@ -9,6 +9,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import '@/lib/color-mode';
 import { currentXsrfCookieName } from '@/lib/csrf';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
+import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { installUnsavedGuard } from '@/lib/unsaved-guard';
 import type { PageProps } from '@/types';
 
@@ -27,6 +28,7 @@ void createInertiaApp({
     layout: () => AdminLayout,
     setup({ el, App, props }) {
         installHttpExceptionHandling();
+        installRevalidateOnRestore(router);
         createRoot(el).render(
             <LaravelReactI18nProvider
                 locale={(props.initialPage.props as PageProps).locale}

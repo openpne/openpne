@@ -6,9 +6,11 @@ namespace App\Admin;
 
 use App\Admin\Settings\Screens;
 use App\Admin\Settings\SettingsScreen;
+use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
+use Illuminate\Contracts\Support\Htmlable;
 
 /**
  * The admin screens served by Inertia (resources/js/admin.tsx), beside the Filament panel that holds the
@@ -50,17 +52,21 @@ final class AdminApp
             ->url($screen::getUrl(...)), self::SETTINGS);
     }
 
-    /** @return list<array{label: string|null, items: list<array{label: string, url: string, inApp: bool}>}> */
+    /**
+     * The panel's whole sidebar, a package's rows included.
+     *
+     * @return list<array{label: string|null, items: list<array<string, mixed>>}>
+     */
     public static function navigation(): array
     {
+        // As the panel's own middleware does, for the rows registered in bootUsing() and Filament::serving().
         Filament::setCurrentPanel('admin');
+        Filament::bootCurrentPanel();
+        ServingFilament::dispatch();
 
         return array_values(array_map(static fn (NavigationGroup $group): array => [
-            'label' => $group->getLabel() ?: null,
-            'items' => array_values(array_map(
-                static fn (NavigationItem $item): array => self::row($item->getLabel(), (string) $item->getUrl()),
-                collect($group->getItems())->all(),
-            )),
+            'label' => self::text($group->getLabel()) ?: null,
+            'items' => self::rows($group->getItems()),
         ], Filament::getNavigation()));
     }
 
@@ -70,12 +76,29 @@ final class AdminApp
      */
     public static function link(string $screen): array
     {
-        return self::row($screen::getNavigationLabel(), $screen::getUrl());
+        return ['label' => $screen::getNavigationLabel(), 'url' => $screen::getUrl(), 'inApp' => self::serves($screen::getUrl())];
     }
 
-    /** @return array{label: string, url: string, inApp: bool} */
-    private static function row(string $label, string $url): array
+    /**
+     * @param  iterable<NavigationItem>  $items
+     * @return list<array<string, mixed>>
+     */
+    private static function rows(iterable $items): array
     {
-        return ['label' => $label, 'url' => $url, 'inApp' => self::serves($url)];
+        return array_values(collect($items)
+            ->filter(static fn (NavigationItem $item): bool => $item->isVisible())
+            ->map(static fn (NavigationItem $item): array => [
+                'label' => self::text($item->getLabel()),
+                'url' => $item->getUrl(),
+                'inApp' => self::serves((string) $item->getUrl()),
+                'newTab' => $item->shouldOpenUrlInNewTab(),
+                'badge' => $item->getBadge(),
+                'children' => self::rows($item->getChildItems()),
+            ])->all());
+    }
+
+    private static function text(string|Htmlable|null $label): string
+    {
+        return $label instanceof Htmlable ? html_entity_decode(strip_tags($label->toHtml())) : (string) $label;
     }
 }

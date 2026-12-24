@@ -13,9 +13,17 @@ import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 
+/** A row of the panel's sidebar; one without an address only heads its children. */
+interface NavigationRow extends Omit<ScreenRow, 'url'> {
+    url: string | null;
+    newTab: boolean;
+    badge: string | null;
+    children: NavigationRow[];
+}
+
 interface NavigationGroup {
     label: string | null;
-    items: ScreenRow[];
+    items: NavigationRow[];
 }
 
 type AdminPageProps = PageProps & { navigation: NavigationGroup[] };
@@ -73,7 +81,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {
     const t = useT();
     const { props, url } = usePage<AdminPageProps>();
-    const here = url.split('?')[0];
+    const here = url.replace(/\?.*/, '');
     const list = useRef<HTMLElement>(null);
 
     // The list is longer than most windows, and a page loaded in full starts it from its top.
@@ -84,26 +92,58 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
             {props.navigation.map((group, index) => (
                 <div key={group.label ?? index}>
                     {group.label && <p className="px-3 pb-1 text-xs text-muted-foreground">{group.label}</p>}
-                    <ul>
-                        {group.items.map((item) => {
-                            const current = new URL(item.url, window.location.origin).pathname === here;
-                            const className = cn(
-                                'flex min-h-10 items-center rounded-field px-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
-                                current && 'bg-muted text-primary',
-                            );
-
-                            return (
-                                <li key={item.url}>
-                                    <ScreenLink screen={item} className={className} aria-current={current ? 'page' : undefined} onClick={onNavigate}>
-                                        {item.label}
-                                    </ScreenLink>
-                                </li>
-                            );
-                        })}
-                    </ul>
+                    <Rows rows={group.items} here={here} onNavigate={onNavigate} />
                 </div>
             ))}
         </nav>
+    );
+}
+
+const isCurrent = (row: NavigationRow, here: string): boolean => row.url !== null && new URL(row.url, window.location.origin).pathname === here;
+
+/** As in Filament's sidebar, a row's children show while it or one of them is the page, or while nothing else would lead to them. */
+const isOpen = (row: NavigationRow, here: string): boolean =>
+    row.url === null || isCurrent(row, here) || row.children.some((child) => isCurrent(child, here));
+
+function Rows({ rows, here, onNavigate }: { rows: NavigationRow[]; here: string; onNavigate?: () => void }) {
+    return (
+        <ul>
+            {rows.map((row, index) => {
+                const current = isCurrent(row, here);
+                const content = (
+                    <>
+                        <span className="min-w-0 flex-1">{row.label}</span>
+                        {row.badge && <span className="rounded-full bg-muted px-2 text-xs text-muted-foreground">{row.badge}</span>}
+                    </>
+                );
+
+                return (
+                    <li key={row.url ?? index}>
+                        {row.url === null ? (
+                            <p className="flex min-h-10 items-center gap-2 px-3">{content}</p>
+                        ) : (
+                            <ScreenLink
+                                screen={{ ...row, url: row.url }}
+                                className={cn(
+                                    'flex min-h-10 items-center gap-2 rounded-field px-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
+                                    current && 'bg-muted text-primary',
+                                )}
+                                aria-current={current ? 'page' : undefined}
+                                onClick={onNavigate}
+                                {...(row.newTab && { target: '_blank', rel: 'noopener' })}
+                            >
+                                {content}
+                            </ScreenLink>
+                        )}
+                        {row.children.length > 0 && isOpen(row, here) && (
+                            <div className="pl-4">
+                                <Rows rows={row.children} here={here} onNavigate={onNavigate} />
+                            </div>
+                        )}
+                    </li>
+                );
+            })}
+        </ul>
     );
 }
 
