@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { RequestNoteDialog } from '@/components/request-note-dialog';
 import { RequestNoteText } from '@/components/request-note-text';
@@ -177,7 +177,7 @@ export default function GroupShow() {
                 >
                     <Link
                         href={`/groups/${group.id}/talk`}
-                        className="flex items-center gap-2 rounded-xl border border-border px-3.5 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="-mx-4 -mt-2 -mb-3 flex items-center gap-2 px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:-mx-5 sm:px-5"
                     >
                         <span className="min-w-0 flex-1 truncate text-sm">
                             {talkPreview === null ? (
@@ -194,6 +194,7 @@ export default function GroupShow() {
                         {talkPreview !== null && (
                             <Timestamp at={talkPreview.createdAt} preset="relative" className="shrink-0 text-xs text-muted-foreground" />
                         )}
+                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                     </Link>
                 </HomeSection>
             )}
@@ -204,7 +205,6 @@ export default function GroupShow() {
                         <p className="text-sm text-muted-foreground">{t('No %topics% to show.')}</p>
                     ) : (
                         <BoardCards
-                            icon={CONTENT_KINDS.topic.icon}
                             rows={recentTopics.map((topic) => ({
                                 id: topic.id,
                                 href: `/topics/${topic.id}`,
@@ -231,7 +231,6 @@ export default function GroupShow() {
                         <p className="text-sm text-muted-foreground">{t('No events to show.')}</p>
                     ) : (
                         <BoardCards
-                            icon={CONTENT_KINDS.event.icon}
                             rows={recentEvents.map((event) => ({
                                 id: event.id,
                                 href: `/events/${event.id}`,

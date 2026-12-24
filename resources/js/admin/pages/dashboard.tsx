@@ -50,13 +50,15 @@ export default function DashboardPage({ title, note, links, steps, secondFactor,
             {/* The site itself comes before the administrator's own account. */}
             {steps.length > 0 && <FirstSteps steps={steps} />}
             {secondFactor && <SecondFactorReminder {...secondFactor} />}
-            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-                {statistics.map((statistic) => (
-                    <li key={statistic.label}>
-                        <StatisticCard {...statistic} />
-                    </li>
-                ))}
-            </ul>
+            <Panel flush>
+                <ul className="grid grid-cols-2 gap-1 p-2 md:grid-cols-3 xl:grid-cols-4">
+                    {statistics.map((statistic) => (
+                        <li key={statistic.label}>
+                            <StatisticCell {...statistic} />
+                        </li>
+                    ))}
+                </ul>
+            </Panel>
             <RecentMembers members={recentMembers} />
         </>
     );
@@ -168,7 +170,7 @@ function SecondFactorReminder({ lacks, url }: NonNullable<Props['secondFactor']>
     return (
         <section
             aria-label={copy.title}
-            className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-l-4 border-warning/40 border-l-warning bg-warning/10 px-4 py-3"
+            className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-warning/40 bg-warning/10 px-4 py-3"
         >
             <ShieldAlert className="size-6 shrink-0" aria-hidden />
             <div className="min-w-0 flex-[1_1_16rem] space-y-1 text-sm">
@@ -184,14 +186,14 @@ function SecondFactorReminder({ lacks, url }: NonNullable<Props['secondFactor']>
 }
 
 const toneClass = {
-    low: 'border-l-4 border-l-warning bg-warning/10',
-    bad: 'border-l-4 border-l-destructive bg-destructive/10',
+    low: 'bg-warning/10',
+    bad: 'bg-destructive/10',
 };
 
-function StatisticCard({ label, value, note, tone, screen }: Statistic) {
+function StatisticCell({ label, value, note, tone, screen }: Statistic) {
     // On a tint the muted grey is too faint to read.
     const muted = tone ? 'text-foreground' : 'text-muted-foreground';
-    const className = cn('block h-full rounded-card border border-border bg-card p-4', tone && toneClass[tone]);
+    const className = cn('block h-full rounded-md px-3 py-2.5', tone && toneClass[tone]);
     const content = (
         <>
             <span className={cn('block text-xs', muted)}>{label}</span>

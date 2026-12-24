@@ -1,12 +1,13 @@
+import { CircleAlert, CircleCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 export type FlashVariant = 'success' | 'error';
 
-// A colored left border + tint carries the status hue; the body stays text-foreground so contrast is
-// AA in both modes (a mid success/destructive color as text on its own /10 tint fails AA).
+// The tint carries the status hue and the icon says it without color. Both stay text-foreground, as a
+// mid success/destructive color on its own /10 tint fails AA.
 const variantClass: Record<FlashVariant, string> = {
-    success: 'border-success/30 border-l-4 border-l-success bg-success/10',
-    error: 'border-destructive/30 border-l-4 border-l-destructive bg-destructive/10',
+    success: 'border-success/30 bg-success/10',
+    error: 'border-destructive/30 bg-destructive/10',
 };
 
 type Props = {
@@ -15,12 +16,15 @@ type Props = {
 };
 
 export function FlashMessage({ children, variant = 'success' }: Props) {
+    const Icon = variant === 'error' ? CircleAlert : CircleCheck;
+
     return (
         <div
-            className={`wrap-anywhere rounded-md border px-4 py-2 text-sm text-foreground ${variantClass[variant]}`}
+            className={`flex items-start gap-2 rounded-md border px-4 py-2 text-sm text-foreground ${variantClass[variant]}`}
             role={variant === 'error' ? 'alert' : 'status'}
         >
-            {children}
+            <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <div className="min-w-0 flex-1 wrap-anywhere">{children}</div>
         </div>
     );
 }
