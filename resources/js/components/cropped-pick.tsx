@@ -1,5 +1,6 @@
 import { type ChangeEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import Cropper, { type Area } from 'react-easy-crop';
 import { useImageUpload, useShrunkPick } from '@/components/images-field';
 import { Button } from '@/components/ui/button';
@@ -156,9 +157,10 @@ function CropDialog({
     // The cropper keeps the picture under the frame for its own keys alone, so a press of an arrow is one of those.
     const move = (key: string) => {
         const frame = stage.current?.querySelector('[role="group"]');
-        for (const type of ['keydown', 'keyup']) {
-            frame?.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
-        }
+        const press = (type: string) => frame?.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
+        // The release reports the area to cut from the place last drawn, so the move is drawn first.
+        flushSync(() => press('keydown'));
+        press('keyup');
     };
 
     return (

@@ -99,8 +99,20 @@ test('a refused form takes the reader to the field to put right', async ({ newMe
 
 test('the area of a picture is chosen by pressing arrows, without a drag', async ({ newMember }) => {
     const { page } = await newMember('Wren');
+    // What is cut out of the picture, which has to be what the frame shows.
+    await page.addInitScript(() => {
+        const draw = CanvasRenderingContext2D.prototype.drawImage as (...args: unknown[]) => void;
+        CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+            if (args.length === 9) {
+                (window as unknown as { cutAt: number }).cutAt = args[1] as number;
+            }
+            draw.apply(this, args);
+        } as typeof CanvasRenderingContext2D.prototype.drawImage;
+    });
+    const cutAt = () => page.evaluate(() => (window as unknown as { cutAt?: number }).cutAt);
     await page.goto('/member/avatar');
-    await page.locator('input[type=file]').last().setInputFiles({ name: 'wide.png', mimeType: 'image/png', buffer: picture(1600, 400) });
+    const choose = () => page.locator('input[type=file]').last().setInputFiles({ name: 'wide.png', mimeType: 'image/png', buffer: picture(1600, 400) });
+    await choose();
     const shown = page.getByRole('dialog').locator('img');
     await expect(shown).toBeVisible();
     const at = async () => (await shown.boundingBox())!.x;
@@ -110,4 +122,21 @@ test('the area of a picture is chosen by pressing arrows, without a drag', async
     await expect.poll(at).toBeGreaterThan(resting + 10);
     await page.getByRole('button', { name: 'Move left' }).click();
     await expect.poll(at).toBeCloseTo(resting, 0);
+
+    // One press, of a key and of a button, cuts the same area.
+    const cuts: (number | undefined)[] = [];
+    for (const press of [
+        () => page.getByRole('group', { name: 'Picture area' }).press('ArrowRight'),
+        () => page.getByRole('button', { name: 'Move right' }).click(),
+    ]) {
+        if (cuts.length > 0) {
+            await choose();
+        }
+        await press();
+        await page.getByRole('button', { name: 'Use this area' }).click();
+        await expect(page.getByRole('dialog')).toBeHidden();
+        cuts.push(await cutAt());
+    }
+    expect(cuts[0]).toBeGreaterThan(0);
+    expect(cuts[1]).toBe(cuts[0]);
 });
