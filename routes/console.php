@@ -23,6 +23,9 @@ if ($offset !== null) {
     // Sweep expired pending tokens and invites (see each model's prunable()).
     Schedule::command('model:prune', ['--model' => Housekeeping::PRUNED])->cron(ScheduleOffset::daily('00:00', $offset));
 
+    // Expired password reset links; also run by TickHousekeeping.
+    Schedule::command('auth:clear-resets')->cron(ScheduleOffset::daily('00:00', $offset));
+
     // Spent OAuth codes, tokens and never-used clients; also run by TickHousekeeping.
     Schedule::command('openpne:prune-oauth')->cron(ScheduleOffset::daily('00:00', $offset));
 
