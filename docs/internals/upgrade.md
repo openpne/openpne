@@ -36,6 +36,9 @@ credentials, and OpenPNE 4 gates login on the password and `is_login_rejected` a
 carries only rows matching `ActiveMember::predicate()` (the listener's condition verbatim, NULL
 included for a pre-3.6 schema).
 
+A member invited by a skipped or missing member is carried with no inviter (`members.inviter_id`), as
+OpenPNE 3 named none for them.
+
 A content table's reference to a skipped member is refused, not dropped: an inactive account cannot
 post in stock OpenPNE 3, and dropping a post would silently drop its comments and attachments. Where
 a step's subquery picks one row out of several, the `REFUSE` scope calls the step's own selector so

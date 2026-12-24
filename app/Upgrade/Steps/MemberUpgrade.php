@@ -32,6 +32,7 @@ class MemberUpgrade extends UpgradeStep
             'profile_visibility' => Column::expr($this->profileVisibilityExpr(), uses: ['id']),
             'locale' => Column::expr($this->localeExpr(), uses: ['id']),
             'last_login_at' => Column::expr($this->memberConfigDatetimeLatest('lastLogin'), uses: ['id']),
+            'inviter_id' => Column::expr($this->inviterExpr(), uses: ['invite_member_id']),
             'created_at' => Column::source('created_at'),
             'updated_at' => Column::source('updated_at'),
         ];
@@ -43,7 +44,7 @@ class MemberUpgrade extends UpgradeStep
         // and the rest are OpenPNE 4-native (no migrated member is an AI account, an administrator or mid-withdrawal).
         return ['email_verified_at', 'password_scheme', 'remember_token',
             'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at',
-            'avatar_color', 'owner_member_id', 'admin_granted_at', 'admin_generation', 'session_generation', 'mfa_setup_version', 'withdrawal_started_at', 'inviter_id'];
+            'avatar_color', 'owner_member_id', 'admin_granted_at', 'admin_generation', 'session_generation', 'mfa_setup_version', 'withdrawal_started_at'];
     }
 
     /** NULL is a member who never saved the choice; the page offered only these two tiers (docs/internals/member-profile.md, "Profile page audience"). */
@@ -64,13 +65,6 @@ class MemberUpgrade extends UpgradeStep
     public function filterColumns(): array
     {
         return ['is_active'];
-    }
-
-    public function gaps(): array
-    {
-        return [
-            'invite_member_id' => 'Inviter reference; members.inviter_id records only registrations made in OpenPNE 4. A pending invite is not carried either — the invitee is an inactive member the filter drops.',
-        ];
     }
 
     /** The address of its own OpenPNE 3 kept for phones, which its login took too. */
@@ -108,6 +102,15 @@ class MemberUpgrade extends UpgradeStep
     private function memberConfigLatest(string $column, string $name): string
     {
         return "(SELECT `{$column}` FROM ".SourceRef::table('member_config')." WHERE `member_id` = `member`.`id` AND `name` = '{$name}' ORDER BY `id` DESC LIMIT 1)";
+    }
+
+    /**
+     * The inviter, or NULL for one the upgrade does not carry. OpenPNE 3 clears the reference when an
+     * inviter withdraws and shows no name for one that never activated.
+     */
+    private function inviterExpr(): string
+    {
+        return 'CASE WHEN '.ActiveMember::referenceGuard('member', 'invite_member_id').' THEN `member`.`invite_member_id` ELSE NULL END';
     }
 
     /**

@@ -215,7 +215,7 @@ class UpgradeMatrixAuditTest extends TestCase
 
     public function test_every_member_referencing_column_has_a_treatment(): void
     {
-        // Every source reference to a member must have one of the three treatments (ActiveMember),
+        // Every source reference to a member must have one of the treatments (ActiveMember),
         // else a skipped member's id could land in a target row; checked per column, since a table can
         // carry two.
         $references = SourceSchema::default()->memberReferencingColumns();
@@ -260,7 +260,7 @@ class UpgradeMatrixAuditTest extends TestCase
         foreach ($ledger as $reference => $meta) {
             $this->assertContains($reference, $references,
                 "{$reference} is declared in ActiveMember::references() but is not a `member` foreign key in the source schema");
-            $this->assertContains($meta['treatment'], [ActiveMember::REFUSE, ActiveMember::UNUSED],
+            $this->assertContains($meta['treatment'], [ActiveMember::REFUSE, ActiveMember::NULLED, ActiveMember::UNUSED],
                 "{$reference} declares an unknown treatment '{$meta['treatment']}'");
             if ($meta['treatment'] === ActiveMember::UNUSED) {
                 $this->assertNotEmpty($meta['reason'] ?? '', "{$reference} is declared UNUSED but carries no reason");

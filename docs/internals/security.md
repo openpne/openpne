@@ -486,7 +486,8 @@ token also passes through [the queue](#mailed-links-in-the-queue). Which source 
   repairs it unless someone reading the wrong mailbox cancels first: the change waits for the new
   address to confirm, and until then a link mailed to the current one cancels it.
 - **Who invited a member** is `members.inviter_id`, written for a member's mailed invitation and an
-  invite link, and shown to administrators only. It is no foreign key, so it outlives the inviter.
+  invite link, or carried from OpenPNE 3, and shown to administrators only. It is no foreign key, so it
+  outlives the inviter.
 
 ### Invite links
 
