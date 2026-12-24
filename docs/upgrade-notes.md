@@ -33,6 +33,10 @@ the rest. Class names leave out the leading `App\`.
 - **Laravel's defaults for packages OpenPNE does not use** are gone: `composer.json` no longer publishes
   `laravel-assets` after an update or allows Pest's plugin, and `phpunit.xml` no longer switches Pulse, Telescope and
   Nightwatch off. A site that added such a package keeps those lines.
+- **The `local` disk** (`config/filesystems.php`) no longer has `serve`, so the routes `storage.local` and
+  `storage.local.upload` are gone. A site whose own code calls `temporaryUrl()` or `temporaryUploadUrl()` on that
+  disk, or whose own Filament screens show files kept on it (`ImageColumn`, a `FileUpload` that stores), puts
+  `'serve' => true` back.
 - **The Instrument Sans font** is no longer built. No page loaded it; a layout of the site's own that calls
   `@fonts` needs the `fonts` option in `vite.config.ts` and the name at the front of `--font-sans` in
   `resources/css/app.css`.

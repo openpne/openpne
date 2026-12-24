@@ -194,9 +194,11 @@ class ClassicErrorPageTest extends TestCase
 
     public function test_a_system_route_outside_the_web_group_keeps_its_native_error(): void
     {
-        // The framework's private-file server (storage.local) runs without the web group — no
-        // session, no locale, no shell dependencies — so its errors must stay native.
-        $this->get('/storage/definitely-missing')
+        // Such a route has run no session and no locale, and the shell depends on both, so its errors
+        // must stay native.
+        Route::get('/outside-the-web-group', fn () => abort(403));
+
+        $this->get('/outside-the-web-group')
             ->assertForbidden()
             ->assertDontSee('page_default_error');
     }
