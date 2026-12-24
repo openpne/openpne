@@ -3,6 +3,8 @@
 namespace App\Http\Requests\GroupEvent;
 
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\Polls\PollDraft;
+use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Models\GroupEvent;
 use App\Models\Member;
@@ -39,6 +41,8 @@ class StoreEventCommentRequest extends FormRequest
         if (is_string($this->input('body'))) {
             $this->merge(['body' => rtrim($this->input('body'))]);
         }
+
+        PollRules::prepare($this);
     }
 
     /** @return array<string, mixed> */
@@ -47,12 +51,18 @@ class StoreEventCommentRequest extends FormRequest
         return [
             'body' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
             ...PostImageRules::rules(),
+            ...PollRules::rules(),
         ];
     }
 
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return PostImageRules::attributes();
+        return [...PostImageRules::attributes(), ...PollRules::attributes()];
+    }
+
+    public function pollDraft(): ?PollDraft
+    {
+        return PollRules::draft($this->validated());
     }
 }

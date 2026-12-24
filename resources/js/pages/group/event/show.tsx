@@ -7,6 +7,8 @@ import { UserText } from '@/components/user-text';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { ImagesField } from '@/components/images-field';
+import { PollField } from '@/components/polls/poll-field';
+import { Polls } from '@/components/polls/poll';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
@@ -31,6 +33,8 @@ import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { eventCommentReactionEndpoints, eventReactionEndpoints } from '@/pages/group/reactions';
 import type { CommunitySummary, EventDetail, EventThread } from '@/pages/community/types';
 import type { ReactionOption } from '@/lib/reactions/types';
+import { PostHere, postComment } from '@/lib/polls/post-here';
+import type { PollDraft } from '@/lib/polls/types';
 
 interface ShowProps extends PageProps {
     group: CommunitySummary;
@@ -55,7 +59,7 @@ export default function GroupEventShow() {
     const eventReactions = useReactions(eventReactionEndpoints, renderGeneration);
     const bodyReactions = rowReactions(event.id, event.reactions, reactionVocabulary, canComment ? eventReactions : null);
 
-    const form = useForm({ body: '', images: [] as File[] });
+    const form = useForm({ body: '', images: [] as File[], poll: null as PollDraft | null });
     useUnsavedGuard(form.isDirty);
     const [rsvpSending, setRsvpSending] = useState(false);
     const submitComment = (e: FormEvent) => {
@@ -66,7 +70,7 @@ export default function GroupEventShow() {
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
-                form.reset('body', 'images');
+                form.reset('body', 'images', 'poll');
                 focusAfterSend(document.getElementById('comment_body'));
             },
         });
@@ -79,7 +83,7 @@ export default function GroupEventShow() {
     };
 
     return (
-        <>
+        <PostHere value={canComment ? postComment(`/events/${event.id}/comments`, { comment: '1' }) : null}>
             <Head title={event.name} />
 
             <Heading variant="page">{event.name}</Heading>
@@ -123,6 +127,7 @@ export default function GroupEventShow() {
                 <RichBody body={event.body} bodyHtml={event.bodyHtml} />
                 <LinkCard card={event.linkCard} />
                 <YoutubeVideos videos={event.videos} />
+                <Polls of={event} />
                 <ImageGrid images={event.images} variant="post" className="mt-2" />
                 <FileChips files={event.files} className="mt-2" />
                 <DetailReactionChips reactions={bodyReactions} />
@@ -134,10 +139,11 @@ export default function GroupEventShow() {
                     <Panel title={t('Post a new event comment')}>
                         <form onSubmit={submitComment} className="space-y-3">
                             <Field label={t('Comment')} htmlFor="comment_body" error={form.errors.body}>
-                                <Textarea id="comment_body" required rows={5} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
+                                <Textarea id="comment_body" required={form.data.poll === null} rows={5} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
                             </Field>
                             <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
-                            <Button type="submit" loading={form.processing} disabled={rsvpSending || form.data.body.trim() === ''}>
+                            <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />
+                            <Button type="submit" loading={form.processing} disabled={rsvpSending || (form.data.poll === null && form.data.body.trim() === '')}>
                                 {t('Post comment')}
                             </Button>
                         </form>
@@ -150,6 +156,6 @@ export default function GroupEventShow() {
             </BoardComments>
 
             {eventReactions.reactorsFor !== null && <ReactorsDialog url={eventReactions.reactorsUrl(eventReactions.reactorsFor)} emoji={eventReactions.reactorsEmoji} returnFocusTo={eventReactions.reactorsOpener} onClose={eventReactions.closeReactors} />}
-        </>
+        </PostHere>
     );
 }

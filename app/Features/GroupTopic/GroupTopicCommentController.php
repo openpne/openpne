@@ -23,7 +23,7 @@ class GroupTopicCommentController extends Controller
         $found = GroupTopic::findOrFail($topic);
 
         try {
-            $action($this->viewer(), $found, $request->validated('body'), $request->file('images', []));
+            $action($this->viewer(), $found, $request->validated('body'), $request->file('images', []), $request->pollDraft());
         } catch (GroupTopicActionException) {
             abort(404);
         }

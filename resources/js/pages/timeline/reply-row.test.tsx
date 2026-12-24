@@ -36,7 +36,7 @@ const reply: TimelinePostEntry = {
     files: [],
     mentions: [],
     tags: [],
-    linkCard: null, videos: [],
+    linkCard: null, videos: [], poll: null, linkedPoll: null,
     createdAt: '2026-08-21T10:00:00+09:00',
     reactions: [],
     editedAt: null, canEdit: false, canDelete: false,

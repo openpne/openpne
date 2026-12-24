@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests\Concerns;
+
+use App\Features\Polls\PollDraft;
+use App\Support\Feature;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Http\FormRequest;
+
+/** Shared by every form a poll can be made in. */
+final class PollRules
+{
+    /**
+     * Call before validation, after the form's own normalizing. A post written with no words has the
+     * question for its body, so what quotes a body (search, mails, a list's line) needs no case for a poll.
+     */
+    public static function prepare(FormRequest $request): void
+    {
+        $poll = $request->input('poll');
+        if (! is_array($poll)) {
+            return;
+        }
+
+        $trim = static fn (mixed $value): mixed => is_string($value) ? mb_trim($value) : $value;
+        $poll['question'] = $trim($poll['question'] ?? null);
+        if (is_array($poll['options'] ?? null)) {
+            $poll['options'] = array_values(array_filter(array_map($trim, $poll['options']), static fn (mixed $label): bool => $label !== '' && $label !== null));
+        }
+        $request->merge(['poll' => $poll]);
+
+        $body = $request->input('body');
+        if (is_string($poll['question']) && ($body === null || (is_string($body) && mb_trim($body) === ''))) {
+            $request->merge(['body' => $poll['question']]);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    public static function rules(): array
+    {
+        if (! Feature::Polls->enabled()) {
+            return ['poll' => ['prohibited']];
+        }
+
+        return [
+            'poll' => ['nullable', 'array:question,options,multiple,names,closes_at'],
+            'poll.question' => ['required_with:poll', 'string', 'max:'.PollDraft::MAX_QUESTION],
+            'poll.options' => ['required_with:poll', 'array', 'min:'.PollDraft::MIN_OPTIONS, 'max:'.PollDraft::MAX_OPTIONS],
+            'poll.options.*' => ['string', 'max:'.PollDraft::MAX_LABEL, 'distinct:strict'],
+            'poll.multiple' => ['boolean'],
+            'poll.names' => ['boolean'],
+            'poll.closes_at' => ['nullable', 'date', 'after:now'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function attributes(): array
+    {
+        return [
+            'poll' => __('Poll'),
+            'poll.question' => __('Question'),
+            'poll.options' => __('Choices'),
+            'poll.options.*' => __('Choice'),
+            'poll.closes_at' => __('Poll deadline'),
+        ];
+    }
+
+    /** @param  array<string, mixed>  $validated */
+    public static function draft(array $validated): ?PollDraft
+    {
+        $poll = $validated['poll'] ?? null;
+
+        return $poll === null ? null : new PollDraft(
+            question: $poll['question'],
+            options: array_values($poll['options']),
+            multiple: (bool) ($poll['multiple'] ?? false),
+            showsNames: (bool) ($poll['names'] ?? true),
+            closesAt: isset($poll['closes_at']) ? CarbonImmutable::parse($poll['closes_at'])->setTimezone(config('app.timezone')) : null,
+        );
+    }
+}

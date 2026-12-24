@@ -4,6 +4,7 @@ namespace App\Http\Requests\Diary;
 
 use App\Files\ImageEdit;
 use App\Files\PostImages;
+use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Models\Diary;
 use App\Models\Member;
@@ -30,6 +31,7 @@ class UpdateDiaryRequest extends StoreDiaryRequest
         return [
             ...$this->textRules(),
             ...PostImageRules::rules(),
+            ...PollRules::rules(),
             'remove_images' => ['array'],
             'remove_images.*' => ['integer'],
         ];
@@ -61,6 +63,6 @@ class UpdateDiaryRequest extends StoreDiaryRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return PostImageRules::attributes();
+        return [...PostImageRules::attributes(), ...PollRules::attributes()];
     }
 }

@@ -6,6 +6,7 @@ use App\Features\Group\BoardSweep;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\Polls\PollSweep;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\Member;
@@ -38,6 +39,7 @@ class DeleteEvent
             }
 
             Reaction::query()->where('reactable_type', $locked->getMorphClass())->where('reactable_id', $locked->getKey())->delete();
+            PollSweep::of($locked->getMorphClass(), [(int) $locked->getKey()]);
             $comments = DB::table('group_event_comments')->where('group_event_id', $locked->getKey())->select('id');
 
             // The transaction's first consistent read, so its snapshot is taken under the lock above.

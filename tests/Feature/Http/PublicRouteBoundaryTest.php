@@ -39,6 +39,7 @@ class PublicRouteBoundaryTest extends TestCase
             'diary search' => ['diary.search'],
             'diary entry' => ['diary.show'],
             'diary archive' => ['diary.list_member'],
+            'poll' => ['polls.show'],
             'diary month archive' => ['diary.list_member.archive'],
         ];
     }

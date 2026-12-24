@@ -1,3 +1,4 @@
+import type { PollData } from '@/lib/polls/types';
 import type { StickerPicture } from '@/components/stickers/picture-sticker';
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
@@ -27,6 +28,8 @@ export interface TalkMessage extends ChatStreamRow {
     /** First URL in the body, previewed; null when there is none, or while it is still being fetched. */
     linkCard: LinkCardData | null;
     videos: VideoData[];
+    poll: PollData | null;
+    linkedPoll: PollData | null;
     /** The emoji on this message, in the order they first appeared. Always sent, empty for none. */
     reactions: ChatReactionChip[];
     /** The answered message, or null. A reply always starts a fresh turn (lib/chat/message-grouping). */

@@ -5,6 +5,8 @@ namespace App\Features\Diary\Actions;
 use App\Features\Diary\Data\DiaryFormData;
 use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\Diary\Exceptions\DiaryActionFailure;
+use App\Features\Polls\Actions\CreatePoll;
+use App\Features\Polls\PollDraft;
 use App\Files\ImageEdit;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
@@ -20,13 +22,13 @@ class UpdateDiary
      * Image bytes are rollback-safe: new uploads are compensated if the transaction fails, and
      * removed images' bytes are purged only after commit.
      */
-    public function __invoke(Member $actor, Diary $diary, DiaryFormData $data, ImageEdit $images): void
+    public function __invoke(Member $actor, Diary $diary, DiaryFormData $data, ImageEdit $images, ?PollDraft $poll = null): void
     {
         if (! $actor->is($diary->member)) {
             throw new DiaryActionException(DiaryActionFailure::NotAuthor);
         }
 
-        $removedFiles = $this->images->compensating(function (callable $store) use ($diary, $data, $images): array {
+        $removedFiles = $this->images->compensating(function (callable $store) use ($diary, $data, $images, $poll): array {
             // Serialize concurrent edits of this diary: the free-slot read below and the inserts must
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
@@ -48,6 +50,7 @@ class UpdateDiary
             $diary->fill($attributes);
             $diary->clearLinkCardIfBodyChanged();
             $diary->save();
+            CreatePoll::in($diary, $poll);
 
             // This diary's images only — an id from another diary is ignored — and their Files are
             // purged after commit.

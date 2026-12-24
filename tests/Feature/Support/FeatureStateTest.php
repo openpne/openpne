@@ -94,6 +94,7 @@ class FeatureStateTest extends TestCase
             'block' => true,
             'uploadFile' => false,
             'stickers' => true,
+            'polls' => true,
         ], Feature::enabledMap());
     }
 

@@ -59,6 +59,9 @@ class WriteThrottleRoutesTest extends TestCase
             'member.config.ai.groups.cancel' => ['member.config.ai.groups.cancel', 'throttle:group-join'],
             'group.talk.reactions.store' => ['group.talk.reactions.store', 'throttle:reaction'],
             'group.talk.reactions.delete' => ['group.talk.reactions.delete', 'throttle:reaction'],
+            'polls.vote' => ['polls.vote', 'throttle:reaction'],
+            'polls.close' => ['polls.close', 'throttle:reaction'],
+            'polls.reopen' => ['polls.reopen', 'throttle:reaction'],
             'timeline.reactions.store' => ['timeline.reactions.store', 'throttle:reaction'],
             'timeline.reactions.delete' => ['timeline.reactions.delete', 'throttle:reaction'],
             'diary.reactions.store' => ['diary.reactions.store', 'throttle:reaction'],
@@ -75,6 +78,7 @@ class WriteThrottleRoutesTest extends TestCase
             'group.events.comment.reactions.delete' => ['group.events.comment.reactions.delete', 'throttle:reaction'],
             'diary.reactions.index' => ['diary.reactions.index', 'throttle:reaction-read'],
             'diary.comment.reactions.index' => ['diary.comment.reactions.index', 'throttle:reaction-read'],
+            'polls.voters' => ['polls.voters', 'throttle:reaction-read'],
             'timeline.reactions.index' => ['timeline.reactions.index', 'throttle:reaction-read'],
             'group.topics.reactions.index' => ['group.topics.reactions.index', 'throttle:reaction-read'],
             'group.topics.comment.reactions.index' => ['group.topics.comment.reactions.index', 'throttle:reaction-read'],
@@ -111,7 +115,7 @@ class WriteThrottleRoutesTest extends TestCase
     {
         $listed = [];
         foreach (Route::getRoutes() as $route) {
-            if (preg_match('/ReactionController@(index|indexComment)$/', $route->getActionName()) === 1) {
+            if (preg_match('/(ReactionController@(index|indexComment)|PollController@voters)$/', $route->getActionName()) === 1) {
                 $listed[] = $route->getName();
                 $this->assertContains('throttle:reaction-read', $route->gatherMiddleware(), "reactor list route [{$route->getName()}] carries no read limiter");
             }

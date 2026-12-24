@@ -63,6 +63,7 @@ class TimelineRecentRepliesTest extends TestCase
         $this->postWithFullReply($author);
         $this->actingAs($author)->get(route('timeline.index')); // warm the per-request caches
 
+        $this->app->forgetScopedInstances();
         DB::enableQueryLog();
         $this->actingAs($author)->get(route('timeline.index'))->assertOk();
         $oneRow = count(DB::getQueryLog());
@@ -70,6 +71,7 @@ class TimelineRecentRepliesTest extends TestCase
         for ($i = 0; $i < 19; $i++) {
             $this->postWithFullReply($author);
         }
+        $this->app->forgetScopedInstances();
         DB::flushQueryLog();
         $html = $this->actingAs($author)->get(route('timeline.index'))->assertOk()->getContent();
         $twentyRows = count(DB::getQueryLog());
@@ -90,6 +92,7 @@ class TimelineRecentRepliesTest extends TestCase
         $this->postWithFullReply($author);
         $this->actingAs($author)->get('/');
 
+        $this->app->forgetScopedInstances();
         DB::enableQueryLog();
         $this->actingAs($author)->get('/')->assertOk();
         $oneRow = count(DB::getQueryLog());
@@ -97,6 +100,7 @@ class TimelineRecentRepliesTest extends TestCase
         for ($i = 0; $i < 19; $i++) {
             $this->postWithFullReply($author);
         }
+        $this->app->forgetScopedInstances();
         DB::flushQueryLog();
         $html = $this->actingAs($author)->get('/')->assertOk()->getContent();
         $twentyRows = count(DB::getQueryLog());
@@ -115,6 +119,7 @@ class TimelineRecentRepliesTest extends TestCase
         $post = $this->makePost($author);
         $this->reply($post, $author, 'Invisible to Modern.');
 
+        $this->app->forgetScopedInstances();
         DB::enableQueryLog();
         $this->actingAs($author)->get(route('timeline.index'))->assertOk()
             ->assertDontSee('Invisible to Modern.');

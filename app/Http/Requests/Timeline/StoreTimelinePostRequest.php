@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Timeline;
 
+use App\Features\Polls\PollDraft;
 use App\Features\Timeline\Data\TimelinePostFormData;
 use App\Features\Timeline\TimelineVisibility;
 use App\Http\Requests\Concerns\MentionRules;
+use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Support\Feature;
 use App\Support\Visibility;
@@ -29,6 +31,8 @@ class StoreTimelinePostRequest extends FormRequest
         if (is_string($this->input('body'))) {
             $this->merge(['body' => MentionRules::normalizeNewlines($this->input('body'))]);
         }
+
+        PollRules::prepare($this);
     }
 
     /** @return array<string, mixed> */
@@ -41,6 +45,7 @@ class StoreTimelinePostRequest extends FormRequest
             'image' => PostImageRules::singleUpload(),
             'return_to' => ['nullable', Rule::in(array_keys(self::RETURN_ROUTES))],
             ...MentionRules::rules(),
+            ...PollRules::rules(),
         ];
     }
 
@@ -84,5 +89,16 @@ class StoreTimelinePostRequest extends FormRequest
             visibility: Visibility::from($validated['visibility']),
             mentions: MentionRules::normalize($validated['mentions'] ?? []),
         );
+    }
+
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return PollRules::attributes();
+    }
+
+    public function pollDraft(): ?PollDraft
+    {
+        return PollRules::draft($this->validated());
     }
 }

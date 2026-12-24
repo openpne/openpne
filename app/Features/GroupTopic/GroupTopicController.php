@@ -169,7 +169,7 @@ class GroupTopicController extends Controller
     public function store(StoreTopicRequest $request, Group $group, CreateTopic $action): RedirectResponse
     {
         try {
-            $topic = $action($this->viewer(), $group, $request->toData(), $request->file('images', []));
+            $topic = $action($this->viewer(), $group, $request->toData(), $request->file('images', []), $request->pollDraft());
         } catch (GroupTopicActionException) {
             abort(404);
         }
@@ -199,7 +199,7 @@ class GroupTopicController extends Controller
     public function update(UpdateTopicRequest $request, GroupTopic $topic, UpdateTopic $action): RedirectResponse
     {
         try {
-            $action($this->viewer(), $topic, $request->toData(), ImageEdit::fromRequest($request));
+            $action($this->viewer(), $topic, $request->toData(), ImageEdit::fromRequest($request), $request->pollDraft());
         } catch (GroupTopicActionException) {
             abort(404);
         }

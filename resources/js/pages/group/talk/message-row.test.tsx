@@ -38,7 +38,7 @@ const message: TalkMessage = {
     files: [],
     reactions: [],
     inReplyTo: null,
-    linkCard: null, videos: [],
+    linkCard: null, videos: [], poll: null, linkedPoll: null,
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: true,
     editedAt: null, canEdit: false, canDelete: true,

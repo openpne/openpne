@@ -7,6 +7,8 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { ImagesField } from '@/components/images-field';
+import { PollField } from '@/components/polls/poll-field';
+import { Polls } from '@/components/polls/poll';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
@@ -28,6 +30,8 @@ import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { topicCommentReactionEndpoints, topicReactionEndpoints } from '@/pages/group/reactions';
 import type { CommunitySummary, TopicDetail, TopicThread } from '@/pages/community/types';
 import type { ReactionOption } from '@/lib/reactions/types';
+import { PostHere, postComment } from '@/lib/polls/post-here';
+import type { PollDraft } from '@/lib/polls/types';
 
 interface ShowProps extends PageProps {
     group: CommunitySummary;
@@ -49,7 +53,7 @@ export default function GroupTopicShow() {
     const topicReactions = useReactions(topicReactionEndpoints, renderGeneration);
     const bodyReactions = rowReactions(topic.id, topic.reactions, reactionVocabulary, canComment ? topicReactions : null);
 
-    const form = useForm({ body: '', images: [] as File[] });
+    const form = useForm({ body: '', images: [] as File[], poll: null as PollDraft | null });
     useUnsavedGuard(form.isDirty);
     const submitComment = (e: FormEvent) => {
         e.preventDefault();
@@ -57,7 +61,7 @@ export default function GroupTopicShow() {
             forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
-                form.reset('body', 'images');
+                form.reset('body', 'images', 'poll');
                 focusAfterSend(document.getElementById('comment_body'));
             },
         });
@@ -70,7 +74,7 @@ export default function GroupTopicShow() {
     };
 
     return (
-        <>
+        <PostHere value={canComment ? postComment(`/topics/${topic.id}/comments`) : null}>
             <Head title={topic.name} />
 
             <Heading variant="page">{topic.name}</Heading>
@@ -81,6 +85,7 @@ export default function GroupTopicShow() {
                 <RichBody body={topic.body} bodyHtml={topic.bodyHtml} />
                 <LinkCard card={topic.linkCard} />
                 <YoutubeVideos videos={topic.videos} />
+                <Polls of={topic} />
                 <ImageGrid images={topic.images} variant="post" className="mt-2" />
                 <FileChips files={topic.files} className="mt-2" />
                 <DetailReactionChips reactions={bodyReactions} />
@@ -92,10 +97,11 @@ export default function GroupTopicShow() {
                     <Panel title={t('Post a comment')}>
                         <form onSubmit={submitComment} className="space-y-3">
                             <Field label={t('Comment')} htmlFor="comment_body" error={form.errors.body}>
-                                <Textarea id="comment_body" required rows={5} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
+                                <Textarea id="comment_body" required={form.data.poll === null} rows={5} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
                             </Field>
                             <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
-                            <Button type="submit" loading={form.processing} disabled={form.data.body.trim() === ''}>
+                            <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />
+                            <Button type="submit" loading={form.processing} disabled={form.data.poll === null && form.data.body.trim() === ''}>
                                 {t('Post comment')}
                             </Button>
                         </form>
@@ -108,6 +114,6 @@ export default function GroupTopicShow() {
             </BoardComments>
 
             {topicReactions.reactorsFor !== null && <ReactorsDialog url={topicReactions.reactorsUrl(topicReactions.reactorsFor)} emoji={topicReactions.reactorsEmoji} returnFocusTo={topicReactions.reactorsOpener} onClose={topicReactions.closeReactors} />}
-        </>
+        </PostHere>
     );
 }

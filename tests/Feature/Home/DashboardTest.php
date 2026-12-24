@@ -328,8 +328,8 @@ class DashboardTest extends TestCase
         $this->actingAs($viewer); // outside the count: the first authentication writes last_login_at once
         $queries = $this->countApplicationQueries(fn () => $this->get('/dashboard')->assertOk());
 
-        // Bounded by the feeds and their eager loads, never by the row count (steady state 44).
-        $this->assertLessThan(46, $queries, "dashboard ran {$queries} queries — a per-row avatar/count/image is likely lazy-loading");
+        // Bounded by the feeds and their eager loads, never by the row count (steady state 46).
+        $this->assertLessThan(48, $queries, "dashboard ran {$queries} queries — a per-row avatar/count/image is likely lazy-loading");
     }
 
     public function test_announcements_are_zeroed_when_nothing_needs_attention(): void

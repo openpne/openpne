@@ -4,6 +4,8 @@ namespace App\Http\Requests\GroupTopic;
 
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Polls\PollDraft;
+use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Models\Group;
 use App\Models\Member;
@@ -42,12 +44,14 @@ class StoreTopicRequest extends FormRequest
                 $this->merge([$field => rtrim($this->input($field))]);
             }
         }
+
+        PollRules::prepare($this);
     }
 
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return [...$this->textRules(), ...PostImageRules::rules()];
+        return [...$this->textRules(), ...PostImageRules::rules(), ...PollRules::rules()];
     }
 
     // Bytes, not characters, equal to the TEXT column MySQL enforces at insert, so no migrated value
@@ -83,6 +87,11 @@ class StoreTopicRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['name' => __('Title'), 'body' => __('Body'), ...PostImageRules::attributes()];
+        return ['name' => __('Title'), 'body' => __('Body'), ...PostImageRules::attributes(), ...PollRules::attributes()];
+    }
+
+    public function pollDraft(): ?PollDraft
+    {
+        return PollRules::draft($this->validated());
     }
 }

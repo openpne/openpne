@@ -55,7 +55,7 @@ final class InternalUrl
     }
 
     /**
-     * A closed list matched on the whole path, since the URL picks which of seven models is loaded;
+     * A closed list matched on the whole path, since the URL picks which of eight models is loaded;
      * that is also what keeps `/timeline/new` and `/groups/mine` out of the resolved set without
      * naming them. The OpenPNE 3-compatible spellings are deliberately absent: they redirect, which
      * serves a reader and not a card, and resolving them would mean a second address table.
@@ -74,6 +74,7 @@ final class InternalUrl
             $segments[0] === 'events' => InternalCardTarget::Event,
             $segments[0] === 'timeline' => InternalCardTarget::TimelinePost,
             $segments[0] === 'groups' => InternalCardTarget::Group,
+            $segments[0] === 'polls' => InternalCardTarget::Poll,
             $segments[0] === 'member' => InternalCardTarget::Member,
             default => null,
         };

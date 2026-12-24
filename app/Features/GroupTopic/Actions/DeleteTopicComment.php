@@ -6,6 +6,7 @@ use App\Features\Group\BoardBumpedAt;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Polls\PollSweep;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\Reaction;
@@ -38,6 +39,7 @@ class DeleteTopicComment
                 ->where('reactable_type', $comment->getMorphClass())
                 ->where('reactable_id', $comment->getKey())
                 ->delete();
+            PollSweep::of($comment->getMorphClass(), [(int) $comment->getKey()]);
             $comment->delete();
             BoardBumpedAt::settle($thread);
         });

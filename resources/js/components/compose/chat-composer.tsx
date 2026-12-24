@@ -1,4 +1,4 @@
-import { Paperclip, SendHorizontal, Sticker as StickerIcon } from 'lucide-react';
+import { ChartColumn, Paperclip, SendHorizontal, Sticker as StickerIcon } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { BLEED_EDGES } from '@/components/card';
@@ -7,6 +7,7 @@ import { useComposerEngaged } from '@/components/compose/compose-sheet-action';
 import { useImageUpload } from '@/components/images-field';
 import { shrink } from '@/lib/image-shrink';
 import { StickerPanel, type StickerTab } from '@/components/stickers/sticker-panel';
+import { AttachedPoll, PollDialog } from '@/components/polls/poll-field';
 import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
@@ -17,6 +18,8 @@ import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
+import type { PollDraft } from '@/lib/polls/types';
+import { pollErrorIn } from '@/lib/polls/votes';
 import { safeUrl } from '@/lib/safe-url';
 import { fitsSticker, type OfferedPicture, type OfferedStickers, pictureToken } from '@/lib/stickers/layout';
 import { useDropTarget } from '@/lib/use-drop-target';
@@ -41,7 +44,7 @@ function nextConversionEnd(form: HTMLFormElement): Promise<void> {
  * The bar a conversation is written in, with its attachments; talk and direct messages differ in the
  * field they write with. The text leaves the field as it is sent, so what is typed while it is on its
  * way is the next message, and the answer, which can arrive in the middle of an IME conversion, leaves
- * the field alone. A refusal puts the text back, on a line before what was typed since; the picked files and
+ * the field alone. A refusal puts the text back, on a line before what was typed since; the picked files, the poll and
  * whatever the caller staged go only once the message is written.
  *
  * A sticker goes alone, leaving the picked files. One made of the words in the field takes them along as
@@ -51,16 +54,19 @@ export function ChatComposer({
     onSend,
     onSendOffered,
     stickers = null,
+    takesPoll = false,
     onPutBack,
     above,
     field,
 }: {
     /** `sticker` is the look the body is sent in, or names a picture (pictureToken); without one it is ordinary words. */
-    onSend: (body: string, images: File[], sticker?: string) => Promise<void>;
+    onSend: (body: string, images: File[], sticker?: string, poll?: PollDraft) => Promise<void>;
     /** An offered word or a registered picture as a sticker, with what is written in the field staying there. */
     onSendOffered?: (words: string, sticker: string) => Promise<void>;
     /** Null while the site has stickers switched off. */
     stickers?: OfferedStickers | null;
+    /** Whether a poll may go with a message here. */
+    takesPoll?: boolean;
     /** The refused text is back in the field, and what was typed since stands `offset` further on. */
     onPutBack?: (offset: number) => void;
     /** Between the refusal and the attachments. */
@@ -75,6 +81,8 @@ export function ChatComposer({
     const [body, setBody] = useState('');
     const [images, setImages] = useState<File[]>([]);
     const [previews, setPreviews] = useState<string[]>([]);
+    const [poll, setPoll] = useState<PollDraft | null>(null);
+    const [writingPoll, setWritingPoll] = useState(false);
     const [shrinking, setShrinking] = useState(false);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -153,7 +161,7 @@ export function ChatComposer({
     // ignored while the button is: a send in flight would reset what landed during it.
     const dragging = useDropTarget(form, { onFiles: add, enabled: !sending && images.length < MAX_POST_IMAGES, paste: true });
 
-    const nothingToSend = body.trim() === '' && images.length === 0;
+    const nothingToSend = body.trim() === '' && images.length === 0 && poll === null;
     useUnsavedGuard(sending || !nothingToSend);
 
     const putBack = (unsent: string) => {
@@ -177,7 +185,8 @@ export function ChatComposer({
         setBody('');
         await deliver(
             async () => {
-                await onSend(body, images);
+                await (poll === null ? onSend(body, images) : onSend(body, images, undefined, poll));
+                setPoll(null);
                 // Disowns any shrink still running for the sent files, the same way remove() does.
                 select([]);
                 setShrinking(false);
@@ -241,7 +250,7 @@ export function ChatComposer({
             setFieldErrors(errors);
             // The attachments render their own message; anything else — a refused reply id included —
             // surfaces here, and the staging stays for the member to resend or take back.
-            setError(errors.body ?? errors.sticker ?? errors.reply_to_message_id ?? (imageErrorIn(errors) === '' ? t(tooLarge ? 'Too large to send. Shorten the text or reduce the attachments.' : 'Could not send. Try again.') : null));
+            setError(errors.body ?? errors.sticker ?? errors.reply_to_message_id ?? (imageErrorIn(errors) === '' && pollErrorIn(errors) === null ? t(tooLarge ? 'Too large to send. Shorten the text or reduce the attachments.' : 'Could not send. Try again.') : null));
 
             return false;
         } finally {
@@ -293,6 +302,11 @@ export function ChatComposer({
                 </p>
             )}
             {above}
+            {poll !== null && (
+                <div className="pb-2">
+                    <AttachedPoll draft={poll} error={pollErrorIn(fieldErrors)} disabled={sending} onEdit={() => setWritingPoll(true)} onRemove={() => setPoll(null)} />
+                </div>
+            )}
             {(images.length > 0 || attachmentNote !== null) && (
                 <div className="pb-2">
                     {images.length > 0 && (
@@ -369,6 +383,13 @@ export function ChatComposer({
                         </Button>
                     </Tip>
                 )}
+                {takesPoll && (
+                    <Tip label={t('Attach a poll')}>
+                        <Button variant="ghost" size="icon" tone="muted" onClick={() => setWritingPoll(true)} disabled={sending} className="-ml-2 shrink-0">
+                            <ChartColumn className="size-5" aria-hidden />
+                        </Button>
+                    </Tip>
+                )}
                 <div className="min-w-0 flex-1">
                     {field(body, (next) => {
                         setBody(next);
@@ -381,6 +402,7 @@ export function ChatComposer({
                     </Button>
                 </Tip>
             </div>
+            {writingPoll && <PollDialog draft={poll} onDone={setPoll} onClose={() => setWritingPoll(false)} />}
         </form>
     );
 }

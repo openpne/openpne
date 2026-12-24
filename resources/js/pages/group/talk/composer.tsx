@@ -6,6 +6,7 @@ import { MentionTextarea } from '@/components/compose/mention-textarea';
 import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import { type DraftMention, toPayload, type MentionPayloadRow } from '@/lib/mention-draft';
+import type { PollDraft } from '@/lib/polls/types';
 import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { TalkMessage } from './types';
 
@@ -59,6 +60,7 @@ export function TalkComposer({
     replyPress,
     onCancelReply,
     stickers = null,
+    takesPoll = false,
     onSend,
 }: {
     groupId: number;
@@ -69,21 +71,22 @@ export function TalkComposer({
     onCancelReply: () => void;
     /** Null while the site has stickers switched off. */
     stickers?: OfferedStickers | null;
+    takesPoll?: boolean;
     /** `sticker` is the look the body is sent in; without one it is ordinary words. */
-    onSend: (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string) => Promise<void>;
+    onSend: (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string, poll?: PollDraft) => Promise<void>;
 }) {
     const t = useT();
     const [mentions, setMentions] = useState<DraftMention[]>([]);
 
     // The mentions leave and come back with the text they stand in (see ChatComposer).
     const sent = useRef<DraftMention[]>([]);
-    const send = (body: string, images: File[], sticker?: string) => {
+    const send = (body: string, images: File[], ...as: [sticker?: string, poll?: PollDraft]) => {
         sent.current = mentions;
         setMentions([]);
 
         // Converted at submit, over the value actually being sent: the draft positions a mention
         // by UTF-16 offset, and the server measures code points.
-        return onSend(body, toPayload(mentions, body), images, sticker);
+        return onSend(body, toPayload(mentions, body), images, ...as);
     };
     const putBack = (offset: number) => setMentions((since) => [...sent.current, ...since.map((mention) => ({ ...mention, start: mention.start + offset }))]);
 
@@ -92,6 +95,7 @@ export function TalkComposer({
             onSend={send}
             onSendOffered={(words, sticker) => onSend(words, [], [], sticker)}
             stickers={stickers}
+            takesPoll={takesPoll}
             onPutBack={putBack}
             above={replyTo !== null && <ReplyStrip replyTo={replyTo} press={replyPress} onCancel={onCancelReply} />}
             field={(body, setBody) => (

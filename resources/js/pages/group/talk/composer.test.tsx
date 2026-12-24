@@ -41,7 +41,7 @@ const parent = (over: Partial<TalkMessage> = {}): TalkMessage => ({
     mentions: [],
     images: [],
     files: [],
-    linkCard: null, videos: [],
+    linkCard: null, videos: [], poll: null, linkedPoll: null,
     reactions: [],
     inReplyTo: null,
     createdAt: '2026-08-16T10:00:00+09:00',
@@ -237,9 +237,9 @@ test('mentions leave with their message and come back with it, before one typed 
     type('bye');
     fireEvent.submit(field.closest('form')!);
     expect(onSend.mock.calls).toEqual([
-        ['ask @Aoi ', [{ member_id: 9, offset: 4, length: 4 }], [], undefined],
-        ['ask @Aoi \nor @Aoi and @Aoi ', [{ member_id: 9, offset: 4, length: 4 }, { member_id: 9, offset: 13, length: 4 }, { member_id: 9, offset: 22, length: 4 }], [], undefined],
-        ['bye', [], [], undefined],
+        ['ask @Aoi ', [{ member_id: 9, offset: 4, length: 4 }], []],
+        ['ask @Aoi \nor @Aoi and @Aoi ', [{ member_id: 9, offset: 4, length: 4 }, { member_id: 9, offset: 13, length: 4 }, { member_id: 9, offset: 22, length: 4 }], []],
+        ['bye', [], []],
     ]);
 });
 

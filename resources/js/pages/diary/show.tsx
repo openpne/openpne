@@ -9,6 +9,8 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { ImagesField } from '@/components/images-field';
+import { PollField } from '@/components/polls/poll-field';
+import { Polls } from '@/components/polls/poll';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { FirstUseHint } from '@/components/row/first-use-hint';
 import { RowMenu } from '@/components/row/row-menu';
@@ -34,6 +36,8 @@ import { diaryCommentReactionEndpoints, diaryReactionEndpoints } from './reactio
 import { diaryThreadLink } from './thread-link';
 import type { DiaryDetail, DiaryNeighbor, DiaryThread } from './types';
 import type { ReactionOption } from '@/lib/reactions/types';
+import { PostHere, postComment } from '@/lib/polls/post-here';
+import type { PollDraft } from '@/lib/polls/types';
 
 interface ShowProps extends PageProps {
     diary: DiaryDetail;
@@ -58,14 +62,14 @@ export default function DiaryShow() {
     const canReact = auth.user !== null;
     const threadLink = (page: number, ascending: boolean) => diaryThreadLink(diary.id, thread.size, page, ascending);
 
-    const form = useForm({ body: '', images: [] as File[] });
+    const form = useForm({ body: '', images: [] as File[], poll: null as PollDraft | null });
     useUnsavedGuard(form.isDirty);
     const submitComment = (e: FormEvent) => {
         e.preventDefault();
         form.post(`/diary/${diary.id}/comment/create`, {
             forceFormData: true,
             onSuccess: () => {
-                form.reset('body', 'images');
+                form.reset('body', 'images', 'poll');
                 focusAfterSend(document.getElementById('comment_body'));
             },
         });
@@ -85,7 +89,7 @@ export default function DiaryShow() {
     };
 
     return (
-        <>
+        <PostHere value={auth.user ? postComment(`/diary/${diary.id}/comment/create`) : null}>
             <Head title={diary.label} />
             {diary.title === '' ? <h1 className="sr-only">{diary.label}</h1> : <Heading variant="page">{diary.title}</Heading>}
 
@@ -98,6 +102,7 @@ export default function DiaryShow() {
                 <LinkCard card={diary.linkCard} />
 
                 <YoutubeVideos videos={diary.videos} />
+                <Polls of={diary} />
 
                 <ImageGrid images={diary.images} variant="post" className="mt-1" />
                 <FileChips files={diary.files} className="mt-2" />
@@ -165,10 +170,11 @@ export default function DiaryShow() {
                         <p className="text-sm text-muted-foreground">{t('Your comment is visible to everyone on the web.')}</p>
                     )}
                     <Field label={t('Comment')} htmlFor="comment_body" error={form.errors.body}>
-                        <Textarea id="comment_body" required rows={8} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
+                        <Textarea id="comment_body" required={form.data.poll === null} rows={8} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
                     </Field>
                     <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
-                    <Button type="submit" loading={form.processing} disabled={form.data.body.trim() === ''}>
+                    <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />
+                    <Button type="submit" loading={form.processing} disabled={form.data.poll === null && form.data.body.trim() === ''}>
                         {t('Post comment')}
                     </Button>
                 </form>
@@ -201,6 +207,6 @@ export default function DiaryShow() {
                     };
                 }}
             />
-        </>
+        </PostHere>
     );
 }

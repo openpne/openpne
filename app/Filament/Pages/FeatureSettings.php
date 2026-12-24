@@ -192,6 +192,10 @@ class FeatureSettings extends Page
                 $toggle->helperText(__('Switching it off takes stickers away from the message box. Stickers already sent stay as they are.'));
             }
 
+            if ($feature === Feature::Polls) {
+                $toggle->helperText(__('Switching it off hides the polls in posts as well. They come back with their votes when it is switched on again.'));
+            }
+
             $fields[] = $toggle;
         }
 

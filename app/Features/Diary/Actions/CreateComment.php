@@ -3,6 +3,8 @@
 namespace App\Features\Diary\Actions;
 
 use App\Features\Diary\Events\DiaryCommentPosted;
+use App\Features\Polls\Actions\CreatePoll;
+use App\Features\Polls\PollDraft;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
 use App\Models\Diary;
@@ -20,9 +22,9 @@ class CreateComment
      *
      * @param  array<int, UploadedFile>  $images  attached images, at most the upload cap
      */
-    public function __invoke(Member $author, Diary $diary, string $body, array $images = []): DiaryComment
+    public function __invoke(Member $author, Diary $diary, string $body, array $images = [], ?PollDraft $poll = null): DiaryComment
     {
-        return $this->images->compensating(function (callable $store) use ($author, $diary, $body, $images): DiaryComment {
+        return $this->images->compensating(function (callable $store) use ($author, $diary, $body, $images, $poll): DiaryComment {
             Diary::whereKey($diary->getKey())->lockForUpdate()->first();
 
             $number = (int) $diary->comments()->max('number') + 1;
@@ -32,6 +34,7 @@ class CreateComment
                 'number' => $number,
                 'body' => $body,
             ]);
+            CreatePoll::in($comment, $poll);
 
             foreach (array_values($images) as $upload) {
                 $file = $store($upload, 'diaryComment', (int) $comment->getKey());

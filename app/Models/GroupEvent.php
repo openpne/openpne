@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Files\PostAttachments;
 use App\Models\Concerns\HasLinkCard;
+use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
 use App\Support\BodyFormat;
 use Database\Factories\GroupEventFactory;
@@ -21,6 +22,7 @@ class GroupEvent extends Model
     use HasFactory;
 
     use HasLinkCard;
+    use HasPoll;
     use HasReactions;
 
     protected function casts(): array

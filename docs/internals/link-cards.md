@@ -113,6 +113,8 @@ Host and port decide it, never the scheme: `http://` and `https://` of this site
 `LinkUrl` refuses a port other than 80 and 443 on both sides, so a site served on another port draws
 no internal cards.
 
+A link to a poll is drawn as the poll itself in the card's place ([polls.md](polls.md#its-link-draws-it)).
+
 ### Who may see one
 
 **Two gates, and neither is a copy.** The owning unit has to be on, so switching diaries off takes

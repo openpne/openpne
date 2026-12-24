@@ -281,7 +281,7 @@ class TimelineController extends Controller
     public function store(StoreTimelinePostRequest $request, CreateTimelinePost $action): RedirectResponse
     {
         $viewer = $this->viewer();
-        $action($viewer, $request->toData(), $request->file('image'));
+        $action($viewer, $request->toData(), $request->file('image'), poll: $request->pollDraft());
 
         // The inline forms return to their own page (allowlisted token), its head, where the fresh
         // post now leads the feed; the standalone compose page keeps its member-timeline landing.
@@ -297,7 +297,7 @@ class TimelineController extends Controller
         // the same clearance/block gate, so a reply always attaches to a viewable top-level post.
         $root = $query($viewer, $timelinePost);
         abort_if($root === null, 404);
-        $reply = $action($viewer, $root, $request->validated('body'), $request->toMentions());
+        $reply = $action($viewer, $root, $request->validated('body'), $request->toMentions(), $request->pollDraft());
 
         // The Classic row's inline form: the answer is the row to put where the form is, so the
         // page never has to guess what the server made of what was typed.

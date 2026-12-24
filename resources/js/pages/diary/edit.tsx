@@ -4,6 +4,7 @@ import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compos
 import { initialComposeFormat, type ComposeEditorPreference, type RecordFormat } from '@/components/compose/editor-mode';
 import { CurrentImagesField } from '@/components/current-images-field';
 import { ImagesField } from '@/components/images-field';
+import { PollField } from '@/components/polls/poll-field';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -12,6 +13,7 @@ import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
+import type { PollDraft } from '@/lib/polls/types';
 import type { PageProps } from '@/types';
 import type { DiaryDetail, VisibilityOption } from './types';
 
@@ -35,6 +37,7 @@ export default function DiaryEdit() {
         body: diary.body,
         visibility,
         images: [] as File[],
+        poll: null as PollDraft | null,
         remove_images: [] as number[],
         ...(format === undefined ? {} : { format }),
     });
@@ -50,7 +53,7 @@ export default function DiaryEdit() {
         <>
             <Head title={t('Edit %diary%')} />
             <ComposeSheetAction>
-                <Button type="submit" form={COMPOSE_FORM_ID} size="sm" loading={processing} disabled={data.body.trim() === ''}>
+                <Button type="submit" form={COMPOSE_FORM_ID} size="sm" loading={processing} disabled={data.poll === null && data.body.trim() === ''}>
                     {t('Save')}
                 </Button>
             </ComposeSheetAction>
@@ -78,7 +81,7 @@ export default function DiaryEdit() {
                         onChange={(body) => setData('body', body)}
                         error={errors.body}
                         rows={10}
-                        required
+                        required={data.poll === null}
                         format={data.format}
                         onFormatChange={(format) => setData('format', format)}
                         editorPreference={composeEditor}
@@ -99,8 +102,10 @@ export default function DiaryEdit() {
 
                     <ImagesField id="diary_images" label={t('Attachments')} files={data.images} onChange={(files) => setData('images', files)} errors={errors} />
 
+                    {diary.poll === null && <PollField draft={data.poll} onChange={(poll) => setData('poll', poll)} errors={errors} />}
+
                     {/* The sheet header carries this action below lg (ComposeSheetAction above). */}
-                    <Button type="submit" className="max-lg:hidden" loading={processing} disabled={data.body.trim() === ''}>
+                    <Button type="submit" className="max-lg:hidden" loading={processing} disabled={data.poll === null && data.body.trim() === ''}>
                         {t('Save')}
                     </Button>
                 </form>

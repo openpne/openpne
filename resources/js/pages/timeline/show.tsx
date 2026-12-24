@@ -1,6 +1,8 @@
 import { PostByline } from '@/components/post-byline';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
+import { PollField } from '@/components/polls/poll-field';
+import { Polls } from '@/components/polls/poll';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useId, type FormEvent } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -33,6 +35,8 @@ import { TimelineReplyRow } from './reply-row';
 import type { TimelinePostEntry } from './types';
 import { useEditTimelinePost } from './use-edit-post';
 import type { ReactionOption } from '@/lib/reactions/types';
+import { PostHere, postComment } from '@/lib/polls/post-here';
+import type { PollDraft } from '@/lib/polls/types';
 
 interface ShowProps extends PageProps {
     post: TimelinePostEntry;
@@ -59,7 +63,7 @@ export default function TimelineShow() {
     // already in the header above and on the post card below.
     const headTitle = t(":name's %activity%", { name: post.author.name });
     const counterId = useId();
-    const form = useForm({ body: '', mentions: [] as DraftMention[] });
+    const form = useForm({ body: '', mentions: [] as DraftMention[], poll: null as PollDraft | null });
     useUnsavedGuard(form.isDirty);
 
     const submitReply = (e: FormEvent) => {
@@ -68,14 +72,14 @@ export default function TimelineShow() {
         form.transform((data) => ({ ...data, mentions: toPayload(data.mentions, data.body) }));
         form.post(`/timeline/${post.id}/reply`, {
             onSuccess: () => {
-                form.reset('body', 'mentions');
+                form.reset('body', 'mentions', 'poll');
                 focusAfterSend(document.getElementById('reply_body'));
             },
         });
     };
 
     return (
-        <>
+        <PostHere value={canPost ? postComment(`/timeline/${post.id}/reply`) : null}>
             <Head title={headTitle} />
             <Heading variant="page">{t('Post detail')}</Heading>
 
@@ -86,6 +90,7 @@ export default function TimelineShow() {
                 </p>
                 <LinkCard card={post.linkCard} />
                 <YoutubeVideos videos={post.videos} />
+                <Polls of={post} />
                 <ImageGrid images={post.images} variant="post" />
                 <FileChips files={post.files} className="mt-2" />
                 <DetailReactionChips reactions={rootReactions} />
@@ -125,7 +130,7 @@ export default function TimelineShow() {
                     >
                         <MentionTextarea
                             id="reply_body"
-                            required
+                            required={form.data.poll === null}
                             rows={3}
                             aria-describedby={counterId}
                             value={form.data.body}
@@ -134,7 +139,8 @@ export default function TimelineShow() {
                             onMentionsChange={(mentions) => form.setData('mentions', mentions)}
                         />
                     </Field>
-                    <Button type="submit" loading={form.processing} disabled={form.data.body.trim() === '' || overBodyLimit(form.data.body)}>
+                    <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />
+                    <Button type="submit" loading={form.processing} disabled={(form.data.poll === null && form.data.body.trim() === '') || overBodyLimit(form.data.body)}>
                         {t('Reply')}
                     </Button>
                 </form>
@@ -166,6 +172,6 @@ export default function TimelineShow() {
                     };
                 }}
             />
-        </>
+        </PostHere>
     );
 }

@@ -87,3 +87,6 @@
     </div>
 @endif
 <x-youtube-players :videos="$attached['videos']" />
+@foreach (array_filter([$attached['poll'], $attached['linkedPoll']]) as $poll)
+    <x-classic.poll :poll="$poll" />
+@endforeach

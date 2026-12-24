@@ -7,6 +7,8 @@ use App\Features\GroupEvent\Events\EventPosted;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\Polls\Actions\CreatePoll;
+use App\Features\Polls\PollDraft;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
 use App\Models\Group;
@@ -22,7 +24,7 @@ class CreateEvent
     /**
      * @param  array<int, UploadedFile>  $images  attached images (slot 1..N), at most the upload cap
      */
-    public function __invoke(Member $author, Group $group, GroupEventFormData $data, array $images = []): GroupEvent
+    public function __invoke(Member $author, Group $group, GroupEventFormData $data, array $images = [], ?PollDraft $poll = null): GroupEvent
     {
         if (! GroupEventAccess::canPostEvent($group, $author)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotPost);
@@ -43,7 +45,10 @@ class CreateEvent
                 'application_deadline' => $data->application_deadline,
                 'capacity' => $data->capacity,
                 'format' => $data->format ?? BodyFormat::Plain,
-            ])->forceFill(['created_at' => $now = now(), 'bumped_at' => $now]))->save(),
+            ])->forceFill(['created_at' => $now = now(), 'bumped_at' => $now]), function (GroupEvent $event) use ($poll): void {
+                $event->save();
+                CreatePoll::in($event, $poll);
+            }),
             relation: fn (GroupEvent $event) => $event->images(),
         );
 

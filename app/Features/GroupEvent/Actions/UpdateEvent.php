@@ -8,6 +8,8 @@ use App\Features\GroupEvent\Events\EventArrangementsChanged;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\Polls\Actions\CreatePoll;
+use App\Features\Polls\PollDraft;
 use App\Files\ImageEdit;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
@@ -23,14 +25,14 @@ class UpdateEvent
      * Image bytes are rollback-safe: new uploads are compensated if the transaction fails, and
      * removed images' bytes are purged only after commit.
      */
-    public function __invoke(Member $actor, GroupEvent $event, GroupEventFormData $data, ImageEdit $images): GroupEvent
+    public function __invoke(Member $actor, GroupEvent $event, GroupEventFormData $data, ImageEdit $images, ?PollDraft $poll = null): GroupEvent
     {
         if (! GroupEventAccess::canEditEvent($event, $actor)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotEdit);
         }
 
         $previous = null;
-        $removedFiles = $this->images->compensating(function (callable $store) use ($event, $data, $images, &$previous): array {
+        $removedFiles = $this->images->compensating(function (callable $store) use ($event, $data, $images, &$previous, $poll): array {
             // Serialize concurrent edits of this event: the free-slot read below and the inserts must
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
@@ -62,6 +64,7 @@ class UpdateEvent
             // never sees the new text under the old card.
             $event->clearLinkCardIfBodyChanged();
             $event->save();
+            CreatePoll::in($event, $poll);
             $previous = $locked === null ? null : $this->announcedFrom($locked, $event);
 
             // This event's images only — an id from another event is ignored — and their Files are

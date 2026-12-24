@@ -25,6 +25,9 @@ import { requestUnreadRefresh } from '@/lib/unread-refresh';
 import { cn } from '@/lib/utils';
 import type { CommunitySummary } from '@/pages/community/types';
 import type { MentionPayloadRow } from '@/lib/mention-draft';
+import { PostHere } from '@/lib/polls/post-here';
+import type { PollDraft } from '@/lib/polls/types';
+import { appendPoll } from '@/lib/polls/votes';
 import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { PageProps } from '@/types';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
@@ -146,7 +149,7 @@ export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, isMember, joinPending, isMuted, talkUnreadSnapshot, unreadDigest, reactionsVersion, reactionVocabulary, stickers } =
+    const { group, page, anchor, canPost, isMember, joinPending, isMuted, talkUnreadSnapshot, unreadDigest, reactionsVersion, reactionVocabulary, stickers, enabledFeatures } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -395,13 +398,16 @@ export default function GroupTalkIndex() {
 
     // The pin is claimed before the write, both because a send always lands you on your own words
     // and because what the write commits may be rendered before this handler resumes.
-    const send = async (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string) => {
+    const send = async (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string, poll?: PollDraft) => {
         pinned.current = true;
         const parent = replyTo;
         await streamSend(body, images, (form) => {
             appendMentions(mentions)(form);
             if (sticker !== undefined) {
                 form.append('sticker', sticker);
+            }
+            if (poll !== undefined) {
+                appendPoll(form, poll);
             }
             // Only when answering something — a present-but-empty reply_to_message_id 422s by design.
             if (parent !== null) {
@@ -413,6 +419,15 @@ export default function GroupTalkIndex() {
         setReplyTo((current) => (current?.message.id === parent?.message.id && current?.press === parent?.press ? null : current));
         setAtBottom(true);
     };
+
+    // Stable, since every poll in the list hears of a change to it. Never in answer to the staged message.
+    const postHere = useCallback(
+        async (body: string) => {
+            pinned.current = true;
+            await streamSend(body, []);
+        },
+        [streamSend],
+    );
 
     // No message id is this endpoint's "read through the latest", resolved server-side
     // (docs/internals/group-talk.md, "Mark-read is client-named, server-resolved, and monotonic").
@@ -541,92 +556,94 @@ export default function GroupTalkIndex() {
             {canPost && messages.length > 0 && <FirstUseHint visible={hint.visible && reactionVocabulary.length > 0} onDismiss={hint.dismiss} />}
             {/* The composer under this list is not a Card and imports the same edge constant, so the
                 two cannot end on different lines (components/card.tsx). */}
-            <Panel flush variant="bleed" className="mb-0 lg:mb-4">
-                {stream.hasOlder && (
-                    <Button variant="row" size="row" edge="bottom" loading={stream.loadingOlder} onClick={loadOlder}>
-                        {t('Load older messages')}
-                    </Button>
-                )}
+            <PostHere value={canPost ? postHere : null}>
+                <Panel flush variant="bleed" className="mb-0 lg:mb-4">
+                    {stream.hasOlder && (
+                        <Button variant="row" size="row" edge="bottom" loading={stream.loadingOlder} onClick={loadOlder}>
+                            {t('Load older messages')}
+                        </Button>
+                    )}
 
-                {messages.length === 0 ? (
-                    // Older rows may remain unloaded, and then the talk is not one nothing was said in.
-                    !stream.hasOlder && (
-                        <div className="space-y-2 px-4 py-4 text-sm sm:px-5">
-                            <p className="text-muted-foreground">{t('Nothing has been said in this talk yet.')}</p>
-                            <p>
-                                <Link href={`/groups/${group.id}`} className="text-link hover:underline">
-                                    {t('Open the %community% page')}
-                                </Link>
-                            </p>
-                        </div>
-                    )
-                ) : (
-                    // Not the shared List: nothing rules between these rows
-                    // (docs/internals/group-talk.md, "Date headings, and what stands above a row").
-                    <ul className="pb-3">
-                        {messages.map((message, index) => {
-                            const previous = messages[index - 1];
-                            const opensDay = previous === undefined || days[index] !== days[index - 1];
-                            const above = separatorsAbove({ opensDay, isUnreadBoundary: message.id === dividerId });
-                            // Whatever stands above the row holds its run open (message-grouping):
-                            // the row says again who is speaking.
-                            const restartsHere = above.length > 0;
+                    {messages.length === 0 ? (
+                        // Older rows may remain unloaded, and then the talk is not one nothing was said in.
+                        !stream.hasOlder && (
+                            <div className="space-y-2 px-4 py-4 text-sm sm:px-5">
+                                <p className="text-muted-foreground">{t('Nothing has been said in this talk yet.')}</p>
+                                <p>
+                                    <Link href={`/groups/${group.id}`} className="text-link hover:underline">
+                                        {t('Open the %community% page')}
+                                    </Link>
+                                </p>
+                            </div>
+                        )
+                    ) : (
+                        // Not the shared List: nothing rules between these rows
+                        // (docs/internals/group-talk.md, "Date headings, and what stands above a row").
+                        <ul className="pb-3">
+                            {messages.map((message, index) => {
+                                const previous = messages[index - 1];
+                                const opensDay = previous === undefined || days[index] !== days[index - 1];
+                                const above = separatorsAbove({ opensDay, isUnreadBoundary: message.id === dividerId });
+                                // Whatever stands above the row holds its run open (message-grouping):
+                                // the row says again who is speaking.
+                                const restartsHere = above.length > 0;
 
-                            return (
-                            <Fragment key={message.id}>
-                                {above.includes('day') && <ChatDayHeading at={message.createdAt} />}
-                                {above.includes('unread') && (
-                                    // Inside the row rather than being it: an <li role="separator">
-                                    // is the one thing axe's `list` rule refuses.
-                                    <li
-                                        data-talk-divider=""
-                                        className={cn('px-4 pb-4 sm:px-5', above[0] === 'unread' ? 'pt-4' : 'pt-0')}
-                                    >
-                                        <div role="separator" aria-label={t('Unread from here')} className="flex items-center gap-3">
-                                            <span aria-hidden className="h-px flex-1 bg-selected/50" />
-                                            <span aria-hidden className="text-xs text-selected">
-                                                {t('Unread from here')}
-                                            </span>
-                                            <span aria-hidden className="h-px flex-1 bg-selected/50" />
-                                        </div>
-                                        {digestAt === 'divider' && unreadDigest !== undefined && (
-                                            // No jump here: the reader is already standing on the
-                                            // boundary.
-                                            <TalkUnreadDigestCard
-                                                digest={unreadDigest}
-                                                onMarkAllRead={markAllRead}
-                                                marking={catchingUp}
-                                                // Tinted, because here the card lies on the panel's
-                                                // own surface: at bg-card it would be a box drawn on
-                                                // its own colour, with only a hairline to find it by.
-                                                className="mt-2 bg-muted/40"
-                                            />
-                                        )}
-                                    </li>
-                                )}
-                                <TalkRow
-                                    message={message}
-                                    chips={chipsWithPending(message.reactions ?? NO_CHIPS, pendingReactions, message.id)}
-                                    vocabulary={reactionVocabulary}
-                                    canPost={canPost}
-                                    groupId={group.id}
-                                    highlighted={message.id === highlightId}
-                                    grouped={foldsInto(previous, message, restartsHere)}
-                                    separatorAbove={restartsHere}
-                                    handlers={rowHandlers}
-                                />
-                            </Fragment>
-                            );
-                        })}
-                    </ul>
-                )}
+                                return (
+                                <Fragment key={message.id}>
+                                    {above.includes('day') && <ChatDayHeading at={message.createdAt} />}
+                                    {above.includes('unread') && (
+                                        // Inside the row rather than being it: an <li role="separator">
+                                        // is the one thing axe's `list` rule refuses.
+                                        <li
+                                            data-talk-divider=""
+                                            className={cn('px-4 pb-4 sm:px-5', above[0] === 'unread' ? 'pt-4' : 'pt-0')}
+                                        >
+                                            <div role="separator" aria-label={t('Unread from here')} className="flex items-center gap-3">
+                                                <span aria-hidden className="h-px flex-1 bg-selected/50" />
+                                                <span aria-hidden className="text-xs text-selected">
+                                                    {t('Unread from here')}
+                                                </span>
+                                                <span aria-hidden className="h-px flex-1 bg-selected/50" />
+                                            </div>
+                                            {digestAt === 'divider' && unreadDigest !== undefined && (
+                                                // No jump here: the reader is already standing on the
+                                                // boundary.
+                                                <TalkUnreadDigestCard
+                                                    digest={unreadDigest}
+                                                    onMarkAllRead={markAllRead}
+                                                    marking={catchingUp}
+                                                    // Tinted, because here the card lies on the panel's
+                                                    // own surface: at bg-card it would be a box drawn on
+                                                    // its own colour, with only a hairline to find it by.
+                                                    className="mt-2 bg-muted/40"
+                                                />
+                                            )}
+                                        </li>
+                                    )}
+                                    <TalkRow
+                                        message={message}
+                                        chips={chipsWithPending(message.reactions ?? NO_CHIPS, pendingReactions, message.id)}
+                                        vocabulary={reactionVocabulary}
+                                        canPost={canPost}
+                                        groupId={group.id}
+                                        highlighted={message.id === highlightId}
+                                        grouped={foldsInto(previous, message, restartsHere)}
+                                        separatorAbove={restartsHere}
+                                        handlers={rowHandlers}
+                                    />
+                                </Fragment>
+                                );
+                            })}
+                        </ul>
+                    )}
 
-                {!atLatest && (
-                    <Button variant="row" size="row" edge="top" loading={stream.loadingNewer} onClick={() => void stream.loadNewer()}>
-                        {t('Load newer messages')}
-                    </Button>
-                )}
-            </Panel>
+                    {!atLatest && (
+                        <Button variant="row" size="row" edge="top" loading={stream.loadingNewer} onClick={() => void stream.loadNewer()}>
+                            {t('Load newer messages')}
+                        </Button>
+                    )}
+                </Panel>
+            </PostHere>
 
             {/* Sticky rather than fixed: what fixed would centre the pill in is the viewport, which
                 is wider than the column at lg. */}
@@ -698,7 +715,7 @@ export default function GroupTalkIndex() {
             )}
 
             {canPost ? (
-                <TalkComposer groupId={group.id} groupName={group.name} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} onSend={send} />
+                <TalkComposer groupId={group.id} groupName={group.name} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} />
             ) : (
                 // With no composer standing on the screen's foot, this takes back both the padding the
                 // frame gives it and the home-indicator strip.

@@ -29,7 +29,7 @@ const allOn: Record<FeatureKey, boolean> = {
     mcp: true,
     reactions: true,
     block: true,
-    uploadFile: true, stickers: true,
+    uploadFile: true, stickers: true, polls: true,
 };
 
 const hrefs = (enabled: Record<FeatureKey, boolean>) => visibleNavSections(enabled, 'issue').map((section) => section.href);

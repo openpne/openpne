@@ -29,7 +29,7 @@ class DiaryCommentController extends Controller
         $found = $query($viewer, $diary);
         abort_if($found === null, 404);
 
-        $action($viewer, $found, $request->validated('body'), $request->file('images', []));
+        $action($viewer, $found, $request->validated('body'), $request->file('images', []), $request->pollDraft());
 
         return redirect()
             ->route('diary.show', $found)

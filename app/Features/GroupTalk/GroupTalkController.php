@@ -321,7 +321,7 @@ class GroupTalkController extends Controller
 
         try {
             $message = $picture === null
-                ? $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->sticker())
+                ? $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->pollDraft() === null ? $request->sticker() : null, poll: $request->pollDraft())
                 : $action($viewer, $group, $picture->name, inReplyTo: $inReplyTo, sticker: $picture);
         } catch (GroupTalkActionException) {
             abort(404);

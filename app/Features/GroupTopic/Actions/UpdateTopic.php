@@ -6,6 +6,8 @@ use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Polls\Actions\CreatePoll;
+use App\Features\Polls\PollDraft;
 use App\Files\ImageEdit;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
@@ -21,13 +23,13 @@ class UpdateTopic
      * Image bytes are rollback-safe: new uploads are compensated if the transaction fails, and
      * removed images' bytes are purged only after commit.
      */
-    public function __invoke(Member $actor, GroupTopic $topic, GroupTopicFormData $data, ImageEdit $images): GroupTopic
+    public function __invoke(Member $actor, GroupTopic $topic, GroupTopicFormData $data, ImageEdit $images, ?PollDraft $poll = null): GroupTopic
     {
         if (! GroupTopicAccess::canEditTopic($topic, $actor)) {
             throw new GroupTopicActionException(GroupTopicActionFailure::CannotEdit);
         }
 
-        $removedFiles = $this->images->compensating(function (callable $store) use ($topic, $data, $images): array {
+        $removedFiles = $this->images->compensating(function (callable $store) use ($topic, $data, $images, $poll): array {
             // Serialize concurrent edits of this topic: the free-slot read below and the inserts must
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
@@ -49,6 +51,7 @@ class UpdateTopic
             // never sees the new text under the old card.
             $topic->clearLinkCardIfBodyChanged();
             $topic->save();
+            CreatePoll::in($topic, $poll);
 
             // This topic's images only — an id from another topic is ignored — and their Files are
             // purged after commit.

@@ -138,6 +138,7 @@ class AdministratorDeleteTest extends TestCase
         $administrator = Member::factory()->administrator()->create();
         $queries = function () use ($administrator): int {
             $this->app['auth']->forgetGuards();
+            $this->app->forgetScopedInstances();
             DB::flushQueryLog();
             DB::enableQueryLog();
             $this->actingAs($administrator->fresh())->get(route('timeline.index'))->assertOk();

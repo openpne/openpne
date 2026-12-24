@@ -8,10 +8,12 @@ import { Heading } from '@/components/ui/heading';
 import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { useShrunkPick } from '@/components/images-field';
+import { PollField } from '@/components/polls/poll-field';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { toPayload, type DraftMention } from '@/lib/mention-draft';
+import type { PollDraft } from '@/lib/polls/types';
 import { BodyCounter, overBodyLimit } from './body-counter';
 
 type VisibilityOption = { value: string; label: string };
@@ -30,8 +32,9 @@ export default function TimelineNew({
         visibility: defaultVisibility,
         image: null as File | null,
         mentions: [] as DraftMention[],
+        poll: null as PollDraft | null,
     });
-    useUnsavedGuard(data.body !== '' || data.image !== null);
+    useUnsavedGuard(data.body !== '' || data.image !== null || data.poll !== null);
     const tooLong = overBodyLimit(data.body);
     const image = useShrunkPick(data.image, (file) => setData('image', file));
 
@@ -69,7 +72,7 @@ export default function TimelineNew({
                     >
                         <MentionTextarea
                             id="timeline_body"
-                            required
+                            required={data.poll === null}
                             rows={4}
                             aria-describedby={counterId}
                             value={data.body}
@@ -92,6 +95,8 @@ export default function TimelineNew({
                     <Field label={t('Attachment')} htmlFor="timeline_image" error={errors.image}>
                         <SingleImageInput id="timeline_image" picked={image} paste pictures={false} />
                     </Field>
+
+                    <PollField draft={data.poll} onChange={(poll) => setData('poll', poll)} errors={errors} />
 
                     {/* The sheet header carries this action below lg (ComposeSheetAction above). */}
                     <Button type="submit" className="max-lg:hidden" loading={processing} disabled={tooLong}>
