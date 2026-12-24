@@ -141,7 +141,8 @@ final class InstalledCheck
             if ($pending > 0) {
                 $findings[] = Finding::fail('db.migrations', 'db_migrations_pending', ['count' => $pending]);
             }
-            // No migration a release shipped is ever taken out of a later one (docs/internals/runtime.md, "Site check").
+            // No migration a release shipped is taken out of a later one, so these are a later release's or the
+            // site's own (docs/internals/runtime.md, "Site check").
             if ($ahead !== []) {
                 $findings[] = Finding::fail('db.ahead', 'db_migrations_ahead', ['count' => count($ahead), 'last' => $ahead[array_key_last($ahead)]]);
             }

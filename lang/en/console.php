@@ -51,7 +51,7 @@ return [
         'db_not_installed' => 'The database has no tables yet: :php artisan openpne:install',
         'db_migrations' => 'Every migration has run.',
         'db_migrations_pending' => 'Migrations not yet run: :count. Run them as docs/updating.md says.',
-        'db_migrations_ahead' => 'The database has run migrations this release does not have: :count, the last of them :last. It belongs to a later release. Either put that release in place, or restore the copy of the database taken before the update (docs/updating.md, "If a step fails").',
+        'db_migrations_ahead' => 'The database has run migrations this release does not have: :count, the last of them :last. They come from a later release, or from a change made to this site that is not in place here. Put that release or that change in place, or restore the copy of the database taken before the update (docs/updating.md, "If a step fails").',
         'db_initial' => 'The initial data is there.',
         'db_initial_missing' => 'The initial data is missing: :php artisan openpne:install',
         'site_name' => 'The site has a name of its own.',

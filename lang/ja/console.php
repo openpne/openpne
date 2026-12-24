@@ -51,7 +51,7 @@ return [
         'db_not_installed' => 'データベースにテーブルがまだありません: :php artisan openpne:install',
         'db_migrations' => 'migration はすべて適用済みです。',
         'db_migrations_pending' => '未適用の migration が :count 件あります。docs/updating.md の手順で適用してください。',
-        'db_migrations_ahead' => 'このバージョンに無い migration が :count 件、データベースに適用されています(最後は :last)。データベースは、より新しいバージョンのものです。そのバージョンのプログラムに置き換えるか、アップデート前に取ったデータベースのコピーを戻してください(docs/updating.md の "If a step fails")。',
+        'db_migrations_ahead' => 'このバージョンに無い migration が :count 件、データベースに適用されています(最後は :last)。より新しいバージョンのものか、このサイトに加えた改変のもので、いまのプログラムにはありません。そのバージョンか改変を入れるか、アップデート前に取ったデータベースのコピーを戻してください(docs/updating.md の "If a step fails")。',
         'db_initial' => '初期データが入っています。',
         'db_initial_missing' => '初期データがありません: :php artisan openpne:install',
         'site_name' => 'サイトの名前が付いています。',
