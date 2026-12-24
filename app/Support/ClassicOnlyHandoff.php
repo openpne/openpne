@@ -18,7 +18,7 @@ final class ClassicOnlyHandoff
     /** The handoff for a GET; null when the request is not one to hand off — a non-GET runs, and its redirect is handed off instead. */
     public static function for(Request $request): ?Response
     {
-        if (! $request->isMethod('GET') || ! $request->hasHeader('X-Inertia') || SurfaceResolver::modernAvailable()) {
+        if (! $request->isMethod('GET') || ! $request->hasHeader('X-Inertia') || SurfaceResolver::modernAvailable() || AdminRealm::matches($request)) {
             return null;
         }
 

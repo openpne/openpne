@@ -2,8 +2,8 @@
 
 namespace App\Filament\Widgets;
 
+use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Features\Auth\RegistrationMode;
-use App\Filament\Pages\RegistrationSettings;
 use App\Support\SnsSettingKey;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;

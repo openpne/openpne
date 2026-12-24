@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\Actions\IssueRegistrationToken;

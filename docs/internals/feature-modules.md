@@ -274,7 +274,7 @@ both admin and member UI; has an effect beyond a single row; touches files,
 notifications, unread state, counters, access control, public visibility, or
 OpenPNE 3 compatibility behavior; or needs a validation/query/serialization shape
 shared with Inertia or a future API. Do not force the full pattern onto a small
-one-off Filament-only setting page.
+one-off setting screen of the admin panel.
 
 ## Authorization and visibility
 

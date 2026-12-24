@@ -7,9 +7,6 @@ namespace Tests\Feature\Diary;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Diary\Serializers\DiarySerializer;
 use App\Features\Notifications\NotificationPreview;
-use App\Filament\Resources\Diaries\DiaryResource;
-use App\Filament\Resources\Diaries\Pages\ListDiaries;
-use App\Filament\Resources\DiaryComments\Pages\ListDiaryComments;
 use App\LinkCard\InternalCardTarget;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -20,9 +17,8 @@ use App\Notifications\Diary\DiaryCommentedNotification;
 use App\Notifications\Diary\DiaryPostedNotification;
 use App\Support\BodyFormat;
 use App\Support\SnsSettingKey;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 /** An entry posted without a title is named by the opening of its body wherever an entry is named (docs/internals/diary.md, "A title is optional"). */
@@ -179,21 +175,15 @@ class UntitledDiaryTest extends TestCase
         $diary = $this->write(Member::factory()->create());
         $comment = DiaryComment::factory()->create(['diary_id' => $diary->getKey()]);
 
-        Filament::setCurrentPanel('admin');
-        $this->actingAsAdmin();
+        $rows = [];
+        $this->withoutVite()->actingAsAdmin();
+        foreach (['/admin/posts?kind=diaries', '/admin/posts?kind=diary-comments&q=Soup'] as $url) {
+            $this->get($url)->assertInertia(function (AssertableInertia $page) use (&$rows): void {
+                $rows[] = $page->toArray()['props']['list']['rows'][0];
+            });
+        }
 
-        Livewire::test(ListDiaries::class)->assertTableColumnStateSet('title', self::OPENING, $diary);
-        // Newer entries, enough to push it off the first page of an unfiltered list.
-        Diary::factory()->count(11)->create(['title' => 'Bread', 'body' => 'Nothing else']);
-
-        Livewire::test(ListDiaryComments::class)
-            ->assertTableColumnStateSet('diary.title', self::OPENING, $comment)
-            ->searchTable('Soup')
-            ->assertCanSeeTableRecords([$comment])
-            ->assertSee($url = DiaryResource::getUrl('index', ['search' => self::OPENING]));
-
-        $this->get($url)->assertOk()->assertSee(self::OPENING);
-        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
-        Livewire::withQueryParams($query)->test(ListDiaries::class)->assertCanSeeTableRecords([$diary])->assertCountTableRecords(1);
+        $this->assertSame([$diary->id, self::OPENING], [$rows[0]['id'], $rows[0]['text']]);
+        $this->assertSame([$comment->id, self::OPENING], [$rows[1]['id'], $rows[1]['parent']['name']]);
     }
 }

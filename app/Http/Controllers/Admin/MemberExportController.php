@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Admin\Members\MemberListScreen;
 use App\Auth\AdminEntry;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\AdminEntryController;
 use App\Features\Member\Export\MemberCsv;
-use App\Filament\Resources\Members\MemberResource;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureAdministrator;
 use App\Models\Member;
 use App\Support\SecurityLog;
-use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +21,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * A plain POST rather than a Livewire action, which would buffer the whole file into its response.
+ * A form the browser itself sends, since the answer is the file.
  * Gated by the admin realm's EnsureAdministrator, plus the fresh proof the panel's riskiest actions ask (docs/internals/administrators.md, "The panel's entry").
  */
 class MemberExportController extends Controller
@@ -33,7 +32,7 @@ class MemberExportController extends Controller
         assert($actor instanceof Member);
 
         if (! AdminEntry::provenRecently($request->session(), $actor)) {
-            EnsureAdministrator::returnTo(MemberResource::getUrl('index'));
+            EnsureAdministrator::returnTo(MemberListScreen::getUrl());
 
             return redirect()->route('member.admin_entry', [AdminEntryController::AGAIN => 1], 303);
         }
@@ -123,10 +122,8 @@ class MemberExportController extends Controller
         return Member::query()->whereKey(array_map(intval(...), $parts));
     }
 
-    private static function refuse(string $body): RedirectResponse
+    private static function refuse(string $reason): RedirectResponse
     {
-        Notification::make()->title(__('Nothing was exported'))->body($body)->danger()->send();
-
-        return redirect(MemberResource::getUrl('index'), 303);
+        return redirect(MemberListScreen::getUrl(), 303)->with('error', $reason);
     }
 }

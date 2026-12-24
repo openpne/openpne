@@ -1,0 +1,54 @@
+import { useId } from 'react';
+
+interface Props {
+    label: string;
+    help?: string | null;
+    on: boolean;
+    error?: string;
+    onChange: (value: boolean) => void;
+}
+
+/** A switch on a line of its own, with its name before it. */
+export function Toggle({ label, help, on, error, onChange }: Props) {
+    const id = useId();
+    const note = error ?? help;
+
+    return (
+        <div>
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 text-sm">
+                {label}
+                <span className="relative inline-flex shrink-0">
+                    <input
+                        type="checkbox"
+                        role="switch"
+                        className="peer sr-only"
+                        checked={on}
+                        aria-invalid={error ? true : undefined}
+                        aria-describedby={note ? `${id}-note` : undefined}
+                        onChange={(event) => onChange(event.target.checked)}
+                        onKeyDown={(event) => {
+                            // On a switch Enter would send the form.
+                            if (event.key === 'Enter') {
+                                event.preventDefault();
+                                onChange(!on);
+                            }
+                        }}
+                    />
+                    <span
+                        aria-hidden
+                        className="h-6 w-11 rounded-full bg-field-border transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-background after:shadow after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background"
+                    />
+                </span>
+            </label>
+            {note && (
+                <p
+                    id={`${id}-note`}
+                    role={error ? 'alert' : undefined}
+                    className={error ? 'text-xs text-destructive' : 'pr-14 text-xs text-muted-foreground'}
+                >
+                    {note}
+                </p>
+            )}
+        </div>
+    );
+}

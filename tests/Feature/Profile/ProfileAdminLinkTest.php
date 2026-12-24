@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Profile;
 
-use App\Filament\Resources\Members\MemberResource;
-use App\Filament\Resources\Members\Pages\ListMembers;
+use App\Admin\Members\MemberListScreen;
 use App\Models\Member;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
-use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -33,7 +30,7 @@ class ProfileAdminLinkTest extends TestCase
         $admin = Member::factory()->administrator()->create();
 
         $this->actingAs($admin, 'member');
-        $this->assertLink($mode, $owner, MemberResource::urlFor($owner));
+        $this->assertLink($mode, $owner, MemberListScreen::urlFor($owner));
         $this->assertLink($mode, $admin, null);
 
         foreach ([[], ['admin_granted_at' => now(), 'is_login_rejected' => true]] as $state) {
@@ -54,38 +51,24 @@ class ProfileAdminLinkTest extends TestCase
         }
     }
 
-    public function test_the_link_lists_that_member_alone_and_the_filter_can_be_cleared(): void
+    public function test_the_link_lists_that_member_alone(): void
     {
         $owner = Member::factory()->create();
         // Matched by a search for the owner's id, which is why the link filters instead.
-        $namesake = Member::factory()->create(['name' => 'No. '.$owner->getKey()]);
-        $this->actingAsAdmin();
-        Filament::setCurrentPanel('admin');
-        parse_str((string) parse_url(MemberResource::urlFor($owner), PHP_URL_QUERY), $query);
+        Member::factory()->create(['name' => 'No. '.$owner->getKey()]);
+        $this->withoutVite()->actingAsAdmin();
 
-        Livewire::withQueryParams($query)->test(ListMembers::class)
-            ->assertCanSeeTableRecords([$owner])
-            ->assertCountTableRecords(1)
-            ->assertSee('ID: '.$owner->getKey())
-            ->call('removeTableFilters')
-            ->assertCanSeeTableRecords([$owner, $namesake]);
-    }
-
-    public function test_a_malformed_filter_breaks_nothing(): void
-    {
-        $member = Member::factory()->create();
-        $this->actingAsAdmin();
-        Filament::setCurrentPanel('admin');
-
-        Livewire::withQueryParams(['filters' => ['member' => ['id' => 'x1']]])->test(ListMembers::class)->assertCountTableRecords(0);
-        Livewire::withQueryParams(['filters' => ['member' => ['id' => ['1']]]])->test(ListMembers::class)->assertCanSeeTableRecords([$member]);
-        Livewire::withQueryParams(['filters' => ['member' => 'x']])->test(ListMembers::class)->assertSuccessful();
+        $this->get(MemberListScreen::urlFor($owner))->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('list.rows', 1)
+            ->where('list.rows.0.id', $owner->getKey())
+            ->where('list.state.filters', ['member' => (string) $owner->getKey()])
+            ->etc());
     }
 
     public function test_the_link_survives_the_panels_entry(): void
     {
         $admin = Member::factory()->administrator()->create();
-        $url = MemberResource::urlFor(Member::factory()->create());
+        $url = MemberListScreen::urlFor(Member::factory()->create());
 
         $this->actingAs($admin, 'member')->get($url)->assertRedirect(route('member.admin_entry'));
 

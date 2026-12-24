@@ -2,27 +2,15 @@
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\Diaries\Pages\ListDiaries;
-use App\Filament\Resources\DiaryComments\Pages\ListDiaryComments;
 use App\Filament\Resources\Files\Pages\ListFiles;
 use App\Filament\Resources\GroupCategories\Pages\ListGroupCategories;
-use App\Filament\Resources\GroupEvents\Pages\ListGroupEvents;
 use App\Filament\Resources\Groups\GroupResource;
 use App\Filament\Resources\Groups\Pages\ListGroups;
-use App\Filament\Resources\GroupTopics\Pages\ListGroupTopics;
-use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Filament\Resources\Profiles\Pages\ListProfiles;
-use App\Models\Diary;
 use App\Models\Group;
-use App\Models\GroupEvent;
-use App\Models\GroupTopic;
-use App\Models\Member;
 use Filament\Facades\Filament;
-use Illuminate\Contracts\Pagination\Paginator;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -41,39 +29,29 @@ class SearchAndNameOrderTest extends TestCase
 
     public function test_a_table_search_folds_ascii_case(): void
     {
-        $member = Member::factory()->create(['name' => 'tanaka']);
+        $group = Group::factory()->create(['name' => 'tanaka']);
 
-        Livewire::test(ListMembers::class)->searchTable('TANAKA')->assertCanSeeTableRecords([$member]);
-    }
-
-    public function test_each_word_must_match_some_searchable_column(): void
-    {
-        $both = Member::factory()->create(['name' => 'tanaka', 'email' => 'taro@example.com']);
-        $nameOnly = Member::factory()->create(['name' => 'tanaka', 'email' => 'jiro@example.com']);
-
-        Livewire::test(ListMembers::class)->searchTable('TANAKA taro')
-            ->assertCanSeeTableRecords([$both])
-            ->assertCanNotSeeTableRecords([$nameOnly]);
+        Livewire::test(ListGroups::class)->searchTable('TANAKA')->assertCanSeeTableRecords([$group]);
     }
 
     public function test_mysql_table_search_folds_kana_but_tells_the_voiced_mark_apart(): void
     {
         $this->skipUnlessDriver('mysql');
-        $katakana = Member::factory()->create(['name' => 'タナカ']);
-        $voiced = Member::factory()->create(['name' => 'ば']);
+        $katakana = Group::factory()->create(['name' => 'タナカ']);
+        $voiced = Group::factory()->create(['name' => 'ば']);
 
-        Livewire::test(ListMembers::class)->searchTable('たなか')->assertCanSeeTableRecords([$katakana]);
-        Livewire::test(ListMembers::class)->searchTable('は')->assertCanNotSeeTableRecords([$voiced]);
+        Livewire::test(ListGroups::class)->searchTable('たなか')->assertCanSeeTableRecords([$katakana]);
+        Livewire::test(ListGroups::class)->searchTable('は')->assertCanNotSeeTableRecords([$voiced]);
     }
 
     public function test_mariadb_table_search_tells_kana_and_the_voiced_mark_apart(): void
     {
         $this->skipUnlessDriver('mariadb');
-        $katakana = Member::factory()->create(['name' => 'タナカ']);
-        $voiced = Member::factory()->create(['name' => 'ば']);
+        $katakana = Group::factory()->create(['name' => 'タナカ']);
+        $voiced = Group::factory()->create(['name' => 'ば']);
 
-        Livewire::test(ListMembers::class)->searchTable('たなか')->assertCanNotSeeTableRecords([$katakana]);
-        Livewire::test(ListMembers::class)->searchTable('は')->assertCanNotSeeTableRecords([$voiced]);
+        Livewire::test(ListGroups::class)->searchTable('たなか')->assertCanNotSeeTableRecords([$katakana]);
+        Livewire::test(ListGroups::class)->searchTable('は')->assertCanNotSeeTableRecords([$voiced]);
     }
 
     public function test_the_global_search_folds_ascii_case(): void
@@ -125,10 +103,9 @@ class SearchAndNameOrderTest extends TestCase
     #[DataProvider('names')]
     public function test_a_name_finds_itself_in_a_table_and_the_global_search(string $name): void
     {
-        $member = Member::factory()->create(['name' => $name]);
-        Group::factory()->create(['name' => $name]);
+        $group = Group::factory()->create(['name' => $name]);
 
-        Livewire::test(ListMembers::class)->searchTable($name)->assertCanSeeTableRecords([$member]);
+        Livewire::test(ListGroups::class)->searchTable($name)->assertCanSeeTableRecords([$group]);
         $this->assertContains($name, $this->globalSearchTitles($name));
     }
 
@@ -136,13 +113,8 @@ class SearchAndNameOrderTest extends TestCase
     public static function lists(): array
     {
         return [
-            'members' => [ListMembers::class],
-            'diaries' => [ListDiaries::class],
-            'diary comments' => [ListDiaryComments::class],
             'groups' => [ListGroups::class],
             'group categories' => [ListGroupCategories::class],
-            'topics' => [ListGroupTopics::class],
-            'events' => [ListGroupEvents::class],
             'files' => [ListFiles::class],
             'profile fields' => [ListProfiles::class],
         ];
@@ -183,71 +155,6 @@ class SearchAndNameOrderTest extends TestCase
                 $this->assertStringNotContainsStringIgnoringCase("escape '!'", $sql, $resource);
             }
         }
-    }
-
-    public function test_members_sort_by_name(): void
-    {
-        $members = [];
-        foreach ($this->unorderedNames() as $name) {
-            $members[$name] = Member::factory()->create(['name' => $name]);
-        }
-
-        $this->assertOrder($members, Livewire::test(ListMembers::class)->sortTable('name'));
-    }
-
-    public function test_diaries_sort_by_their_writers_name(): void
-    {
-        $diaries = [];
-        foreach ($this->unorderedNames() as $name) {
-            $diaries[$name] = Diary::factory()->create(['member_id' => Member::factory()->create(['name' => $name])]);
-        }
-
-        $this->assertOrder($diaries, Livewire::test(ListDiaries::class)->sortTable('member.name'));
-    }
-
-    public function test_topics_and_events_sort_by_their_groups_name(): void
-    {
-        $topics = $events = [];
-        foreach ($this->unorderedNames() as $name) {
-            $group = Group::factory()->create(['name' => $name]);
-            $topics[$name] = GroupTopic::factory()->create(['group_id' => $group->getKey()]);
-            $events[$name] = GroupEvent::factory()->create(['group_id' => $group->getKey()]);
-        }
-
-        $this->assertOrder($topics, Livewire::test(ListGroupTopics::class)->sortTable('group.name'));
-        $this->assertOrder($events, Livewire::test(ListGroupEvents::class)->sortTable('group.name'));
-    }
-
-    /**
-     * Created in neither the expected order nor its reverse (the tables' default is newest first),
-     * and in an order each engine's plain comparison does not give: SQLite's and MariaDB's binary
-     * comparison put Tanaka before abe, and MySQL's puts 愛 before 阿.
-     *
-     * @return list<string>
-     */
-    private function unorderedNames(): array
-    {
-        return match (DB::connection()->getDriverName()) {
-            'mysql' => ['阿', '愛', '亜'],
-            'mariadb', 'sqlite' => ['Tanaka', 'たなか', 'abe'],
-        };
-    }
-
-    /** @param  array<string, Model>  $byName */
-    private function assertOrder(array $byName, Testable $list): void
-    {
-        $expected = match (DB::connection()->getDriverName()) {
-            'mysql' => ['亜', '阿', '愛'],
-            'mariadb', 'sqlite' => ['abe', 'Tanaka', 'たなか'],
-        };
-        $records = $list->instance()->getTableRecords();
-        $ids = collect($records instanceof Paginator ? $records->items() : $records)
-            ->map(fn (Model $record): mixed => $record->getKey())
-            ->intersect(array_map(fn (Model $model): mixed => $model->getKey(), $byName))
-            ->values()
-            ->all();
-
-        $this->assertSame(array_map(fn (string $name): mixed => $byName[$name]->getKey(), $expected), $ids);
     }
 
     /** @return list<string> */

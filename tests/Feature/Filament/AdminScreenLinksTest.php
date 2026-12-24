@@ -4,24 +4,21 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Admin\Settings\Screens\DiarySettings;
+use App\Admin\Settings\Screens\RegistrationSettings;
+use App\Admin\Settings\Screens\TimelineSettings;
 use App\Features\Auth\RegistrationMode;
 use App\Filament\Pages\BrandingSettings;
 use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\DiarySettings;
 use App\Filament\Pages\FeatureSettings;
 use App\Filament\Pages\GroupSettings;
 use App\Filament\Pages\HtmlInsertionSettings;
 use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\LandingPageSettings;
 use App\Filament\Pages\LoginScreenSettings;
-use App\Filament\Pages\RegistrationSettings;
 use App\Filament\Pages\ThemeSettings;
-use App\Filament\Pages\TimelineSettings;
-use App\Filament\Resources\Diaries\Pages\ListDiaries;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Filament\Resources\Groups\Pages\ListGroups;
-use App\Filament\Resources\Members\Pages\ListMembers;
-use App\Filament\Resources\Profiles\ProfileResource;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Filament\Facades\Filament;
@@ -65,10 +62,7 @@ class AdminScreenLinksTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, $registration->value);
 
         $links = [
-            ListMembers::class => [RegistrationSettings::getUrl(), ProfileResource::getUrl('index')],
-            RegistrationSettings::class => [InviteMembers::getUrl()],
             InviteMembers::class => [RegistrationSettings::getUrl()],
-            ListDiaries::class => [DiarySettings::getUrl()],
             ListGroups::class => [GroupSettings::getUrl(), GroupCategoryResource::getUrl('index')],
             GroupSettings::class => [GroupCategoryResource::getUrl('index')],
             LoginScreenSettings::class => [LandingPageSettings::getUrl()],

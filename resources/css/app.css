@@ -602,3 +602,13 @@ html.member-ground:not(.dark) {
 [data-new-tab-notice]::before {
     content: ' ' attr(data-new-tab-notice);
 }
+
+/* The admin screens keep an accent of their own, so the two realms are told apart at a glance. */
+[data-admin] {
+    --primary: #b45309;
+    --primary-foreground: #ffffff;
+}
+[data-admin].dark {
+    --primary: #fbbf24;
+    --primary-foreground: #1c1917;
+}

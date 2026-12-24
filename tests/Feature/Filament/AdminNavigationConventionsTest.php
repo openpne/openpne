@@ -4,24 +4,25 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\AiSettings;
+use App\Admin\AdminApp;
+use App\Admin\Settings\Screens\AiSettings;
+use App\Admin\Settings\Screens\DiarySettings;
+use App\Admin\Settings\Screens\ImageSettings;
+use App\Admin\Settings\Screens\LinkCardSettings;
+use App\Admin\Settings\Screens\MemberPrivacySettings;
+use App\Admin\Settings\Screens\RegistrationSettings;
+use App\Admin\Settings\Screens\TimelineSettings;
 use App\Filament\Pages\BrandingSettings;
-use App\Filament\Pages\DiarySettings;
 use App\Filament\Pages\FeatureSettings;
 use App\Filament\Pages\GroupSettings;
 use App\Filament\Pages\HtmlInsertionSettings;
-use App\Filament\Pages\ImageSettings;
 use App\Filament\Pages\LandingPageSettings;
-use App\Filament\Pages\LinkCardSettings;
 use App\Filament\Pages\LoginScreenSettings;
 use App\Filament\Pages\MailTemplateSettings;
-use App\Filament\Pages\MemberPrivacySettings;
-use App\Filament\Pages\RegistrationSettings;
 use App\Filament\Pages\SitePolicySettings;
 use App\Filament\Pages\SnsBaseSettings;
 use App\Filament\Pages\StickerSettings;
 use App\Filament\Pages\TermSettings;
-use App\Filament\Pages\TimelineSettings;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Filament\Resources\Profiles\ProfileResource;
 use App\Filament\Resources\SiteReactions\SiteReactionResource;
@@ -33,7 +34,7 @@ use Tests\TestCase;
 
 /**
  * The sidebar conventions from docs/internals/admin-navigation.md: five groups, every entry placed
- * and sorted explicitly, no two entries reading alike. They bind App\Filament; a screen a package
+ * and sorted explicitly, no two entries reading alike. They bind App\Filament and App\Admin; a screen a package
  * adds to the panel is the package's to place.
  */
 class AdminNavigationConventionsTest extends TestCase
@@ -72,7 +73,7 @@ class AdminNavigationConventionsTest extends TestCase
 
         $this->assertNotEmpty($screens, 'The admin panel registers navigable screens to check.');
 
-        return array_values($screens);
+        return [...array_values($screens), ...AdminApp::SETTINGS];
     }
 
     public function test_every_screen_sits_in_a_registered_group(): void

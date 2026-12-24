@@ -10,20 +10,14 @@ use App\Features\Member\Actions\WithdrawMember;
 use App\Filament\Pages\DesignSettings;
 use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\MailTemplateSettings;
-use App\Filament\Pages\RegistrationSettings;
 use App\Filament\Pages\TermSettings;
 use App\Filament\Resources\AdminOperations\Pages\ListAdminOperations;
-use App\Filament\Resources\Diaries\Pages\ListDiaries;
 use App\Filament\Resources\Files\Pages\ListFiles;
 use App\Filament\Resources\Gadgets\Pages\EditGadget;
 use App\Filament\Resources\GroupCategories\Pages\CreateGroupCategory;
 use App\Filament\Resources\GroupCategories\Pages\EditGroupCategory;
-use App\Filament\Resources\GroupEvents\Pages\ViewGroupEvent;
-use App\Filament\Resources\GroupEvents\RelationManagers\EventMembersRelationManager;
 use App\Filament\Resources\Groups\Pages\EditGroup;
 use App\Filament\Resources\Groups\Pages\ListGroups;
-use App\Filament\Resources\GroupTopics\Pages\ListGroupTopics;
-use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Filament\Resources\Navigations\Pages\EditNavigation;
 use App\Filament\Resources\Navigations\Pages\ListNavigations;
 use App\Filament\Resources\Pages\EditPage;
@@ -103,7 +97,7 @@ class AdminOperationHistoryTest extends TestCase
         $this->captureSecurityLog();
         $diary = Diary::factory()->create(['title' => 'SECRET-TITLE', 'body' => 'SECRET-BODY']);
 
-        Livewire::test(ListDiaries::class)->callTableAction('delete', $diary);
+        $this->delete("/admin/posts/diaries/{$diary->id}");
 
         $operation = $this->only(AdminOperationType::ContentDeleted);
         $this->assertByAdmin($operation);
@@ -123,7 +117,7 @@ class AdminOperationHistoryTest extends TestCase
     {
         $topic = GroupTopic::factory()->create(['name' => 'SECRET-TITLE']);
 
-        Livewire::test(ListGroupTopics::class)->callTableAction('delete', $topic);
+        $this->delete("/admin/posts/topics/{$topic->id}");
 
         $operation = $this->only(AdminOperationType::ContentDeleted);
         $this->assertSame($topic->group->name, $operation->details['group']);
@@ -135,8 +129,7 @@ class AdminOperationHistoryTest extends TestCase
         $event = GroupEvent::factory()->create();
         $participant = GroupEventMember::factory()->create(['group_event_id' => $event->id]);
 
-        Livewire::test(EventMembersRelationManager::class, ['ownerRecord' => $event, 'pageClass' => ViewGroupEvent::class])
-            ->callTableAction('delete', $participant);
+        $this->delete("/admin/posts/participants/{$participant->id}");
 
         $this->assertSame($participant->member_id, $this->only(AdminOperationType::ParticipantRemoved)->member_id);
     }
@@ -251,9 +244,9 @@ class AdminOperationHistoryTest extends TestCase
 
     public function test_a_row_another_administrator_deleted_meanwhile_is_not_recorded_again(): void
     {
-        $diary = Diary::factory()->create();
-        $page = Livewire::test(ListDiaries::class)->mountTableAction('delete', $diary);
-        Diary::query()->delete();
+        $group = Group::factory()->create();
+        $page = Livewire::test(ListGroups::class)->mountTableAction('delete', $group);
+        Group::query()->delete();
 
         $page->callMountedTableAction();
 
@@ -307,7 +300,6 @@ class AdminOperationHistoryTest extends TestCase
 
     public function test_a_save_that_changes_nothing_is_not_recorded(): void
     {
-        Livewire::test(RegistrationSettings::class)->call('save')->assertHasNoFormErrors();
         Livewire::test(TermSettings::class)->call('save')->assertHasNoFormErrors();
 
         $this->assertDatabaseCount('admin_operations', 0);
@@ -372,17 +364,17 @@ class AdminOperationHistoryTest extends TestCase
     {
         $member = Member::factory()->create();
 
-        Livewire::test(ListMembers::class)->callTableAction('ban', $member);
+        $this->post("/admin/members/{$member->id}/reject-login")->assertSessionHas('status');
         $operation = $this->only(AdminOperationType::MemberBanned);
         $this->assertByAdmin($operation);
         $this->assertSame($member->id, $operation->member_id);
         AdminOperation::query()->delete();
 
-        Livewire::test(ListMembers::class)->callTableAction('unban', $member);
+        $this->post("/admin/members/{$member->id}/allow-login")->assertSessionHas('status');
         $this->only(AdminOperationType::MemberUnbanned);
         AdminOperation::query()->delete();
 
-        Livewire::test(ListMembers::class)->callTableAction('delete', $member);
+        $this->post("/admin/members/{$member->id}/withdraw")->assertSessionHas('status');
         $operation = $this->only(AdminOperationType::MemberWithdrawn);
         $this->assertSame('Withdrew Withdrawn member (ID: '.$member->id.')', AdminOperationText::headline($operation));
         $this->assertStringNotContainsString($member->name, json_encode($operation->getAttributes()), 'a withdrawn member leaves only an id');
@@ -463,7 +455,7 @@ class AdminOperationHistoryTest extends TestCase
         $diary = Diary::factory()->create();
         Schema::drop('admin_operations');
 
-        Livewire::test(ListDiaries::class)->callTableAction('delete', $diary)->assertNotified();
+        $this->delete("/admin/posts/diaries/{$diary->id}")->assertSessionHas('status');
 
         $this->assertModelMissing($diary);
         $this->assertOneSecurityEvent('admin.operation');

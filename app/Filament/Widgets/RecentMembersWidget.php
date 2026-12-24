@@ -2,7 +2,7 @@
 
 namespace App\Filament\Widgets;
 
-use App\Filament\Resources\Members\MemberResource;
+use App\Admin\Members\MemberListScreen;
 use App\Models\Member;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -42,7 +42,7 @@ class RecentMembersWidget extends TableWidget
                     ->dateTime(),
             ])
             // No member detail/edit page (OpenPNE parity); jump to the moderation list instead.
-            ->recordUrl(fn (Member $record): string => MemberResource::getUrl('index'))
+            ->recordUrl(fn (Member $record): string => MemberListScreen::getUrl())
             ->paginated(false);
     }
 

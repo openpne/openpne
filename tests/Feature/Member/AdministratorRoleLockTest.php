@@ -15,7 +15,6 @@ use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\RevokeAdministrator;
 use App\Features\Member\Actions\WithdrawMember;
-use App\Filament\Pages\RegistrationSettings;
 use App\Models\AdminRoleInvite;
 use App\Models\Member;
 use App\Models\RegistrationToken;
@@ -30,7 +29,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
-use Livewire\Livewire;
 use PDOException;
 use RuntimeException;
 use Tests\Concerns\CapturesSecurityLog;
@@ -321,7 +319,7 @@ class AdministratorRoleLockTest extends TestCase
         $this->actingAsAdmin();
         DB::table('sns_settings')->where('key', SnsSettingKey::RegistrationMode->value)->delete();
         $thrown = $this->deadlockOnce('/insert into `sns_settings`/i');
-        Livewire::test(RegistrationSettings::class)->fillForm(['registration_mode' => 'closed'])->call('save')->assertHasNoErrors();
+        $this->put('/admin/registration-settings', ['registration_mode' => 'closed'])->assertSessionHasNoErrors();
         $this->assertCount(1, $thrown);
         $this->assertSame('closed', DB::table('sns_settings')->where('key', SnsSettingKey::RegistrationMode->value)->value('value'));
     }

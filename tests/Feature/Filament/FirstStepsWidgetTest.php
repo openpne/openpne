@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\RegistrationMode;
 use App\Features\Group\Actions\CreateDefaultGroup;
 use App\Features\Group\GroupRole;
 use App\Features\Group\JoinPolicy;
 use App\Filament\Pages\InviteMembers;
-use App\Filament\Pages\RegistrationSettings;
 use App\Filament\Pages\SnsBaseSettings;
 use App\Filament\Resources\Groups\GroupResource;
 use App\Filament\Widgets\FirstStepsWidget;
