@@ -24,9 +24,10 @@ import { installNotificationOpen } from '@/lib/notification-open';
 import { trackPageLanding } from '@/lib/page-landing';
 import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
 import { preloadPlaces } from '@/lib/preload-places';
+import { installRefreshOnReturn } from '@/lib/refresh-on-return';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { withUnreadPrefix } from '@/lib/unread-title';
-import { installUnsavedGuard } from '@/lib/unsaved-guard';
+import { holdsUnsavedWriting, installUnsavedGuard } from '@/lib/unsaved-guard';
 import { installViewportPan } from '@/lib/viewport-pan';
 import type { PageProps } from '@/types';
 
@@ -90,6 +91,7 @@ void createInertiaApp({
         // record already there when it arrives.
         installHistoryRestore();
         installRevalidateOnRestore(router);
+        installRefreshOnReturn(router, holdsUnsavedWriting);
         installLinkPreview(router);
         if (document.documentElement.hasAttribute('data-look-preview')) {
             // The login form takes the focus as it opens, which here would take it from the field being written in.

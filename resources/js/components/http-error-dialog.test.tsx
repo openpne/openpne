@@ -19,7 +19,7 @@ describe('copyFor', () => {
         expect(copyFor(404)).toMatchObject({ title: 'Not Found', action: 'close' });
         expect(copyFor(413)).toMatchObject({ title: 'Too large to send', action: 'close' });
         expect(copyFor(429)).toMatchObject({ title: 'Too Many Requests', action: 'close' });
-        expect(copyFor(503)).toMatchObject({ title: 'Under maintenance', action: 'reload' });
+        expect(copyFor(503)).toMatchObject({ title: 'Under maintenance', action: 'close' });
     });
 
     it('treats anything else as a generic failure with a reload on offer', () => {

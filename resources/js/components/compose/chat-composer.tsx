@@ -14,6 +14,7 @@ import { Tip } from '@/components/ui/tooltip';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
 import { useFootKept } from '@/lib/chat/use-foot-kept';
 import { useComposerHeight } from '@/lib/chat/use-composer-height';
+import { raiseHttpFailure } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
@@ -271,6 +272,11 @@ export function ChatComposer({
                 putBack(taken);
             }
             const errors = failure instanceof SendFailed ? failure.errors : {};
+            if (failure instanceof SendFailed && (failure.status === 401 || failure.status === 419)) {
+                raiseHttpFailure(failure.status);
+
+                return false;
+            }
             const tooLarge = failure instanceof SendFailed && failure.status === 413;
             setFieldErrors(errors);
             // The attachments render their own message; anything else — a refused reply id included —

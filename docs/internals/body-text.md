@@ -43,8 +43,8 @@ browser will really stay here. The path does not decide: the same host is this
 site's server. [`link-target.ts`](../../resources/js/lib/link-target.ts) decides on the client.
 [`BodyLink`](../../resources/js/components/body-link.tsx) is the Modern component, and `RichBody`
 applies the same rule on click to the bare anchors the server left in `bodyHtml`; a page of ours that
-answers without an Inertia page (the admin) is loaded outright rather than shown as the router's error
-overlay, and a link under `BYTES_SEGMENTS` is left to the browser.
+answers without an Inertia page is loaded outright rather than shown as the router's error
+overlay, a refusal is said in the error dialog, and a link under `BYTES_SEGMENTS` is left to the browser.
 In the compose preview every link opens a new tab and says so (`OwnLinksOpen`),
 so a click there cannot take the draft with it. The rule covers every body
 format, link cards and operator banners;

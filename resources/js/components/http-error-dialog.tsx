@@ -20,7 +20,7 @@ export function copyFor(status: number): Copy {
             return { title: 'Could not connect', body: 'Check your connection and try again.', action: 'close' };
         case 401:
         case 419:
-            return { title: 'Your session has expired', body: 'Sign in again to continue.', action: 'sign-in' };
+            return { title: 'Your session has expired', body: 'Sign in again to continue. If you have written something here, close this and copy it first, as it will be lost.', action: 'sign-in' };
         case 403:
             return { title: 'You cannot do that', body: 'This action is not allowed for your account.', action: 'close' };
         case 404:
@@ -30,7 +30,7 @@ export function copyFor(status: number): Copy {
         case 429:
             return { title: 'Too Many Requests', body: 'Wait a moment and try again.', action: 'close' };
         case 503:
-            return { title: 'Under maintenance', body: 'The site is being worked on. Try again in a few minutes.', action: 'reload' };
+            return { title: 'Under maintenance', body: 'The site is being worked on. Try again in a few minutes.', action: 'close' };
         default:
             return { title: 'Something went wrong', body: 'The request did not go through. Try again, and if it keeps failing, reload the page.', action: 'reload' };
     }
@@ -86,7 +86,8 @@ export function HttpErrorDialog() {
                         {t('Close')}
                     </Button>
                     {copy.action === 'reload' && <Button onClick={() => window.location.reload()}>{t('Reload')}</Button>}
-                    {copy.action === 'sign-in' && <Button onClick={() => window.location.assign('/login')}>{t('Sign in')}</Button>}
+                    {/* The page itself, whose login leads back to it. */}
+                    {copy.action === 'sign-in' && <Button onClick={() => window.location.reload()}>{t('Sign in')}</Button>}
                 </div>
             </DialogContent>
         </Dialog>

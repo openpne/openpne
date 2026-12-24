@@ -7,6 +7,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Heading } from '@/components/ui/heading';
 import { InstantRadioGroup } from '@/components/ui/instant-radio-group';
 import { useT } from '@/lib/i18n';
+import { isIos } from '@/lib/ios';
+import { isStandalone } from '@/lib/standalone';
 import { currentSubscription, isIosNotInstalled, permissionState, PUSH_REPLACED_EVENT, subscribeThisDevice, unsubscribeThisDevice } from '@/lib/push';
 import type { PageProps } from '@/types';
 
@@ -132,7 +134,9 @@ function PushSection() {
                     <p className="text-sm text-muted-foreground">{t('This browser cannot receive push notifications.')}</p>
                 ) : permission === 'denied' ? (
                     <p className="text-sm text-muted-foreground">
-                        {t('Notifications are blocked for this site in your browser settings. Allow them there to subscribe this device.')}
+                        {isIos() && isStandalone()
+                            ? t("This app's notifications are turned off. Turn them on in the Settings app, under Notifications, to subscribe this device.")
+                            : t('Notifications are blocked for this site in your browser settings. Allow them there to subscribe this device.')}
                     </p>
                 ) : subscribed ? (
                     <div className="flex flex-wrap items-center gap-3">

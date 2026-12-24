@@ -25,6 +25,7 @@ use App\Support\BootCaches;
 use App\Support\ClassicErrorPage;
 use App\Support\GuestLoginRedirect;
 use App\Support\SecurityLog;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Session\Middleware\AuthenticatesSessions;
@@ -36,6 +37,7 @@ use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Inertia\Support\Header;
 use Laravel\Passkeys\Exceptions\InvalidPasskeyException;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use League\OAuth2\Server\Exception\OAuthServerException;
@@ -173,6 +175,14 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         // A render callback rather than a view per status, which would apply to every realm and surface.
         $exceptions->render(fn (HttpExceptionInterface $e, Request $request) => ClassicErrorPage::render($request, $e));
+
+        // Following the redirect to the login page would take what was written with it, so a form sent after the login
+        // ended is answered with the status alone, and the page says so over the text (http-error-dialog.tsx).
+        // The withdrawal's own second press is told what became of it ({@see GuestLoginRedirect}).
+        $exceptions->render(fn (AuthenticationException $e, Request $request) => $request->hasHeader(Header::INERTIA)
+            && ! $request->isMethod('GET') && ! $request->routeIs('logout', 'member.config.withdrawal')
+                ? response('', 401)
+                : null);
 
         // Rendered as the member's input (422) but still reported: the same class covers a corrupt
         // stored credential or a moved domain, which must not vanish behind a retry message.

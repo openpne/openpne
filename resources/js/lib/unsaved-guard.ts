@@ -49,6 +49,11 @@ export function armUnsavedGuard(ask: () => Promise<boolean>): () => void {
     };
 }
 
+/** Whether the page holds writing that leaving it would lose. */
+export function holdsUnsavedWriting(): boolean {
+    return guards.size > 0;
+}
+
 /**
  * Resolves true at once on a page that holds nothing. For a control that plays something before it
  * navigates; anything else is asked on its way out.
