@@ -5,6 +5,7 @@ namespace App\Auth;
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthLogin;
 use App\Models\Member;
+use App\Models\ReauthEnding;
 use App\Session\MemberSessionLifetime;
 use App\Support\CookiePrefix;
 use Illuminate\Auth\Events\CurrentDeviceLogout;
@@ -167,7 +168,23 @@ class SessionGuard extends BaseSessionGuard
     private function revoked(Authenticatable $user): bool
     {
         return $user instanceof Member
-            && ($user->is_login_rejected || (int) $this->session->get($this->generationKey(), 0) !== (int) ($user->session_generation ?? 0));
+            && ($user->is_login_rejected || (int) $this->session->get($this->generationKey(), 0) !== (int) ($user->session_generation ?? 0)
+                || $this->broughtBack());
+    }
+
+    /**
+     * Whether a logout ended this login and a request then under way saved its session again
+     * (docs/internals/sessions.md, "Revocation"). The array driver keeps nothing from one request to the next.
+     */
+    private function broughtBack(): bool
+    {
+        if ($this->name !== 'member' || config('session.driver') === 'array') {
+            return false;
+        }
+
+        $key = ReauthLogin::key($this->session);
+
+        return $key !== null && ReauthEnding::whereKey($key)->exists();
     }
 
     /** Keeps the CSRF token, as an over-age session does, and drops the rest, so nothing it held carries into a later sign-in on this device. */

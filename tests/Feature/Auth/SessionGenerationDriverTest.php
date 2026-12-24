@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -194,6 +195,47 @@ class SessionGenerationDriverTest extends TestCase
         $this->assertSame('guest', $this->me($other));
         // A copy of a cookie session carries the old value; elsewhere it is this device's own session.
         $this->assertSame($driver === 'cookie' ? 'guest' : (string) $member->getKey(), $this->me($copy));
+    }
+
+    /** The request had read the session before the logout, and saves what it read after it. */
+    #[DataProvider('drivers')]
+    public function test_a_request_under_way_does_not_bring_a_logged_out_session_back(string $driver): void
+    {
+        $this->useDriver($driver);
+        $member = Member::factory()->create();
+        $jar = $this->signIn($member);
+        $underWay = $jar;
+        $handler = Session::driver()->getHandler();
+        $id = $jar[config('session.cookie')];
+        $read = $driver === 'cookie' ? '' : (string) $handler->read($id);
+
+        $this->send($jar, 'POST', '/logout')->assertRedirect();
+        if ($driver !== 'cookie') {
+            $this->assertNotSame('', $read);
+            $handler->write($id, $read);
+        }
+
+        $this->assertSame('guest', $this->me($underWay));
+        $this->signIn($member);
+    }
+
+    /** An identity check moves the session to a new id, which the database driver inserts a row for. */
+    #[DataProvider('drivers')]
+    public function test_a_check_under_way_does_not_bring_a_logged_out_session_back_under_a_new_id(string $driver): void
+    {
+        if ($driver === 'cookie') {
+            $this->markTestSkipped('The cookie driver keeps the session under no id.');
+        }
+        $this->useDriver($driver);
+        $jar = $this->signIn(Member::factory()->create());
+        $read = (string) Session::driver()->getHandler()->read($jar[config('session.cookie')]);
+        $moved = [...$jar, config('session.cookie') => Str::random(40)];
+
+        $this->send($jar, 'POST', '/logout')->assertRedirect();
+        $this->freshRequestState();
+        Session::driver()->getHandler()->write($moved[config('session.cookie')], $read);
+
+        $this->assertSame('guest', $this->me($moved));
     }
 
     public function test_the_ban_flag_alone_ends_the_session(): void

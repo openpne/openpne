@@ -148,7 +148,7 @@ class ReauthLoginDriverTest extends TestCase
         $this->send($jar, 'POST', '/logout')->assertRedirect();
         $this->writeBack($driver, $this->sessionId($stale), $payload);
 
-        $this->save($stale, $grant)->assertRedirect(route('member.reauth.show', ['purpose' => 'email-change']));
+        $this->save($stale, $grant)->assertRedirect(route('login'));
         $this->assertSame(0, EmailChangeRequest::count());
         $this->assertNotNull(ReauthGrant::find($grant)?->revoked_at);
     }
@@ -164,7 +164,7 @@ class ReauthLoginDriverTest extends TestCase
         $this->send($jar, 'POST', '/logout')->assertRedirect();
         $this->writeBack($driver, $this->sessionId($stale), $payload);
 
-        $this->check($stale)->assertUnauthorized()->assertJsonPath('reason', 'relogin');
+        $this->check($stale)->assertUnauthorized();
         $this->assertSame(0, ReauthGrant::count());
     }
 

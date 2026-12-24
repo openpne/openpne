@@ -163,6 +163,14 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   it was requested at is the member's (`EmailChangeRequest::isLiveFor()`), so the revocation writes
   nothing for it: on InnoDB a delete there would lock gaps in the pending rows' unique index against
   other members' requests.
+- **A logout holds against a request still under way.** Such a request saves the session it read after the
+  logout dropped it, signed in, and hands the browser its cookie back. The `database` handler updates its
+  row and never inserts one, but an identity check moves the session to a new id, whose row is inserted;
+  the other drivers store it again in any case. So the guard also asks whether the login has been ended
+  (`reauth_endings`, [security.md](security.md), "Grants"): one query by key for each request of a
+  signed-in member. **Accepted:** a login from before logins carried an identifier is not asked about, and a
+  logout that arrives after a check moved the id, and before its answer reached the browser, comes with the
+  old id, finds nobody signed in and ends nothing, except on `cookie`.
 - **It ends the pushes too.** A push subscription carries the key of the sign-in it was registered
   from (`push_subscriptions.login_key`, the key the device list uses), and a revocation deletes the member's subscriptions but the
   kept login's ([notifications.md](notifications.md), "Web push").
