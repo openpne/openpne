@@ -53,8 +53,11 @@ function nextConversionEnd(form: HTMLFormElement): Promise<void> {
  * A sticker goes alone, leaving the picked files. One made of the words in the field takes them along as
  * a send does; one made of an offered word leaves the draft as it is.
  *
- * On a phone the buttons before the field give it their room while it is written in, folded into one that
- * brings them back until the next key. Never with the sticker panel open, since one of them closes it.
+ * On a phone the buttons before the field give it their room from the moment it is touched, folded into one
+ * that brings them back until the field is typed in again, or touched while empty: a draft wrapping anew
+ * under the finger would put the caret elsewhere. Left empty, the field gives the room back; left with a
+ * draft it keeps it. Never with the sticker panel open,
+ * since one of them closes it.
  */
 export function ChatComposer({
     onSend,
@@ -101,9 +104,12 @@ export function ChatComposer({
     const [tab, setTab] = useState<StickerTab>('words');
     // Stands until the field is written in: whichever was touched last, a word or the field, is what the looks show.
     const [picked, setPicked] = useState<string | null>(null);
-    const [folded, setFolded] = useState(false);
+    // What was used last: the field, or the buttons before it.
+    const [writing, setWriting] = useState(false);
+    const [inField, setInField] = useState(false);
     const panelId = useId();
     const panelButton = useRef<HTMLButtonElement>(null);
+    const unfolder = useRef<HTMLButtonElement>(null);
     const tools = useRef<HTMLDivElement>(null);
     const unfoldedAt = useRef(-Infinity);
     const fileInput = useRef<HTMLInputElement>(null);
@@ -193,6 +199,10 @@ export function ChatComposer({
         // At once: a key pressed before a later render would write the field's old value over the text.
         flushSync(() => {
             setBody(text + since);
+            // Nobody is in the field, and the buttons may be under a finger.
+            if (document.activeElement !== field) {
+                setWriting(false);
+            }
             onPutBack?.(text.length);
         });
         field?.setSelectionRange(caret[0] + text.length, caret[1] + text.length);
@@ -205,7 +215,6 @@ export function ChatComposer({
         }
         setBody('');
         onTake?.();
-        setFolded(false);
         await deliver(
             async () => {
                 if (shrinks.current !== null) {
@@ -285,7 +294,7 @@ export function ChatComposer({
 
     const unfold = () => {
         unfoldedAt.current = performance.now();
-        flushSync(() => setFolded(false));
+        flushSync(() => setWriting(false));
         // The pressed button is gone. The field keeps the focus and the phone its keyboard; from elsewhere it goes on to what came out.
         const field = form.current?.querySelector('textarea');
         if (document.activeElement !== field) {
@@ -293,8 +302,14 @@ export function ChatComposer({
         }
     };
 
+    const touchField = () => {
+        if (body === '') {
+            setWriting(true);
+        }
+    };
+
     // A lone button would only trade places with the one that folds it.
-    const folds = folded && (stickers !== null || takesPoll);
+    const folds = writing && (inField || body !== '') && !panelOpen && (stickers !== null || takesPoll);
     const imageError = imageErrorIn(fieldErrors);
     // The server's verdict first: it explains why the message was refused, which a cap note does not.
     const attachmentNote = imageError || capNote;
@@ -395,11 +410,13 @@ export function ChatComposer({
                 {folds && (
                     <Tip label={t('Show the buttons')}>
                         <Button
+                            ref={unfolder}
                             variant="ghost"
                             size="icon"
                             tone="muted"
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={unfold}
+                            onBlur={() => setInField(false)}
                             className="-mx-2 shrink-0 sm:hidden"
                         >
                             <ChevronRight className="size-5" aria-hidden />
@@ -409,7 +426,7 @@ export function ChatComposer({
                 <div
                     ref={tools}
                     // A wide window hides none of them, and one narrowed later must not hide the one in use.
-                    onFocus={() => setFolded(false)}
+                    onFocus={() => setWriting(false)}
                     // An Enter held on the button that brought these out goes on into them.
                     onKeyDown={(event) => event.repeat && event.key === 'Enter' && event.preventDefault()}
                     className={cn('flex shrink-0', folds && 'max-sm:hidden')}
@@ -441,7 +458,7 @@ export function ChatComposer({
                                 aria-expanded={panelOpen}
                                 aria-controls={panelOpen ? panelId : undefined}
                                 onClick={() => {
-                                    setFolded(false);
+                                    setWriting(false);
                                     setPanelOpen(!panelOpen);
                                 }}
                                 className="shrink-0"
@@ -458,11 +475,21 @@ export function ChatComposer({
                         </Tip>
                     )}
                 </div>
-                <div className="min-w-0 flex-1">
+                <div
+                    onFocus={() => {
+                        setInField(true);
+                        touchField();
+                    }}
+                    // Reached with Tab from an empty field, the button that brings the others out must not vanish under the focus.
+                    onBlur={(event) => setInField(event.relatedTarget !== null && event.relatedTarget === unfolder.current)}
+                    // Touched again after the buttons were brought out, it has the focus already.
+                    onClick={touchField}
+                    className="min-w-0 flex-1"
+                >
                     {field(body, (next) => {
                         setBody(next);
                         setPicked(null);
-                        setFolded(next !== '' && !panelOpen);
+                        setWriting(true);
                     })}
                 </div>
                 <Tip label={t('Send')}>
