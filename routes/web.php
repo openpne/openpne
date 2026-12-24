@@ -3,11 +3,15 @@
 use App\Admin\AdminApp;
 use App\Admin\Http\ContentController;
 use App\Admin\Http\DashboardController;
+use App\Admin\Http\FilesController;
 use App\Admin\Http\FreshProof;
+use App\Admin\Http\GroupsController;
 use App\Admin\Http\InvitesController;
 use App\Admin\Http\ItemsController;
 use App\Admin\Http\MembersController;
+use App\Admin\Http\OperationHistoryController;
 use App\Admin\Http\SettingsController;
+use App\Admin\Members\MemberOperation;
 use App\Auth\PassportKeys;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Captcha\Captcha;
@@ -84,6 +88,7 @@ use App\Http\Controllers\ImageController;
 use App\Http\Controllers\LegacyActivityController;
 use App\Http\Controllers\LegacyUploadFileController;
 use App\Http\Controllers\LinkCardImageController;
+use App\Http\Controllers\LinkCardVisibilityController;
 use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\PublicFileController;
 use App\Http\Controllers\SecurityTxtController;
@@ -171,13 +176,27 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
     Route::prefix('/admin/members')->name('admin.members')->group(function () {
         Route::get('/', [MembersController::class, 'index']);
         Route::post('/proof', FreshProof::class)->name('.proof');
-        Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->name('.operate')
+        Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->whereIn('operation', MemberOperation::cases())->name('.operate')
             ->missing(fn (Request $request) => MembersController::gone($request));
     });
     Route::prefix('/admin/posts')->name('admin.posts')->group(function () {
         Route::get('/', [ContentController::class, 'index']);
         Route::delete('/{kind}/{id}', [ContentController::class, 'destroy'])->where('id', '[0-9]{1,18}')->name('.destroy');
     });
+    Route::prefix('/admin/files')->name('admin.files')->group(function () {
+        Route::get('/', [FilesController::class, 'index']);
+        Route::post('/upload', [FilesController::class, 'store'])->name('.upload');
+        Route::post('/delete', [FilesController::class, 'destroy'])->name('.destroy');
+    });
+    Route::prefix('/admin/groups')->name('admin.groups')->missing(fn (Request $request) => GroupsController::gone($request))->group(function () {
+        Route::get('/', [GroupsController::class, 'index']);
+        Route::get('/{group}/edit', [GroupsController::class, 'edit'])->whereNumber('group')->name('.edit');
+        Route::post('/{group}', [GroupsController::class, 'update'])->whereNumber('group')->name('.update');
+        Route::delete('/{group}', [GroupsController::class, 'destroy'])->whereNumber('group')->name('.destroy');
+        Route::post('/{group}/default', [GroupsController::class, 'makeDefault'])->whereNumber('group')->name('.default');
+        Route::post('/{group}/members', [GroupsController::class, 'addAllMembers'])->whereNumber('group')->name('.members');
+    });
+    Route::get('/admin/operations', OperationHistoryController::class)->name('admin.operations');
     // The addresses of the lists that the posts screen took the place of.
     foreach (['diaries' => 'diaries', 'diary-comments' => 'diary-comments', 'group-topics' => 'topics', 'group-events' => 'events'] as $old => $kind) {
         Route::redirect("/admin/{$old}/{any?}", "/admin/posts?kind={$kind}")->where('any', '.*');
@@ -659,6 +678,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::controller(DiaryCommentController::class)->group(function () {
         // No GET delete-confirm twin — Modern confirms delete inline (Radix AlertDialog).
     });
+
+    // Which unit the post belongs to is asked in the controller.
+    Route::post('/linkCardVisibility/{context}/{record}', LinkCardVisibilityController::class)
+        ->whereNumber('record')->middleware('throttle:reaction')->name('linkCard.visibility');
 
     // Which unit the poll's post belongs to is asked in the controller (docs/internals/polls.md).
     Route::prefix('polls/{poll}')->whereNumber('poll')->middleware(EnsureFeatureEnabled::class.':polls')->controller(PollController::class)->group(function () {

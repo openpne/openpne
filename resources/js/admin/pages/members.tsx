@@ -21,6 +21,8 @@ interface MemberRow {
     email: string | null;
     isAdministrator: boolean;
     isLoginRejected: boolean;
+    /** Null for a person. */
+    aiOwner: string | null;
     hasTwoFactor: boolean;
     createdAt: string | null;
     lastLoginAt: string | null;
@@ -64,6 +66,7 @@ export default function MembersPage({ title, note, links, list, export: exporter
             </ScreenHead>
             <DataList
                 name="members"
+                title={title}
                 list={list}
                 columns={columns}
                 searchLabel={t('ID, name or email address')}
@@ -86,6 +89,7 @@ function States({ row }: { row: MemberRow }) {
     const t = useT();
     const states = [
         row.isAdministrator && { label: t('Administrator'), className: 'bg-primary/15' },
+        row.aiOwner !== null && { label: t('AI account'), className: 'bg-muted' },
         row.isLoginRejected && { label: t('Login rejected'), className: 'bg-destructive/15' },
         row.hasTwoFactor && { label: t('Two-factor authentication'), className: 'bg-success/15' },
     ].filter((state) => state !== false);
@@ -93,10 +97,11 @@ function States({ row }: { row: MemberRow }) {
     return states.length === 0 ? null : (
         <span className="flex flex-wrap gap-1">
             {states.map((state) => (
-                <span key={state.label} className={`rounded-full px-2 py-0.5 text-xs text-foreground ${state.className}`}>
+                <span key={state.label} className={`rounded-full px-2 whitespace-nowrap py-0.5 text-xs text-foreground ${state.className}`}>
                     {state.label}
                 </span>
             ))}
+            {row.aiOwner !== null && <span className="w-full text-xs text-muted-foreground">{t('Owner: :name', { name: row.aiOwner })}</span>}
         </span>
     );
 }

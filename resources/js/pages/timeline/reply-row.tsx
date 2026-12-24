@@ -76,7 +76,7 @@ export function TimelineReplyRow({
             <p className="whitespace-pre-wrap break-words">
                 <EntityText text={reply.body} mentions={reply.mentions} tags={reply.tags} />
             </p>
-            <LinkCard card={reply.linkCard} />
+            <LinkCard card={reply.linkCard} control={reply.linkCardControl} />
             <YoutubeVideos videos={reply.videos} />
             <Polls of={reply} />
             <RowReactionChips reactions={reactions} />

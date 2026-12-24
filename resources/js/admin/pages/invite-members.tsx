@@ -147,6 +147,7 @@ function PendingLinks({ url, list, maxSelected }: { url: string; list: ListProps
             ) : (
                 <DataList
                     name="pending-links"
+                    title={t('Pending registration links')}
                     list={list}
                     columns={columns}
                     searchLabel={t('Email address')}

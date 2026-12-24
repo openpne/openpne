@@ -22,7 +22,7 @@ afterEach(() => {
     inertia.post.mockReset();
 });
 
-const comment = { id: 21, number: 1, body: 'a comment', images: [], files: [], linkCard: null, videos: [], poll: null, linkedPoll: null, author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false }, createdAt: '2026-09-19T10:05:00+09:00', deletable: true, reactions: [] };
+const comment = { id: 21, number: 1, body: 'a comment', images: [], files: [], linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null, author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false }, createdAt: '2026-09-19T10:05:00+09:00', deletable: true, reactions: [] };
 
 const endpoints = { add: () => '', remove: () => '', reactors: () => '' };
 

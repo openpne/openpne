@@ -45,7 +45,7 @@ class LinkCardImageController extends Controller
         abort_unless($kind->canView($found, $this->viewerOrGuest()), 404);
 
         $card = $found->getRelation('linkCard');
-        abort_unless($card instanceof LinkCard && $card->isRenderable(), 404);
+        abort_unless($card instanceof LinkCard && $card->isRenderable() && ! $found->hidesLinkCard(), 404);
 
         $file = File::query()->where('name', $name)->first();
         abort_unless($file !== null && $this->belongsToCard($file, $card), 404);

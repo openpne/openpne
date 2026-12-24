@@ -31,14 +31,15 @@ final class LinkCardSerializer
      * No convenience fallback, so a call site that forgets it fails loudly instead of serving the
      * card to a guest.
      *
+     * @param  bool  $evenHidden  as it would be drawn had its author not taken it off
      * @return array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null
      */
-    public static function card(Model $record, ?Member $viewer): ?array
+    public static function card(Model $record, ?Member $viewer, bool $evenHidden = false): ?array
     {
         $kind = CardContext::forRecord($record);
         $card = $record->getAttribute('link_card_id') === null ? null : $record->getRelationValue('linkCard');
 
-        if ($kind === null || ! $card instanceof LinkCard) {
+        if ($kind === null || ! $card instanceof LinkCard || (! $evenHidden && $record->hidesLinkCard())) {
             return null;
         }
 

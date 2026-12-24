@@ -2,12 +2,16 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import { AdminLayout, type AdminPageProps } from '@/admin/admin-layout';
 import DashboardPage from '@/admin/pages/dashboard';
+import FilesPage from '@/admin/pages/files';
 import GadgetFormPage from '@/admin/pages/gadget-form';
 import GroupCategoryFormPage from '@/admin/pages/group-category-form';
+import GroupFormPage from '@/admin/pages/group-form';
+import GroupsPage from '@/admin/pages/groups';
 import InviteMembersPage from '@/admin/pages/invite-members';
 import ItemsPage from '@/admin/pages/items';
 import MembersPage from '@/admin/pages/members';
 import NavigationFormPage from '@/admin/pages/navigation-form';
+import OperationsPage from '@/admin/pages/operations';
 import PostsPage from '@/admin/pages/posts';
 import ProfileFormPage from '@/admin/pages/profile-form';
 import ReactionFormPage from '@/admin/pages/reaction-form';
@@ -20,12 +24,18 @@ import { currentXsrfCookieName } from '@/lib/csrf';
 import { installDocumentLocale } from '@/lib/document-locale';
 import { installFocusFirstError } from '@/lib/focus-first-error';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
+import { installKeepFocus } from '@/lib/keep-focus';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { installUnsavedGuard } from '@/lib/unsaved-guard';
+import { installViewportPan } from '@/lib/viewport-pan';
 
 const pages = {
     dashboard: DashboardPage,
+    files: FilesPage,
+    groups: GroupsPage,
+    'group-form': GroupFormPage,
     'invite-members': InviteMembersPage,
+    operations: OperationsPage,
     members: MembersPage,
     posts: PostsPage,
     settings: SettingsPage,
@@ -51,6 +61,8 @@ void createInertiaApp({
     layout: () => AdminLayout,
     setup({ el, App, props }) {
         installHttpExceptionHandling();
+        installKeepFocus();
+        installViewportPan();
         installRevalidateOnRestore(router);
         installDocumentLocale(router);
         installFocusFirstError(router);

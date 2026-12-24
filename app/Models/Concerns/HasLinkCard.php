@@ -40,6 +40,12 @@ trait HasLinkCard
         }
     }
 
+    /** The author took this card off the body. An edit that keeps the first link brings the same card back to it, hidden still. */
+    public function hidesLinkCard(): bool
+    {
+        return $this->link_card_id !== null && (int) $this->hidden_link_card_id === (int) $this->link_card_id;
+    }
+
     public function hasSyncedLinkCard(): bool
     {
         return $this->link_card_synced_at !== null;
