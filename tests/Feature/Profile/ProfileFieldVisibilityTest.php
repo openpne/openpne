@@ -72,8 +72,9 @@ class ProfileFieldVisibilityTest extends TestCase
         }
         $queries = [];
         DB::listen(function (QueryExecuted $query) use (&$queries): void {
-            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, 'from "member_profiles"')) {
-                $queries[] = $query->sql;
+            $sql = str_replace('`', '"', $query->sql);
+            if (str_starts_with($sql, 'select') && str_contains($sql, 'from "member_profiles"')) {
+                $queries[] = $sql;
             }
         });
 
