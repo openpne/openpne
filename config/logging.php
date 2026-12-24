@@ -1,9 +1,21 @@
 <?php
 
+use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
 use Monolog\Processor\PsrLogMessageProcessor;
+
+// The framework's own line format, with the UTC offset the site's local time alone leaves out.
+$lines = [
+    'formatter' => LineFormatter::class,
+    'formatter_with' => [
+        'dateFormat' => 'Y-m-d H:i:sP',
+        'allowInlineLineBreaks' => true,
+        'ignoreEmptyContextAndExtra' => true,
+        'includeStacktraces' => true,
+    ],
+];
 
 return [
 
@@ -68,6 +80,7 @@ return [
             'level' => 'info',
             'days' => (int) env('LOG_SECURITY_DAYS', 90),
             'replace_placeholders' => true,
+            ...$lines,
         ],
 
         'single' => [
@@ -75,6 +88,7 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
+            ...$lines,
         ],
 
         'daily' => [
@@ -83,6 +97,7 @@ return [
             'level' => env('LOG_LEVEL', 'debug'),
             'days' => env('LOG_DAILY_DAYS', 14),
             'replace_placeholders' => true,
+            ...$lines,
         ],
 
         'slack' => [

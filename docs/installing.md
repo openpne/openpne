@@ -333,6 +333,7 @@ server {
     client_max_body_size 32m;
 
     location / {
+        add_header X-Content-Type-Options nosniff;
         try_files $uri $uri/ /index.php?$query_string;
     }
 
@@ -361,6 +362,7 @@ server {
     location /build/assets/ {
         try_files $uri =404;
         add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options nosniff;
     }
 
     location ~ /\.(?!well-known) {

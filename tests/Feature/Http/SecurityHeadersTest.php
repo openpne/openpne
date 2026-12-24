@@ -3,8 +3,11 @@
 namespace Tests\Feature\Http;
 
 use App\Http\Middleware\SecurityHeaders;
+use Illuminate\Contracts\Foundation\MaintenanceMode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class SecurityHeadersTest extends TestCase
@@ -36,12 +39,47 @@ class SecurityHeadersTest extends TestCase
 
     public function test_an_admin_redirect_for_a_guest_still_ships_the_headers(): void
     {
-        // SecurityHeaders is outermost in the panel stack, so it decorates a short-circuit
-        // response (here the guest→login redirect) that never reaches a rendered page.
         $this->get('/admin')
             ->assertRedirect(route('login'))
             ->assertHeader('X-Frame-Options', 'DENY')
             ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'");
+    }
+
+    /** Answers given outside the `web` group, or before a route is found. */
+    #[DataProvider('answersOutsideTheWebGroup')]
+    public function test_an_answer_outside_the_web_group_ships_the_headers(string $method, string $uri, int $status): void
+    {
+        config(['openpne.security.force_https' => true]);
+
+        $this->call($method, $uri)
+            ->assertStatus($status)
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'DENY')
+            ->assertHeader('Cross-Origin-Opener-Policy', 'same-origin')
+            ->assertHeader('Strict-Transport-Security', 'max-age=31536000');
+    }
+
+    /** @return array<string, array{string, string, int}> */
+    public static function answersOutsideTheWebGroup(): array
+    {
+        return [
+            'health' => ['GET', 'https://localhost/up', 200],
+            'security.txt' => ['GET', 'https://localhost/.well-known/security.txt', 200],
+            'no such address' => ['GET', 'https://localhost/no-such-address', 404],
+            'method not allowed' => ['PUT', 'https://localhost/login', 405],
+            'the MCP endpoint' => ['POST', 'https://localhost/mcp', 401],
+        ];
+    }
+
+    public function test_the_maintenance_page_ships_the_headers(): void
+    {
+        // Not `artisan down`, whose file would close the site to the tests running beside this one.
+        $this->mock(MaintenanceMode::class, function (MockInterface $mode): void {
+            $mode->shouldReceive('active')->andReturnTrue();
+            $mode->shouldReceive('data')->andReturn([]);
+        });
+
+        $this->get('/login')->assertStatus(503)->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 
     public function test_cross_origin_resource_policy_is_not_set(): void
@@ -117,5 +155,17 @@ class SecurityHeadersTest extends TestCase
         $this->get('/__sec_ip', ['X-Forwarded-For' => '203.0.113.9'])
             ->assertOk()
             ->assertSee('127.0.0.1');
+    }
+
+    public function test_the_consent_screen_keeps_the_baseline_policy_beside_the_packages_own(): void
+    {
+        // laravel/mcp goes by the route's name.
+        Route::middleware('web')->get('/__sec_consent', fn () => 'ok')->name('passport.authorizations.probe');
+        Route::getRoutes()->refreshNameLookups();
+
+        $this->assertContains(
+            "frame-ancestors 'none'; base-uri 'self'",
+            $this->get('/__sec_consent')->headers->all('content-security-policy'),
+        );
     }
 }

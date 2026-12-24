@@ -34,6 +34,13 @@ class SecurityLogTest extends TestCase
         $this->assertSame('line1 line2  tab null', $context['v']);
     }
 
+    public function test_c1_controls_become_spaces_and_other_text_stays(): void
+    {
+        $context = $this->contextOf('e', ['v' => "a\u{85}b\u{9B}c 日本語 é \u{A0}"]);
+
+        $this->assertSame("a b c 日本語 é \u{A0}", $context['v']);
+    }
+
     public function test_values_are_truncated_to_256_characters(): void
     {
         $context = $this->contextOf('e', ['v' => str_repeat('x', 300)]);

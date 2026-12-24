@@ -4,11 +4,29 @@ namespace App\Http\Middleware;
 
 use App\Session\MemberSessionLifetime;
 use App\Support\CookiePrefix;
+use App\Support\SecurityLog;
+use Closure;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery as BasePreventRequestForgery;
+use Illuminate\Session\TokenMismatchException;
 use Symfony\Component\HttpFoundation\Cookie;
 
 class PreventRequestForgery extends BasePreventRequestForgery
 {
+    public function handle($request, Closure $next)
+    {
+        try {
+            return parent::handle($request, $next);
+        } catch (TokenMismatchException $e) {
+            SecurityLog::refusal('csrf.refused', [
+                'route' => $request->route()?->getName(),
+                'origin' => $request->headers->get('Origin'),
+                'fetch_site' => $request->headers->get('Sec-Fetch-Site'),
+            ]);
+
+            throw $e;
+        }
+    }
+
     public static function cookieName(): string
     {
         return CookiePrefix::apply('XSRF-TOKEN');

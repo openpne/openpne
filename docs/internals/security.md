@@ -617,13 +617,20 @@ pass validation, such as fields of characters JSON escapes, still go over it.
 
 ## Response headers
 
-`SecurityHeaders` sets one baseline. It is registered in the `web` group, which the admin pages, the
-highest-value clickjacking target, pass too.
+`SecurityHeaders` sets one baseline on every answer the application gives. It is the outermost
+global middleware: outside a route group, so `/up`, `/mcp`, the admin screens and an address with no
+route carry it, and first, so an answer that any later middleware gives (a refused `Host`, the
+maintenance page, a 419) unwinds through it. The `web` group runs it once more, inside the global
+middleware by which `laravel/mcp` adds a policy to the OAuth consent screen: seen from outside, that
+policy would pass for the screen's own and leave out `base-uri`. What does not reach the application gets less: the image
+fast path and the refusal of a body that is too long send their own few headers ([images.md](images.md), "The
+fast path"), the page of `php artisan down --render` sends none, and a static file gets
+`nosniff` from `public/.htaccess` or the nginx settings of [installing.md](../installing.md#4-serve-it).
+The one response a frame may hold is the look editor's preview, on this site alone
+([look-editor.md](look-editor.md#the-preview)).
 
-It is prepended to the `web` group: a response that aborts inside the group unwinds only through
-the middleware it had already entered, so a slot at the end would miss the 419, the guest redirect
-and the implicit-binding 404. The one response a frame may hold is the look editor's preview, on this site alone
-([look-editor.md](look-editor.md#the-preview)). `SetLocale` needs the session, so it sits right after
+A response that aborts inside the `web` group unwinds only through the middleware it had already
+entered. `SetLocale` needs the session, so it sits right after
 `ShareErrorsFromSession` and ahead of the first middleware that can abort, with
 `PreventRequestForgery` joined to the priority list as that anchor (`bootstrap/app.php`).
 

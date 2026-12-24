@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
+ * Global, so an answer outside the `web` group, such as `/up`, carries them too.
  * `Referrer-Policy` and the CSP are set only when absent so a token screen can tighten them
  * (NoReferrer); what is deliberately not set is in docs/internals/security.md.
  */

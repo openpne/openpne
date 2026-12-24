@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Stringable;
 
 /**
@@ -20,6 +21,22 @@ final class SecurityLog
         Log::channel('security')->info($event, self::sanitize($context + self::requestContext()));
     }
 
+    /** The lines a minute one address gets for one kind of refusal; the last of them says that more are left out. */
+    private const REFUSALS_A_MINUTE = 30;
+
+    /** What a visitor was refused: a log that cannot be written must not turn the refusal into a 500. */
+    public static function refusal(string $event, array $context = []): void
+    {
+        // Not reported: the application's log is most often the same folder.
+        rescue(function () use ($event, $context): void {
+            $key = 'refusal-log|'.$event.'|'.ThrottleAddress::of(app('request'));
+            $count = (int) rescue(static fn () => RateLimiter::hit($key), 0, report: false);
+            if ($count <= self::REFUSALS_A_MINUTE) {
+                self::event($event, $context + ($count === self::REFUSALS_A_MINUTE ? ['more_left_out' => true] : []));
+            }
+        }, report: false);
+    }
+
     /** @param array<string, mixed> $context */
     private static function sanitize(array $context): array
     {
@@ -31,7 +48,8 @@ final class SecurityLog
                 continue;
             }
 
-            $string = (string) preg_replace('/[\x00-\x1F\x7F]/', ' ', $string);
+            // By bytes, so malformed UTF-8 is read too; \xC2 leads the C1 controls.
+            $string = (string) preg_replace('/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]/', ' ', $string);
             $clean[$key] = mb_substr($string, 0, self::MAX_LENGTH);
         }
 
