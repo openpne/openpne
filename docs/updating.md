@@ -182,7 +182,7 @@ Run them in the app root, as the user the site runs as.
 Leave the site down and go back to the release you came from:
 
 1. Put back `.env` if you changed it.
-2. Check out that release and run step 6 for it.
+2. Check out that release, or the branch the site was on if it changed the source, and run step 6 for it.
 3. Restore the database **into an emptied one**. A dump replaces only the tables it contains, and a
    migration that ran before the failure may have created one it does not; left behind, that table
    stops the next attempt at `migrate`. For MySQL (`mariadb` and `utf8mb4_nopad_bin` for MariaDB):

@@ -44,13 +44,14 @@ hold the site's keys and its members' data.
 behind.
 
 **A git checkout** shows them with `git status --short` and `git log --oneline vOLD..HEAD`. Commit
-what is uncommitted on a branch `site`, leaving out anything secret.
+what is uncommitted, on a branch, leaving out anything secret. That changes no file of the site.
 
 **A site from an archive** is compared with the archive of the release it runs. Download and check
-that one too, unpack it outside the site, and run:
+that one too, and unpack it in a directory of its own, not beside the site: the guide of step 6 moves the
+site to a directory of that name. Then:
 
 ```bash
-diff -rq -x build openpne-OLD /path/to/site
+diff -rq openpne-OLD /path/to/site | grep -v '/public/build[/:]'
 ```
 
 `public/build/` is left out as it is made from `resources/`. These differ on every site and are not
@@ -63,6 +64,10 @@ edited class. For themes and other files that were only **added**, and for edits
 `public/.htaccess` and `public/robots.txt`, no build is needed: the guide of step 6 carries them over.
 For the rest, go on.
 
+Where the site runs a `-site.<number>` archive, compare it with that archive as well. What differs there
+was edited on the server since: put it into the site's repository before step 3, or it is lost. Against the
+release, `vendor/composer/autoload_*` differs too once the site has classes of its own.
+
 **Open the changed pages on the site as it is now**, and write down what already fails, so that the
 update is not blamed for it. Tell the person about it at the end; repair it only if they ask.
 
@@ -71,14 +76,26 @@ update is not blamed for it. Tell the person about it at the end; repair it only
 This needs git, PHP, Composer and Node ([developing.md](developing.md#without-docker) names the
 versions). It can be any machine, and need not be the server.
 
-If the site's source is in a repository of its own already, fetch `vNEW` into it and go on to the merge.
-Otherwise make one, starting at the release the site runs. On the server, pack the source without the
-site's data, from the directory above the site:
+Work in a directory of its own, `work` below, **never in the site's**: a merge there replaces the code
+that is running.
+
+**Where the site is a git checkout, or its source has a repository**, clone that, and fetch the release into
+the clone:
 
 ```bash
-tar --exclude='site/.env*' --exclude=site/storage --exclude=site/vendor --exclude=site/RELEASE \
-  --exclude=site/node_modules --exclude=site/public/storage --exclude='site/database/*.sqlite*' \
-  -czf site-source.tar.gz site
+git clone --branch BRANCH /path/or/url/of/the/repository work
+cd work
+git fetch https://github.com/openpne/openpne.git tag vOLD tag vNEW
+```
+
+**Otherwise** make a repository that starts at the release the site runs. On the server, pack the source
+without the site's keys and data. The patterns are for GNU tar:
+
+```bash
+tar -czf site-source.tar.gz -C /path/to/site --anchored --exclude='./.env*' --exclude=./RELEASE \
+  --exclude=./.git --exclude=./storage --exclude=./vendor --exclude=./node_modules --exclude=./public/storage \
+  --exclude='./bootstrap/cache/*' --exclude='./database/*.sqlite*' .
+tar -tzf site-source.tar.gz | grep -E '^\./(\.env|storage|bootstrap/cache/.)'   # prints nothing
 ```
 
 Then, where you work, with the archive beside it:
@@ -89,24 +106,32 @@ cd work
 git config core.fileMode false
 git switch -c site vOLD
 git ls-files -z -- . ':!.github' | xargs -0 rm -f
-tar -xzf ../site-source.tar.gz --strip-components=1
-git checkout -- .env.example storage
+tar -xzf ../site-source.tar.gz
+git checkout -- .env.example storage bootstrap/cache
 git status --short
 ```
 
-`git status` now lists the site's changes and nothing else. Look at each file it calls new before you
+`git status` now lists the site's changes and nothing else, except an edit of `.env.example` and a changed
+executable bit: bring over by hand what step 2 showed of those. Look at each file it calls new before you
 commit: a backup, a log or a file with a password stays out. `git status --short --ignored` also lists
-the new files that `.gitignore` covers, among the built ones, which are made again. A change to
-`vendor/`, which step 2 showed, has to become a change to `composer.json`, or a class of the site's own.
-
-Commit, and keep a branch there for step 4. Check that the tag is what the archive you checked was
-built from (both lines print the same commit), then merge it:
+the new files that `.gitignore` covers, among the built ones, which are made again; add one the site needs
+with `git add -f`. A directory with a `.git` of its own, as a theme that was cloned has, would be committed
+empty: remove that `.git` from the working copy. A change to `vendor/`, which step 2 showed, has to become
+a change to `composer.json`, or a class of the site's own. Then:
 
 ```bash
 git add -A && git commit -m "The site's changes on OLD"
-git branch site-OLD
+```
+
+**In both cases**, check that the tag is what the archive you checked was built from (the first two lines
+print the same commit), keep a branch at the site as it was, for step 4 and for going back, and merge the
+release on another:
+
+```bash
 git rev-parse 'vNEW^{commit}'
 grep '^sha=' /path/to/openpne-NEW/RELEASE
+git branch site-OLD
+git switch -c site-NEW
 git merge vNEW
 ```
 
@@ -134,16 +159,18 @@ uses a class the release removed merges cleanly and fails when it is opened. Do 
    the tree. It knows nothing of Laravel, so only what is new after the merge matters: a class or a
    method that does not exist, arguments that no longer fit. `PAO_DISABLE=1` keeps a development package
    of OpenPNE from rewriting the output when an agent runs the command. The advice on fixing errors that
-   PHPStan prints to an agent beside its findings is not part of this work.
+   PHPStan prints to an agent beside its findings is not part of this work. If it says that it could not
+   run, the comparison means nothing: put that right first.
 
    ```bash
    composer require --working-dir=.. --dev phpstan/phpstan
    git worktree add ../work-old site-OLD
    composer install && composer install --working-dir=../work-old
-   git diff --name-only --diff-filter=d vNEW HEAD -- '*.php' ':!*.blade.php' ':!lang' > ../files
+   git diff -z --name-only --diff-filter=d vNEW HEAD -- '*.php' ':!*.blade.php' ':!lang' > ../files
    for tree in work-old work; do
-     (cd ../$tree && PAO_DISABLE=1 ../vendor/bin/phpstan analyse --level=5 --no-progress --error-format=raw \
-       --memory-limit=1G --autoload-file=vendor/autoload.php $(cat ../files) \
+     (cd ../$tree && while IFS= read -r -d '' f; do [ ! -f "$f" ] || printf '%s\0' "$f"; done < ../files \
+       | PAO_DISABLE=1 xargs -0 ../vendor/bin/phpstan analyse --level=5 --no-progress --error-format=raw \
+         --memory-limit=1G --autoload-file=vendor/autoload.php \
        | sed -E "s#^.*/$tree/##; s#:[0-9]+:#:#" | sort > ../$tree.txt)
    done
    diff ../work-old.txt ../work.txt
@@ -183,13 +210,18 @@ installs them as a new site in a temporary directory and asks it for its pages. 
 `SHA256SUMS` to the server, beside the site, check them there with `sha256sum --check --ignore-missing
 SHA256SUMS`, and unpack.
 
-A site that is a git checkout does not need the archive: push the branch to the site's own repository.
+`verify` refuses an `.htaccess` in any directory but the top one and `public/`. Where the site put one
+elsewhere on purpose, that one message is expected.
+
+A site that is a git checkout does not need the archive: push `site-OLD` and `site-NEW` to its repository, or
+into the checkout itself.
 
 ## 6. Put it in place
 
 First see that the new tree starts with the site's settings, while the site still runs: copy the site's
-`.env` into the unpacked tree and run `php artisan openpne:check` there. It changes nothing. A setting the
-release no longer takes stops it with a message, and migrations that have not run yet are expected.
+`.env` into the unpacked tree and run `php artisan about --only=environment` there. It changes nothing, and
+a setting the release no longer takes stops it with a message. (Not `openpne:check`: in a tree that is not
+in place yet it reports the document root and the database as faults, and they are not.)
 
 **Then ask the person.** Tell them which changes were carried over and any that were altered, what
 the release notes say members and administrators will notice, how long the site will be down (the
@@ -200,8 +232,9 @@ Then follow the guide the site was installed by, from this release's tree:
 - **On a shared host**: "Updating" in
   [installing-on-a-shared-host.md](installing-on-a-shared-host.md#updating).
 - **From an archive**: [updating.md](updating.md#from-a-release-archive).
-- **A git checkout**: [updating.md](updating.md#steps). In step 4, check out the merged `site`
-  branch instead of the tag.
+- **A git checkout**: [updating.md](updating.md#steps). In step 4, fetch from where you pushed
+  and check out `site-NEW` instead of the tag. To go back, check out `site-OLD` instead of the release: the
+  release alone does not have the site's changes.
 
 With an archive built in step 5, use `NEW-site.1` where the guide says the new version, and skip the
 download. Do not carry over the files that are in it already: that would put `OLD`'s in their place.

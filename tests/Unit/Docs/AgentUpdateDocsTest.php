@@ -6,6 +6,7 @@ namespace Tests\Unit\Docs;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
 
 /**
  * An installed site holds a release's copy of the update skill, and every later release has to be
@@ -22,7 +23,7 @@ class AgentUpdateDocsTest extends TestCase
     /** @return list<array{string}> */
     public static function documents(): array
     {
-        return [['AGENTS.md'], [self::SKILL], [self::PROCEDURE], ['docs/changing-the-source.md'], ['docs/upgrade-notes.md']];
+        return [['AGENTS.md'], [self::SKILL], [self::PROCEDURE], ['docs/changing-the-source.md'], ['docs/upgrade-notes.md'], ['docs/updating.md'], ['docs/installing-on-a-shared-host.md']];
     }
 
     public function test_the_skill_leads_to_the_procedure_of_the_release_it_downloads(): void
@@ -57,12 +58,13 @@ class AgentUpdateDocsTest extends TestCase
     #[DataProvider('documents')]
     public function test_the_archive_holds_the_document(string $document): void
     {
-        preg_match_all('/^(\S+)\s+export-ignore$/m', $this->read('.gitattributes'), $ignored);
-
-        foreach ($ignored[1] as $pattern) {
-            $this->assertFalse(str_starts_with('/'.$document, '/'.ltrim($pattern, '/')), "$pattern leaves out $document");
+        $process = new Process(['git', 'check-attr', 'export-ignore', '--', $document], self::ROOT);
+        $process->run();
+        if (! $process->isSuccessful()) {
+            $this->markTestSkipped('needs git and a checkout');
         }
-        $this->assertNotEmpty($ignored[1]);
+
+        $this->assertSame("$document: export-ignore: unspecified\n", $process->getOutput());
     }
 
     private function read(string $path): string

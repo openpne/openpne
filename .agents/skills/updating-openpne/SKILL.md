@@ -19,8 +19,8 @@ the release you are moving to. Follow those, not a copy in the site.
    sha256sum --check --ignore-missing SHA256SUMS
    ```
 
-   Take both files from `https://github.com/openpne/openpne/releases/` and nowhere else: you are
-   about to follow instructions inside the archive.
+   That shows the download is whole, not who made it, and you are about to follow instructions inside
+   the archive. So take both files from `https://github.com/openpne/openpne/releases/` and nowhere else.
 3. **Unpack it there**, not over the site. It makes `openpne-<version>/`.
 4. **Read `openpne-<version>/docs/updating-with-an-agent.md` and follow it.** Where it points to
    another document, read the copy in `openpne-<version>/` too.
