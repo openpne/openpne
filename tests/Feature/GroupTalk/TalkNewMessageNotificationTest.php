@@ -20,20 +20,22 @@ use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\SnsSettingKey;
 use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Notifications\DatabaseNotification;
-use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Concerns\ReadsBroadcasts;
 use Tests\Concerns\SqliteBindLimit;
 
 class TalkNewMessageNotificationTest extends TalkTestCase
 {
+    use ReadsBroadcasts;
     use SqliteBindLimit;
 
     protected function setUp(): void
@@ -73,8 +75,7 @@ class TalkNewMessageNotificationTest extends TalkTestCase
     /** @param list<int> $mentionedMemberIds */
     private function broadcast(GroupMessage $message, array $mentionedMemberIds = []): void
     {
-        (new BroadcastGroupMessagePosted((int) $message->getKey(), $mentionedMemberIds))
-            ->handle(app(GroupTalkBroadcastRecipients::class), app(MailTemplateService::class));
+        app()->call([new BroadcastGroupMessagePosted((int) $message->getKey(), $mentionedMemberIds), 'handle']);
     }
 
     private function mute(Group $group, Member $member): void
@@ -100,6 +101,19 @@ class TalkNewMessageNotificationTest extends TalkTestCase
         return app(GroupTalkRoomNotificationRows::class)->rowsFor((int) $member->getKey(), (int) $group->getKey());
     }
 
+    /** @return Closure(): int the statements that wrote feed rows since */
+    private function countInserts(): Closure
+    {
+        $written = 0;
+        DB::listen(function (QueryExecuted $query) use (&$written): void {
+            $written += (int) preg_match('/^insert into .notifications./', $query->sql);
+        });
+
+        return function () use (&$written): int {
+            return $written;
+        };
+    }
+
     /** Mails that reached the transport (mail.default=array), which Mail::fake() would not see. */
     private function sentMailCount(): int
     {
@@ -121,6 +135,7 @@ class TalkNewMessageNotificationTest extends TalkTestCase
         DB::disableQueryLog();
 
         Notification::assertNothingSent();
+        $this->assertDatabaseCount('notifications', 0);
         $this->assertNotEmpty($queries, 'the job must have run — an empty log would pass the check below for free');
         $this->assertTrue(
             $queries->filter(fn (string $query): bool => str_contains($query, 'group_members'))->isEmpty(),
@@ -139,12 +154,8 @@ class TalkNewMessageNotificationTest extends TalkTestCase
 
         $this->broadcast($this->message($group, $author));
 
-        Notification::assertSentTo(
-            $optedIn,
-            GroupTalkMessagePostedNotification::class,
-            fn (GroupTalkMessagePostedNotification $n, array $channels): bool => $channels === ['database'],
-        );
-        Notification::assertNotSentTo($bystander, GroupTalkMessagePostedNotification::class);
+        $this->assertSame(['database'], $this->channelsTold($optedIn, GroupTalkMessagePostedNotification::class));
+        $this->assertSame([], $this->channelsTold($bystander, GroupTalkMessagePostedNotification::class));
     }
 
     public function test_every_unmuted_member_is_reached_when_the_site_notifies_of_every_message(): void
@@ -159,14 +170,9 @@ class TalkNewMessageNotificationTest extends TalkTestCase
         $this->broadcast($this->message($group, $author));
 
         foreach ([$reader, $other] as $recipient) {
-            Notification::assertSentTo(
-                $recipient,
-                GroupTalkMessagePostedNotification::class,
-                // Mail is off by default however loud the site is, so the row is all they get.
-                fn (GroupTalkMessagePostedNotification $n, array $channels): bool => $channels === ['database'],
-            );
+            $this->assertSame(['database'], $this->channelsTold($recipient, GroupTalkMessagePostedNotification::class));
         }
-        Notification::assertNotSentTo($author, GroupTalkMessagePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($author, GroupTalkMessagePostedNotification::class));
     }
 
     public function test_a_mentioned_member_is_not_told_twice(): void
@@ -180,8 +186,8 @@ class TalkNewMessageNotificationTest extends TalkTestCase
 
         $this->broadcast($this->message($group, $author), [(int) $mentioned->getKey()]);
 
-        Notification::assertNotSentTo($mentioned, GroupTalkMessagePostedNotification::class);
-        Notification::assertSentTo($other, GroupTalkMessagePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($mentioned, GroupTalkMessagePostedNotification::class));
+        $this->assertNotSame([], $this->channelsTold($other, GroupTalkMessagePostedNotification::class));
     }
 
     public function test_a_muted_member_hears_nothing(): void
@@ -195,7 +201,7 @@ class TalkNewMessageNotificationTest extends TalkTestCase
 
         $this->broadcast($this->message($group, $author));
 
-        Notification::assertNotSentTo($muted, GroupTalkMessagePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($muted, GroupTalkMessagePostedNotification::class));
     }
 
     /** The audience query itself, not just the delivery gate that runs after it. */
@@ -225,8 +231,8 @@ class TalkNewMessageNotificationTest extends TalkTestCase
 
         $this->broadcast($this->message($group, $author));
 
-        Notification::assertNotSentTo($banned, GroupTalkMessagePostedNotification::class);
-        Notification::assertNotSentTo($blocked, GroupTalkMessagePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($banned, GroupTalkMessagePostedNotification::class));
+        $this->assertSame([], $this->channelsTold($blocked, GroupTalkMessagePostedNotification::class));
     }
 
     public function test_a_member_who_already_read_the_message_is_not_told_about_it(): void
@@ -242,8 +248,8 @@ class TalkNewMessageNotificationTest extends TalkTestCase
 
         $this->broadcast($message);
 
-        Notification::assertNotSentTo($reader, GroupTalkMessagePostedNotification::class);
-        Notification::assertSentTo($behind, GroupTalkMessagePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($reader, GroupTalkMessagePostedNotification::class));
+        $this->assertNotSame([], $this->channelsTold($behind, GroupTalkMessagePostedNotification::class));
     }
 
     public function test_an_explicit_off_row_wins_over_a_loud_site(): void
@@ -257,7 +263,7 @@ class TalkNewMessageNotificationTest extends TalkTestCase
 
         $this->broadcast($this->message($group, $author));
 
-        Notification::assertNotSentTo($quiet, GroupTalkMessagePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($quiet, GroupTalkMessagePostedNotification::class));
     }
 
     public function test_mail_needs_an_explicit_opt_in_and_an_address(): void
@@ -366,19 +372,14 @@ class TalkNewMessageNotificationTest extends TalkTestCase
         ], $row->data);
     }
 
-    public function test_a_busy_room_leaves_one_row_and_still_sends_each_time(): void
+    public function test_a_busy_room_leaves_one_row_and_still_writes_each_time(): void
     {
         $this->notifyEveryMessage();
         $group = $this->group();
         $author = $this->memberOf($group);
         $reader = $this->joined($group);
 
-        $sends = 0;
-        Event::listen(function (NotificationSent $event) use (&$sends): void {
-            if ($event->channel === 'database' && $event->notification instanceof GroupTalkMessagePostedNotification) {
-                $sends++;
-            }
-        });
+        $written = $this->countInserts();
 
         $this->broadcast($this->message($group, $author, 'one'));
         // Read in between: the replaced row goes whether or not it was read.
@@ -386,7 +387,7 @@ class TalkNewMessageNotificationTest extends TalkTestCase
         $this->broadcast($this->message($group, $author, 'two'));
         $this->broadcast($this->message($group, $author, 'three'));
 
-        $this->assertSame(3, $sends);
+        $this->assertSame(3, $written());
         $rows = $this->roomRows($reader, $group);
         $this->assertCount(1, $rows);
         $this->assertSame('three', GroupMessage::find($rows->first()->data['message_id'])->body);
@@ -402,17 +403,14 @@ class TalkNewMessageNotificationTest extends TalkTestCase
         $older = $this->message($group, $author, 'older');
         $newer = $this->message($group, $author, 'newer');
 
-        $written = 0;
-        DatabaseNotification::created(function () use (&$written): void {
-            $written++;
-        });
+        $written = $this->countInserts();
 
         $this->broadcast($newer);
         // A second apart, so a rank by delivery time would keep the late row.
         $this->travel(1)->seconds();
         $this->broadcast($older);
 
-        $this->assertSame(2, $written);
+        $this->assertSame(2, $written());
         $this->assertSame('newer', GroupMessage::find($this->roomRows($reader, $group)->sole()->data['message_id'])->body);
     }
 
@@ -432,7 +430,7 @@ class TalkNewMessageNotificationTest extends TalkTestCase
             ]);
         }
 
-        app(GroupTalkRoomNotificationRows::class)->keepNewest((int) $reader->getKey(), (int) $group->getKey());
+        app(GroupTalkRoomNotificationRows::class)->keepNewest([(int) $reader->getKey()], (int) $group->getKey());
 
         $this->assertSame($higher, $this->roomRows($reader, $group)->sole()->getKey());
     }
@@ -617,7 +615,7 @@ class TalkNewMessageNotificationTest extends TalkTestCase
         $rows = app(GroupTalkRoomNotificationRows::class);
         $this->app->instance(GroupTalkRoomNotificationRows::class, new class extends GroupTalkRoomNotificationRows
         {
-            public function keepNewest(int $memberId, int $groupId): void
+            public function keepNewest(array $memberIds, int $groupId): void
             {
                 throw new RuntimeException('the feed is unavailable');
             }
@@ -627,6 +625,26 @@ class TalkNewMessageNotificationTest extends TalkTestCase
 
         Exceptions::assertReported(RuntimeException::class);
         $this->assertCount(1, $rows->rowsFor((int) $reader->getKey(), (int) $group->getKey()));
+    }
+
+    public function test_a_room_read_while_its_rows_are_written_leaves_no_unread_row(): void
+    {
+        $this->notifyEveryMessage();
+        $group = $this->group();
+        $author = $this->memberOf($group);
+        $reader = $this->joined($group);
+        $other = $this->joined($group, 'Carol');
+        $message = $this->message($group, $author);
+        DB::listen(function (QueryExecuted $query) use ($reader, $message): void {
+            if (str_starts_with($query->sql, 'insert into') && str_contains($query->sql, 'notifications')) {
+                $this->readUpTo($reader, $message);
+            }
+        });
+
+        $this->broadcast($message);
+
+        $this->assertNotNull($this->roomRows($reader, $group)->sole()->read_at);
+        $this->assertNull($this->roomRows($other, $group)->sole()->read_at);
     }
 
     public function test_an_explicit_choice_holds_in_a_full_chunk(): void
@@ -642,7 +660,7 @@ class TalkNewMessageNotificationTest extends TalkTestCase
 
         $this->withinSqliteBindLimit(fn () => $this->broadcast($message));
 
-        Notification::assertSentTimes(GroupTalkMessagePostedNotification::class, 999);
-        Notification::assertNotSentTo($last, GroupTalkMessagePostedNotification::class);
+        $this->assertDatabaseCount('notifications', 999);
+        $this->assertSame([], $this->channelsTold($last, GroupTalkMessagePostedNotification::class));
     }
 }

@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature\Queue;
 
 use App\Features\GroupTalk\GroupTalkNotifyMode;
-use App\Features\Timeline\Queries\TimelinePostedRecipients;
 use App\Jobs\BroadcastGroupMessagePosted;
 use App\Jobs\BroadcastTimelinePosted;
 use App\Jobs\BroadcastTopicPosted;
-use App\Mail\Template\MailTemplateService;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
@@ -17,6 +15,8 @@ use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Notifications\Friend\FriendRequestedNotification;
+use App\Notifications\Settings\NotificationChannel;
+use App\Notifications\Settings\NotificationKind;
 use App\Queue\JobTable;
 use App\Support\SnsSettingKey;
 use Illuminate\Database\Events\TransactionBeginning;
@@ -52,10 +52,11 @@ class JobTableTest extends TestCase
 
         $this->broadcast($post);
 
-        // A mail and a row for each of the three others.
-        $this->assertSame(array_fill(0, 6, $outside + 1), $levels);
+        // A mail for each of the three others; their rows are written already.
+        $this->assertSame(array_fill(0, 3, $outside + 1), $levels);
         $this->assertSame(1, $begun);
-        $this->assertSame(6, DB::table('jobs')->count());
+        $this->assertSame(3, DB::table('jobs')->count());
+        $this->assertSame(3, DB::table('notifications')->count());
     }
 
     /** @return list<array{string}> */
@@ -78,7 +79,7 @@ class JobTableTest extends TestCase
         $this->broadcast($post);
         app(DeferredCallbackCollection::class)->invoke();
 
-        $this->assertSame(array_fill(0, 6, $outside), $levels);
+        $this->assertSame(array_fill(0, 3, $outside), $levels);
     }
 
     public function test_a_group_topics_broadcast_is_committed_together_too(): void
@@ -128,6 +129,7 @@ class JobTableTest extends TestCase
         foreach ($members as $member) {
             GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => $member->getKey()]);
         }
+        $members[1]->setNotificationSetting(NotificationKind::GroupTalkNewMessage, NotificationChannel::Mail, true);
         $message = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $members[0]->getKey()]);
         config(['queue.default' => 'database']);
         $outside = DB::transactionLevel();
@@ -202,6 +204,6 @@ class JobTableTest extends TestCase
 
     private function broadcast(TimelinePost $post): void
     {
-        (new BroadcastTimelinePosted((int) $post->getKey()))->handle(app(TimelinePostedRecipients::class), app(MailTemplateService::class));
+        app()->call([new BroadcastTimelinePosted((int) $post->getKey()), 'handle']);
     }
 }

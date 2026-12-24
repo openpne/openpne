@@ -70,16 +70,28 @@ test('the close button, Escape and a click on the letterbox close it; the image 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
 
+    onClose.mockClear();
     fireEvent.keyDown(dialog()!, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalled();
 
+    onClose.mockClear();
     const slide = activeSlide()!;
     fireEvent(slide.querySelector('img')!, new PointerEvent('click', { bubbles: true, pointerType: 'mouse' }));
     fireEvent(slide, new PointerEvent('click', { bubbles: true, pointerType: 'touch' }));
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onClose).not.toHaveBeenCalled();
 
     fireEvent(slide, new PointerEvent('click', { bubbles: true, pointerType: 'mouse' }));
-    expect(onClose).toHaveBeenCalledTimes(3);
+    expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('one Escape closes it while the name of a button is out', async () => {
+    const { onClose } = open(0);
+    const next = screen.getByRole('button', { name: 'Next image' });
+    fireEvent.pointerMove(next, { pointerType: 'mouse' });
+    await screen.findByRole('tooltip');
+
+    fireEvent.keyDown(next, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalled();
 });
 
 test('closing hands focus back to what opened it', async () => {

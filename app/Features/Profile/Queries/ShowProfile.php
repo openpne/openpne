@@ -23,6 +23,7 @@ class ShowProfile
 
         return $owner->memberProfiles()
             ->with(['profile.translations', 'option.translations'])
+            ->orderBy('id')
             ->get()
             ->groupBy('profile_id')
             ->map(fn (Collection $rows): ProfileFieldValue => new ProfileFieldValue($rows->first()->profile, $rows))

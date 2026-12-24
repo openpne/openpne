@@ -44,6 +44,11 @@ box any surface paints, so a 192px boxed cell at 1x still fetches a 300px-class 
 bounded overshoot of tens of kilobytes, taken deliberately: closing it means per-placement
 candidates, and every added size multiplies cached variants across the whole file corpus.
 
+The avatar squares have a ceiling of the same kind: a member page's 120px face takes the 320px crop, the
+avatar editor's 128px preview too, and a 48px face in a list the 120px one, so on a screen of three pixels
+to a CSS pixel each is enlarged by a tenth to a quarter. At the size of a face that is hard to see, and the
+sizes that would close it (384 and 144) would be drawn for every avatar on the site, so they are not offered.
+
 ## A variant may be asked for as WebP
 
 The URL names the format it wants twice, as OpenPNE 3's did (`/cache/img/webp/w640_h640/{name}.webp`),
@@ -218,10 +223,19 @@ is re-encoded"); the stored bytes keep it.
 save the area a member chooses below, and the upload rules answer it. The switch is for a site
 whose members want their pixels kept.
 
+A submit made while a shrink runs waits for it and is then made again from the same button
+(`requestSubmit`; where a browser has none, the original goes up). In Modern this is `useSubmitHold`,
+which the pickers apply to the form around them. What is sent another way than by a form's submit has to
+wait itself: the message draft does through `ImagesField`'s `onBusy`, and the chat composer takes the text
+at the press and waits inside the send. Setting out for another page drops what waits in a form. A page
+that holds other actions back while its form is on its way does so from the pick on (`onBusy`), since the
+form may then go by itself. An Inertia form
+clones its data whenever one field is written, files included, so a shrunk file finds the one it
+replaces by its place or its name and size, not by identity.
+
 A Classic view with a file input includes `partials.classic-image-shrink`, which ships the same
-thresholds. A submit there while a shrink runs waits for it, where the browser can resend it from
-the same button (`requestSubmit`), instead of sending the original as Modern does: the full-page
-POST a refusal answers comes back without the picked files.
+thresholds and holds a submit the same way: the full-page POST a refusal answers would come back
+without the picked files.
 
 ### Choosing the area
 

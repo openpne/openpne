@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Timeline;
 
-use App\Features\Timeline\Queries\TimelinePostedRecipients;
 use App\Jobs\BroadcastTimelinePosted;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
@@ -19,19 +18,20 @@ use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Tests\Concerns\ReadsBroadcasts;
 use Tests\Concerns\SqliteBindLimit;
 use Tests\TestCase;
 
 class BroadcastTimelinePostedTest extends TestCase
 {
+    use ReadsBroadcasts;
     use RefreshDatabase;
     use SqliteBindLimit;
 
     /** @param  list<int>  $mentionedMemberIds */
     private function broadcast(TimelinePost $post, array $mentionedMemberIds = []): void
     {
-        (new BroadcastTimelinePosted((int) $post->getKey(), $mentionedMemberIds))
-            ->handle(app(TimelinePostedRecipients::class), app(MailTemplateService::class));
+        app()->call([new BroadcastTimelinePosted((int) $post->getKey(), $mentionedMemberIds), 'handle']);
     }
 
     private function newPost(Member $author, Visibility $visibility = Visibility::Members): TimelinePost
@@ -56,14 +56,9 @@ class BroadcastTimelinePostedTest extends TestCase
         $this->broadcast($post);
 
         foreach ([$reader, $other] as $recipient) {
-            Notification::assertSentTo(
-                $recipient,
-                TimelinePostedNotification::class,
-                fn (TimelinePostedNotification $n, array $channels) => $n->post->is($post)
-                    && $channels === ['mail', 'database'],
-            );
+            $this->assertSame(['mail', 'database'], $this->channelsTold($recipient, TimelinePostedNotification::class));
         }
-        Notification::assertNotSentTo($author, TimelinePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($author, TimelinePostedNotification::class));
     }
 
     public function test_a_web_public_post_notifies_every_other_active_member(): void
@@ -73,7 +68,7 @@ class BroadcastTimelinePostedTest extends TestCase
 
         $this->broadcast($this->newPost($author, Visibility::Open));
 
-        Notification::assertSentTo($reader, TimelinePostedNotification::class);
+        $this->assertNotSame([], $this->channelsTold($reader, TimelinePostedNotification::class));
     }
 
     public function test_a_site_that_mails_no_new_post_by_default_mails_only_those_who_chose_it(): void
@@ -90,9 +85,9 @@ class BroadcastTimelinePostedTest extends TestCase
         $this->broadcast($this->newPost($author));
 
         foreach ([[$quiet, ['database']], [$chose, ['mail', 'database']], [$friendOnly, ['mail', 'database']], [$stranger, ['database']]] as [$member, $expected]) {
-            Notification::assertSentTo($member, TimelinePostedNotification::class, fn (TimelinePostedNotification $n, array $channels): bool => $channels === $expected);
+            $this->assertSame($expected, $this->channelsTold($member, TimelinePostedNotification::class));
         }
-        Notification::assertNotSentTo($off, TimelinePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($off, TimelinePostedNotification::class));
     }
 
     public function test_a_friends_post_notifies_only_the_authors_friends(): void
@@ -103,8 +98,8 @@ class BroadcastTimelinePostedTest extends TestCase
 
         $this->broadcast($this->newPost($author, Visibility::Friends));
 
-        Notification::assertSentTo($friend, TimelinePostedNotification::class);
-        Notification::assertNotSentTo($stranger, TimelinePostedNotification::class);
+        $this->assertNotSame([], $this->channelsTold($friend, TimelinePostedNotification::class));
+        $this->assertSame([], $this->channelsTold($stranger, TimelinePostedNotification::class));
     }
 
     public function test_a_private_post_notifies_nobody(): void
@@ -115,6 +110,7 @@ class BroadcastTimelinePostedTest extends TestCase
         $this->broadcast($this->newPost($author, Visibility::Private));
 
         Notification::assertNothingSent();
+        $this->assertDatabaseCount('notifications', 0);
     }
 
     public function test_banned_and_blocked_members_are_excluded(): void
@@ -126,8 +122,8 @@ class BroadcastTimelinePostedTest extends TestCase
 
         $this->broadcast($this->newPost($author));
 
-        Notification::assertNotSentTo($banned, TimelinePostedNotification::class);
-        Notification::assertNotSentTo($blocked, TimelinePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($banned, TimelinePostedNotification::class));
+        $this->assertSame([], $this->channelsTold($blocked, TimelinePostedNotification::class));
     }
 
     public function test_a_mentioned_member_is_not_told_twice(): void
@@ -138,8 +134,8 @@ class BroadcastTimelinePostedTest extends TestCase
         // The mention notification already reaches them; precedence is Mention > NewPost.
         $this->broadcast($this->newPost($author), [(int) $mentioned->getKey()]);
 
-        Notification::assertNotSentTo($mentioned, TimelinePostedNotification::class);
-        Notification::assertSentTo($other, TimelinePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($mentioned, TimelinePostedNotification::class));
+        $this->assertNotSame([], $this->channelsTold($other, TimelinePostedNotification::class));
     }
 
     public function test_opting_out_of_the_broad_kind_drops_the_channel(): void
@@ -151,11 +147,7 @@ class BroadcastTimelinePostedTest extends TestCase
         $this->broadcast($this->newPost($author));
 
         // Not a friend, so the friends-only variant cannot re-add mail — database only remains.
-        Notification::assertSentTo(
-            $reader,
-            TimelinePostedNotification::class,
-            fn (TimelinePostedNotification $n, array $channels) => $channels === ['database'],
-        );
+        $this->assertSame(['database'], $this->channelsTold($reader, TimelinePostedNotification::class));
     }
 
     public function test_the_friends_only_variant_still_reaches_a_friend_who_turned_off_the_broad_kind(): void
@@ -168,11 +160,7 @@ class BroadcastTimelinePostedTest extends TestCase
 
         $this->broadcast($this->newPost($author));
 
-        Notification::assertSentTo(
-            $friend,
-            TimelinePostedNotification::class,
-            fn (TimelinePostedNotification $n, array $channels) => $channels === ['mail', 'database'],
-        );
+        $this->assertSame(['mail', 'database'], $this->channelsTold($friend, TimelinePostedNotification::class));
     }
 
     public function test_the_friends_only_variant_does_not_reach_a_stranger(): void
@@ -184,7 +172,7 @@ class BroadcastTimelinePostedTest extends TestCase
 
         $this->broadcast($this->newPost($author));
 
-        Notification::assertNotSentTo($stranger, TimelinePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($stranger, TimelinePostedNotification::class));
     }
 
     public function test_with_friends_off_the_friends_only_variant_reaches_no_one_and_the_broad_kind_still_does(): void
@@ -198,9 +186,9 @@ class BroadcastTimelinePostedTest extends TestCase
 
         $this->broadcast($this->newPost($author));
 
-        Notification::assertNotSentTo($friend, TimelinePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($friend, TimelinePostedNotification::class));
         // The broad kind is not a friend lens and keeps reaching everyone.
-        Notification::assertSentTo($bystander, TimelinePostedNotification::class);
+        $this->assertNotSame([], $this->channelsTold($bystander, TimelinePostedNotification::class));
     }
 
     public function test_both_kinds_off_drops_a_friend_entirely(): void
@@ -216,7 +204,7 @@ class BroadcastTimelinePostedTest extends TestCase
 
         $this->broadcast($this->newPost($author));
 
-        Notification::assertNotSentTo($friend, TimelinePostedNotification::class);
+        $this->assertSame([], $this->channelsTold($friend, TimelinePostedNotification::class));
     }
 
     public function test_a_member_without_an_address_gets_the_feed_row_but_no_mail(): void
@@ -227,11 +215,7 @@ class BroadcastTimelinePostedTest extends TestCase
 
         $this->broadcast($this->newPost($author));
 
-        Notification::assertSentTo(
-            $noAddress,
-            TimelinePostedNotification::class,
-            fn (TimelinePostedNotification $n, array $channels) => $channels === ['database'],
-        );
+        $this->assertSame(['database'], $this->channelsTold($noAddress, TimelinePostedNotification::class));
     }
 
     public function test_the_admin_template_switch_keeps_the_feed_row(): void
@@ -243,11 +227,7 @@ class BroadcastTimelinePostedTest extends TestCase
 
         $this->broadcast($this->newPost($author));
 
-        Notification::assertSentTo(
-            $reader,
-            TimelinePostedNotification::class,
-            fn (TimelinePostedNotification $n, array $channels) => $channels === ['database'],
-        );
+        $this->assertSame(['database'], $this->channelsTold($reader, TimelinePostedNotification::class));
     }
 
     public function test_the_feed_row_carries_the_author_and_the_post(): void
@@ -277,7 +257,8 @@ class BroadcastTimelinePostedTest extends TestCase
 
         $this->withinSqliteBindLimit(fn () => $this->broadcast($post));
 
-        Notification::assertSentTimes(TimelinePostedNotification::class, 1000);
-        Notification::assertSentTo($last, TimelinePostedNotification::class, fn (TimelinePostedNotification $n, array $channels) => $channels === ['database']);
+        Notification::assertSentTimes(TimelinePostedNotification::class, 999);
+        $this->assertDatabaseCount('notifications', 1000);
+        $this->assertSame(['database'], $this->channelsTold($last, TimelinePostedNotification::class));
     }
 }

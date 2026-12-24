@@ -36,7 +36,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
     const [open, setOpen] = useState(false);
 
     return (
-        <div className="min-h-dvh">
+        <div className="min-h-dvh [--modern-bottom-offset:0px] [--modern-top-offset:calc(3.5rem+env(safe-area-inset-top))]">
             <SkipLink />
             <header className="sticky top-0 z-30 flex min-h-14 items-center gap-2 border-b border-border bg-card px-3 pt-safe lg:px-6">
                 <Dialog open={open} onOpenChange={setOpen}>
@@ -86,9 +86,9 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
     const list = useRef<HTMLElement>(null);
 
     // The list is longer than most windows, and a page loaded in full starts it from its top.
-    // A block body: some browsers return a promise there, which React would take for the cleanup.
     useEffect(() => {
-        list.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' });
+        // Nothing returned: newer browsers answer with a promise, which React would call as a clean-up.
+        void list.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' });
     }, []);
 
     return (

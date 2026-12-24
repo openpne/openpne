@@ -856,7 +856,7 @@ function BlockList({
                         const name = nameOf(block);
 
                         return (
-                            <div className={cn('flex min-h-12 items-center', active === `block:${id}` && 'bg-selected/10')}>
+                            <div className={cn('flex min-h-12 items-center gap-1', active === `block:${id}` && 'bg-selected/10')}>
                                 {handle}
                                 <button
                                     type="button"

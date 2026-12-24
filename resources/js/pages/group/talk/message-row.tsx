@@ -57,6 +57,7 @@ function ReplyHeader({ reference, onJump }: { reference: TalkReplyReference; onJ
         // `cursor-pointer` because this button is a line of muted text: the app's chrome'd buttons
         // keep the arrow they are born with, and this is the exception.
         <button
+            data-under-bar
             type="button"
             onClick={() => onJump({ id: reference.id, cursor: reference.cursor })}
             className="group/reply mb-1 flex w-full cursor-pointer items-stretch gap-2 rounded text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"

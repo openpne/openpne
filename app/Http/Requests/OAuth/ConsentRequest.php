@@ -87,7 +87,7 @@ class ConsentRequest extends FormRequest
         /** @var Member $viewer */
         $viewer = $this->user();
         if (! ReauthPurpose::OAuthConsent->admits($viewer, $this->reauthSubject())) {
-            throw new HttpResponseException(ConsentPage::ended($this, __('This connection request has expired. Please start again from the app.')));
+            throw new HttpResponseException(ConsentPage::unanswerable($this, $this->reauthSubject()));
         }
 
         $this->claimsFailedValidation($validator);

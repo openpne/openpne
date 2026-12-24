@@ -6,14 +6,16 @@ use App\Features\DirectMessage\ConversationSummary;
 use App\Features\DirectMessage\Queries\ConversationList;
 use App\Features\DirectMessage\Queries\ConversationMessages;
 use App\Features\DirectMessage\Queries\ConversationUnreadSnapshot;
+use App\Features\DirectMessage\Queries\SearchDirectMessages;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Member;
 use Illuminate\Support\Carbon;
 
 /**
- * The list and the per-conversation reads share no code, so one seeded matrix holds them together:
- * every row the list draws must say what opening that conversation says.
+ * The list, the search and the per-conversation reads share no code, so one seeded matrix holds them
+ * together: every row the list draws must say what opening that conversation says, and the search looks
+ * through what the conversations show.
  */
 class ConversationListBeltTest extends ConversationTestCase
 {
@@ -130,5 +132,21 @@ class ConversationListBeltTest extends ConversationTestCase
                 'the list and the conversation disagree about '.($candidate?->name ?? 'the withdrawn bucket'),
             );
         }
+    }
+
+    public function test_the_search_looks_through_exactly_what_the_conversations_show(): void
+    {
+        [$viewer, $others] = $this->matrix();
+        DirectMessage::query()->update(['subject' => 'tea']);
+
+        $shown = [];
+        foreach ([...$others, null] as $counterpart) {
+            array_push($shown, ...(new ConversationMessages)->latest($viewer, $counterpart)->messages->map->getKey()->all());
+        }
+
+        $this->assertEqualsCanonicalizing(
+            array_values(array_unique($shown)),
+            (new SearchDirectMessages)($viewer, ['tea'], null, window: 100, perPage: 100)->rows->modelKeys(),
+        );
     }
 }

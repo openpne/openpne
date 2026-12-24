@@ -90,8 +90,9 @@ class SaveBrandingSettings
         // be handed a file that is already gone.
         $this->settings->clearCache();
 
-        // An icon uploaded and taken away again is the operator's way to have the generated one drawn anew.
-        if ($brandColor !== null || array_key_exists(SnsSettingKey::BrandFaviconFile->value, $files)) {
+        // A new color, or an icon uploaded and taken away later, is the operator's way to have the generated icon drawn
+        // again. A save that takes the uploaded one away needs the drawing at once.
+        if ($brandColor !== null || ($files[SnsSettingKey::BrandFaviconFile->value] ?? null) !== null) {
             try {
                 $this->raster->prune('');
             } catch (Throwable $e) {

@@ -33,6 +33,7 @@ use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Services\SnsSettingService;
+use App\Support\Database\CountAfterCut;
 use App\Support\SnsSettingKey;
 use App\Support\Stream\StreamProps;
 use App\Support\SurfaceResolver;
@@ -61,7 +62,7 @@ class GroupEventController extends Controller
             SurfaceResolver::CLASSIC => fn () => view('group-event.recent', ['events' => $events]),
             SurfaceResolver::MODERN => function () use ($events) {
                 // Loaded here, not in the shared query: the Classic list draws neither.
-                $events->getCollection()->load('group.image')->loadCount('participants');
+                CountAfterCut::load($events->getCollection()->load('group.image'), 'participants');
 
                 return Inertia::render('group/event/recent', ['events' => HomeSerializer::activityPaginator($events)]);
             },

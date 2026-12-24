@@ -20,11 +20,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Tests\Concerns\ReadsBroadcasts;
 use Tests\Concerns\SqliteBindLimit;
 use Tests\TestCase;
 
 class BroadcastGroupCommentTest extends TestCase
 {
+    use ReadsBroadcasts;
     use RefreshDatabase;
     use SqliteBindLimit;
 
@@ -75,14 +77,10 @@ class BroadcastGroupCommentTest extends TestCase
 
         $this->broadcast($topic, $comment, $commenter, $this->excluded($topic));
 
-        Notification::assertSentTo(
-            $general,
-            TopicCommentBroadcastNotification::class,
-            fn (TopicCommentBroadcastNotification $n, array $channels) => $channels === ['mail', 'database'],
-        );
+        $this->assertSame(['mail', 'database'], $this->channelsTold($general, TopicCommentBroadcastNotification::class));
         // Author, co-commenter, and commenter get Reply / Related / nothing — never the broadcast.
         foreach ([$author, $coCommenter, $commenter] as $excluded) {
-            Notification::assertNotSentTo($excluded, TopicCommentBroadcastNotification::class);
+            $this->assertSame([], $this->channelsTold($excluded, TopicCommentBroadcastNotification::class));
         }
     }
 
@@ -99,11 +97,7 @@ class BroadcastGroupCommentTest extends TestCase
 
         $this->broadcast($topic, $comment, $commenter, $this->excluded($topic));
 
-        Notification::assertSentTo(
-            $general,
-            TopicCommentBroadcastNotification::class,
-            fn (TopicCommentBroadcastNotification $n, array $channels) => $channels === ['database'],
-        );
+        $this->assertSame(['database'], $this->channelsTold($general, TopicCommentBroadcastNotification::class));
     }
 
     public function test_a_blocked_member_is_excluded_from_the_broadcast(): void
@@ -119,7 +113,7 @@ class BroadcastGroupCommentTest extends TestCase
 
         $this->broadcast($topic, $comment, $commenter, $this->excluded($topic));
 
-        Notification::assertNotSentTo($blocked, TopicCommentBroadcastNotification::class);
+        $this->assertSame([], $this->channelsTold($blocked, TopicCommentBroadcastNotification::class));
     }
 
     public function test_a_co_commenters_deleted_comment_still_keeps_them_out_of_the_broadcast(): void
@@ -140,7 +134,7 @@ class BroadcastGroupCommentTest extends TestCase
 
         $this->broadcast($topic, $comment, $commenter, $excluded);
 
-        Notification::assertNotSentTo($coCommenter, TopicCommentBroadcastNotification::class);
+        $this->assertSame([], $this->channelsTold($coCommenter, TopicCommentBroadcastNotification::class));
     }
 
     public function test_the_comment_listener_dispatches_the_broadcast_and_notifies_the_author_inline(): void
@@ -184,8 +178,9 @@ class BroadcastGroupCommentTest extends TestCase
 
         $this->withinSqliteBindLimit(fn () => $this->broadcast($topic, $comment, $commenter, $excluded));
 
-        Notification::assertSentTimes(TopicCommentBroadcastNotification::class, 1000);
-        Notification::assertSentTo($last, TopicCommentBroadcastNotification::class, fn (TopicCommentBroadcastNotification $n, array $channels) => $channels === ['database']);
+        Notification::assertSentTimes(TopicCommentBroadcastNotification::class, 999);
+        $this->assertDatabaseCount('notifications', 1000);
+        $this->assertSame(['database'], $this->channelsTold($last, TopicCommentBroadcastNotification::class));
     }
 
     public function test_an_exclusion_past_999_members_still_reaches_the_rest(): void
@@ -204,6 +199,7 @@ class BroadcastGroupCommentTest extends TestCase
         $this->withinSqliteBindLimit(fn () => $this->broadcast($topic, $comment, $commenter, $excluded));
 
         Notification::assertSentTimes(TopicCommentBroadcastNotification::class, 1);
-        Notification::assertSentTo($general, TopicCommentBroadcastNotification::class);
+        $this->assertDatabaseCount('notifications', 1);
+        $this->assertNotSame([], $this->channelsTold($general, TopicCommentBroadcastNotification::class));
     }
 }

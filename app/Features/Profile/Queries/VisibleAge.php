@@ -39,6 +39,7 @@ class VisibleAge
         $birthdayName = $this->presets->nameForKey('birthday')['name'];
         $birth = $owner->memberProfiles()
             ->whereHas('profile', fn ($query) => $query->where('name', $birthdayName))
+            ->orderBy('id')
             ->first()?->value_datetime;
 
         if ($birth === null) {

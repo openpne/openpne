@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils';
 const selectVariants = cva(
     // text-base on mobile: a <16px control makes iOS Safari auto-zoom on focus, and the
     // zoom persists across Inertia's SPA navigations (page looks cut off on the right).
-    'flex min-h-11 w-full border border-field-border bg-field px-3 py-2 text-base text-foreground shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-destructive/30 md:text-sm',
+    // An outline shows the focus: Safari draws no box shadow, and so no ring, on a native select.
+    'flex min-h-11 w-full border border-field-border bg-field px-3 py-2 text-base text-foreground shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-destructive/30 md:text-sm',
     {
         variants: {
             variant: {

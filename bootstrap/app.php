@@ -8,11 +8,13 @@ use App\Http\Middleware\EnsureAdministrator;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsureTimelinePostingEnabled;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\LandOnDownloadPage;
 use App\Http\Middleware\LoadAdminRealmInFull;
 use App\Http\Middleware\NoReferrer;
 use App\Http\Middleware\NoStore;
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Http\Middleware\PreventRequestForgery as AppPreventRequestForgery;
+use App\Http\Middleware\RefuseOversizedIds;
 use App\Http\Middleware\RemoveCookiesFromPublicFileResponses;
 use App\Http\Middleware\ScrubMalformedInput;
 use App\Http\Middleware\SecurityHeaders;
@@ -97,6 +99,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             // The admin realm's Livewire and Filament system routes are served by this group.
             EnsureAdministrator::class,
+            RefuseOversizedIds::class,
         ], replace: [
             PreventRequestForgery::class => AppPreventRequestForgery::class,
         ]);
@@ -105,6 +108,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // Ahead of the CSRF check and every route middleware, so a 419, a guest redirect or a 429 at a secret URL carries these headers too.
         $middleware->prependToPriorityList(PreventRequestForgery::class, NoReferrer::class);
         $middleware->prependToPriorityList(PreventRequestForgery::class, NoStore::class);
+
+        // Around auth, whose redirect it changes.
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, LandOnDownloadPage::class);
 
         // The feature gate runs after auth, so a guest at a signed-in route never learns the toggle state, and before
         // ThrottleRequests and SubstituteBindings, so a disabled unit consumes no limiter and reaches no

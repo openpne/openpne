@@ -157,11 +157,11 @@ class SiteIconRasterTest extends TestCase
         Storage::disk('image_cache')->assertMissing('_site-icon/'.app(GeneratedIcon::class)->version().'/complete');
     }
 
-    public function test_an_icon_uploaded_and_taken_away_has_the_generated_one_drawn_again(): void
+    public function test_an_uploaded_icon_has_the_generated_one_drawn_again(): void
     {
         $this->send()->assertNoContent();
 
-        app(SaveBrandingSettings::class)(null, [SnsSettingKey::BrandFaviconFile->value => null]);
+        app(SaveBrandingSettings::class)(null, [SnsSettingKey::BrandFaviconFile->value => UploadedFile::fake()->image('icon.png', 512, 512)]);
 
         $this->freshRequestState();
         $this->assertFalse(app(GeneratedIcon::class)->hasRaster());
@@ -172,6 +172,16 @@ class SiteIconRasterTest extends TestCase
         $this->send()->assertNoContent();
 
         app(SaveBrandingSettings::class)(null, [SnsSettingKey::ClassicLogoFile->value => null]);
+
+        $this->freshRequestState();
+        $this->assertTrue(app(GeneratedIcon::class)->hasRaster());
+    }
+
+    public function test_a_save_that_takes_the_uploaded_favicon_away_keeps_the_raster_that_replaces_it(): void
+    {
+        $this->send()->assertNoContent();
+
+        app(SaveBrandingSettings::class)(null, [SnsSettingKey::BrandFaviconFile->value => null]);
 
         $this->freshRequestState();
         $this->assertTrue(app(GeneratedIcon::class)->hasRaster());
@@ -209,7 +219,8 @@ class SiteIconRasterTest extends TestCase
         $file = app(FileUploader::class)->store(UploadedFile::fake()->image('icon.png', 32, 32), explicitVisibility: File::VISIBILITY_PUBLIC);
         $this->setSnsSetting(SnsSettingKey::BrandFaviconFile, $file->name);
         $this->setSnsSetting(SnsSettingKey::SnsName, 'Renamed');
-        $this->actingAsAdmin($admin)->get('/admin')->assertOk()->assertDontSee('data-site-icon-raster', false);
+        // The generated icon still answers the sizes an upload cannot fill.
+        $this->actingAsAdmin($admin)->get('/admin')->assertOk()->assertSee('data-site-icon-raster', false);
     }
 
     public function test_a_session_whose_password_changed_is_sent_to_log_in_again(): void

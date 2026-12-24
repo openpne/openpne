@@ -57,7 +57,7 @@ class SaveMemberProfile
         $visibility = $this->visibilityFor($profile, $data->visibilities[$id] ?? null);
 
         if ($profile->form_type === 'date' && ($raw === null || $raw === '')) {
-            $row = $member->memberProfiles()->where('profile_id', $id)->first();
+            $row = $member->memberProfiles()->where('profile_id', $id)->orderBy('id')->first();
 
             // The form showed this row as an empty field, so an empty submission is not the member clearing it.
             if ($row !== null && $row->withholdsYear()) {
