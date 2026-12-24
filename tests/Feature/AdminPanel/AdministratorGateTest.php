@@ -80,7 +80,8 @@ class AdministratorGateTest extends TestCase
         $this->actingAsAdmin()
             ->get('/admin/members', ['X-Inertia' => 'true'])
             ->assertStatus(409)
-            ->assertHeader('X-Inertia-Location', url('/admin/members'));
+            ->assertHeader('X-Inertia-Location', url('/admin/members'))
+            ->assertHeader('Vary', 'X-Inertia');
     }
 
     public function test_an_inertia_visit_from_a_member_without_the_role_loads_the_refusal_in_full(): void
