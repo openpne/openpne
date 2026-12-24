@@ -15,6 +15,10 @@ the draft started from. Newer ones reach an open page through a refused save or 
 steps then move onto them together with that starting point; without that, the next save would take another
 administrator's logo or notice away.
 
+A picture is made ready in the browser as it is chosen, and a save waits for it. A logo over 1.5 MB is written again at 1024
+pixels or less, so that four of them and the icon pass PHP's default `post_max_size`; a site that keeps uploads as picked
+(`image_upload_browser_shrink` off) sends them as they are, and a GIF or an animated WebP always goes so. The icon is described in [site-icon.md](site-icon.md).
+
 A `classic_only` site has the color and the icon there, which Classic uses too, and no preview. The other settings are
 neither shown nor saved, so what is stored survives a later change of the mode.
 

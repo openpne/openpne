@@ -1,11 +1,13 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Eye, EyeOff, ImagePlus, Monitor, Moon, Palette, Redo2, Smartphone, Sun, Undo2, X } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { IconLooks } from '@/admin/components/icon-looks';
 import type { ScreenProps } from '@/admin/components/screen-head';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { SortableList } from '@/admin/components/sortable-list';
 import { Toggle } from '@/admin/components/toggle';
-import { changesOf, type Draft, fromSaved, type Logo, type LogoName, type Saved, step } from '@/admin/look-history';
+import { changesOf, type Draft, fromSaved, type Logo, type LogoName, type Saved, step, withLogos } from '@/admin/look-history';
+import { lightLogo, siteIcon } from '@/admin/look-pictures';
 import { useSaveKey } from '@/admin/use-save-key';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { FlashMessage } from '@/components/flash-message';
@@ -29,7 +31,6 @@ interface Props extends ScreenProps {
     /** False on a site that shows Classic alone: only the color and the icon have an effect there. */
     modern: boolean;
     defaultColor: string;
-    generatedIcon: string;
     /** What the home and login tabs say where Classic is shown too, which has its own. */
     elsewhere: { note: string; link: ScreenRow } | null;
     saved: Saved;
@@ -63,9 +64,9 @@ const BLOCK_NAMES: Record<string, string> = {
     timeline: '%Activity%',
 };
 
-export default function LookPage({ title, url, note, links, modern, defaultColor, generatedIcon, elsewhere, saved: savedProps }: Props) {
+export default function LookPage({ title, url, note, links, modern, defaultColor, elsewhere, saved: savedProps }: Props) {
     const t = useT();
-    const { flash } = usePage<PageProps>().props;
+    const { flash, imageUpload } = usePage<PageProps>().props;
     const [{ saved, past, draft, future }, dispatch] = useReducer(step, savedProps, (props) => {
         const start = fromSaved(props);
 
@@ -82,16 +83,38 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     const [dark, setDark] = useState(false);
     const [editing, setEditing] = useState(true);
     const [empty, setEmpty] = useState<string[]>([]);
+    /** Pictures chosen and still being made ready. */
+    const [preparing, setPreparing] = useState(0);
+    /** A save asked for meanwhile. */
+    const [held, setHeld] = useState(false);
     const changes = changesOf(draft, saved);
     const unsaved = Object.keys(changes).length > 0;
     const form = useForm<Record<string, string>>({});
     const formId = useId();
     const formRef = useRef<HTMLFormElement>(null);
     const panel = useRef<HTMLDivElement>(null);
-    useUnsavedGuard(unsaved);
+    useUnsavedGuard(unsaved || preparing > 0);
     useSaveKey(formRef);
 
-    const change = (part: Partial<Draft>, what: string | null = null) => dispatch({ type: 'change', draft: part, what });
+    const change = (part: Partial<Draft> | ((draft: Draft) => Partial<Draft>), what: string | null = null) => dispatch({ type: 'change', draft: part, what });
+    /** How often each picture was chosen or taken away: a later choice wins over one still being made ready, whichever tab is open. */
+    const turns = useRef<Partial<Record<LogoName, number>>>({});
+    const pick = async (name: LogoName, file: File, prepare: (file: File) => Promise<File>) => {
+        const turn = (turns.current[name] ?? 0) + 1;
+        turns.current[name] = turn;
+        setPreparing((count) => count + 1);
+        // A file gone from the disk by now goes up as picked, and the save says what is wrong with it.
+        const ready = await prepare(file).catch(() => file);
+        if (turns.current[name] === turn) {
+            change((now) => ({ logos: withLogos(now.logos, { [name]: { url: URL.createObjectURL(ready), file: ready } }) }));
+        }
+        setPreparing((count) => count - 1);
+    };
+    const remove = (name: LogoName) => {
+        turns.current[name] = (turns.current[name] ?? 0) + 1;
+        change((now) => ({ logos: withLogos(now.logos, { [name]: null }) }));
+    };
+    const changeLogo = (name: LogoName, file: File | null) => (file ? void pick(name, file, (picked) => lightLogo(picked, imageUpload)) : remove(name));
     const page = tab === 'login' ? 'login' : draft.home;
     const text = useRendered(draft.notice, draft.loginMessage);
 
@@ -121,7 +144,8 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     };
 
     const submit = () => {
-        if (!unsaved || form.processing) {
+        setHeld(preparing > 0);
+        if (!unsaved || form.processing || preparing > 0) {
             return;
         }
         const sent = draft;
@@ -145,6 +169,13 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
         });
     };
 
+    // Drawn with the picture in the draft by then.
+    useEffect(() => {
+        if (held && preparing === 0) {
+            submit();
+        }
+    });
+
     const pickTab = (next: Tab) => {
         setTab(next);
         setWideLogo(false);
@@ -164,13 +195,13 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                 <span role="status" className="shrink-0 text-xs text-muted-foreground">
                     {unsaved ? <span className="max-sm:sr-only">{t('Not saved yet')}</span> : flash.status}
                 </span>
-                <Button variant="ghost" size="icon" aria-label={t('Undo')} title={t('Undo')} disabled={past.length === 0} onClick={() => dispatch({ type: 'undo' })}>
+                <Button variant="ghost" size="icon" aria-label={t('Undo')} title={t('Undo')} disabled={past.length === 0 || preparing > 0} onClick={() => dispatch({ type: 'undo' })}>
                     <Undo2 className="size-5" aria-hidden />
                 </Button>
-                <Button variant="ghost" size="icon" aria-label={t('Redo')} title={t('Redo')} disabled={future.length === 0} onClick={() => dispatch({ type: 'redo' })}>
+                <Button variant="ghost" size="icon" aria-label={t('Redo')} title={t('Redo')} disabled={future.length === 0 || preparing > 0} onClick={() => dispatch({ type: 'redo' })}>
                     <Redo2 className="size-5" aria-hidden />
                 </Button>
-                <Button type="submit" form={formId} disabled={!unsaved} loading={form.processing}>
+                <Button type="submit" form={formId} disabled={!unsaved} loading={form.processing || preparing > 0}>
                     {t('Save')}
                 </Button>
             </header>
@@ -228,8 +259,8 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                             help={t('Shown at the top of a phone.')}
                                             names={['square', 'squareDark']}
                                             logos={draft.logos}
-                                            onChange={(logos, darkOne) => {
-                                                change({ logos });
+                                            onChange={(name, file, darkOne) => {
+                                                changeLogo(name, file);
                                                 setActive('logo');
                                                 setPhone(true);
                                                 setWideLogo(false);
@@ -241,8 +272,8 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                             help={t('Shown beside a menu and on the login screen.')}
                                             names={['wide', 'wideDark']}
                                             logos={draft.logos}
-                                            onChange={(logos, darkOne) => {
-                                                change({ logos });
+                                            onChange={(name, file, darkOne) => {
+                                                changeLogo(name, file);
                                                 setActive('logo');
                                                 setWideLogo(true);
                                                 setDark(darkOne);
@@ -252,9 +283,9 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                 )}
                                 <IconField
                                     logo={draft.logos.icon}
-                                    generated={generatedIcon}
+                                    color={draft.color || defaultColor}
                                     makeIcon={draft.makeIcon}
-                                    onLogo={(icon) => change({ logos: { ...draft.logos, icon } })}
+                                    onLogo={(file) => (file ? void pick('icon', file, siteIcon) : remove('icon'))}
                                     onMakeIcon={(makeIcon) => change({ makeIcon })}
                                 />
                             </>
@@ -632,7 +663,7 @@ function LogoField({
     help: string;
     names: [LogoName, LogoName];
     logos: Draft['logos'];
-    onChange: (logos: Draft['logos'], dark: boolean) => void;
+    onChange: (name: LogoName, file: File | null, dark: boolean) => void;
 }) {
     const t = useT();
 
@@ -643,17 +674,7 @@ function LogoField({
                     label={label}
                     logo={logos[light]}
                     ground="#ffffff"
-                    // A dark logo is never kept without its counterpart.
-                    onChange={(logo) =>
-                        onChange(
-                            {
-                                ...logos,
-                                [light]: logo,
-                                ...(logo === null && { [dark]: null }),
-                            },
-                            false,
-                        )
-                    }
+                    onChange={(file) => onChange(light, file, false)}
                 />
                 {logos[light] && (
                     <LogoPick
@@ -661,7 +682,7 @@ function LogoField({
                         caption
                         logo={logos[dark]}
                         ground="#0f172a"
-                        onChange={(logo) => onChange({ ...logos, [dark]: logo }, true)}
+                        onChange={(file) => onChange(dark, file, true)}
                     />
                 )}
             </div>
@@ -672,56 +693,54 @@ function LogoField({
 /** The icon of the browser tab and the home screen. */
 function IconField({
     logo,
-    generated,
+    color,
     makeIcon,
     onLogo,
     onMakeIcon,
 }: {
     logo: Logo | null;
-    generated: string;
+    color: string;
     makeIcon: boolean;
-    onLogo: (logo: Logo | null) => void;
+    onLogo: (file: File | null) => void;
     onMakeIcon: (makeIcon: boolean) => void;
 }) {
     const t = useT();
     const label = t('Site icon');
 
     return (
-        <Named label={label} help={t('Shown in the browser tab and on the home screen of a phone, where transparent parts are white. A square PNG, 512×512 or larger.')}>
-            <div className="flex items-center gap-4">
-                <LogoPick label={label} logo={logo} ground="#ffffff" accept="image/png" onChange={onLogo} />
-                {!logo && makeIcon && <img src={generated} alt={t('Generated icon')} className="size-12 shrink-0" />}
-            </div>
+        <Named label={label} help={t('Made square by itself. 512×512 or larger looks best.')}>
+            <LogoPick label={label} logo={logo} ground="#ffffff" onChange={onLogo} />
+            <IconLooks picture={logo?.url ?? null} color={color} inTab={makeIcon} />
             {!logo && <Toggle label={t('Use a generated icon in the browser tab')} on={makeIcon} onChange={onMakeIcon} />}
         </Named>
     );
 }
 
+const PICTURES = 'image/png,image/jpeg,image/gif,image/webp';
+
 function LogoPick({
     label,
-    accept = 'image/png,image/jpeg,image/gif,image/webp',
     caption,
     logo,
     ground,
     onChange,
 }: {
     label: string;
-    accept?: string;
     caption?: boolean;
     logo: Logo | null;
     /** The color a page puts behind it, light or dark whatever the panel is. */
     ground: string;
-    onChange: (logo: Logo | null) => void;
+    onChange: (file: File | null) => void;
 }) {
     const t = useT();
     const [over, setOver] = useState(false);
     const [refused, setRefused] = useState(false);
     const input = useRef<HTMLInputElement>(null);
     const take = (file: File | undefined) => {
-        const fits = file !== undefined && accept.split(',').includes(file.type);
+        const fits = file !== undefined && PICTURES.split(',').includes(file.type);
         setRefused(file !== undefined && !fits);
         if (fits) {
-            onChange({ url: URL.createObjectURL(file), file });
+            onChange(file);
         }
     };
 
@@ -748,7 +767,7 @@ function LogoPick({
                 <input
                     ref={input}
                     type="file"
-                    accept={accept}
+                    accept={PICTURES}
                     aria-label={label}
                     className="sr-only"
                     onChange={(event) => {
@@ -782,7 +801,7 @@ function LogoPick({
             )}
             {refused && (
                 <p role="alert" className="mt-1 text-xs text-destructive">
-                    {accept === 'image/png' ? t('Choose a square PNG for the site icon.') : t('Choose a PNG, JPEG, GIF or WebP picture.')}
+                    {t('Choose a PNG, JPEG, GIF or WebP picture.')}
                 </p>
             )}
         </div>

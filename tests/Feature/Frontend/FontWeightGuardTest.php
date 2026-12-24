@@ -33,6 +33,8 @@ class FontWeightGuardTest extends TestCase
 
     /** @var array<string, int> */
     private const OUT_OF_SCOPE = [
+        // The generated icon's letter, and the name on a notification, as the phone draws them.
+        'admin/components/icon-looks.tsx' => 2,
         'components/brand-mark.tsx' => 1,
         'components/brand-name.tsx' => 1,
         'components/initial-badge.tsx' => 1,

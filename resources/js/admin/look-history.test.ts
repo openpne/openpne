@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changesOf, type Draft, fromSaved, type History, type Saved, step } from './look-history.ts';
+import { changesOf, type Draft, fromSaved, type History, type Saved, step, withLogos } from './look-history.ts';
 
 const stored = (part: Partial<Saved> = {}): Saved => ({
     color: '',
@@ -53,4 +53,15 @@ test('line ends the browser changes are no change', () => {
     const history = change(opened(stored({ notice: 'a\r\nb' })), { notice: 'a\nb' });
 
     assert.deepEqual(changes(history), {});
+});
+
+test('a picture made ready meanwhile goes on the draft as it is by then, and a dark logo leaves with its counterpart', () => {
+    const logo = { url: 'blob:a' };
+    const both = change(opened(), { logos: { ...fromSaved(stored()).logos, wide: logo, wideDark: logo } });
+    const later = step(both, { type: 'change', draft: (now) => ({ logos: withLogos(now.logos, { icon: logo }) }), what: null });
+    assert.deepEqual([later.draft.logos.wide, later.draft.logos.wideDark, later.draft.logos.icon], [logo, logo, logo]);
+
+    const without = withLogos(later.draft.logos, { wide: null });
+    assert.equal(without.wideDark, null);
+    assert.equal(withLogos(without, { wideDark: logo }).wideDark, null);
 });

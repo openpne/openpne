@@ -51,6 +51,13 @@ export function changesOf(draft: Draft, saved: Draft): Record<string, unknown> {
     return changes;
 }
 
+/** The logos with `changed` laid over them. A dark one is never kept without its counterpart. */
+export function withLogos(logos: Draft['logos'], changed: Partial<Draft['logos']>): Draft['logos'] {
+    const next = { ...logos, ...changed };
+
+    return { ...next, squareDark: next.square && next.squareDark, wideDark: next.wide && next.wideDark };
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 function mergeFields<T extends object>(base: T, mine: T, theirs: T): T {
@@ -77,7 +84,8 @@ export interface History {
 }
 
 export type Step =
-    | { type: 'change'; draft: Partial<Draft>; what: string | null }
+    /** A function takes the draft as it is by then, for a change that was made ready meanwhile. */
+    | { type: 'change'; draft: Partial<Draft> | ((draft: Draft) => Partial<Draft>); what: string | null }
     | { type: 'undo' }
     | { type: 'redo' }
     | { type: 'saved'; sent: Draft; saved: Draft }
@@ -91,7 +99,7 @@ export function step(history: History, action: Step): History {
             return {
                 saved,
                 past: action.what !== null && action.what === history.last ? past : [...past, draft],
-                draft: { ...draft, ...action.draft },
+                draft: { ...draft, ...(typeof action.draft === 'function' ? action.draft(draft) : action.draft) },
                 future: [],
                 last: action.what,
             };
