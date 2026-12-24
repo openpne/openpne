@@ -151,7 +151,7 @@ class FriendReactorsTest extends TestCase
             $html = (string) $this->get(route('timeline.index'))->assertOk()->getContent();
         });
 
-        $friendReads = array_filter($counts, fn (string $sql): bool => str_contains($sql, 'friendships') && (str_contains($sql, '"reactions"') || str_contains($sql, '`reactions`')), ARRAY_FILTER_USE_KEY);
+        $friendReads = array_filter($counts, fn (string $sql): bool => str_contains($sql, 'having reactions.member_id in'), ARRAY_FILTER_USE_KEY);
         $this->assertSame([1], array_values($friendReads));
         $page = HTMLDocument::createFromString($html, LIBXML_NOERROR);
         foreach ($posts as $post) {

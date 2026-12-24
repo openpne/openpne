@@ -50,7 +50,7 @@ class AdministratorRoleLockTest extends TestCase
 
     private const LOCK_WAIT = 1205;
 
-    private const ADMINISTRATORS = '/from `members` where `admin_granted_at` is not null.*for update/is';
+    private const ADMINISTRATORS = '/from `members` force index \(`?members_admin_granted_at_index`?\) where `admin_granted_at` is not null.*for update/is';
 
     private const MEMBER_ROW = '/from `members` where `members`.`id` = \?.*for update/is';
 
@@ -66,12 +66,6 @@ class AdministratorRoleLockTest extends TestCase
 
         $this->openSecondConnection();
         Member::factory()->create(['id' => 1]);
-
-        // MySQL reads the administrators through their index, or by walking every member when the table
-        // looks no larger than the index entries, deleted ones not yet purged included. The lock on the
-        // walk makes a race on any member wait, so the table is given a size that rules it out.
-        Member::factory()->count(30)->create();
-        DB::statement('ANALYZE TABLE members');
     }
 
     protected function tearDown(): void
@@ -168,9 +162,6 @@ class AdministratorRoleLockTest extends TestCase
         $this->captureSecurityLog();
         $actor = $this->administrator();
         $target = Member::factory()->create();
-        // Enough members, counted, that hold() reads its index rather than locking every row, the target's included.
-        Member::factory()->count(30)->create();
-        DB::statement('analyze table `members`');
 
         $outcomes = $this->after('/select `admin_generation` from `members`/is', fn (): string => $this->raced(function () use ($target): void {
             DB::transaction(function () use ($target): void {
