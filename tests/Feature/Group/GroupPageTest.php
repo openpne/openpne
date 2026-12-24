@@ -121,8 +121,8 @@ class GroupPageTest extends TestCase
     }
 
     /**
-     * The picture strip's three source reads. Told apart from the talk preview, which names the same
-     * image table in an `exists` of its own, by the cap only the strip asks for.
+     * The picture strip's reads, one per source. Told apart from the talk preview, which names the
+     * same image table in an `exists` of its own, by the cap only the strip asks for.
      *
      * @return list<array{query: string}>
      */
@@ -368,6 +368,7 @@ class GroupPageTest extends TestCase
             DB::getQueryLog(),
             fn (array $q): bool => (bool) preg_match('/^select \* from (groups|group_messages|group_topics|group_events) where \1\.id = \? limit 1$/', str_replace(['"', '`'], '', $q['query'])),
         ));
+        $this->assertCount(3, $this->photoQueries(), 'the reads the refusals below look for');
         DB::disableQueryLog();
 
         // The parents are noted for the gate with the group they were read through, so it reads neither again.

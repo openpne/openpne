@@ -282,7 +282,7 @@ export default function GroupShow() {
             )}
 
             {recentPhotos.length > 0 && (
-                <HomeSection title={t('Recent photos')} icon={CONTENT_KINDS.photo.icon}>
+                <HomeSection title={t('Recent photos')} icon={CONTENT_KINDS.photo.icon} viewAll={{ label: t('View all'), href: `/groups/${group.id}/photos` }}>
                     <PhotoGrid photos={recentPhotos} />
                 </HomeSection>
             )}
