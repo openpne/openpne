@@ -25,6 +25,7 @@ use App\Support\SnsSettingKey;
 use Carbon\CarbonImmutable;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\FakesOutboundTransport;
 use Tests\TestCase;
@@ -119,6 +120,20 @@ class FetchLinkCardTest extends TestCase
         $this->assertSame(LinkCardStatus::Ok, $card->fresh()?->status);
         // The fake fetcher's 8-second request timeout fits inside the 20-second default, not inside a 1-second fallback.
         $this->assertSame(8, $this->outboundOptions[0]['timeout']);
+    }
+
+    public function test_size_limits_of_zero_fall_back_to_the_defaults(): void
+    {
+        config()->set(['openpne.outbound.max_html_bytes' => 0, 'openpne.outbound.max_image_bytes' => 0, 'openpne.outbound.max_image_pixels' => 0]);
+        $card = $this->card('https://example.com/article');
+        $this->queueHtml('<html><head><meta property="og:title" content="An article"><meta property="og:image" content="https://example.com/hero.png"></head></html>');
+        $this->queueResponse(new Response(200, ['Content-Type' => 'image/png'], UploadedFile::fake()->image('hero.png', 40, 30)->getContent()));
+
+        $this->runJob($card);
+
+        $card->refresh();
+        $this->assertSame('An article', $card->title);
+        $this->assertNotNull($card->image_file_id);
     }
 
     public function test_a_positive_job_timeout_bounds_the_request(): void
