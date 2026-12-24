@@ -27,8 +27,9 @@ jobs:
   # would instead never report the status, so a required check would wait forever on a docs-only PR.
   # A file is "docs" iff it is a *.md (any depth), under docs/, or LICENSE; anything else is code,
   # as are docs/installing-on-a-shared-host.md, whose commands the release-archive job runs,
-  # docs/mcp-tools.md, which a test compares with what the MCP tools generate, and
-  # docs/upgrading-from-openpne3.md, whose commands a test runs in the MySQL lane.
+  # docs/mcp-tools.md, which a test compares with what the MCP tools generate,
+  # docs/upgrading-from-openpne3.md, whose commands a test runs in the MySQL lane, and
+  # docs/updating-with-an-agent.md, whose commands the modified-site job runs.
   # On an unknown base (first push / force-push) or no diff, fall back to running the full CI.
   #
   # NOTE: the required-checks set must include this "Detect changed paths" job, not just the lanes:
@@ -83,7 +84,7 @@ jobs:
           if [ -z "$files" ]; then
             echo "no changed files; running full CI"
             echo "code=true" >> "$GITHUB_OUTPUT"
-          elif printf '%s\n' "$files" | grep -qvE "$docs_re" || printf '%s\n' "$files" | grep -qxF -e docs/installing-on-a-shared-host.md -e docs/mcp-tools.md -e docs/upgrading-from-openpne3.md; then
+          elif printf '%s\n' "$files" | grep -qvE "$docs_re" || printf '%s\n' "$files" | grep -qxF -e docs/installing-on-a-shared-host.md -e docs/mcp-tools.md -e docs/upgrading-from-openpne3.md -e docs/updating-with-an-agent.md; then
             echo "non-docs change detected; running code lanes"
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
@@ -531,9 +532,9 @@ jobs:
       onto: ${{ github.base_ref }}
 
   # .github/scripts/release-archive.sh on PHP 8.5's latest patch, its install checked against 8.5.0 (the
-  # oldest a site may run) by the lock's platform-overrides, then the archive installed on 8.6 too; the
-  # update is walked from the archive to itself, there being no earlier one to start from. Not a required
-  # check.
+  # oldest a site may run) by the lock's platform-overrides, then the archive installed on 8.6 too. The
+  # update by docs/installing-on-a-shared-host.md is walked from the archive to itself, the one by
+  # docs/updating.md from the archives of the releases (release-older.sh) too. Not a required check.
   release-archive:
     name: Release archive (build + install)
     needs: changes
@@ -545,6 +546,9 @@ jobs:
       MYSQL_IMAGE: mysql:8.4@sha256:6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242 # 8.4.11
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.5'
@@ -600,6 +604,18 @@ jobs:
           DB_USERNAME: root
           DB_PASSWORD: secret
         run: .github/scripts/release-archive.sh shared-update "$RUNNER_TEMP/archive" 0.0.0-ci "$RUNNER_TEMP/archive" 0.0.0-ci
+      - name: Download the earlier releases' archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: .github/scripts/release-older.sh download "$RUNNER_TEMP/older"
+      - name: Update from each of them (SQLite and MySQL)
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_USERNAME: root
+          DB_PASSWORD: secret
+        run: .github/scripts/release-older.sh update "$RUNNER_TEMP/older" "$RUNNER_TEMP/archive" 0.0.0-ci
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.6'
@@ -608,6 +624,35 @@ jobs:
         run: |
           php -r 'echo PHP_VERSION, PHP_EOL; if (PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION !== "8.6") { echo "::error::this step is meant to run on PHP 8.6\n"; exit(1); }'
           .github/scripts/release-archive.sh verify "$RUNNER_TEMP/archive" 0.0.0-ci HEAD
+
+  # A sample site that changed the source, moved to this commit by the commands of
+  # docs/updating-with-an-agent.md. tests/modified-site/README.md says what to do when it fails. Not a
+  # required check.
+  modified-site:
+    name: Update of a modified site
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && inputs.ref == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          coverage: none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: 'npm'
+      - name: Download the release the sample is made on
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: .github/scripts/release-older.sh download "$RUNNER_TEMP/releases" "$(.github/scripts/modified-site.sh base)"
+      - run: .github/scripts/modified-site.sh rehearse "$RUNNER_TEMP/releases/$(.github/scripts/modified-site.sh base)" HEAD
 
   # The scripts that decide whether a release may be drafted and what the dependency audit reports,
   # against throwaway repositories and saved reports. Not a required check.

@@ -2,6 +2,9 @@
 # The guide's commands under the headings given, for release-archive.sh shared-update, which says
 # what each argument is: a block naming a .sqlite file is SQLite's alone, and one naming
 # mysql-backup.cnf MySQL's alone.
+#
+#   --block <doc> <heading> <text>   for modified-site.sh: the one block under the heading that holds
+#                                    the text, as it is written
 import os
 import re
 import sys
@@ -26,7 +29,18 @@ def blocks(path):
                 heading = line.lstrip('#').strip()
 
 
+def block(doc, heading, text):
+    found = [b for b in ('\n'.join(b) for h, b in blocks(doc) if h == heading) if text in b]
+    if len(found) != 1:
+        print(f'::error::{doc} has {len(found)} blocks under "{heading}" with "{text}", not one', file=sys.stderr)
+        return 1
+    print(found[0])
+    return 0
+
+
 def main(argv):
+    if argv[:1] == ['--block'] and len(argv) == 4:
+        return block(*argv[1:])
     if len(argv) < 6 or argv[1] not in ('sqlite', 'mysql'):
         sys.exit('usage: doc-blocks.py <doc> <sqlite|mysql> <version> <database> <files> <heading>...')
     doc, db, version, database, files, *headings = argv

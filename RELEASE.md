@@ -39,8 +39,8 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
    release on SQLite, MySQL and MariaDB, and audits the dependencies the release ships.
    It also builds the release's archives (`openpne-<version>.tar.gz`, `.zip` and `SHA256SUMS`:
    the tree with its dependencies and the built frontend), installs each where Composer and Node
-   fail when called, and, when the last release has archives, updates a site from them, as
-   downloaded, to the new ones ([docs/updating.md](docs/updating.md), "From a release archive").
+   fail when called, and updates a site to them from the archives of the last five releases and of
+   the first, as downloaded ([docs/updating.md](docs/updating.md), "From a release archive").
    The draft carries the three files.
    If a copy differs from its original — the fix did not apply as it was — name it in `differs`;
    the run fails until the list matches. `allow_advisories` accepts advisories for one release,
@@ -60,13 +60,13 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
 ## After publishing
 
 A published release keeps its `<!-- release: … -->` line and the files attached to it as they
-are, with none added. The run for the release after it reads both: it downloads the files, checks
-them against the line, and updates a site from them, so a line or a file that changed stops that
-run until it is put right.
+are, with none added. The runs for the releases after it read both, and so does CI on every change:
+they download the files, check them against the line, and update a site from them, so a line or a file
+that changed stops those runs until it is put right.
 
 Put back what changed. If a file is gone and cannot be put back (the archives are not built the
 same twice), remove every file from that release and change `sums=<hash>` in its line to
-`sums=none`. It is then read as a release without archives: the next run skips the update from
+`sums=none`. It is then read as a release without archives: the runs skip the update from
 them, so the update that a site which took that release from its archive makes goes unrehearsed,
 and that site can no longer download the archive it runs, which
 [docs/updating.md](docs/updating.md) uses to carry its edits to the release's files.

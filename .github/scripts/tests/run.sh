@@ -117,6 +117,24 @@ prints "the tag, once the branch is released" v4.0.0-alpha.3 compat baseline mai
 fresh; git update-ref -d refs/remotes/origin/release/4.0.0-alpha.3
 refuses "a checkout without all release branches" "the release branches here differ from origin's (here: 0, origin: 1)" compat baseline main
 
+# --- release-older.sh: list ------------------------------------------------------------------------
+older() { OLDER_LAST=2 "$scripts/release-older.sh" list; }
+fresh
+prints "both releases there are" $'4.0.0-alpha.2\n4.0.0-alpha.1' older
+git tag v4.0.0-alpha.10; git tag v4.0.0-beta.1; git push -q origin v4.0.0-alpha.10 v4.0.0-beta.1
+prints "the last ones and the first" $'4.0.0-beta.1\n4.0.0-alpha.10\n4.0.0-alpha.1' older
+git tag -d v4.0.0-alpha.10 > /dev/null
+refuses "a checkout without every tag" "the release tags here differ from origin's" older
+git push -q --delete origin v4.0.0-alpha.10 v4.0.0-beta.1; git tag -d v4.0.0-beta.1 > /dev/null
+
+# --- doc-blocks.py --block -------------------------------------------------------------------------
+printf '%s\n' '# Guide' '## Pack' '```bash' 'tar a' '```' 'or' '```bash' 'tar b \\' '  c' '```' > guide.txt
+block() { python3 -I "$scripts/doc-blocks.py" --block guide.txt "$@"; }
+prints "the one block with the text" $'tar b \\\\\nc' block Pack "tar b"
+refuses "a text two blocks have" 'has 2 blocks under "Pack" with "tar"' block Pack tar
+refuses "a heading the guide lost" 'has 0 blocks under "Unpack"' block Unpack tar
+rm guide.txt
+
 # --- release-compat.sh: migrations -----------------------------------------------------------------
 migrations() { compat migrations v4.0.0-alpha.2 HEAD; }
 a=database/migrations/2026_01_01_000000_a.php

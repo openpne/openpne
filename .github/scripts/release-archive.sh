@@ -6,8 +6,9 @@
 #   verify <dir> <version> <ref>     install each archive in an empty directory, with composer, npm
 #                                    and node made to fail, and ask the site for its pages
 #   update <old dir> <old version> <new dir> <new version>
-#                                    install the old archive, give it a member, an entry and a
-#                                    stored file, then walk docs/updating.md to the new one
+#                                    install the old archive, give it a member, an entry, a stored
+#                                    file and rows in every table, then walk docs/updating.md to
+#                                    the new one
 #   shared-update <old dir> <old version> <new dir> <new version>
 #                                    the same through docs/installing-on-a-shared-host.md: its
 #                                    commands, taken from the guide, and openpne:setup in a terminal,
@@ -18,10 +19,12 @@
 # sqlite-outside (WAL too, at an absolute path outside the tree), relocated (that, with .env and
 # storage/ outside the tree too) or mysql (DB_* from the environment, an empty database). ARCHIVE_NEW_MARK,
 # when set, is text only the new release's login page has: the page must have it after the update
-# and must have lost it after going back. `shared-update` reads ARCHIVE_DB too: sqlite (the default)
+# and must have lost it after going back. ARCHIVE_SITE_PROBE, when set, is a script in the archives,
+# which modify the release, that `update` calls beside its own probe with `seed` or `check`. `shared-update` reads ARCHIVE_DB too: sqlite (the default)
 # or mysql, with DB_* as for `update`.
 set -euo pipefail
 
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 port=${ARCHIVE_PORT:-8141}
 server=""
 worker=""
@@ -230,7 +233,10 @@ update() {
   root=$work/srv
   without_build_tools
   # The probe of the release in place: each one knows its own code.
-  probe() { php tests/release-archive-probe.php "$1" "$work/probe.json"; }
+  probe() {
+    php tests/release-archive-probe.php "$1" "$work/probe.json"
+    [ -z "${ARCHIVE_SITE_PROBE:-}" ] || php "$ARCHIVE_SITE_PROBE" "$1"
+  }
 
   step "a site on $old_version at $root/openpne ($mode)"
   old=$(unpack "$old_dir/openpne-$old_version.tar.gz" "$root")
@@ -292,6 +298,7 @@ update() {
     sleep 1
   fi
   probe seed
+  php "$here/fill-tables.php"
   probe check
   expect 200 /login
 
@@ -310,8 +317,8 @@ update() {
       cp "$db" "$work/alone.sqlite"
       [ "$(sqlite3 "$work/alone.sqlite" 'SELECT count(*) FROM members')" = 0 ] \
         || die "database.sqlite copied alone still holds the member: the fixture no longer leaves rows in the -wal file"
-      [ "$(sqlite3 "$work/backup.sqlite" 'SELECT count(*) FROM members')" = 1 ] \
-        || die "the openpne:backup-sqlite copy does not hold the member"
+      [ "$(sqlite3 "$work/backup.sqlite" 'SELECT count(*) FROM members')" -gt 0 ] \
+        || die "the openpne:backup-sqlite copy does not hold the members"
     fi
   fi
 
