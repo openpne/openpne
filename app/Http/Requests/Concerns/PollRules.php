@@ -53,7 +53,8 @@ final class PollRules
             'poll.options.*' => ['string', 'max:'.PollDraft::MAX_LABEL, 'distinct:strict'],
             'poll.multiple' => ['boolean'],
             'poll.names' => ['boolean'],
-            'poll.closes_at' => ['nullable', 'date', 'after:now'],
+            // Not every database refuses a year of five digits, and stored it cannot be read back.
+            'poll.closes_at' => ['nullable', 'date', 'after:now', 'before:9999-12-31'],
         ];
     }
 
