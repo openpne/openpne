@@ -22,7 +22,7 @@ const VOCABULARY = ['👍', '🎉', '❤️', '😂', '😮', '🙏', '👀', '�
 const message = (over: Partial<TalkMessage> = {}): TalkMessage => ({
     id: 7,
     cursor: '7',
-    body: 'Bring the good rope',
+    body: 'Bring the good rope', sticker: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     mentions: [],
     images: [],

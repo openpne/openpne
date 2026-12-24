@@ -73,7 +73,8 @@ MCP tools give the sender varies with it.
 `POST /messages/{member}` writes through
 [`SendDirectMessage`](../../app/Features/DirectMessage/Actions/SendDirectMessage.php) — the mailbox's
 own send, not a second write path. A saved draft is sent through `UpdateDraft`, with the same check
-and notification and the same rate-limit figure.
+and notification and the same rate-limit figure. A chat message may carry the look of a sticker
+([stickers.md](stickers.md)); the mailbox's forms send none.
 
 Where a message with no words is listed — the conversation list, and the received-message mail, whose
 stock wording quotes the body — a stand-in ([`ChatPreview`](../../app/Support/ChatPreview.php)) says a

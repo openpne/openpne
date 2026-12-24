@@ -22,6 +22,7 @@ use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
+use App\Features\Stickers\WordSticker;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupTalk\MarkTalkReadRequest;
@@ -136,6 +137,7 @@ class GroupTalkController extends Controller
             'talkUnreadSnapshot' => GroupMessageSerializer::unreadSnapshot($snapshot),
             // The set travels with the page so that nothing in the bundle holds a copy of it.
             'reactionVocabulary' => ReactionVocabulary::offered(),
+            'stickers' => WordSticker::offered(),
             'openSections' => GroupPlace::openSections($group, $viewer),
             // Sent whether or not reactions are on: a late link card is reported through it too.
             'reactionsVersion' => $reactionsVersion,
@@ -311,7 +313,7 @@ class GroupTalkController extends Controller
         $inReplyTo = $this->replyTo($group, $request->replyToMessageId());
 
         try {
-            $message = $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo);
+            $message = $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->sticker());
         } catch (GroupTalkActionException) {
             abort(404);
         }

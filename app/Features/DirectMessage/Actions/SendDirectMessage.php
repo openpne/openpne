@@ -43,6 +43,7 @@ class SendDirectMessage
                     'draft_recipient_id' => $asDraft ? $recipient->getKey() : null,
                     'subject' => $data->subject,
                     'body' => $data->body,
+                    'sticker' => $data->sticker?->value,
                     'is_draft' => $asDraft,
                     'parent_id' => $data->parentId,
                     'thread_id' => $data->threadId,

@@ -8,6 +8,7 @@ use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\GroupTalkRoomNotificationRows;
 use App\Features\GroupTalk\TalkReadCursor;
+use App\Features\Stickers\StickerLook;
 use App\Features\Timeline\Actions\ResolveMentions;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
@@ -43,6 +44,7 @@ class CreateGroupMessage
         array $images = [],
         bool $mentionsRequired = false,
         ?GroupMessage $inReplyTo = null,
+        ?StickerLook $sticker = null,
     ): GroupMessage {
         if (! GroupTalkAccess::canPost($group, $author)) {
             throw new GroupTalkActionException(GroupTalkActionFailure::CannotPost);
@@ -55,11 +57,12 @@ class CreateGroupMessage
         return $this->images->attach(
             'groupMessage',
             $images,
-            persist: function () use ($author, $group, $body, $mentions, $mentionsRequired, $inReplyTo): GroupMessage {
+            persist: function () use ($author, $group, $body, $mentions, $mentionsRequired, $inReplyTo, $sticker): GroupMessage {
                 $message = GroupMessage::create([
                     'group_id' => $group->getKey(),
                     'member_id' => $author->getKey(),
                     'body' => $body,
+                    'sticker' => $sticker?->value,
                     'in_reply_to_id' => $inReplyTo?->getKey(),
                 ]);
 

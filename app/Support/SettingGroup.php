@@ -41,6 +41,9 @@ enum SettingGroup
     /** Per-feature availability toggles (App\Support\Feature), edited on the features page. */
     case Features;
 
+    /** What members are offered for a word sticker, edited on the sticker settings page. */
+    case Stickers;
+
     /** Whether bodies show link preview cards, and therefore whether this site fetches URLs at all. */
     case LinkCard;
 

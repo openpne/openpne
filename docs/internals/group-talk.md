@@ -348,6 +348,7 @@ attachments and the reply reference untouched. What is talk's own
 
 - **The author must still be a member**, as for posting. One who left may still delete what they wrote.
 - **The words may be emptied only beside an attachment**, as [when posting](#a-picture-is-a-message).
+- **A sticker stays one while the new words fit it** ([stickers.md](stickers.md)).
 - **An open Modern screen is told.** The edit bumps [the version](#the-version-is-the-second-watermark)
   of the message and of the answers quoting it, since an answer draws the words it quotes. Only answers
   among the room's newest `QUOTES_REACH` messages are looked for: no index leads from a message to its

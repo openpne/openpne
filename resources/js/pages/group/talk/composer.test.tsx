@@ -32,7 +32,7 @@ const image: GridImage = {
 const parent = (over: Partial<TalkMessage> = {}): TalkMessage => ({
     id: 7,
     cursor: '7',
-    body: 'Bring the good rope',
+    body: 'Bring the good rope', sticker: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     mentions: [],
     images: [],
@@ -233,8 +233,109 @@ test('mentions leave with their message and come back with it, before one typed 
     type('bye');
     fireEvent.submit(field.closest('form')!);
     expect(onSend.mock.calls).toEqual([
-        ['ask @Aoi ', [{ member_id: 9, offset: 4, length: 4 }], []],
-        ['ask @Aoi \nor @Aoi and @Aoi ', [{ member_id: 9, offset: 4, length: 4 }, { member_id: 9, offset: 13, length: 4 }, { member_id: 9, offset: 22, length: 4 }], []],
-        ['bye', [], []],
+        ['ask @Aoi ', [{ member_id: 9, offset: 4, length: 4 }], [], undefined],
+        ['ask @Aoi \nor @Aoi and @Aoi ', [{ member_id: 9, offset: 4, length: 4 }, { member_id: 9, offset: 13, length: 4 }, { member_id: 9, offset: 22, length: 4 }], [], undefined],
+        ['bye', [], [], undefined],
     ]);
+});
+
+const offered = { words: ['Got it', 'Thank you!'], looks: ['pop', 'seal'], maxLength: 12 };
+const openStickers = () => fireEvent.click(screen.getByRole('button', { name: 'Stickers' }));
+const look = (name: string) => screen.getByRole('button', { name });
+const field = () => screen.getByLabelText<HTMLTextAreaElement>('Message');
+
+test('with stickers switched off there is no button for them', () => {
+    mount();
+
+    expect(screen.queryByRole('button', { name: 'Stickers' })).toBeNull();
+});
+
+test('an offered word goes as a sticker at one press, and leaves the draft and closes the panel', async () => {
+    const onSend = vi.fn(async () => {});
+    mount({ stickers: offered, onSend });
+    fireEvent.change(field(), { target: { value: 'a longer message half written' } });
+    openStickers();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thank you!' }));
+    fireEvent.click(look('Send "Thank you!" as a sticker: Seal'));
+
+    expect(onSend).toHaveBeenCalledExactlyOnceWith('Thank you!', [], [], 'seal');
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Stickers' })).toBeNull());
+    expect(field().value).toBe('a longer message half written');
+});
+
+test('words typed in the field go as the sticker and leave it, and come back when refused', async () => {
+    const onSend = vi.fn(async () => {
+        throw new SendFailed({}, 500);
+    });
+    mount({ stickers: offered, onSend });
+    openStickers();
+    fireEvent.change(field(), { target: { value: 'On my way' } });
+
+    fireEvent.click(look('Send "On my way" as a sticker: Pop'));
+    expect(onSend).toHaveBeenCalledExactlyOnceWith('On my way', [], [], 'pop');
+    expect(field().value).toBe('');
+
+    await waitFor(() => expect(field().value).toBe('On my way'));
+    expect(screen.getByRole('alert').textContent).toBe('Could not send. Try again.');
+    expect(look('Send "On my way" as a sticker: Pop')).toBeTruthy();
+});
+
+test('whichever was touched last, a word or the field, is what the looks show', () => {
+    mount({ stickers: offered });
+    openStickers();
+    expect(look('Send "Got it" as a sticker: Pop')).toBeTruthy();
+
+    fireEvent.change(field(), { target: { value: 'Hello' } });
+    expect(look('Send "Hello" as a sticker: Pop')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Thank you!' }));
+    expect(look('Send "Thank you!" as a sticker: Pop')).toBeTruthy();
+    fireEvent.change(field(), { target: { value: 'Hello!' } });
+    expect(look('Send "Hello!" as a sticker: Pop')).toBeTruthy();
+
+    // Undoing the change does not bring the word back.
+    fireEvent.click(screen.getByRole('button', { name: 'Thank you!' }));
+    fireEvent.change(field(), { target: { value: 'Hello!!' } });
+    fireEvent.change(field(), { target: { value: 'Hello!' } });
+    expect(look('Send "Hello!" as a sticker: Pop')).toBeTruthy();
+
+    fireEvent.change(field(), { target: { value: 'far too long for one' } });
+    expect(look('Send "Got it" as a sticker: Pop')).toBeTruthy();
+    expect(screen.getByText('Words of up to 12 characters can be a sticker.')).toBeTruthy();
+});
+
+test('a panel opened while ordinary words are on their way stays open', async () => {
+    let finish!: () => void;
+    mount({ stickers: offered, onSend: () => new Promise<void>((resolve) => { finish = resolve; }) });
+    fireEvent.change(field(), { target: { value: 'on my way' } });
+    fireEvent.submit(field().closest('form') as HTMLFormElement);
+    openStickers();
+    fireEvent.click(screen.getByRole('button', { name: 'Thank you!' }));
+
+    await act(async () => finish());
+    expect(look('Send "Thank you!" as a sticker: Pop')).toBeTruthy();
+});
+
+test('a picked file stays when a sticker is sent', async () => {
+    withObjectUrls();
+    const onSend = vi.fn(async () => {});
+    mount({ stickers: offered, onSend });
+    fireEvent.drop(field().closest('form') as HTMLFormElement, { dataTransfer: filesDrag([picture('later.png')]) });
+    openStickers();
+    fireEvent.click(look('Send "Got it" as a sticker: Pop'));
+
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Stickers' })).toBeNull());
+    expect(onSend).toHaveBeenCalledExactlyOnceWith('Got it', [], [], 'pop');
+    expect(screen.getAllByLabelText(/Remove attachment/)).toHaveLength(1);
+});
+
+test('Escape puts the panel away and gives the focus back to its button', () => {
+    mount({ stickers: offered });
+    openStickers();
+    const button = look('Send "Got it" as a sticker: Pop');
+    button.focus();
+    fireEvent.keyDown(button, { key: 'Escape' });
+
+    expect(screen.queryByRole('group', { name: 'Stickers' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Stickers' }));
 });

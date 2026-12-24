@@ -20,7 +20,7 @@ use DateTimeInterface;
 class ConversationMessageSerializer
 {
     /**
-     * @return array{id: int, cursor: string, body: string, subject: string|null, createdAt: string, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, isOwn: bool, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>}
+     * @return array{id: int, cursor: string, body: string, sticker: string|null, subject: string|null, createdAt: string, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, isOwn: bool, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>}
      */
     public static function message(DirectMessage $message, Member $viewer): array
     {
@@ -29,6 +29,7 @@ class ConversationMessageSerializer
             'cursor' => (string) ConversationCursor::of($message),
             // A legacy row may hold a null body (subject only), which is a message all the same.
             'body' => (string) $message->body,
+            'sticker' => $message->sticker,
             'subject' => $message->subject === null ? null : (string) $message->subject,
             'videos' => BodyAttachments::videos($message->body),
             'createdAt' => self::instant($message->created_at),

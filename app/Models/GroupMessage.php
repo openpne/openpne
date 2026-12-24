@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['group_id', 'member_id', 'in_reply_to_id', 'body'])]
+#[Fillable(['group_id', 'member_id', 'in_reply_to_id', 'body', 'sticker'])]
 class GroupMessage extends Model
 {
     /** @use HasFactory<GroupMessageFactory> */

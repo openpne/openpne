@@ -1,11 +1,12 @@
-import { Paperclip, SendHorizontal } from 'lucide-react';
-import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Paperclip, SendHorizontal, Sticker as StickerIcon } from 'lucide-react';
+import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { BLEED_EDGES } from '@/components/card';
 import { AttachmentPreview } from '@/components/compose/attachment-preview';
 import { useComposerEngaged } from '@/components/compose/compose-sheet-action';
 import { useImageUpload } from '@/components/images-field';
 import { shrink } from '@/lib/image-shrink';
+import { StickerPanel } from '@/components/stickers/sticker-panel';
 import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
@@ -17,6 +18,7 @@ import { focusAfterSend } from '@/lib/keep-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import { safeUrl } from '@/lib/safe-url';
+import { fitsSticker, type OfferedStickers } from '@/lib/stickers/layout';
 import { useDropTarget } from '@/lib/use-drop-target';
 import { cn } from '@/lib/utils';
 
@@ -41,14 +43,24 @@ function nextConversionEnd(form: HTMLFormElement): Promise<void> {
  * way is the next message, and the answer, which can arrive in the middle of an IME conversion, leaves
  * the field alone. A refusal puts the text back, on a line before what was typed since; the picked files and
  * whatever the caller staged go only once the message is written.
+ *
+ * A sticker goes alone, leaving the picked files. One made of the words in the field takes them along as
+ * a send does; one made of an offered word leaves the draft as it is.
  */
 export function ChatComposer({
     onSend,
+    onSendOffered,
+    stickers = null,
     onPutBack,
     above,
     field,
 }: {
-    onSend: (body: string, images: File[]) => Promise<void>;
+    /** `sticker` is the look the body is sent in; without one it is ordinary words. */
+    onSend: (body: string, images: File[], sticker?: string) => Promise<void>;
+    /** An offered word as a sticker, with what is written in the field staying there. */
+    onSendOffered?: (words: string, sticker: string) => Promise<void>;
+    /** Null while the site has stickers switched off. */
+    stickers?: OfferedStickers | null;
     /** The refused text is back in the field, and what was typed since stands `offset` further on. */
     onPutBack?: (offset: number) => void;
     /** Between the refusal and the attachments. */
@@ -68,6 +80,11 @@ export function ChatComposer({
     const [error, setError] = useState<string | null>(null);
     const [capNote, setCapNote] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+    const [panelOpen, setPanelOpen] = useState(false);
+    // Stands until the field is written in: whichever was touched last, a word or the field, is what the looks show.
+    const [picked, setPicked] = useState<string | null>(null);
+    const panelId = useId();
+    const panelButton = useRef<HTMLButtonElement>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const converting = useRef(false);
     useComposerHeight(form);
@@ -156,31 +173,70 @@ export function ChatComposer({
         if (sending || nothingToSend) {
             return;
         }
+        setBody('');
+        await deliver(
+            async () => {
+                await onSend(body, images);
+                // Disowns any shrink still running for the sent files, the same way remove() does.
+                select([]);
+                setShrinking(false);
+            },
+            body,
+        );
+    };
 
+    const typed = body.trim();
+    const typedFits = stickers !== null && fitsSticker(typed, stickers.maxLength);
+    const stickerWords = picked ?? (typedFits ? typed : (stickers?.words[0] ?? ''));
+
+    const sendSticker = async (look: string) => {
+        if (sending) {
+            return;
+        }
+        const fromField = picked === null && typedFits;
+        if (fromField) {
+            setBody('');
+            // Keeps the looks showing what is on its way, over the field it has just left empty.
+            setPicked(typed);
+        }
+        const sent = await deliver(async () => {
+            await (fromField ? onSend(body, [], look) : onSendOffered?.(stickerWords, look));
+        }, fromField ? body : null);
+        if (sent) {
+            setPanelOpen(false);
+            setPicked(null);
+        }
+    };
+
+    /** `taken` is what left the field for this send, and comes back if it is refused; null for nothing. Answers whether it was sent. */
+    const deliver = async (write: () => Promise<void>, taken: string | null): Promise<boolean> => {
         setSending(true);
         setError(null);
         setCapNote(null);
         setFieldErrors({});
-        setBody('');
         try {
-            await onSend(body, images);
-            // Disowns any shrink still running for the sent files, the same way remove() does.
-            select([]);
-            setShrinking(false);
+            await write();
             focusAfterSend(form.current?.querySelector('textarea'));
+
+            return true;
         } catch (failure) {
             // Rewriting the field during a conversion breaks it. Asked again after each, since one key
             // can end a conversion and start the next.
             while (converting.current && form.current !== null) {
                 await nextConversionEnd(form.current);
             }
-            putBack(body);
+            if (taken !== null) {
+                setPicked(null);
+                putBack(taken);
+            }
             const errors = failure instanceof SendFailed ? failure.errors : {};
             const tooLarge = failure instanceof SendFailed && failure.status === 413;
             setFieldErrors(errors);
             // The attachments render their own message; anything else — a refused reply id included —
             // surfaces here, and the staging stays for the member to resend or take back.
             setError(errors.body ?? errors.reply_to_message_id ?? (imageErrorIn(errors) === '' ? t(tooLarge ? 'Too large to send. Shorten the text or reduce the attachments.' : 'Could not send. Try again.') : null));
+
+            return false;
         } finally {
             setSending(false);
         }
@@ -194,6 +250,16 @@ export function ChatComposer({
         <form
             ref={form}
             onSubmit={submit}
+            onKeyDown={(event) => {
+                // An Escape during a conversion is the input method's, and one a mention list has taken arrives prevented.
+                if (event.key === 'Escape' && panelOpen && !converting.current && !event.defaultPrevented) {
+                    const inPanel = event.target instanceof Element && event.target.closest('[role="group"]') !== null;
+                    setPanelOpen(false);
+                    if (inPanel) {
+                        panelButton.current?.focus();
+                    }
+                }
+            }}
             onCompositionStart={() => {
                 converting.current = true;
             }}
@@ -251,6 +317,17 @@ export function ChatComposer({
                     )}
                 </div>
             )}
+            {panelOpen && stickers !== null && (
+                <StickerPanel
+                    id={panelId}
+                    offered={stickers}
+                    words={stickerWords}
+                    typedTooLong={picked === null && typed !== '' && !typedFits}
+                    sending={sending}
+                    onWords={setPicked}
+                    onSend={(look) => void sendSticker(look)}
+                />
+            )}
             <div className="flex items-end gap-2">
                 {/* The button is the whole control: the input carries no label and no tab stop of its own. */}
                 <input ref={fileInput} type="file" multiple onChange={attach} tabIndex={-1} aria-hidden className="sr-only" />
@@ -266,8 +343,27 @@ export function ChatComposer({
                         <Paperclip className="size-5" aria-hidden />
                     </Button>
                 </Tip>
+                {stickers !== null && (
+                    <Tip label={t('Stickers')}>
+                        <Button
+                            ref={panelButton}
+                            variant="ghost"
+                            size="icon"
+                            tone="muted"
+                            aria-expanded={panelOpen}
+                            aria-controls={panelOpen ? panelId : undefined}
+                            onClick={() => setPanelOpen(!panelOpen)}
+                            className="-ml-2 shrink-0"
+                        >
+                            <StickerIcon className="size-5" aria-hidden />
+                        </Button>
+                    </Tip>
+                )}
                 <div className="min-w-0 flex-1">
-                    {field(body, setBody)}
+                    {field(body, (next) => {
+                        setBody(next);
+                        setPicked(null);
+                    })}
                 </div>
                 <Tip label={t('Send')}>
                     <Button type="submit" size="icon" disabled={sending || nothingToSend} aria-busy={sending} className="shrink-0">

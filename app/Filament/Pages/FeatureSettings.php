@@ -188,6 +188,10 @@ class FeatureSettings extends Page
                 $toggle->helperText(__('Off until switched on. Switching it off hides the Files page; URLs already pasted into posts keep working.'));
             }
 
+            if ($feature === Feature::Stickers) {
+                $toggle->helperText(__('Switching it off takes stickers away from the message box. Stickers already sent stay as they are.'));
+            }
+
             $fields[] = $toggle;
         }
 
@@ -204,6 +208,7 @@ class FeatureSettings extends Page
             Feature::Timeline => TimelineSettings::class,
             Feature::Group => GroupSettings::class,
             Feature::Reactions => SiteReactionResource::class,
+            Feature::Stickers => StickerSettings::class,
             default => null,
         };
     }

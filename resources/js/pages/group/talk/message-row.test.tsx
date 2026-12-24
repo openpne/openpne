@@ -31,7 +31,7 @@ afterEach(() => delete (navigator as { clipboard?: unknown }).clipboard);
 const message: TalkMessage = {
     id: 7,
     cursor: '7',
-    body: 'Bring the good rope',
+    body: 'Bring the good rope', sticker: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     mentions: [],
     images: [],
@@ -470,4 +470,15 @@ test('a reply to an AI account marks the name it quotes', () => {
     renderRow({ inReplyTo: { deleted: false, id: 5, cursor: '5', author: { ...message.author!, isAi: true }, excerpt: 'Which rope?', thumbnailUrl: null } });
 
     expect(screen.getByRole('button', { name: 'Go to the replied message: Rin AI Which rope?' })).toBeTruthy();
+});
+
+test('a sticker is a picture named by its words, and one in a look this screen does not know is its words', () => {
+    renderRow({ body: 'Thank you!', sticker: 'pop', editedAt: '2026-08-16T10:05:00+09:00' });
+    expect(screen.getByRole('img', { name: 'Thank you!' })).toBeTruthy();
+    expect(screen.getByText('(Edited)')).toBeTruthy();
+    cleanup();
+
+    renderRow({ body: 'Thank you!', sticker: 'later' });
+    expect(screen.queryByRole('img', { name: 'Thank you!' })).toBeNull();
+    expect(screen.getByText('Thank you!')).toBeTruthy();
 });

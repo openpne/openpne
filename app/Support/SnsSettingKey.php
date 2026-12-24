@@ -6,6 +6,8 @@ namespace App\Support;
 
 use App\Features\GroupTalk\GroupTalkNotifyMode;
 use App\Features\Profile\ProfileVisibilityPolicy;
+use App\Features\Stickers\StickerLook;
+use App\Features\Stickers\WordSticker;
 
 /**
  * The closed registry of site-wide settings in `sns_settings`; the stored row is the single source of
@@ -146,6 +148,14 @@ enum SnsSettingKey: string
     /** Off by default, the one unit that is (docs/internals/feature-toggles.md, "Storage"). */
     case FeatureUploadFileEnabled = 'feature_upload_file_enabled';
 
+    case FeatureStickersEnabled = 'feature_stickers_enabled';
+
+    /** The words offered for a sticker, one a line. */
+    case StickerWords = 'sticker_words';
+
+    /** The StickerLook values offered, comma-separated. */
+    case StickerLooks = 'sticker_looks';
+
     /**
      * Off by default: it makes the server request URLs written in bodies, private bodies as well as
      * open ones (docs/internals/link-cards.md, "The setting").
@@ -247,7 +257,8 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
+            self::StickerWords, self::StickerLooks => SettingGroup::Stickers,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled => SettingGroup::LinkCard,
             self::AiAccountsEnabled, self::AiAccountLimit => SettingGroup::Ai,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
@@ -318,7 +329,8 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureUploadFileEnabled => null,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeatureUploadFileEnabled => null,
+            self::StickerWords, self::StickerLooks => null,
             self::AiAccountsEnabled, self::AiAccountLimit => null,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile => null,
@@ -373,7 +385,7 @@ enum SnsSettingKey: string
             SettingGroup::Auth, SettingGroup::Surface, SettingGroup::Features,
             SettingGroup::Branding, SettingGroup::LoginScreen, SettingGroup::ModernInsert,
             SettingGroup::Ai, SettingGroup::LandingPage,
-            SettingGroup::GroupTalk, SettingGroup::Images, SettingGroup::Theme,
+            SettingGroup::GroupTalk, SettingGroup::Images, SettingGroup::Stickers, SettingGroup::Theme,
             SettingGroup::Capacity => false,
         };
     }
@@ -464,8 +476,10 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled => true,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled => true,
             self::FeatureUploadFileEnabled => false,
+            self::StickerWords => WordSticker::shippedWords(),
+            self::StickerLooks => StickerLook::values(),
             // Unbranded until an administrator sets it: the Modern shell keeps its built-in color and
             // both surfaces show the generated icon.
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
@@ -505,10 +519,12 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => (bool) $value,
+            self::StickerWords => implode("\n", WordSticker::lines((string) $value)) ?: WordSticker::shippedWords(),
+            self::StickerLooks => array_values(array_intersect(StickerLook::values(), (array) $value)),
             // A non-numeric submission lands on 0, the safe side of a cap.
             self::AiAccountLimit => (int) (is_string($value) ? trim($value) : $value),
             self::MemberCapacity, self::AiAccountCapacity => self::capacity($value),
@@ -532,10 +548,13 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => $value ? '1' : '0',
+            // The shipped words follow each reader's language, which saving them as they stand would freeze in the administrator's.
+            self::StickerWords => $value === WordSticker::shippedWords() ? '' : (string) $value,
+            self::StickerLooks => implode(',', (array) $value),
             self::AiAccountLimit, self::DiarySearchPeriodDays => (string) (int) $value,
             self::MemberCapacity, self::AiAccountCapacity => $value === null ? '' : (string) max(0, (int) $value),
             // A backed enum cannot be cast with (string); store its backing value.
@@ -586,10 +605,13 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled => $value !== '0',
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled => $value !== '0',
             // The same direction: the shrink is on unless an operator turned it off.
             self::ImageUploadBrowserShrink => $value !== '0',
             self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault => $value !== '0',
+            self::StickerWords => $value === '' ? $this->default() : $value,
+            // None left that this version knows reads as every look, since a composer without one has nothing to offer.
+            self::StickerLooks => array_values(array_intersect(StickerLook::values(), explode(',', $value))) ?: $this->default(),
             // The value is a path segment: a package not on disk, or a name outside OpenPNE 3's rule, reads as the default skin.
             self::ClassicTheme => ClassicThemes::find($value) === null ? '' : $value,
             default => $value,
@@ -650,6 +672,9 @@ enum SnsSettingKey: string
             self::FeatureMcpEnabled => __('MCP server'),
             self::FeatureReactionsEnabled => __('Reactions'),
             self::FeatureBlockEnabled => __('Access block'),
+            self::FeatureStickersEnabled => __('Stickers'),
+            self::StickerWords => __('Words offered for a sticker'),
+            self::StickerLooks => __('Looks offered for a sticker'),
             self::FeatureUploadFileEnabled => __('File upload'),
             self::BrandColor => __('Brand color'),
             self::BrandLogoFile => __('Square logo'),
@@ -693,12 +718,12 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeatureUploadFileEnabled,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
             self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice,
             self::GroupTalkNotifyDefault, self::GroupTopicCommentReply, self::GroupEventCommentReply,
-            self::ImageUploadBrowserShrink, self::ClassicTheme,
+            self::ImageUploadBrowserShrink, self::ClassicTheme, self::StickerWords, self::StickerLooks,
             self::MemberCapacity, self::AiAccountCapacity => false,
         };
     }

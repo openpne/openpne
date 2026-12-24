@@ -2,6 +2,8 @@
 
 namespace App\Features\DirectMessage;
 
+use App\Features\Stickers\StickerLook;
+
 /**
  * `parentId` / `threadId` carry OpenPNE 3's reply links (`return_message_id` / `thread_message_id`).
  * A null `subject` is a message with no subject at all, which the storage keeps distinct from the
@@ -15,5 +17,6 @@ final readonly class DirectMessageComposeData
         public string $body,
         public ?int $parentId = null,
         public ?int $threadId = null,
+        public ?StickerLook $sticker = null,
     ) {}
 }

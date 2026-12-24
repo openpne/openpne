@@ -35,6 +35,9 @@ where it is attached.
 the pin test requires it of every route whose name holds `.reactions.`. Off, it empties the chips and
 the vocabulary a page is handed ([reactions.md](reactions.md#the-vocabulary)).
 
+`stickers` owns no route either: off, the composers are not handed anything to offer and a look sent all
+the same is dropped, while a message already sent keeps its own ([stickers.md](stickers.md)).
+
 Deliberately **not** gated: the shared compose preview (its store path gates per feature),
 member profiles, the block list and the lifting of a block
 ([below](#what-a-disabled-unit-does-not-change)), and the `/m/*` compat redirects (their canonical target answers).

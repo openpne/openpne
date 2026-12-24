@@ -15,6 +15,7 @@ use App\Features\DirectMessage\Queries\RecipientCandidates;
 use App\Features\DirectMessage\Serializers\ConversationListSerializer;
 use App\Features\DirectMessage\Serializers\ConversationMessageSerializer;
 use App\Features\DirectMessage\Serializers\DirectMessageSerializer;
+use App\Features\Stickers\WordSticker;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DirectMessage\MarkConversationReadRequest;
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
@@ -88,7 +89,7 @@ class ConversationController extends Controller
         try {
             $message = $action(
                 $viewer,
-                $lineage($viewer, $counterpart, $request->validated('body')),
+                $lineage($viewer, $counterpart, $request->validated('body'), $request->sticker()),
                 asDraft: false,
                 images: $request->pickedImages(),
             );
@@ -164,6 +165,7 @@ class ConversationController extends Controller
                     : $query->around($viewer, $counterpart, ConversationCursor::of($anchor)),
                 $viewer,
             ),
+            'stickers' => WordSticker::offered(),
             'anchor' => $anchor === null ? null : (int) $anchor->getKey(),
             // A refused pair gets no composer rather than one shown dead.
             'canSend' => $counterpart !== null && DirectMessageAccess::canSend($viewer, $counterpart),

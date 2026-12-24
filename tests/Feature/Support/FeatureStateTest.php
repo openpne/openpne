@@ -93,6 +93,7 @@ class FeatureStateTest extends TestCase
             'reactions' => true,
             'block' => true,
             'uploadFile' => false,
+            'stickers' => true,
         ], Feature::enabledMap());
     }
 
