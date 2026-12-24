@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Home;
 
+use App\Features\GroupEvent\Queries\JoinedEventsAhead;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -12,8 +13,10 @@ use App\Models\Member;
 use App\Support\Feature;
 use App\Support\ModernHome;
 use App\Support\SnsSettingKey;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -103,6 +106,22 @@ class HomeJoinedEventsTest extends TestCase
         $event->participants()->attach($this->viewer);
 
         return $event;
+    }
+
+    public function test_a_day_whose_midnight_a_clock_change_skips_keeps_its_events(): void
+    {
+        $zone = date_default_timezone_get();
+        date_default_timezone_set('America/Santiago');
+
+        try {
+            Carbon::setTestNow('2026-09-06 12:00:00');
+            $event = $this->joined([]);
+            DB::table('group_events')->where('id', $event->getKey())->update(['open_date' => '2026-09-06 00:00:00']);
+
+            $this->assertSame([$event->getKey()], app(JoinedEventsAhead::class)($this->viewer, CarbonImmutable::now())->modelKeys());
+        } finally {
+            date_default_timezone_set($zone);
+        }
     }
 
     /** @return list<int> */

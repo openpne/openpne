@@ -24,7 +24,9 @@ final class JoinedEventsAhead
     {
         return GroupEvent::query()
             ->whereIn('id', DB::table('group_event_members')->where('member_id', $member->getKey())->select('group_event_id'))
-            ->where('open_date', '>=', $day->startOfDay())
+            // The date, not startOfDay(): where a clock change skips midnight, that is 01:00, past an
+            // imported event of the day.
+            ->where('open_date', '>=', $day->toDateString())
             ->tap(fn ($query) => BoardReadScope::apply($query, $member))
             ->orderBy('open_date')
             // An event without a time leads its day: null sorts first on every engine served.
