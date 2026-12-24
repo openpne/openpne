@@ -5,7 +5,13 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Content\ContentScreen;
+use App\Admin\Dashboard\Dashboard;
+use App\Admin\Files\FileListScreen;
+use App\Admin\Groups\GroupListScreen;
+use App\Admin\Items\ItemsScreen;
+use App\Admin\Members\InviteMembers;
 use App\Admin\Members\MemberListScreen;
+use App\Admin\Operations\OperationHistoryScreen;
 use App\Admin\Settings\Screens;
 use App\Admin\Settings\SettingsScreen;
 use Filament\Events\ServingFilament;
@@ -24,13 +30,30 @@ final class AdminApp
 {
     /** @var list<class-string<Screen>> */
     public const SCREENS = [
+        Dashboard::class,
         MemberListScreen::class,
+        InviteMembers::class,
         ContentScreen::class,
+        FileListScreen::class,
+        GroupListScreen::class,
+        OperationHistoryScreen::class,
+        ...self::ITEMS,
         ...self::SETTINGS,
+    ];
+
+    /** @var list<class-string<ItemsScreen>> */
+    public const ITEMS = [
+        Items\Navigations::class,
+        Items\Gadgets::class,
+        Items\Profiles::class,
+        Items\GroupCategories::class,
+        Items\SiteReactions::class,
+        Items\SiteStickers::class,
     ];
 
     /** @var list<class-string<SettingsScreen>> */
     public const SETTINGS = [
+        Screens\GadgetLayoutSettings::class,
         Screens\RegistrationSettings::class,
         Screens\MemberPrivacySettings::class,
         Screens\TimelineSettings::class,
@@ -46,12 +69,19 @@ final class AdminApp
         return self::bySlug(self::SETTINGS);
     }
 
+    /** @return array<string, class-string<ItemsScreen>> by the last part of the address */
+    public static function items(): array
+    {
+        return self::bySlug(self::ITEMS);
+    }
+
     /** Whether a URL opens a screen of this app, so that a visit can swap it in. */
     public static function serves(string $url): bool
     {
-        $path = Str::after((string) strtok($url, '?#'), url('/admin').'/');
+        $url = (string) strtok($url, '?#');
+        $panel = url('/admin');
 
-        return self::servesPath($path);
+        return ($url === $panel || str_starts_with($url, $panel.'/')) && self::servesPath(substr($url, strlen($panel)));
     }
 
     /**
@@ -60,7 +90,7 @@ final class AdminApp
      */
     public static function answers(Request $request): bool
     {
-        return self::servesPath(Str::after($request->path(), 'admin/'))
+        return self::servesPath(Str::after('/'.$request->path(), '/admin'))
             || (! $request->isMethod('GET') && array_any(self::SCREENS, static fn (string $screen): bool => $request->is('admin/'.$screen::slug().'/*')));
     }
 
@@ -121,9 +151,10 @@ final class AdminApp
             ])->all());
     }
 
+    /** @param  string  $path  what follows /admin */
     private static function servesPath(string $path): bool
     {
-        return array_any(self::SCREENS, static fn (string $screen): bool => $screen::serves($path));
+        return array_any(self::SCREENS, static fn (string $screen): bool => $screen::serves(trim($path, '/')));
     }
 
     /**

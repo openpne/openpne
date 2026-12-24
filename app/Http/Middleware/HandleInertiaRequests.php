@@ -84,6 +84,7 @@ class HandleInertiaRequests extends Middleware
             return [
                 ...parent::share($request),
                 'name' => fn () => sns_name(),
+                'panelName' => fn () => sns_name().' '.__('Admin panel'),
                 'navigation' => fn () => AdminApp::navigation(),
                 'flash' => [
                     'status' => fn () => $request->session()->get('status'),

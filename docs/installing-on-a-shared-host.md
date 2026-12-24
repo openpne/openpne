@@ -156,8 +156,9 @@ site's first member and its administrator, and land on the admin panel.
 - **Mail**, answered "later", is set in `.env` as [installing.md](installing.md#7-mail) says, with
   the control panel's file manager or an editor over SSH. Until then the site sends none, and what
   needs it, a forgotten password and an invitation by mail among them, does not work.
-- **Requiring two-factor authentication of administrators** is a line in `.env`:
-  [installing.md](installing.md#after-the-install).
+- **Keep the site safe**: go through [the list in installing.md](installing.md#keep-the-site-safe) before
+  the first members come. Requiring two-factor authentication of administrators, a line in `.env`, is
+  there too.
 - **`php artisan openpne:check`**, in `~/openpne/site`, says what the site lacks and how to put it
   right. Where `~/openpne` lies inside a folder the host serves at another address, give the address
   that shows `~/openpne`, so that it checks nothing can be read through it:
@@ -245,7 +246,7 @@ chmod o-rwx openpne-4.0.0-alpha.N/bootstrap/cache
 
 Where a line prints an error, a full disk for one, stop: [If a step fails](#if-a-step-fails) says
 how to open the site again. A theme or any other file you or the host added to the release comes
-along as [updating.md](updating.md#from-a-release-archive) says. A change you made to the release's own
+along as [updating.md](updating.md#get-the-release-ready) says. A change you made to the release's own
 code does not come along: [updating-with-an-agent.md](updating-with-an-agent.md) says how to build an
 archive that has it, before step 1.
 

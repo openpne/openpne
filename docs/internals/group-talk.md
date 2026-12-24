@@ -213,7 +213,10 @@ A message says little on its own, so a result is a `?m=` link: the talk opens on
 what was said around it. A long message is quoted from just before the term
 ([`SearchExcerpt`](../../app/Support/SearchExcerpt.php)).
 
-The control that opens it stands in the bar that names the group (`find` in the chrome registry),
+The talks of all the joined groups are searched together on the [search screen](search.md#what-is-found),
+which the list of rooms leads to.
+
+The control that opens this one stands in the bar that names the group (`find` in the chrome registry),
 because a talk opens at its foot and the top of its page may be far away. It is Modern's alone: OpenPNE 3's
 community timeline had no search, and a Classic reader who opens the URL is sent to the talk.
 

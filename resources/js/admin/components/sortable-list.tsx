@@ -1,0 +1,204 @@
+import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { useT } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+
+interface Props<Item> {
+    items: Item[];
+    nameOf: (item: Item) => string;
+    onMove: (from: number, to: number) => void;
+    /** `handle` moves the item; it belongs at the start of the row. */
+    children: (item: Item, handle: ReactNode, index: number) => ReactNode;
+}
+
+interface Drag {
+    from: number;
+    to: number;
+    /** How far the row has been carried, in pixels of the page. */
+    by: number;
+    height: number;
+}
+
+/** How near an edge of the window a dragged row starts to scroll it. */
+const EDGE = 72;
+
+/** A list put in order by dragging a row's handle, with the arrow keys on it, or with the two buttons a press on it shows. */
+export function SortableList<Item extends { id: number }>({ items, nameOf, onMove, children }: Props<Item>) {
+    const t = useT();
+    const list = useRef<HTMLUListElement>(null);
+    const [drag, setDrag] = useState<Drag | null>(null);
+    const [said, setSaid] = useState('');
+    const stop = useRef<(() => void) | null>(null);
+    /** The item whose buttons are shown, for whoever cannot drag (WCAG 2.5.7). */
+    const [pressed, setPressed] = useState<number | null>(null);
+    const carried = useRef(false);
+    // A row moved in the document loses focus, and the next key would go nowhere.
+    const refocus = useRef<HTMLElement | null>(null);
+
+    useEffect(() => () => stop.current?.(), []);
+    useEffect(() => {
+        refocus.current?.focus();
+        refocus.current = null;
+    });
+
+    const start = (from: number) => (event: PointerEvent<HTMLElement>) => {
+        if (event.button !== 0 || !event.isPrimary || stop.current) {
+            return;
+        }
+        event.preventDefault();
+        event.currentTarget.focus();
+
+        const pointer = event.pointerId;
+        const rows = [...(list.current?.children ?? [])].map((row) => row.getBoundingClientRect());
+        const own = rows[from];
+        if (!own) {
+            return;
+        }
+        const startedAt = event.clientY + window.scrollY;
+        let y = event.clientY;
+        carried.current = false;
+        let now: Drag = { from, to: from, by: 0, height: own.height };
+        // The rows stay where they are in the document until the drop, or a touch on one of them would end.
+        const follow = () => {
+            const by = y + window.scrollY - startedAt;
+            carried.current ||= Math.abs(by) > 4;
+            const middle = own.top + own.height / 2 + by;
+            const above = rows.filter((row, index) => index !== from && row.top + row.height / 2 < middle).length;
+            now = { ...now, by, to: above };
+            setDrag(now);
+        };
+        const scroller = window.setInterval(() => {
+            const speed = y < EDGE + 56 ? -12 : y > window.innerHeight - EDGE ? 12 : 0;
+            if (speed !== 0) {
+                window.scrollBy(0, speed);
+                follow();
+            }
+        }, 16);
+        const listening = new AbortController();
+        const listen = <Name extends keyof WindowEventMap>(name: Name, listener: (event: WindowEventMap[Name]) => void) =>
+            window.addEventListener(name, listener, { signal: listening.signal });
+        const end = (drop: boolean) => {
+            window.clearInterval(scroller);
+            listening.abort();
+            stop.current = null;
+            setDrag(null);
+            if (drop && now.to !== from) {
+                onMove(from, now.to);
+            }
+        };
+        listen('pointermove', (next) => {
+            if (next.pointerId === pointer) {
+                y = next.clientY;
+                follow();
+            }
+        });
+        listen('pointerup', (next) => next.pointerId === pointer && end(true));
+        listen('pointercancel', (next) => next.pointerId === pointer && end(false));
+        listen('keydown', (next) => next.key === 'Escape' && end(false));
+        stop.current = () => end(false);
+        setDrag(now);
+    };
+
+    const moveTo = (from: number, to: number, item: Item) => {
+        if (to >= 0 && to < items.length && !drag) {
+            refocus.current = document.activeElement as HTMLElement | null;
+            setSaid(t(':name, :position of :total', { name: nameOf(item), position: to + 1, total: items.length }));
+            onMove(from, to);
+        }
+    };
+
+    const step = (from: number, item: Item) => (event: KeyboardEvent) => {
+        const to = event.key === 'ArrowUp' ? from - 1 : event.key === 'ArrowDown' ? from + 1 : null;
+        if (to === null) {
+            return;
+        }
+        event.preventDefault();
+        moveTo(from, to, item);
+    };
+
+    return (
+        <>
+            <ul ref={list} className="divide-y divide-border">
+                {items.map((item, index) => {
+                    const dragged = drag?.from === index;
+
+                    return (
+                        <li
+                            key={item.id}
+                            className={cn(
+                                'bg-card',
+                                drag && 'translate-y-(--shift)',
+                                drag && !dragged && 'transition-transform motion-reduce:transition-none',
+                                dragged && 'relative z-10 shadow-lg',
+                            )}
+                            style={{ '--shift': `${drag ? (dragged ? drag.by : shiftOf(index, drag)) : 0}px` } as CSSProperties}
+                        >
+                            {children(
+                                item,
+                                items.length > 1 && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            aria-label={t('Move :name', { name: nameOf(item) })}
+                                            aria-expanded={pressed === item.id}
+                                            title={t('Drag, press, or use the up and down arrow keys')}
+                                            className="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-field text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
+                                            onPointerDown={start(index)}
+                                            onKeyDown={step(index, item)}
+                                            onClick={() => {
+                                                if (!carried.current) {
+                                                    setPressed(pressed === item.id ? null : item.id);
+                                                }
+                                                carried.current = false;
+                                            }}
+                                        >
+                                            <GripVertical className="size-5" aria-hidden />
+                                        </button>
+                                        {pressed === item.id && (
+                                            <>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="icon"
+                                                    aria-label={t('Move up')}
+                                                    aria-disabled={index === 0}
+                                                    onClick={() => moveTo(index, index - 1, item)}
+                                                >
+                                                    <ArrowUp className={cn('size-4', index === 0 && 'opacity-40')} aria-hidden />
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="icon"
+                                                    aria-label={t('Move down')}
+                                                    aria-disabled={index === items.length - 1}
+                                                    onClick={() => moveTo(index, index + 1, item)}
+                                                >
+                                                    <ArrowDown className={cn('size-4', index === items.length - 1 && 'opacity-40')} aria-hidden />
+                                                </Button>
+                                            </>
+                                        )}
+                                    </>
+                                ),
+                                index,
+                            )}
+                        </li>
+                    );
+                })}
+            </ul>
+            <p role="status" className="sr-only">
+                {said}
+            </p>
+        </>
+    );
+}
+
+/** The rows between the two places make room. */
+function shiftOf(index: number, { from, to, height }: Drag): number {
+    if (index > from && index <= to) {
+        return -height;
+    }
+
+    return index < from && index >= to ? height : 0;
+}

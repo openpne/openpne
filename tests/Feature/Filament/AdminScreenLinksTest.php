@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Admin\Items\GroupCategories;
 use App\Admin\Settings\Screens\DiarySettings;
-use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Admin\Settings\Screens\TimelineSettings;
 use App\Features\Auth\RegistrationMode;
 use App\Filament\Pages\BrandingSettings;
@@ -13,12 +13,9 @@ use App\Filament\Pages\DesignSettings;
 use App\Filament\Pages\FeatureSettings;
 use App\Filament\Pages\GroupSettings;
 use App\Filament\Pages\HtmlInsertionSettings;
-use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\LandingPageSettings;
 use App\Filament\Pages\LoginScreenSettings;
 use App\Filament\Pages\ThemeSettings;
-use App\Filament\Resources\GroupCategories\GroupCategoryResource;
-use App\Filament\Resources\Groups\Pages\ListGroups;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Filament\Facades\Filament;
@@ -62,9 +59,7 @@ class AdminScreenLinksTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, $registration->value);
 
         $links = [
-            InviteMembers::class => [RegistrationSettings::getUrl()],
-            ListGroups::class => [GroupSettings::getUrl(), GroupCategoryResource::getUrl('index')],
-            GroupSettings::class => [GroupCategoryResource::getUrl('index')],
+            GroupSettings::class => [GroupCategories::getUrl()],
             LoginScreenSettings::class => [LandingPageSettings::getUrl()],
             LandingPageSettings::class => [LoginScreenSettings::getUrl()],
             FeatureSettings::class => [DiarySettings::getUrl(), TimelineSettings::getUrl(), GroupSettings::getUrl()],
@@ -73,7 +68,6 @@ class AdminScreenLinksTest extends TestCase
             HtmlInsertionSettings::class => [DesignSettings::getUrl()],
         ];
         $opens = [
-            InviteMembers::getUrl() => InviteMembers::canAccess(),
             LandingPageSettings::getUrl() => LandingPageSettings::canAccess(),
             LoginScreenSettings::getUrl() => LoginScreenSettings::canAccess(),
             ThemeSettings::getUrl() => ThemeSettings::canAccess(),

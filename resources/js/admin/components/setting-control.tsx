@@ -1,3 +1,4 @@
+import { LayoutChoice } from '@/admin/components/layout-choice';
 import { Toggle } from '@/admin/components/toggle';
 import { Field, RadioCardGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -15,7 +16,7 @@ interface Common {
 export type SettingField =
     | (Common & { kind: 'toggle'; value: boolean })
     | (Common & { kind: 'number'; value: number; min: number; max: number })
-    | (Common & { kind: 'choice'; value: string; options: { value: string; label: string; description?: string }[] });
+    | (Common & { kind: 'choice' | 'layout'; value: string; options: { value: string; label: string; description?: string }[] });
 
 interface Props {
     field: SettingField;
@@ -42,6 +43,8 @@ export function SettingControl({ field, value, error, onChange }: Props) {
                     />
                 </Field>
             );
+        case 'layout':
+            return <LayoutChoice field={field} value={String(value)} error={error} onChange={onChange} />;
         case 'choice':
             return (
                 <div className="space-y-2">

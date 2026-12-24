@@ -2,24 +2,22 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Admin\Members\InviteMembers;
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\Actions\IssueResult;
 use App\Features\Auth\CapacityState;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationTokenSource;
-use App\Filament\Pages\InviteMembers;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Notifications\Auth\MemberCapacityRequestNotification;
 use App\Notifications\Auth\RegistrationLinkNotification;
 use App\Support\SnsSettingKey;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -240,15 +238,10 @@ class MemberCapacityTest extends TestCase
     public function test_admin_invites_fill_the_free_seats_and_report_the_rest(): void
     {
         Notification::fake();
-        Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
         $this->cap(3);
 
-        Livewire::test(InviteMembers::class)
-            ->fillForm(['emails' => "a@example.com\nb@example.com\nc@example.com"])
-            ->call('send')
-            ->assertHasNoErrors()
-            ->assertNotified();
+        $this->post(InviteMembers::getUrl(), ['emails' => "a@example.com\nb@example.com\nc@example.com"])->assertSessionHasNoErrors()->assertSessionHas('error');
 
         $this->assertDatabaseCount('registration_tokens', 2);
         $this->assertDatabaseMissing('registration_tokens', ['email' => 'c@example.com']);
@@ -258,14 +251,11 @@ class MemberCapacityTest extends TestCase
     public function test_the_admin_invite_page_shows_the_full_notice_instead_of_the_form(): void
     {
         Notification::fake();
-        Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
         $this->cap(1);
         Member::factory()->create();
 
-        Livewire::test(InviteMembers::class)
-            ->assertSee(__('The site is at its member capacity, so no one can be invited.'))
-            ->assertDontSee(__('Send invitations'));
+        $this->get(InviteMembers::getUrl())->assertInertia(fn (AssertableInertia $page) => $page->where('full', true));
 
         $this->assertDatabaseCount('registration_tokens', 0);
         Notification::assertNothingSent();

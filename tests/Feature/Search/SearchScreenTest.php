@@ -6,9 +6,12 @@ use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Search\Queries\SearchEntries;
 use App\Features\Search\SearchKind;
 use App\Models\Diary;
+use App\Models\DirectMessage;
+use App\Models\DirectMessageRecipient;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupMember;
+use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
@@ -45,6 +48,9 @@ class SearchScreenTest extends TestCase
 
         $this->setSnsSetting(SnsSettingKey::FeatureTimelineEnabled, false);
         $this->setSnsSetting(SnsSettingKey::FeatureGroupEnabled, false);
+        $this->get('/search')->assertRedirect('/search/message');
+
+        $this->setSnsSetting(SnsSettingKey::FeatureDirectMessageEnabled, false);
         $this->get('/search')->assertRedirect('/member/search');
     }
 
@@ -70,6 +76,8 @@ class SearchScreenTest extends TestCase
         $this->get('/search/event?keyword=tea')->assertRedirect('/communityEvent/search?keyword=tea');
         $this->get('/search/group?keyword=tea')->assertRedirect('/groups?keyword=tea');
         $this->get('/search/timeline?keyword=tea')->assertRedirect('/timeline');
+        $this->get('/search/talk?keyword=tea')->assertRedirect('/groups/mine');
+        $this->get('/search/message?keyword=tea')->assertRedirect('/message');
     }
 
     public function test_a_guest_is_sent_to_log_in(): void
@@ -88,13 +96,18 @@ class SearchScreenTest extends TestCase
     {
         $group = Group::factory()->create(['name' => 'Green tea club', 'topic_read_access' => TopicReadAccess::Everyone]);
         Group::factory()->create(['name' => 'Coffee club']);
+        $this->join($group);
         $ids = [
             'diary' => Diary::factory()->create(['title' => 'Note', 'body' => 'some green TEA', 'visibility' => Visibility::Members])->getKey(),
             'timeline' => TimelinePost::factory()->create(['body' => 'tea, then green', 'visibility' => Visibility::Members])->getKey(),
             'topic' => GroupTopic::factory()->for($group)->create(['name' => 'Green tea', 'body' => 'x'])->getKey(),
             'event' => GroupEvent::factory()->for($group)->create(['name' => 'Party', 'body' => 'green tea'])->getKey(),
             'group' => $group->getKey(),
+            'talk' => $this->talk($group, 'Green tea?')->getKey(),
+            'message' => $this->received('a tea of green')->getKey(),
         ];
+        $this->talk($group, 'black tea');
+        $this->received('black tea');
         Diary::factory()->create(['title' => 'tea', 'body' => 'black', 'visibility' => Visibility::Members]);
         TimelinePost::factory()->create(['body' => 'black tea', 'visibility' => Visibility::Members]);
         GroupTopic::factory()->for($group)->create(['name' => 'Black tea', 'body' => 'x']);
@@ -103,7 +116,7 @@ class SearchScreenTest extends TestCase
         $this->search($kind, 'green　tea')
             ->assertInertia(fn ($page) => $page->component('search/index')
                 ->where('kind', $kind)
-                ->where('searchKinds', ['diary', 'timeline', 'topic', 'event', 'group'])
+                ->where('searchKinds', ['diary', 'timeline', 'topic', 'event', 'group', 'talk', 'message'])
                 ->has('entries.data', 1)
                 ->where('entries.data.0.id', $ids[$kind])
                 ->where('entries.searchedTo', null));
@@ -169,17 +182,140 @@ class SearchScreenTest extends TestCase
         $this->assertSame([$event->getKey()], $this->found('event', 'tea'));
     }
 
+    /** An open group's talk may be read by anyone, but a list of talks holds the joined ones. */
+    public function test_only_the_talks_the_reader_has_joined_are_searched(): void
+    {
+        [$mine, $closed] = Group::factory()->count(2)->create(['topic_read_access' => TopicReadAccess::MembersOnly])->all();
+        $open = Group::factory()->create(['topic_read_access' => TopicReadAccess::Everyone]);
+        $asked = Group::factory()->create();
+        DB::table('group_join_requests')->insert(['group_id' => $asked->getKey(), 'member_id' => $this->viewer->getKey(), 'created_at' => now()]);
+        foreach ([$closed, $open, $asked] as $group) {
+            $this->talk($group, 'tea');
+        }
+        $this->assertSame([], $this->found('talk', 'tea'));
+
+        $membership = $this->join($mine);
+        $message = $this->talk($mine, 'tea');
+        $this->search('talk', 'tea')->assertInertia(fn ($page) => $page
+            ->has('entries.data', 1)
+            ->where('entries.data.0.id', $message->getKey())
+            ->where('entries.data.0.author.id', $message->member_id)
+            ->where('entries.data.0.group', ['id' => $mine->getKey(), 'name' => $mine->name]));
+
+        $membership->delete();
+        $this->assertSame([], $this->found('talk', 'tea'));
+    }
+
+    /** The talk hides neither, and a message removed or edited is found as it is now. */
+    public function test_the_talk_is_searched_as_it_is_read(): void
+    {
+        $group = Group::factory()->create();
+        $this->join($group);
+        $blocker = Member::factory()->create();
+        $this->block($blocker);
+        $byBlocker = $this->talk($group, 'tea', ['member_id' => $blocker->getKey()]);
+        $byWithdrawn = $this->talk($group, 'tea', ['member_id' => null]);
+        $this->talk($group, 'tea')->delete();
+        $this->talk($group, 'tea')->update(['body' => 'coffee']);
+
+        $this->assertSame([$byWithdrawn->getKey(), $byBlocker->getKey()], $this->found('talk', 'tea'));
+    }
+
+    public function test_only_the_readers_own_side_of_their_own_messages_is_searched(): void
+    {
+        [$friend, $other] = Member::factory()->count(2)->create()->all();
+        $received = $this->message($friend, $this->viewer, 'tea');
+        $sent = $this->message($this->viewer, $friend, 'tea');
+
+        $this->message($friend, $other, 'tea');
+        $this->message($friend, $this->viewer, 'tea', receipt: ['recipient_deleted_at' => now()]);
+        $this->message($friend, $this->viewer, 'tea', receipt: ['recipient_deleted_at' => now(), 'recipient_purged_at' => now()]);
+        $this->message($this->viewer, $friend, 'tea', ['sender_deleted_at' => now()]);
+        $this->message($this->viewer, $friend, 'tea', ['sender_deleted_at' => now(), 'sender_purged_at' => now()]);
+        DirectMessage::factory()->draft()->create(['sender_id' => $this->viewer->getKey(), 'draft_recipient_id' => $friend->getKey(), 'body' => 'tea']);
+        DirectMessage::factory()->draft()->create(['sender_id' => $friend->getKey(), 'draft_recipient_id' => $this->viewer->getKey(), 'body' => 'tea']);
+        // The other side's trash is the other side's.
+        $kept = $this->message($this->viewer, $friend, 'tea', receipt: ['recipient_deleted_at' => now(), 'recipient_purged_at' => now()]);
+
+        $this->assertSame([$kept->getKey(), $sent->getKey(), $received->getKey()], $this->found('message', 'tea'));
+    }
+
+    public function test_a_message_names_the_conversation_it_opens_in(): void
+    {
+        [$friend, $second, $withdrawn] = Member::factory()->count(3)->create()->all();
+        $received = $this->message($friend, $this->viewer, 'tea');
+        $sent = $this->message($this->viewer, $friend, 'tea');
+        $toTwo = $this->message($this->viewer, $withdrawn, 'tea');
+        DirectMessageRecipient::factory()->create(['direct_message_id' => $toTwo->getKey(), 'recipient_id' => $second->getKey()]);
+        $gone = $this->message($withdrawn, $this->viewer, 'tea');
+        $withdrawn->delete();
+        // A block leaves the conversation readable.
+        $this->block($friend);
+
+        $rows = array_map(fn (array $row): array => [$row['id'], $row['isOwn'], $row['counterpart']['id'] ?? null],
+            $this->search('message', 'tea')->inertiaPage()['props']['entries']['data']);
+        $this->assertSame([
+            [$gone->getKey(), false, null],
+            [$toTwo->getKey(), true, $second->getKey()],
+            [$sent->getKey(), true, $friend->getKey()],
+            [$received->getKey(), false, $friend->getKey()],
+        ], $rows);
+
+        foreach ($rows as [$id, , $counterpart]) {
+            $this->get('/messages/'.($counterpart ?? 'withdrawn')."?m={$id}")->assertInertia(fn ($page) => $page->where('anchor', $id));
+        }
+    }
+
+    public function test_a_letters_subject_is_searched_with_its_body(): void
+    {
+        $letter = $this->received('come along', ['subject' => 'Tea party']);
+
+        $this->search('message', 'tea along')->assertInertia(fn ($page) => $page
+            ->has('entries.data', 1)
+            ->where('entries.data.0.id', $letter->getKey())
+            ->where('entries.data.0.excerpt', 'Tea party come along'));
+    }
+
+    /** Each side is read by itself, so a page is cut from the two together. */
+    public function test_pages_of_messages_take_from_both_sides_without_a_gap_or_a_repeat(): void
+    {
+        $friend = Member::factory()->create();
+        $expected = [];
+        foreach (range(1, 17) as $i) {
+            $message = $i % 3 === 0 ? $this->message($this->viewer, $friend, 'tea') : $this->received('tea');
+            array_unshift($expected, $message->getKey());
+        }
+        // Upgraded data may carry two receipts for one message.
+        DirectMessageRecipient::factory()->create(['direct_message_id' => $expected[4], 'recipient_id' => $this->viewer->getKey()]);
+
+        foreach ([3, 100] as $window) {
+            $found = [];
+            $before = null;
+            $requests = 0;
+            do {
+                $page = app(SearchEntries::class)($this->viewer, SearchKind::Message, ['tea'], $before, $window, perPage: 4);
+                $this->assertLessThanOrEqual(4, $page->rows->count());
+                array_push($found, ...$page->rows->modelKeys());
+                $before = $page->next;
+            } while ($before !== null && ++$requests < 30);
+
+            $this->assertSame($expected, $found);
+        }
+    }
+
     public function test_a_kind_the_site_switched_off_has_no_tab_and_answers_404(): void
     {
         $this->setSnsSetting(SnsSettingKey::DiarySearchEnabled, false);
         $this->setSnsSetting(SnsSettingKey::FeatureGroupTopicEnabled, false);
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupTalkEnabled, false);
         $this->actingAs($this->viewer);
 
         $this->get('/search/diary?keyword=tea')->assertNotFound();
         $this->get('/search/topic?keyword=tea')->assertNotFound();
+        $this->get('/search/talk?keyword=tea')->assertNotFound();
         $this->get('/search/nothing?keyword=tea')->assertNotFound();
-        $this->get('/search/timeline')->assertInertia(fn ($page) => $page->where('searchKinds', ['timeline', 'event', 'group']));
-        $this->get('/member/search')->assertInertia(fn ($page) => $page->where('searchKinds', ['timeline', 'event', 'group']));
+        $this->get('/search/timeline')->assertInertia(fn ($page) => $page->where('searchKinds', ['timeline', 'event', 'group', 'message']));
+        $this->get('/member/search')->assertInertia(fn ($page) => $page->where('searchKinds', ['timeline', 'event', 'group', 'message']));
     }
 
     public function test_the_diary_search_period_holds_here_too(): void
@@ -235,6 +371,7 @@ class SearchScreenTest extends TestCase
     public function test_windows_meet_without_a_gap_or_a_repeat(string $kind): void
     {
         $group = Group::factory()->create(['name' => 'plain', 'topic_read_access' => TopicReadAccess::Everyone, 'created_at' => '2020-01-01 00:00:00']);
+        $this->join($group);
         $expected = [];
         foreach (range(1, 14) as $i) {
             $at = CarbonImmutable::create(2026, 6, 1)->addSeconds(intdiv($i, 4));
@@ -245,6 +382,8 @@ class SearchScreenTest extends TestCase
                 'topic' => GroupTopic::factory()->for($group)->create(['name' => $word, 'body' => 'x', 'bumped_at' => $at]),
                 'event' => GroupEvent::factory()->for($group)->create(['name' => $word, 'body' => 'x', 'bumped_at' => $at]),
                 'group' => Group::factory()->create(['name' => $word, 'created_at' => $at]),
+                'talk' => $this->talk($group, $word, ['created_at' => $at]),
+                'message' => $this->received($word, ['created_at' => $at]),
             };
             if (str_starts_with($word, 'tea')) {
                 array_unshift($expected, $row->getKey());
@@ -276,6 +415,35 @@ class SearchScreenTest extends TestCase
     private function found(string $kind, string $keyword): array
     {
         return array_column($this->search($kind, $keyword)->assertOk()->inertiaPage()['props']['entries']['data'], 'id');
+    }
+
+    private function join(Group $group): GroupMember
+    {
+        return GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => $this->viewer->getKey()]);
+    }
+
+    /** @param  array<string, mixed>  $more */
+    private function talk(Group $group, string $body, array $more = []): GroupMessage
+    {
+        return GroupMessage::factory()->for($group)->create(['body' => $body, ...$more]);
+    }
+
+    /** @param  array<string, mixed>  $more */
+    private function received(string $body, array $more = []): DirectMessage
+    {
+        return $this->message(Member::factory()->create(), $this->viewer, $body, $more);
+    }
+
+    /**
+     * @param  array<string, mixed>  $more
+     * @param  array<string, mixed>  $receipt
+     */
+    private function message(Member $from, Member $to, string $body, array $more = [], array $receipt = []): DirectMessage
+    {
+        $message = DirectMessage::factory()->create(['sender_id' => $from->getKey(), 'subject' => null, 'body' => $body, ...$more]);
+        DirectMessageRecipient::factory()->create(['direct_message_id' => $message->getKey(), 'recipient_id' => $to->getKey(), ...$receipt]);
+
+        return $message;
     }
 
     private function block(Member $blocker): void

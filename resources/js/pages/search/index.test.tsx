@@ -78,3 +78,31 @@ test('the form searches the kind it stands in', () => {
 
     expect(inertia.get).toHaveBeenCalledWith('/search/group', { keyword: 'green' }, expect.anything());
 });
+
+test('a talk result says whose words and which group, and opens the talk on its message', () => {
+    const message = { id: 41, excerpt: 'green tea', createdAt: '2026-06-01T09:00:00+09:00', author: null, group: { id: 7, name: 'Cyclists' } };
+    arrive({ kind: 'talk', entries: { data: [message], searchedTo: null } });
+
+    expect(screen.getByRole('link', { name: 'green tea' }).getAttribute('href')).toBe('/groups/7/talk?m=41');
+    expect(screen.getByText('Cyclists')).toBeTruthy();
+    expect(screen.getByText('%Withdrawn_member%')).toBeTruthy();
+});
+
+test('a message result opens the conversation it is in, and one of the reader’s own says so', () => {
+    const rin = { id: 9, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false };
+    const at = '2026-06-01T09:00:00+09:00';
+    arrive({
+        kind: 'message',
+        entries: {
+            data: [
+                { id: 1, excerpt: 'my tea', createdAt: at, isOwn: true, counterpart: rin },
+                { id: 2, excerpt: 'their tea', createdAt: at, isOwn: false, counterpart: null },
+            ],
+            searchedTo: null,
+        },
+    });
+
+    expect(screen.getByRole('link', { name: 'my tea' }).getAttribute('href')).toBe('/messages/9?m=1');
+    expect(screen.getByRole('link', { name: 'their tea' }).getAttribute('href')).toBe('/messages/withdrawn?m=2');
+    expect(screen.getAllByText('Sent by you')).toHaveLength(1);
+});

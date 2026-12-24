@@ -121,7 +121,7 @@ export function EntryRow({ href, author, group, content, contentLines = 1, bylin
     // The image is decorative here — the name is right beside it.
     const bylineMeta: ReactNode[] = [];
     if (bylineNote) {
-        bylineMeta.push(<span key="note" className={metaBelowOnPhone ? 'max-sm:hidden' : undefined}>{bylineNote}</span>);
+        bylineMeta.push(<span key="note" className={cn('max-w-full truncate', metaBelowOnPhone && 'max-sm:hidden')}>{bylineNote}</span>);
     }
     if (date) {
         bylineMeta.push(<span key="date">{date}</span>);

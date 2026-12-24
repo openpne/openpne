@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Admin\Settings\Screens;
 
+use App\Admin\Members\InviteMembers;
 use App\Admin\Settings\SettingField;
 use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
-use App\Filament\Pages\InviteMembers;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 use Filament\Support\Icons\Heroicon;

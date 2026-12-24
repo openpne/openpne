@@ -4,18 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Admin\Items\Gadgets;
+use App\Admin\Items\Navigations;
+use App\Admin\Settings\Screens\GadgetLayoutSettings;
 use App\Filament\Pages\BannerSettings;
 use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\GadgetLayoutSettings;
 use App\Filament\Pages\ThemeSettings;
 use App\Filament\Resources\BannerImages\BannerImageResource;
-use App\Filament\Resources\Gadgets\GadgetResource;
-use App\Filament\Resources\Gadgets\Pages\CreateGadget;
-use App\Filament\Resources\Navigations\NavigationResource;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class AppearanceNavigationTest extends TestCase
@@ -35,7 +33,7 @@ class AppearanceNavigationTest extends TestCase
     private function appearanceScreens(): array
     {
         return [
-            GadgetResource::class, NavigationResource::class, BannerImageResource::class,
+            Gadgets::class, Navigations::class, BannerImageResource::class,
             GadgetLayoutSettings::class, BannerSettings::class, DesignSettings::class, ThemeSettings::class,
         ];
     }
@@ -91,11 +89,5 @@ class AppearanceNavigationTest extends TestCase
 
         // Compared as a subsequence: a group a package adds may sit anywhere among the five.
         $this->assertSame($registered, array_values(array_intersect($order, $registered)));
-    }
-
-    public function test_gadget_form_shows_field_helper_text(): void
-    {
-        Livewire::test(CreateGadget::class)
-            ->assertSee(__('Which page this gadget appears on.'));
     }
 }

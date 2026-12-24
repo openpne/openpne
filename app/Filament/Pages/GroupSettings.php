@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Admin\Items\GroupCategories;
 use App\Features\AdminOperations\SettingsSnapshot;
 use App\Features\GroupTalk\GroupTalkNotifyMode;
-use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Filament\Support\PanelActor;
 use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
@@ -78,7 +78,7 @@ class GroupSettings extends Page
 
     protected function getHeaderActions(): array
     {
-        return [ScreenLink::to(GroupCategoryResource::class)];
+        return [ScreenLink::to(GroupCategories::class)];
     }
 
     public function mount(): void

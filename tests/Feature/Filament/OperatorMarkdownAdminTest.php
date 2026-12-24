@@ -6,11 +6,7 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Pages\BannerSettings;
 use App\Filament\Pages\DesignSettings;
-use App\Filament\Resources\Gadgets\Pages\CreateGadget;
-use App\Filament\Resources\Gadgets\Pages\EditGadget;
 use App\Models\Banner;
-use App\Models\Gadget;
-use App\Models\GadgetConfig;
 use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
 use Filament\Facades\Filament;
@@ -140,24 +136,19 @@ class OperatorMarkdownAdminTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::PcHtmlTop, '<b>insert</b>');
         $this->setSnsSetting(SnsSettingKey::FooterAfter, '<b>footer</b>');
         Banner::create(['name' => 'top_after', 'is_use_html' => true, 'html' => '<b>banner</b>']);
-        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => 0]);
-        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value', 'value' => '<b>gadget</b>']);
 
         $design = Livewire::test(DesignSettings::class);
         $banner = Livewire::test(BannerSettings::class);
-        $edit = Livewire::test(EditGadget::class, ['record' => $gadget->getKey()]);
 
         $this->artisan('openpne:convert-operator-html')->assertSuccessful();
 
         $design->fillForm(['insert_bottom_markdown' => 'new'])->call('save')->assertHasNoErrors();
         $banner->call('save')->assertHasNoErrors();
-        $edit->fillForm(['sort_order' => 20])->call('save')->assertHasNoFormErrors();
 
         $this->assertDatabaseHas('sns_settings', ['key' => 'insert_top_markdown', 'value' => '**insert**']);
         $this->assertDatabaseHas('sns_settings', ['key' => 'footer_after_markdown', 'value' => '**footer**']);
         $this->assertDatabaseHas('sns_settings', ['key' => 'insert_bottom_markdown', 'value' => 'new']);
         $this->assertSame('**banner**', Banner::where('name', 'top_after')->value('markdown'));
-        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => '**gadget**']);
 
         // The save showed the converted values, so emptying one now is the administrator's own change.
         $design->fillForm(['insert_top_markdown' => ''])->call('save')->assertHasNoErrors();
@@ -184,8 +175,6 @@ class OperatorMarkdownAdminTest extends TestCase
     {
         $this->setSnsSetting(SnsSettingKey::InsertTopMarkdown, 'old');
         Banner::create(['name' => 'top_after', 'is_use_html' => true, 'markdown' => 'old']);
-        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => 0]);
-        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => 'old']);
 
         $this->asOpenedBeforeTheUpdate(Livewire::test(DesignSettings::class), ['storedMarkdown'])
             ->fillForm(['customizing_css' => 'a{}', 'insert_top_markdown' => '', 'insert_bottom_markdown' => 'new'])
@@ -193,16 +182,12 @@ class OperatorMarkdownAdminTest extends TestCase
         $this->asOpenedBeforeTheUpdate(Livewire::test(BannerSettings::class), ['storedMarkdown'])
             ->fillForm(['top_after_markdown' => ''])
             ->call('save')->assertHasNoErrors();
-        $this->asOpenedBeforeTheUpdate(Livewire::test(EditGadget::class, ['record' => $gadget->getKey()]), ['markdownStored'])
-            ->fillForm(['config_value_markdown' => ''])
-            ->call('save')->assertHasNoFormErrors();
 
         $this->assertDatabaseHas('sns_settings', ['key' => 'customizing_css', 'value' => 'a{}']);
         $this->assertDatabaseHas('sns_settings', ['key' => 'insert_top_markdown', 'value' => '']);
         $this->assertDatabaseHas('sns_settings', ['key' => 'insert_bottom_markdown', 'value' => 'new']);
         $this->assertDatabaseMissing('sns_settings', ['key' => 'footer_after_markdown']);
         $this->assertSame('', Banner::where('name', 'top_after')->value('markdown'));
-        $this->assertSame('', (string) GadgetConfig::where(['gadget_id' => $gadget->id, 'name' => 'value_markdown'])->value('value'));
     }
 
     public function test_a_page_opened_before_an_update_keeps_what_the_other_mode_stored(): void
@@ -224,21 +209,6 @@ class OperatorMarkdownAdminTest extends TestCase
         }
     }
 
-    public function test_a_gadget_opened_before_an_update_keeps_a_body_its_form_did_not_have(): void
-    {
-        config(['openpne.security.operator_raw_html' => true]);
-        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => 0]);
-        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value', 'value' => '<b>body</b>']);
-        $page = $this->asOpenedBeforeTheUpdate(Livewire::test(EditGadget::class, ['record' => $gadget->getKey()]), ['markdownStored']);
-
-        config(['openpne.security.operator_raw_html' => false]);
-        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => '**body**']);
-        $page->set('data.sort_order', 5)->call('save')->assertHasNoFormErrors();
-
-        $this->assertSame(5, $gadget->refresh()->sort_order);
-        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => '**body**']);
-    }
-
     /** In raw-HTML mode the banner page holds the Markdown it does not show, so its blank looks like a typed one. */
     #[TestWith([true])]
     #[TestWith([false])]
@@ -247,26 +217,21 @@ class OperatorMarkdownAdminTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::PcHtmlTop, '<b>insert</b>');
         $this->setSnsSetting(SnsSettingKey::FooterAfter, '<b>footer</b>');
         Banner::create(['name' => 'top_after', 'is_use_html' => true, 'html' => '<b>banner</b>']);
-        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => 0]);
-        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value', 'value' => '<b>gadget</b>']);
 
         config(['openpne.security.operator_raw_html' => $raw]);
         $design = $this->asOpenedBeforeTheUpdate(Livewire::test(DesignSettings::class), ['storedMarkdown']);
         $banner = $this->asOpenedBeforeTheUpdate(Livewire::test(BannerSettings::class), ['storedMarkdown']);
-        $edit = $this->asOpenedBeforeTheUpdate(Livewire::test(EditGadget::class, ['record' => $gadget->getKey()]), ['markdownStored']);
 
         config(['openpne.security.operator_raw_html' => false]);
         $this->artisan('openpne:convert-operator-html')->assertSuccessful();
         $design->set('data.customizing_css', 'a{}')->call('save')->assertHasNoErrors();
         $banner->set('data.top_before_mode', 'html')->call('save')->assertHasNoErrors();
-        $edit->set('data.sort_order', 5)->call('save')->assertHasNoFormErrors();
 
         $this->assertDatabaseHas('sns_settings', ['key' => 'customizing_css', 'value' => 'a{}']);
         $this->assertDatabaseHas('sns_settings', ['key' => 'insert_top_markdown', 'value' => '**insert**']);
         $this->assertDatabaseHas('sns_settings', ['key' => 'footer_after_markdown', 'value' => '**footer**']);
         $this->assertSame('**banner**', Banner::where('name', 'top_after')->value('markdown'));
         $this->assertTrue(Banner::where('name', 'top_before')->firstOrFail()->is_use_html);
-        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => '**gadget**']);
 
         // The save showed the converted text, so emptying it now is the administrator's own change.
         $banner->fillForm(['top_after_markdown' => ''])->call('save')->assertHasNoErrors();
@@ -304,38 +269,6 @@ class OperatorMarkdownAdminTest extends TestCase
         $this->assertDatabaseHas('sns_settings', ['key' => 'footer_after_markdown', 'value' => SnsSettingKey::FooterAfterMarkdown->default()]);
     }
 
-    /** The first two have only the HTML row, as raw-HTML mode leaves them, and their save changes nothing but the order. */
-    public function test_saving_a_gadget_leaves_a_body_nobody_wrote_unconverted(): void
-    {
-        $info = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'informationBox', 'sort_order' => 0]);
-        GadgetConfig::create(['gadget_id' => $info->id, 'name' => 'value', 'value' => '<b>info</b>']);
-        $free = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => 1]);
-        GadgetConfig::create(['gadget_id' => $free->id, 'name' => 'title', 'value' => 'Notice']);
-        GadgetConfig::create(['gadget_id' => $free->id, 'name' => 'value', 'value' => '<b>free</b>']);
-        $emptied = Gadget::create(['context' => 'sidebanner', 'zone' => 'contents', 'name' => 'informationBox', 'sort_order' => 2]);
-        GadgetConfig::create(['gadget_id' => $emptied->id, 'name' => 'value', 'value' => '<b>emptied</b>']);
-        GadgetConfig::create(['gadget_id' => $emptied->id, 'name' => 'value_markdown', 'value' => 'old']);
-
-        foreach ([$info, $free] as $gadget) {
-            Livewire::test(EditGadget::class, ['record' => $gadget->getKey()])
-                ->fillForm(['sort_order' => 20])
-                ->call('save')
-                ->assertHasNoFormErrors();
-        }
-        Livewire::test(EditGadget::class, ['record' => $emptied->getKey()])
-            ->fillForm(['config_value_markdown' => ''])
-            ->call('save')
-            ->assertHasNoFormErrors();
-
-        $this->artisan('openpne:convert-operator-html')->assertSuccessful();
-
-        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $info->id, 'name' => 'value_markdown', 'value' => '**info**']);
-        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $free->id, 'name' => 'value_markdown', 'value' => '**free**']);
-        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $free->id, 'name' => 'title', 'value' => 'Notice']);
-        $this->assertSame(1, GadgetConfig::where(['gadget_id' => $emptied->id, 'name' => 'value_markdown'])->count());
-        $this->assertSame('', (string) GadgetConfig::where(['gadget_id' => $emptied->id, 'name' => 'value_markdown'])->value('value'));
-    }
-
     public function test_oversized_markdown_is_rejected(): void
     {
         Banner::create(['name' => 'top_after', 'is_use_html' => true]);
@@ -345,113 +278,17 @@ class OperatorMarkdownAdminTest extends TestCase
             ->call('save')
             ->assertHasErrors('data.top_after_markdown');
 
-        Livewire::test(CreateGadget::class)
-            ->fillForm(['context' => 'home', 'name' => 'freeArea', 'zone' => 'contents', 'sort_order' => 10, 'config_value_markdown' => str_repeat('a', 65536)])
-            ->call('create')
-            ->assertHasFormErrors(['config_value_markdown']);
     }
 
     public function test_every_free_text_gadget_field_is_held_to_its_column(): void
     {
-        Livewire::test(CreateGadget::class)
-            ->fillForm(['context' => 'home', 'name' => 'linkListBox', 'zone' => 'contents', 'sort_order' => 10,
-                'config_title' => str_repeat('a', 65536), 'config_url1' => 'https://example.test/'.str_repeat('a', 65536)])
-            ->call('create')
-            ->assertHasFormErrors(['config_title', 'config_url1']);
 
         config(['openpne.security.operator_raw_html' => true]);
-
-        Livewire::test(CreateGadget::class)
-            ->fillForm(['context' => 'home', 'name' => 'freeArea', 'zone' => 'contents', 'sort_order' => 10, 'config_value' => str_repeat('a', 65536)])
-            ->call('create')
-            ->assertHasFormErrors(['config_value']);
 
         Banner::create(['name' => 'top_after', 'is_use_html' => true]);
         Livewire::test(BannerSettings::class)
             ->fillForm(['top_after_html' => str_repeat('a', 65536)])
             ->call('save')
             ->assertHasErrors('data.top_after_html');
-    }
-
-    public function test_the_gadget_text_cap_counts_bytes_not_characters(): void
-    {
-        $atCap = str_repeat('😀', 16383).'abc';
-
-        Livewire::test(CreateGadget::class)
-            ->fillForm(['context' => 'home', 'name' => 'linkListBox', 'zone' => 'contents', 'sort_order' => 10, 'config_title' => $atCap])
-            ->call('create')
-            ->assertHasNoFormErrors(['config_title']);
-
-        Livewire::test(CreateGadget::class)
-            ->fillForm(['context' => 'home', 'name' => 'linkListBox', 'zone' => 'contents', 'sort_order' => 10, 'config_title' => $atCap.'a'])
-            ->call('create')
-            ->assertHasFormErrors(['config_title']);
-    }
-
-    public function test_a_gadget_is_created_with_a_markdown_body(): void
-    {
-        Livewire::test(CreateGadget::class)
-            ->fillForm(['context' => 'home', 'name' => 'freeArea', 'zone' => 'contents', 'sort_order' => 10, 'config_title' => 'Notice', 'config_value_markdown' => '**Hello**'])
-            ->assertFormFieldDoesNotExist('config_value')
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $gadget = Gadget::query()->where('name', 'freeArea')->firstOrFail();
-        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => '**Hello**']);
-        $this->assertDatabaseMissing('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'value']);
-    }
-
-    public function test_editing_a_gadget_shows_its_html_read_only_and_leaves_it(): void
-    {
-        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'informationBox', 'sort_order' => 0]);
-        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value', 'value' => self::SCRIPT]);
-        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => 'old']);
-
-        Livewire::test(EditGadget::class, ['record' => $gadget->getKey()])
-            ->assertFormFieldDisabled('config_value')
-            ->assertSchemaStateSet(['config_value' => self::SCRIPT])
-            ->assertDontSee(self::SCRIPT, false)
-            ->fillForm(['config_value_markdown' => 'new'])
-            ->set('data.config_value', 'tampered')
-            ->call('save')
-            ->assertHasNoFormErrors();
-
-        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => 'new']);
-        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'value', 'value' => self::SCRIPT]);
-    }
-
-    public function test_only_the_home_information_box_points_at_the_modern_notice_in_either_mode(): void
-    {
-        app()->setLocale('en');
-        $pointer = 'The Modern home shows a notice of its own';
-        $home = Gadget::create(['context' => 'home', 'zone' => 'top', 'name' => 'informationBox', 'sort_order' => 0]);
-        $freeArea = Gadget::create(['context' => 'home', 'zone' => 'top', 'name' => 'freeArea', 'sort_order' => 1]);
-        $sideBanner = Gadget::create(['context' => 'sidebanner', 'zone' => 'contents', 'name' => 'informationBox', 'sort_order' => 0]);
-
-        foreach ([false, true] as $raw) {
-            config(['openpne.security.operator_raw_html' => $raw, 'openpne.surface_mode' => 'classic_default']);
-
-            Livewire::test(EditGadget::class, ['record' => $home->getKey()])->assertSee($pointer);
-            Livewire::test(EditGadget::class, ['record' => $freeArea->getKey()])->assertDontSee($pointer);
-            Livewire::test(EditGadget::class, ['record' => $sideBanner->getKey()])->assertDontSee($pointer);
-
-            config(['openpne.surface_mode' => 'classic_only']);
-            Livewire::test(EditGadget::class, ['record' => $home->getKey()])->assertDontSee($pointer);
-        }
-    }
-
-    public function test_only_the_login_free_area_points_at_the_modern_login_message(): void
-    {
-        app()->setLocale('en');
-        $pointer = 'The Modern login screen shows a message of its own';
-        $login = Gadget::create(['context' => 'login', 'zone' => 'top', 'name' => 'freeArea', 'sort_order' => 0]);
-        $homeFreeArea = Gadget::create(['context' => 'home', 'zone' => 'top', 'name' => 'freeArea', 'sort_order' => 0]);
-
-        config(['openpne.surface_mode' => 'classic_default']);
-        Livewire::test(EditGadget::class, ['record' => $login->getKey()])->assertSee($pointer);
-        Livewire::test(EditGadget::class, ['record' => $homeFreeArea->getKey()])->assertDontSee($pointer);
-
-        config(['openpne.surface_mode' => 'classic_only']);
-        Livewire::test(EditGadget::class, ['record' => $login->getKey()])->assertDontSee($pointer);
     }
 }

@@ -3,8 +3,8 @@
 The configurable member profile (OpenPNE 3 `profile`): an admin defines the fields and each member
 holds a value per field with a per-value visibility. It is a [feature module](feature-modules.md)
 under [`app/Features/Profile/`](../../app/Features/Profile) (member search lives in
-[`app/Features/Member/`](../../app/Features/Member)), with the Filament admin for field definitions
-under [`app/Filament/Resources/Profiles/`](../../app/Filament/Resources/Profiles).
+[`app/Features/Member/`](../../app/Features/Member)), with the admin screen for field definitions
+in [`Admin\Items\Profiles`](../../app/Admin/Items/Profiles.php).
 
 ## Field definitions vs values
 
