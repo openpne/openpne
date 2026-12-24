@@ -129,6 +129,19 @@ test('a check the server refused at Connect is asked for again on the redrawn sc
     expect(sent[0]).toMatchObject({ reauth_grant: 'g1', actor: 'self' });
 });
 
+test('after a refusal, the AI account chosen is sent while it is still on offer', async () => {
+    page.errors = { reauth: 'Please confirm it is you again.' };
+    renderPage(null, 'ai:2', [
+        { id: 1, name: 'Scout', isAi: true },
+        { id: 2, name: 'Ranger', isAi: true },
+    ]);
+
+    await confirmWithPasskey();
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ reauth_grant: 'g1', actor: 'ai:2' });
+});
+
 test('after a refusal, a choice no longer on offer is not sent on its own', async () => {
     page.errors = { reauth: 'Please confirm it is you again.' };
     renderPage(null, 'ai:9', [{ id: 1, name: 'Scout', isAi: true }]);

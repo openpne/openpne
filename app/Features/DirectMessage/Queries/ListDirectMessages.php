@@ -86,6 +86,8 @@ class ListDirectMessages
             ->where('sender_id', $viewer->getKey())
             ->where('is_draft', false)
             ->whereIn('parent_id', $messageIds)
+            // An answer is written after what it answers. No index holds parent_id, so all the member sent would be read.
+            ->where('id', '>', min($messageIds))
             ->pluck('parent_id')
             ->map(static fn ($id): int => (int) $id)
             ->all();

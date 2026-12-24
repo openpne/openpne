@@ -13,7 +13,7 @@ class MigratesUpgradeTargetsOnceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->skipBeforeBootUnlessOn(['mysql'], 'The trait migrates once per worker on MySQL only.');
+        $this->skipBeforeBootUnlessOn(['mysql', 'mariadb'], 'The trait migrates once per worker on MySQL and MariaDB only.');
 
         parent::setUp();
     }

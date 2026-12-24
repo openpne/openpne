@@ -196,9 +196,12 @@ class ReauthGrantTest extends TestCase
         $member = Member::factory()->create();
         $this->logInMember($member);
         $grant = $this->issued();
+        $shown = fn (): ?string => ReauthGrants::pending(session()->driver(), $member->fresh(), ReauthPurpose::EmailChange)?->id;
+        $this->assertSame($grant, $shown());
 
         $change($this, $member, $grant);
 
+        $this->assertNull($shown(), 'the form opens on a check the save refuses');
         $this->assertAskedAgain($this->save($grant));
         $this->assertNull(ReauthGrant::find($grant)?->used_at);
     }

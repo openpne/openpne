@@ -34,7 +34,6 @@ class HomeSerializer
      * @param  Collection<int, Group>  $pendingApprovals  admin groups with applicants_count
      * @param  Collection<int, Group>  $adminTransfers  groups whose administration the viewer is asked to take over
      * @param  bool  $newcomer  the viewer has no friend and has joined no group
-     * @param  array<int, list<array{emoji: string, count: int, mine: bool}>>  $timelineReactions  chips keyed by post id
      * @return array{announcements: array, newcomer: bool, friendDiaries: list<array>, diaries: list<array>, commentedDiaries: list<array>, timeline: list<array>, groupActivity: list<array>, myDiaries: list<array>}
      */
     public static function dashboard(
@@ -49,7 +48,6 @@ class HomeSerializer
         Collection $pendingApprovals,
         Collection $adminTransfers,
         bool $newcomer,
-        array $timelineReactions,
     ): array {
         return [
             'announcements' => [
@@ -69,7 +67,8 @@ class HomeSerializer
             'friendDiaries' => $friendDiaries->map([DiarySerializer::class, 'summary'])->all(),
             'diaries' => $diaries->map([DiarySerializer::class, 'summary'])->all(),
             'commentedDiaries' => $commentedDiaries->map([DiarySerializer::class, 'commented'])->all(),
-            'timeline' => $timeline->map(fn (TimelinePost $post): array => TimelinePostSerializer::entry($post, $viewer, $timelineReactions[$post->getKey()] ?? []))->all(),
+            // A digest row draws no chips.
+            'timeline' => $timeline->map(fn (TimelinePost $post): array => TimelinePostSerializer::entry($post, $viewer, []))->all(),
             'groupActivity' => $groupActivity->map([self::class, 'activityEntry'])->all(),
             'myDiaries' => $myDiaries->map([DiarySerializer::class, 'summary'])->all(),
         ];

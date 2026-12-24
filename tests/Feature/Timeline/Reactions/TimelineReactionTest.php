@@ -299,16 +299,25 @@ class TimelineReactionTest extends TimelineReactionTestCase
                 ->where('replies.data.0.reactions', [['emoji' => $this->emoji(0), 'count' => 1, 'mine' => true]]));
     }
 
-    public function test_the_dashboard_digest_carries_the_chips(): void
+    public function test_the_dashboard_digest_draws_no_chips_and_reads_none(): void
     {
         $post = $this->rootPost();
         $viewer = Member::factory()->create();
         $this->react($viewer, $post)->assertOk();
+        $reads = [];
+        DB::listen(function ($query) use (&$reads): void {
+            if (str_contains($query->sql, 'reactable_type')) {
+                $reads[] = $query->sql;
+            }
+        });
 
         $this->actingAs($viewer)
             ->get('/dashboard')
             ->assertInertia(fn ($page) => $page
-                ->where('timeline.0.reactions', [['emoji' => $this->emoji(0), 'count' => 1, 'mine' => true]]));
+                ->where('timeline.0.id', $post->getKey())
+                ->where('timeline.0.reactions', []));
+
+        $this->assertSame([], $reads);
     }
 
     public function test_a_withdrawing_member_takes_their_reactions(): void
