@@ -11,8 +11,8 @@ vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 // The upload policy is a shared prop; this is what the server shipped to the page under test.
 const shipped = () => ({
     accept: 'image/jpeg,image/png,image/gif,image/webp,image/avif,.avif',
-    shrink: { maxEdge: 2048, elongated: { shortEdge: 1200, longEdge: 5000 }, passthroughBytes: 2 * 1024 * 1024, maxBytes: 5 * 1024 * 1024, quality: 0.82, keepsFrames: true },
-    crop: { maxBytes: 5 * 1024 * 1024, quality: 0.82 },
+    shrink: { maxEdge: 2560, asPickedEdge: 2048, whole: { side: 5000, pixels: 12_600_000, jpegBytes: 1024 * 1024, pngBytes: 2 * 1024 * 1024 }, elongated: { shortEdge: 1200, longEdge: 5000 }, passthroughBytes: 2 * 1024 * 1024, maxBytes: 5 * 1024 * 1024, quality: 0.85, keepsFrames: true },
+    crop: { maxBytes: 5 * 1024 * 1024, quality: 0.85 },
     attachmentMaxBytes: 10 * 1024 * 1024,
 });
 const page = { imageUpload: shipped() };
@@ -37,10 +37,13 @@ beforeEach(() => {
 
 const bytes = (size: number, type: string, name = 'pic') => new File([new Uint8Array(size)], name, { type });
 
-/** A canvas whose toBlob answers with a tiny blob, recording the type and quality it was asked for. */
-function canvasAnswering() {
-    const toBlob = vi.fn<(resolve: (blob: Blob | null) => void, type: string, quality?: number) => void>((resolve, type) => resolve(new Blob([new Uint8Array(8)], { type })));
-    const context = { drawImage: () => {}, fillRect: () => {}, fillStyle: '', imageSmoothingQuality: 'low' };
+/**
+ * A canvas whose toBlob answers with a blob of `perPixel` bytes a pixel (tiny unless given), recording the
+ * type and quality it was asked for. `alpha` is what a transparency check reads.
+ */
+function canvasAnswering(perPixel: (type: string) => number = () => 0, alpha = 255) {
+    const toBlob = vi.fn<(resolve: (blob: Blob | null) => void, type: string, quality?: number) => void>((resolve, type) => resolve(new Blob([new Uint8Array(8 + Math.round(canvas.width * canvas.height * perPixel(type)))], { type })));
+    const context = { drawImage: () => {}, fillRect: () => {}, fillStyle: '', imageSmoothingQuality: 'low', getImageData: () => ({ data: [0, 0, 0, alpha] }) };
     const canvas = { width: 0, height: 0, getContext: () => context, toBlob };
     const original = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tag: string) => (tag === 'canvas' ? (canvas as unknown as HTMLElement) : original(tag)));
@@ -91,15 +94,15 @@ test('a large picture is re-encoded as JPEG at the shipped quality, scaled to th
     vi.stubGlobal('createImageBitmap', async () => ({ width: 4000, height: 2000, close: () => {} }));
     const { toBlob, canvas } = canvasAnswering();
     // Not the values the constants once held, so a re-encode that ignored the prop shows.
-    const upload = { ...page.imageUpload, shrink: { ...shipped().shrink, maxEdge: 1000, elongated: { shortEdge: 500, longEdge: 1000 }, quality: 0.5 } };
+    const upload = { ...page.imageUpload, shrink: { ...shipped().shrink, maxEdge: 1000, whole: { ...shipped().shrink.whole, jpegBytes: 0 }, elongated: { shortEdge: 500, longEdge: 1000 }, quality: 0.5 } };
 
     const out = await shrink(bytes(3 * 1024 * 1024, 'image/jpeg', 'IMG_1.jpeg'), upload);
 
     expect(out.type).toBe('image/jpeg');
     expect(out.name).toBe('IMG_1.jpg');
     expect([canvas.width, canvas.height]).toEqual([1000, 500]);
-    expect(toBlob.mock.calls[0]?.[1]).toBe('image/jpeg');
-    expect(toBlob.mock.calls[0]?.[2]).toBe(0.5);
+    expect(toBlob.mock.lastCall?.[1]).toBe('image/jpeg');
+    expect(toBlob.mock.lastCall?.[2]).toBe(0.5);
 });
 
 test.each([
@@ -107,10 +110,12 @@ test.each([
     ['a wide chart does too', 8282, 2551, 3896, 1200],
     ['past the longer long side both sides give way', 2000, 20000, 500, 5000],
     ['one within both is only written again', 900, 4800, 900, 4800],
-    ['a photo is held by its long side as before', 4000, 3000, 2048, 1536],
+    ['a photo is held by its long side', 4032, 3024, 2560, 1920],
+    ['a picture under the edge keeps its size', 2400, 1800, 2400, 1800],
 ])('%s', async (_, width, height, outWidth, outHeight) => {
     vi.stubGlobal('createImageBitmap', async () => ({ width, height, close: () => {} }));
-    const { canvas, context } = canvasAnswering();
+    // Heavy at its own size, as a photo is.
+    const { canvas, context } = canvasAnswering(() => 0.3);
 
     // Under the pass-through size: over the edge it still goes through the canvas, which drops its EXIF.
     const out = await shrink(bytes(1024, 'image/jpeg', 'scan.jpeg'), page.imageUpload);
@@ -118,6 +123,54 @@ test.each([
     expect(out.name).toBe('scan.jpg');
     expect([canvas.width, canvas.height]).toEqual([outWidth, outHeight]);
     expect(context.imageSmoothingQuality).toBe('high');
+});
+
+test.each([
+    ['a JPEG', 'image/jpeg', 0.1, 255, 'image/jpeg', 2480, 3508],
+    ['a PNG', 'image/png', 0.2, 255, 'image/png', 2480, 3508],
+    ['a heavy PNG becomes a JPEG, which', 'image/png', 0.5, 255, 'image/jpeg', 2480, 3508],
+    ['a heavy PNG read as opaque but for rounding becomes a JPEG, which', 'image/png', 0.5, 254, 'image/jpeg', 2480, 3508],
+    ['a transparent PNG', 'image/png', 0.2, 0, 'image/png', 2480, 3508],
+])('%s that is light at its own size is not scaled', async (_, type, png, alpha, outType, outWidth, outHeight) => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 2480, height: 3508, close: () => {} }));
+    const { canvas } = canvasAnswering((written) => (written === 'image/png' ? png : 0.1), alpha);
+
+    const out = await shrink(bytes(1024, type), page.imageUpload);
+
+    expect(out.type).toBe(outType);
+    expect([canvas.width, canvas.height]).toEqual([outWidth, outHeight]);
+});
+
+test('a heavy PNG with transparency stays a PNG and is scaled', async () => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 3000, height: 4000, close: () => {} }));
+    const { canvas } = canvasAnswering(() => 0.5, 0);
+
+    const out = await shrink(bytes(1024, 'image/png'), page.imageUpload);
+
+    expect(out.type).toBe('image/png');
+    expect([canvas.width, canvas.height]).toEqual([1920, 2560]);
+});
+
+test.each([
+    ['over its side limit', 5100, 1000, 5000, 980],
+    // 4097 across counts as 5120 a row: 12.3 million pixels are 15.4 million there.
+    ['over its pixel limit, a row counted in 1024', 4097, 3000, 2560, 1875],
+])('a light picture the server would not decode, %s, is scaled', async (_, width, height, outWidth, outHeight) => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width, height, close: () => {} }));
+    const { canvas } = canvasAnswering();
+
+    await shrink(bytes(1024, 'image/jpeg'), page.imageUpload);
+
+    expect([canvas.width, canvas.height]).toEqual([outWidth, outHeight]);
+});
+
+test('where the canvas gives nothing at the own size, the picture is scaled', async () => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 4000, height: 3000, close: () => {} }));
+    const { toBlob, canvas } = canvasAnswering();
+    toBlob.mockImplementationOnce((resolve) => resolve(null));
+
+    expect((await shrink(bytes(1024, 'image/jpeg', 'a.jpeg'), page.imageUpload)).name).toBe('a.jpg');
+    expect([canvas.width, canvas.height]).toEqual([2560, 1920]);
 });
 
 test('a tall PNG goes through the canvas even at its own size, so its colour profile and EXIF do not go up', async () => {

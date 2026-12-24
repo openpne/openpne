@@ -84,7 +84,7 @@ class ImageSettingsTest extends TestCase
             $rendered = Livewire::test(ImageSettings::class)->html();
             $this->assertStringContainsString(SnsSettingKey::ImageUploadBrowserShrink->label(), $rendered);
             $this->assertStringContainsString(
-                e(__('A large picture (over :px px on a side, or over :kb KB) is shrunk on the member\'s device before it is sent, and its location data does not survive that. Off, the original file is sent and anything over the upload limit is refused, except a picture whose area the member chooses in a Modern picker (a profile image, %community% picture or header image).', ['px' => '2,048', 'kb' => '2,048'])),
+                e(__('A large picture (over :px px on a side, or over :kb KB) is written again on the member\'s device before it is sent, and its location data does not survive that. A picture that stays light, such as a screenshot, keeps its size; a photo is shrunk to :edge px. Off, the original file is sent and anything over the upload limit is refused, except a picture whose area the member chooses in a Modern picker (a profile image, %community% picture or header image).', ['px' => '2,048', 'edge' => '2,560', 'kb' => '2,048'])),
                 $rendered,
             );
         }

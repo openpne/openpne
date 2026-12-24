@@ -11,6 +11,34 @@ export async function animatedWebp(file: File): Promise<boolean> {
     return head.byteLength === 21 && String.fromCharCode(head.getUint8(12), head.getUint8(13), head.getUint8(14), head.getUint8(15)) === 'VP8X' && (head.getUint8(20) & 0x02) !== 0;
 }
 
+/** Whether the server decodes the picture whole: a row counts in 1024 pixels, as it does there under GD. */
+function heldWhole(width: number, height: number, whole: { side: number; pixels: number }): boolean {
+    return Math.max(width, height) <= whole.side && Math.ceil(width / 1024) * 1024 * height <= whole.pixels;
+}
+
+/** Read off a small copy, where a transparent area still shows. */
+function hasTransparency(bitmap: ImageBitmap): boolean {
+    const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) {
+        return true;
+    }
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 3; i < data.length; i += 4) {
+        // Scaling rounds an opaque pixel to 254 in WebKit.
+        if (data[i]! < 250) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /** Each aims at the cap, so two or three do; the bound is for a picture no size brings under it. */
 const MAX_REWRITES = 6;
 
@@ -32,6 +60,20 @@ async function encode(bitmap: ImageBitmap, scale: number, type: string, quality:
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
     return new Promise((resolve) => canvas.toBlob(resolve, type, type === 'image/jpeg' ? quality : undefined));
+}
+
+/** The picture at the first of `scales` that keeps it within `budget`, or at the last whatever it weighs. */
+async function encodeLight(bitmap: ImageBitmap, scales: number[], type: string, quality: number, budget: number): Promise<{ blob: Blob | null; scale: number }> {
+    let blob: Blob | null = null;
+    let scale = 1;
+    for (scale of scales) {
+        blob = await encode(bitmap, scale, type, quality);
+        if (blob !== null && blob.size <= budget) {
+            break;
+        }
+    }
+
+    return { blob, scale };
 }
 
 /**
@@ -65,14 +107,25 @@ export async function shrink(file: File, upload: ImageUploadPolicy): Promise<Fil
             // A PNG the canvas would not downscale gains nothing from the trip: the canvas writes an
             // unoptimised PNG, often a larger one, so up to the upload cap it goes as picked.
             const unchanged = file.size <= (file.type === 'image/png' ? policy.maxBytes : policy.passthroughBytes);
-            // Over maxEdge it is written again even at its own size: its EXIF does not go up, and a
+            // Over that edge it is written again even at its own size: its EXIF does not go up, and a
             // wide-gamut screenshot lands on sRGB, where GD would drop the profile and shift its colours.
-            if (edgeScale === 1 && unchanged && !animated && acceptedTypes(upload.accept).has(file.type)) {
+            if (long <= policy.asPickedEdge && unchanged && !animated && acceptedTypes(upload.accept).has(file.type)) {
                 return file;
             }
-            // PNG keeps its alpha channel unless it outgrows the cap; everything else (JPEG/WebP/HEIC…) becomes JPEG.
             let type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-            let blob = await encode(bitmap, scale, type, policy.quality);
+            // Its size is what text and line art lose first, and they are light at their own: a picture the
+            // server can decode is written whole, and scaled only where that comes out heavy.
+            const { whole } = policy;
+            const scales = scale < 1 && heldWhole(bitmap.width, bitmap.height, whole) ? [1, scale] : [scale];
+            // As a JPEG a heavy PNG keeps more of its text at its own size than as a PNG scaled down.
+            const opaque = type === 'image/png' && scale < 1 && !hasTransparency(bitmap);
+            let written = await encodeLight(bitmap, opaque ? scales.slice(0, 1) : scales, type, policy.quality, type === 'image/png' ? whole.pngBytes : whole.jpegBytes);
+            if (opaque && (written.blob === null || written.blob.size > whole.pngBytes)) {
+                type = 'image/jpeg';
+                written = await encodeLight(bitmap, scales, type, policy.quality, whole.jpegBytes);
+            }
+            let { blob } = written;
+            scale = written.scale;
             // A PNG of dense text can come out over the upload cap, where the server would refuse it. As a
             // JPEG it keeps its size, and with it its text, where a smaller PNG would not.
             if (blob !== null && type === 'image/png' && blob.size > policy.maxBytes) {
