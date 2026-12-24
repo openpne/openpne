@@ -36,6 +36,7 @@ interface Props extends ScreenProps {
 }
 
 const SWATCHES: Record<string, string> = {
+    '#2563eb': 'Blue',
     '#dc2626': 'Red',
     '#ea580c': 'Orange',
     '#ca8a04': 'Yellow',
@@ -76,6 +77,8 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     const [tab, setTab] = useState<Tab>('brand');
     const [active, setActive] = useState<string | null>(null);
     const [phone, setPhone] = useState(true);
+    /** A phone has the wide logo in the menu alone, which the preview does not open, so choosing one shows the computer for as long as the tab. */
+    const [wideLogo, setWideLogo] = useState(false);
     const [dark, setDark] = useState(false);
     const [editing, setEditing] = useState(true);
     const [empty, setEmpty] = useState<string[]>([]);
@@ -94,6 +97,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
 
     const open = useCallback((id: string) => {
         setActive(id);
+        setWideLogo(false);
         setTab(id === 'loginMessage' ? 'login' : id === 'notice' || id.startsWith('block:') ? 'home' : 'brand');
         setEditing(true);
     }, []);
@@ -143,6 +147,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
 
     const pickTab = (next: Tab) => {
         setTab(next);
+        setWideLogo(false);
         setActive(null);
     };
 
@@ -227,6 +232,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                                 change({ logos });
                                                 setActive('logo');
                                                 setPhone(true);
+                                                setWideLogo(false);
                                                 setDark(darkOne);
                                             }}
                                         />
@@ -238,8 +244,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                             onChange={(logos, darkOne) => {
                                                 change({ logos });
                                                 setActive('logo');
-                                                // A phone has it in the menu alone, which the preview does not open.
-                                                setPhone(false);
+                                                setWideLogo(true);
                                                 setDark(darkOne);
                                             }}
                                         />
@@ -321,8 +326,11 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                     [true, t('Phone'), Smartphone],
                                     [false, t('Computer'), Monitor],
                                 ]}
-                                value={phone}
-                                onPick={setPhone}
+                                value={phone && !wideLogo}
+                                onPick={(next) => {
+                                    setPhone(next);
+                                    setWideLogo(false);
+                                }}
                             />
                             <Switch
                                 label={t('Dark')}
@@ -334,7 +342,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                 onPick={setDark}
                             />
                         </div>
-                        <Preview page={page} phone={phone} draft={look} onSelect={open} onDrawn={setEmpty} />
+                        <Preview page={page} phone={phone && !wideLogo} draft={look} onSelect={open} onDrawn={setEmpty} />
                         <p className="p-2 text-center text-xs text-muted-foreground">{t('Click a part of the preview to edit it.')}</p>
                     </section>
                 )}
@@ -580,7 +588,9 @@ function ColorField({
                         onClick={() => onChange(color, false)}
                         style={{ '--swatch': color || standard } as CSSProperties}
                         className={cn(
-                            'size-9 rounded-full bg-(--swatch) ring-offset-2 ring-offset-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
+                            'size-9 rounded-full ring-offset-2 ring-offset-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring',
+                            // Unset, the color is on the line and the icon alone, and the buttons are dark.
+                            color ? 'bg-(--swatch)' : 'bg-linear-135 from-(--swatch) from-50% to-foreground to-50%',
                             value === color && 'ring-2 ring-foreground',
                         )}
                     />
@@ -677,7 +687,7 @@ function IconField({
     const label = t('Site icon');
 
     return (
-        <Named label={label} help={t('Shown in the browser tab and on the home screen of a phone. A square PNG, 512×512 or larger.')}>
+        <Named label={label} help={t('Shown in the browser tab and on the home screen of a phone, where transparent parts are white. A square PNG, 512×512 or larger.')}>
             <div className="flex items-center gap-4">
                 <LogoPick label={label} logo={logo} ground="#ffffff" accept="image/png" onChange={onLogo} />
                 {!logo && makeIcon && <img src={generated} alt={t('Generated icon')} className="size-12 shrink-0" />}

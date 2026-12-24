@@ -1816,7 +1816,7 @@
     "Shown beside a menu and on the login screen.": "メニューとログイン画面に、サイト名の代わりに出ます。",
     "Shown in notifications, search results and wherever the picture cannot be shown.": "通知や検索結果など、画像を表示できない所に表示されます。",
     "Shown in place of your photo when no profile image is set.": "プロフィール画像がないときに、頭文字バッジをこの色で表示します。",
-    "Shown in the browser tab and on the home screen of a phone. A square PNG, 512×512 or larger.": "ブラウザのタブと、スマホのホーム画面に出ます。512×512以上の正方形のPNG。",
+    "Shown in the browser tab and on the home screen of a phone, where transparent parts are white. A square PNG, 512×512 or larger.": "ブラウザのタブと、スマホのホーム画面に出ます（ホーム画面では透明な部分が白になります）。512×512以上の正方形のPNG。",
     "Shown in the header of the member screens. The default skin fits it into its 100×80 logo slot; a theme shows it beside the site name, cropped to a square.": "会員画面のヘッダーに表示されます。標準スキンでは100×80のロゴの枠に収め、テーマではサイト名の左に、正方形に切り抜いて表示します。",
     "Shrink pictures in the browser before upload": "アップロード前にブラウザで写真を縮小する",
     "Side banner": "サイドバナー",
