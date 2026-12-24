@@ -57,6 +57,7 @@ use App\Features\Notifications\PushSubscriptionController;
 use App\Features\Profile\ProfileController;
 use App\Features\Search\SearchController;
 use App\Features\Search\SearchKind;
+use App\Features\Stickers\GroupStickerController;
 use App\Features\Timeline\TimelineController;
 use App\Features\Timeline\TimelineReactionController;
 use App\Features\UploadFile\UploadFileController;
@@ -885,6 +886,13 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/{group}/members/decline', 'decline')->whereNumber('group')->middleware('throttle:group-join')->name('group.members.decline');
         Route::post('/{group}/cover', [GroupCoverController::class, 'update'])->whereNumber('group')->name('group.cover.update');
         Route::delete('/{group}/cover', [GroupCoverController::class, 'destroy'])->whereNumber('group')->name('group.cover.destroy');
+
+        Route::middleware([EnsureFeatureEnabled::class.':stickers', EnsureFeatureEnabled::class.':groupTalk'])->controller(GroupStickerController::class)->group(function () {
+            Route::get('/{group}/stickers', 'index')->whereNumber('group')->name('group.stickers.index');
+            Route::post('/{group}/stickers', 'store')->whereNumber('group')->middleware('throttle:posting')->name('group.stickers.store');
+            Route::post('/{group}/stickers/{sticker}', 'update')->whereNumber(['group', 'sticker'])->name('group.stickers.update');
+            Route::post('/{group}/stickers/{sticker}/delete', 'delete')->whereNumber(['group', 'sticker'])->name('group.stickers.delete');
+        });
 
         // The operation endpoints name their target in member_id, as OpenPNE 3 did through its
         // module/action fallback.

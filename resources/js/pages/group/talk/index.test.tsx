@@ -13,7 +13,7 @@ vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 const message = (id: number): TalkMessage => ({
     id,
     cursor: String(id),
-    body: `message ${id}`, sticker: null,
+    body: `message ${id}`, sticker: null, stickerPicture: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     mentions: [],
     images: [],

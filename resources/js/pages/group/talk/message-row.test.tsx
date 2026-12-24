@@ -31,7 +31,7 @@ afterEach(() => delete (navigator as { clipboard?: unknown }).clipboard);
 const message: TalkMessage = {
     id: 7,
     cursor: '7',
-    body: 'Bring the good rope', sticker: null,
+    body: 'Bring the good rope', sticker: null, stickerPicture: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     mentions: [],
     images: [],
@@ -481,4 +481,13 @@ test('a sticker is a picture named by its words, and one in a look this screen d
     renderRow({ body: 'Thank you!', sticker: 'later' });
     expect(screen.queryByRole('img', { name: 'Thank you!' })).toBeNull();
     expect(screen.getByText('Thank you!')).toBeTruthy();
+});
+
+test('a picture sticker is named by its body, which stands in its place once the picture is gone', () => {
+    renderRow({ body: 'Rice ball', stickerPicture: { fitSources: [{ url: '/320.png', box: 320 }], animatedSources: [], width: 640, height: 320 } });
+    const picture = screen.getByRole('img', { name: 'Rice ball' });
+
+    fireEvent.error(picture);
+    expect(screen.queryByRole('img', { name: 'Rice ball' })).toBeNull();
+    expect(screen.getByText('Rice ball')).toBeTruthy();
 });

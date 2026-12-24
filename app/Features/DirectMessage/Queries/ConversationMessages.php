@@ -122,7 +122,7 @@ class ConversationMessages
     private function query(Member $viewer, ?Member $counterpart): Builder
     {
         return ConversationScope::apply(
-            DirectMessage::query()->with('sender.avatar.file', 'files.file'),
+            DirectMessage::query()->with('sender.avatar.file', 'files.file', 'pictureSticker.file'),
             $viewer,
             $counterpart,
         );

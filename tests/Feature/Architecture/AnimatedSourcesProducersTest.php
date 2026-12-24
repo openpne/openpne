@@ -16,7 +16,7 @@ class AnimatedSourcesProducersTest extends TestCase
 {
     private const PRODUCERS = ['app/Files/ImageLadder.php'];
 
-    private const CONSUMERS = ['resources/js/components/image-grid.tsx', 'resources/js/lib/image-sources.ts'];
+    private const CONSUMERS = ['resources/js/components/image-grid.tsx', 'resources/js/components/stickers/picture-sticker.tsx', 'resources/js/lib/image-sources.ts'];
 
     public function test_an_animated_variant_url_is_asked_for_by_the_ladder_alone(): void
     {
@@ -26,7 +26,7 @@ class AnimatedSourcesProducersTest extends TestCase
         $this->assertSame(self::PRODUCERS, $this->filesContaining($asksForFrames, ['app', 'routes', 'resources/views'], ['*.php']));
     }
 
-    public function test_the_animated_ladder_is_read_by_the_hero_alone(): void
+    public function test_the_animated_ladder_is_read_by_the_hero_and_a_sticker_alone(): void
     {
         $this->assertSame(self::CONSUMERS, $this->filesContaining('animatedSources', ['resources/js'], ['*.ts', '*.tsx']));
     }

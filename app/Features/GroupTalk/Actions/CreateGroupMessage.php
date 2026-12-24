@@ -8,6 +8,7 @@ use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\GroupTalkRoomNotificationRows;
 use App\Features\GroupTalk\TalkReadCursor;
+use App\Features\Stickers\PictureSticker;
 use App\Features\Stickers\StickerLook;
 use App\Features\Timeline\Actions\ResolveMentions;
 use App\Files\PostImages;
@@ -15,8 +16,10 @@ use App\Jobs\SyncLinkCard;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Models\Sticker;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 
 class CreateGroupMessage
 {
@@ -35,6 +38,7 @@ class CreateGroupMessage
      * @param  array<int, UploadedFile>  $images
      *
      * @throws GroupTalkActionException
+     * @throws ValidationException when the picture sticker was deleted since it was picked
      */
     public function __invoke(
         Member $author,
@@ -44,7 +48,7 @@ class CreateGroupMessage
         array $images = [],
         bool $mentionsRequired = false,
         ?GroupMessage $inReplyTo = null,
-        ?StickerLook $sticker = null,
+        StickerLook|Sticker|null $sticker = null,
     ): GroupMessage {
         if (! GroupTalkAccess::canPost($group, $author)) {
             throw new GroupTalkActionException(GroupTalkActionFailure::CannotPost);
@@ -58,11 +62,16 @@ class CreateGroupMessage
             'groupMessage',
             $images,
             persist: function () use ($author, $group, $body, $mentions, $mentionsRequired, $inReplyTo, $sticker): GroupMessage {
+                if ($sticker instanceof Sticker) {
+                    PictureSticker::hold($sticker);
+                }
+
                 $message = GroupMessage::create([
                     'group_id' => $group->getKey(),
                     'member_id' => $author->getKey(),
                     'body' => $body,
-                    'sticker' => $sticker?->value,
+                    'sticker' => $sticker instanceof StickerLook ? $sticker->value : null,
+                    'sticker_id' => $sticker instanceof Sticker ? $sticker->getKey() : null,
                     'in_reply_to_id' => $inReplyTo?->getKey(),
                 ]);
 

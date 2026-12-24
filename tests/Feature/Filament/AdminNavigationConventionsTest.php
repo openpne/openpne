@@ -25,6 +25,7 @@ use App\Filament\Pages\TimelineSettings;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Filament\Resources\Profiles\ProfileResource;
 use App\Filament\Resources\SiteReactions\SiteReactionResource;
+use App\Filament\Resources\SiteStickers\SiteStickerResource;
 use Filament\Facades\Filament;
 use Filament\Pages\Dashboard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -206,6 +207,7 @@ class AdminNavigationConventionsTest extends TestCase
             GroupCategoryResource::class,
             SiteReactionResource::class,
             StickerSettings::class,
+            SiteStickerResource::class,
             ImageSettings::class,
             LinkCardSettings::class,
             AiSettings::class,

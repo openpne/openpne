@@ -24,7 +24,7 @@ afterEach(cleanup);
 const message: ConversationMessage = {
     id: 7,
     cursor: '7',
-    body: 'Fifteen hundred works', sticker: null,
+    body: 'Fifteen hundred works', sticker: null, stickerPicture: null,
     subject: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-08-16T10:00:00+09:00',

@@ -59,7 +59,7 @@ export default function GroupShow() {
     const {
         group, viewerRole, isPending, isTransferNominee, transferNote, canManage, canJoin, canLeave, members,
         categoryGroups, recentTopics, canPostTopic, recentEvents, canPostEvent, canViewTalk,
-        talkPreview, talkUnread, recentPhotos, about,
+        talkPreview, talkUnread, recentPhotos, about, enabledFeatures,
     } = usePage<GroupShowProps>().props;
 
     const [asking, setAsking] = useState(false);
@@ -143,6 +143,11 @@ export default function GroupShow() {
                                     <Link href={`/groups/${group.id}/members/manage`} className="text-link hover:underline">
                                         {t('Manage members')}
                                     </Link>
+                                    {canViewTalk && enabledFeatures.stickers && (
+                                        <Link href={`/groups/${group.id}/stickers`} className="text-link hover:underline">
+                                            {t('Stickers')}
+                                        </Link>
+                                    )}
                                     {viewerRole === 'admin' && (
                                         <Link href={`/groups/${group.id}/members/pending`} className="text-link hover:underline">
                                             {t('Pending members')}

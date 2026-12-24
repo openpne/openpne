@@ -47,6 +47,9 @@ the rest. Class names leave out the leading `App\`.
 - **The Instrument Sans font** is no longer built. No page loaded it; a layout of the site's own that calls
   `@fonts` needs the `fonts` option in `vite.config.ts` and the name at the front of `--font-sans` in
   `resources/css/app.css`.
+- **`Features\GroupTalk\Actions\CreateGroupMessage`** takes a `$sticker` as its last argument and
+  `DirectMessageComposeData` as its last property: a `StickerLook`, a `Models\Sticker` or `null`. A class
+  of the site's own that extends the action needs the same parameter.
 
 ## 4.0.0-alpha.4
 

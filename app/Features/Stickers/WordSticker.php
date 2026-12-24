@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Stickers;
 
+use App\Models\Group;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
 use App\Support\SnsSettingKey;
@@ -36,11 +37,12 @@ final class WordSticker
     }
 
     /**
-     * What a composer offers; null while the unit is off.
+     * What a composer offers, words and pictures; null while the unit is off. `$group` is the one whose
+     * talk it writes in, and `$manageUrl` where the sender may register that group's pictures.
      *
-     * @return array{words: list<string>, looks: list<string>, maxLength: int}|null
+     * @return array{words: list<string>, looks: list<string>, maxLength: int, pictures: array{site: list<array{id: int, name: string, imageUrl: string}>, group: list<array{id: int, name: string, imageUrl: string}>}, manageUrl: string|null}|null
      */
-    public static function offered(): ?array
+    public static function offered(?Group $group = null, ?string $manageUrl = null): ?array
     {
         if (! Feature::Stickers->enabled()) {
             return null;
@@ -51,6 +53,8 @@ final class WordSticker
             'words' => self::lines($settings->get(SnsSettingKey::StickerWords)),
             'looks' => $settings->get(SnsSettingKey::StickerLooks),
             'maxLength' => self::MAX_LENGTH,
+            'pictures' => PictureSticker::offered($group),
+            'manageUrl' => $manageUrl,
         ];
     }
 

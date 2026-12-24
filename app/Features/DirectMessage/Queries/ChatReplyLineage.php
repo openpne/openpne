@@ -6,6 +6,7 @@ use App\Features\DirectMessage\DirectMessageComposeData;
 use App\Features\Stickers\StickerLook;
 use App\Models\DirectMessageRecipient;
 use App\Models\Member;
+use App\Models\Sticker;
 
 /**
  * The Classic inbox reads its replied mark off `parent_id`, so a chat send answers the top row of the
@@ -13,7 +14,7 @@ use App\Models\Member;
  */
 class ChatReplyLineage
 {
-    public function __invoke(Member $viewer, Member $counterpart, string $body, ?StickerLook $sticker = null): DirectMessageComposeData
+    public function __invoke(Member $viewer, Member $counterpart, string $body, StickerLook|Sticker|null $sticker = null): DirectMessageComposeData
     {
         $answered = DirectMessageRecipient::query()
             ->ofDelivered()

@@ -23,6 +23,7 @@ use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\MemberImage;
 use App\Models\SiteReaction;
+use App\Models\Sticker;
 use App\Models\TimelinePost;
 use App\Support\Feature;
 use Illuminate\Database\Eloquent\Model;
@@ -79,13 +80,16 @@ class FilePolicy extends BasePolicy
             // No per-message gate: talk shows every surviving message to whoever may read the group,
             // and its attachments follow.
             $owner instanceof GroupMessage => $viewer !== null && GroupTalkAccess::canView($this->groupOf($owner), $viewer),
+            // A group's sticker is seen only in its talk; the site's own in any talk or direct message.
+            $owner instanceof Sticker => $viewer !== null && ($owner->group_id === null || GroupTalkAccess::canView($this->groupOf($owner), $viewer)),
             default => false,
         };
     }
 
     /**
      * The feature unit $owner belongs to, or null for the owners no unit governs: a member's
-     * avatar, a banner image, and a reaction's picture, which the admin panel shows while reactions are off. A topic/event owner names its own unit — Feature::enabled() walks
+     * avatar, a banner image, and a reaction's or the site's own sticker's picture, which the admin panel shows
+     * while their unit is off. A topic/event owner names its own unit — Feature::enabled() walks
      * to `group` from there, so switching groups off takes their files too.
      */
     private function owningFeature(?Model $owner): ?Feature
@@ -98,20 +102,21 @@ class FilePolicy extends BasePolicy
             $owner instanceof GroupTopic, $owner instanceof GroupTopicComment => Feature::GroupTopic,
             $owner instanceof GroupEvent, $owner instanceof GroupEventComment => Feature::GroupEvent,
             $owner instanceof GroupMessage => Feature::GroupTalk,
+            $owner instanceof Sticker => $owner->group_id === null ? null : Feature::GroupTalk,
             default => null,
         };
     }
 
     /** Through the owner memo, so a page of talk pictures reads their one group once rather than once a message. */
-    private function groupOf(GroupMessage $message): Group
+    private function groupOf(GroupMessage|Sticker $owned): Group
     {
-        if ($message->relationLoaded('group')) {
-            return $message->group;
+        if ($owned->relationLoaded('group')) {
+            return $owned->group;
         }
 
-        $group = app(FileOwners::class)->find(Group::class, (int) $message->group_id);
+        $group = app(FileOwners::class)->find(Group::class, (int) $owned->group_id);
 
-        return $group instanceof Group ? $group : $message->group;
+        return $group instanceof Group ? $group : $owned->group;
     }
 
     /** Null (unlinked, unknown morph alias, or deleted) denies unless explicit_visibility is 'public'. */

@@ -20,6 +20,7 @@ use App\Mcp\Tools\PostTalkMessageTool;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Models\Sticker;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use Closure;
 use Illuminate\Support\Facades\DB;
@@ -350,7 +351,7 @@ class TalkAnswerToolTest extends TalkToolsTestCase
                 parent::__construct($images, $mentions, $rows);
             }
 
-            public function __invoke(Member $author, Group $group, string $body, array $mentions = [], array $images = [], bool $mentionsRequired = false, ?GroupMessage $inReplyTo = null, ?StickerLook $sticker = null): GroupMessage
+            public function __invoke(Member $author, Group $group, string $body, array $mentions = [], array $images = [], bool $mentionsRequired = false, ?GroupMessage $inReplyTo = null, StickerLook|Sticker|null $sticker = null): GroupMessage
             {
                 if ($this->times-- > 0) {
                     ($this->race)();

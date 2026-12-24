@@ -38,6 +38,7 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\SiteReaction;
+use App\Models\Sticker;
 use App\Models\TimelinePost;
 use App\Observers\MemberObserver;
 use App\Policies\FilePolicy;
@@ -254,6 +255,7 @@ class AppServiceProvider extends ServiceProvider
             'timelinePost' => TimelinePost::class,
             'groupMessage' => GroupMessage::class,
             'siteReaction' => SiteReaction::class,
+            'sticker' => Sticker::class,
         ]);
 
         Gate::policy(File::class, FilePolicy::class);

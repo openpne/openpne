@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { TalkComposer } from './composer';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
@@ -11,7 +12,10 @@ import type { TalkMessage } from './types';
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
 // The composer reads the upload accept list from the page's shared props.
-vi.mock('@inertiajs/react', () => ({ usePage: () => ({ props: { imageUpload: { accept: 'image/jpeg,image/png,image/gif,image/webp', shrink: null, attachmentMaxBytes: 1024 } } }) }));
+vi.mock('@inertiajs/react', () => ({
+    Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
+    usePage: () => ({ props: { imageUpload: { accept: 'image/jpeg,image/png,image/gif,image/webp', shrink: null, attachmentMaxBytes: 1024 } } }),
+}));
 
 afterEach(() => {
     cleanup();
@@ -32,7 +36,7 @@ const image: GridImage = {
 const parent = (over: Partial<TalkMessage> = {}): TalkMessage => ({
     id: 7,
     cursor: '7',
-    body: 'Bring the good rope', sticker: null,
+    body: 'Bring the good rope', sticker: null, stickerPicture: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     mentions: [],
     images: [],
@@ -239,7 +243,7 @@ test('mentions leave with their message and come back with it, before one typed 
     ]);
 });
 
-const offered = { words: ['Got it', 'Thank you!'], looks: ['pop', 'seal'], maxLength: 12 };
+const offered = { words: ['Got it', 'Thank you!'], looks: ['pop', 'seal'], maxLength: 12, pictures: { site: [], group: [] }, manageUrl: null };
 const openStickers = () => fireEvent.click(screen.getByRole('button', { name: 'Stickers' }));
 const look = (name: string) => screen.getByRole('button', { name });
 const field = () => screen.getByLabelText<HTMLTextAreaElement>('Message');
@@ -338,4 +342,51 @@ test('Escape puts the panel away and gives the focus back to its button', () => 
 
     expect(screen.queryByRole('group', { name: 'Stickers' })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Stickers' }));
+});
+
+const withPictures = {
+    ...offered,
+    pictures: { site: [{ id: 3, name: 'Rice ball', imageUrl: '/a.png' }], group: [{ id: 8, name: 'Our mascot', imageUrl: '/b.png' }] },
+};
+
+test('a registered picture goes at one press by its id and name, and leaves the draft', async () => {
+    const onSend = vi.fn(async () => {});
+    mount({ stickers: withPictures, onSend });
+    fireEvent.change(field(), { target: { value: 'half written' } });
+    openStickers();
+
+    expect(screen.queryByRole('button', { name: 'Send the sticker "Our mascot"' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '%Community%' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send the sticker "Our mascot"' }));
+
+    expect(onSend).toHaveBeenCalledExactlyOnceWith('Our mascot', [], [], 'picture:8');
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Stickers' })).toBeNull());
+    expect(field().value).toBe('half written');
+});
+
+test('a picture no longer offered says so, with the panel still open', async () => {
+    mount({
+        stickers: withPictures,
+        onSend: async () => {
+            throw new SendFailed({ sticker: 'No longer.' }, 422);
+        },
+    });
+    openStickers();
+    fireEvent.click(screen.getByRole('button', { name: 'Site' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send the sticker "Rice ball"' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('No longer.');
+    expect(screen.getByRole('button', { name: 'Send the sticker "Rice ball"' })).toBeTruthy();
+});
+
+test('only whoever may register the pictures of a group that has none is shown its tab', () => {
+    mount({ stickers: offered });
+    openStickers();
+    expect(screen.queryByRole('group', { name: 'Kind of sticker' })).toBeNull();
+    cleanup();
+
+    mount({ stickers: { ...offered, manageUrl: '/groups/1/stickers' } });
+    openStickers();
+    fireEvent.click(screen.getByRole('button', { name: '%Community%' }));
+    expect(screen.getByRole('link', { name: 'Add or change stickers' }).getAttribute('href')).toBe('/groups/1/stickers');
 });

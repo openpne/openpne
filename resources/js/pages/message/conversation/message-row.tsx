@@ -5,6 +5,7 @@ import { Timestamp } from '@/components/timestamp';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { Heading } from '@/components/ui/heading';
+import { PictureSticker } from '@/components/stickers/picture-sticker';
 import { drawsLook, Sticker } from '@/components/stickers/sticker';
 import { UserText } from '@/components/user-text';
 import { YoutubeVideos } from '@/components/youtube-videos';
@@ -29,7 +30,7 @@ export function ConversationMessageRow({
     const author = message.author;
     // Trimmed rather than compared to '': an upgraded body may be whitespace.
     const hasBody = message.body.trim() !== '';
-    const asSticker = hasBody && drawsLook(message.sticker);
+    const asSticker = hasBody && (message.stickerPicture !== null || drawsLook(message.sticker));
     const hasTextAbove = hasBody || Boolean(message.subject);
 
     return (
@@ -98,7 +99,11 @@ export function ConversationMessageRow({
                         height behind. */}
                     {asSticker && (
                         <div className={cn(!grouped && 'mt-1')}>
-                            <Sticker words={message.body} look={message.sticker!} className="w-50 max-w-full" />
+                            {message.stickerPicture !== null ? (
+                                <PictureSticker name={message.body} picture={message.stickerPicture} />
+                            ) : (
+                                <Sticker words={message.body} look={message.sticker!} className="w-50 max-w-full" />
+                            )}
                         </div>
                     )}
                     {hasBody && !asSticker && (

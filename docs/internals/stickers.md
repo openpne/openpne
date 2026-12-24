@@ -1,8 +1,9 @@
 # Stickers
 
-Short words sent as a picture, in a talk or a direct message
-([`app/Features/Stickers`](../../app/Features/Stickers)). Nobody prepares or stores a picture: the
-message is ordinary words with a **look** beside them, and the Modern screen draws the two.
+A message sent as one picture, in a talk or a direct message
+([`app/Features/Stickers`](../../app/Features/Stickers)): short **words** in a look, which nobody
+prepares or stores, or a **picture** that the site or a group registered ([below](#pictures)). Only
+Modern sends them. The sections before Pictures are about words.
 
 ## The words are the body
 
@@ -38,7 +39,29 @@ The looks show whichever was touched last, an offered word or the field, when th
 One press sends. Words from the field leave it as any send does; an offered word leaves the draft, its
 mentions and the picked files where they are.
 
-## Drawing
+## Pictures
+
+A row of `stickers` is a picture and its name. With no `group_id` it is the site's, registered in the admin
+panel (Picture sticker settings) and offered in every talk and direct message. With one it is that
+group's, registered by whoever may edit the group on `/groups/{id}/stickers`, up to
+`PictureSticker::MAX_PER_GROUP`, and offered in its talk alone.
+
+- **The name is the body**, written by the server from the row, and `sticker_id` on the message points at
+  the row. So everything that reads words needs nothing of its own here either. The sender cannot edit it.
+- **A picture that cannot be used is refused**, unlike a look: the sender never typed the name, so sending
+  it as words would say something they did not. `PictureSticker::picked()` is asked after the gate on
+  writing, so a refusal tells an outsider nothing. The insert asks again with `PictureSticker::hold()`, for
+  one deleted in between.
+- **Switched off is a state.** It is offered no more, and what was sent keeps its picture.
+- **Deleted, by its row or by its file, what was sent stays as its name.** The foreign key lets go of
+  the messages, which are ordinary words from then on, their sender's to edit. An open screen shows the name once the picture fails to load.
+- **Who may fetch the file** is `FilePolicy`'s: the site's any signed-in member, a group's whoever may read
+  the group's talk.
+- **The composer names it `picture:{id}`** in the field that carries a look, and always shows it still. In
+  a row it moves on the [terms of the hero](images.md#which-placements-animate).
+- **Classic shows the picture too**, in the talk and in the mailbox.
+
+## Drawing words
 
 [`Sticker`](../../resources/js/components/stickers/sticker.tsx) is an inline SVG in the fonts of the
 reader's device, so it looks a little different from one device to the next.

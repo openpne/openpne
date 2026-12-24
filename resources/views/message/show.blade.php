@@ -75,7 +75,11 @@
 
             {{-- A message written as chat may be nothing but pictures, and a legacy row may carry
                  only a subject; neither has a paragraph to draw. --}}
-            @if (trim((string) $view->message->body) !== '')
+            @if ($view->message->pictureSticker?->file)
+                <div class="block">
+                    <p class="text"><x-classic.picture-sticker :message="$view->message" /></p>
+                </div>
+            @elseif (trim((string) $view->message->body) !== '')
                 <div class="block">
                     <p class="text"><x-user-text :value="$view->message->body" /></p>
                     <x-youtube-players :videos="\App\LinkCard\BodyAttachments::videos($view->message->body)" />

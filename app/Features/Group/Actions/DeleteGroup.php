@@ -77,6 +77,7 @@ class DeleteGroup
                 ->orWhereIn('id', DB::table('group_topic_comment_images')->whereIn('post_id', $topicComments)->select('file_id'))
                 ->orWhereIn('id', DB::table('group_event_images')->whereIn('post_id', $events)->select('file_id'))
                 ->orWhereIn('id', DB::table('group_event_comment_images')->whereIn('post_id', $eventComments)->select('file_id'))
+                ->orWhereIn('id', DB::table('stickers')->where('group_id', $groupId)->whereNotNull('file_id')->select('file_id'))
                 ->orWhereIn('id', DB::table('group_covers')->where('group_id', $groupId)->select('file_id'))
                 ->pluck('id')
                 ->all();

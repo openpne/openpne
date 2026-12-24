@@ -39,6 +39,7 @@ class PruneOwnerlessFilesCommand extends Command
         'member_covers' => 'file_id',
         'member_images' => 'file_id',
         'site_reactions' => 'file_id',
+        'stickers' => 'file_id',
         'timeline_post_images' => 'file_id',
     ];
 

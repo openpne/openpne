@@ -20,6 +20,7 @@ use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\MemberImage;
 use App\Models\SiteReaction;
+use App\Models\Sticker;
 use App\Models\TimelinePost;
 use App\Models\UpgradeState;
 use App\Upgrade\InsertSelectCompiler;
@@ -95,6 +96,7 @@ class PruneOwnerlessFilesCommandTest extends TestCase
             'event comment' => [GroupEventComment::class],
             'banner image' => [BannerImage::class],
             'reaction' => [SiteReaction::class],
+            'sticker' => [Sticker::class],
             'direct message' => [DirectMessage::class],
             'timeline post' => [TimelinePost::class],
             'talk message' => [GroupMessage::class],

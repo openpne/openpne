@@ -15,6 +15,7 @@ use App\Features\DirectMessage\Queries\RecipientCandidates;
 use App\Features\DirectMessage\Serializers\ConversationListSerializer;
 use App\Features\DirectMessage\Serializers\ConversationMessageSerializer;
 use App\Features\DirectMessage\Serializers\DirectMessageSerializer;
+use App\Features\Stickers\PictureSticker;
 use App\Features\Stickers\WordSticker;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DirectMessage\MarkConversationReadRequest;
@@ -85,11 +86,12 @@ class ConversationController extends Controller
     {
         $viewer = $this->viewer();
         $counterpart = $this->counterpart($member);
+        $picture = PictureSticker::picked($request->input('sticker'), null, $request->pickedImages() !== []);
 
         try {
             $message = $action(
                 $viewer,
-                $lineage($viewer, $counterpart, $request->validated('body'), $request->sticker()),
+                $lineage($viewer, $counterpart, $picture->name ?? $request->validated('body'), $picture ?? $request->sticker()),
                 asDraft: false,
                 images: $request->pickedImages(),
             );
@@ -101,7 +103,7 @@ class ConversationController extends Controller
         $message->setRelation('sender', $viewer->loadMissing('avatar.file'));
         // PostImages creates the join rows through the relation without populating it, so they are
         // loaded here rather than lazily in the serializer.
-        $message->load('files.file');
+        $message->load('files.file', 'pictureSticker.file');
 
         return response()->json(ConversationMessageSerializer::message($message, $viewer), 201);
     }

@@ -47,6 +47,24 @@ final class ImageLadder
     }
 
     /**
+     * The uncropped rungs alone, for a picture drawn at one small size: of() without its thumbnail and its crops.
+     *
+     * @return array{fitSources: list<array{url: string, box: int}>, animatedSources: list<array{url: string, box: int}>, width: int|null, height: int|null}
+     */
+    public static function fitting(File $file): array
+    {
+        $format = self::variantFormat();
+        $boxes = array_slice(self::FIT_BOXES, 0, 2);
+
+        return [
+            'fitSources' => array_map(fn (int $box): array => ['url' => $file->thumbnailUrl($box, $box, outputFormat: $format), 'box' => $box], $boxes),
+            'animatedSources' => array_values(array_filter(self::animatedSources($file, $format), static fn (array $source): bool => in_array($source['box'], $boxes, true))),
+            'width' => $file->width,
+            'height' => $file->height,
+        ];
+    }
+
+    /**
      * Every rung of() offers but the animated ones, as what ImageCache draws; none for a file that is not a raster.
      *
      * @return list<array{0: ImageTransform, 1: string}>

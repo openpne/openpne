@@ -22,7 +22,7 @@ class ShowDirectMessage
     public function __invoke(Member $viewer, DirectMessageBox $box, int $messageId): ?DirectMessageView
     {
         $message = DirectMessage::query()
-            ->with(['sender.avatar.file', 'recipients.recipient.avatar.file', 'draftRecipient.avatar.file', 'files.file'])
+            ->with(['sender.avatar.file', 'recipients.recipient.avatar.file', 'draftRecipient.avatar.file', 'files.file', 'pictureSticker.file'])
             ->find($messageId);
         $position = $message === null ? null : $this->position($viewer, $box, $messageId);
         if ($message === null || $position === null) {

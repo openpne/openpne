@@ -82,8 +82,9 @@ encoder: `openpne:image-cache warm` makes canonicals only.
 
 ## Which placements animate
 
-`ImageLadder` is the one producer of an `_a` URL, and the hero is its one reader
-(`AnimatedSourcesProducersTest`).
+`ImageLadder` is the one producer of an `_a` URL, and the hero and a
+[picture sticker](stickers.md#pictures) in a chat row are its readers (`AnimatedSourcesProducersTest`). What
+follows holds for both.
 
 The hero is the lone picture of a post, comment or chat row, which `ImageGrid` paints by itself.
 Grid cells are crops, which have no animated form. Several single-picture posts in one feed

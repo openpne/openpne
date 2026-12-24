@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * A `direct_message_recipients` row means "delivered", so a draft's pending recipient lives here in
  * `draft_recipient_id` until sending materializes it into a receipt and clears it.
  */
-#[Fillable(['sender_id', 'draft_recipient_id', 'subject', 'body', 'sticker', 'parent_id', 'thread_id', 'is_draft'])]
+#[Fillable(['sender_id', 'draft_recipient_id', 'subject', 'body', 'sticker', 'sticker_id', 'parent_id', 'thread_id', 'is_draft'])]
 class DirectMessage extends Model
 {
     /** @use HasFactory<DirectMessageFactory> */
@@ -88,5 +88,11 @@ class DirectMessage extends Model
     public function scopeSenderTrashed(Builder $query): void
     {
         $query->whereNotNull('sender_deleted_at')->whereNull('sender_purged_at');
+    }
+
+    /** @return BelongsTo<Sticker, $this> The registered picture it was sent as; `sticker` is the look of one made of words. */
+    public function pictureSticker(): BelongsTo
+    {
+        return $this->belongsTo(Sticker::class, 'sticker_id');
     }
 }

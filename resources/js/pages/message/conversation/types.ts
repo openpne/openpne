@@ -1,3 +1,4 @@
+import type { StickerPicture } from '@/components/stickers/picture-sticker';
 import type { VideoData } from '@/components/youtube-videos';
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
@@ -8,6 +9,8 @@ export interface ConversationMessage extends ChatStreamRow {
     body: string;
     /** The look the body is drawn in as a sticker; null for ordinary words. */
     sticker: string | null;
+    /** The registered picture it was sent as, whose name the body is. */
+    stickerPicture: StickerPicture | null;
     /** The mailbox subject: null for a message written as chat, so the line is left out rather than drawn empty. */
     subject: string | null;
     author: MessageMember | null; // null → the author has withdrawn from the SNS
