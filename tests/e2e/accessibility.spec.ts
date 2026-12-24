@@ -1,42 +1,7 @@
-import type { Page } from '@playwright/test';
+import type { Route } from '@playwright/test';
 import { deflateSync } from 'node:zlib';
+import { coveredStops } from './accessibility';
 import { expect, test } from './fixtures';
-
-/** What each Tab stop of the page shows of itself: the share of nine points in it that nothing else covers. */
-async function coveredStops(page: Page, presses: number): Promise<string[]> {
-    const covered: string[] = [];
-    for (let i = 0; i < presses; i++) {
-        await page.keyboard.press('Tab');
-        const seen = () =>
-            page.evaluate(() => {
-                const el = document.activeElement;
-                if (el === null || el === document.body) {
-                    return null;
-                }
-                const box = el.getBoundingClientRect();
-                const points = [0.2, 0.5, 0.8].flatMap((x) => [0.2, 0.5, 0.8].map((y) => [box.x + box.width * x, box.y + box.height * y] as const));
-                const shown = points.filter(([x, y]) => {
-                    const top = document.elementFromPoint(x, y);
-                    return top !== null && (el.contains(top) || top.contains(el));
-                }).length;
-                return { shown, name: el.getAttribute('aria-label') ?? el.textContent ?? '' };
-            });
-        const stop = await seen();
-        if (stop === null) {
-            break;
-        }
-        if (stop.shown === 0) {
-            // A bar may still be on its way out of sight.
-            await page.waitForTimeout(300);
-            const settled = await seen();
-            if (settled?.shown === 0) {
-                covered.push(settled.name);
-            }
-        }
-    }
-
-    return covered;
-}
 
 /** A black PNG. */
 function picture(width: number, height: number): Buffer {
@@ -95,6 +60,26 @@ test('a refused form takes the reader to the field to put right', async ({ newMe
 
     await expect(page.getByLabel('Name')).toBeFocused();
     await expect(page.getByLabel('Name')).toBeInViewport();
+});
+
+test('a refused entry takes the writer to its title, and then to its body', async ({ newMember }) => {
+    const { page } = await newMember('Yann');
+    await page.setViewportSize({ width: 390, height: 520 });
+    await page.goto('/diary/new');
+    const title = page.getByLabel('Title');
+    const body = page.getByRole('textbox', { name: 'Body' });
+    await title.fill('Low tide');
+    await body.pressSequentially('The boats lie on the sand.');
+
+    // The form does not let either be sent, so the entry is spoilt on its way.
+    for (const [part, spoilt, field] of [['title', ['not', 'text'], title], ['body', '', body]] as const) {
+        const spoil = (route: Route) => route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), [part]: spoilt }) });
+        await page.route('**/diary/create', spoil, { times: 1 });
+        await page.getByRole('button', { name: 'Post', exact: true }).click();
+        await expect(field).toHaveAttribute('aria-invalid', 'true');
+        await expect(field).toBeFocused();
+        await expect(field).toBeInViewport();
+    }
 });
 
 test('the area of a picture is chosen by pressing arrows, without a drag', async ({ newMember }) => {

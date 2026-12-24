@@ -36,6 +36,7 @@ use App\Models\Group;
 use App\Models\Member;
 use App\Support\Visibility;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Date;
 
 $root = dirname(__DIR__, 3);
@@ -112,7 +113,7 @@ foreach ($groups as $n => $group) {
 
 foreach ([$reader, ...$friends] as $n => $author) {
     Date::setTestNow($n % 2 === 0 ? null : $lastYear);
-    $diary = $run(CreateDiary::class, $author, new DiaryFormData('朝早く起きて山に登り、下りてから温泉に入ってきた長い一日のこと', "よく晴れました。\n{$url}", Visibility::Members));
+    $diary = $run(CreateDiary::class, $author, new DiaryFormData('朝早く起きて山に登り、下りてから温泉に入ってきた長い一日のこと', "よく晴れました。\n{$url}", Visibility::Members), $n === 0 ? [UploadedFile::fake()->image('山頂.png', 320, 240)] : []);
     $post = $run(CreateTimelinePost::class, $author, new TimelinePostFormData("山頂に着きました {$url}", Visibility::Members));
     foreach ($friends as $friend) {
         $run(CreateComment::class, $friend, $diary, "いいですね。{$url}");
@@ -120,6 +121,11 @@ foreach ([$reader, ...$friends] as $n => $author) {
     }
 }
 Date::setTestNow();
+// More than a phone shows at once, for what floats over the end of a conversation to have something to hide.
+for ($n = 0; $n < 9; $n++) {
+    $run(CreateGroupMessage::class, $friends[$n % 3], $groups[0], "次の写真です。{$url}");
+    $run(SendDirectMessage::class, $friends[0], new DirectMessageComposeData($reader->id, '集まりの下見', "下見の写真です。\n{$url}"), false);
+}
 foreach ($friends as $friend) {
     $message = $run(SendDirectMessage::class, $friend, new DirectMessageComposeData($reader->id, '来月の集まりの場所と時間についての相談です', "都合を教えてください。\n{$url}"), false);
 }
