@@ -33,8 +33,15 @@ the rest. Class names leave out the leading `App\`.
   `face`, and `components/reactions/reaction-face` (React) or `x-reaction-face` (Blade) draws either.
   In `components/reactions/reaction-bar`, `ReactionChips` takes `vocabulary` and `onAdd` instead of
   `add`, and `quickReactions()` is in the place of `QUICK_REACTIONS`.
+- **The serializers of the MCP tools** for talk, diaries and topics (`McpTalkSerializer`, `McpDiarySerializer`,
+  `McpGroupTopicSerializer`) take the member who reads. In talk it stands before the reactions, in the others last.
+  `McpGroupTopicSerializer::comment()` is `Features\Group\Serializers\McpBoardSerializer::comment()`.
+- **The route `admin.file.raw`** takes a file's id instead of its name.
+- **`Notifications\Member\MfaEnabledNotification` and `PasskeyRegisteredNotification`** require the token of the
+  link that undoes the registration, before the locale.
 - **Removed with nothing in their place**: `Models\Navigation::domSlug()`,
-  `Gadgets\GadgetLayout::isContext()`, `Features\Diary\DiaryCalendar::label()`, and in `resources/js` `CardHeader` (`components/card`),
+  `Gadgets\GadgetLayout::isContext()`, `Upgrade\Runner\MailTemplatePreflightReport`,
+  `Features\Diary\DiaryCalendar::label()`, and in `resources/js` `CardHeader` (`components/card`),
   `SectionHeader` and `Separator` (`components/ui/surface`).
 - **Classic views**: the notices of new messages and requests are drawn in the first information box
   of the home (`home/partials/caution-lines`), and pictures whole instead of cut to a square. A form
