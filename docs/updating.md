@@ -13,7 +13,10 @@ follows [From a release archive](#from-a-release-archive), which says where it d
 ## Before you start
 
 - **Read the notes of the release you are moving to**, and of each release in between if you are
-  crossing several. While the version carries `-alpha`, a release may ask for a manual step.
+  crossing several. `git describe --tags` names the release a checkout is on, and `cat RELEASE` in the
+  app root the one an archive is of. Several releases are crossed in one update, straight to the last:
+  the steps below are done once, and a manual step of a release in between is done at the point its
+  notes name. While the version carries `-alpha`, a release may ask for a manual step.
 - **A migration is not undone by going back.** The way back from a failed update is the backup you
   take in step 2, restored under the release you came from. Checking out the older release against
   a database the newer one has migrated leaves old code running on a schema it does not know.
@@ -163,7 +166,12 @@ Run them in the app root, as the user the site runs as.
 
    ```bash
    php artisan up
+   php artisan openpne:check
    ```
+
+   The check exits with 0 when nothing is missing: every migration has run, and the web serves this
+   site on a PHP it runs on. On a site installed from an archive its first line names the release.
+   Then open the site in a browser and sign in.
 
 ## If a step fails
 

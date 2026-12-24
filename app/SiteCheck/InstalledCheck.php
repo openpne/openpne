@@ -41,6 +41,7 @@ final class InstalledCheck
                 : Finding::fail('app.key', 'app_key_missing', ['php' => $this->php->word()]),
             $this->settings->appUrl(),
             ...$this->database(),
+            $this->maintenance(),
             file_exists($this->layout->base.'/.htaccess')
                 ? Finding::ok('tree.htaccess', 'tree_htaccess')
                 : Finding::fail('tree.htaccess', 'tree_htaccess_missing', ['path' => $this->layout->base]),
@@ -49,6 +50,18 @@ final class InstalledCheck
             $this->scheduleOffset(),
             $this->settings->mail(),
         ]));
+    }
+
+    private function maintenance(): ?Finding
+    {
+        try {
+            $down = app()->isDownForMaintenance();
+        } catch (Throwable) {
+            // The cache driver keeps it in a store that may be the database, whose own line says what is wrong.
+            return null;
+        }
+
+        return $down ? Finding::warn('site.maintenance', 'site_maintenance', ['php' => $this->php->word()]) : null;
     }
 
     /** Whether APP_URL is what the web part can fetch: https, a host, and nothing after it. */
@@ -122,10 +135,19 @@ final class InstalledCheck
                 return [...$findings, Finding::fail('db.migrations', 'db_not_installed', ['php' => $this->php->word()])];
             }
             $files = $this->migrator->getMigrationFiles([database_path('migrations'), ...$this->migrator->paths()]);
-            $pending = count(array_diff(array_keys($files), $this->migrator->getRepository()->getRan()));
-            $findings[] = $pending === 0
-                ? Finding::ok('db.migrations', 'db_migrations')
-                : Finding::fail('db.migrations', 'db_migrations_pending', ['count' => $pending]);
+            $ran = $this->migrator->getRepository()->getRan();
+            $pending = count(array_diff(array_keys($files), $ran));
+            $ahead = array_values(array_diff($ran, array_keys($files)));
+            if ($pending > 0) {
+                $findings[] = Finding::fail('db.migrations', 'db_migrations_pending', ['count' => $pending]);
+            }
+            // No migration a release shipped is ever taken out of a later one (docs/internals/runtime.md, "Site check").
+            if ($ahead !== []) {
+                $findings[] = Finding::fail('db.ahead', 'db_migrations_ahead', ['count' => count($ahead), 'last' => $ahead[array_key_last($ahead)]]);
+            }
+            if ($pending === 0 && $ahead === []) {
+                $findings[] = Finding::ok('db.migrations', 'db_migrations');
+            }
 
             $seeded = false;
             foreach (InstallSeeder::GUARD_TABLES as $table) {

@@ -2,6 +2,7 @@
 
 return [
     'check' => [
+        'release' => 'OpenPNE :version',
         'heading_before' => 'Before installing',
         'heading_installed' => 'The installed site',
         'heading_web' => 'From the web (:url)',
@@ -50,6 +51,7 @@ return [
         'db_not_installed' => 'The database has no tables yet: :php artisan openpne:install',
         'db_migrations' => 'Every migration has run.',
         'db_migrations_pending' => 'Migrations not yet run: :count. Run them as docs/updating.md says.',
+        'db_migrations_ahead' => 'The database has run migrations this release does not have: :count, the last of them :last. It belongs to a later release. Either put that release in place, or restore the copy of the database taken before the update (docs/updating.md, "If a step fails").',
         'db_initial' => 'The initial data is there.',
         'db_initial_missing' => 'The initial data is missing: :php artisan openpne:install',
         'site_name' => 'The site has a name of its own.',
@@ -60,6 +62,7 @@ return [
         'site_administrator' => 'The site has an administrator.',
         'site_administrator_missing' => 'Nobody can open the admin panel, as no member who can sign in is an administrator: :php artisan openpne:admin:invite <email> for someone not yet registered, :php artisan openpne:admin:grant <email> for a member.',
         'db_unreadable' => 'The tables could not be read: :reason',
+        'site_maintenance' => 'The site is closed for maintenance. :php artisan up opens it.',
         'tree_htaccess' => 'The site\'s top directory has its .htaccess.',
         'tree_htaccess_missing' => ':path/.htaccess is missing: copy it back from the release archive. Without it, a host serving this directory hands out .env and the database.',
         'data_htaccess' => 'openpne-data/ has its .htaccess.',

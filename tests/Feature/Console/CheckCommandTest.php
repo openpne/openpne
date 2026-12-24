@@ -16,6 +16,7 @@ use App\SiteCheck\SqliteSupport;
 use App\SiteCheck\WebCheck;
 use App\Support\SnsSettingKey;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Contracts\Foundation\MaintenanceMode;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Filesystem\LockableFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -243,6 +244,47 @@ class CheckCommandTest extends TestCase
             ->expectsOutputToContain('[ OK ] The initial data is there.')
             ->expectsOutputToContain('[ OK ] The database is backed up with '.($this->sqlite() ? 'php artisan openpne:backup-sqlite.' : $this->layout->base.'/tools/'))
             ->doesntExpectOutputToContain('[FAIL]')
+            ->assertSuccessful();
+    }
+
+    public function test_a_database_a_later_release_migrated_fails(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        DB::table('migrations')->insert(['migration' => '2999_01_01_000001_made_by_a_later_release', 'batch' => 2]);
+
+        $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
+            ->expectsOutputToContain('[FAIL] The database has run migrations this release does not have: 1, the last of them 2999_01_01_000001_made_by_a_later_release.')
+            ->doesntExpectOutputToContain('Every migration has run.')
+            ->assertFailed();
+    }
+
+    public function test_a_site_left_in_maintenance_mode_warns(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        $said = 'The site is closed for maintenance. php artisan up opens it.';
+        $check = fn () => $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en']);
+
+        $check()->doesntExpectOutputToContain($said)->assertSuccessful();
+
+        $mode = $this->createStub(MaintenanceMode::class);
+        $mode->method('active')->willReturn(true);
+        $this->app->instance(MaintenanceMode::class, $mode);
+        $check()->expectsOutputToContain('[WARN] '.$said)->assertSuccessful();
+    }
+
+    public function test_maintenance_mode_kept_in_a_store_that_does_not_answer_leaves_the_rest_checked(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        $mode = $this->createStub(MaintenanceMode::class);
+        $mode->method('active')->willThrowException(new RuntimeException('no such table: cache'));
+        $this->app->instance(MaintenanceMode::class, $mode);
+
+        $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
+            ->expectsOutputToContain('[ OK ] The site\'s top directory has its .htaccess.')
+            ->doesntExpectOutputToContain('closed for maintenance')
             ->assertSuccessful();
     }
 

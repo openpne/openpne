@@ -168,7 +168,8 @@ prints a new link.
 ## Updating
 
 - **Read the notes of the release** you are moving to, and of each release in between: one may ask
-  for a step of its own.
+  for a step of its own, done at the point it names. `cat ~/openpne/site/RELEASE` names the release the
+  site runs. Several releases are crossed in one update, straight to the last.
 - **Check the PHP**: the release you move to names the PHP it runs on in
   [What the host needs](#what-the-host-needs). From v4.0.0-alpha.2 that is 8.5 or 8.6: a site on
   8.3 or 8.4 moves to 8.5 first, for the web, on the command line and in the cron jobs, whose lines
@@ -256,8 +257,9 @@ php artisan up
 ```
 
 The web server and cron go on pointing at `site`, which is now the new release. Open the site, and
-run `php artisan openpne:check`. Once the site works, `~/openpne/site-before-4.0.0-alpha.N`, the
-archive, `SHA256SUMS` and the copy of the database can be removed.
+run `php artisan openpne:check`, whose first line names the release now in place. Once the site works,
+`~/openpne/site-before-4.0.0-alpha.N`, the archive, `SHA256SUMS` and the copy of the database can be
+removed.
 
 ### If a step fails
 
@@ -287,16 +289,23 @@ cp openpne-data/before-4.0.0-alpha.N.sqlite openpne-data/database.sqlite
 cd site
 ```
 
-For MySQL or MariaDB, remove every table from the site's database in the host's database tool first,
-with its foreign key checks off, or again until none is left: the copy puts back only the tables it
-holds, and one the failed update made would stop the next attempt. Then, with `mariadb` for `mysql`
-where the backup line runs `mariadb-dump`:
+For MySQL or MariaDB, check first that the copy is whole: the last line of the file has to begin with
+`-- Dump completed`.
+
+```
+tail -n 1 ~/openpne/openpne-data/before-4.0.0-alpha.N.sql
+```
+
+`db:wipe` below removes every table from the site's database, as the copy puts back only the tables it
+holds, and one the failed update made would stop the next attempt. With `mariadb` for `mysql` where the
+backup line runs `mariadb-dump`:
 
 ```
 cd ~/openpne
 mv site site-failed-4.0.0-alpha.N
 mv site-before-4.0.0-alpha.N site
 cd site
+php artisan db:wipe --force
 mysql --defaults-extra-file=../openpne-data/mysql-backup.cnf DATABASE < ../openpne-data/before-4.0.0-alpha.N.sql
 ```
 
