@@ -27,6 +27,7 @@ import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
 import type { PageProps } from '@/types';
+import { AddToCalendar } from '@/pages/group/event/add-to-calendar';
 import { Participation, type RosterState } from '@/pages/group/event/participation';
 import { BoardComments } from '@/pages/group/board-comments';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
@@ -123,6 +124,8 @@ export default function GroupEventShow() {
                 </dl>
 
                 <Participation eventId={event.id} groupId={group.id} isMember={canComment} joinPending={joinPending} isParticipant={isParticipant} roster={roster} isFull={isFull} sending={rsvpSending} onSending={setRsvpSending} commentSending={form.processing} />
+
+                {roster !== 'closed' && <AddToCalendar eventId={event.id} unsaved={form.isDirty} />}
 
                 <RichBody body={event.body} bodyHtml={event.bodyHtml} />
                 <LinkCard card={event.linkCard} />

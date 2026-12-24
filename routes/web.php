@@ -1086,6 +1086,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/events/{event}/delete', 'showDelete')->whereNumber('event')->name('group.events.delete.show');
         Route::post('/events/{event}/delete', 'delete')->whereNumber('event')->name('group.events.delete');
         Route::get('/events/{event}/members', 'memberList')->whereNumber('event')->name('group.events.member_list');
+        Route::get('/events/{event}/calendar', 'calendar')->whereNumber('event')->name('group.events.calendar');
         Route::get('/events/{event}', 'show')->whereNumber('event')->name('group.events.show');
     });
 
