@@ -88,6 +88,7 @@ use App\Http\Controllers\ImageController;
 use App\Http\Controllers\LegacyActivityController;
 use App\Http\Controllers\LegacyUploadFileController;
 use App\Http\Controllers\LinkCardImageController;
+use App\Http\Controllers\LinkCardVisibilityController;
 use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\PublicFileController;
 use App\Http\Controllers\SecurityTxtController;
@@ -677,6 +678,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::controller(DiaryCommentController::class)->group(function () {
         // No GET delete-confirm twin — Modern confirms delete inline (Radix AlertDialog).
     });
+
+    // Which unit the post belongs to is asked in the controller.
+    Route::post('/linkCardVisibility/{context}/{record}', LinkCardVisibilityController::class)
+        ->whereNumber('record')->middleware('throttle:reaction')->name('linkCard.visibility');
 
     // Which unit the poll's post belongs to is asked in the controller (docs/internals/polls.md).
     Route::prefix('polls/{poll}')->whereNumber('poll')->middleware(EnsureFeatureEnabled::class.':polls')->controller(PollController::class)->group(function () {

@@ -74,14 +74,17 @@ the rest. Class names leave out the leading `App\`.
 - **`radix-ui`**, which brings every Radix component, is replaced by the packages of the six in use
   (`@radix-ui/react-dialog` and so on). A site that uses another one adds its package, and imports it as
   `import * as Tabs from '@radix-ui/react-tabs'`.
-- **`concurrently`** is gone: `composer dev` runs Laravel's `php artisan dev`, which starts the same four processes
-  and leaves the others running when one stops. It asks npm for its runner at each start, so it needs the network.
 - **Talk's mute is a choice of three**: the column `group_members.is_talk_muted` is
   `talk_notify_level` (null, `all`, `mentions` or `none`; a muted room became `mentions`). In `Features\GroupTalk\`,
   `Actions\SetTalkMute` is `Actions\SetTalkNotifyLevel`, `Queries\MutedTalkRooms` is `Queries\TalkNotifyExceptions`,
   `GroupTalkPermissions::isMuted()` is `notifyLevel()`, and `GroupTalkNotificationEligibility::canReceive()` is
   `canReceiveMention()`. The route `group.talk.mute` is `group.talk.notify` and takes `level`, and the talk page has
   the prop `notifyLevel` where it had `isMuted`.
+- **`concurrently`** is gone: `composer dev` runs Laravel's `php artisan dev`, which starts the same four processes
+  and leaves the others running when one stops. It asks npm for its runner at each start, so it needs the network.
+- **An author can take a link card off a post**: `LinkCard\BodyAttachments::for()` also returns `linkCardControl`, and the `LinkCard`
+  component in `resources/js/components/link-card.tsx` takes it as the prop `control` (null for no button). Code that draws
+  `linkCard` relations by itself has to ask `hidesLinkCard()` first.
 
 ## 4.0.0-alpha.5
 

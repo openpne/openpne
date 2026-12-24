@@ -35,7 +35,7 @@ class DiaryUpgrade extends UpgradeStep
      */
     public function targetDefaults(): array
     {
-        return ['link_card_id', 'link_card_synced_at'];
+        return ['link_card_id', 'link_card_synced_at', 'hidden_link_card_id'];
     }
 
     public function audiences(): array

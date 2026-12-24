@@ -59,6 +59,7 @@ class WriteThrottleRoutesTest extends TestCase
             'member.config.ai.groups.cancel' => ['member.config.ai.groups.cancel', 'throttle:group-join'],
             'group.talk.reactions.store' => ['group.talk.reactions.store', 'throttle:reaction'],
             'group.talk.reactions.delete' => ['group.talk.reactions.delete', 'throttle:reaction'],
+            'linkCard.visibility' => ['linkCard.visibility', 'throttle:reaction'],
             'polls.vote' => ['polls.vote', 'throttle:reaction'],
             'polls.close' => ['polls.close', 'throttle:reaction'],
             'polls.reopen' => ['polls.reopen', 'throttle:reaction'],

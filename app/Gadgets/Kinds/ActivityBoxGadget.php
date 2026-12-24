@@ -18,12 +18,12 @@ class ActivityBoxGadget extends GadgetKind
 
     public function label(): string
     {
-        return __('Activity Box');
+        return __('Latest %activity% list');
     }
 
     public function description(): string
     {
-        return __("Recent %activity% posts from you and your %friends% (or a member's own on a profile).");
+        return __('The newest %activity% posts of you and your %friends%, or of the member on a profile. A short list, without replies.');
     }
 
     public function component(): string
