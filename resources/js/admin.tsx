@@ -5,6 +5,7 @@ import { AdminLayout } from '@/admin/admin-layout';
 import BaseSettingsPage from '@/admin/pages/base-settings';
 import GadgetFormPage from '@/admin/pages/gadget-form';
 import ItemsPage from '@/admin/pages/items';
+import LookPage from '@/admin/pages/look';
 import MembersPage from '@/admin/pages/members';
 import NavigationFormPage from '@/admin/pages/navigation-form';
 import SettingsPage from '@/admin/pages/settings';
@@ -20,6 +21,7 @@ import type { PageProps } from '@/types';
 
 const pages = {
     'base-settings': BaseSettingsPage,
+    look: LookPage,
     members: MembersPage,
     settings: SettingsPage,
     items: ItemsPage,
@@ -37,7 +39,8 @@ void createInertiaApp({
         visitOptions: (_href: string, options: { headers?: Record<string, string> }) => ({ headers: { ...options.headers, 'X-Admin-App': '1' } }),
     },
     resolve: (name) => pages[name as keyof typeof pages],
-    layout: () => AdminLayout,
+    // The look editor fills the window with its preview.
+    layout: (name: string) => (name === 'look' ? undefined : AdminLayout),
     setup({ el, App, props }) {
         installHttpExceptionHandling();
         installRevalidateOnRestore(router);

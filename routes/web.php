@@ -3,6 +3,7 @@
 use App\Admin\AdminApp;
 use App\Admin\Http\FreshProof;
 use App\Admin\Http\ItemsController;
+use App\Admin\Http\LookController;
 use App\Admin\Http\MembersController;
 use App\Admin\Http\SettingsController;
 use App\Admin\Http\SurfaceModeController;
@@ -179,6 +180,14 @@ Route::prefix('/admin/{items}')->where(['items' => implode('|', array_keys(Admin
     Route::put('/{id}/enabled', [ItemsController::class, 'enable'])->name('.enable');
     Route::delete('/{id}', [ItemsController::class, 'destroy'])->name('.destroy');
 });
+Route::get('/admin/look', [LookController::class, 'show'])->name('admin.look');
+Route::get('/admin/look/preview', [LookController::class, 'preview'])->name('admin.look.preview');
+Route::post('/admin/look/render', [LookController::class, 'render'])->name('admin.look.render');
+Route::post('/admin/look', [LookController::class, 'update'])->name('admin.look.update');
+// The screens it took the place of, for a bookmark or a link in a note.
+foreach (['branding-settings', 'login-screen-settings', 'landing-page-settings'] as $former) {
+    Route::redirect("/admin/{$former}", '/admin/look');
+}
 Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
     Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
     Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');

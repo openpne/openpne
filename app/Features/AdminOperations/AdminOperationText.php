@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\AdminOperations;
 
 use App\Admin\AdminApp;
+use App\Admin\Look\LookScreen;
 use App\Mail\Template\MailTemplate;
 use App\Models\AdminOperation;
 use App\Models\Member;
@@ -126,7 +127,11 @@ final class AdminOperationText
             return null;
         }
 
-        $page = collect(AdminApp::SETTINGS)->first(static fn (string $settings): bool => class_basename($settings) === $screen, 'App\\Filament\\Pages\\'.$screen);
+        $page = match (true) {
+            // What the look editor took the place of.
+            in_array($screen, ['BrandingSettings', 'LoginScreenSettings', 'LandingPageSettings'], true) => LookScreen::class,
+            default => collect(AdminApp::SCREENS)->first(static fn (string $each): bool => class_basename($each) === $screen, 'App\\Filament\\Pages\\'.$screen),
+        };
 
         return class_exists($page) ? $page::getNavigationLabel() : null;
     }

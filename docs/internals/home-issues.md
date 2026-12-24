@@ -401,7 +401,7 @@ by the site setting `modern_home` ([`ModernHome`](../../app/Support/ModernHome.p
 default, serves the front page there too, and `whats_new` serves the "What's new" digest that
 otherwise lives at `/dashboard`. The Modern nav leads with whichever page `/` does not serve, and the
 Home tab covers the one it does. The page `/` serves, and only that one, opens with the site notice
-the administrator writes on the Home & notice settings page (`home_notice`, Markdown), above the
+the administrator writes in the look editor ([look-editor.md](look-editor.md); `home_notice`, Markdown), above the
 band or the digest; the other page leaves it out so it is not shown twice. The notice and the
 digest's needs-action rows draw no heading on screen, the notice's text heading itself as OpenPNE 3's
 `informationBox` did; when `/` serves the digest, its h1 is visually hidden too, the header already

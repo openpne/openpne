@@ -128,6 +128,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                 <div
                     aria-hidden
                     data-testid="site-color-line"
+                    data-look="color"
                     className="fixed inset-x-0 top-0 z-30 hidden h-1 bg-(--site-color) lg:block"
                     style={{ '--site-color': props.snsLogo.color } as CSSProperties}
                 />

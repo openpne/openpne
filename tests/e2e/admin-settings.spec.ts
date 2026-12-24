@@ -68,8 +68,8 @@ test('a settings screen reached with Back shows what is stored, and a save there
 test('a text setting is stored as it was typed', async ({ newAdministrator }) => {
     const { page } = await newAdministrator('Mona');
 
-    await page.goto('/admin/login-screen-settings');
-    const message = page.getByLabel('Login screen message');
+    await page.goto('/admin/site-policy-settings');
+    const message = page.getByLabel('Terms of service');
     await message.fill('  # Hello\n\n');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();

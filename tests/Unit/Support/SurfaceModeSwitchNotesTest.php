@@ -33,7 +33,7 @@ class SurfaceModeSwitchNotesTest extends TestCase
         );
         $this->assertSame(
             $from->modernAvailable() && ! $to->modernAvailable(),
-            str_contains($notes, 'Modern logo'),
+            str_contains($notes, 'The Modern parts of the Site look settings'),
         );
         $this->assertSame($from->coexists() && $to->coexists(), str_contains($notes, 'phones stay on Modern'));
         $this->assertSame($from->coexists() && ! $to->coexists(), str_contains($notes, 'once both are shown'));

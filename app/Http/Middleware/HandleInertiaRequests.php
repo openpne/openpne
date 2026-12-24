@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Admin\AdminApp;
+use App\Admin\Look\LookScreen;
 use App\Auth\MemberSessions;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
@@ -68,7 +69,13 @@ class HandleInertiaRequests extends Middleware
 
     public function rootView(Request $request): string
     {
-        return AdminRealm::matches($request) ? 'admin' : parent::rootView($request);
+        return self::drawsAdmin($request) ? 'admin' : parent::rootView($request);
+    }
+
+    /** The look editor's preview has an address of the admin realm, so its gate, and is a page of the member app. */
+    private static function drawsAdmin(Request $request): bool
+    {
+        return AdminRealm::matches($request) && ! $request->is(LookScreen::PREVIEW_PATH);
     }
 
     /**
@@ -77,7 +84,7 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $locale = app()->getLocale();
-        if (AdminRealm::matches($request)) {
+        if (self::drawsAdmin($request)) {
             return [
                 ...parent::share($request),
                 'name' => sns_name(),

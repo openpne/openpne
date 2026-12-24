@@ -133,6 +133,7 @@ class HomeController extends Controller
             'joinedEvents' => $this->joinedEvents($viewer, $now, ModernHome::Issue),
             'birthdays' => HomeSerializer::birthdays($birthdays($viewer, $now), $now),
             'notice' => $notice,
+            'blocks' => HomeBlocks::of(ModernHome::Issue),
         ]);
     }
 
@@ -171,7 +172,7 @@ class HomeController extends Controller
                 && ! ($friendOn && $viewer->friendships()->exists())
                 && ! ($groupOn && $viewer->groupMemberships()->exists()),
             $reactions($viewer, TimelinePost::class, $timeline->map(fn (TimelinePost $post): int => (int) $post->getKey())->all()),
-        ), 'firstSteps' => $this->firstSteps($viewer, CarbonImmutable::now(), ModernHome::WhatsNew), 'joinedEvents' => $this->joinedEvents($viewer, CarbonImmutable::now(), ModernHome::WhatsNew), 'notice' => $this->notice(ModernHome::WhatsNew)]);
+        ), 'firstSteps' => $this->firstSteps($viewer, CarbonImmutable::now(), ModernHome::WhatsNew), 'joinedEvents' => $this->joinedEvents($viewer, CarbonImmutable::now(), ModernHome::WhatsNew), 'notice' => $this->notice(ModernHome::WhatsNew), 'blocks' => HomeBlocks::of(ModernHome::WhatsNew)]);
     }
 
     /**

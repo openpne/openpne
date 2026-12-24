@@ -241,10 +241,10 @@ data the upgrade does not recognise, not carried.
 | `W-MEMBER-EMAIL-UNDELIVERABLE` | Members whose email is printable ASCII but not an address mail can be sent to, such as one with no `@` or with a comma. The password reset form refuses them all, the mailer nearly all, and a browser's email field most of them, so such a member may not sign in from a browser. The value migrates as it is: replace it with an address the member reads, with `openpne:member:change-email <id> <address>`. An old mobile address with two dots in a row, or a dot at either end of the part before the `@`, is not counted: its member signs in and resets the password as others do, and mail goes to it with that part in quotes, which the receiving server has to take ([recipient addresses](internals/notifications.md#recipient-addresses)). |
 | `W-MEMBER-NO-EMAIL` | Members the upgrade carries whose PC and mobile addresses are both missing or blank (one who signed up through OpenID, say). They migrate with no email, so they can neither sign in nor reset the password: set an address the member reads with `openpne:member:change-email <id> <address>`. |
 | `W-MEMBER-MOBILE-ADDRESS` | Members with a PC address and a different mobile address. OpenPNE 3 took either at the login; only the PC address is copied, so one who typed the mobile address is told that the address or password is wrong. Tell them before the cutover ([stage 6](#6-cutover)), and to correct a PC address they no longer read while OpenPNE 3 is still up. |
-| `W-HOME-NOTICE-NOT-COPIED` | Information boxes on the home that the Modern home notice does not carry: one in the side, center or bottom area, or in an area the home layout does not show (the line says which). Classic shows them as it did. Write what Modern members should see on the Home & notice settings page. |
-| `W-HOME-NOTICE-TOO-LARGE` | The boxes the Modern home notice is copied from (the line says which) are longer than it holds, so nothing was copied; write a shorter notice on the Home & notice settings page. |
-| `W-HOME-NOTICE-FROM-SMARTPHONE` | The Modern home notice was copied from the smartphone home's free areas and information boxes, what phones showed in OpenPNE 3, not from the information boxes at the top of the PC home (the line names both). Classic still shows the PC ones; add to the notice on the Home & notice settings page anything from them that Modern members should read. |
-| `W-HOME-NOTICE-MARKUP-DROPPED` | Reported while the Modern home notice is blank, whether or not one is copied: smartphone home boxes holding markup Markdown cannot express (the line lists it for each box): a copied box loses it, and it goes with the whole box where the box converts to nothing (a script alone, say) or is not copied (none of the boxes showing text or an image, or all of them together being too large, which `W-HOME-NOTICE-TOO-LARGE` also reports). OpenPNE 4 keeps no copy of their HTML, so check the notice on the Home & notice settings page. |
+| `W-HOME-NOTICE-NOT-COPIED` | Information boxes on the home that the Modern home notice does not carry: one in the side, center or bottom area, or in an area the home layout does not show (the line says which). Classic shows them as it did. Write what Modern members should see on the Site look settings page. |
+| `W-HOME-NOTICE-TOO-LARGE` | The boxes the Modern home notice is copied from (the line says which) are longer than it holds, so nothing was copied; write a shorter notice on the Site look settings page. |
+| `W-HOME-NOTICE-FROM-SMARTPHONE` | The Modern home notice was copied from the smartphone home's free areas and information boxes, what phones showed in OpenPNE 3, not from the information boxes at the top of the PC home (the line names both). Classic still shows the PC ones; add to the notice on the Site look settings page anything from them that Modern members should read. |
+| `W-HOME-NOTICE-MARKUP-DROPPED` | Reported while the Modern home notice is blank, whether or not one is copied: smartphone home boxes holding markup Markdown cannot express (the line lists it for each box): a copied box loses it, and it goes with the whole box where the box converts to nothing (a script alone, say) or is not copied (none of the boxes showing text or an image, or all of them together being too large, which `W-HOME-NOTICE-TOO-LARGE` also reports). OpenPNE 4 keeps no copy of their HTML, so check the notice on the Site look settings page. |
 | `W-THEME-UNKNOWN-PACKAGE` / `W-THEME-MISSING-PACKAGE` | The skin OpenPNE 3 showed cannot be reproduced yet: the site wore the first package on its disk (which the run cannot see), or `Theme_used` names a package not under `public/opSkinThemePlugin`. The default skin shows until the package is copied in and chosen (see [Bringing an OpenPNE 3 theme](#bringing-an-openpne-3-theme)). |
 
 The mail-template warnings say which kind each one is, because it changes what happens after the
@@ -467,7 +467,7 @@ change from a problem when you go through it.
   and the Classic settings. A phone browser gets the Modern
   surface regardless, as OpenPNE 3's phone layout was its own, which is why the cutover below starts
   with the Modern branding. There, the home is the "What's new" lists, the page nearest the OpenPNE
-  3 home (the Home & notice settings page offers the daily issue instead), with a notice above the
+  3 home (the Site look settings page offers the daily issue instead), with a notice above the
   lists copied once from OpenPNE 3: the free areas and information boxes of its smartphone home, or
   where none there still shows text or an image once converted, the information boxes at the top of
   its PC home
@@ -475,7 +475,7 @@ change from a problem when you go through it.
   free areas (login page, footer, profile, community) are not carried. The joined communities' topics
   and events are the two tabs after *Joined* and *All* under the communities
   entry, as the recent-list gadgets' "More" was on the PC layout, and a community on the *Joined*
-  list opens its page, as it did in OpenPNE 3, rather than its talk (the same settings page offers
+  list opens its page, as it did in OpenPNE 3, rather than its talk (the group settings offer
   the talk). If your OpenPNE 3 site had its smartphone layout switched off (a free-area script
   setting `disable_smt`, say) and phones should keep seeing the PC layout, choose *Classic only* there
   instead (`php artisan openpne:surface-mode classic_only`): nothing Modern is shown and members cannot switch; the
@@ -706,9 +706,9 @@ order; its `js/` is not loaded. What the package carries is yours to check befor
 Rehearse until the dry run holds no surprises and verification passes, apart from what [your own changes in
 OpenPNE 4](#5-verify-before-switching-over) explain. Set what phone visitors will
 see, since they get the Modern surface and none of the Classic-only customisations (custom CSS and
-HTML, gadgets, navigation, banners, the theme and its logo): the brand color and logo under
-*Logo & color settings*, the login message under *Login page settings*, and the home notice under
-*Home & notice settings*, which the upgrade copied once from the OpenPNE 3 smartphone home's boxes or
+HTML, gadgets, navigation, banners, the theme and its logo): the color, the logo, the login
+message and the home notice, all under *Site look settings*. The upgrade copied the notice
+once, from the OpenPNE 3 smartphone home's boxes or
 else the information boxes at the top of its PC home (not needed on a `classic_only` site, where
 phones get the PC layout).
 While a site serves both surfaces, the login message is separate from the login page's Free Area

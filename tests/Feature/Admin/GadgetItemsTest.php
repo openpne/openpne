@@ -274,8 +274,8 @@ class GadgetItemsTest extends TestCase
 
     public function test_the_body_points_at_the_modern_text_where_there_is_one(): void
     {
-        $modernHome = __('The Modern home shows a notice of its own, edited under Settings > Home & notice settings.');
-        $modernLogin = __('The Modern login screen shows a message of its own, edited under Settings > Login page settings.');
+        $modernHome = __('The Modern home shows a notice of its own, edited under Settings > Site look settings.');
+        $modernLogin = __('The Modern login screen shows a message of its own, edited under Settings > Site look settings.');
         $expected = [[$this->gadget('informationBox'), $modernHome], [$this->gadget('freeArea'), null], [$this->gadget('informationBox', 'sidebanner'), null], [$this->gadget('freeArea', 'login'), $modernLogin]];
 
         foreach ([[false, 'config_value_markdown', __('Markdown is available.')], [true, 'config_value', null]] as [$raw, $body, $base]) {

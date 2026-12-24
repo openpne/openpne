@@ -73,6 +73,11 @@ void createInertiaApp({
         installHistoryRestore();
         installRevalidateOnRestore(router);
         installLinkPreview(router);
+        if (document.documentElement.hasAttribute('data-look-preview')) {
+            // The login form takes the focus as it opens, which here would take it from the field being written in.
+            HTMLElement.prototype.focus = () => {};
+            void import('@/lib/look-preview').then(({ installLookPreview }) => installLookPreview());
+        }
         const locale = (props.initialPage.props as PageProps).locale;
         createRoot(el).render(
             <LaravelReactI18nProvider

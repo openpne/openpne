@@ -1,0 +1,177 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Http;
+
+use App\Admin\Look\LookScreen;
+use App\Admin\Look\PreviewSettings;
+use App\Features\AdminOperations\SettingsSnapshot;
+use App\Features\Auth\LoginFormData;
+use App\Features\Branding\Actions\SaveBrandingSettings;
+use App\Features\Home\HomeBlocks;
+use App\Features\Home\HomeController;
+use App\Files\ImageProcessingException;
+use App\Files\ImageProcessorUnavailableException;
+use App\Files\UploadLimit;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Concerns\PostImageRules;
+use App\Models\Member;
+use App\Services\SnsSettingService;
+use App\Support\FaviconFallback;
+use App\Support\MarkdownText;
+use App\Support\ModernHome;
+use App\Support\ShellInsertions;
+use App\Support\SnsSettingKey;
+use App\Support\SurfaceResolver;
+use Closure;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** docs/internals/look-editor.md */
+final class LookController extends Controller
+{
+    public function show(LookScreen $screen): Response
+    {
+        return Inertia::render('look', $screen->toProps());
+    }
+
+    /** The page itself, as this administrator meets it. What is not saved yet, resources/js/lib/look-preview.ts lays over it. */
+    public function preview(Request $request): mixed
+    {
+        abort_unless(SurfaceResolver::modernAvailable(), 403);
+        ShellInsertions::withhold();
+        // A press on the preview does nothing, so neither does it offer to subscribe this browser.
+        Inertia::share('push', null);
+
+        if ($request->query('page') === 'login') {
+            Inertia::share('auth', ['user' => null]);
+            Inertia::resolveUrlUsing(static fn (): string => '/login');
+
+            return Inertia::render('auth/login', [
+                ...LoginFormData::for($request),
+                'captchaRequired' => false,
+                'loginMessage' => self::printed(SnsSettingKey::LoginMessage, (string) app(SnsSettingService::class)->get(SnsSettingKey::LoginMessage)),
+            ]);
+        }
+
+        $home = ModernHome::tryFrom($request->string('page')->value()) ?? ModernHome::Issue;
+        app()->instance(SnsSettingService::class, new PreviewSettings($home));
+        Inertia::share('modernHome', $home->value);
+        // The menu marks the home by its address.
+        Inertia::resolveUrlUsing(static fn (): string => '/');
+
+        return app()->call([app(HomeController::class), $home === ModernHome::Issue ? 'latest' : 'dashboard']);
+    }
+
+    /** The two texts as the pages print them, so the preview shows what the sanitizer leaves. */
+    public function render(Request $request): JsonResponse
+    {
+        return response()->json([
+            'notice' => self::printed(SnsSettingKey::HomeNotice, $request->string('notice')->value()),
+            'loginMessage' => self::printed(SnsSettingKey::LoginMessage, $request->string('loginMessage')->value()),
+        ]);
+    }
+
+    /** Stores what was sent and leaves the rest, so that two administrators at once do not undo each other. */
+    public function update(Request $request, SaveBrandingSettings $brand): RedirectResponse
+    {
+        $actor = $request->user('member');
+        assert($actor instanceof Member);
+        $pictures = LookScreen::pictures();
+        $values = $request->validate($this->rules(), [
+            'color.regex' => __('Enter a color as a 6-digit hex code, for example #2563eb.'),
+            'logos.icon.mimetypes' => __('Choose a square PNG for the site icon.'),
+            'logos.icon.dimensions' => __('Choose a square PNG for the site icon.'),
+        ], array_combine(
+            array_map(static fn (string $name): string => "logos.{$name}", array_keys($pictures)),
+            array_map(static fn (SnsSettingKey $key): string => $key->label(), $pictures),
+        ));
+        $before = SettingsSnapshot::ofSettings([
+            SnsSettingKey::BrandColor, ...array_values($pictures), SnsSettingKey::BrandFaviconFallback,
+            SnsSettingKey::ModernHome, SnsSettingKey::HomeNotice, SnsSettingKey::HomeBlocks, SnsSettingKey::LoginMessage,
+        ]);
+
+        // First, since a picture may be refused, and nothing of the save is kept then.
+        $files = [];
+        foreach ($values['logos'] ?? [] as $name => $file) {
+            $files[$pictures[$name]->value] = $file ?: null;
+        }
+        if ($files !== [] || array_intersect_key($values, ['color' => true, 'makeIcon' => true]) !== []) {
+            try {
+                $brand(
+                    isset($values['color']) ? $values['color'] : null,
+                    $files,
+                    isset($values['makeIcon']) ? ((bool) $values['makeIcon'] ? FaviconFallback::Generated : FaviconFallback::None) : null,
+                );
+            } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
+                throw ValidationException::withMessages(['logos' => $e::userMessage()]);
+            }
+        }
+
+        $settings = app(SnsSettingService::class);
+        DB::transaction(static function () use ($values, $settings): void {
+            foreach (['home' => SnsSettingKey::ModernHome, 'notice' => SnsSettingKey::HomeNotice, 'loginMessage' => SnsSettingKey::LoginMessage] as $name => $key) {
+                if (isset($values[$name])) {
+                    $settings->put($key, $key->coerce($values[$name]));
+                }
+            }
+            if (isset($values['blocks'])) {
+                $stored = HomeBlocks::parse((string) $settings->stored(SnsSettingKey::HomeBlocks));
+                $settings->put(SnsSettingKey::HomeBlocks, HomeBlocks::encode([...$stored, ...HomeBlocks::completed($values['blocks'])]));
+            }
+        });
+        $before->record(LookScreen::class, $actor);
+
+        return redirect(LookScreen::getUrl(), 303)->with('status', __('Saved'));
+    }
+
+    /** @return array<string, list<mixed>> what an install without Modern has no use for is left out, and so not stored */
+    private function rules(): array
+    {
+        $icon = min(1024, UploadLimit::kilobytes());
+        $shared = [
+            'color' => ['sometimes', 'string', 'regex:/\A(#[0-9a-fA-F]{6})?\z/'],
+            'logos' => ['sometimes', 'array:'.implode(',', array_keys(LookScreen::pictures()))],
+            // PNG alone: a <link rel="icon"> cannot use what PublicFileController serves of the other kinds.
+            'logos.icon' => ['nullable', 'file', 'mimetypes:image/png', 'dimensions:ratio=1,max_width='.UploadLimit::dimension().',max_height='.UploadLimit::dimension(), "max:{$icon}"],
+            'makeIcon' => ['sometimes', 'boolean'],
+        ];
+        if (! SurfaceResolver::modernAvailable()) {
+            return $shared;
+        }
+
+        $text = static fn (SnsSettingKey $key): array => ['sometimes', 'string', static function (string $attribute, mixed $value, Closure $fail) use ($key): void {
+            if (is_string($value) && strlen($value) > $key->maxBytes()) {
+                $fail(__('The :label value is too large.', ['label' => $key->label()]));
+            }
+        }];
+
+        return [
+            ...$shared,
+            ...array_fill_keys(array_map(static fn (string $name): string => "logos.{$name}", array_keys(LookScreen::LOGOS)), PostImageRules::single()),
+            'home' => ['sometimes', Rule::enum(ModernHome::class)],
+            'notice' => $text(SnsSettingKey::HomeNotice),
+            'loginMessage' => $text(SnsSettingKey::LoginMessage),
+            'blocks' => ['sometimes', 'array:'.implode(',', array_keys(HomeBlocks::SHIPPED))],
+            'blocks.*' => ['array'],
+            'blocks.*.*' => ['array:id,shown'],
+            'blocks.*.*.id' => ['required', 'string'],
+            'blocks.*.*.shown' => ['required', 'boolean'],
+        ];
+    }
+
+    /** @return array{body: string, bodyHtml: string}|null */
+    private static function printed(SnsSettingKey $key, string $body): ?array
+    {
+        $html = ($key === SnsSettingKey::HomeNotice ? MarkdownText::renderOperator($body) : MarkdownText::render($body))->toHtml();
+
+        return trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
+    }
+}

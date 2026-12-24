@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Admin\Look\LookScreen;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,7 +20,9 @@ class SecurityHeaders
         $headers = $response->headers;
 
         $headers->set('X-Content-Type-Options', 'nosniff');
-        $headers->set('X-Frame-Options', 'DENY');
+        // The look editor alone frames a page of the site: its own preview, which only an administrator can open.
+        $preview = $request->is(LookScreen::PREVIEW_PATH);
+        $headers->set('X-Frame-Options', $preview ? 'SAMEORIGIN' : 'DENY');
 
         // No feature needs the camera, microphone, or geolocation; deny them outright.
         $headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
@@ -29,7 +32,7 @@ class SecurityHeaders
         $headers->set('Cross-Origin-Opener-Policy', 'same-origin');
 
         if (! $headers->has('Content-Security-Policy')) {
-            $headers->set('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'");
+            $headers->set('Content-Security-Policy', 'frame-ancestors '.($preview ? "'self'" : "'none'")."; base-uri 'self'");
         }
 
         if (! $headers->has('Referrer-Policy')) {

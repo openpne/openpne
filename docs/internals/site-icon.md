@@ -7,7 +7,7 @@ shipped in `public/`: every icon is either an upload or made from the brand colo
 
 [`SiteIcon`](../../app/Files/SiteIcon.php) resolves them from `brand_favicon_file` (a
 `files.name` token) and `brand_favicon_fallback`, both set on the
-[`BrandingSettings`](../../app/Filament/Pages/BrandingSettings.php) page. Both shells render the same
+look editor ([look-editor.md](look-editor.md)). Both shells render the same
 partial (`resources/views/partials/site-icons.blade.php`), and the admin panel follows.
 
 | State | When | Tab (`rel="icon"`) | `/favicon.ico` | Home screen, manifest, push |

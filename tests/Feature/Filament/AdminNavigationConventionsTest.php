@@ -5,22 +5,20 @@ declare(strict_types=1);
 namespace Tests\Feature\Filament;
 
 use App\Admin\AdminApp;
+use App\Admin\Look\LookScreen;
 use App\Admin\Settings\Screens\AiSettings;
 use App\Admin\Settings\Screens\DiarySettings;
 use App\Admin\Settings\Screens\FeatureSettings;
 use App\Admin\Settings\Screens\GroupSettings;
 use App\Admin\Settings\Screens\HtmlInsertionSettings;
 use App\Admin\Settings\Screens\ImageSettings;
-use App\Admin\Settings\Screens\LandingPageSettings;
 use App\Admin\Settings\Screens\LinkCardSettings;
-use App\Admin\Settings\Screens\LoginScreenSettings;
 use App\Admin\Settings\Screens\MemberPrivacySettings;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Admin\Settings\Screens\SitePolicySettings;
 use App\Admin\Settings\Screens\SnsBaseSettings;
 use App\Admin\Settings\Screens\StickerSettings;
 use App\Admin\Settings\Screens\TimelineSettings;
-use App\Filament\Pages\BrandingSettings;
 use App\Filament\Pages\MailTemplateSettings;
 use App\Filament\Pages\TermSettings;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
@@ -197,10 +195,8 @@ class AdminNavigationConventionsTest extends TestCase
             SitePolicySettings::class,
             MailTemplateSettings::class,
             TermSettings::class,
-            BrandingSettings::class,
+            LookScreen::class,
             HtmlInsertionSettings::class,
-            LoginScreenSettings::class,
-            LandingPageSettings::class,
             FeatureSettings::class,
             TimelineSettings::class,
             DiarySettings::class,

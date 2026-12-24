@@ -10,6 +10,7 @@ import { UpcomingEventRow } from './event-row';
 import { FirstStepsCard } from './first-steps';
 import { IssueNav } from './issue-nav';
 import { Masthead } from './masthead';
+import { HomeBlocks } from './home-blocks';
 import { JoinedEventsPanel } from './joined-events';
 import { SiteNotice } from './site-notice';
 import { LeadStory, SecondStory, StoryRow } from './story';
@@ -63,22 +64,17 @@ function Stories({ stories }: { stories: IssueStory[] }) {
 }
 
 /** Rows alone, with no lead: the newest is not the biggest news, and the list changes with every post. */
-function RecentPosts({ recent }: { recent: NonNullable<IssuePageProps['recent']> }) {
+function RecentPosts({ stories }: { stories: IssueStory[] }) {
     const t = useT();
 
     return (
-        <>
-            {recent.stories && (
-                <Panel flush title={t('Recent posts')}>
-                    <List>
-                        {recent.stories.map((story) => (
-                            <StoryRow key={storyKey(story)} story={story} />
-                        ))}
-                    </List>
-                </Panel>
-            )}
-            {recent.talkBursts?.map((burst) => <TalkBurstCard key={burst.group.id} burst={burst} />)}
-        </>
+        <Panel flush title={t('Recent posts')}>
+            <List>
+                {stories.map((story) => (
+                    <StoryRow key={storyKey(story)} story={story} />
+                ))}
+            </List>
+        </Panel>
     );
 }
 
@@ -90,7 +86,7 @@ function RecentPosts({ recent }: { recent: NonNullable<IssuePageProps['recent']>
 export default function HomeIssue() {
     const t = useT();
     const { component, props } = usePage<IssuePageProps>();
-    const { issue, prev, next, auth, enabledFeatures, notice, monthDays, firstSteps = [], joinedEvents = [], birthdays = null, recent = {} } = props;
+    const { issue, prev, next, auth, enabledFeatures, notice, monthDays, firstSteps = [], joinedEvents = [], birthdays = null, recent = {}, blocks } = props;
 
     if (issue === null) {
         const posted = recent.stories !== undefined || recent.talkBursts !== undefined;
@@ -101,9 +97,15 @@ export default function HomeIssue() {
                 <SiteNotice notice={notice} />
                 <Masthead days={null} prev={null} next={null} />
                 <FirstStepsCard steps={firstSteps} />
-                <JoinedEventsPanel events={joinedEvents} />
-                <BirthdaysPanel birthdays={birthdays} />
-                <RecentPosts recent={recent} />
+                <HomeBlocks
+                    order={blocks}
+                    blocks={{
+                        joinedEvents: joinedEvents.length > 0 && <JoinedEventsPanel events={joinedEvents} />,
+                        birthdays: birthdays && <BirthdaysPanel birthdays={birthdays} />,
+                        stories: recent.stories && <RecentPosts stories={recent.stories} />,
+                        talk: recent.talkBursts?.map((burst) => <TalkBurstCard key={burst.group.id} burst={burst} />),
+                    }}
+                />
                 {auth.user && firstSteps.length === 0 && <WelcomePanel name={auth.user.name} enabledFeatures={enabledFeatures} />}
                 <p className="text-sm text-muted-foreground">
                     {posted
@@ -127,34 +129,34 @@ export default function HomeIssue() {
             />
 
             <FirstStepsCard steps={firstSteps} />
-            <JoinedEventsPanel events={joinedEvents} />
-            <BirthdaysPanel birthdays={birthdays} />
-
-            {issue.stories && <Stories stories={issue.stories} />}
-
-            {issue.talkBursts?.map((burst) => <TalkBurstCard key={burst.group.id} burst={burst} />)}
-
-            {issue.upcomingEvents && (
-                <Panel flush title={t('Upcoming events')}>
-                    <List>
-                        {issue.upcomingEvents.map((event) => (
-                            <UpcomingEventRow key={event.id} event={event} />
-                        ))}
-                    </List>
-                </Panel>
-            )}
-
-            {issue.newcomers && (
-                <Panel title={t('New members')}>
-                    <NamedPeopleGrid people={issue.newcomers} />
-                </Panel>
-            )}
-
-            {issue.newGroups && (
-                <Panel title={t('New %communities%')}>
-                    <GroupGrid groups={issue.newGroups} />
-                </Panel>
-            )}
+            <HomeBlocks
+                order={blocks}
+                blocks={{
+                    joinedEvents: joinedEvents.length > 0 && <JoinedEventsPanel events={joinedEvents} />,
+                    birthdays: birthdays && <BirthdaysPanel birthdays={birthdays} />,
+                    stories: issue.stories && <Stories stories={issue.stories} />,
+                    talk: issue.talkBursts?.map((burst) => <TalkBurstCard key={burst.group.id} burst={burst} />),
+                    upcomingEvents: issue.upcomingEvents && (
+                        <Panel flush title={t('Upcoming events')}>
+                            <List>
+                                {issue.upcomingEvents.map((event) => (
+                                    <UpcomingEventRow key={event.id} event={event} />
+                                ))}
+                            </List>
+                        </Panel>
+                    ),
+                    newcomers: issue.newcomers && (
+                        <Panel title={t('New members')}>
+                            <NamedPeopleGrid people={issue.newcomers} />
+                        </Panel>
+                    ),
+                    newGroups: issue.newGroups && (
+                        <Panel title={t('New %communities%')}>
+                            <GroupGrid groups={issue.newGroups} />
+                        </Panel>
+                    ),
+                }}
+            />
 
             <IssueNav prev={prev} next={next} monthHref={issue.monthHref} />
             <Colophon window={issue.window} />

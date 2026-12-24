@@ -9,6 +9,7 @@ use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Features\GroupTalk\GroupTalkNotifyMode;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
+use App\Support\ModernGroupList;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
@@ -31,12 +32,16 @@ final class GroupSettings extends SettingsScreen
         return [SettingGroup::GroupTalk, SettingGroup::GroupBoard];
     }
 
-    /** Where Classic is not served its settings are neither shown nor saved, so what is stored survives a later change of the mode. */
+    /** Where a look is not served its settings are neither shown nor saved, so what is stored survives a later change of the mode. */
     public function sections(): array
     {
         $modes = [];
         foreach (GroupTalkNotifyMode::cases() as $mode) {
             $modes[$mode->value] = ['label' => __($mode->label()), 'description' => __($mode->description())];
+        }
+        $opens = [];
+        foreach (ModernGroupList::cases() as $page) {
+            $opens[$page->value] = ['label' => __($page->label()), 'description' => __($page->description())];
         }
         // Classic-only, and the copy says so only where Modern is served too (docs/internals/classic-compatibility.md).
         $reply = SurfaceResolver::coexists()
@@ -48,6 +53,7 @@ final class GroupSettings extends SettingsScreen
                 SettingField::choice(SnsSettingKey::GroupTalkNotifyDefault, $modes)
                     ->help(__('This is the default for members who have not decided for themselves.')),
             )->titled(__('Talk')),
+            ...(SurfaceResolver::modernAvailable() ? [SettingSection::of(SettingField::choice(SnsSettingKey::ModernGroupList, $opens))] : []),
             ...(SurfaceResolver::classicAvailable() ? [
                 SettingSection::of(
                     SettingField::toggle(SnsSettingKey::GroupTopicCommentReply)->help($reply),

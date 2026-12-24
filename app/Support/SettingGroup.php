@@ -50,19 +50,19 @@ enum SettingGroup
     /** Whether members may create AI accounts, and how many each may own. */
     case Ai;
 
-    /** Per-site branding (brand color, logo mark, favicon), edited on the "Logo & color settings" page. */
+    /** Per-site branding (brand color, logo mark, favicon), edited on the "Site look settings" page. */
     case Branding;
 
-    /** The administrator-authored message shown on the login screen, edited on the login screen page. */
+    /** The administrator-authored message shown on the login screen, edited on the "Site look settings" page. */
     case LoginScreen;
 
     /** The terms of service / privacy policy bodies, edited on the site policy page. */
     case SitePolicy;
 
-    /** The page `/` serves and what a joined group's row opens. */
+    /** The page `/` serves, its notice and the order of its blocks, edited on the "Site look settings" page. */
     case LandingPage;
 
-    /** How much of a group's talk the site notifies about by default, edited on the group settings page. */
+    /** How much of a group's talk the site notifies about by default, and whether a joined group's row opens it, edited on the group settings page. */
     case GroupTalk;
 
     /** The topic and event boards' shared policy (the reply link on comments), edited on the group settings page. */

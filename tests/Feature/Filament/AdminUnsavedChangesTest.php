@@ -6,7 +6,6 @@ namespace Tests\Feature\Filament;
 
 use App\Features\Auth\RegistrationMode;
 use App\Filament\Pages\BannerSettings;
-use App\Filament\Pages\BrandingSettings;
 use App\Filament\Pages\DesignSettings;
 use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\TermSettings;
@@ -33,7 +32,6 @@ class AdminUnsavedChangesTest extends TestCase
      */
     private const EDITS = [
         BannerSettings::class => ['top_before_mode' => 'html'],
-        BrandingSettings::class => ['brand_color' => '#123456'],
         DesignSettings::class => ['customizing_css' => 'body { color: red }'],
         InviteMembers::class => ['emails' => 'someone@example.com'],
         TermSettings::class => ['ja__friend' => '友だち'],

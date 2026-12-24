@@ -151,7 +151,7 @@ function MarkHome() {
     return (
         // BrandMark is aria-hidden in both its arms, so without this the link has no name at all.
         <Tip label={t('Home')}>
-            <Link href="/" {...pressPrefetch('/')} className="flex min-h-12 shrink-0 items-center gap-2 justify-self-start">
+            <Link href="/" data-look="logo" {...pressPrefetch('/')} className="flex min-h-12 shrink-0 items-center gap-2 justify-self-start">
                 <BrandMark size="sm" />
             </Link>
         </Tip>

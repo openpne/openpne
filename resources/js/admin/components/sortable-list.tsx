@@ -23,14 +23,14 @@ interface Drag {
 const EDGE = 72;
 
 /** A list put in order by dragging a row's handle, or with the arrow keys on it. */
-export function SortableList<Item extends { id: number }>({ items, nameOf, onMove, children }: Props<Item>) {
+export function SortableList<Item extends { id: number | string }>({ items, nameOf, onMove, children }: Props<Item>) {
     const t = useT();
     const list = useRef<HTMLUListElement>(null);
     const [drag, setDrag] = useState<Drag | null>(null);
     const [said, setSaid] = useState('');
     const stop = useRef<(() => void) | null>(null);
     // A row moved in the document loses focus, and the next key would go nowhere.
-    const refocus = useRef<number | null>(null);
+    const refocus = useRef<number | string | null>(null);
 
     useEffect(() => () => stop.current?.(), []);
     useEffect(() => {

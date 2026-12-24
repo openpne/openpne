@@ -118,9 +118,9 @@ class SettingsScreensTest extends TestCase
             'no address' => ['sns-base-settings', 'admin_mail_address', 'not-an-email'],
             // One byte over the TEXT column, which a count of characters would let through.
             'over the column' => ['site-policy-settings', 'user_agreement', str_repeat('あ', 21845).'a'],
-            'over the column, on a tier of its own' => ['landing-page-settings', 'home_notice', str_repeat('あ', 21845).'a'],
-            'no text' => ['login-screen-settings', 'login_message', null],
-            'a list for a text' => ['login-screen-settings', 'login_message', ['a']],
+            'over the column, on a tier of its own' => ['html-insertion-settings', 'modern_html_head', str_repeat('あ', 21845).'a'],
+            'no text' => ['site-policy-settings', 'user_agreement', null],
+            'a list for a text' => ['site-policy-settings', 'user_agreement', ['a']],
             'a long word' => ['sticker-settings', 'sticker_words', "fine\n".str_repeat('あ', 13)],
             'too many words' => ['sticker-settings', 'sticker_words', implode("\n", range(1, 21))],
             'no look' => ['sticker-settings', 'sticker_looks', []],

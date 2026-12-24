@@ -5,6 +5,7 @@ import type { CommunityActivityEntry } from '../community/activity-row';
 import type { MemberRef } from '../community/types';
 import type { HomeGroup } from '@/components/sections/group-grid';
 import type { FirstStep } from './first-steps';
+import type { HomeBlock } from './home-blocks';
 import type { IssueMonth } from './issue-months';
 import type { SiteNoticeBody } from './site-notice';
 import type { TodaysBirthdays } from './birthdays';
@@ -110,6 +111,8 @@ export interface IssuePageProps extends PageProps {
     prev: IssueRef | null;
     /** Always null on the current issue — there is nothing after it yet. */
     next: IssueRef | null;
+    /** The order the site chose. */
+    blocks?: HomeBlock[];
     /** The front page's alone, when `/` serves it. */
     firstSteps?: FirstStep[];
     /** The front page's alone, when `/` serves it: those the reader is taking part in, soonest first. */

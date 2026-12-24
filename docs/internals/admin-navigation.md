@@ -30,7 +30,7 @@ order (gadgets, navigation). Every settings screen shares one controller, as doe
 
 - **Members / Content** entries are plain entity nouns — what the screen lists (`Diaries`,
   `Files`). Term-configurable nouns go through `%term%` placeholders (see [i18n](i18n.md)).
-- **Settings** entries read `<Subject> settings` (`Logo & color settings`, `%Diary% settings`; ending in
+- **Settings** entries read `<Subject> settings` (`Site look settings`, `%Diary% settings`; ending in
   `設定` in Japanese), so an entry says what it configures without needing its group for context.
 - **No two entries may render the same label**, in either locale. This follows from the two rules
   above rather than standing on its own: one subject named twice means two screens claim one job.

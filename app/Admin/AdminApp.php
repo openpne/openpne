@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Items\ItemsScreen;
+use App\Admin\Look\LookScreen;
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Settings\Screens;
 use App\Admin\Settings\SettingsScreen;
@@ -26,6 +27,7 @@ final class AdminApp
     public const SCREENS = [
         MemberListScreen::class,
         ...self::ITEMS,
+        LookScreen::class,
         ...self::SETTINGS,
     ];
 
@@ -43,8 +45,6 @@ final class AdminApp
         Screens\MemberPrivacySettings::class,
         Screens\SitePolicySettings::class,
         Screens\HtmlInsertionSettings::class,
-        Screens\LoginScreenSettings::class,
-        Screens\LandingPageSettings::class,
         Screens\FeatureSettings::class,
         Screens\TimelineSettings::class,
         Screens\DiarySettings::class,
@@ -67,10 +67,11 @@ final class AdminApp
         return self::bySlug(self::ITEMS);
     }
 
-    /** Whether a request is the save of a settings screen, or of something under its address. */
+    /** Whether a request carries settings to store as they are written: to a settings screen or the look editor, or to something under its address. */
     public static function savesSettings(Request $request): bool
     {
-        return $request->isMethod('PUT') && array_any(self::SETTINGS, static fn (string $screen): bool => $request->is('admin/'.$screen::slug(), 'admin/'.$screen::slug().'/*'));
+        return $request->is('admin/'.LookScreen::slug(), 'admin/'.LookScreen::slug().'/*')
+            || $request->isMethod('PUT') && array_any(self::SETTINGS, static fn (string $screen): bool => $request->is('admin/'.$screen::slug(), 'admin/'.$screen::slug().'/*'));
     }
 
     /** Whether a URL opens a screen of this app, so that a visit can swap it in. */
