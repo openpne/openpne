@@ -40,7 +40,7 @@ guide() {
 }
 
 rehearse() {
-  local ref given file listed secret status built
+  local ref given file listed secret status built want
   given=$(cd "$1" && pwd)
   cd "$repo"
   ref=$(git rev-parse --verify --quiet "$2^{commit}") || die "$2 is not a commit in this repository"
@@ -54,13 +54,13 @@ rehearse() {
   tar -xzf "$given/openpne-$old.tar.gz" -C "$root"
   cp -a "$root/openpne-$old" "$root/site"
   cp -R "$sample/files/." "$root/site/"
-  patch -d "$root/site" -p1 <"$sample/edits.patch"
+  patch --no-backup-if-mismatch -d "$root/site" -p1 <"$sample/edits.patch"
   # The archive of it, which the last step installs: what the site runs before the update.
   mkdir "$root/from"
   mv "$root/site" "$root/openpne-$old-site.0"
   tar -czf "$root/from/openpne-$old-site.0.tar.gz" -C "$root" "openpne-$old-site.0"
   mv "$root/openpne-$old-site.0" "$root/site"
-  secret=not-for-the-repository
+  secret=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
   echo "APP_KEY=$secret" >"$root/site/.env"
   echo "$secret" | tee "$root/site/storage/logs/laravel.log" "$root/site/storage/app/private/upload" >"$root/site/database/database.sqlite"
 
@@ -74,9 +74,15 @@ rehearse() {
   listed=$(guide "$root" "2. Find the changes" "diff -rq")
   printf '%s\n' "$listed"
   while IFS= read -r file; do
-    # A directory the release does not have is listed itself, not what is in it.
-    while [ ! -e "$root/openpne-$old/$(dirname "$file")" ]; do file=$(dirname "$file"); done
-    grep -qE "( |/)$(basename "$file")( |$)" <<<"$listed" || die "the guide's comparison does not show $file, which the site changed"
+    if [ -e "$root/openpne-$old/$file" ]; then
+      want="Files openpne-$old/$file and $root/site/$file differ"
+    else
+      # A directory the release does not have is listed itself, not what is in it.
+      while [ ! -e "$root/openpne-$old/$(dirname "$file")" ]; do file=$(dirname "$file"); done
+      want="Only in $root/site/$(dirname "$file"): $(basename "$file")"
+      want=${want/"/site/.:"/"/site:"}
+    fi
+    grep -qxF "$want" <<<"$listed" || die "the guide's comparison does not show $file, which the site changed"
   done < <(cd "$sample/files" && find . -type f | sed 's#^\./##'; sed -n 's#^+++ b/##p' "$sample/edits.patch")
 
   step "the guide's step 3: bring the changes onto the release"
@@ -84,6 +90,7 @@ rehearse() {
   status=0
   guide "$root" "3. Bring the changes onto the release" "site-source.tar.gz -C" || status=$?
   [ "$status" = 1 ] || die "the guide's package of the source holds the site's keys or data, or was not made"
+  ! tar -xzOf "$root/site-source.tar.gz" | grep -aF "$secret" >/dev/null || die "the guide's package of the source holds the site's keys or data"
   guide "$root" "3. Bring the changes onto the release" "git switch -c site vOLD"
   guide "$root/work" "3. Bring the changes onto the release" "The site's changes on OLD"
   ! git -C "$root/work" grep -l "$secret" HEAD || die "the guide's commands put the site's keys or data into the repository"

@@ -32,6 +32,7 @@ list() {
 download() {
   local dir=$1 versions version body have
   shift
+  mkdir -p "$dir"
   versions=${*:-$(list)}
   for version in $versions; do
     body=$(gh release view "v$version" --json body --jq .body) \
@@ -74,6 +75,7 @@ update() {
   [ "${#runs[@]}" -gt 0 ] || echo "::notice::no release to update from"
   for i in "${runs[@]}"; do
     if [ -e "$logs/$i.ok" ]; then
+      grep '^::warning::' "$logs/$i" || true
       tail -n 1 "$logs/$i"
     else
       printf '::group::from %s\n' "$i"
