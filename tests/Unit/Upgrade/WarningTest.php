@@ -52,6 +52,7 @@ class WarningTest extends TestCase
             ['W-MEMBER-EMAIL-UNDELIVERABLE', 'review'],
             ['W-ADMIN-USER-NOT-COPIED', 'dropped'],
             ['W-MEMBER-NO-EMAIL', 'review'],
+            ['W-MEMBER-MOBILE-ADDRESS', 'dropped'],
             ['W-ACTIVITY-TEMPLATE-KEPT-UNKNOWN', 'review'],
             ['W-ACTIVITY-TEMPLATE-KEPT-BAD-PARAMS', 'review'],
             ['W-ACTIVITY-TEMPLATE-KEPT-NO-LINK', 'review'],

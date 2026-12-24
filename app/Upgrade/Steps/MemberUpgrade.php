@@ -73,6 +73,12 @@ class MemberUpgrade extends UpgradeStep
         ];
     }
 
+    /** The address of its own OpenPNE 3 kept for phones, which its login took too. */
+    public function mobileAddressSql(): string
+    {
+        return $this->memberConfigValueLatest('mobile_address');
+    }
+
     /** First non-empty `member_config` value across the given names, else NULL. */
     private function memberConfigCoalesce(string ...$names): string
     {

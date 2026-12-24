@@ -240,6 +240,7 @@ data the upgrade does not recognise, not carried.
 | `W-MEMBER-EMAIL-NON-ASCII` | Members whose email has a character outside printable ASCII: a non-ASCII letter, a control character or a space inside it. A browser's email field refuses a non-ASCII local part and may send a non-ASCII domain as punycode, so such a member may not sign in or reset the password from a browser; OpenPNE 4 takes only ASCII addresses when one is entered, and on MySQL the stored address may hold an ASCII one it compares equal to ([identifiers](internals/text-comparison.md#identifiers)). The value migrates as it is: replace it with an ASCII address the member reads, with `openpne:member:change-email <id> <address>`. |
 | `W-MEMBER-EMAIL-UNDELIVERABLE` | Members whose email is printable ASCII but not an address mail can be sent to, such as one with no `@` or with a comma. The password reset form refuses them all, the mailer nearly all, and a browser's email field most of them, so such a member may not sign in from a browser. The value migrates as it is: replace it with an address the member reads, with `openpne:member:change-email <id> <address>`. An old mobile address with two dots in a row, or a dot at either end of the part before the `@`, is not counted: its member signs in and resets the password as others do, and mail goes to it with that part in quotes, which the receiving server has to take ([recipient addresses](internals/notifications.md#recipient-addresses)). |
 | `W-MEMBER-NO-EMAIL` | Members the upgrade carries whose PC and mobile addresses are both missing or blank (one who signed up through OpenID, say). They migrate with no email, so they can neither sign in nor reset the password: set an address the member reads with `openpne:member:change-email <id> <address>`. |
+| `W-MEMBER-MOBILE-ADDRESS` | Members with a PC address and a different mobile address. OpenPNE 3 took either at the login; only the PC address is copied, so one who typed the mobile address is told that the address or password is wrong. Tell them before the cutover ([stage 6](#6-cutover)), and to correct a PC address they no longer read while OpenPNE 3 is still up. |
 | `W-HOME-NOTICE-NOT-COPIED` | Information boxes on the home that the Modern home notice does not carry: one in the side, center or bottom area, or in an area the home layout does not show (the line says which). Classic shows them as it did. Write what Modern members should see on the Home & notice settings page. |
 | `W-HOME-NOTICE-TOO-LARGE` | The boxes the Modern home notice is copied from (the line says which) are longer than it holds, so nothing was copied; write a shorter notice on the Home & notice settings page. |
 | `W-HOME-NOTICE-FROM-SMARTPHONE` | The Modern home notice was copied from the smartphone home's free areas and information boxes, what phones showed in OpenPNE 3, not from the information boxes at the top of the PC home (the line names both). Classic still shows the PC ones; add to the notice on the Home & notice settings page anything from them that Modern members should read. |
@@ -292,6 +293,9 @@ invite they register with:
 $ php artisan openpne:admin:grant you@example.com
 $ php artisan openpne:admin:invite someone@example.com
 ```
+
+The panel is at `/admin`, and that member signs in to it with their own address and password. OpenPNE 3's
+`/pc_backend.php` is gone, so bookmarks of it have to be replaced.
 
 Each step is committed as it finishes, so an interrupted run picks up from the first step that did
 not complete; re-running is safe. A step that fails says so on one line (`FAIL <step>: …`) and
@@ -545,7 +549,9 @@ change from a problem when you go through it.
 - **Inserted HTML, footer, banner HTML and gadget bodies** — OpenPNE 4 shows these as Markdown, and the
   upgrade writes a Markdown version of each. Text, links, images, lists, headings and tables carry over;
   scripts, frames, forms, `<style>`, colours and `id` / `class` attributes do not, and `pc_html_head` is
-  not shown at all. `php artisan openpne:convert-operator-html --dry-run` lists what each value loses,
+  not shown at all. A picture or file they link on the old site's own disk, such as `/images/….gif`, is
+  not in the database: copy it from OpenPNE 3's `web/` to the same path under `public/`, or the page
+  shows a broken picture. `php artisan openpne:convert-operator-html --dry-run` lists what each value loses,
   and the admin pages keep the original HTML to read; for the smartphone home's boxes, copied only
   into the home notice, the run's `W-HOME-NOTICE-MARKUP-DROPPED` lists what they lose. A host that
   accepts administrators running script on members' pages can set `OPENPNE_OPERATOR_RAW_HTML=true`
@@ -630,12 +636,28 @@ change from a problem when you go through it.
   notification instead, and its mail is the `group-join-request` template rather than the
   new-message mail. Without opMessagePlugin, OpenPNE 3 sent the admins nothing for a request, so
   on such a site this mail is new; it is on by default.
+- **Notifications and mail** — the notification list starts empty. OpenPNE 4 tells members of more
+  than a standard OpenPNE 3 did, which mailed nobody about a new diary or timeline post and mailed a
+  community's topics and events only to the members who had asked for it there. Here all of these are
+  mailed until they are switched off: on a site of 70 members, one diary for all members is about 70
+  mails. The choice each member made per community is not carried; one made in the settings of a
+  notification add-on is. To send less, turn off *Mail members about new timeline posts by default*
+  (*Settings → Timeline settings*) and *Mail members about new diaries by default* (*Settings → Diary
+  settings*), and for topics and events switch the *Notification of Community Posting* template off
+  (*Settings → Mail template settings*), which stops that mail for everyone. Each member can choose
+  for themselves in their notification settings, which the notification mails link to. The daily news and the friends' birthday
+  mails have no counterpart. Check that the mail service takes the number of mails a day this makes.
+- **Old addresses** — the addresses OpenPNE 3 gave its pages keep working or redirect, and so do the
+  OpenPNE 2 ones (`/?m=pc&a=page_…`) that it redirected. A few screens with no counterpart, such as a
+  member's photo list, answer 404.
 - **Last login** — each member's OpenPNE 3 `lastLogin` (its last-access time) is carried as the
   member's last login, and moves on as they use the site; a member OpenPNE 3 never recorded
   starts empty.
 - **Sign-in address** — a member signs in with one address: the OpenPNE 3 PC address, or the mobile
   address when there was no PC address. A member who had both can no longer sign in with the mobile
-  one; a password reset goes to the PC address. A member with neither (one who signed up through
+  one (`W-MEMBER-MOBILE-ADDRESS` counts them); a password reset goes to the PC address. The secret
+  question is not carried, so whoever has lost both the password and the mailbox needs a new address
+  from `openpne:member:change-email`. A member with neither (one who signed up through
   OpenID, say) arrives with no address and can neither sign in nor reset a password until one is set with
   `openpne:member:change-email <id> <address>`; the run counts them (`W-MEMBER-NO-EMAIL`).
 - **Member CSV** — *Members → Member list → Export as CSV* writes OpenPNE 4's own file, not
@@ -692,7 +714,19 @@ counterpart; put one that signed-in phone visitors need in the home notice, and 
 the login message. A script or other HTML the OpenPNE 3 smartphone layout carried in a free area can
 go in *Settings → HTML insertion settings*, which prints it at the end of `<head>` or of `<body>` on
 every Modern screen; the page is there only while the site prints administrators' HTML as written
-(`OPENPNE_OPERATOR_RAW_HTML`). Then migrate the data people will actually keep using:
+(`OPENPNE_OPERATOR_RAW_HTML`).
+
+Tell the members, on OpenPNE 3 while they still read it, what they will meet on the first day:
+
+- When the site stops and when it is back.
+- Everyone signs in again, with the same password and the PC address. The members
+  `W-MEMBER-MOBILE-ADDRESS` counts can no longer use the mobile one, and a member whose registered
+  address is one they no longer read should correct it now, since a password reset goes there.
+- The first sign-in is followed by a mail saying so. It is expected, and needs nothing done.
+- Phones show a new design; a computer shows the one they know (under *Classic only*, phones do too).
+- More mails arrive than before, and the notification settings are where to stop them.
+
+Then migrate the data people will actually keep using:
 
 1. Stop writes to OpenPNE 3 — maintenance mode, or however that site takes traffic. From here on,
    nothing new is being written that the dump could miss.
@@ -720,6 +754,25 @@ every Modern screen; the page is there only while the site prints administrators
 Step 6 is before step 7 on purpose: once traffic is on OpenPNE 4, a mail template that still fails is
 a registration or password reset that does not arrive. Stage 3 covers how to avoid the redo entirely
 by fixing such templates in OpenPNE 3 instead.
+
+### Removing what is left of OpenPNE 3
+
+In the default layout OpenPNE 3's tables stay in the live database. The site does not read them, but
+they hold every member's old password hash (MD5, weak against guessing), old addresses, and the
+`admin_user` accounts, and each backup carries them. Once you are satisfied with the new site and will not run
+`openpne:verify-upgrade` again, which reads them, take a [backup](updating.md), then drop them. The
+final dump names exactly those tables, and `file_bin` has to be left out, because it now holds OpenPNE 4's
+files:
+
+```console
+$ grep '^DROP TABLE IF EXISTS' openpne3-dump.sql | grep -v '`file_bin`' > drop-openpne3.sql
+$ less drop-openpne3.sql
+$ (echo 'SET foreign_key_checks=0;'; cat drop-openpne3.sql) | mysql -u openpne -p openpne4
+```
+
+Read the list before the last command, which cannot be undone. With the prefixed layout the names in
+the list have to carry the prefix; with a separate database, drop that database instead. Keep the
+final dump itself somewhere only you can read, or delete it: it holds the same data.
 
 Keep the rehearsal databases until you are satisfied with the new site. They cost nothing and answer
 "was it already like that before?" without touching production.

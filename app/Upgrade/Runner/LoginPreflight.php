@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * A WARN, not an abort: a member with no address, a padded login, an address no mail can be sent to or a member email the identifier collation may fold
+ * A WARN, not an abort: a member with no address, a second address that is left behind, a padded login, an address no mail can be sent to or a member email the identifier collation may fold
  * into another address migrates as it is, since the fix is the operator's to choose (docs/internals/text-comparison.md, "Identifiers").
  * The uncopied `admin_user` rows are a WARN too, and an absent table none (docs/internals/upgrade.md, "Source preflight").
  */
@@ -28,6 +28,8 @@ final class LoginPreflight
     public const W_ADMIN_USER_NOT_COPIED = 'W-ADMIN-USER-NOT-COPIED';
 
     public const W_MEMBER_NO_EMAIL = 'W-MEMBER-NO-EMAIL';
+
+    public const W_MEMBER_MOBILE_ADDRESS = 'W-MEMBER-MOBILE-ADDRESS';
 
     private const SAMPLE = 5;
 
@@ -48,17 +50,21 @@ final class LoginPreflight
 
             $sql = (new InsertSelectCompiler)->compileQuery(
                 $step,
-                "`{$step->sourceTable()}`.`id` AS `id`, {$step->columns()[$column]->selectSql()} AS `login`",
+                "`{$step->sourceTable()}`.`id` AS `id`, {$step->columns()[$column]->selectSql()} AS `login`, {$step->mobileAddressSql()} AS `mobile`",
                 '',
                 $sourcePrefix,
                 $sourceDatabase,
             );
-            $found = array_fill_keys([$code, self::W_MEMBER_EMAIL_NON_ASCII, self::W_MEMBER_EMAIL_UNDELIVERABLE, self::W_MEMBER_NO_EMAIL], ['rows' => 0, 'ids' => []]);
+            $found = array_fill_keys([$code, self::W_MEMBER_EMAIL_NON_ASCII, self::W_MEMBER_EMAIL_UNDELIVERABLE, self::W_MEMBER_NO_EMAIL, self::W_MEMBER_MOBILE_ADDRESS], ['rows' => 0, 'ids' => []]);
             foreach (DB::cursor($sql) as $row) {
                 if ($row->login === null) {
                     self::note($found[self::W_MEMBER_NO_EMAIL], (int) $row->id);
 
                     continue;
+                }
+                $mobile = Str::lower(Str::trim((string) $row->mobile));
+                if ($mobile !== '' && $mobile !== Str::lower(Str::trim((string) $row->login))) {
+                    self::note($found[self::W_MEMBER_MOBILE_ADDRESS], (int) $row->id);
                 }
                 if (IdentifierCollation::hasEdgeWhitespace((string) $row->login)) {
                     self::note($found[$code], (int) $row->id);
@@ -120,6 +126,8 @@ final class LoginPreflight
                 .') — they migrate as they are, but the password reset form refuses them all, the mailer nearly all, and a browser\'s email field most of them, so they may not sign in from a browser; after the upgrade, replace it with an address the member reads, with `php artisan openpne:member:change-email <id> <address>`.',
             self::W_MEMBER_NO_EMAIL => "source has {$rows} member(s) to migrate whose PC and mobile addresses are both missing or blank (e.g. member ids ".implode(', ', $ids)
                 .') — one who signed up through OpenID, say; they migrate with no email, so they cannot sign in or reset their password until, after the upgrade, an address they read is set with `php artisan openpne:member:change-email <id> <address>`.',
+            self::W_MEMBER_MOBILE_ADDRESS => "source has {$rows} member(s) with a PC address and a different mobile address (e.g. member ids ".implode(', ', $ids)
+                .') — OpenPNE 3 took either at the login; only the PC address is copied, so tell them before the cutover to sign in with that one, and to correct it in OpenPNE 3 if they no longer read it.',
             default => "source has {$rows} administrator account(s) in `admin_user`, which are not copied: an OpenPNE 4 administrator is a member holding the administrator role. After the upgrade, give the role with `php artisan openpne:admin:grant <email>`, or print a registration link with `openpne:admin:invite <email>` for someone who is not a member.",
         };
     }
