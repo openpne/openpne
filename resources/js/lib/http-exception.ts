@@ -1,7 +1,9 @@
+import type { GlobalEvent, PendingVisit, VisitCallbacks } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { useSyncExternalStore } from 'react';
 
 export interface HttpFailure {
+    /** 0 when no answer came at all. */
     status: number;
     /** Where focus goes back to once the dialog closes. */
     returnTo: HTMLElement | null;
@@ -15,6 +17,26 @@ let confirmedFrom: HTMLElement | null = null;
 
 export function setConfirmedFrom(opener: HTMLElement | null): void {
     confirmedFrom = opener;
+}
+
+/** The last press that was a visit: one answered by the prefetch of that press sends nothing itself. */
+let pressed: GlobalEvent<'before'> | null = null;
+
+/** Leaving the page ends its requests as if the connection were lost, before the page goes (Safari). */
+const LEAVING_MS = 1000;
+let unanswered: number | undefined;
+
+function address(url: URL): string {
+    return url.href.replace(/#.*$/, '');
+}
+
+/** Whether a member waits for this request: not for a poll or a refresh, nor for a prefetch unless their press took it up. */
+function isAwaited(visit: PendingVisit): boolean {
+    if (!visit.prefetch) {
+        return !visit.async || visit.method !== 'get';
+    }
+
+    return pressed !== null && !pressed.defaultPrevented && address(pressed.detail.visit.url) === address(visit.url);
 }
 
 function focused(): HTMLElement | null {
@@ -42,6 +64,12 @@ export function raiseHttpFailure(status: number, from: HTMLElement | null = null
     emit();
 }
 
+/** For a request that got no answer. */
+export function raiseUnanswered(from: HTMLElement | null = null): void {
+    window.clearTimeout(unanswered);
+    unanswered = window.setTimeout(() => raiseHttpFailure(0, from), navigator.onLine ? LEAVING_MS : 0);
+}
+
 export function useHttpFailure(): HttpFailure | null {
     return useSyncExternalStore(
         (listener) => {
@@ -58,11 +86,32 @@ export function useHttpFailure(): HttpFailure | null {
  * Inertia shows any non-Inertia reply (a maintenance page, an uncaught 500, an expired session) as
  * a raw overlay in every environment; cancelling the event keeps that overlay away and raises our
  * dialog instead, with the page the member was on left as it was. An Inertia page that carries an
- * error status is left to the router, which renders it.
+ * error status is left to the router, which renders it. A request that got no answer Inertia only
+ * reports as an event, so without the dialog a press on a lost connection would do nothing at all.
  */
 export function installHttpExceptionHandling(): () => void {
-    const offStart = router.on('start', () => {
+    const offBefore = router.on('before', (event) => {
+        if (!event.detail.visit.async) {
+            pressed = event;
+        }
+    });
+    const offStart = router.on('start', ({ detail }) => {
         focusedAtStart = confirmedFrom ?? focused();
+
+        const visit: PendingVisit & Partial<VisitCallbacks> = detail.visit;
+        if (visit.prefetch) {
+            pressed = null;
+        }
+        // The networkError event does not name its visit; the visit's own callback does.
+        const own = visit.onNetworkError;
+        visit.onNetworkError = (error) => {
+            const handled = own?.(error);
+            if (handled !== false && isAwaited(visit)) {
+                raiseUnanswered(focusedAtStart);
+            }
+
+            return handled;
+        };
     });
     // After the failure itself is raised, so only a failure outside a visit finds it empty.
     const offFinish = router.on('finish', () => {
@@ -75,10 +124,16 @@ export function installHttpExceptionHandling(): () => void {
         event.preventDefault();
         raiseHttpFailure(event.detail.response.status);
     });
+    const forget = () => window.clearTimeout(unanswered);
+    window.addEventListener('pagehide', forget);
 
     return () => {
+        offBefore();
         offStart();
         offFinish();
         offException();
+        window.removeEventListener('pagehide', forget);
+        forget();
+        pressed = null;
     };
 }
