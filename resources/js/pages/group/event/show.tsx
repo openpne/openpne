@@ -104,8 +104,13 @@ export default function GroupEventShow() {
                             <dt className="text-muted-foreground">{t('Area')}</dt>
                             <dd className="whitespace-pre-wrap break-words">
                                 <UserText text={event.area} />
-                                <YoutubeVideos videos={event.areaVideos} className="mt-2 whitespace-normal" />
                             </dd>
+                            {/* Across both columns on a phone, where the value's own is too narrow to play a video in. */}
+                            {event.areaVideos.length > 0 && (
+                                <dd className="col-span-2 my-1 space-y-2 sm:col-span-1 sm:col-start-2">
+                                    <YoutubeVideos videos={event.areaVideos} />
+                                </dd>
+                            )}
                         </>
                     )}
                     {event.applicationDeadline && (

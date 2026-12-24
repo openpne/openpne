@@ -43,7 +43,7 @@
     --color-scrim-foreground: var(--scrim-foreground);
     --color-scrim: var(--scrim);
     --color-paper: var(--paper);
-    /* Chosen-state accent for selection controls (checked pill/card, radio dot). Chromatic on
+    /* Chosen-state accent for selection controls (checked pill/card, radio dot, checkbox, slider). Chromatic on
        purpose: with a neutral primary a gray tint reads as disabled, and a primary fill makes a
        selected control shout like a primary action. Follows the link blue (declared once in :root;
        var() resolves against .dark's --link override) and stays link-tied: the per-site brand color

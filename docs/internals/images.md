@@ -44,6 +44,11 @@ box any surface paints, so a 192px boxed cell at 1x still fetches a 300px-class 
 bounded overshoot of tens of kilobytes, taken deliberately: closing it means per-placement
 candidates, and every added size multiplies cached variants across the whole file corpus.
 
+The avatar squares have a ceiling of the same kind: a member page's 120px face takes the 320px crop, the
+avatar editor's 128px preview too, and a 48px face in a list the 120px one, so on a screen of three pixels
+to a CSS pixel each is enlarged by a tenth to a quarter. At the size of a face that is hard to see, and the
+sizes that would close it (384 and 144) would be drawn for every avatar on the site, so they are not offered.
+
 ## A variant may be asked for as WebP
 
 The URL names the format it wants twice, as OpenPNE 3's did (`/cache/img/webp/w640_h640/{name}.webp`),

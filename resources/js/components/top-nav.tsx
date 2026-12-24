@@ -51,7 +51,7 @@ function TopBar({
             ref={ref}
             inert={hidden || undefined}
             className={cn(
-                'sticky top-screen z-20 flex h-(--modern-top-offset) items-center gap-2 border-b bg-background/90 pt-safe pr-safe-3 pl-safe-3 backdrop-blur transition-transform duration-200 motion-reduce:transition-none lg:hidden',
+                'sticky top-screen z-20 flex h-(--modern-top-offset) items-center gap-2 border-b bg-background pt-safe pr-safe-3 pl-safe-3 transition-transform duration-200 motion-reduce:transition-none lg:hidden',
                 seam ? 'border-border' : 'border-transparent',
                 // The padding restates the status-bar inset because it replaces the base padding
                 // rather than adding to it.

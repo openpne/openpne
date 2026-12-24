@@ -141,6 +141,12 @@ export function Lightbox({
                         }
                     }}
                     onKeyDown={(e) => {
+                        // An open tooltip takes the Escape that Radix hears for itself alone.
+                        if (e.key === 'Escape') {
+                            onClose();
+
+                            return;
+                        }
                         // Left and right scroll an enlarged picture that is wider than the window.
                         if (enlarged !== null && e.target instanceof HTMLElement && e.target.scrollWidth > e.target.clientWidth) {
                             return;

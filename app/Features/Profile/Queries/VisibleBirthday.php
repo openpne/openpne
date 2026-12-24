@@ -32,6 +32,7 @@ class VisibleBirthday
         $row = $owner->memberProfiles()
             ->whereHas('profile', fn ($query) => $query->where('name', $birthdayName))
             ->with('profile')
+            ->orderBy('id')
             ->first();
 
         if ($row === null || $row->value_datetime === null) {

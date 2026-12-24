@@ -67,8 +67,22 @@ final class ConsentPage
         return match (true) {
             $row === false => ReauthLogin::relogin($request),
             $row !== null && is_string($token) => $this->draw($request, $viewer, $row, $token),
-            default => self::ended($request, __('This connection request has expired. Please start again from the app.')),
+            default => self::unanswerable($request, $consentRequest),
         };
+    }
+
+    /**
+     * The page for a request that can no longer be answered. Where another tab's newer request took its place,
+     * starting again from the app would replace that one too, so the reader is sent to that tab instead.
+     */
+    public static function unanswerable(Request $request, mixed $consentRequest): Response
+    {
+        /** @var Member $viewer */
+        $viewer = $request->user();
+
+        return self::ended($request, ConsentRequests::replaced($request->session(), $viewer, $consentRequest)
+            ? __('A newer connection request is open in another tab. Please continue there.')
+            : __('This connection request has expired. Please start again from the app.'));
     }
 
     public static function ended(Request $request, string $message): Response

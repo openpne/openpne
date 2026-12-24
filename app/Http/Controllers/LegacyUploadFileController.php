@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Features\UploadFile\UploadFileBox;
 use App\Files\FileResponse;
+use App\Http\Controllers\Concerns\AnswersFileAfterSignIn;
 use App\Models\File;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -16,17 +16,19 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class LegacyUploadFileController extends Controller
 {
+    use AnswersFileAfterSignIn;
+
     public function show(Request $request, string $file, FileResponse $responses): Response
     {
-        // The login redirect lands here through the Inertia router after a sign-in; told to make a full
-        // visit, the browser downloads instead of showing the bytes as an error.
-        if ($request->hasHeader('X-Inertia')) {
-            return Inertia::location($request->fullUrl());
+        $found = File::query()->find((int) strtok($file, '.'));
+        // An upload-box file answers only at its unguessable name, so ids cannot be walked to it.
+        $found = $found !== null && ! UploadFileBox::isUpload($found) && Gate::allows('view', $found) ? $found : null;
+
+        if ($landing = $this->afterSignIn($request, $found)) {
+            return $landing;
         }
 
-        $found = File::query()->findOrFail((int) strtok($file, '.'));
-        // An upload-box file answers only at its unguessable name, so ids cannot be walked to it.
-        abort_unless(! UploadFileBox::isUpload($found) && Gate::allows('view', $found), 404);
+        abort_if($found === null, 404);
 
         $headers = ['Cache-Control' => 'private, max-age=0, must-revalidate'];
 

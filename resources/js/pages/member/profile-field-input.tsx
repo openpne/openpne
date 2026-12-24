@@ -18,7 +18,7 @@ interface Props {
 
 // Native radio matching the Checkbox primitive's token styling (there is no separate Radio primitive).
 const radioClass =
-    'size-4 shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+    'size-4 shrink-0 accent-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 /** Option ids are strings throughout, so a single string comparison drives selection state. */
 export function ProfileFieldInput({ field, value, onChange, error, labelRight }: Props) {

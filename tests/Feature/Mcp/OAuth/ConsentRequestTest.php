@@ -36,6 +36,8 @@ class ConsentRequestTest extends OAuthTestCase
 
     private const STALE = 'This connection request has expired. Please start again from the app.';
 
+    private const REPLACED = 'A newer connection request is open in another tab. Please continue there.';
+
     private const ENDED = 'This connection request has already ended.';
 
     private string $url;
@@ -96,8 +98,11 @@ class ConsentRequestTest extends OAuthTestCase
         $this->assertSame([$second['request']], OAuthConsentRequest::pluck('id')->all());
         $this->show($second['request'])->assertOk()
             ->assertInertia(fn ($page) => $page->where('consentRequest', $second['request'])->where('authToken', $second['auth_token']));
-        $this->assertEndedPage($this->show($first['request']), self::STALE);
+        $this->assertEndedPage($this->show($first['request']), self::REPLACED);
         $this->check($first)->assertStatus(409);
+        // Once the newer one is answered there is no tab to go back to.
+        $this->delete('/oauth/authorize', $second);
+        $this->assertEndedPage($this->show($first['request']), self::STALE);
     }
 
     /** @param array<string, string> $headers */
@@ -254,8 +259,8 @@ class ConsentRequestTest extends OAuthTestCase
         $this->check($swapped)->assertStatus(409);
         $this->check($reversed)->assertStatus(409);
         $grant = $this->check($second)->assertCreated()->json('grant');
-        $this->assertEndedPage($this->post('/oauth/authorize', $swapped + ['reauth_grant' => $grant, 'actor' => 'self']), self::STALE);
-        $this->assertEndedPage($this->delete('/oauth/authorize', $swapped), self::STALE);
+        $this->assertEndedPage($this->post('/oauth/authorize', $swapped + ['reauth_grant' => $grant, 'actor' => 'self']), self::REPLACED);
+        $this->assertEndedPage($this->delete('/oauth/authorize', $swapped), self::REPLACED);
         $this->assertEndedPage($this->post('/oauth/authorize', $reversed + ['reauth_grant' => $grant, 'actor' => 'self']), self::STALE);
         $this->assertEndedPage($this->delete('/oauth/authorize', $reversed), self::STALE);
 

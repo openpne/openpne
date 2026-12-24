@@ -186,7 +186,7 @@ function CropDialog({
                 <label htmlFor={zoomId} className="mt-3 block text-sm">
                     {t('Size')}
                 </label>
-                <input id={zoomId} type="range" min={1} max={3} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-full accent-primary" />
+                <input id={zoomId} type="range" min={1} max={3} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-full accent-selected" />
                 {failed && (
                     <p role="alert" className="mt-2 text-sm text-destructive">
                         {t('The area could not be written. Try again, or pick another picture.')}

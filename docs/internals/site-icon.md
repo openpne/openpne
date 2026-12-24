@@ -40,5 +40,5 @@ rather than a day. The `none` state draws too: its home screen shows the generat
 Every generated URL carries `v`, the icon's version. The one exception is an upload that cannot fill
 a size (too small, refused, or the processor down), which answers with the generated icon under the
 upload's own URL for the day it is cached; a changed brand color or a later draw replaces it in
-place. That generated icon has no letter: the save that stores the upload discards the drawn rasters,
-and the hook does not run while a favicon is uploaded.
+place. The hook therefore draws while a favicon is uploaded too: the save that stores the upload discards
+the drawn rasters, and the next admin page draws them again.

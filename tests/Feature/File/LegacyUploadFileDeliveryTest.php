@@ -6,6 +6,7 @@ use App\Files\FileResponse;
 use App\Files\FileStorage;
 use App\Files\ImageCache;
 use App\Files\ImageTransform;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\File;
 use App\Models\Group;
 use App\Models\Member;
@@ -69,16 +70,33 @@ class LegacyUploadFileDeliveryTest extends TestCase
         $this->actingAs($blocked)->get('/f/show/999999.pdf')->assertNotFound();
     }
 
-    public function test_a_guest_is_sent_to_login_and_an_inertia_visit_is_told_to_reload(): void
+    public function test_a_guest_is_sent_to_login_and_the_sign_in_lands_on_a_page_that_starts_the_download(): void
     {
         $file = $this->upload(Member::factory()->create(), '/m12/1699000000a.pdf', 'a.pdf');
 
         $this->get("/f/show/{$file->id}.pdf")->assertRedirect(route('login'));
 
-        // After the login redirect the Inertia router follows into the bytes; a 409 makes it a full visit.
-        $response = $this->actingAs(Member::factory()->create())->withHeader('X-Inertia', 'true')->get("/f/show/{$file->id}.pdf");
-        $response->assertStatus(409);
-        $this->assertSame(url("/f/show/{$file->id}.pdf"), $response->headers->get('X-Inertia-Location'));
+        $this->actingAs(Member::factory()->create())
+            ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())])
+            ->get("/f/show/{$file->id}.pdf")
+            ->assertOk()->assertHeader('X-Inertia', 'true')
+            ->assertJsonPath('component', 'auth/download')
+            ->assertJsonPath('props.url', url("/f/show/{$file->id}.pdf"))
+            ->assertJsonPath('props.fileName', 'a.pdf');
+    }
+
+    public function test_an_inertia_visit_to_a_picture_or_to_what_the_viewer_may_not_have_is_a_full_visit(): void
+    {
+        $owner = Member::factory()->create();
+        $viewer = Member::factory()->create();
+        $picture = $this->file('/m12/1699000000photo.png', 'photo.png', 'image/png', ImageBytes::png(16, 8), 'member', (int) $owner->getKey());
+        $hidden = $this->upload($owner, '/m12/1699000000a.pdf', 'a.pdf');
+
+        $this->actingAs($viewer)->withHeader('X-Inertia', 'true')->get("/f/show/{$picture->id}.png")
+            ->assertStatus(409)->assertHeader('X-Inertia-Location', url("/f/show/{$picture->id}.png"));
+
+        $owner->blocksMade()->attach($viewer, ['created_at' => now()]);
+        $this->actingAs($viewer)->withHeader('X-Inertia', 'true')->get("/f/show/{$hidden->id}.pdf")->assertStatus(409)->assertDontSee('a.pdf');
     }
 
     public function test_a_group_owned_upload_is_readable_by_any_member_until_groups_are_switched_off(): void

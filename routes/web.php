@@ -937,7 +937,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // OpenPNE 3 /community/* redirects, GET only: a POST submit is not a bookmarkable URL.
     Route::prefix('community')->middleware(EnsureFeatureEnabled::class.':group')->group(function () {
         $byQueryId = fn (string $route) => function (Request $request) use ($route) {
-            abort_unless(ctype_digit((string) $request->query('id')), 404);
+            $id = $request->query('id');
+            abort_unless(is_string($id) && ctype_digit($id), 404);
 
             return redirect()->route($route, ['group' => $request->integer('id')]
                 + array_diff_key($request->query(), ['id' => null]));

@@ -8,6 +8,7 @@ use App\Files\ImageProcessingException;
 use App\Files\ImageProcessor;
 use App\Files\ImageSpec;
 use App\Files\ProcessedImage;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Diary;
 use App\Models\File;
 use App\Models\Member;
@@ -129,15 +130,15 @@ class UploadFileBoxTest extends TestCase
         $this->actingAs($viewer)->get("/f/{$file->name}.a/b")->assertNotFound();
     }
 
-    public function test_an_inertia_visit_is_told_to_reload(): void
+    public function test_a_sign_in_that_lands_on_a_file_gets_a_page_that_starts_the_download(): void
     {
         $this->switchOn();
         $file = $this->boxUpload(Member::factory()->create());
 
-        $response = $this->actingAs(Member::factory()->create())->withHeader('X-Inertia', 'true')->get("/f/{$file->name}.pdf");
-
-        $response->assertStatus(409);
-        $this->assertSame(url("/f/{$file->name}.pdf"), $response->headers->get('X-Inertia-Location'));
+        $this->actingAs(Member::factory()->create())
+            ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())])
+            ->get("/f/{$file->name}.pdf")
+            ->assertOk()->assertJsonPath('component', 'auth/download')->assertJsonPath('props.url', url("/f/{$file->name}.pdf"));
     }
 
     public function test_a_picture_answers_inline_from_its_canonical(): void

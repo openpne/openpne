@@ -12,6 +12,7 @@ use App\Http\Middleware\NoReferrer;
 use App\Http\Middleware\NoStore;
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Http\Middleware\PreventRequestForgery as AppPreventRequestForgery;
+use App\Http\Middleware\RefuseOversizedIds;
 use App\Http\Middleware\RemoveCookiesFromPublicFileResponses;
 use App\Http\Middleware\ScrubMalformedInput;
 use App\Http\Middleware\SecurityHeaders;
@@ -92,6 +93,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             // The admin realm's Livewire and Filament system routes are served by this group.
             EnsureAdministrator::class,
+            RefuseOversizedIds::class,
         ], replace: [
             PreventRequestForgery::class => AppPreventRequestForgery::class,
         ]);
