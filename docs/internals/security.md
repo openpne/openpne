@@ -124,7 +124,8 @@ would delivering a second factor or a one-time access code to the administrator.
 Accepted residual: whoever has the member's screen while a set-up is shown can confirm it within
 its grant's ten minutes.
 
-There is no site-wide setting that requires a second factor: it is the member's choice.
+No setting requires a second factor of members: it is the member's choice. The host can require one of
+[administrators](#administrators).
 
 ## Member passkeys
 

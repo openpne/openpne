@@ -48,9 +48,10 @@ class RequiredSecondFactorTest extends TestCase
         return $secret;
     }
 
-    private function setUpPasskey(): void
+    /** @param  array<string, string>  $proof */
+    private function setUpPasskey(array $proof = []): void
     {
-        $reply = $this->postJson('/member/reauth/passkey-add', ['current_password' => 'password'])->assertCreated();
+        $reply = $this->postJson('/member/reauth/passkey-add', ['current_password' => 'password'] + $proof)->assertCreated();
         $this->postJson('/member/config/passkeys', [
             'credential' => FakeAuthenticator::forApp()->attest($reply->json('options')),
             'reauth_grant' => $reply->json('grant'),
@@ -141,6 +142,21 @@ class RequiredSecondFactorTest extends TestCase
         $this->get('/admin')->assertOk();
 
         $admin->passkeys()->delete();
+        $this->get('/admin')->assertRedirect(route('member.admin_entry'));
+    }
+
+    public function test_a_factor_added_after_the_entry_lapsed_does_not_open_it_again(): void
+    {
+        $this->captureSecurityLog();
+        $this->logInMember($admin = $this->createAdmin());
+        $this->get('/admin/members');
+        $this->setUpPasskey();
+        $this->get('/admin')->assertOk();
+
+        $this->travel(5)->hours();
+        $this->setUpPasskey(['recovery_code' => $admin->fresh()->recoveryCodes()[0]]);
+
+        $this->assertOneSecurityEvent('admin.entered');
         $this->get('/admin')->assertRedirect(route('member.admin_entry'));
     }
 

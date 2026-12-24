@@ -53,6 +53,8 @@ final class AdminEntry
     public static function completeSetup(Session $session, Member $member): void
     {
         if (config('openpne.security.admin_two_factor_required') && self::stampOnTheWay($session, $member)) {
+            // Spent, or the next factor added in this login would count as on the way too.
+            $session->forget('url.intended');
             SecurityLog::event('admin.entered', ['member_id' => $member->getKey(), 'via' => 'second_factor_setup']);
         }
     }
