@@ -10,7 +10,8 @@ interface ShownPage extends RevalidatedPage {
 
 interface RefreshRouter {
     on(type: 'navigate', callback: (event: { detail: { page: ShownPage } }) => void): () => void;
-    reload(options: { only: string[]; reset: string[]; onHttpException: () => boolean }): void;
+    on(type: 'location', callback: (event: { detail: { versionChange: boolean } }) => void): () => void;
+    reload(options: { only: string[]; reset: string[]; onHttpException: () => boolean; onFinish: () => void }): void;
 }
 
 /**
@@ -32,6 +33,9 @@ export function mayRefresh(page: ShownPage, atTop: boolean): boolean {
     return atTop || parts.every((part) => part.previousPage == null && part.nextPage == null);
 }
 
+/** An open photo or menu may stand on a row of a list, which a new reading draws afresh and so closes it. */
+const overlayOpen = () => document.querySelector('[role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]') !== null;
+
 /**
  * An installed app has no reload button, and on an iPhone no gesture either, so a screen left open and come
  * back to would stay as old as its last visit. A failure is not told: nobody asked for this read.
@@ -39,9 +43,16 @@ export function mayRefresh(page: ShownPage, atTop: boolean): boolean {
 export function installRefreshOnReturn(router: RefreshRouter, holdsWriting: () => boolean): void {
     let page: ShownPage | undefined;
     let hiddenAt: number | null = null;
+    let reading = false;
 
     router.on('navigate', (event) => {
         page = event.detail.page;
+    });
+    // The router lets a read nobody asked for pass when the site was updated meanwhile, so the document is loaded anew here.
+    router.on('location', (event) => {
+        if (reading && event.detail.versionChange && !holdsWriting()) {
+            window.location.reload();
+        }
     });
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
@@ -51,10 +62,16 @@ export function installRefreshOnReturn(router: RefreshRouter, holdsWriting: () =
         }
         const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
         hiddenAt = null;
-        // After a site update the answer loads the document anew, and with it goes what is written.
-        if (page === undefined || away < AWAY_MS || holdsWriting() || !mayRefresh(page, window.scrollY < window.innerHeight / 2)) {
+        if (page === undefined || away < AWAY_MS || holdsWriting() || overlayOpen() || !mayRefresh(page, window.scrollY < window.innerHeight / 2)) {
             return;
         }
-        router.reload({ ...restoreReloadOptions(page), onHttpException: () => false });
+        reading = true;
+        router.reload({
+            ...restoreReloadOptions(page),
+            onHttpException: () => false,
+            onFinish: () => {
+                reading = false;
+            },
+        });
     });
 }

@@ -23,13 +23,14 @@ test('a list with more parts is read again only at its head', () => {
     expect(mayRefresh(opened('dashboard', { posts: { previousPage: null, nextPage: null } }), false)).toBe(true);
 });
 
-const reload = vi.fn();
+const reload = vi.fn<(options: { onFinish: () => void }) => void>();
 let holds = false;
-let navigate: (event: { detail: { page: ReturnType<typeof opened> } }) => void = () => {};
+const heard: Record<string, (event: never) => void> = {};
+const say = (type: string, detail: object) => heard[type]?.({ detail } as never);
 installRefreshOnReturn(
     {
-        on: (_type, callback) => {
-            navigate = callback;
+        on: (type: string, callback: unknown) => {
+            heard[type] = callback as (event: never) => void;
 
             return () => {};
         },
@@ -52,10 +53,12 @@ beforeEach(() => {
     vi.useFakeTimers();
     reload.mockReset();
     holds = false;
-    navigate({ detail: { page: opened('dashboard') } });
+    say('navigate', { page: opened('dashboard') });
 });
 afterEach(() => {
     vi.useRealTimers();
+    // The read is over.
+    reload.mock.calls.forEach(([options]) => options.onFinish());
     vi.restoreAllMocks();
 });
 
@@ -66,6 +69,33 @@ test('coming back after a while reads the page again, once, and soon after does 
     expect(reload).toHaveBeenCalledTimes(1);
     turn('visible');
     expect(reload).toHaveBeenCalledTimes(1);
+});
+
+test('an open dialog keeps the page as it is', () => {
+    document.body.innerHTML = '<div role="dialog"></div>';
+    leaveFor(AWAY_MS);
+    document.body.innerHTML = '';
+    expect(reload).not.toHaveBeenCalled();
+});
+
+test('a site updated meanwhile loads the document anew, but only for this read and never over writing', () => {
+    const anew = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload: anew });
+    say('location', { versionChange: true });
+    expect(anew).not.toHaveBeenCalled();
+
+    leaveFor(AWAY_MS);
+    holds = true;
+    say('location', { versionChange: true });
+    expect(anew).not.toHaveBeenCalled();
+    holds = false;
+    say('location', { versionChange: true });
+    expect(anew).toHaveBeenCalledTimes(1);
+
+    reload.mock.calls[0]?.[0].onFinish();
+    say('location', { versionChange: true });
+    expect(anew).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
 });
 
 test('writing that is not saved keeps the page as it is', () => {

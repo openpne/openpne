@@ -36,6 +36,12 @@ export function copyFor(status: number): Copy {
     }
 }
 
+/** Asking for this page as the guest one is now has the server keep it as where the login leads. A page guests can read keeps nothing, and the login then leads home. */
+async function signIn(): Promise<void> {
+    await fetch(window.location.href, { credentials: 'same-origin' }).catch(() => undefined);
+    window.location.assign('/login');
+}
+
 /**
  * Mounted beside the Inertia app rather than inside a page: a page's own tree is replaced on
  * navigation, and the reply that fails may be the navigation itself. `usePage()` throws out here, so the text is
@@ -86,8 +92,7 @@ export function HttpErrorDialog() {
                         {t('Close')}
                     </Button>
                     {copy.action === 'reload' && <Button onClick={() => window.location.reload()}>{t('Reload')}</Button>}
-                    {/* The page itself, whose login leads back to it. */}
-                    {copy.action === 'sign-in' && <Button onClick={() => window.location.reload()}>{t('Sign in')}</Button>}
+                    {copy.action === 'sign-in' && <Button onClick={() => void signIn()}>{t('Sign in')}</Button>}
                 </div>
             </DialogContent>
         </Dialog>

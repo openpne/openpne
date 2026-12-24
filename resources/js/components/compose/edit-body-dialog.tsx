@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
+import { raiseHttpFailure } from '@/lib/http-exception';
 import type { MentionEntity } from '@/lib/entity-split';
 import { useT } from '@/lib/i18n';
 import { fromEntities, type MentionPayloadRow, toPayload } from '@/lib/mention-draft';
@@ -62,6 +63,12 @@ export function EditBodyDialog({
             await onSave(draft, toPayload(draftMentions, draft));
             onClose();
         } catch (failure) {
+            if (failure instanceof SendFailed && failure.loginEnded) {
+                raiseHttpFailure(failure.status);
+                setSaving(false);
+
+                return;
+            }
             const errors = failure instanceof SendFailed ? failure.errors : {};
             setError(errors.body ?? t('Could not save. Try again.'));
             setSaving(false);

@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { createContext, type MouseEvent, type ReactNode, useContext } from 'react';
+import { raiseHttpFailure } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { inAppHref, isBytesHref, isPlainClick } from '@/lib/link-target';
 import { safeUrl } from '@/lib/safe-url';
@@ -24,6 +25,12 @@ export const OwnLinksOpen = createContext<'in-app' | 'new-tab'>('in-app');
 export function visitInApp(path: string): void {
     router.visit(path, {
         onHttpException: (response) => {
+            // An address for programs, such as /mcp. A page asks for a login by leading to it, never by this status.
+            if (response.status === 401) {
+                raiseHttpFailure(404);
+
+                return false;
+            }
             if (response.headers['x-inertia'] || response.status >= 400) {
                 return;
             }

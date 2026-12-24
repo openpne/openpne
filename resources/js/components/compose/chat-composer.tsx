@@ -272,7 +272,7 @@ export function ChatComposer({
                 putBack(taken);
             }
             const errors = failure instanceof SendFailed ? failure.errors : {};
-            if (failure instanceof SendFailed && (failure.status === 401 || failure.status === 419)) {
+            if (failure instanceof SendFailed && failure.loginEnded) {
                 raiseHttpFailure(failure.status);
 
                 return false;

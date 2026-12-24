@@ -108,6 +108,7 @@ test("an Inertia error page is the router's to show, not a reason to reload", ()
 
     expect(options.onHttpException({ status: 200, headers: { 'x-inertia': 'true' } })).toBeUndefined();
     // The page it leads to is gone: the dialog says so.
+    expect(options.onHttpException({ status: 401, headers: {} })).toBe(false);
     expect(options.onHttpException({ status: 404, headers: { 'content-type': 'text/html' } })).toBeUndefined();
     expect(assign).not.toHaveBeenCalled();
     vi.unstubAllGlobals();

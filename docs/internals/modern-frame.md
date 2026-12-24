@@ -101,8 +101,8 @@ reload either. A screen must not need one of them:
 
 - **A screen come back to after five minutes reads itself again**
   ([`refresh-on-return.ts`](../../resources/js/lib/refresh-on-return.ts)), in a browser too. A form does not, and
-  the settings pages count as forms, since some show a code only once; nor a page holding unsaved writing, nor
-  a list with more parts that is scrolled down, which would go back to its first part.
+  the settings pages count as forms, since some show a code only once; nor a page holding unsaved writing or an open
+  dialog, nor a list with more parts that is scrolled down, which would go back to its first part.
 - **A refusal leaves the page standing** and is said in a dialog
   ([`http-error-dialog.tsx`](../../resources/js/components/http-error-dialog.tsx)). A form sent after the login ended
   is answered 401 rather than sent to the login page (`bootstrap/app.php`), so what was written can still be
