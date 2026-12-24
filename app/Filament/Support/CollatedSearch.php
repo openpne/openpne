@@ -38,15 +38,15 @@ final class CollatedSearch
         }
 
         // The matching parents once, not each row's own parent: a comment list would otherwise read a diary's
-        // body again for every comment on it.
+        // body again for every comment on it. MySQL goes back to that for a page of the list unless told not to;
+        // the other engines read the hint as a comment.
         [$relationship, $of] = explode('.', $attribute, 2);
         /** @var BelongsTo<*, *> $parent */
         $parent = Relation::noConstraints(fn (): BelongsTo => $query->getModel()->{$relationship}());
 
-        return $query->whereIn(
-            $parent->getQualifiedForeignKeyName(),
-            self::apply($parent->getRelated()->newQuery(), $of, $search)->select($parent->getQualifiedOwnerKeyName()),
-            $boolean,
-        );
+        $matching = self::apply($parent->getRelated()->newQuery(), $of, $search);
+        $key = $matching->getQuery()->getGrammar()->wrap($parent->getQualifiedOwnerKeyName());
+
+        return $query->whereIn($parent->getQualifiedForeignKeyName(), $matching->selectRaw("/*+ SUBQUERY(MATERIALIZATION) */ {$key}"), $boolean);
     }
 }
