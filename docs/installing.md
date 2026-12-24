@@ -686,6 +686,9 @@ the role, in the admin panel's member list or with `php artisan openpne:admin:gr
   An administrator who lost their device uses a recovery code, or has another administrator remove their second factor
   in the member list. When neither is possible, `php artisan openpne:member:disable-mfa <address>`
   removes it on the server, and they sign in with the password and set up a new one.
+- **When inserted HTML or CSS breaks every page**, the login screen included, `php artisan openpne:clear-html` lists the
+  texts that administrators insert, and `php artisan openpne:clear-html <name>` empties one. It prints what the text held, to be
+  corrected and saved again.
 - **Back up** the database, `.env` (it holds `APP_KEY`), `storage/oauth-private.key` and
   `storage/oauth-public.key` if step 3 made them. The stored files are in the database. For SQLite,
   `php artisan openpne:backup-sqlite /path/to/copy.sqlite` in the app root writes a consistent copy
