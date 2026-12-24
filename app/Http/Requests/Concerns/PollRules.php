@@ -55,7 +55,12 @@ final class PollRules
             'poll.multiple' => ['boolean'],
             'poll.names' => ['boolean'],
             // The last day is left out, being the year 10000 in a timezone further east.
-            'poll.closes_at' => ['nullable', 'date', new FourDigitYear, 'after:now', 'before:9999-12-31'],
+            'poll.closes_at' => ['bail', 'nullable', 'date', new FourDigitYear, 'before:9999-12-31', static function (string $attribute, mixed $value, Closure $fail): void {
+                // `after:now` would put the rule's own word "now" before the reader.
+                if (! CarbonImmutable::parse($value)->isFuture()) {
+                    $fail(__('Choose a time that is still to come.'));
+                }
+            }],
         ];
     }
 
