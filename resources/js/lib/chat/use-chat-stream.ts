@@ -117,11 +117,14 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
     );
 
     const left = useRef(false);
+    // Takes back a failure not yet said, which another press or leaving the page makes old news.
+    const unsay = useRef<() => void>(() => {});
     useEffect(() => {
         left.current = false;
 
         return () => {
             left.current = true;
+            unsay.current();
         };
     }, []);
 
@@ -130,7 +133,9 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         async (query: string, signal?: AbortSignal): Promise<ChatPage<M> | null> => {
             // Read before the control is disabled for the wait, which drops its focus.
             const from = focused();
-            const unwanted = () => left.current || signal?.aborted === true;
+            const at = stateRef.current.generation;
+            const unwanted = () => left.current || signal?.aborted === true || stateRef.current.generation !== at;
+            unsay.current();
             try {
                 const response = await request(query, signal);
                 if (response.ok) {
@@ -141,7 +146,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                 }
             } catch {
                 if (!unwanted()) {
-                    raiseUnanswered(from);
+                    unsay.current = raiseUnanswered(from);
                 }
             }
 

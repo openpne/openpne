@@ -251,6 +251,31 @@ test('a read that fails after the page is left, or after another move, says noth
     expect(failure()).toBeNull();
 });
 
+test('a dropped read is not told once a retry has worked, the page is left or the list has moved', async () => {
+    vi.useFakeTimers();
+    const net = wire();
+    const { result, unmount } = renderHook(() => useChatStream(endpoints, page([row(2, 1)], true)));
+
+    act(() => void result.current.loadOlder());
+    await net.drop(0);
+    act(() => void result.current.loadOlder());
+    await net.settle(1, answer(page([row(1, 0)], true)));
+    act(() => void vi.advanceTimersByTime(2_000));
+    expect(failure()).toBeNull();
+
+    act(() => void result.current.loadOlder());
+    act(() => void result.current.returnToLatest());
+    await net.settle(3, answer(page([row(8, 7)], true)));
+    await net.settle(2, answer(null, 500));
+    expect(failure()).toBeNull();
+
+    act(() => void result.current.loadOlder());
+    await net.drop(4);
+    unmount();
+    act(() => void vi.advanceTimersByTime(2_000));
+    expect(failure()).toBeNull();
+});
+
 test('load older with nothing on screen asks nothing', async () => {
     const net = wire();
     const { result } = renderHook(() => useChatStream(endpoints, page([])));

@@ -72,10 +72,10 @@ class ConversationListScreenTest extends ConversationTestCase
     public function test_the_preview_leaves_out_openpne_3_decoration_tags(): void
     {
         [$viewer, $other] = Member::factory()->count(2)->create();
-        $this->at($other, $viewer, '2026-08-14 09:00:00', ['body' => '<op:b>bold</op:b> and <op:color code="#ff0000">red</op:color> <3']);
+        $this->at($other, $viewer, '2026-08-14 09:00:00', ['body' => '<op:b>bold</op:b> and <op:color code="#ff0000">red</op:color> <3 <op:font size="5">5 > 3</op:font>']);
 
         $this->actingAs($viewer)->get('/messages')
-            ->assertInertia(fn ($page) => $page->where('conversations.data.0.latest.body', 'bold and red <3'));
+            ->assertInertia(fn ($page) => $page->where('conversations.data.0.latest.body', 'bold and red <3 5 > 3'));
     }
 
     /** Last in the order: a message with neither words nor a subject is one with nothing but pictures. */

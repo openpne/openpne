@@ -64,10 +64,13 @@ export function raiseHttpFailure(status: number, from: HTMLElement | null = null
     emit();
 }
 
-/** For a request that got no answer. */
-export function raiseUnanswered(from: HTMLElement | null = null): void {
+/** For a request that got no answer. Returns what takes the word back before it is said. */
+export function raiseUnanswered(from: HTMLElement | null = null): () => void {
     window.clearTimeout(unanswered);
-    unanswered = window.setTimeout(() => raiseHttpFailure(0, from), navigator.onLine ? LEAVING_MS : 0);
+    const said = window.setTimeout(() => raiseHttpFailure(0, from), navigator.onLine ? LEAVING_MS : 0);
+    unanswered = said;
+
+    return () => window.clearTimeout(said);
 }
 
 export function useHttpFailure(): HttpFailure | null {
