@@ -98,7 +98,9 @@ trait RequiresReauth
         // requiredIf is implicit, so `nullable` does not defeat it and only lets the field pass when not demanded.
         return [
             'current_password' => [
+                'bail',
                 Rule::requiredIf(fn (): bool => $this->reauthPath() === 'password'),
+                'string',
                 'current_password:member',
             ],
             'code' => [

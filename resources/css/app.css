@@ -356,10 +356,10 @@
         border-color: var(--color-border);
     }
     /* Focus scrolls a control, ring included, out from under the bars that stay put (WCAG 2.2 2.4.11): the phone's header
-       and tabs, the desk's place bar, a conversation's composer. Not one inside a `sticky` element, which while stuck the scroll would not move.
+       and tabs, the desk's place bar, a conversation's composer. Not one inside a `sticky` element, which while stuck the scroll would not move; a cell stuck to the side of its table moves with its row.
        What floats above those at the foot counts too: the action button, and the pill to the latest message.
        Outside the shell its variables are unset and the margins 0. */
-    main :focus:not(.sticky *) {
+    main :focus:not(.sticky:not(td) *) {
         scroll-margin-top: calc(var(--modern-top-offset) + var(--modern-place-bar, 0px) + --spacing(2));
         scroll-margin-bottom: calc(max(var(--modern-bottom-offset), var(--modern-composer, 0px)) + var(--modern-over-foot, 0px) + --spacing(2));
     }

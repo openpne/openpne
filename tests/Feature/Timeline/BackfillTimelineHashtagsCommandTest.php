@@ -46,6 +46,16 @@ class BackfillTimelineHashtagsCommandTest extends TestCase
         $this->assertTags([['tag' => 'op4', 'offset' => 8, 'length' => 4]], $post);
     }
 
+    public function test_it_drops_the_rows_of_a_body_with_no_marker(): void
+    {
+        $post = TimelinePost::factory()->create(['body' => 'nothing here']);
+        $post->tags()->create(['tag' => 'stale', 'offset' => 0, 'length' => 6]);
+
+        $this->backfill();
+
+        $this->assertTags([], $post);
+    }
+
     public function test_it_leaves_a_marker_that_a_mention_covers_alone(): void
     {
         $member = Member::factory()->create(['name' => 'dev #ops']);
@@ -65,10 +75,11 @@ class BackfillTimelineHashtagsCommandTest extends TestCase
     public function test_it_reports_what_it_indexed(): void
     {
         TimelinePost::factory()->create(['body' => 'shipped #op4 and #ok']);
+        TimelinePost::factory()->create(['body' => '全角の ＃タグ']);
         TimelinePost::factory()->create(['body' => 'nothing here']);
 
         $this->artisan('openpne:timeline-backfill-hashtags')
-            ->expectsOutputToContain('Indexed 2 hashtag(s) across 2 post(s).')
+            ->expectsOutputToContain('Indexed 3 hashtag(s) across the 2 post(s) with a # in them.')
             ->assertSuccessful();
     }
 

@@ -8,7 +8,7 @@ use Illuminate\Foundation\Http\Middleware\TransformsRequest;
 /**
  * Replaces malformed UTF-8 in a request's input with U+FFFD. MySQL and MariaDB refuse such bytes while SQLite
  * stores them, and text holding them cannot be encoded as JSON. Not `?`, which an email address may hold: the result
- * would pass for an address nobody typed.
+ * would pass for an address nobody typed. A NUL byte goes the same way: PHP's date functions throw on one.
  */
 class ScrubMalformedInput extends TransformsRequest
 {
@@ -17,6 +17,6 @@ class ScrubMalformedInput extends TransformsRequest
 
     protected function transform($key, $value)
     {
-        return is_string($value) && ! in_array($key, self::AS_SENT, true) ? Utf8::scrub($value) : $value;
+        return is_string($value) && ! in_array($key, self::AS_SENT, true) ? str_replace("\0", "\u{FFFD}", Utf8::scrub($value)) : $value;
     }
 }

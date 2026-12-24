@@ -272,6 +272,7 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $this->insertOtherDeviceSession($member);
         $oldCodes = $member->recoveryCodes();
+        $this->captureSecurityLog();
 
         $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
@@ -281,6 +282,7 @@ class MemberMfaManagementTest extends TestCase
         $this->assertNotEquals($oldCodes, $fresh->recoveryCodes());
         $this->assertCount(8, $fresh->recoveryCodes());
         $this->assertDatabaseHas('sessions', ['id' => 'other-device-session']);
+        $this->assertEquals($member->getKey(), $this->assertOneSecurityEvent('mfa.recovery_codes_regenerated')['member_id']);
     }
 
     public function test_regenerate_requires_a_confirmed_factor(): void

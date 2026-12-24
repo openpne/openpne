@@ -10,7 +10,7 @@ vi.mock('@inertiajs/react', () => ({
             (inertia.listeners[type] ??= []).push(callback);
 
             return () => {
-                inertia.listeners[type] = inertia.listeners[type].filter((listener) => listener !== callback);
+                inertia.listeners[type] = (inertia.listeners[type] ?? []).filter((listener) => listener !== callback);
             };
         },
     },

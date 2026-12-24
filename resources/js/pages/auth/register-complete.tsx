@@ -25,10 +25,10 @@ export default function RegisterComplete() {
         name: '',
         password: '',
         password_confirmation: '',
-        profile: Object.fromEntries(fields.map((f) => [f.id, f.value])) as Record<number, string | string[]>,
+        profile: Object.fromEntries(fields.map((f) => [f.id, f.value])),
         visibility: Object.fromEntries(
             fields.filter((f) => f.is_edit_public_flag).map((f) => [f.id, f.visibility]),
-        ) as Record<number, number>,
+        ),
     });
 
     function submit(e: FormEvent<HTMLFormElement>) {

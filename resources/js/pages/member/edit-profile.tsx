@@ -67,10 +67,10 @@ export default function MemberEditProfile() {
 
     const { data, setData, post, errors, processing, isDirty } = useForm({
         name: form.name,
-        profile: Object.fromEntries(form.fields.map((f) => [f.id, f.value])) as Record<number, string | string[]>,
+        profile: Object.fromEntries(form.fields.map((f) => [f.id, f.value])),
         visibility: Object.fromEntries(
             form.fields.filter((f) => f.is_edit_public_flag).map((f) => [f.id, f.visibility]),
-        ) as Record<number, number>,
+        ),
         // Absent (undefined → not submitted) when the site has no birthday item; otherwise the value
         // shown is the value affirmed.
         age_visibility: form.age?.value,

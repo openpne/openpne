@@ -25,6 +25,10 @@ class SearchCollationSeamTest extends TestCase
         'app/Console/Commands/ImageCacheCommand.php' => [
             "'like'" => 'a constant prefix of a MIME type, never member input',
         ],
+        'app/Console/Commands/BackfillTimelineHashtagsCommand.php' => [
+            'whereLike' => 'a constant mark, never member input',
+            'orWhereLike' => 'a constant mark, never member input',
+        ],
         'app/Admin/Files/FileList.php' => [
             "'like'" => 'a constant prefix of a MIME type, never member input',
             "'not like'" => 'a constant prefix of a MIME type, never member input',

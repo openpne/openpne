@@ -200,6 +200,15 @@ posts JSON, so it is byte-stable end to end; only a save with an image attached 
 `multipart/form-data`, whose browser encoding normalizes bare LF to CRLF (one byte per line break,
 once; the renderer treats both identically).
 
+The page has to show what the editor showed, so the editor writes Markdown for the server's reader and
+not for its own. Where the vendor's serializers do otherwise, `withServerBlocks()` in
+[`editor-extensions.ts`](../../resources/js/components/compose/editor-extensions.ts) replaces them: a
+typed line that starts like a list, a heading or a rule is escaped, spaces at its start are dropped, a
+line break in a table cell becomes a space, and a list right after another of its kind takes the other
+marker (`*`, `1)`), as the two would read as one. The table
+[`block-saves.json`](../../resources/js/components/compose/block-saves.json) is pinned on both sides, and
+`round-trip.test.ts` saves documents of random text twice, which has to keep the text and then the bytes.
+
 ## Operator text
 
 `MarkdownText::renderOperator()` is the same two-belt pipeline for Markdown an administrator writes.

@@ -34,7 +34,7 @@ import type { PageProps } from '@/types';
 
 // The site name is site-invariant, so capturing the initial page's value is enough; VITE_APP_NAME
 // is only the pre-mount fallback.
-let appName = import.meta.env.VITE_APP_NAME ?? 'OpenPNE';
+let appName = (import.meta.env.VITE_APP_NAME as string | undefined) ?? 'OpenPNE';
 
 // Installed from the module top level, before DOMContentLoaded: a listener added any later misses
 // a notification tap.

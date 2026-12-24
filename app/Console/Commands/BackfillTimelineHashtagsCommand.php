@@ -8,6 +8,7 @@ use App\Features\Timeline\HashtagParser;
 use App\Features\Timeline\TimelineThreadLock;
 use App\Models\TimelinePost;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -25,8 +26,14 @@ class BackfillTimelineHashtagsCommand extends Command
         $posts = 0;
         $tags = 0;
 
+        // Only a body with a marker can hold a tag, and most have none; a post that holds tags without
+        // one is taken too, to drop them.
         TimelinePost::query()
             ->select('id', 'in_reply_to_id')
+            ->where(fn (Builder $query) => $query
+                ->whereLike('body', '%#%')
+                ->orWhereLike('body', '%＃%')
+                ->orWhereHas('tags'))
             ->chunkById(200, function (Collection $chunk) use (&$posts, &$tags): void {
                 foreach ($chunk as $post) {
                     $posts++;
@@ -34,7 +41,7 @@ class BackfillTimelineHashtagsCommand extends Command
                 }
             });
 
-        $this->info("Indexed {$tags} hashtag(s) across {$posts} post(s).");
+        $this->info("Indexed {$tags} hashtag(s) across the {$posts} post(s) with a # in them.");
 
         return self::SUCCESS;
     }

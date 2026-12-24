@@ -38,7 +38,7 @@ test('what others write is said once, and what was there or is the reader\'s own
     rerender(<ChatArrivals messages={[first, own, ...answers]} live generation={0} />);
     expect(said()).toBe('Hana: Hello\nAide (AI): Image');
 
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => void vi.advanceTimersByTime(5_000));
     expect(said()).toBe('');
 });
 

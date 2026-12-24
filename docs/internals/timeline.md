@@ -442,8 +442,8 @@ differently from then on.
 
 ### Bodies the parser never saw
 
-`openpne:timeline-backfill-hashtags` re-derives every post's rows from its body, dropping and
-rewriting one post's set per transaction. It covers posts written before the feature and posts the
+`openpne:timeline-backfill-hashtags` re-derives each post's rows from its body, dropping and
+rewriting one post's set per transaction. A post with neither a marker in its body nor a stored tag is not opened. It covers posts written before the feature and posts the
 OpenPNE 3 upgrade brings in — run it after an upgrade — and re-running it is how a site adopts a
 parser change.
 

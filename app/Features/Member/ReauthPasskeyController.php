@@ -41,7 +41,8 @@ class ReauthPasskeyController extends Controller
 
     public function options(Request $request, GenerateVerificationOptions $generate, IssueReauthGrant $issue): JsonResponse|RedirectResponse
     {
-        $purpose = ReauthPurpose::tryFrom((string) $request->query('purpose'));
+        $named = $request->query('purpose');
+        $purpose = is_string($named) ? ReauthPurpose::tryFrom($named) : null;
         $viewer = $this->viewer();
 
         // With no passkey the options would list no credential, which asks the browser for any one.

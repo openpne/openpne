@@ -10,9 +10,9 @@ export interface BackTracker {
     /** The browser's `popstate`, which precedes the `navigate` it causes. */
     handlePopstate(): void;
     hasInAppHistory(): boolean;
-    subscribe(callback: () => void): () => void;
+    subscribe: (callback: () => void) => () => void;
     /** Depth as a changing primitive, for useSyncExternalStore. */
-    getSnapshot(): number;
+    getSnapshot: () => number;
 }
 
 export function createBackTracker(): BackTracker {

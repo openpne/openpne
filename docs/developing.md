@@ -29,6 +29,13 @@ composer test-frontend
 events, polls, stickers, reactions, the settings, the Classic look and the admin panel. Two more tests open each main screen with long
 names on it, at six widths and with the text at twice its size on a phone, and fail where a text is
 cut to nothing, overlaps another or leaves the screen.
+
+The same two ask [axe-core](https://github.com/dequelabs/axe-core) what each screen does against WCAG 2.2 A and AA, in
+light colours and on a phone in dark ones too, and another asks it of every React screen in the admin panel's menu. Others walk through the
+fullest screens with the Tab key and fail where a bar hides what it stands on, and send forms that are refused, to see
+the focus go to the field to put right. All this is only what a program can judge. Whether a name says the right thing is
+for a reader to find out.
+
 Every test also fails on a script error or a request that failed.
 
 They need PHP and Node on the host ([Without Docker](#without-docker)), and a site already running
