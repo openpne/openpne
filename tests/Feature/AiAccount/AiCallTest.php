@@ -25,7 +25,9 @@ use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Notifications\Friend\FriendRequestedNotification;
+use App\Outbound\OutboundException;
 use App\Outbound\SafeHttpFetcher;
+use App\Outbound\WaitAllowance;
 use App\Queue\StoredDeliveries;
 use App\Support\Feature;
 use App\Support\Housekeeping;
@@ -189,6 +191,54 @@ class AiCallTest extends TestCase
         $this->queueResponse(new Response(404));
         $this->mention($this->caller);
         $this->assertNotNull($destination->refresh()->paused_at);
+    }
+
+    public function test_where_a_worker_runs_slow_receivers_of_one_owner_use_up_their_own_time_alone(): void
+    {
+        config(['queue.default' => 'database']);
+        $destination = $this->destination();
+        $elsewhere = Member::factory()->aiAccount()->create(['name' => 'Umi']);
+        $this->join($elsewhere);
+        AiCallDestination::create(['member_id' => $elsewhere->getKey(), 'kind' => DestinationKind::Webhook, 'url' => 'https://bot.example.net/other', 'secret' => CallSender::newSecret()]);
+        WaitAllowance::callsFor((int) $this->owner->getKey())->spend(60);
+
+        $this->mention($this->caller);
+        $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
+        $this->assertCount(0, $this->outboundRequests);
+        $delivery = AiCallDelivery::sole();
+        $this->assertSame([0, 'waiting', null], [$delivery->attempts, $delivery->result, $delivery->given_up_at]);
+        $this->assertSame(0, $destination->fresh()->failures);
+
+        $this->queueResponse(new Response(204));
+        $this->mention($this->caller, $elsewhere);
+        $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
+        $this->assertCount(1, $this->outboundRequests);
+
+        $this->travel(11)->minutes();
+        $this->queueResponse(new Response(204));
+        $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
+        $this->assertNotNull($delivery->fresh()->delivered_at);
+    }
+
+    #[TestWith(['database', true])]
+    #[TestWith(['deferred', false])]
+    public function test_the_time_a_receiver_takes_is_counted_where_mails_wait_behind_it(string $queue, bool $counted): void
+    {
+        config(['queue.default' => $queue]);
+        $this->destination();
+        WaitAllowance::callsFor((int) $this->owner->getKey())->spend(59.98);
+        $sender = $this->createMock(CallSender::class);
+        $sender->expects($this->once())->method('send')->willReturnCallback(function (): never {
+            usleep(30_000);
+
+            throw OutboundException::failed('No answer.');
+        });
+        $this->app->instance(CallSender::class, $sender);
+
+        $this->mention($this->caller);
+        $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
+
+        $this->assertSame($counted, WaitAllowance::callsFor((int) $this->owner->getKey())->isSpent());
     }
 
     public function test_calls_that_only_waited_neither_pause_the_receiver_nor_wait_for_ever(): void

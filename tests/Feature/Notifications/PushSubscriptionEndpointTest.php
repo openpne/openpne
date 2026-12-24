@@ -153,6 +153,8 @@ class PushSubscriptionEndpointTest extends TestCase
     {
         return [
             'host in capitals' => ['https://Push.Example.com/s'],
+            'a character that the send escapes' => ['https://push.example.com/a|b'],
+            'an empty query, which the send drops' => ['https://push.example.com/s?'],
             'the default port written out' => ['https://push.example.com:443/s'],
             'host with a percent-encoded letter' => ['https://pu%73h.example.com/s'],
         ];

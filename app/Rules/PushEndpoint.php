@@ -6,13 +6,14 @@ namespace App\Rules;
 
 use App\Outbound\NumericHost;
 use Closure;
+use GuzzleHttp\Psr7\Uri;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
  * The shape a push may be sent to: an address literal or a single-label host is refused because every
  * real push service is a dotted name and both are shapes an internal target hides behind. A host in
- * capitals or a written-out port is refused because no browser spells one, and the send's report, which
- * spells the address the short way, would not find its row. Shape only; a name that resolves inward is
+ * capitals, a written-out port or a character that has to be escaped is refused because no browser spells
+ * one, and the send's report, which spells the address its own way, would not find its row. Shape only; a name that resolves inward is
  * the transport's problem (docs/internals/outbound-http.md, "The push endpoint seam").
  */
 final class PushEndpoint implements ValidationRule
@@ -42,7 +43,8 @@ final class PushEndpoint implements ValidationRule
 
         return ! isset($parts['port'])
             && preg_match('/\A[a-z0-9._-]+\z/', $host) === 1
-            && ! NumericHost::readsAsIpv4($host);
+            && ! NumericHost::readsAsIpv4($host)
+            && (string) new Uri($url) === $url;
     }
 
     private static function couldBeStored(string $url): bool

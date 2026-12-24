@@ -107,7 +107,8 @@ The request that posted the message does not wait: [`DeliverAiCall`](../../app/J
 sent after the page has gone out, by one process at a time, apart from mails ([runtime](runtime.md), "Queue").
 A receiver has five seconds, so it answers first and works afterwards. No answer, 429 and 5xx are
 tried three times, a minute apart, by whatever request comes then; a host with cron or a worker does it on time.
-While a destination has just failed, other calls to it wait without dialling. A wait is not a try, and after an hour a call
+While a destination has just failed, other calls to it wait without dialling. So do they, where a worker sends the mails as well, once the receivers
+of one owner have taken a minute in ten ([outbound-http](outbound-http.md#time-spent-on-slow-servers)). A wait is not a try, and after an hour a call
 that still waits is given up. Ten calls in a row that were sent and did not get through, or one 410, pause the destination until
 the owner starts it again.
 

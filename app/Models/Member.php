@@ -10,6 +10,7 @@ use App\Models\Vendor\DatabaseNotification;
 use App\Models\Vendor\Passkey;
 use App\Notifications\Auth\ResetPasswordNotification;
 use App\Notifications\HeldAddress;
+use App\Notifications\Push\PushPatience;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Rules\NewEmailAddress;
@@ -365,13 +366,17 @@ class Member extends Authenticatable implements PasskeyUser
     }
 
     /**
-     * The devices a push goes to: a row stored under an earlier, looser rule is passed over.
+     * The devices a push goes to: a row stored under an earlier, looser rule is passed over, and one whose
+     * push service keeps the site waiting rests.
      *
      * @return EloquentCollection<array-key, PushSubscription>
      */
     public function routeNotificationForWebPush(): EloquentCollection
     {
-        return $this->pushSubscriptions->filter(static fn (PushSubscription $device): bool => PushEndpoint::accepts($device->endpoint));
+        return app(PushPatience::class)->reachable(
+            $this,
+            $this->pushSubscriptions->filter(static fn (PushSubscription $device): bool => PushEndpoint::accepts($device->endpoint)),
+        );
     }
 
     public function setComposeEditor(ComposeEditor $editor): void
