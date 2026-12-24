@@ -712,8 +712,9 @@ change from a problem when you go through it.
   (*Settings → Mail template settings*), which stops that mail for everyone. Each member can choose
   for themselves in their notification settings, which the notification mails link to. The daily news and the friends' birthday
   mails have no counterpart. Check that the mail service takes the number of mails a day this makes.
-- **Old addresses** — the addresses OpenPNE 3 gave its pages keep working or redirect, and so do the
-  OpenPNE 2 ones (`/?m=pc&a=page_…`) that it redirected. A member's photo page leads to the profile. A few
+- **Old addresses** — the addresses OpenPNE 3 gave its pages keep working or redirect, also behind
+  `/pc_frontend.php` or `/mobile_frontend.php` where the web server passes those to OpenPNE 4, and so do
+  the OpenPNE 2 ones (`/?m=pc&a=page_…`) that it redirected. A member's photo page leads to the profile. A few
   screens with no counterpart, such as the footprints, answer 404.
 - **Last login** — each member's OpenPNE 3 `lastLogin` (its last-access time) is carried as the
   member's last login, and moves on as they use the site; a member OpenPNE 3 never recorded
