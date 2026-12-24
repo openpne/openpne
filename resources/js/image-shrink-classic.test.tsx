@@ -5,7 +5,7 @@ const policy = (shrink: object | null) => ({
     shrink,
     attachmentMaxBytes: 10 * 1024 * 1024,
 });
-const on = { maxEdge: 1000, elongated: { shortEdge: 500, longEdge: 1000 }, passthroughBytes: 1024, maxBytes: 5 * 1024 * 1024, quality: 0.5, keepsFrames: false };
+const on = { maxEdge: 1000, asPickedEdge: 1000, whole: { side: 1000, pixels: 1_000_000, jpegBytes: 1024, pngBytes: 1024 }, elongated: { shortEdge: 500, longEdge: 1000 }, passthroughBytes: 1024, maxBytes: 5 * 1024 * 1024, quality: 0.5, keepsFrames: false };
 
 afterEach(() => {
     document.body.innerHTML = '';
@@ -23,7 +23,7 @@ function shrinkable() {
     const toBlob = vi.fn((resolve: (blob: Blob | null) => void, type: string) => {
         releases.push(() => resolve(new Blob([new Uint8Array(8)], { type })));
     });
-    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: () => {}, fillRect: () => {} }), toBlob };
+    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: () => {}, fillRect: () => {}, getImageData: () => ({ data: [0, 0, 0, 255] }) }), toBlob };
     const original = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tag: string) => (tag === 'canvas' ? (canvas as unknown as HTMLElement) : original(tag)));
 
