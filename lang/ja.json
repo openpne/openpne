@@ -228,7 +228,7 @@
     "A file can be up to :size.": "ファイルは 1 件 :size までです。",
     "A free area for a custom title and HTML/text.": "タイトルと本文（HTML/テキスト）を自由に設定できるエリア。",
     "A language switcher.": "表示言語の切り替え。",
-    "A large picture (over :px px on a side, or over :kb KB) is shrunk on the member's device before it is sent, and its location data does not survive that. Off, the original file is sent and anything over the upload limit is refused, except a picture whose area the member chooses in a Modern picker (a profile image, %community% picture or header image).": "大きな写真（長辺 :px px 超、または :kb KB 超）は送信前にメンバーの端末で縮小されます。位置情報はこのときに消えます。オフにすると元のファイルがそのまま送られ、アップロード上限を超えるものは拒否されます。ただし、モダンの画面で範囲を選ぶ画像（プロフィール画像・%community%の画像・ヘッダー画像）は、選んだ範囲を端末で書き出して送ります。",
+    "A large picture (over :px px on a side, or over :kb KB) is written again on the member's device before it is sent, and its location data does not survive that. A picture that stays light, such as a screenshot, keeps its size; a photo is shrunk to :edge px. Off, the original file is sent and anything over the upload limit is refused, except a picture whose area the member chooses in a Modern picker (a profile image, %community% picture or header image).": "大きな画像（長辺 :px px 超、または :kb KB 超）は、送信前にメンバーの端末で書き出し直されます。位置情報はこのときに消えます。画面の写しのように軽く済む画像は元の大きさのまま、写真は長辺 :edge px に縮小して送ります。オフにすると元のファイルがそのまま送られ、アップロード上限を超えるものは拒否されます。ただし、モダンの画面で範囲を選ぶ画像（プロフィール画像・%community%の画像・ヘッダー画像）は、選んだ範囲を端末で書き出して送ります。",
     "A list of links.": "リンクの一覧。",
     "A list of the %communities% the member belongs to.": "メンバーが参加している%communities%の一覧。",
     "A list of the member's %friends%.": "メンバーの%friends%一覧。",

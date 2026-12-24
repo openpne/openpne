@@ -627,7 +627,7 @@ session's previous URL ([sessions.md](sessions.md#the-previous-url)). `no-referr
 `redirect()->back()` nothing else to follow, so a refused submission names its form
 (`RegistrationController::register()`, `ResetPasswordController`), and a form that can stand on any
 page, the language switch and the admin bar's, sends the page it is on for
-`SameOriginReferer::namedOr()`. `NoStore:recorded` is for a form
+`SameOriginReferer::namedOr()`. `NoStore:recorded` is for the screens of the admin panel and for a form
 whose URL carries no secret.
 
 Deliberately not set:

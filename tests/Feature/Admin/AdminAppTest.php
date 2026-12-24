@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Admin\AdminApp;
 use App\Auth\AdminEntry;
 use App\Http\Middleware\LoadAdminRealmInFull;
 use App\Http\Middleware\SetLocale;
@@ -61,6 +62,18 @@ class AdminAppTest extends TestCase
             ->assertStatus(409)
             ->assertHeader('X-Inertia-Location', route('member.admin_entry'));
         $this->assertDatabaseMissing('sns_settings', ['key' => 'diary_search_enabled']);
+    }
+
+    public function test_no_screen_stays_in_the_browser_after_a_sign_out(): void
+    {
+        $this->actingAsAdmin();
+
+        foreach (AdminApp::SCREENS as $screen) {
+            foreach ([[], self::VISIT] as $headers) {
+                $response = $this->get($screen::getUrl(), $headers);
+                $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'), $screen);
+            }
+        }
     }
 
     /** TLS ends at a proxy that is not in TRUSTED_PROXIES: the request reads http, and OPENPNE_FORCE_HTTPS makes the links https. */

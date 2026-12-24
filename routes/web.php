@@ -161,24 +161,27 @@ Route::post('/admin/locale/session', function (Request $request) {
 // Under /admin so EnsureAdministrator gates it.
 Route::post('/admin/members/export', MemberExportController::class)->name('admin.members.export');
 
-// Under /admin so EnsureAdministrator gates them.
-Route::prefix('/admin/members')->name('admin.members')->group(function () {
-    Route::get('/', [MembersController::class, 'index']);
-    Route::post('/proof', FreshProof::class)->name('.proof');
-    Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->name('.operate')
-        ->missing(fn (Request $request) => MembersController::gone($request));
-});
-Route::prefix('/admin/posts')->name('admin.posts')->group(function () {
-    Route::get('/', [ContentController::class, 'index']);
-    Route::delete('/{kind}/{id}', [ContentController::class, 'destroy'])->where('id', '[0-9]{1,18}')->name('.destroy');
-});
-// The addresses of the lists that the posts screen took the place of.
-foreach (['diaries' => 'diaries', 'diary-comments' => 'diary-comments', 'group-topics' => 'topics', 'group-events' => 'events'] as $old => $kind) {
-    Route::redirect("/admin/{$old}/{any?}", "/admin/posts?kind={$kind}")->where('any', '.*');
-}
-Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
-    Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
-    Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
+// The screens of the admin app (App\Admin\AdminApp). Under /admin so EnsureAdministrator gates them, and kept by no browser:
+// after a sign-out, Back with the network cut off would show the members and their addresses.
+Route::middleware(NoStore::class.':recorded')->group(function () {
+    Route::prefix('/admin/members')->name('admin.members')->group(function () {
+        Route::get('/', [MembersController::class, 'index']);
+        Route::post('/proof', FreshProof::class)->name('.proof');
+        Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->name('.operate')
+            ->missing(fn (Request $request) => MembersController::gone($request));
+    });
+    Route::prefix('/admin/posts')->name('admin.posts')->group(function () {
+        Route::get('/', [ContentController::class, 'index']);
+        Route::delete('/{kind}/{id}', [ContentController::class, 'destroy'])->where('id', '[0-9]{1,18}')->name('.destroy');
+    });
+    // The addresses of the lists that the posts screen took the place of.
+    foreach (['diaries' => 'diaries', 'diary-comments' => 'diary-comments', 'group-topics' => 'topics', 'group-events' => 'events'] as $old => $kind) {
+        Route::redirect("/admin/{$old}/{any?}", "/admin/posts?kind={$kind}")->where('any', '.*');
+    }
+    Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
+        Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
+        Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
+    });
 });
 
 // Under /admin so EnsureAdministrator gates it.
