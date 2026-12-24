@@ -834,6 +834,7 @@ class CheckCommandTest extends TestCase
         $output = $this->runCheck(['--only' => 'web']);
         $this->assertStringContainsString('which an upload of up to 6,422,528 pixels fits in, but this site takes up to 12,600,000', $output);
         $this->assertStringContainsString('or memory_limit to 176M or more', $output);
+        $this->assertStringContainsString('[WARN] OPcache is off in the web\'s PHP', $output);
         $this->fakeHost(['php' => ['ini' => ['memory_limit' => '256M']]]);
 
         // Above what the side limit lets a picture count as, the cap is never met.
