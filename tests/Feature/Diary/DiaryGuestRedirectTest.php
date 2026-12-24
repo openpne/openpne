@@ -7,8 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * These rows are guest-reachable and bounce from the controller or the route's `missing()` closure
- * rather than `auth`, which send a guest with an unbacked id to the login screen rather than a 404.
+ * These rows are guest-reachable and bounce from the controller rather than `auth`, which sends a guest with an unbacked id to the login screen rather than a 404.
  */
 class DiaryGuestRedirectTest extends TestCase
 {
