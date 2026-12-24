@@ -3,6 +3,7 @@
 namespace Tests\Feature\Database;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -61,6 +62,20 @@ class TimeAxisIndexesTest extends TestCase
     public function test_the_birthdays_are_read_from_an_index_alone(): void
     {
         $this->assertContains(['profile_id', 'value_datetime', 'visibility', 'member_id'], $this->indexColumns('member_profiles'));
+    }
+
+    public function test_a_search_by_birthday_asks_sqlite_for_one_member_at_a_time(): void
+    {
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('About the plan SQLite makes without statistics.');
+        }
+
+        foreach (["strftime('%m-%d', p.value_datetime) >= '03-01'", "p.value_datetime <= '2006-01-01'"] as $birthday) {
+            $plan = implode("\n", array_column(DB::select('EXPLAIN QUERY PLAN SELECT count(*) FROM members m WHERE EXISTS '
+                ."(SELECT 1 FROM member_profiles p WHERE p.member_id = m.id AND p.profile_id = 1 AND {$birthday} AND coalesce(p.visibility, 1) <= 1)"), 'detail'));
+
+            $this->assertStringContainsString('(member_id=? AND profile_id=?', $plan);
+        }
     }
 
     /** @return list<list<string>> */

@@ -127,7 +127,7 @@ flag, a foreign-key column, and is treated as adopted.
 
 Lists bounded to one viewer's or one group's rows are left to the engine's sort: the mailbox boxes, and
 the friend, block, friend-request and group-applicant pages, whose pivots carry no time-axis index. The
-talk room list sorts on a correlated latest-message subquery that reads the `(group_id, created_at, id)`
+talk room list sorts on a correlated latest-message subquery that reads the `(group_id, created_at, id, member_id)`
 index of `group_messages`; the conversation list ranks the viewer's mailbox rows with a window function;
 in both the outer sort over the computed column is the engine's.
 

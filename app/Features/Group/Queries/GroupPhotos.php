@@ -14,6 +14,7 @@ use App\Models\GroupTopicComment;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamQuery;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\JoinClause;
 
@@ -50,28 +51,44 @@ class GroupPhotos
     }
 
     /**
-     * The newest posts of one source that carry a picture. Found by the index alone, then read: where few posts have
-     * one, a read of whole rows goes through the talk itself.
+     * The newest posts of one source that carry a picture. Its newest posts are gone through first, by the index
+     * alone. Where they do not hold enough, the engine is left to start from the pictures: a long talk
+     * with three of them would be gone through whole on each visit.
      *
+     * @param  int  $window  how many of the newest posts are gone through
      * @return list<Model>
      */
-    public function newest(Group $group, GroupPhotoSource $source, int $posts): array
+    public function newest(Group $group, GroupPhotoSource $source, int $posts, int $window = 2000): array
     {
-        $found = $this->posts($group, $source)->select(['id', 'created_at'])->orderByDesc('created_at')->orderByDesc('id')->limit($posts)->get();
+        $cut = fn (Builder $query): Collection => $query->select(['id', 'created_at'])
+            ->orderByDesc('created_at')->orderByDesc('id')->limit($posts)->get();
+        $edge = $this->of($group, $source)->select('created_at')
+            ->orderByDesc('created_at')->orderByDesc('id')->offset($window)->first()?->getRawOriginal('created_at');
+
+        $found = $cut($this->posts($group, $source)->when($edge !== null, fn (Builder $query) => $query->where('created_at', '>=', $edge)));
+        if ($edge !== null && $found->count() < $posts) {
+            $found = $cut($this->of($group, $source)->whereHas('pictures'));
+        }
 
         return array_column($this->load($group, $found->map(fn (Model $post): array => ['source' => $source, 'post' => $post])->all()), 'post');
     }
 
-    /** @return Builder<covariant Model> */
-    private function posts(Group $group, GroupPhotoSource $source): Builder
+    /** @return Builder<covariant Model> every post of the source */
+    private function of(Group $group, GroupPhotoSource $source): Builder
     {
-        $query = match ($source) {
+        return match ($source) {
             GroupPhotoSource::Talk => $group->messages()->getQuery(),
             GroupPhotoSource::Topic => $group->topics()->getQuery(),
             GroupPhotoSource::Event => $group->events()->getQuery(),
             GroupPhotoSource::TopicComment => GroupTopicComment::query()->whereIn('group_topic_id', $group->topics()->select('id')),
             GroupPhotoSource::EventComment => GroupEventComment::query()->whereIn('group_event_id', $group->events()->select('id')),
         };
+    }
+
+    /** @return Builder<covariant Model> those that carry a picture */
+    private function posts(Group $group, GroupPhotoSource $source): Builder
+    {
+        $query = $this->of($group, $source);
 
         $images = $query->getModel()->images();
         $table = $images->getRelated()->getTable();

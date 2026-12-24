@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Collection;
  * The messages of all the reader's conversations that hold every term, in the subject or the body: the
  * union of what `ConversationScope` answers per counterpart, held to it by `ConversationListBeltTest`.
  *
- * Newest first by id, which here runs with the posting time: neither index of the two sides carries a
+ * Newest first by id, which here runs with the posting time: the index of what was received carries no
  * time, and an id is found without reading a message (docs/internals/search.md, "Messages are read from two sides").
  */
 class SearchDirectMessages

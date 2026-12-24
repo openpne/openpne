@@ -110,7 +110,11 @@ class ConversationMessages
         }
 
         return $rows
-            ->sortBy([['created_at', $direction], ['id', $direction]])
+            // As stored: parsed, a time inside a daylight-saving gap would come an hour later.
+            ->sortBy([
+                fn (DirectMessage $a, DirectMessage $b): int => ($a->getRawOriginal('created_at') <=> $b->getRawOriginal('created_at')
+                    ?: $a->getKey() <=> $b->getKey()) * ($direction === 'asc' ? 1 : -1),
+            ])
             ->take($limit)
             ->values()
             ->load('sender.avatar.file', 'files.file', 'pictureSticker.file');

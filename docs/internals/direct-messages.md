@@ -17,7 +17,7 @@ The two arms — what the viewer sent, what the counterpart sent — are
 [`ConversationScope`](../../app/Features/DirectMessage/ConversationScope.php)'s.
 
 Both arms select from `direct_messages` and test the receipts with `EXISTS`. A question about one message asks
-for either arm at once (`apply()`). A page of the conversation reads as many rows of each arm as it shows and puts
+for either arm at once (`apply()`). A page of the conversation takes the newest of each arm and puts
 the two together (`arms()`): asked for either with an `OR`, MySQL went through every message the counterpart ever
 sent, to anyone. A poll starts from the index of a sender's messages by time and reads what is new.
 
