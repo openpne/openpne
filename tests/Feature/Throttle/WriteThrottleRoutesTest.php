@@ -28,13 +28,11 @@ class WriteThrottleRoutesTest extends TestCase
         'message.send.trash', 'message.trash.purge', 'message.trash.restore', 'notifications.center.friendReject', 'polls.delete',
         'push.subscriptions.destroy', 'timeline.delete', 'upload_file.destroy',
         // Set over what was there, one value of the member's or of a group they run.
-        'block.add', 'group.cover.update', 'group.members.appoint', 'group.members.demote', 'group.stickers.update',
-        'group.talk.notify', 'home.look_back.omit', 'home.look_back.restore', 'locale.switch', 'member.avatar.color', 'member.avatar.update',
+        'block.add', 'group.members.appoint', 'group.members.demote', 'group.stickers.update',
+        'group.talk.notify', 'home.look_back.omit', 'home.look_back.restore', 'locale.switch', 'member.avatar.color',
         'member.config.admin_bar.hide', 'member.config.admin_bar.show', 'member.config.age', 'member.config.autoplay', 'member.config.diary',
         'member.config.first_steps', 'member.config.look_back', 'member.config.notifications', 'member.config.notifications.push',
-        'member.config.profile_visibility', 'member.config.row_actions_hint', 'member.config.surface', 'member.cover.update', 'member.profile.update',
-        // Sets a group's settings, and makes a new group too.
-        'group.save',
+        'member.config.profile_visibility', 'member.config.row_actions_hint', 'member.config.surface',
         // Sent by the screens on their own as a member reads.
         'compose.editor', 'group.talk.read', 'message.chat.read', 'message.chat.withdrawn.read', 'notifications.open', 'notifications.readAll',
     ];
@@ -128,6 +126,11 @@ class WriteThrottleRoutesTest extends TestCase
             'diary.list_member.archive' => ['diary.list_member.archive', 'throttle:search'],
             'member.search' => ['member.search', 'throttle:search'],
             'search.show' => ['search.show', 'throttle:search'],
+            'member.avatar.update' => ['member.avatar.update', 'throttle:posting'],
+            'member.cover.update' => ['member.cover.update', 'throttle:posting'],
+            'member.profile.update' => ['member.profile.update', 'throttle:posting'],
+            'group.save' => ['group.save', 'throttle:posting'],
+            'group.cover.update' => ['group.cover.update', 'throttle:posting'],
             'group.stickers.store' => ['group.stickers.store', 'throttle:posting'],
             'group.search' => ['group.search', 'throttle:search'],
             'group.board_search.in_group' => ['group.board_search.in_group', 'throttle:search'],
