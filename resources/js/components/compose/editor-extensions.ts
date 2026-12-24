@@ -503,7 +503,7 @@ const PENDING_MARKS: Record<string, { mark: string; again?: string }> = {
 };
 
 /** A line that opens a list, a heading, a rule or a heading's underline, or the row under a table's head. */
-const BLOCK_START = /^(?:[-+](?=[ \t]|$)|#{1,6}(?=[ \t]|$)|\d{1,9}(?=[.)](?:[ \t]|$))|-+[ \t]*$|=+[ \t]*$|(?=.*-)[|:-][-|: \t]*$)/;
+const BLOCK_START = /^(?:[-+](?=[ \t]|$)|#{1,6}(?=[ \t]|$)|\d{1,9}(?=[.)](?:[ \t]|$))|-+[ \t]*$|=+[ \t]*$|\|[ \t]*$|(?=.*-)[|:-][-|: \t]*$)/;
 
 /**
  * Writes a paragraph so that the server reads no list, heading, code or table where the member typed
