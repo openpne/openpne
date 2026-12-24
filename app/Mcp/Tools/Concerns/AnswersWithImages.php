@@ -11,13 +11,18 @@ use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
 use App\Files\ImageTransform;
 use App\Models\File;
+use App\Models\Member;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 
 /**
- * Authorization is the calling tool's: the pictures handed here are already ones the caller may see.
+ * Authorization is the calling tool's: it passes the gate of the post the pictures hang on, and looks
+ * a comment or a reply up within that post, before it hands their rows here.
  */
 trait AnswersWithImages
 {
@@ -37,6 +42,78 @@ trait AnswersWithImages
     private const PROCESSOR_DOWN = 'Image processing is temporarily unavailable. Try again in a moment.';
 
     private const ALL_REFUSED = 'The picture(s) asked for cannot be drawn: the site could not process the stored bytes.';
+
+    /** @return array<string, list<string>> the arguments every one of these tools takes, beside those naming the post */
+    protected function pictureRules(): array
+    {
+        return [
+            'size' => ['sometimes', 'string', 'in:'.implode(',', self::SIZES)],
+            'number' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'image_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ];
+    }
+
+    protected function sizeArgument(JsonSchema $schema): Type
+    {
+        return $schema->string()->enum(self::SIZES)->default('thumbnail')
+            ->description('thumbnail: fitted into a 640px box, which is enough to see what a picture is and a fraction of the context the original costs. original: the full-size re-encode the site keeps of the upload (never the uploaded bytes themselves) — ask for it only when the detail decides something.');
+    }
+
+    /**
+     * The attachment rows of one post, in the order it draws them.
+     *
+     * @param  HasMany<covariant Model, covariant Model>  $slots  a relation whose rows have `number` and `file`
+     * @return list<array{0: int, 1: File|null, 2: int}>
+     */
+    protected function slotRows(HasMany $slots): array
+    {
+        return $slots->with('file')->get()
+            ->map(fn (Model $slot): array => [(int) $slot->getAttribute('number'), $slot->getRelation('file'), (int) $slot->getKey()])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * A named number or id with no picture to draw is refused rather than answered empty, so the
+     * numbers cannot be walked to count what a post carries; a row that is not a picture is passed
+     * over either way, named or not.
+     *
+     * @param  list<array{0: int, 1: File|null, 2: int}>  $rows  number, file and attachment id
+     * @param  array<string, mixed>  $validated  by pictureRules()
+     */
+    protected function answerWithChosen(ImageCache $cache, Member $member, array $rows, array $validated): Response|ResponseFactory
+    {
+        $transform = $this->transformFor($validated['size'] ?? null);
+        if ($transform === null) {
+            return Response::error(self::NO_THUMBNAIL);
+        }
+
+        $number = isset($validated['number']) ? (int) $validated['number'] : null;
+        $imageId = isset($validated['image_id']) ? (int) $validated['image_id'] : null;
+        $targets = [];
+
+        foreach ($rows as [$position, $file, $id]) {
+            if (($number !== null && $position !== $number) || ($imageId !== null && $id !== $imageId)) {
+                continue;
+            }
+
+            // Belt: the caller has passed the post's own gate, and a denial by FilePolicy takes the
+            // whole answer rather than dropping a picture from it.
+            if ($file !== null && ! Gate::forUser($member)->allows('view', $file)) {
+                return $this->refused();
+            }
+
+            if ($file === null || $file->imageFormat() === null) {
+                continue;
+            }
+
+            $targets[] = [$position, $file, $id];
+        }
+
+        return ($number !== null || $imageId !== null) && $targets === []
+            ? $this->refused()
+            : $this->answerWithImages($cache, $transform, $targets);
+    }
 
     /** Never a geometry built by hand: fromGeometry() is where the size whitelist is applied. */
     protected function transformFor(?string $size): ?ImageTransform

@@ -7,14 +7,11 @@ namespace App\Mcp\Tools;
 use App\Features\Diary\Queries\ShowDiary;
 use App\Files\ImageCache;
 use App\Mcp\Tools\Concerns\AnswersWithImages;
-use App\Models\Diary;
+use App\Models\DiaryComment;
 use App\Models\DiaryCommentImage;
-use App\Models\DiaryImage;
 use App\Models\File;
-use App\Models\Member;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
-use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -36,9 +33,7 @@ class ReadDiaryImagesTool extends DiaryTool
         $validated = $request->validate([
             'diary_id' => ['required', 'integer', 'min:1'],
             'comment_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'size' => ['sometimes', 'string', 'in:'.implode(',', self::SIZES)],
-            'number' => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'image_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            ...$this->pictureRules(),
         ]);
 
         $member = $this->member($request);
@@ -49,89 +44,29 @@ class ReadDiaryImagesTool extends DiaryTool
             return $this->refused();
         }
 
-        $transform = $this->transformFor($validated['size'] ?? null);
-        if ($transform === null) {
-            return Response::error(self::NO_THUMBNAIL);
+        if (! isset($validated['comment_id'])) {
+            return $this->answerWithChosen($cache, $member, $this->slotRows($diary->images()), $validated);
         }
 
-        $number = isset($validated['number']) ? (int) $validated['number'] : null;
-        $imageId = isset($validated['image_id']) ? (int) $validated['image_id'] : null;
+        // Looked up within the entry the caller has just passed the gate on, so a comment of another
+        // entry refuses as an id that names nothing does.
+        $comment = $diary->comments()->whereKey((int) $validated['comment_id'])->first();
 
-        $targets = isset($validated['comment_id'])
-            ? $this->commentTargets($member, $diary, (int) $validated['comment_id'], $number, $imageId)
-            : $this->diaryTargets($member, $diary, $number, $imageId);
-
-        return $targets instanceof Response ? $targets : $this->answerWithImages($cache, $transform, $targets);
+        return $comment === null ? $this->refused() : $this->answerWithChosen($cache, $member, $this->commentRows($comment), $validated);
     }
 
     /**
-     * @return Response|list<array{0: int, 1: File, 2: int}>
-     */
-    private function diaryTargets(Member $member, Diary $diary, ?int $number, ?int $imageId): Response|array
-    {
-        $rows = $diary->images()->with('file')->get()
-            ->map(fn (DiaryImage $image): array => [(int) $image->number, $image->file, (int) $image->getKey()])
-            ->all();
-
-        return $this->chosen($member, $rows, $number, $imageId);
-    }
-
-    /**
-     * The comment is looked up within the entry the caller has just passed the gate on, so one of
-     * another entry refuses as an id that names nothing does.
-     *
      * A comment image carries no slot column (OpenPNE 3 has none), so `number` is a position counted
      * over every row before any is judged, never a row id.
      *
-     * @return Response|list<array{0: int, 1: File, 2: int}>
+     * @return list<array{0: int, 1: File|null, 2: int}>
      */
-    private function commentTargets(Member $member, Diary $diary, int $commentId, ?int $number, ?int $imageId): Response|array
+    private function commentRows(DiaryComment $comment): array
     {
-        $comment = $diary->comments()->whereKey($commentId)->first();
-        if ($comment === null) {
-            return $this->refused();
-        }
-
-        $rows = $comment->images()->with('file')->get()
+        return $comment->images()->with('file')->get()
             ->values()
             ->map(fn (DiaryCommentImage $image, int $index): array => [$index + 1, $image->file, (int) $image->getKey()])
             ->all();
-
-        return $this->chosen($member, $rows, $number, $imageId);
-    }
-
-    /**
-     * A named number or id with no picture to draw is refused rather than answered empty, so the
-     * numbers cannot be walked to count what an entry carries; a row that is not a picture is passed
-     * over either way, named or not.
-     *
-     * @param  list<array{0: int, 1: File|null, 2: int}>  $rows
-     * @return Response|list<array{0: int, 1: File, 2: int}>
-     */
-    private function chosen(Member $member, array $rows, ?int $number, ?int $imageId): Response|array
-    {
-        $named = $number !== null || $imageId !== null;
-        $targets = [];
-
-        foreach ($rows as [$position, $file, $id]) {
-            if (($number !== null && $position !== $number) || ($imageId !== null && $id !== $imageId)) {
-                continue;
-            }
-
-            // Belt: FilePolicy resolves these through the gate the entry already passed, and a denial
-            // takes the whole answer rather than dropping a picture from it.
-            if ($file !== null && ! Gate::forUser($member)->allows('view', $file)) {
-                return $this->refused();
-            }
-
-            if ($file === null || $file->imageFormat() === null) {
-                continue;
-            }
-
-            $targets[] = [$position, $file, $id];
-        }
-
-        return $named && $targets === [] ? $this->refused() : $targets;
     }
 
     /**
@@ -144,8 +79,7 @@ class ReadDiaryImagesTool extends DiaryTool
                 ->description('The entry to look at, as list-diaries reports it in diaryId.'),
             'comment_id' => $schema->integer()->min(1)
                 ->description('A comment of that entry, as read-diary reports it in comments[].id: its pictures rather than the entry\'s own. Omit it for the entry\'s.'),
-            'size' => $schema->string()->enum(self::SIZES)->default('thumbnail')
-                ->description('thumbnail: fitted into a 640px box, which is enough to see what a picture is and a fraction of the context the original costs. original: the full-size re-encode the site keeps of the upload (never the uploaded bytes themselves) — ask for it only when the detail decides something.'),
+            'size' => $this->sizeArgument($schema),
             'number' => $schema->integer()->min(1)
                 ->description('The pictures in one slot rather than all of them. On the entry it is the slot the picture was attached in, which nothing keeps to one picture; on a comment, whose pictures have no slots, it is their position in the comment, counting from 1. Omit it for every picture, which is also the way to learn the numbers and ids.'),
             'image_id' => $schema->integer()->min(1)
