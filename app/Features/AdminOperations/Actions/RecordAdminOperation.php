@@ -13,6 +13,8 @@ use App\Support\SecurityLog;
 /**
  * Called after the operation is durable. It then no longer matters to the caller whether the record
  * could be written, so a failure is reported, not thrown (docs/internals/administrators.md, "Operation history").
+ * Log a security event of the operation's own after this call, as the role changes do: with no log writable at all, even a
+ * rescued failure throws, as reporting it does.
  */
 class RecordAdminOperation
 {
