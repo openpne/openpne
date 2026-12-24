@@ -37,8 +37,11 @@ export function focusFirstError(form: HTMLFormElement): void {
         }
     }
     const said = form.querySelector('[role="alert"]');
-    if (said !== null && !inView(said)) {
-        said.scrollIntoView({ block: 'center' });
+    if (said !== null) {
+        const { top, bottom } = said.getBoundingClientRect();
+        if (top < 0 || bottom > window.innerHeight) {
+            said.scrollIntoView({ block: 'center' });
+        }
     }
 }
 

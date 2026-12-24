@@ -54,7 +54,7 @@ test('someone still writing with a refused field in sight is left there', () => 
 
 test('an error no field can take the focus for is brought into view', () => {
     draw('<input type="file" disabled aria-invalid="true"><p role="alert" id="said"></p><button id="send"></button>');
-    place('said', 1200);
+    place('said', 760);
     at('said').scrollIntoView = vi.fn();
     at('send').focus();
 
