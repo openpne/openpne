@@ -10,7 +10,9 @@ interface ShownPage extends RevalidatedPage {
 
 interface RefreshRouter {
     on(type: 'navigate', callback: (event: { detail: { page: ShownPage } }) => void): () => void;
+    on(type: 'start', callback: (event: { detail: { visit: { async: boolean } } }) => void): () => void;
     on(type: 'location', callback: (event: { detail: { versionChange: boolean } }) => void): () => void;
+    visit(url: string, options: { replace: true; preserveScroll: true; preserveState: true }): void;
     reload(options: { only: string[]; reset: string[]; onHttpException: () => boolean; onFinish: () => void }): void;
 }
 
@@ -33,8 +35,11 @@ export function mayRefresh(page: ShownPage, atTop: boolean): boolean {
     return atTop || parts.every((part) => part.previousPage == null && part.nextPage == null);
 }
 
+/** Within this, a press or a tapped notification that brought the member back goes ahead of the read, which it makes needless. */
+const YIELD_MS = 1000;
+
 /** An open photo or menu may stand on a row of a list, which a new reading draws afresh and so closes it. */
-const overlayOpen = () => document.querySelector('[role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]') !== null;
+const overlayOpen = () => document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]') !== null;
 
 /**
  * An installed app has no reload button, and on an iPhone no gesture either, so a screen left open and come
@@ -44,15 +49,27 @@ export function installRefreshOnReturn(router: RefreshRouter, holdsWriting: () =
     let page: ShownPage | undefined;
     let hiddenAt: number | null = null;
     let reading = false;
+    let anew: number | undefined;
 
     router.on('navigate', (event) => {
         page = event.detail.page;
     });
-    // The router lets a read nobody asked for pass when the site was updated meanwhile, so the document is loaded anew here.
-    router.on('location', (event) => {
-        if (reading && event.detail.versionChange && !holdsWriting()) {
-            window.location.reload();
+    router.on('start', (event) => {
+        if (!event.detail.visit.async) {
+            reading = false;
+            window.clearTimeout(anew);
         }
+    });
+    // The router drops a background read when the site was updated meanwhile. A visit is answered by loading the document.
+    router.on('location', (event) => {
+        if (!reading || !event.detail.versionChange) {
+            return;
+        }
+        anew = window.setTimeout(() => {
+            if (!holdsWriting() && !overlayOpen()) {
+                router.visit(window.location.href, { replace: true, preserveScroll: true, preserveState: true });
+            }
+        }, YIELD_MS);
     });
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {

@@ -24,6 +24,7 @@ test('a list with more parts is read again only at its head', () => {
 });
 
 const reload = vi.fn<(options: { onFinish: () => void }) => void>();
+const visit = vi.fn();
 let holds = false;
 const heard: Record<string, (event: never) => void> = {};
 const say = (type: string, detail: object) => heard[type]?.({ detail } as never);
@@ -35,6 +36,7 @@ installRefreshOnReturn(
             return () => {};
         },
         reload,
+        visit,
     },
     () => holds,
 );
@@ -52,6 +54,7 @@ const leaveFor = (ms: number) => {
 beforeEach(() => {
     vi.useFakeTimers();
     reload.mockReset();
+    visit.mockReset();
     holds = false;
     say('navigate', { page: opened('dashboard') });
 });
@@ -78,24 +81,38 @@ test('an open dialog keeps the page as it is', () => {
     expect(reload).not.toHaveBeenCalled();
 });
 
-test('a site updated meanwhile loads the document anew, but only for this read and never over writing', () => {
-    const anew = vi.fn();
-    vi.stubGlobal('location', { ...window.location, reload: anew });
-    say('location', { versionChange: true });
-    expect(anew).not.toHaveBeenCalled();
+test('a site updated meanwhile loads the document by a visit, but only for this read and never over writing', () => {
+    const answered = () => {
+        say('location', { versionChange: true });
+        vi.advanceTimersByTime(1000);
+    };
+    answered();
+    expect(visit).not.toHaveBeenCalled();
 
     leaveFor(AWAY_MS);
     holds = true;
-    say('location', { versionChange: true });
-    expect(anew).not.toHaveBeenCalled();
+    answered();
+    expect(visit).not.toHaveBeenCalled();
     holds = false;
-    say('location', { versionChange: true });
-    expect(anew).toHaveBeenCalledTimes(1);
+    answered();
+    expect(visit).toHaveBeenCalledTimes(1);
 
     reload.mock.calls[0]?.[0].onFinish();
+    answered();
+    expect(visit).toHaveBeenCalledTimes(1);
+});
+
+test('a press made on return goes ahead of the updated document, before the answer and after it', () => {
+    leaveFor(AWAY_MS);
+    say('start', { visit: { async: false } });
     say('location', { versionChange: true });
-    expect(anew).toHaveBeenCalledTimes(1);
-    vi.unstubAllGlobals();
+    vi.advanceTimersByTime(1000);
+
+    leaveFor(AWAY_MS);
+    say('location', { versionChange: true });
+    say('start', { visit: { async: false } });
+    vi.advanceTimersByTime(1000);
+    expect(visit).not.toHaveBeenCalled();
 });
 
 test('writing that is not saved keeps the page as it is', () => {

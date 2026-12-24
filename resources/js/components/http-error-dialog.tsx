@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Heading } from '@/components/ui/heading';
 import { lookUp } from '@/lib/dictionary';
-import { dismissHttpFailure, useHttpFailure } from '@/lib/http-exception';
+import { dismissHttpFailure, raiseHttpFailure, useHttpFailure } from '@/lib/http-exception';
 import { useCloseWatcher } from '@/lib/use-close-watcher';
 
 type Action = 'close' | 'reload' | 'sign-in';
@@ -38,7 +38,14 @@ export function copyFor(status: number): Copy {
 
 /** Asking for this page as the guest one is now has the server keep it as where the login leads. A page guests can read keeps nothing, and the login then leads home. */
 async function signIn(): Promise<void> {
-    await fetch(window.location.href, { credentials: 'same-origin' }).catch(() => undefined);
+    try {
+        await fetch(window.location.href, { credentials: 'same-origin' });
+    } catch {
+        // Leaving now would only trade the page for the browser's own error.
+        raiseHttpFailure(0);
+
+        return;
+    }
     window.location.assign('/login');
 }
 
