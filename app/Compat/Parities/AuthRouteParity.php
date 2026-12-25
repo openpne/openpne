@@ -9,7 +9,7 @@ use App\Compat\ScreenElement;
 use App\Compat\ScreenStatus as S;
 
 /**
- * Fortify's pre-login screens (password reset, registration), an OpenPNE 4-native grouping with no
+ * Fortify's pre-login screens (password reset, registration), a grouping new since OpenPNE 3, with no
  * OpenPNE 3 module: their OpenPNE 3 origins are absent from the route inventory, so the maps bind to
  * no inventory entry and carry op3Module / op3Action for the body id alone.
  */

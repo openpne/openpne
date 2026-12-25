@@ -12,7 +12,7 @@ OpenPNE は、自分たちの SNS サイトを運営するためのオープン�
 
 上の画像に出てくる人と投稿は、すべて架空のものです([docs/images](docs/images/README.md))。
 
-このリポジトリは OpenPNE 4 です。[OpenPNE 3](https://github.com/openpne/OpenPNE3) の後継として、Laravel 13 で作り直しました。
+[OpenPNE 3](https://github.com/openpne/OpenPNE3) の後継として、Laravel 13 で作り直したものです。
 
 ## 機能一覧
 
@@ -66,7 +66,7 @@ SSH でログインでき、Web サーバーはホストが管理する共用の
 
 ## OpenPNE 3 からのアップグレード
 
-[docs/upgrading-from-openpne3.md](docs/upgrading-from-openpne3.md)(英語)の手順で、OpenPNE 3 のサイトのデータを、新しくインストールした OpenPNE 4 に引き継げます。対象は、メンバーとプロフィール、日記、グループ(OpenPNE 3 のコミュニティ)、メッセージ、ファイル、サイトの設定です。OpenPNE 3 のサイトを動かしたまま、ダンプを使ってリハーサルを行い、切り替えのときにもう一度実行します。引き継がれないデータは、手順書に書かれています。
+[docs/upgrading-from-openpne3.md](docs/upgrading-from-openpne3.md)(英語)の手順で、OpenPNE 3 のサイトのデータを、新しくインストールした OpenPNE に引き継げます。対象は、メンバーとプロフィール、日記、グループ(OpenPNE 3 のコミュニティ)、メッセージ、ファイル、サイトの設定です。OpenPNE 3 のサイトを動かしたまま、ダンプを使ってリハーサルを行い、切り替えのときにもう一度実行します。引き継がれないデータは、手順書に書かれています。
 
 ## 開発
 

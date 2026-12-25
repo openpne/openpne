@@ -56,7 +56,7 @@ const comment: DiaryComment = {
     body: 'a comment',
     images: [],
     files: [],
-    linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
+    sticker: null, stickerPicture: null, linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     author: { id: 4, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-19T10:05:00+09:00',
     deletable: false,
@@ -69,7 +69,7 @@ function renderShow(user: { id: number } | null, entry: DiaryDetail = diary) {
     inertia.page = {
         component: 'diary/show',
         url: '/diary/5',
-        props: { enabledFeatures: { polls: true }, diary: entry, thread, older: null, newer: null, auth: { user }, rowActionsHint: user === null ? null : 'shown', reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null } },
+        props: { enabledFeatures: { polls: true }, diary: entry, thread, older: null, newer: null, auth: { user }, rowActionsHint: user === null ? null : 'shown', stickers: null, reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null } },
     };
 
     return renderWithProviders(<DiaryShow />);

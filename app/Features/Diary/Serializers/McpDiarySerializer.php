@@ -8,6 +8,7 @@ use App\Features\Diary\DiaryTitle;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Polls\Serializers\McpPollSerializer;
 use App\Features\Reactions\Serializers\McpReactionSerializer;
+use App\Features\Stickers\StickerKind;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
@@ -74,7 +75,7 @@ class McpDiarySerializer
      * plain text it is stored as.
      *
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions
-     * @return array{id: int, number: int, body: string, poll: array<string, mixed>|null, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string, reactions: list<array<string, mixed>>}
+     * @return array{id: int, number: int, body: string, sticker: string|null, poll: array<string, mixed>|null, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string, reactions: list<array<string, mixed>>}
      */
     public static function comment(DiaryComment $comment, Member $viewer, array $reactions): array
     {
@@ -84,6 +85,7 @@ class McpDiarySerializer
             'id' => (int) $comment->getKey(),
             'number' => (int) $comment->number,
             'body' => $comment->body,
+            'sticker' => StickerKind::of($comment)?->value,
             'poll' => McpPollSerializer::of($comment, $viewer),
             'imageCount' => (int) ($comment->pictures_count ?? $comment->loadCount('pictures')->pictures_count),
             'fileCount' => (int) ($comment->non_pictures_count ?? $comment->loadCount('nonPictures')->non_pictures_count),
@@ -249,6 +251,7 @@ class McpDiarySerializer
             'id' => $schema->integer()->required(),
             'number' => $schema->integer()->required(),
             'body' => $schema->string()->required(),
+            'sticker' => StickerKind::schema($schema)->required(),
             'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
             'imageCount' => $schema->integer()->required(),
             'fileCount' => $schema->integer()->required(),

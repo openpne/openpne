@@ -36,7 +36,7 @@ class EmailChangeConfirmationNotification extends Notification implements Should
     public function toMail(object $notifiable): MailMessage
     {
         // id/type feed the OpenPNE 3 confirm URL params and stay available as body variables (the
-        // OpenPNE 3 changeMailAddress variable contract); the OpenPNE 4 URL keeps only the token.
+        // OpenPNE 3 changeMailAddress variable contract); the OpenPNE URL keeps only the token.
         return $this->mailFromTemplate(MailTemplate::EmailChangeConfirm, [
             'token' => $this->rawToken,
             'id' => $this->memberId,

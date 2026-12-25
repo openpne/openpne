@@ -24,7 +24,7 @@ final readonly class NotificationKindDefinition
          */
         public ?NotificationKind $dependOnNot = null,
         /**
-         * Whether OpenPNE 4 has a sender; an unwired kind exists for import fidelity alone and is hidden
+         * Whether OpenPNE has a sender; an unwired kind exists for import fidelity alone and is hidden
          * from the settings UI.
          */
         public bool $isWired = false,

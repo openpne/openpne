@@ -73,7 +73,7 @@ vi.mock('@inertiajs/react', async () => {
 });
 
 const shared = { locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null }, auth: { user: { id: 1, name: 'Rin' } } };
-const token = { id: 5, readOnly: true, createdAt: '2026-12-01T00:00:00+09:00', lastUsedAt: null };
+const token = { id: 5, readOnly: true, older: false, createdAt: '2026-12-01T00:00:00+09:00', lastUsedAt: null };
 
 interface Posted {
     url: string;

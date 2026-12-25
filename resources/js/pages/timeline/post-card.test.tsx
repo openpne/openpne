@@ -43,7 +43,7 @@ const post: TimelinePostEntry = {
     files: [],
     mentions: [],
     tags: [],
-    linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
+    sticker: null, stickerPicture: null, linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     createdAt: '2026-09-19T10:00:00+09:00',
     reactions: [],
     editedAt: null, canEdit: false, canDelete: false,

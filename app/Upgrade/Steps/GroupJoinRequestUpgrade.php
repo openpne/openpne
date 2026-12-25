@@ -7,7 +7,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `community_member` (is_pre=1, pending) → OpenPNE 4 `group_join_requests`, the other half
+ * OpenPNE 3 `community_member` (is_pre=1, pending) → OpenPNE `group_join_requests`, the other half
  * of the is_pre split with GroupMemberUpgrade. The role and mail-flag source columns are consumed or
  * gapped by that step, which reads the same table. Of an application held twice the first is copied, and
  * none from someone who is already a member.

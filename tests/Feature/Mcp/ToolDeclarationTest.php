@@ -9,7 +9,10 @@ use App\Features\Polls\PollDraft;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
+use App\Mcp\Tools\AddReactionTool;
 use App\Mcp\Tools\AddTalkReactionTool;
+use App\Mcp\Tools\EditEventTool;
+use App\Mcp\Tools\EditPostTool;
 use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
@@ -19,9 +22,13 @@ use App\Mcp\Tools\ListTimelinePostsTool;
 use App\Mcp\Tools\ListTopicCommentsTool;
 use App\Mcp\Tools\ListTopicsTool;
 use App\Mcp\Tools\McpTool;
+use App\Mcp\Tools\PostCommentTool;
 use App\Mcp\Tools\PostDiaryCommentTool;
 use App\Mcp\Tools\PostDiaryTool;
+use App\Mcp\Tools\PostEventTool;
 use App\Mcp\Tools\PostTalkMessageTool;
+use App\Mcp\Tools\PostTimelinePostTool;
+use App\Mcp\Tools\PostTopicTool;
 use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
 use App\Mcp\Tools\ReadDirectMessageImagesTool;
@@ -30,14 +37,18 @@ use App\Mcp\Tools\ReadEventImagesTool;
 use App\Mcp\Tools\ReadEventTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
 use App\Mcp\Tools\ReadPollTool;
+use App\Mcp\Tools\ReadPostSourceTool;
 use App\Mcp\Tools\ReadTalkMessageImagesTool;
 use App\Mcp\Tools\ReadTalkMessagesTool;
 use App\Mcp\Tools\ReadTimelinePostImagesTool;
 use App\Mcp\Tools\ReadTimelinePostTool;
 use App\Mcp\Tools\ReadTopicImagesTool;
 use App\Mcp\Tools\ReadTopicTool;
+use App\Mcp\Tools\RemoveReactionTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SendDirectMessageTool;
+use App\Mcp\Tools\SetEventParticipationTool;
+use App\Mcp\Tools\VoteInPollTool;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DirectMessage;
@@ -90,12 +101,80 @@ class ToolDeclarationTest extends McpTestCase
         Sanctum::actingAs(Member::factory()->create(), [McpAbilities::READ]);
 
         foreach ($this->tools() as $tool) {
+            if ($tool->asMember()) {
+                continue;
+            }
             $answer = OpenPneServer::tool($tool, []);
 
             $tool->writes()
                 ? $answer->assertHasErrors(['This token may only read.'])
                 : $answer->assertDontSee('This token may only read.');
         }
+    }
+
+    /** The tools of a token from before `mcp:member`, for good: a tool added since then needs that ability. */
+    private const BEFORE_MEMBER = [
+        'add-talk-reaction', 'list-conversations', 'list-diaries', 'list-diary-comments', 'list-events', 'list-talk-rooms',
+        'list-timeline-posts', 'list-topic-comments', 'list-topics', 'mark-direct-messages-read', 'mark-talk-read', 'post-diary',
+        'post-diary-comment', 'post-talk-message', 'read-diary', 'read-diary-images', 'read-direct-message-images',
+        'read-direct-messages', 'read-event', 'read-event-images', 'read-member-profile', 'read-poll', 'read-talk-message-images',
+        'read-talk-messages', 'read-timeline-post', 'read-timeline-post-images', 'read-topic', 'read-topic-images',
+        'remove-talk-reaction', 'send-direct-message',
+    ];
+
+    public function test_a_token_is_offered_what_its_abilities_were_granted_for(): void
+    {
+        $member = Member::factory()->create();
+        $offered = function (array $abilities) use ($member): array {
+            $this->freshRequestState();
+
+            return collect($this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Authorization' => 'Bearer '.$this->token($member, $abilities)])
+                ->assertOk()->json('result.tools'))->pluck('name')->sort()->values()->all();
+        };
+        $since = collect($this->tools())->except(self::BEFORE_MEMBER);
+
+        $this->assertSame(self::BEFORE_MEMBER, $offered([McpAbilities::READ, McpAbilities::WRITE]));
+        $this->assertSame(self::BEFORE_MEMBER, $offered([McpAbilities::READ]));
+        $this->assertSame(collect(self::BEFORE_MEMBER)->concat($since->keys())->sort()->values()->all(), $offered(McpAbilities::granted(readOnly: false)));
+        $this->assertSame(
+            collect(self::BEFORE_MEMBER)->concat($since->reject(fn (McpTool $tool): bool => $tool->writes())->keys())->sort()->values()->all(),
+            $offered(McpAbilities::granted(readOnly: true)),
+        );
+    }
+
+    public function test_an_ai_account_is_not_offered_what_only_a_person_answers_for(): void
+    {
+        $names = fn (Member $member): array => collect($this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Authorization' => 'Bearer '.$this->token($member)])
+            ->assertOk()->json('result.tools'))->pluck('name')->sort()->values()->all();
+        $person = $names(Member::factory()->create());
+        $this->freshRequestState();
+        $aiAccount = Member::factory()->aiAccount()->create();
+
+        $this->assertSame(['set-event-participation', 'vote-in-poll'], array_values(array_diff($person, $names($aiAccount))));
+
+        $this->freshRequestState();
+        $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'vote-in-poll', 'arguments' => []]], ['Authorization' => 'Bearer '.$this->token($aiAccount)])
+            ->assertJsonPath('error.message', 'Tool [vote-in-poll] not found.');
+    }
+
+    public function test_a_tool_that_is_not_offered_cannot_be_called_by_its_name(): void
+    {
+        $diary = Diary::factory()->create(['visibility' => Visibility::Members]);
+        $call = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => [
+            'name' => 'add-reaction',
+            'arguments' => ['post_type' => 'diary', 'post_id' => $diary->getKey(), 'emoji' => ReactionVocabulary::LIKE],
+        ]];
+        $member = Member::factory()->create();
+
+        foreach ([[McpAbilities::READ, McpAbilities::WRITE], McpAbilities::granted(readOnly: true)] as $abilities) {
+            $this->freshRequestState();
+            $this->postJson('/mcp', $call, ['Authorization' => 'Bearer '.$this->token($member, $abilities)])->assertJsonPath('error.message', 'Tool [add-reaction] not found.');
+        }
+        $this->assertDatabaseCount('reactions', 0);
+
+        $this->freshRequestState();
+        $this->postJson('/mcp', $call, ['Authorization' => 'Bearer '.$this->token($member)])->assertJsonPath('result.isError', false);
+        $this->assertDatabaseCount('reactions', 1);
     }
 
     public function test_tools_list_drops_a_tool_exactly_when_one_of_its_units_or_their_parents_is_off(): void
@@ -146,8 +225,8 @@ class ToolDeclarationTest extends McpTestCase
 
         $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Authorization' => 'Bearer '.$token])
             ->assertOk()
-            ->assertDontSee('add-talk-reaction')
-            ->assertDontSee('remove-talk-reaction');
+            ->assertDontSee('"name":"add-talk-reaction"', false)
+            ->assertDontSee('"name":"remove-talk-reaction"', false);
     }
 
     public function test_every_tool_that_declares_an_output_schema_has_a_case_below(): void
@@ -182,10 +261,13 @@ class ToolDeclarationTest extends McpTestCase
         $dm = DirectMessage::factory()->create(['sender_id' => $other->getKey(), 'body' => 'Hi', 'subject' => null]);
         DirectMessageRecipient::factory()->create(['direct_message_id' => $dm->getKey(), 'recipient_id' => $me->getKey()]);
 
-        Sanctum::actingAs($me, [McpAbilities::READ, McpAbilities::WRITE]);
+        $mine = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'member_id' => $me->getKey(), 'open_date' => today()->addWeek()]);
+        $own = $this->say($group, $me, 'Mine');
+
+        Sanctum::actingAs($me, McpAbilities::granted(readOnly: false));
 
         foreach ($this->cases() as $class => $arguments) {
-            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm')))
+            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm', 'own', 'mine')))
                 ->assertHasNoErrors();
         }
     }
@@ -194,6 +276,8 @@ class ToolDeclarationTest extends McpTestCase
     private function cases(): array
     {
         $emoji = ReactionVocabulary::all()[0];
+        $topic = fn (array $f): array => ['post_type' => 'topic', 'post_id' => $f['topic']->getKey()];
+        $own = fn (array $f): array => ['post_type' => 'talk-message', 'post_id' => $f['own']->getKey()];
 
         return [
             ListTalkRoomsTool::class => fn (array $f): array => [],
@@ -224,6 +308,17 @@ class ToolDeclarationTest extends McpTestCase
             ReadEventImagesTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey()],
             ReadPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey()],
             ReadMemberProfileTool::class => fn (array $f): array => [],
+            AddReactionTool::class => fn (array $f): array => [...$topic($f), 'emoji' => $emoji],
+            RemoveReactionTool::class => fn (array $f): array => [...$topic($f), 'emoji' => $emoji],
+            PostCommentTool::class => fn (array $f): array => [...$topic($f), 'body' => 'Comment'],
+            ReadPostSourceTool::class => $own,
+            PostTimelinePostTool::class => fn (array $f): array => ['body' => 'Post'],
+            PostTopicTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Title', 'body' => 'Body'],
+            PostEventTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Title', 'body' => 'Body', 'date' => today()->addWeek()->format('Y-m-d'), 'place' => 'Hall'],
+            EditEventTool::class => fn (array $f): array => ['event_id' => $f['mine']->getKey(), 'place' => 'Hall'],
+            SetEventParticipationTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey(), 'participating' => true],
+            VoteInPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey(), 'option_id' => $f['poll']->options->first()->getKey()],
+            EditPostTool::class => fn (array $f): array => [...$own($f), 'body' => 'Changed'],
         ];
     }
 }

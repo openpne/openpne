@@ -6,7 +6,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `profile_option_translation` → OpenPNE 4 `profile_option_translations`
+ * OpenPNE 3 `profile_option_translation` → OpenPNE `profile_option_translations`
  * (localised option label per (id, lang); id is the profile_option id).
  */
 class ProfileOptionTranslationUpgrade extends UpgradeStep

@@ -37,8 +37,9 @@ final class ToolReference
             '',
             '## Access',
             '',
-            '- Every call needs a token with the `'.McpAbilities::READ.'` ability. A tool that writes also needs `'.McpAbilities::WRITE.'`, and refuses a token without it before reading any argument.',
-            '- The whole endpoint is behind the `'.Feature::Mcp->value.'` feature switch. A tool is offered only while every switch listed for it is on as well.',
+            '- Every call needs a token with the `'.McpAbilities::READ.'` ability. A tool that writes also needs `'.McpAbilities::WRITE.'`, and refuses a token without it before reading any argument, unless the next line has it left out.',
+            '- A tool that lists `'.McpAbilities::MEMBER.'` is offered only to a token that carries it, and one of them that writes only to a token that carries `'.McpAbilities::WRITE.'` too. Every token and connection made since this version has that ability; an older one goes on with the tools it had, and gains the others by being made again.',
+            '- The whole endpoint is behind the `'.Feature::Mcp->value.'` feature switch. A tool is offered only while every switch listed for it is on as well, or one of them where it says "any of".',
             '- Objects in an answer may gain keys in later versions.',
             '',
             '## Rate limits',
@@ -61,8 +62,12 @@ final class ToolReference
 
         foreach ($tools as $name => $tool) {
             array_push($lines, '', '## `'.$name.'`', '', '**'.$tool->title().'**', '', $tool->description(), '');
-            $lines[] = '- Abilities: `'.McpAbilities::READ.'`'.($tool->writes() ? ', `'.McpAbilities::WRITE.'`' : '');
+            $lines[] = '- Abilities: `'.McpAbilities::READ.'`'.($tool->writes() ? ', `'.McpAbilities::WRITE.'`' : '').($tool->asMember() ? ', `'.McpAbilities::MEMBER.'`' : '');
             $lines[] = '- Feature switches: '.($this->switches($tool) ?: 'none beyond `'.Feature::Mcp->value.'`');
+
+            if ($tool->onlyAsThePerson()) {
+                $lines[] = '- Offered only to a token that speaks for a person, not to an AI account\'s';
+            }
 
             $hints = array_diff_key($tool->annotations(), ['title' => true]);
             ksort($hints);
@@ -133,7 +138,11 @@ final class ToolReference
         $units = array_keys($units);
         sort($units);
 
-        return implode(', ', array_map(fn (string $unit): string => '`'.$unit.'`', $units));
+        $any = array_map(fn (Feature $feature): string => $feature->value, $tool->anyOfFeatures());
+        sort($any);
+        $quoted = fn (array $names): string => implode(', ', array_map(fn (string $unit): string => '`'.$unit.'`', $names));
+
+        return implode('; ', array_filter([$quoted($units), $any === [] ? '' : 'any of '.$quoted($any)]));
     }
 
     /**

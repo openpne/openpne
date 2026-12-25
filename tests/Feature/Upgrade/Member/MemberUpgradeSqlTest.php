@@ -194,7 +194,7 @@ class MemberUpgradeSqlTest extends UpgradeSqlTestCase
     public function test_an_abandoned_signup_does_not_arrive_with_working_credentials(): void
     {
         // The OpenPNE 3 register form saves nickname, password and address one request before
-        // activation, so an abandoned signup is inactive with working credentials OpenPNE 4 would accept.
+        // activation, so an abandoned signup is inactive with working credentials OpenPNE would accept.
         $this->seedInactiveMember(52, 'Abandoned');
         $this->seedConfig(52, 'pc_address', 'abandoned@pc.example');
         $this->seedConfig(52, 'password', md5('secret'));

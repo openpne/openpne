@@ -12,6 +12,7 @@ use App\Models\Member;
 use App\Models\OAuthConsentRequest;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CapturesSecurityLog;
@@ -182,7 +183,7 @@ class FlowTest extends OAuthTestCase
 
         $this->rpc($tokens['access_token'], 'tools/list')->assertOk()->assertSee('list-talk-rooms');
         $row = Passport::token()->newQuery()->where('user_id', $aiAccount->getKey())->sole();
-        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::READ, McpAbilities::WRITE], $row->scopes);
+        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER], $row->scopes);
         // Past the ability gate: the refusal is the room's, not the token's.
         $this->callTool($tokens['access_token'], 'mark-talk-read', ['group_id' => 999999, 'message_id' => 1])
             ->assertOk()->assertDontSee(self::MISSING_WRITE);
@@ -216,7 +217,7 @@ class FlowTest extends OAuthTestCase
 
         $tokens = $this->connect($viewer, ['actor' => 'self', 'read_only' => '1'], scope: 'mcp:use mcp:write');
 
-        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::READ], Passport::token()->newQuery()->sole()->scopes);
+        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::READ, McpAbilities::MEMBER], Passport::token()->newQuery()->sole()->scopes);
         $this->callTool($tokens['access_token'], 'mark-talk-read', ['group_id' => 1, 'message_id' => 1])
             ->assertOk()->assertSee(self::MISSING_WRITE);
     }
@@ -347,6 +348,24 @@ class FlowTest extends OAuthTestCase
         $this->freshRequestState();
         $this->refresh($tokens['client_id'], $tokens['refresh_token'])->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
         $this->assertSame(1, Passport::token()->newQuery()->where('revoked', false)->count());
+    }
+
+    public function test_a_refresh_gives_an_older_grant_nothing_it_was_not_granted(): void
+    {
+        $tokens = $this->connect(Member::factory()->create(), ['actor' => 'self']);
+        // As a grant from before the ability: a refresh may ask for less, and the pair it answers with is that narrower grant.
+        $renew = fn (string $refreshToken, string $scope): TestResponse => $this->post('/oauth/token', [
+            'grant_type' => 'refresh_token', 'refresh_token' => $refreshToken, 'client_id' => $tokens['client_id'], 'scope' => $scope,
+        ]);
+        $this->freshRequestState();
+        $older = $renew($tokens['refresh_token'], 'mcp:use mcp:read mcp:write')->assertOk()->json();
+
+        $this->freshRequestState();
+        $renew($older['refresh_token'], 'mcp:use mcp:read mcp:write mcp:member')->assertStatus(400);
+
+        $this->freshRequestState();
+        $renewed = $this->refresh($tokens['client_id'], $older['refresh_token'])->assertOk()->json();
+        $this->rpc($renewed['access_token'], 'tools/list')->assertOk()->assertSee('add-talk-reaction')->assertDontSee('post-comment');
     }
 
     public function test_registration_is_capped_per_address_before_anything_is_stored(): void

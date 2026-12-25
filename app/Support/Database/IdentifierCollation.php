@@ -19,7 +19,7 @@ final class IdentifierCollation
     /** Beyond this no text is an address someone typed, though one padded with ignored characters still matches. */
     private const KEYED_BYTES = 2048;
 
-    /** Null on an engine OpenPNE 4 does not support, whose columns keep the table's own collation. */
+    /** Null on an engine OpenPNE does not support, whose columns keep the table's own collation. */
     public static function for(Connection $connection): ?string
     {
         return match ($connection->getDriverName()) {

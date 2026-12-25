@@ -22,7 +22,7 @@ class DiaryRouteParity extends RouteParity
             // takes the first match, so the `list` screen must resolve to the page, not the redirect.
             new RouteMap('diary_list', '/diary/list', 'diary.list', 'GET', op3Action: 'list'),
             // OpenPNE 3 diary_index forwarded /diary to the list action (so it rendered
-            // page_diary_list); OpenPNE 4 preserves the URL with a redirect to the canonical
+            // page_diary_list); OpenPNE preserves the URL with a redirect to the canonical
             // /diary/list.
             new RouteMap('diary_index', '/diary', 'diary.index_compat', 'GET', op3Action: 'list'),
             new RouteMap('diary_list_friend', '/diary/listFriend', 'diary.list_friend', 'GET', op3Action: 'listFriend'),
@@ -81,14 +81,14 @@ class DiaryRouteParity extends RouteParity
             ],
             // diaryComment/deleteConfirmSuccess.php → diary/comment/delete.blade.php
             'diaryComment/deleteConfirm' => [
-                new ScreenElement('box + "Delete the comment" heading', L::Two, S::Ported, 'deleteConfirmSuccess.php div.dparts.box + partsHeading h3', 'OpenPNE 3 leaves this box without an id; OpenPNE 4 names it diary_comment_delete'),
-                new ScreenElement('confirm prompt', L::Three, S::Ported, "'Do you really delete this comment?'", 'OpenPNE 4 quotes the comment body in a blockquote.commentPreview above the form; OpenPNE 3 showed the question alone'),
+                new ScreenElement('box + "Delete the comment" heading', L::Two, S::Ported, 'deleteConfirmSuccess.php div.dparts.box + partsHeading h3', 'OpenPNE 3 leaves this box without an id; OpenPNE names it diary_comment_delete'),
+                new ScreenElement('confirm prompt', L::Three, S::Ported, "'Do you really delete this comment?'", 'OpenPNE quotes the comment body in a blockquote.commentPreview above the form; OpenPNE 3 showed the question alone'),
                 new ScreenElement('POST form with the CSRF token', L::One, S::Ported, "form action url_for('diary_comment_delete', \$diaryComment) + \$form[getCSRFFieldName()]"),
                 new ScreenElement('Delete submit in ul.moreInfo.button', L::One, S::Ported, 'div.operation > ul.moreInfo.button > input.input_submit'),
                 new ScreenElement('backLink line back to the previous page', L::Two, S::Ported, "op_include_line('backLink', link_to_function('Back to previous page', 'history.back()'))", 'x-classic.history-back; the href falls back to the entry'),
                 new ScreenElement('comment author or entry author only, others 404', L::One, S::Ported, 'executeDeleteConfirm forward404Unless(DiaryComment::isDeletable) — comment member_id or Diary::isAuthor', 'DiaryComment::isDeletableBy'),
                 new ScreenElement("friend localNav on another member's entry", L::Two, S::Ported, "opDiaryPluginActions::setNavigation sf_nav_type='friend'", 'markLocalNavSubject on the entry owner; a comment on your own entry keeps the default nav'),
-                new ScreenElement('delete returns to the entry with a notice', L::Two, S::Ported, "executeDelete redirectToDiaryShow + flash 'The comment was deleted successfully.'", 'OpenPNE 3 appends &comment_count= to that URL; OpenPNE 4 returns to the bare entry'),
+                new ScreenElement('delete returns to the entry with a notice', L::Two, S::Ported, "executeDelete redirectToDiaryShow + flash 'The comment was deleted successfully.'", 'OpenPNE 3 appends &comment_count= to that URL; OpenPNE returns to the bare entry'),
             ],
             // showSuccess.php + diaryComment/_list.php component
             'show' => [
@@ -143,7 +143,7 @@ class DiaryRouteParity extends RouteParity
             // deleteConfirmSuccess.php → diary/delete.blade.php
             'deleteConfirm' => [
                 new ScreenElement('formDiaryDelete box + "Delete the diary" heading', L::One, S::Ported, 'deleteConfirmSuccess.php div#formDiaryDelete.dparts.box + partsHeading h3 (no term expansion)', 'headed "Delete %diary%"; Classic only — a Modern viewer is sent back to the entry, which confirms inline'),
-                new ScreenElement('confirm prompt', L::Three, S::Partial, "'Do you really delete this diary?'", 'OpenPNE 4 names the entry instead (Delete ":title"?)'),
+                new ScreenElement('confirm prompt', L::Three, S::Partial, "'Do you really delete this diary?'", 'OpenPNE names the entry instead (Delete ":title"?)'),
                 new ScreenElement('POST form with the CSRF token', L::One, S::Ported, "form action url_for('@diary_delete?id=') + \$form[getCSRFFieldName()]"),
                 new ScreenElement('Delete submit in ul.moreInfo.button', L::One, S::Ported, 'div.operation > ul.moreInfo.button > input.input_submit'),
                 new ScreenElement('backLink line back to the previous page', L::Two, S::Ported, "op_include_line('backLink', link_to_function('Back to previous page', 'history.back()'))", 'x-classic.history-back; the href falls back to the entry'),
@@ -167,7 +167,7 @@ class DiaryRouteParity extends RouteParity
             // listSuccess.php again, reached by executeSearch → setTemplate('list') with $keyword set.
             'search' => [
                 new ScreenElement('search form prefilled with the submitted keyword', L::One, S::Ported, 'listSuccess.php div#diarySearchFormLine GET form to @diary_search'),
-                new ScreenElement('"Search Results" heading on the searchResultList band', L::Two, S::Ported, "listSuccess.php \$title = 'Search Results'", 'OpenPNE 3 leaves that band without an id; OpenPNE 4 names it diary_feed'),
+                new ScreenElement('"Search Results" heading on the searchResultList band', L::Two, S::Ported, "listSuccess.php \$title = 'Search Results'", 'OpenPNE 3 leaves that band without an id; OpenPNE names it diary_feed'),
                 new ScreenElement('result rows shared with the all-member list', L::One, S::Ported, 'listSuccess.php ditem table (same template as the list action)', "per-row inventory is the `list` screen's — photo, %Nickname%, Title + count, Body, Created At"),
                 new ScreenElement('keyword-carrying pager, 20 per page', L::Two, S::Ported, "op_include_pager_navigation(\$pager, '@diary_search?keyword='.\$keyword.'&page=%d')", 'SearchDiaries::PER_PAGE with withQueryString(), so ?keyword= survives page 2'),
                 new ScreenElement('terms AND-connected over title and body', L::One, S::Ported, 'opDiaryPluginToolkit::parseKeyword + PluginDiaryTable::addSearchKeywordQuery', 'SearchDiaries::terms / applyTerms; a full-width space separates terms as OpenPNE 3 did'),

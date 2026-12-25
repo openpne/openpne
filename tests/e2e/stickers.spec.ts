@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expect, newGroup, test } from './fixtures';
+import { expect, newGroup, seed, test } from './fixtures';
 import { ROOT } from './site/env';
 
 test('words, and a picture the group registered, are sent to its talk as stickers', async ({ newMember }) => {
@@ -36,4 +36,33 @@ test('words, and a picture the group registered, are sent to its talk as sticker
     expect(await words.innerHTML()).toBe(drawn);
     // The name alone would stand there for a picture that could not be read.
     await expect.poll(() => talk.getByRole('img', { name: 'Well run' }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+});
+
+test('a sticker is sent under a topic and as a reply on the timeline, and leaves the draft there', async ({ newMember }) => {
+    const { page, ...rei } = await newMember('Rei');
+    const group = newGroup('Evening readers', rei);
+
+    await page.goto(`/groups/${group}/topics/new`);
+    await page.getByLabel('Title').fill('Next book');
+    await page.getByRole('textbox', { name: 'Body' }).pressSequentially('What shall we read?');
+    await page.getByRole('button', { name: 'Post' }).click();
+    await expect(page).toHaveURL(/\/topics\/\d+$/);
+
+    const [post] = seed<[number, number[]]>('thread', String(rei.id), '1');
+    for (const [address, label] of [[page.url(), 'Comment'], [`/timeline/${post}`, 'Reply']] as const) {
+        await page.goto(address);
+        const field = page.getByRole('textbox', { name: label, exact: true });
+        await field.fill('A draft too long to be a sticker');
+        const stickers = page.getByRole('button', { name: 'Stickers' });
+        await stickers.click();
+        const panel = page.getByRole('group', { name: 'Stickers', exact: true });
+        await panel.getByRole('button', { name: 'Thanks', exact: true }).click();
+        await panel.getByRole('button', { name: /as a sticker: Neon$/ }).press('Enter');
+
+        await expect(page.getByRole('main').getByRole('listitem').getByRole('img', { name: 'Thanks' })).toBeVisible();
+        await expect(panel).toBeHidden();
+        await expect(field).toHaveValue('A draft too long to be a sticker');
+        // The pressed button is gone with its panel.
+        await expect(field).toBeFocused();
+    }
 });

@@ -16,7 +16,7 @@ class TermOverrideUpgradeSqlTest extends UpgradeSqlTestCase
         return ['sns_term', 'sns_term_translation'];
     }
 
-    /** The stock OpenPNE 3 seed: `community` differs from the OpenPNE 4 default, `friend` matches it. */
+    /** The stock OpenPNE 3 seed: `community` differs from the OpenPNE default, `friend` matches it. */
     public function test_carries_every_pc_term_verbatim_including_seed_values(): void
     {
         $this->seedTerm('friend', ['ja_JP' => 'フレンド', 'en' => 'friend']);
@@ -35,7 +35,7 @@ class TermOverrideUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertSame('グループ', TermService::defaults('ja')['community'], 'the default itself is untouched');
     }
 
-    /** The seed value is a verb; OpenPNE 4 renders the key only as the posting label. */
+    /** The seed value is a verb; OpenPNE renders the key only as the posting label. */
     public function test_post_activity_is_carried_as_the_posting_label(): void
     {
         $this->seedTerm('post_activity', ['ja_JP' => 'つぶやく', 'en' => 'Tweet']);

@@ -4,7 +4,7 @@
 
 @section('content')
     {{-- OpenPNE 3 listCommunitySuccess.php: a buttonBox (id communityTopicList) with the Create
-         button above a recentList box (no id; the id is OpenPNE 4's) headed "List of topics", one dl
+         button above a recentList box (no id; the id is OpenPNE's) headed "List of topics", one dl
          per topic, the pager above and below — and nothing after the box. --}}
     @if ($canPost)
         <x-classic.parts id="communityTopicList" name="buttonBox" :title="__('Create a new %topic%')">

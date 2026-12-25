@@ -7,10 +7,13 @@ use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Notifications\EventParticipationRow;
 use App\Features\Polls\PollDraft;
+use App\Features\Stickers\StickerLook;
 use App\Files\PostImages;
 use App\Models\GroupEvent;
 use App\Models\Member;
+use App\Models\Sticker;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 
 /**
  * One outermost PostImages::compensating() callback wraps the toggle and the comment, so a roster
@@ -29,15 +32,17 @@ class SubmitEventComment
     /**
      * @param  array<int, UploadedFile>  $images
      * @return bool|null the new participation state when $toggleRoster, else null (comment only)
+     *
+     * @throws ValidationException when the picture sticker was deleted since it was picked
      */
-    public function __invoke(Member $member, GroupEvent $event, string $body, array $images, bool $toggleRoster, ?PollDraft $poll = null): ?bool
+    public function __invoke(Member $member, GroupEvent $event, string $body, array $images, bool $toggleRoster, ?PollDraft $poll = null, StickerLook|Sticker|null $sticker = null): ?bool
     {
         // Commenting and RSVP share the same membership gate.
         if (! GroupEventAccess::canComment($event, $member)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotComment);
         }
 
-        return $this->images->compensating(function (callable $store) use ($member, $event, $body, $images, $toggleRoster, $poll): ?bool {
+        return $this->images->compensating(function (callable $store) use ($member, $event, $body, $images, $toggleRoster, $poll, $sticker): ?bool {
             $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
             // Toggle before the comment persists, like OpenPNE 3: a guard failure (closed/expired/
@@ -48,7 +53,7 @@ class SubmitEventComment
                 $this->participation->apply($member, $locked, $joined);
                 $this->row->forget($locked, $member);
             }
-            $this->comment->persist($store, $member, $locked, $body, $images, $poll);
+            $this->comment->persist($store, $member, $locked, $body, $images, $poll, $sticker);
 
             return $joined;
         });

@@ -8,7 +8,7 @@
     <x-classic.parts id="deleteConfirmForm" name="form" :title="__('Delete %topic%')">
         <form method="POST" action="{{ route('group.topics.delete', $topic) }}">
             @csrf
-            {{-- OpenPNE 3 passes no body option here (no .block); the question is an OpenPNE 4 addition. --}}
+            {{-- OpenPNE 3 passes no body option here (no .block); the question is an addition. --}}
             <p>{{ __('Delete :name? This cannot be undone.', ['name' => $topic->name]) }}</p>
             <div class="operation">
                 <ul class="moreInfo button">

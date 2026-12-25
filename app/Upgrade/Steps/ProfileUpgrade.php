@@ -8,7 +8,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `profile` → OpenPNE 4 `profiles`. default_public_flag maps onto Visibility, with SNS=1
+ * OpenPNE 3 `profile` → OpenPNE `profiles`. default_public_flag maps onto Visibility, with SNS=1
  * and the invalid 0 default falling to Members.
  */
 class ProfileUpgrade extends UpgradeStep
@@ -36,7 +36,7 @@ class ProfileUpgrade extends UpgradeStep
                 uses: ['default_public_flag'],
             ),
             // OpenPNE 3 presets use form_type 'text' for single-line input while custom
-            // fields use 'input'; fold them into one 'input' so OpenPNE 4 has a single type.
+            // fields use 'input'; fold them into one 'input' so OpenPNE has a single type.
             'form_type' => Column::expr("CASE WHEN `form_type` = 'text' THEN 'input' ELSE `form_type` END", uses: ['form_type']),
             'value_type' => Column::source('value_type'),
             'is_disp_regist' => Column::source('is_disp_regist'),

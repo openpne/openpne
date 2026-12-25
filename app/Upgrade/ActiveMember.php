@@ -31,7 +31,7 @@ final class ActiveMember
 
     /**
      * SQL boolean: `$table.$column` is NULL or names a member the upgrade carries. A NULL reference
-     * passes: the OpenPNE 3 columns that allow it are ON DELETE SET NULL, and their OpenPNE 4
+     * passes: the OpenPNE 3 columns that allow it are ON DELETE SET NULL, and their OpenPNE
      * counterparts are nullable too.
      */
     public static function referenceGuard(string $table, string $column): string

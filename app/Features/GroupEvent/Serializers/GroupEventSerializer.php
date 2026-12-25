@@ -5,6 +5,7 @@ namespace App\Features\GroupEvent\Serializers;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
 use App\Files\PostAttachments;
@@ -91,6 +92,7 @@ class GroupEventSerializer
             'id' => $comment->getKey(),
             'number' => $comment->number,
             'body' => $comment->body,
+            ...SentSticker::of($comment),
             'images' => PostAttachments::partition($comment->images)['images']->map([self::class, 'image'])->all(),
             'files' => PostAttachments::partition($comment->images)['files']->map([AttachmentShape::class, 'of'])->all(),
             ...BodyAttachments::for($comment, $viewer),

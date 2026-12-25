@@ -333,7 +333,7 @@ enum NotificationKind: string
         $name = $this->definition()->op3Name;
 
         if ($name === null) {
-            throw new LogicException("{$this->value} is an OpenPNE 4 native kind and has no OpenPNE 3 config name.");
+            throw new LogicException("{$this->value} is a new kind and has no OpenPNE 3 config name.");
         }
 
         return match ($channel) {

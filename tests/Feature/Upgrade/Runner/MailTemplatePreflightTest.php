@@ -16,7 +16,7 @@ use Tests\TestCase;
 
 /**
  * The mail-template preflight: the translation step copies a body without parsing it, so a template that
- * cannot render on OpenPNE 4 would only surface at the first send after the cutover. These pin what the
+ * cannot render on OpenPNE would only surface at the first send after the cutover. These pin what the
  * dry run reports instead — per fault, and with the source states that would make the step itself fail
  * aborting before any write.
  */
@@ -195,7 +195,7 @@ class MailTemplatePreflightTest extends TestCase
 
     public function test_a_template_the_import_does_not_carry_is_not_render_tested(): void
     {
-        // pc_dailyNews is deliberately dropped, so its wording never reaches OpenPNE 4.
+        // pc_dailyNews is deliberately dropped, so its wording never reaches OpenPNE.
         $this->insertTemplate(name: 'pc_dailyNews', body: '{{ "shout"|upper }}');
 
         [$ok, $output] = $this->preflight();

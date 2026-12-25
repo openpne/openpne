@@ -12,9 +12,7 @@ use App\Features\DirectMessage\Serializers\McpConversationSerializer;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
 use App\Mcp\Attributes\Writes;
-use App\Models\Member;
-use App\Support\AtomicCounter;
-use App\Support\SecurityLog;
+use App\Mcp\Tools\Concerns\SpendsMemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
@@ -31,7 +29,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Writes]
 class SendDirectMessageTool extends DirectMessageTool
 {
-    private const DECAY_SECONDS = 60;
+    use SpendsMemberBudget;
 
     public function handle(Request $request, SendDirectMessage $send, ChatReplyLineage $lineage): Response|ResponseFactory
     {
@@ -41,7 +39,8 @@ class SendDirectMessageTool extends DirectMessageTool
             return $refused;
         }
 
-        if (($throttled = $this->throttled($sender)) !== null) {
+        // Before the recipient is looked at, so the answer says nothing about whom the call named.
+        if (($throttled = $this->overBudget($sender, 'direct_message', 'mcp-direct-message', 'direct messages')) !== null) {
             return $throttled;
         }
 
@@ -84,33 +83,6 @@ class SendDirectMessageTool extends DirectMessageTool
             'memberId' => (int) $recipient->getKey(),
             'message' => McpConversationSerializer::message($message, $sender),
         ]);
-    }
-
-    /**
-     * Counted per member rather than per token, before the recipient is looked at, so a second token
-     * buys no more sends and the answer says nothing about whom the call named
-     * (docs/internals/security.md, "Rate limits on member requests").
-     */
-    private function throttled(Member $sender): ?Response
-    {
-        $perMinute = max(0, (int) config('openpne.throttle.direct_message'));
-        if ($perMinute === 0) {
-            return null;
-        }
-
-        $retryAfter = AtomicCounter::spend('mcp-direct-message|'.$sender->getKey(), $perMinute, self::DECAY_SECONDS);
-
-        if ($retryAfter > 0) {
-            SecurityLog::event('throttle.hit', [
-                'route' => request()->route()?->getName(),
-                'member_id' => $sender->getKey(),
-                'tool' => $this->name(),
-            ]);
-
-            return Response::error('Too many direct messages. Try again in '.$retryAfter.' seconds.');
-        }
-
-        return null;
     }
 
     /**

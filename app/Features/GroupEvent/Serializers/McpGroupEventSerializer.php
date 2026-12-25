@@ -93,6 +93,16 @@ class McpGroupEventSerializer
         ];
     }
 
+    /**
+     * What a tool that made or changed an event answers.
+     *
+     * @return array<string, mixed>
+     */
+    public static function arranged(GroupEvent $event): array
+    {
+        return ['eventId' => (int) $event->getKey(), 'groupId' => (int) $event->group_id, 'title' => $event->name, ...self::arrangements($event)];
+    }
+
     /** @return array{date: string, startTime: string|null, timezone: string, dateNote: string|null, place: string|null, applicationDeadline: string|null, deadlinePassed: bool, capacity: int|null, ended: bool} */
     private static function arrangements(GroupEvent $event): array
     {
@@ -166,6 +176,16 @@ class McpGroupEventSerializer
             'comments' => $schema->array()->items($schema->object(McpBoardSerializer::commentProperties($schema)))->required(),
             'hasMoreComments' => $schema->boolean()->required(),
             'lastEventCommentId' => $schema->integer()->nullable()->required(),
+        ]);
+    }
+
+    public static function arrangedSchema(JsonSchema $schema): ObjectType
+    {
+        return $schema->object([
+            'eventId' => $schema->integer()->required(),
+            'groupId' => $schema->integer()->required(),
+            'title' => $schema->string()->required(),
+            ...self::arrangementsSchema($schema),
         ]);
     }
 

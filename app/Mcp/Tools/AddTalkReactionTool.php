@@ -6,11 +6,9 @@ namespace App\Mcp\Tools;
 
 use App\Features\GroupTalk\Actions\AddMessageReaction;
 use App\Features\Reactions\Queries\ReactionAggregates;
-use App\Features\Reactions\ReactionVocabulary;
 use App\Http\Requests\Reactions\StoreReactionRequest;
 use App\Mcp\Attributes\Writes;
-use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\JsonSchema\Types\Type;
+use App\Mcp\Tools\Concerns\OffersEmoji;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -28,23 +26,10 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[Writes]
 class AddTalkReactionTool extends TalkReactionTool
 {
+    use OffersEmoji;
+
     public function handle(Request $request, AddMessageReaction $add, ReactionAggregates $reactions): Response|ResponseFactory
     {
         return $this->react($request, $reactions, $add(...), (new StoreReactionRequest)->rules()['emoji']);
-    }
-
-    protected function emojiSchema(JsonSchema $schema): Type
-    {
-        $names = [];
-        foreach (ReactionVocabulary::offered() as $option) {
-            if (isset($option['face'])) {
-                $names[] = $option['emoji'].' is "'.$option['face']['name'].'"';
-            }
-        }
-        $emoji = $schema->string()->required()
-            ->description('One of the site\'s reactions.'.($names === [] ? '' : ' Of its own: '.implode(', ', $names).'.'));
-
-        // An empty enum is no valid schema; the site then offers nothing, and the rule refuses whatever is sent.
-        return ($all = ReactionVocabulary::all()) === [] ? $emoji : $emoji->enum($all);
     }
 }

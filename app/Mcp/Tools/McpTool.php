@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Http\Middleware\ScrubMalformedInput;
+use App\Mcp\Attributes\AsMember;
+use App\Mcp\Attributes\OnlyAsThePerson;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\McpAbilities;
 use App\Models\Member;
@@ -12,7 +14,9 @@ use App\Support\Feature;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tool;
@@ -30,11 +34,21 @@ abstract class McpTool extends Tool
     protected const MISSING_WRITE = 'This token may only read. Writing needs the '.McpAbilities::WRITE.' ability.';
 
     /**
-     * Every unit the tool needs, and the only condition shouldRegister() reads.
+     * Every unit the tool needs.
      *
      * @return list<Feature>
      */
     public function features(): array
+    {
+        return [];
+    }
+
+    /**
+     * For a tool that serves several kinds of post: it is offered while any one of these is on.
+     *
+     * @return list<Feature>
+     */
+    public function anyOfFeatures(): array
     {
         return [];
     }
@@ -59,15 +73,44 @@ abstract class McpTool extends Tool
         return [];
     }
 
+    /**
+     * Asked on tools/list and tools/call alike, so a tool left out here cannot be called either. An
+     * #[AsMember] tool is left out where the token does not carry it; an older tool that writes stays
+     * listed for a read-only token and refuses in words (refuseMissingWrite()).
+     */
     final public function shouldRegister(): bool
     {
-        foreach ($this->features() as $feature) {
-            if (! $feature->enabled()) {
-                return false;
-            }
-        }
+        $any = $this->anyOfFeatures();
 
-        return true;
+        return array_all($this->features(), fn (Feature $feature): bool => $feature->enabled())
+            && ($any === [] || array_any($any, fn (Feature $feature): bool => $feature->enabled()))
+            && (! $this->asMember() || self::tokenCarries([McpAbilities::MEMBER, ...($this->writes() ? [McpAbilities::WRITE] : [])]))
+            && (! $this->onlyAsThePerson() || self::speaksForAPerson());
+    }
+
+    final public function asMember(): bool
+    {
+        return (new ReflectionClass($this))->getAttributes(AsMember::class) !== [];
+    }
+
+    final public function onlyAsThePerson(): bool
+    {
+        return (new ReflectionClass($this))->getAttributes(OnlyAsThePerson::class) !== [];
+    }
+
+    private static function speaksForAPerson(): bool
+    {
+        $member = Auth::user();
+
+        return $member instanceof Member && ! $member->isAiAccount();
+    }
+
+    /** @param  list<string>  $abilities */
+    private static function tokenCarries(array $abilities): bool
+    {
+        $member = Auth::user();
+
+        return $member instanceof Member && array_all($abilities, fn (string $ability): bool => $member->tokenCan($ability));
     }
 
     final public function writes(): bool
@@ -102,6 +145,19 @@ abstract class McpTool extends Tool
         $value = $request->get($key);
 
         return is_string($value) ? ScrubMalformedInput::scrub(Str::trim($value)) : $value;
+    }
+
+    /**
+     * Refused rather than ignored, as what is posted without the pictures its caller meant to attach is
+     * announced all the same; only absent, null and [] read as "no pictures".
+     *
+     * @throws ValidationException
+     */
+    protected static function refuseImages(Request $request): void
+    {
+        if (! in_array($request->get('images'), [null, []], true)) {
+            throw ValidationException::withMessages(['images' => ['This tool does not take pictures: post the text alone.']]);
+        }
     }
 
     protected function refused(): Response

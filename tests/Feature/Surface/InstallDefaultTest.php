@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Tests\TestCase;
 
 /**
- * A fresh OpenPNE 4 install defaults to modern_only. The suite pins OPENPNE_SURFACE_MODE=classic_default
+ * A fresh OpenPNE install defaults to modern_only. The suite pins OPENPNE_SURFACE_MODE=classic_default
  * (phpunit.xml) so the legacy Classic tests keep their assumption — which masks the shipped default — so
  * it is asserted by re-reading the config file with that env override cleared, and the resolver contract
  * is asserted with the config set explicitly.

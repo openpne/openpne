@@ -10,7 +10,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `file` → OpenPNE 4 `files`, id and `name` (the storage/URL token) verbatim so file_bin
+ * OpenPNE 3 `file` → OpenPNE `files`, id and `name` (the storage/URL token) verbatim so file_bin
  * and every owning row resolve by id. OpenPNE 3 has no owner column, so the owner is resolved by
  * correlated subquery over ownedFileReferences(), then from the name for namePrefixOwners(); a file
  * no owner claims stays ownerless and private; an adminImage() is public regardless.

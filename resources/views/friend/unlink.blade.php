@@ -8,7 +8,7 @@
 
 @section('content')
     {{-- OpenPNE 3 unlinkInput.php's yesNo kind: the question is the heading, with one li per answer
-         and no body. Its "no" was a second form; here it stays the link every other OpenPNE 4
+         and no body. Its "no" was a second form; here it stays the link every other OpenPNE
          confirm page uses. --}}
     <x-classic.parts id="unlinkConfirmForm" name="yesNo">
         <x-slot:heading>

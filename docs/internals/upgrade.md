@@ -20,7 +20,7 @@ OpenPNE 3 `activity_data` is the timeline: hand-written posts, their replies, co
 was created. [`ActivityThread`](../../app/Upgrade/Steps/ActivityThread.php) routes a row by its
 thread root.
 
-- A reply takes the root's `public_flag`: the OpenPNE 4 thread is flat and gated as one audience,
+- A reply takes the root's `public_flag`: the OpenPNE thread is flat and gated as one audience,
   and OpenPNE 3 listed a reply under its root's flag as well.
 - Images, likes (`nice`, `foreign_table = 'A'`) and file ownership follow their activity through the
   same routing, read at run time, since nothing records where an activity went.
@@ -32,7 +32,7 @@ writes the row when a signup link or admin invite is issued, and `opAuthAdapter:
 it on the final step. `opActivateBehavior` appends `is_active = 1 OR is_active IS NULL` to every
 Member DQL SELECT, so the row is invisible and unusable in OpenPNE 3. But the register form saves
 nickname, password and address one request before activation, so an abandoned signup holds working
-credentials, and OpenPNE 4 gates login on the password and `is_login_rejected` alone. The upgrade
+credentials, and OpenPNE gates login on the password and `is_login_rejected` alone. The upgrade
 carries only rows matching `ActiveMember::predicate()` (the listener's condition verbatim, NULL
 included for a pre-3.6 schema).
 
@@ -51,7 +51,7 @@ the two cannot disagree.
 
 ## Terms
 
-`TermOverrideUpgrade` copies a value equal to the OpenPNE 3 seed too, even where OpenPNE 4 ships a
+`TermOverrideUpgrade` copies a value equal to the OpenPNE 3 seed too, even where OpenPNE ships a
 different default (`community` stays コミュニティ on a migrated site where a new site gets グループ).
 OpenPNE 3 cannot tell a seeded value from one an administrator chose, and members read the site's
 wording either way, so the row is the site's term; an operator who wants the new defaults clears the

@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Render-tests the OpenPNE 3 mail templates the translation step will copy unparsed, so an operator
- * sees a template OpenPNE 4 cannot render before the cutover (docs/internals/upgrade.md, "Source
+ * sees a template OpenPNE cannot render before the cutover (docs/internals/upgrade.md, "Source
  * preflight"). Locales are folded by the step's own expression: LIKE under the source collation
  * folds `JA_JP` to `ja`, where a PHP fold would not.
  */
@@ -62,7 +62,7 @@ final class MailTemplatePreflight
             }
 
             if (! in_array($folded, self::READ_LOCALES, true)) {
-                // Never read (OpenPNE 4 folds the recipient locale to ja/en before the lookup) and not
+                // Never read (OpenPNE folds the recipient locale to ja/en before the lookup) and not
                 // render-tested, since TermService has no terms for it and every `op_term.*` reference
                 // would look like a missing variable.
                 $warnings[] = new Warning(self::W_INERT_LOCALE, self::inertLocaleMessage($name, (string) $row->lang, $folded));
@@ -108,7 +108,7 @@ final class MailTemplatePreflight
         }
 
         // It renders in production; anything strict_variables now rejects is a variable or key the
-        // template references and OpenPNE 4 does not supply — which production would render as empty.
+        // template references and OpenPNE does not supply — which production would render as empty.
         $strict = new MailTemplateService(new MailTemplateRenderer(strictVariables: true));
 
         try {
@@ -169,7 +169,7 @@ final class MailTemplatePreflight
 
     public static function inertLocaleMessage(string $name, string $lang, string $locale): string
     {
-        return "mail template `{$name}` has a `{$lang}` translation, which migrates as locale `{$locale}` — OpenPNE 4 only ever"
+        return "mail template `{$name}` has a `{$lang}` translation, which migrates as locale `{$locale}` — OpenPNE only ever"
             .' reads ja and en, so the row is carried but never sent. Re-tag it in the source if it was meant to be one of those.';
     }
 
@@ -181,7 +181,7 @@ final class MailTemplatePreflight
     public static function unrenderableMessage(string $name, string $locale, MailTemplateFault $fault, string $detail): string
     {
         $consequence = $fault->blocksSending()
-            ? 'This mail cannot be sent until the template is fixed — resolve it before the cutover, in the source or in the OpenPNE 4 mail template editor.'
+            ? 'This mail cannot be sent until the template is fixed — resolve it before the cutover, in the source or in the new site\'s mail template editor.'
             : 'The mail still sends, rendering that reference as empty text.';
 
         return "mail template `{$name}` ({$locale}) does not render — {$fault->label()}: {$detail} The row migrates as-is. {$consequence}";

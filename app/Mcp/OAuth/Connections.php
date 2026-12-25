@@ -39,6 +39,7 @@ final class Connections
                     'host' => (string) parse_url((string) ($latest->client?->redirect_uris[0] ?? ''), PHP_URL_HOST),
                     'actor' => (int) $latest->user_id === (int) $viewer->getKey() ? null : MemberRefSerializer::ref($subjects[(int) $latest->user_id]),
                     'readOnly' => ! in_array(McpAbilities::WRITE, (array) $latest->scopes, true),
+                    'older' => McpAbilities::isOlderGrant((array) $latest->scopes),
                     'lastRenewedAt' => $latest->created_at?->toIso8601String(),
                 ];
             })

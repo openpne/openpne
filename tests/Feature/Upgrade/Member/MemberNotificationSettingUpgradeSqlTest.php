@@ -105,7 +105,7 @@ class MemberNotificationSettingUpgradeSqlTest extends UpgradeSqlTestCase
     {
         // Unknown is_send_ shapes (custom keys) and non-catalog names stay behind.
         $this->seedConfig(1, $this->memberId, 'is_send_customThing_web', '0');
-        $this->seedConfig(2, $this->memberId, 'is_send_pc_birthday_mail', '0'); // dropped: OpenPNE 4 sends no birthday mail
+        $this->seedConfig(2, $this->memberId, 'is_send_pc_birthday_mail', '0'); // dropped: OpenPNE sends no birthday mail
         $this->seedConfig(3, $this->memberId, 'language', 'ja_JP');
 
         $this->runUpgrade();
@@ -119,7 +119,7 @@ class MemberNotificationSettingUpgradeSqlTest extends UpgradeSqlTestCase
         $blankPc = $this->activeMember()->getKey();
         // No mobile row: OpenPNE 3 mailed the phone whatever the PC switch said, so no row is written and the default stays on.
         $onlyPcSwitch = $this->activeMember()->getKey();
-        // OpenPNE 4 has no email for these until they set one; the choice they made has to be there then.
+        // OpenPNE has no email for these until they set one; the choice they made has to be there then.
         $noAddress = $this->activeMember()->getKey();
         $blankMobile = $this->activeMember()->getKey();
         foreach ([

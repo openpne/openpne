@@ -5,7 +5,7 @@ namespace App\Upgrade;
 use App\Upgrade\Runner\ZeroDatePreflight;
 
 /**
- * How one OpenPNE 4 target column is filled from the OpenPNE 3 source row:
+ * How one OpenPNE target column is filled from the OpenPNE 3 source row:
  * either a straight copy of a source column, or a SQL expression over source columns.
  *
  * `uses` records which source columns an expression reads, so the matrix audit can

@@ -18,7 +18,7 @@ class UpgradeStatusCommand extends Command
     protected $signature = 'openpne:upgrade-status
         {--json : Emit the status as JSON instead of human-readable lines}';
 
-    protected $description = 'Report where the OpenPNE 3 → 4 upgrade of this site stands';
+    protected $description = 'Report where the upgrade of this site from OpenPNE 3 stands';
 
     public function handle(): int
     {

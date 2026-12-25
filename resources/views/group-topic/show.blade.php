@@ -4,7 +4,7 @@
 
 @section('content')
     {{-- OpenPNE 3 showSuccess.php hand-writes the article as a topicDetailBox with no id (the id is
-         OpenPNE 4's): one dl whose dt is the stacked datetime and whose dd holds the title, name
+         OpenPNE's): one dl whose dt is the stacked datetime and whose dd holds the title, name
          and body blocks, then the Edit button; deletion is reached from the edit screen, and a viewer
          who may delete but not edit (a sub-admin) gets a Delete button in its place. --}}
     <x-classic.parts id="communityTopic_show" name="topicDetailBox" :hand-written="true" :title="'['.$topic->group->name.'] '.__('%Topic%')">
@@ -87,7 +87,7 @@
                         <div class="body">
                             @include('group-topic._images', ['images' => $comment->images])
                             @include('group-topic._files', ['images' => $comment->images])
-                            <p class="text"><x-user-text :value="$comment->body" /></p>
+                            <p class="text">@if ($comment->pictureSticker?->file)<x-classic.picture-sticker :message="$comment" />@else<x-user-text :value="$comment->body" />@endif</p>
                             <x-link-card :record="$comment" />
                         </div>
                         <x-classic.reactions :item="$comment" :chips="$commentReactions[$comment->getKey()] ?? []" :friends="$commentFriendReactors[$comment->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="group.topics.comment.reactions" :params="$comment" :can-react="$canComment" :can-list="$canComment" />

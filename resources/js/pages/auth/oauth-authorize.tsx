@@ -148,12 +148,12 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
                                 checked={kind === 'self'}
                                 onChange={() => setKind('self')}
                                 label={t('As yourself')}
-                                description={t('Reads and writes under your name. What the AI writes is yours.')}
+                                description={t('Under your name it reads, posts, comments, reacts, edits your posts, votes and joins events. What the AI does counts as yours.')}
                             />
                         </RadioCardGroup>
                     )}
 
-                    {!offersAi && <p className="text-sm text-foreground">{t('Reads and writes under your name. What the AI writes is yours.')}</p>}
+                    {!offersAi && <p className="text-sm text-foreground">{t('Under your name it reads, posts, comments, reacts, edits your posts, votes and joins events. What the AI does counts as yours.')}</p>}
 
                     <CheckboxField
                         name="read_only"

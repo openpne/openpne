@@ -118,7 +118,7 @@ class TimelineComposeTest extends TestCase
         $this->actingAs($member)->get("/member/{$member->getKey()}/timeline")->assertOk()
             ->assertDontSee('data-timeline-compose', false)
             ->assertDontSee('counter.css', false)
-            ->assertDontSee(route('timeline.new'), false); // no OpenPNE 4 link either: OpenPNE 3 had no compose path here
+            ->assertDontSee(route('timeline.new'), false); // no OpenPNE link either: OpenPNE 3 had no compose path here
         $this->actingAs($member)->get(route('timeline.show', $post))->assertOk()
             ->assertDontSee('data-timeline-compose', false);
     }

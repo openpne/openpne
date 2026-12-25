@@ -6,7 +6,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `banner` → OpenPNE 4 `banners`. The I18n caption (banner_translation) is not carried: it
+ * OpenPNE 3 `banner` → OpenPNE `banners`. The I18n caption (banner_translation) is not carried: it
  * was an admin-only label, never rendered.
  */
 class BannerUpgrade extends UpgradeStep

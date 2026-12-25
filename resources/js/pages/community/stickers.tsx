@@ -40,7 +40,7 @@ export default function CommunityStickers() {
                 <Heading as="h2" variant="section">
                     {t('Add a sticker')}
                 </Heading>
-                <p className="mt-1 text-sm text-muted-foreground">{t('Members can send these in the talk of this %community%, and nowhere else.')}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{t('Members can send these in this %community%, and nowhere else.')}</p>
                 {stickers.length < limit ? (
                     <AddSticker url={url} nameLength={nameLength} />
                 ) : (

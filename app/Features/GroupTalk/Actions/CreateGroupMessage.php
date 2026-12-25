@@ -10,7 +10,7 @@ use App\Features\GroupTalk\GroupTalkRoomNotificationRows;
 use App\Features\GroupTalk\TalkReadCursor;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
-use App\Features\Stickers\PictureSticker;
+use App\Features\Stickers\SentSticker;
 use App\Features\Stickers\StickerLook;
 use App\Features\Timeline\Actions\ResolveMentions;
 use App\Files\PostImages;
@@ -65,16 +65,11 @@ class CreateGroupMessage
             'groupMessage',
             $images,
             persist: function () use ($author, $group, $body, $mentions, $mentionsRequired, $inReplyTo, $sticker, $poll): GroupMessage {
-                if ($sticker instanceof Sticker) {
-                    PictureSticker::hold($sticker);
-                }
-
                 $message = GroupMessage::create([
                     'group_id' => $group->getKey(),
                     'member_id' => $author->getKey(),
                     'body' => $body,
-                    'sticker' => $sticker instanceof StickerLook ? $sticker->value : null,
-                    'sticker_id' => $sticker instanceof Sticker ? $sticker->getKey() : null,
+                    ...SentSticker::columns($sticker),
                     'in_reply_to_id' => $inReplyTo?->getKey(),
                 ]);
                 CreatePoll::in($message, $poll);

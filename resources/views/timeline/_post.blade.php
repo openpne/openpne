@@ -1,7 +1,7 @@
 {{-- A single timeline post row, shared by the timeline screens and gadgets. OpenPNE 3 builds this
      DOM client-side (timelineTemplate); the Classic adapter renders the same shape server-side.
      The first control div always renders (OpenPNE 3 emits it empty for a public post); its visibility
-     span shows OpenPNE 3's friend/private callouts plus Open, the OpenPNE 4-native audience a
+     span shows OpenPNE 3's friend/private callouts plus Open, an audience OpenPNE 3 lacks and a
      member should see named. The delete control shows on the viewer's own posts, and on
      every row for an administrator.
 

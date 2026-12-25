@@ -100,7 +100,7 @@ class DirectMessageUpgradeSqlTest extends UpgradeSqlTestCase
     {
         $sender = Member::factory()->create();
         $recipient = Member::factory()->create();
-        // OpenPNE 3 wrote a send-list row for a draft too; OpenPNE 4 holds it on the message instead.
+        // OpenPNE 3 wrote a send-list row for a draft too; OpenPNE holds it on the message instead.
         $this->seedMessage(800, $sender->id, ['is_send' => 0]);
         $this->seedSendList(9000, $recipient->id, 800);
 

@@ -38,7 +38,7 @@ class IssueMcpToken
     public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null): NewAccessToken
     {
         $selector = $member instanceof Member ? MemberSelector::of($member) : $member;
-        $abilities = $readOnly ? [McpAbilities::READ] : [McpAbilities::READ, McpAbilities::WRITE];
+        $abilities = McpAbilities::granted($readOnly);
 
         return DB::transaction(function () use ($selector, $abilities, $session, $grant): NewAccessToken {
             if ($session !== null) {

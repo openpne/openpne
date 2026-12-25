@@ -33,6 +33,9 @@ class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'app';
 
+    /** Flashed by a write that may leave other writing on the page it came from, such as a sticker sent beside a draft. */
+    public const string KEEPS_WRITING = 'keeps_writing';
+
     public function handle(Request $request, Closure $next): Response
     {
         $response = ClassicOnlyHandoff::for($request) ?? parent::handle($request, $next);
@@ -47,7 +50,7 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * A refused submission is answered as it is, since the full load would take what was written with it. It goes out under
+     * A refused submission, or a write beside a draft, is answered as it is, since the full load would take what is written with it. It goes out under
      * the version the browser runs, so that the next visit loads the new one.
      *
      * Undoes the put-back of the page flash this visit pulled that Inertia added in 3.8, so it never lands in the stored session:
@@ -55,7 +58,7 @@ class HandleInertiaRequests extends Middleware
      */
     public function onVersionChange(Request $request, Response $response): Response
     {
-        if ($response instanceof JsonResponse && $response->headers->has(Header::INERTIA) && $request->hasSession() && $request->session()->has('errors')) {
+        if ($response instanceof JsonResponse && $response->headers->has(Header::INERTIA) && $request->hasSession() && $request->session()->hasAny(['errors', self::KEEPS_WRITING])) {
             $page = $response->getData();
             $page->version = $request->header(Header::VERSION, '');
 

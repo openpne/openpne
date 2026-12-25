@@ -85,7 +85,8 @@ class StoreEventRequest extends FormRequest
             // Date-only (no time): OpenPNE 3's form is a date widget, and isClosed/isExpired add a
             // whole day, so a time component would shift the join window.
             'application_deadline' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
-            'capacity' => ['nullable', 'integer', 'min:0'],
+            // The column's own ceiling.
+            'capacity' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
             // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3, and on what is
             // made from one. The form names it, so the body keeps it when that event has gone since.
             'format' => ['sometimes', Rule::in([

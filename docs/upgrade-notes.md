@@ -192,6 +192,19 @@ the rest. Class names leave out the leading `App\`.
   pictures, goes back to `TimelinePostSerializer::entry()` in `HomeSerializer::dashboard()`, which no longer takes the viewer,
   and loads the relations in `HomeFeed::summaries()`, which was `take()`.
 - **`SiteIcon::faviconUrl()`** and **`GadgetLayout::isSelectable()`**, which nothing used, are gone.
+- **Comments and timeline replies may be stickers** ([stickers.md](internals/stickers.md)).
+  - `Create…Comment`, `SubmitEventComment` and `CreateReply` take a `StickerLook`, a `Models\Sticker` or `null` as
+    their last argument, which a class of the site's own that extends one needs too.
+  - A React page of the site's own that uses `useCommentForm()` gives it the page's `stickers`, or `null`, as the second argument,
+    and one that draws `CommentTools` gives that `stickers` and `held`. One that draws comments itself shows a sticker as its
+    words until it draws `components/stickers/sent-sticker`.
+  - A group's stickers no longer need its talk: their screen stays while `stickers` and `group` are on.
+- **MCP tools of the site's own.** `add-reaction`, `remove-reaction`, `post-comment`, `edit-post`, `read-post-source`,
+  `post-timeline-post`, `post-topic`, `post-event`, `edit-event`, `set-event-participation` and `vote-in-poll` are now
+  tools of OpenPNE: rename one of the site's that has such a name. `refuseImages()` moved from `Mcp\Tools\DiaryTool` up to
+  `McpTool`, so a class of the site's that extends `McpTool` and has a `private` method of that name stops with a fatal error:
+  delete the copy. A tool of the site's own needs no `#[AsMember]`, which would hide it from every token made before; add its name to
+  `BEFORE_MEMBER` in `ToolDeclarationTest`.
 
 ## 4.0.0-alpha.5
 

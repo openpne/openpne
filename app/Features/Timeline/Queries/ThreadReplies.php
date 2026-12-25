@@ -20,7 +20,7 @@ class ThreadReplies
         return SettledFeed::wholePage(
             TimelinePost::query()->where('in_reply_to_id', $root->getKey())->whereNotNull('created_at'),
             $after,
-            with: ['member', 'images.file', 'mentions'],
+            with: ['member', 'images.file', 'mentions', 'pictureSticker.file'],
         );
     }
 }

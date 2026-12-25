@@ -41,7 +41,7 @@
                 <input type="hidden" name="page" value="{{ $page }}">
                 {{-- OpenPNE 3's appoint/take-over forms: the nominee as the table's firstRow (photo +
                      nickname, both linking to the profile). They pass no body option (no .block);
-                     the question is an OpenPNE 4 addition. --}}
+                     the question is an addition. --}}
                 <table>
                     <tr>
                         <th>{{ __('Photo') }}</th>

@@ -25,7 +25,7 @@ class UpgradeFromThreeCommand extends Command
         {--processes=1 : PHP processes hashing the passwords at once; the number of CPU cores is a good value}
         {--json : Emit the run report as JSON instead of human-readable lines}';
 
-    protected $description = 'Migrate OpenPNE 3 data into the OpenPNE 4 schema (single site)';
+    protected $description = 'Migrate OpenPNE 3 data into this site (single site)';
 
     public function handle(): int
     {

@@ -61,7 +61,7 @@ Whether names are shown is the author's choice, on by default, said on the poll 
 Off, nobody is told who chose what, the author included: `PollSerializer` sends no faces and `/polls/{id}/voters`
 answers 404. A guest who may read the post sees the numbers and never a name.
 
-The MCP tools read a poll under the same two rules and vote in none ([mcp.md](mcp.md#polls-and-stickers)).
+The MCP tools read a poll under the same two rules, and only a person's own account votes with them ([mcp.md](mcp.md#polls-and-stickers)).
 
 ## Reading a page of them
 

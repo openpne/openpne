@@ -54,7 +54,7 @@ const post: TimelinePostEntry = {
     files: [],
     mentions: [],
     tags: [],
-    linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
+    sticker: null, stickerPicture: null, linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-05T12:00:00+09:00',
     reactions: [],
@@ -62,7 +62,7 @@ const post: TimelinePostEntry = {
 };
 
 function renderShow(canPost: boolean, over: Record<string, unknown> = {}) {
-    inertia.page = { component: 'timeline/show', url: '/timeline/7', props: { enabledFeatures: { polls: true }, post, replies: { data: [] }, landedOn: null, viewerId: 1, canPost, reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', ...over } };
+    inertia.page = { component: 'timeline/show', url: '/timeline/7', props: { enabledFeatures: { polls: true }, post, replies: { data: [] }, landedOn: null, viewerId: 1, canPost, stickers: null, reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', ...over } };
 
     return renderWithProviders(<TimelineShow />);
 }

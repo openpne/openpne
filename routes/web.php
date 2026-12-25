@@ -333,7 +333,7 @@ Route::get('/leave', fn () => redirect()->route('member.config', ['category' => 
     ->name('member.leave_compat');
 
 // OpenPNE 3 sites carrying the notification extension served its settings at
-// member/configNotification (a global-fallback URL, no named route); OpenPNE 4 serves them as
+// member/configNotification (a global-fallback URL, no named route); OpenPNE serves them as
 // the member-config notification category.
 Route::get('/member/configNotification', fn () => redirect()->route('member.config', ['category' => 'notification']))
     ->name('member.config_notification_compat');
@@ -1018,7 +1018,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/{group}/cover', [GroupCoverController::class, 'update'])->whereNumber('group')->name('group.cover.update');
         Route::delete('/{group}/cover', [GroupCoverController::class, 'destroy'])->whereNumber('group')->name('group.cover.destroy');
 
-        Route::middleware([EnsureFeatureEnabled::class.':stickers', EnsureFeatureEnabled::class.':groupTalk'])->controller(GroupStickerController::class)->group(function () {
+        Route::middleware(EnsureFeatureEnabled::class.':stickers')->controller(GroupStickerController::class)->group(function () {
             Route::get('/{group}/stickers', 'index')->whereNumber('group')->name('group.stickers.index');
             Route::post('/{group}/stickers', 'store')->whereNumber('group')->middleware('throttle:posting')->name('group.stickers.store');
             Route::post('/{group}/stickers/{sticker}', 'update')->whereNumber(['group', 'sticker'])->name('group.stickers.update');

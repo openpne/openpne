@@ -6,7 +6,7 @@ namespace App\Upgrade;
  * The OpenPNE 3 rows that hang on another source row: a comment on its diary, an attachment on its
  * post and its file. OpenPNE 3 declares each as a foreign key, but a table an old plugin created
  * without one, or a site converted from OpenPNE 2, holds rows whose parent is gone. OpenPNE 3 shows
- * none of them and OpenPNE 4's own key refuses them, so they are left behind and
+ * none of them and OpenPNE's own key refuses them, so they are left behind and
  * OrphanRowPreflight counts them. References onto `member` are ActiveMember's.
  */
 final class SourceParents
