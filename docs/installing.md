@@ -613,6 +613,85 @@ REDIS_PREFIX=sns-example-com-
   about 15 seconds: `REDIS_TIMEOUT` (3 seconds) for a connection and `REDIS_READ_TIMEOUT` (5 seconds) for an
   answer, each tried again.
 
+### Live updates (optional)
+
+A talk or a message conversation that is open on Modern asks the site every 8 seconds whether something new was written. Where
+a process can be kept running, it is told at once instead, and asks once a minute besides. In `.env`, with a secret of the
+site's own (`openssl rand -hex 32`):
+
+```ini
+OPENPNE_LIVE_URL=http://127.0.0.1:7070
+OPENPNE_LIVE_SECRET=...
+```
+
+The process reads the same file, and holds the connections of the open pages, up to 950:
+
+```ini
+# /etc/systemd/system/openpne-live.service
+[Unit]
+Description=OpenPNE live updates
+After=network.target
+
+[Service]
+# What the site needs: the hub as the site user, started again whenever it exits. It answers on
+# this server alone; members reach it through the web server.
+User=openpne
+Group=openpne
+ExecStart=/usr/bin/php -n /srv/openpne/site/bin/live-hub.php --listen=127.0.0.1:7070
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`-n` leaves out PHP's extensions, none of which it needs, and with them half its memory. For nginx, inside `server`:
+
+```nginx
+    location = /.well-known/mercure {
+        proxy_pass http://127.0.0.1:7070;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        # What was told goes out at once, and a connection stays open for as long as the page.
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        # Yours: nginx keeps this much for each open page, and the messages are a few bytes.
+        proxy_buffer_size 1k;
+        gzip off;
+    }
+```
+
+```bash
+sudo systemctl enable --now openpne-live
+sudo systemctl reload nginx
+php artisan openpne:check --only=web     # as the site user: says whether both ways to it work
+```
+
+- **HTTP/2** (`http2 on;` beside `listen 443 ssl`) keeps the connections of one browser from using up the six it allows a site.
+- nginx needs a connection to the browser and one to the hub for each open page: raise `worker_connections` for many.
+- **Apache** gives each open page a thread or a process of its own for as long as it is open. Leave this off there, or put
+  nginx in front.
+- **Behind a CDN or a proxy**, that one has to pass the answer on as it comes, and leave the connection open for a minute without
+  a word.
+- While the process is stopped, pages go back to asking every 8 seconds. Restart it after an update.
+- **More than 950 open pages**: `--workers=4` holds four times as many, and 16 is the most. It needs PHP's `pcntl`, which `php -n` has on Debian
+  and Ubuntu.
+
+**Several sites on one server** can share one process. Give each a secret of its own and the same `OPENPNE_LIVE_URL`, and
+start the process, as a user of its own, with a file that has a line for each site, its `APP_URL` and its secret:
+
+```
+https://sns.example.com 5f0c...
+https://club.example.org 9b71...
+```
+
+```
+ExecStart=/usr/bin/php -n /srv/openpne/live-hub.php --listen=127.0.0.1:7070 --sites=/etc/openpne-live-sites
+```
+
+The file is read again when it changes, so a site is added or taken out without a restart. Let only that user read it. No site hears of
+another's messages, as each proves itself with its own secret. The script needs nothing beside it, so a copy outside the sites will do.
+
 ## 7. Mail
 
 Until mail is set up, `MAIL_MAILER=log` sends nothing, and the site still says a message was sent

@@ -939,6 +939,30 @@ class CheckCommandTest extends TestCase
         $this->assertStringNotContainsString('sentinel-Pa55word', $output);
     }
 
+    /** @return iterable<string, array{array<string, int|null>, string, string}> */
+    public static function liveCases(): iterable
+    {
+        $secret = str_repeat('s', 32);
+        yield 'both ways work' => [[], $secret, '[ OK ] An open talk or message conversation is told at once'];
+        yield 'a short secret' => [[], 'short', '[FAIL] OPENPNE_LIVE_URL is set, but OPENPNE_LIVE_SECRET has fewer than 32 characters'];
+        yield 'not running' => [['hub' => null], $secret, '[WARN] bin/live-hub.php does not answer at http://127.0.0.1:7070'];
+        yield 'another secret' => [['hub' => 401], $secret, '[FAIL] bin/live-hub.php answers 401'];
+        yield 'the web server does not pass it on' => [['live' => 404], $secret, '[FAIL] /.well-known/mercure answers 404'];
+    }
+
+    /** @param array<string, int|null> $host */
+    #[DataProvider('liveCases')]
+    public function test_the_way_to_the_live_hub_is_tried_from_php_and_from_the_web(array $host, string $secret, string $expected): void
+    {
+        $this->installEnv();
+        $this->fakeHost($host);
+        $this->assertStringNotContainsString('live-hub', $this->runCheck(['--only' => 'web']));
+
+        config(['openpne.live.url' => 'http://127.0.0.1:7070', 'openpne.live.secret' => $secret]);
+
+        $this->assertStringContainsString($expected, $this->runCheck(['--only' => 'web']));
+    }
+
     public function test_a_web_php_running_as_another_user_fails(): void
     {
         $this->skipUnlessModeBitsBind();
@@ -1287,13 +1311,16 @@ class CheckCommandTest extends TestCase
      */
     private function fakeHost(array $host = []): void
     {
-        $host += ['root' => 'public', 'deny' => true, 'status' => null, 'php' => [], 'up' => [200, '{}'], 'parent' => 'deny'];
+        $host += ['root' => 'public', 'deny' => true, 'status' => null, 'php' => [], 'up' => [200, '{}'], 'parent' => 'deny', 'hub' => 200, 'live' => 401];
         $layout = $this->layout;
         // Http::fake() adds to the stubs already there, the first that answers winning.
         Http::swap(new HttpFactory($this->app->make(Dispatcher::class)));
 
         Http::fake(function (Request $request) use ($host, $layout) {
             $url = $request->url();
+            if (str_starts_with($url, 'http://127.0.0.1:7070/')) {
+                return $host['hub'] === null ? (Http::failedConnection())($request) : Http::response('', $host['hub']);
+            }
             if (str_starts_with($url, self::PARENT_URL.'/')) {
                 $path = substr($url, strlen(self::PARENT_URL));
                 $inSite = str_starts_with($path, '/site/') || str_starts_with($path, '/'.SiteLayout::DATA_DIRECTORY.'/');
@@ -1310,6 +1337,9 @@ class CheckCommandTest extends TestCase
             }
             if (is_int($host['status']) && str_ends_with($path, '.txt')) {
                 return Http::response('<html>elsewhere</html>', $host['status'], $host['status'] === 301 ? ['Location' => 'https://www.sns.example.com/'] : []);
+            }
+            if (str_starts_with($path, '/.well-known/mercure')) {
+                return Http::response('', $host['live']);
             }
             if ($path === '/up') {
                 return Http::response($host['up'][1], $host['up'][0]);

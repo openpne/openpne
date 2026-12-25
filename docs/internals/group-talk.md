@@ -47,8 +47,8 @@ it was taken from. A cursor is a **position, not a permission**: the group's rea
 decided the audience, so an unparseable cursor is read as none, and one taken from another group names
 an instant in this group's conversation, never a foreign row.
 
-Live updates are a **poll**, not SSE or WebSockets, which would need a resident process the
-single-site hosting contract does not have.
+What arrives is found by a **poll**. A site that can keep a process running has the open pages told when to
+ask ([live-updates.md](live-updates.md)); nothing else about the poll changes with it.
 
 ### Two windows, never mixed
 

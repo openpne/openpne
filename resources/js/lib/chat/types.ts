@@ -1,3 +1,4 @@
+import type { LiveTicket } from '@/lib/live';
 import type { ReactionChip } from '@/lib/reactions/types';
 
 export type ChatReactionChip = ReactionChip;
@@ -25,6 +26,8 @@ export interface ChatPage<M extends ChatStreamRow> {
     touched?: M[];
     /** The reaction watermark to come back with. */
     reactionsVersion?: number;
+    /** Only for a poll that asked for one; null where the site has no hub any more. */
+    live?: LiveTicket | null;
 }
 
 /**

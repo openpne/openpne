@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 /**
  * Pins the seam rule: App\Outbound alone may fetch a URL a member supplied, since SSRF defence is
- * only the property that every such fetch went through the guard; App\Files\Imgproxy dials one operator-configured address, and App\SiteCheck\SiteFetcher the
+ * only the property that every such fetch went through the guard; App\Files\Imgproxy and App\Live\LiveHub each dial one operator-configured address, and App\SiteCheck\SiteFetcher the
  * site's own and its operator-given parent. Stream wrappers and raw sockets are forbidden too, as they
  * dereference a URL just as well.
  */
@@ -27,6 +27,7 @@ class OutboundEgressBoundaryTest extends TestCase
     private const EGRESS_ALLOWLIST = [
         'Outbound',
         'Files/Imgproxy/ImgproxyImageProcessor.php',
+        'Live/LiveHub.php',
         'SiteCheck/SiteFetcher.php',
     ];
 

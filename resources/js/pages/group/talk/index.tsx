@@ -18,6 +18,7 @@ import { atFoot, useChatPosition } from '@/lib/chat/use-chat-position';
 import { useChatStream } from '@/lib/chat/use-chat-stream';
 import { useScrollDay } from '@/lib/chat/use-scroll-day';
 import { useMarkRead } from '@/lib/chat/use-mark-read';
+import type { LiveTicket } from '@/lib/live';
 import { jumpToUnreadPhrase } from '@/lib/count-phrase';
 import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
@@ -63,6 +64,8 @@ interface TalkProps extends PageProps {
      * (docs/internals/group-talk.md, "The version is the second watermark").
      */
     reactionsVersion: number;
+    /** Lets the page hear at once of something new; null on a site without a hub (lib/live.ts). */
+    live: LiveTicket | null;
     /** The one set the site offers (docs/internals/reactions.md, "The vocabulary"). */
     reactionVocabulary: ReactionOption[];
     /** What a sticker may be made of; null while the site has them switched off. */
@@ -141,7 +144,7 @@ export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, isMember, joinPending, notifyLevel, newMessagesNotified, talkUnreadSnapshot, unreadDigest, reactionsVersion, reactionVocabulary, stickers, enabledFeatures } =
+    const { group, page, anchor, canPost, isMember, joinPending, notifyLevel, newMessagesNotified, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -161,7 +164,7 @@ export default function GroupTalkIndex() {
         }),
         [group.id, reactionsVersion],
     );
-    const stream = useChatStream(endpoints, page, reactionEndpoints);
+    const stream = useChatStream(endpoints, page, reactionEndpoints, live);
     const messages = stream.messages;
     const streamSend = stream.send;
     const generation = stream.generation;
@@ -170,7 +173,7 @@ export default function GroupTalkIndex() {
 
     // Reported only from the foot of the live window (docs/internals/group-talk.md, "Mark-read is
     // client-named, server-resolved, and monotonic").
-    useMarkRead(`/groups/${group.id}/talk/read`, messages[messages.length - 1]?.id, isMember && position.atEnd);
+    useMarkRead(`/groups/${group.id}/talk/read`, messages[messages.length - 1]?.id, isMember && position.atEnd, stream.isLive);
 
     // The line and the banner below come off the render-time snapshot, which only the reload after a
     // history restore rewrites (docs/internals/group-talk.md, "The divider is a snapshot, and the

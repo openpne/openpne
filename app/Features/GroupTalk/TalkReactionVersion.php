@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupTalk;
 
+use App\Live\LiveHub;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use Illuminate\Support\Facades\DB;
@@ -32,5 +33,7 @@ final class TalkReactionVersion
         $version = DB::table('groups')->where('id', $message->group_id)->value('talk_reaction_seq');
 
         DB::table('group_messages')->where('id', $message->getKey())->update(['reactions_version' => $version]);
+
+        LiveHub::changed(LiveHub::room((int) $message->group_id));
     }
 }

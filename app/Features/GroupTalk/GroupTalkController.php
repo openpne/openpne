@@ -30,6 +30,7 @@ use App\Http\Requests\GroupTalk\MarkTalkReadRequest;
 use App\Http\Requests\GroupTalk\StoreGroupMessageRequest;
 use App\Http\Requests\GroupTalk\UpdateGroupMessageRequest;
 use App\LinkCard\LinkCardSync;
+use App\Live\LiveHub;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
 use App\Models\Group;
@@ -151,6 +152,7 @@ class GroupTalkController extends Controller
             'openSections' => GroupPlace::openSections($group, $viewer),
             // Sent whether or not reactions are on: a late link card is reported through it too.
             'reactionsVersion' => $reactionsVersion,
+            'live' => LiveHub::ticket(LiveHub::room((int) $group->getKey()), $viewer),
         ];
 
         // Absent rather than null below the threshold, where no digest query runs at all.
@@ -266,6 +268,9 @@ class GroupTalkController extends Controller
 
         if ($reactionsAfter !== null) {
             $payload += $this->touched($touched($group, $reactionsAfter), $group, $permissions, $snapshot ?? 0, $reactions, $replies);
+        }
+        if ($request->boolean('live')) {
+            $payload['live'] = LiveHub::ticket(LiveHub::room((int) $group->getKey()), $viewer);
         }
 
         return response()->json($payload);
