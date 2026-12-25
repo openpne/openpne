@@ -1,7 +1,8 @@
-import type { ComponentProps } from 'react';
+import { type ComponentProps, type RefObject, useRef } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { Tip } from '@/components/ui/tooltip';
+import { focusHolder, returnFocus } from '@/lib/return-focus';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { cn } from '@/lib/utils';
 
@@ -26,13 +27,24 @@ export function focusDialogOnTouch(event: Event) {
 /**
  * Below sm it anchors near the top rather than the vertical center: the soft keyboard shrinks the
  * visual viewport from the bottom and would cover a centered panel. A short window scrolls it.
+ *
+ * Closed, it gives the focus back to what it was opened from, which Radix does only for a `DialogTrigger`.
  */
 export function DialogContent({
     className,
     children,
     closeLabel = 'Close',
+    focusAfter,
+    onOpenAutoFocus,
+    onCloseAutoFocus,
     ...props
-}: ComponentProps<typeof DialogPrimitive.Content> & { closeLabel?: string }) {
+}: ComponentProps<typeof DialogPrimitive.Content> & {
+    closeLabel?: string;
+    /** Where the focus goes when what opened the dialog is gone by then, as a button that its answer replaces is. */
+    focusAfter?: RefObject<HTMLElement | null>;
+}) {
+    const opener = useRef<HTMLElement | null>(null);
+
     return (
         <DialogPrimitive.Portal>
             <DialogPrimitive.Overlay className="fixed inset-screen z-50 bg-black/50 backdrop-blur-sm" />
@@ -41,6 +53,22 @@ export function DialogContent({
                     'fixed left-1/2 top-[calc(6rem+var(--viewport-pan,0px))] z-50 max-h-[calc(100dvh-7rem)] overflow-y-auto w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 rounded-card border border-border bg-background p-4 shadow-xl outline-none sm:top-[calc(50%+var(--viewport-pan,0px))] sm:-translate-y-1/2',
                     className,
                 )}
+                onOpenAutoFocus={(event) => {
+                    opener.current = focusHolder();
+                    onOpenAutoFocus?.(event);
+                }}
+                onCloseAutoFocus={(event) => {
+                    onCloseAutoFocus?.(event);
+                    if (event.defaultPrevented) {
+                        return;
+                    }
+                    if (returnFocus(opener.current)) {
+                        event.preventDefault();
+                    } else if (focusAfter?.current) {
+                        event.preventDefault();
+                        focusAfter.current.focus();
+                    }
+                }}
                 {...props}
             >
                 {children}

@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
 import { useConfirm } from '@/components/confirm-dialog';
@@ -51,6 +51,7 @@ export default function CommunityManage() {
         }
     };
     const [nominee, setNominee] = useState<CommunityMemberRow | null>(null);
+    const pending = useRef<HTMLSpanElement>(null);
 
     return (
         <>
@@ -91,7 +92,7 @@ export default function CommunityManage() {
                                     )}
                                     {viewerRole === 'admin' && member.id === pendingAdminId && (
                                         <>
-                                            <span className="shrink-0 text-xs text-muted-foreground">{t('Transfer pending')}</span>
+                                            <span ref={pending} tabIndex={-1} className="shrink-0 text-xs text-muted-foreground outline-none">{t('Transfer pending')}</span>
                                             <Button type="button" size="sm" variant="secondary" onClick={() => post('transfer/cancel', member.id)}>
                                                 {t('Cancel transfer request')}
                                             </Button>
@@ -117,6 +118,7 @@ export default function CommunityManage() {
                 submitLabel={t('Transfer')}
                 url={`/groups/${group.id}/members/transfer`}
                 data={nominee ? { member_id: nominee.id, page: members.meta.currentPage } : {}}
+                focusAfter={pending}
             />
         </>
     );
