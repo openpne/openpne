@@ -23,7 +23,7 @@ class VerifyUpgradeCommand extends Command
         {--source-database= : Database the OpenPNE 3 source was restored into (same MySQL instance)}
         {--json : Emit the report as JSON instead of human-readable lines}';
 
-    protected $description = 'Verify an OpenPNE 3 → 4 migration (row-count parity + file_bin integrity)';
+    protected $description = 'Verify a migration from OpenPNE 3 (row-count parity + file_bin integrity)';
 
     public function handle(): int
     {

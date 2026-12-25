@@ -412,7 +412,7 @@ new one read alike; a row whose template, parameters or `uri` cannot be read kee
 
 ## The community timeline was replaced by group talk
 
-This version first kept a community's posts in this table, apart from the site-wide ones by an exclusion
+OpenPNE's Laravel version first kept a community's posts in this table, apart from the site-wide ones by an exclusion
 in every feed. They are talk messages now ([group-talk.md](group-talk.md)), so **the table holds one
 audience again** and no feed carries an exclusion.
 

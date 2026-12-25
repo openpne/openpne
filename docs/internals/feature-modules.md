@@ -121,7 +121,7 @@ are served?" and "which surface is the default?" into one setting. It is **DB-au
 [`SnsSettingKey::SurfaceMode`](../../app/Support/SnsSettingKey.php) in `sns_settings`,
 read through [`SnsSettingService`](../../app/Services/SnsSettingService.php), with
 `config('openpne.surface_mode')` as the absent-row fallback only (not a competing env
-tier). A fresh install has no row and resolves to the config default; the OpenPNE 3 → 4
+tier). A fresh install has no row and resolves to the config default; the OpenPNE 3
 upgrade writes a `classic_default` row so a migrated site keeps its Classic look
 ([`UpgradeRunner`](../../app/Upgrade/Runner/UpgradeRunner.php)). A live site is switched from the
 admin panel's Basic SNS settings page or by `openpne:surface-mode`, both through

@@ -131,13 +131,13 @@ return [
     |   classic_only    Classic only, phone clients included; the Modern surface
     |                   and its admin / member settings are hidden.
     |   classic_default Classic and Modern coexist; an undecided viewer (and the
-    |                   root landing) gets Classic — the OpenPNE 3 -> 4 default.
+    |                   root landing) gets Classic — the default after an OpenPNE 3 upgrade.
     |   modern_default  Classic and Modern coexist; an undecided viewer gets Modern.
     |
     | This value is only the ABSENT-ROW fallback: sns_settings is the authoritative
     | store (SnsSettingKey::SurfaceMode), not a competing env tier. A fresh install
     | has no row and resolves to this — modern_only, since a new OpenPNE site has no
-    | Classic heritage. The OpenPNE 3 -> 4 upgrade instead writes a classic_default row
+    | Classic heritage. The OpenPNE 3 upgrade instead writes a classic_default row
     | so a migrated site keeps its Classic look. Change a live site under Settings >
     | Basic SNS settings in the admin panel, or with `php artisan openpne:surface-mode`.
     | See docs/internals/feature-modules.md, "Surface selection".

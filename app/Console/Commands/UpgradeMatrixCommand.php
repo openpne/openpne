@@ -13,7 +13,7 @@ class UpgradeMatrixCommand extends Command
 {
     protected $signature = 'openpne:upgrade-matrix';
 
-    protected $description = 'Render the OpenPNE 3 → 4 upgrade mapping matrix as Markdown';
+    protected $description = 'Render the OpenPNE 3 upgrade mapping matrix as Markdown';
 
     public function handle(): int
     {

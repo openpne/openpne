@@ -1,6 +1,6 @@
-# OpenPNE 3 → 4 upgrade
+# OpenPNE 3 upgrade
 
-This directory holds the OpenPNE 3 → 4 data upgrade SSoT consumed by `App\Upgrade`.
+This directory holds the OpenPNE 3 data upgrade SSoT consumed by `App\Upgrade`.
 
 ## `openpne3-schema.sql`
 

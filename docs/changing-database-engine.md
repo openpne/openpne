@@ -127,7 +127,7 @@ the command creates the schema in it, not the database itself.
 ```console
 $ php artisan openpne:copy-database \
     --from=sqlite --from-database=/path/to/database.sqlite \
-    --to=mysql --to-database=openpne
+    --to=mysql --to-database=openpne_mysql
 ```
 
 Files larger than the server's `max_allowed_packet` (16 MB on MariaDB and 64 MB on MySQL by default)
@@ -177,5 +177,5 @@ before any row is written:
   schema is created and before any row is written, so running it again needs no cleanup.
 
 Extra *tables on the source* are the one exception — after an OpenPNE 3 upgrade the OpenPNE 3 tables
-are still there, and they are no part of this version's schema. The command names each one it leaves
+are still there, and they are not OpenPNE's own. The command names each one it leaves
 behind rather than copying it or passing over it in silence.
