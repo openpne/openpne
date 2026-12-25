@@ -16,6 +16,8 @@ interface Step {
     text: string;
     screen: ScreenRow | null;
     createsGroup: boolean;
+    /** Left to whoever runs the server: no screen of the panel sets it. */
+    onServer: boolean;
 }
 
 interface Statistic {
@@ -74,9 +76,11 @@ function FirstSteps({ steps }: { steps: Step[] }) {
                 </Heading>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-                {t(
-                    'Each line goes once it is done. Those that name .env are for whoever runs the server, where php artisan openpne:check tells more.',
-                )}
+                {steps.some((step) => step.onServer)
+                    ? t(
+                          'Each line goes once it is done. Those that name .env are for whoever runs the server, where php artisan openpne:check tells more.',
+                      )
+                    : t('Each line goes once it is done.')}
             </p>
             <ul className="mt-3 divide-y divide-border">
                 {steps.map((step) => (

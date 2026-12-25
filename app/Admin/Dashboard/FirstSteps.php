@@ -23,13 +23,18 @@ final class FirstSteps
 {
     public function __construct(private readonly Member $actor) {}
 
-    /** @return list<array{text: string, screen: array{label: string, url: string, inApp: bool}|null, createsGroup: bool}> */
+    /** @return list<array{text: string, screen: array{label: string, url: string, inApp: bool}|null, createsGroup: bool, onServer: bool}> */
     public function toProps(): array
     {
-        $steps = array_map(static fn (Finding $finding): array => self::step(
-            CheckCommand::translate('check.'.$finding->message, $finding->replace, app()->getLocale()),
-            in_array($finding->id, ['site.name', 'site.admin_mail'], true) ? SnsBaseSettings::class : null,
-        ), $this->findings());
+        $steps = array_map(static function (Finding $finding): array {
+            $inPanel = in_array($finding->id, ['site.name', 'site.admin_mail'], true);
+
+            return self::step(
+                CheckCommand::translate('check.'.$finding->message, $finding->replace, app()->getLocale()),
+                $inPanel ? SnsBaseSettings::class : null,
+                onServer: ! $inPanel,
+            );
+        }, $this->findings());
 
         if ($this->alone()) {
             // Ahead of the invitation: whoever registers before it exists is not in it.
@@ -56,11 +61,12 @@ final class FirstSteps
 
     /**
      * @param  class-string|null  $screen
-     * @return array{text: string, screen: array{label: string, url: string, inApp: bool}|null, createsGroup: bool}
+     * @param  bool  $onServer  nobody can do it in the panel
+     * @return array{text: string, screen: array{label: string, url: string, inApp: bool}|null, createsGroup: bool, onServer: bool}
      */
-    private static function step(string $text, ?string $screen, bool $createsGroup = false): array
+    private static function step(string $text, ?string $screen, bool $createsGroup = false, bool $onServer = false): array
     {
-        return ['text' => $text, 'screen' => $screen === null ? null : AdminApp::link($screen), 'createsGroup' => $createsGroup];
+        return ['text' => $text, 'screen' => $screen === null ? null : AdminApp::link($screen), 'createsGroup' => $createsGroup, 'onServer' => $onServer];
     }
 
     /** @return list<Finding> */
