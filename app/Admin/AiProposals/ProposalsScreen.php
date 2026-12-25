@@ -8,7 +8,9 @@ use App\Admin\Members\MemberListScreen;
 use App\Admin\Screen;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationText;
+use App\Features\AiProposals\ProposableSetting;
 use App\Features\AiProposals\ProposalAction;
+use App\Features\AiProposals\ProposalLeave;
 use App\Features\AiProposals\ProposalState;
 use App\Features\AiProposals\ProposedPost;
 use App\Features\AiProposals\Standing;
@@ -76,10 +78,11 @@ final class ProposalsScreen extends Screen
                 ->map(static fn (AiProposal $proposal): array => [
                     'id' => $proposal->id,
                     'title' => self::title($proposal),
-                    'member' => $proposal->action === ProposalAction::StopLogin ? null : self::upright($proposal->member?->name),
+                    'member' => in_array($proposal->action, [ProposalAction::StopLogin, ProposalAction::ChangeSetting], true) ? null : self::upright($proposal->member?->name),
                     'approved' => $proposal->state === ProposalState::Approved,
                     'by' => self::upright($proposal->decider?->name),
                     'at' => self::time($proposal->decided_at),
+                    'change' => self::settled($proposal),
                 ])->all(),
         ];
     }
@@ -87,16 +90,20 @@ final class ProposalsScreen extends Screen
     /** @return Builder<Member> */
     private static function proposers(): Builder
     {
-        return Member::query()->whereNotNull('proposes_since');
+        return Member::query()->where(static fn (Builder $any) => $any->whereNotNull(ProposalLeave::Posts->value)->orWhereNotNull(ProposalLeave::Settings->value));
     }
 
-    /** @return array{name: string, url: string, owner: string|null} */
+    /** @return array{name: string, url: string, owner: string|null, about: list<string>} */
     private static function account(Member $account): array
     {
         return [
             'name' => self::upright($account->name),
             'url' => MemberListScreen::urlFor($account),
             'owner' => $account->isAiAccount() ? self::upright(AdminOperationText::member($account->owner, (int) $account->owner_member_id)) : null,
+            'about' => array_map(static fn (ProposalLeave $about): string => match ($about) {
+                ProposalLeave::Posts => __('Posts and logins'),
+                ProposalLeave::Settings => __('Settings'),
+            }, array_values(array_filter(ProposalLeave::cases(), $account->mayPropose(...)))),
         ];
     }
 
@@ -126,10 +133,45 @@ final class ProposalsScreen extends Screen
                 'quote' => $named['quote'],
                 'post' => $named['post'] === null ? null : self::post($named['post']),
             ], $standing->posts),
-            'category' => $proposal->category->label(),
+            'change' => $standing->change === null ? null : self::change($standing->change),
+            'category' => $proposal->action === ProposalAction::ChangeSetting ? null : $proposal->category->label(),
             'explanation' => $proposal->explanation,
             'obstacle' => $standing->obstacle,
             'shown' => $standing->digest(),
+        ];
+    }
+
+    /**
+     * @param  array{setting: ProposableSetting, now: string, after: string}  $change
+     * @return array<string, mixed>
+     */
+    private static function change(array $change): array
+    {
+        ['setting' => $setting, 'now' => $now, 'after' => $after] = $change;
+        $side = static fn (string $read): array => ['value' => $setting->wording($read), 'meaning' => $setting->meaning($read)];
+
+        return [
+            'screen' => ['label' => $setting->screen::getNavigationLabel(), 'url' => $setting->screen::getUrl()],
+            'help' => $setting->help(),
+            'isText' => $setting->isText(),
+            'now' => $side($now),
+            'after' => $side($after),
+        ];
+    }
+
+    /**
+     * What an answered proposal would have changed, so that an administrator can put the value back.
+     *
+     * @return array{isText: bool, before: string, after: string}|null
+     */
+    private static function settled(AiProposal $proposal): ?array
+    {
+        $setting = $proposal->setting === null ? null : ProposableSetting::find($proposal->setting['key']);
+
+        return $setting === null ? null : [
+            'isText' => $setting->isText(),
+            'before' => $setting->wording($setting->read($proposal->setting['before'])),
+            'after' => $setting->wording($setting->read($proposal->setting['after'])),
         ];
     }
 
@@ -157,6 +199,12 @@ final class ProposalsScreen extends Screen
     {
         if ($proposal->action === ProposalAction::StopLogin) {
             return __('Stop the login of :name', ['name' => self::upright($proposal->member?->name) ?? __('%Withdrawn_member%')]);
+        }
+
+        if ($proposal->action === ProposalAction::ChangeSetting) {
+            $setting = ProposableSetting::find($proposal->setting['key']);
+
+            return $setting === null ? __('Change a setting') : __('Change a setting (:setting)', ['setting' => $setting->label()]);
         }
 
         return __('Delete a post (:kind)', ['kind' => match ($proposal->posts[0]['type'] ?? null) {

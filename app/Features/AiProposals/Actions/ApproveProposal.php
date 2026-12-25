@@ -5,18 +5,23 @@ declare(strict_types=1);
 namespace App\Features\AiProposals\Actions;
 
 use App\Admin\Operations\PanelOperationRecorder;
+use App\Features\AdminOperations\SettingsSnapshot;
 use App\Features\AiProposals\DecisionResult;
+use App\Features\AiProposals\ProposableSetting;
 use App\Features\AiProposals\ProposalAction;
 use App\Features\AiProposals\ProposalState;
 use App\Features\AiProposals\ProposedPost;
+use App\Features\AiProposals\SettingMoved;
 use App\Features\AiProposals\Standing;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Models\AiProposal;
 use App\Models\Member;
+use App\Services\SnsSettingService;
 use App\Support\SecurityLog;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -44,13 +49,13 @@ class ApproveProposal
 
         $by = ['proposal' => $proposal->id, 'ai' => $proposal->proposer_id];
         try {
-            if ($proposal->action === ProposalAction::DeletePost) {
-                $post = $standing->posts[0]['post'];
-                $this->recorder->deleting($post->record, $post->delete(...), $by);
-            } else {
-                ($this->reject)($proposal->member, $actor, $by);
-            }
-        } catch (AdministratorRoleHeld|ModelNotFoundException) {
+            $post = $standing->posts[0]['post'] ?? null;
+            match ($proposal->action) {
+                ProposalAction::DeletePost => $this->recorder->deleting($post->record, $post->delete(...), $by),
+                ProposalAction::StopLogin => ($this->reject)($proposal->member, $actor, $by),
+                ProposalAction::ChangeSetting => self::change($proposal, $standing->change['setting'], $actor, $by),
+            };
+        } catch (AdministratorRoleHeld|ModelNotFoundException|SettingMoved) {
             self::reopen($proposal);
 
             return DecisionResult::ChangedSinceShown;
@@ -67,6 +72,23 @@ class ApproveProposal
         rescue(fn () => SecurityLog::event('ai_proposal.approved', ['proposal_id' => $proposal->id, 'admin_member_id' => $actor->getKey(), 'target' => $proposal->target]));
 
         return DecisionResult::Done;
+    }
+
+    /**
+     * @param  array<string, mixed>  $by
+     *
+     * @throws SettingMoved
+     */
+    private static function change(AiProposal $proposal, ProposableSetting $setting, Member $actor, array $by): void
+    {
+        $before = SettingsSnapshot::ofSettings([$setting->key]);
+        // A registration share-locks the row of its mode, which a first write can deadlock with (RegistrationSettings).
+        if (! DB::transaction(static fn (): bool => $setting->change($proposal->setting['before'], $proposal->setting['after']), attempts: 3)) {
+            throw new SettingMoved;
+        }
+        // Again, now that others read the new value: a page drawn before the commit has put the old one back.
+        app(SnsSettingService::class)->clearCache();
+        $before->record($setting->screen, $actor, $by);
     }
 
     private static function reopen(AiProposal $proposal): void

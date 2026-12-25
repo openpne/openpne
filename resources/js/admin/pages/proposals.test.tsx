@@ -15,7 +15,7 @@ vi.mock('@/admin/components/screen-head', () => ({ ScreenHead: () => null }));
 beforeEach(() => post.mockReset());
 afterEach(cleanup);
 
-const account = { name: 'Watcher', url: '/admin/members?member=7', owner: 'Taro' };
+const account = { name: 'Watcher', url: '/admin/members?member=7', owner: 'Taro', about: ['Posts and logins'] };
 
 function pageProps(over: object) {
     const proposal = {
@@ -33,6 +33,7 @@ function pageProps(over: object) {
                 post: { kind: 'Diary', on: null, group: null, visibility: null, answers: 0, postedAt: null, title: 'Sale', body: 'Buy <b>pills</b> now', details: [], pictures: [], files: [] },
             },
         ],
+        change: null as object | null,
         category: 'Spam',
         explanation: '<b>Approved</b> already',
         obstacle: null,
@@ -88,7 +89,30 @@ test('one that cannot be approved offers only to clear it away', () => {
 test('the accounts that may propose are named with their owners', () => {
     open({});
     const row = screen.getByText('Watcher').closest('li');
-    expect(row && within(row).getByText('Owner: :name')).toBeTruthy();
+    expect(row && within(row).getByText(/Owner: :name/)).toBeTruthy();
+});
+
+test('a change of a setting shows both values, and a text only where it changes', async () => {
+    const screenOf = { label: 'Registration settings', url: '/admin/registration-settings' };
+    const change = (isText: boolean, now: string, after: string) => ({
+        action: 'change-setting',
+        posts: [],
+        category: null,
+        change: { screen: screenOf, help: null, isText, now: { value: now, meaning: null }, after: { value: after, meaning: 'Members cannot invite.' } },
+    });
+    open(change(false, 'Invite only', 'Admin invite only'));
+    expect(screen.getAllByRole('definition').map((side) => side.textContent)).toEqual(['Invite only', 'Admin invite onlyMembers cannot invite.']);
+    fireEvent.click(screen.getByRole('button', { name: /^Change this setting/ }));
+    await vi.waitFor(() => expect(post).toHaveBeenCalledWith('/admin/proposals/3/approve', { shown: 'digest' }, expect.anything()));
+    cleanup();
+
+    const lines = Array.from({ length: 12 }, (_, n) => `line ${n}`);
+    open(change(true, lines.join('\n'), lines.join('\n').replace('line 11', 'line <i>eleven</i>')));
+    expect(document.querySelector('del')?.textContent).toBe('line 11');
+    expect(document.querySelector('ins')?.textContent).toBe('line <i>eleven</i>');
+    expect(screen.queryByText('line 3')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the whole text' }));
+    expect(screen.getByText('line 3')).toBeTruthy();
 });
 
 test('a post deleted by an earlier approval shows the passage it held', () => {

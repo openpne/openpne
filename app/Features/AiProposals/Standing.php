@@ -18,11 +18,16 @@ final readonly class Standing
     /**
      * @param  list<array{post: ProposedPost|null, state: 'same'|'changed'|'deleted'|'gone', quote: string|null}>  $posts
      * @param  int  $lost  what others wrote that a deletion takes with it
+     * @param  array{setting: ProposableSetting, now: string, after: string}|null  $change  the values in the form of ProposableSetting::read()
      */
-    private function __construct(public array $posts, public ?string $obstacle, private int $lost) {}
+    private function __construct(public array $posts, public ?string $obstacle, private int $lost, public ?array $change = null) {}
 
     public static function of(AiProposal $proposal, Member $actor): self
     {
+        if ($proposal->action === ProposalAction::ChangeSetting) {
+            return self::ofSetting($proposal);
+        }
+
         $posts = array_map(static function (array $named): array {
             $kind = PostKind::tryFrom($named['type']);
             $post = $kind === null ? null : ProposedPost::standing($kind, $named['id']);
@@ -53,6 +58,24 @@ final readonly class Standing
         }, $proposal->action === ProposalAction::DeletePost ? $posts[0]['post']?->answers() ?? 0 : 0);
     }
 
+    private static function ofSetting(AiProposal $proposal): self
+    {
+        ['key' => $key, 'before' => $before, 'after' => $after] = $proposal->setting;
+        $setting = ProposableSetting::find($key);
+        if ($setting === null) {
+            return new self([], __('This setting is no longer on this site.'), 0);
+        }
+        $now = $setting->current();
+        $change = ['setting' => $setting, 'now' => $setting->read($now), 'after' => $setting->read($after)];
+
+        return new self([], match (true) {
+            $change['now'] === $change['after'] => __('The setting has this value already.'),
+            $now !== $before => __('The setting was changed after the proposal, so this proposal cannot be approved. To change it as it is now, use its own screen.'),
+            ! $setting->takes($change['after']) => __('The setting no longer takes this value.'),
+            default => null,
+        }, 0, $change);
+    }
+
     /**
      * Whether an administrator deleted the post by approving a proposal about it as it is named here. It then still speaks
      * against its author, by the passage quoted, which was found in it; without one there is nothing left to judge by. The
@@ -80,6 +103,7 @@ final readonly class Standing
             array_map(static fn (array $named): array => [$named['state'], $named['post']?->version()], $this->posts),
             $this->obstacle === null,
             $this->lost,
+            $this->change === null ? null : [$this->change['now'], $this->change['after']],
         ]));
     }
 }

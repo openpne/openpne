@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\AiProposals\Actions;
 
 use App\Admin\Members\MemberOperation;
+use App\Features\AiProposals\ProposableSetting;
 use App\Features\AiProposals\ProposalAction;
 use App\Features\AiProposals\ProposalCategory;
 use App\Features\AiProposals\ProposalRefused;
@@ -14,6 +15,7 @@ use App\Mcp\PostKind;
 use App\Models\AiProposal;
 use App\Models\Member;
 use App\Support\SecurityLog;
+use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -60,8 +62,56 @@ class MakeProposal
 
         $rows = array_map(static fn (ProposedPost $post, array $named): array => ['type' => $named['type']->value, 'id' => $named['id'], 'version' => $post->version(), 'quote' => $named['quote']], $read, $posts);
 
+        return self::keep($proposer, $action, $target, static fn (): bool => self::declined($target, $rows), [
+            'member_id' => $memberId,
+            'posts' => $rows,
+            'category' => $category,
+            'explanation' => $explanation,
+        ]);
+    }
+
+    /**
+     * @param  string  $value  in the form the tools give and take (ProposableSetting::read())
+     *
+     * @throws ProposalRefused
+     */
+    public function forSetting(Member $proposer, string $name, string $value, string $explanation): AiProposal
+    {
+        $setting = ProposableSetting::find($name)
+            ?? throw new ProposalRefused("No such setting, or not one an AI may read or propose to change: {$name}. list-settings has those you may.");
+        $before = $setting->current();
+        $after = $setting->accept($value);
+        if ($setting->read($after) === $setting->read($before)) {
+            throw new ProposalRefused('The setting has this value already.');
+        }
+        if (mb_strlen($setting->read($before)) > ProposableSetting::MAX_TEXT) {
+            throw new ProposalRefused('The text in place is longer than '.ProposableSetting::MAX_TEXT.' characters, too long to compare. Tell the person you work for what to change in it.');
+        }
+        $change = ['key' => $setting->key->value, 'before' => $before, 'after' => $after];
+        $target = ProposalAction::ChangeSetting->value.':'.$change['key'];
+        // One made for a value that is no longer in place can only be cleared away, and must not keep this one out.
+        AiProposal::query()->whereKey(AiProposal::query()->where('waiting_target', $target)->get(['id', 'setting'])
+            ->filter(static fn (AiProposal $stale): bool => $stale->setting['before'] !== $before)->modelKeys())->delete();
+
+        return self::keep($proposer, ProposalAction::ChangeSetting, $target, static fn (): bool => AiProposal::query()->where('target', $target)->where('state', ProposalState::Declined)
+            ->get(['id', 'setting'])->contains(static fn (AiProposal $declined): bool => $declined->setting['before'] === $before && $declined->setting['after'] === $after), [
+                'posts' => [],
+                'setting' => $change,
+                'category' => ProposalCategory::Other,
+                'explanation' => $explanation,
+            ]);
+    }
+
+    /**
+     * @param  Closure(): bool  $declined  whether an administrator has said no to the same before
+     * @param  array<string, mixed>  $about
+     *
+     * @throws ProposalRefused
+     */
+    private static function keep(Member $proposer, ProposalAction $action, string $target, Closure $declined, array $about): AiProposal
+    {
         try {
-            $proposal = DB::transaction(function () use ($proposer, $action, $memberId, $category, $explanation, $rows, $target): AiProposal {
+            $proposal = DB::transaction(static function () use ($proposer, $action, $target, $declined, $about): AiProposal {
                 // The proposer's row orders the calls of one account, so that two at once are both counted.
                 Member::whereKey($proposer->getKey())->lockForUpdate()->firstOrFail();
                 // Read first and deleted by key: a deletion that finds nothing would lock the gap others insert into.
@@ -74,17 +124,14 @@ class MakeProposal
                 if ((clone $own)->where('created_at', '>', now()->subDay())->count() >= self::MAX_DAILY) {
                     throw new ProposalRefused('No more than '.self::MAX_DAILY.' proposals are taken in 24 hours. Tell the administrator what is left.');
                 }
-                if (self::declined($target, $rows)) {
+                if ($declined()) {
                     throw new ProposalRefused('An administrator has declined this already, and nothing has changed since. Do not propose it again.');
                 }
 
                 return AiProposal::create([
                     'proposer_id' => $proposer->getKey(),
                     'action' => $action,
-                    'member_id' => $memberId,
-                    'posts' => $rows,
-                    'category' => $category,
-                    'explanation' => $explanation,
+                    ...$about,
                     'state' => ProposalState::Waiting,
                     'target' => $target,
                     'waiting_target' => $target,

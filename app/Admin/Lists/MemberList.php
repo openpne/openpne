@@ -6,6 +6,7 @@ namespace App\Admin\Lists;
 
 use App\Admin\Members\MemberOperation;
 use App\Features\AdminOperations\AdminOperationText;
+use App\Features\AiProposals\ProposalLeave;
 use App\Features\Member\ListedSecondFactor;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
@@ -63,7 +64,8 @@ final class MemberList extends AdminList
             'isAdministrator' => $record->isAdministrator(),
             'isLoginRejected' => (bool) $record->is_login_rejected,
             'aiOwner' => $record->isAiAccount() ? AdminOperationText::member($record->owner, (int) $record->owner_member_id) : null,
-            'proposes' => $record->mayPropose(),
+            'proposes' => $record->mayPropose(ProposalLeave::Posts),
+            'proposesSettings' => $record->mayPropose(ProposalLeave::Settings),
             'hasTwoFactor' => ListedSecondFactor::held($record),
             'createdAt' => self::time($record->created_at),
             'lastLoginAt' => self::time($record->last_login_at),

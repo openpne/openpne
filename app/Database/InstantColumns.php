@@ -59,7 +59,7 @@ final class InstantColumns
         'member_preferences' => ['created_at', 'updated_at'],
         'member_profiles' => ['created_at', 'updated_at'],
         'member_uploads' => ['created_at'],
-        'members' => ['email_verified_at', 'created_at', 'updated_at', 'two_factor_confirmed_at', 'last_login_at', 'admin_granted_at', 'withdrawal_started_at', 'proposes_since'],
+        'members' => ['email_verified_at', 'created_at', 'updated_at', 'two_factor_confirmed_at', 'last_login_at', 'admin_granted_at', 'withdrawal_started_at', 'proposes_since', 'proposes_settings_since'],
         'navigations' => ['created_at', 'updated_at'],
         'notifications' => ['read_at', 'created_at', 'updated_at'],
         'oauth_access_tokens' => ['created_at', 'updated_at', 'expires_at'],

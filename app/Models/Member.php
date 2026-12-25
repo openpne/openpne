@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Features\AiProposals\ProposalLeave;
 use App\Files\FileOwners;
 use App\Models\Concerns\ClearsPasswordScheme;
 use App\Models\Concerns\StoresTimesInUtc;
@@ -188,6 +189,7 @@ class Member extends Authenticatable implements PasskeyUser
             'mfa_setup_version' => 'integer',
             'withdrawal_started_at' => 'datetime',
             'proposes_since' => 'datetime',
+            'proposes_settings_since' => 'datetime',
             'inviter_id' => 'integer',
         ];
     }
@@ -538,9 +540,9 @@ class Member extends Authenticatable implements PasskeyUser
     }
 
     /** Whether an administrator lets this AI account propose to them (docs/internals/ai-proposals.md, "Who proposes"). */
-    public function mayPropose(): bool
+    public function mayPropose(ProposalLeave $about): bool
     {
-        return $this->isAiAccount() && $this->proposes_since !== null;
+        return $this->isAiAccount() && $this->getAttribute($about->value) !== null;
     }
 
     /** Written only under this row's lock (docs/internals/administrators.md, "Locks"). */

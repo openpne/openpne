@@ -36,7 +36,11 @@ final class ProposalsController extends Controller
         $shown = (string) $request->validate(['shown' => ['required', 'string', 'max:64']])['shown'];
 
         return match ($approve($proposal, $actor, $shown)) {
-            DecisionResult::Done => self::home('status', $proposal->action === ProposalAction::StopLogin ? __('The member can no longer log in') : __('The post was deleted.')),
+            DecisionResult::Done => self::home('status', match ($proposal->action) {
+                ProposalAction::StopLogin => __('The member can no longer log in'),
+                ProposalAction::DeletePost => __('The post was deleted.'),
+                ProposalAction::ChangeSetting => __('The setting was changed.'),
+            }),
             DecisionResult::NotWaiting => self::answered(),
             DecisionResult::ChangedSinceShown => self::home('error', __('This changed while the page was open, so nothing was done. Check it again below.')),
         };
