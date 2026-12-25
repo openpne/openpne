@@ -13,6 +13,7 @@ use App\Files\ImageEdit;
 use App\Http\Requests\GroupEvent\UpdateEventRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Tools\Concerns\SpendsMemberBudget;
 use App\Mcp\Tools\Concerns\TakesArrangements;
 use App\Models\GroupEvent;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -34,7 +35,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[AsMember]
 class EditEventTool extends GroupEventTool
 {
-    use TakesArrangements;
+    use SpendsMemberBudget, TakesArrangements;
 
     public function handle(Request $request, UpdateEvent $update): Response|ResponseFactory
     {
@@ -42,6 +43,9 @@ class EditEventTool extends GroupEventTool
 
         if (($refused = $this->refuseMissingWrite($member)) !== null) {
             return $refused;
+        }
+        if (($throttled = $this->overBudget($member, 'posting', 'mcp-posting', 'posts and changes')) !== null) {
+            return $throttled;
         }
 
         $id = (int) $request->validate(['event_id' => ['required', 'integer', 'min:1']])['event_id'];
@@ -57,22 +61,27 @@ class EditEventTool extends GroupEventTool
             return Response::error('Nothing to change was sent.');
         }
 
-        $now = GroupEventFormData::of($event);
-        $data = new GroupEventFormData(
-            name: $now->name,
-            body: $now->body,
-            open_date: $form['open_date'] ?? $now->open_date,
-            open_date_comment: $form['open_date_comment'] ?? $now->open_date_comment,
-            area: $form['area'] ?? $now->area,
-            application_deadline: array_key_exists('application_deadline', $form) ? $form['application_deadline'] : $now->application_deadline,
-            capacity: array_key_exists('capacity', $form) ? ($form['capacity'] === null ? null : (int) $form['capacity']) : $now->capacity,
-            // '' takes the time away, where null would leave it.
-            open_time: array_key_exists('open_time', $form) ? (string) $form['open_time'] : null,
-        );
-        self::refuseLateDeadline($data->open_date, $data->application_deadline);
+        // From the event under the lock: another change may have moved the day the deadline is measured against.
+        $whole = function (GroupEvent $event) use ($form): GroupEventFormData {
+            $now = GroupEventFormData::of($event);
+            $data = new GroupEventFormData(
+                name: $now->name,
+                body: $now->body,
+                open_date: $form['open_date'] ?? $now->open_date,
+                open_date_comment: $form['open_date_comment'] ?? $now->open_date_comment,
+                area: $form['area'] ?? $now->area,
+                application_deadline: array_key_exists('application_deadline', $form) ? $form['application_deadline'] : $now->application_deadline,
+                capacity: array_key_exists('capacity', $form) ? ($form['capacity'] === null ? null : (int) $form['capacity']) : $now->capacity,
+                // '' takes the time away, where null would leave it.
+                open_time: (string) (array_key_exists('open_time', $form) ? $form['open_time'] : $event->open_time),
+            );
+            self::refuseLateDeadline($data->open_date, $data->application_deadline);
+
+            return $data;
+        };
 
         try {
-            $update($member, $event, $data, ImageEdit::none());
+            $update($member, $event, $whole, ImageEdit::none());
         } catch (GroupEventActionException|ModelNotFoundException) {
             return $this->refused();
         }

@@ -16,6 +16,7 @@ use App\Jobs\SyncLinkCard;
 use App\Models\GroupEvent;
 use App\Models\Member;
 use App\Support\BodyFormat;
+use Closure;
 
 class UpdateEvent
 {
@@ -24,8 +25,11 @@ class UpdateEvent
     /**
      * Image bytes are rollback-safe: new uploads are compensated if the transaction fails, and
      * removed images' bytes are purged only after commit.
+     *
+     * @param  GroupEventFormData|Closure(GroupEvent): GroupEventFormData  $data  the whole form, or, for a change of a part
+     *                                                                            of it, what makes the whole from the event as it is under the lock
      */
-    public function __invoke(Member $actor, GroupEvent $event, GroupEventFormData $data, ImageEdit $images, ?PollDraft $poll = null): GroupEvent
+    public function __invoke(Member $actor, GroupEvent $event, GroupEventFormData|Closure $data, ImageEdit $images, ?PollDraft $poll = null): GroupEvent
     {
         if (! GroupEventAccess::canEditEvent($event, $actor)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotEdit);
@@ -37,6 +41,9 @@ class UpdateEvent
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
             $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
+            if ($data instanceof Closure) {
+                $data = $data($locked);
+            }
 
             // edited_at marks a name or body change; an edit never lifts the event on the board.
             $contentChanged = $event->name !== $data->name || $event->body !== $data->body;

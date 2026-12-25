@@ -14,6 +14,7 @@ use App\Models\Group;
 use App\Rules\MaxBytes;
 use App\Support\BodyFormat;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\QueryException;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -40,7 +41,7 @@ class PostTopicTool extends GroupTopicTool
         if (($refused = $this->refuseMissingWrite($member)) !== null) {
             return $refused;
         }
-        if (($throttled = $this->overBudget($member, 'posting', 'mcp-posting', 'posts')) !== null) {
+        if (($throttled = $this->overBudget($member, 'posting', 'mcp-posting', 'posts and changes')) !== null) {
             return $throttled;
         }
 
@@ -70,7 +71,11 @@ class PostTopicTool extends GroupTopicTool
                 body: $validated['body'],
                 format: isset($validated['format']) ? BodyFormat::from($validated['format']) : null,
             ));
-        } catch (GroupTopicActionException) {
+        } catch (GroupTopicActionException|QueryException $e) {
+            // The group may go between the check and the write, which its foreign key then refuses.
+            if ($e instanceof QueryException && Group::whereKey($validated['group_id'])->exists()) {
+                throw $e;
+            }
             $topic = null;
         }
 

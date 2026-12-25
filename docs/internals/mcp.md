@@ -371,7 +371,7 @@ say. They take no pictures.
 - **The timeline is never opened to the web from here**, even on a site that allows it: the tool does not list that
   audience. Putting a post before people outside the site is a choice for its screen.
 - **An event is its text and its arrangements.** `edit-post` has the first and `edit-event` the second (day, time, place,
-  deadline, capacity), so that neither has to send the other back. `edit-event` changes what it is sent, and null takes
+  deadline, capacity), so that neither has to send the other back. `edit-event` changes what it is sent, measured against the event as it is under the lock, and null takes
   away what an event can do without. A deadline is asked to be today or later only when it is sent, as on the form.
 
 ## Acting for the person
@@ -575,8 +575,8 @@ names its recipient and mails them, and a per-token budget grows with every toke
 answers as a tool error that says when to retry, with
 a `throttle.hit` in the security log ([logging.md](logging.md)).
 
-`post-timeline-post`, `post-topic` and `post-event` share a bucket per member in the same way, at the web's figure for posting
-(`openpne.throttle.posting`), since each tells a group or the whole site.
+`post-timeline-post`, `post-topic`, `post-event`, `edit-event` and `set-event-participation` share a bucket per member in the
+same way, at the web's figure for posting (`openpne.throttle.posting`), since each can tell others of itself.
 
 ## Running a bot member
 

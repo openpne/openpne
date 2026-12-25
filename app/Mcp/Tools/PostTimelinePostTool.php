@@ -42,7 +42,7 @@ class PostTimelinePostTool extends TimelineTool
         if (($refused = $this->refuseMissingWrite($member)) !== null) {
             return $refused;
         }
-        if (($throttled = $this->overBudget($member, 'posting', 'mcp-posting', 'posts')) !== null) {
+        if (($throttled = $this->overBudget($member, 'posting', 'mcp-posting', 'posts and changes')) !== null) {
             return $throttled;
         }
 
@@ -60,7 +60,7 @@ class PostTimelinePostTool extends TimelineTool
         $validated = Validator::make(
             // Before the cap is measured, as the compose form's request does.
             ['body' => is_string($body) ? MentionRules::normalizeNewlines($body) : $body, ...$request->only(['visibility'])],
-            ['body' => (new StoreTimelinePostRequest)->rules()['body'], 'visibility' => ['sometimes', 'string', Rule::in(array_keys($offered))]],
+            ['body' => (new StoreTimelinePostRequest)->rules()['body'], 'visibility' => ['sometimes', 'required', 'string', Rule::in(array_keys($offered))]],
         )->validate();
 
         $post = $create($member, new TimelinePostFormData($validated['body'], $offered[$validated['visibility'] ?? Visibility::Members->slug()]));

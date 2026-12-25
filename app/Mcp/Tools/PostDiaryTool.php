@@ -57,7 +57,7 @@ class PostDiaryTool extends DiaryTool
                 'body' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
                 // A refused audience names the field: it is the caller's own choice, and says nothing
                 // about what exists.
-                'visibility' => ['sometimes', 'string', Rule::in(array_keys($offered))],
+                'visibility' => ['sometimes', 'required', 'string', Rule::in(array_keys($offered))],
                 // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3.
                 'format' => ['sometimes', 'string', Rule::in([BodyFormat::Plain->value, BodyFormat::Markdown->value])],
             ],

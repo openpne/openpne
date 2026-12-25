@@ -16,6 +16,7 @@ use App\Mcp\Tools\Concerns\TakesArrangements;
 use App\Models\Group;
 use App\Support\BodyFormat;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\QueryException;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -40,7 +41,7 @@ class PostEventTool extends GroupEventTool
         if (($refused = $this->refuseMissingWrite($member)) !== null) {
             return $refused;
         }
-        if (($throttled = $this->overBudget($member, 'posting', 'mcp-posting', 'posts')) !== null) {
+        if (($throttled = $this->overBudget($member, 'posting', 'mcp-posting', 'posts and changes')) !== null) {
             return $throttled;
         }
 
@@ -68,7 +69,11 @@ class PostEventTool extends GroupEventTool
                 format: isset($form['format']) ? BodyFormat::from($form['format']) : null,
                 open_time: $form['open_time'] ?? null,
             ));
-        } catch (GroupEventActionException) {
+        } catch (GroupEventActionException|QueryException $e) {
+            // The group may go between the check and the write, which its foreign key then refuses.
+            if ($e instanceof QueryException && Group::whereKey($groupId)->exists()) {
+                throw $e;
+            }
             $event = null;
         }
 

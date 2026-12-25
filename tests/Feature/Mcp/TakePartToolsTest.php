@@ -11,6 +11,7 @@ use App\Features\Polls\PollDraft;
 use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\EditEventTool;
+use App\Mcp\Tools\PostDiaryTool;
 use App\Mcp\Tools\PostEventTool;
 use App\Mcp\Tools\PostTimelinePostTool;
 use App\Mcp\Tools\PostTopicTool;
@@ -27,9 +28,12 @@ use App\Support\BodyFormat;
 use App\Support\Feature;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /** Starting a post of one's own, and saying that one comes or what one wants. */
 class TakePartToolsTest extends McpTestCase
@@ -106,7 +110,7 @@ class TakePartToolsTest extends McpTestCase
 
         OpenPneServer::tool(PostTimelinePostTool::class, ['body' => 'x'])->assertOk();
         OpenPneServer::tool(PostTopicTool::class, ['group_id' => $this->group->getKey(), 'title' => 'x', 'body' => 'x'])->assertOk();
-        OpenPneServer::tool(PostEventTool::class, $this->event())->assertHasErrors(['Too many posts.']);
+        OpenPneServer::tool(PostEventTool::class, $this->event())->assertHasErrors(['Too many posts and changes.']);
         $this->assertDatabaseCount('group_events', 0);
 
         $this->travel(61)->seconds();
@@ -157,9 +161,71 @@ class TakePartToolsTest extends McpTestCase
             'a deadline after the day' => [['application_deadline' => '2026-06-21']],
             'a deadline that has passed' => [['application_deadline' => '2026-06-09']],
             'a capacity below none' => [['capacity' => -1]],
+            'a capacity no column holds' => [['capacity' => 3000000000]],
             'a list for a note' => [['date_note' => ['x']]],
             'pictures' => [['images' => ['x']]],
         ];
+    }
+
+    public function test_a_blank_argument_is_one_left_empty(): void
+    {
+        $blank = ['start_time' => '', 'application_deadline' => '', 'capacity' => '', 'date_note' => ''];
+        OpenPneServer::tool(PostEventTool::class, $this->event($blank))->assertOk();
+        $event = GroupEvent::query()->sole();
+        $this->assertSame([null, null, null, ''], [$event->open_time, $event->application_deadline, $event->capacity, $event->open_date_comment]);
+
+        $event = $this->announced();
+        $this->change($event, $blank)->assertOk();
+        $event->refresh();
+        $this->assertSame([null, null, null, ''], [$event->open_time, $event->application_deadline, $event->capacity, $event->open_date_comment]);
+
+        foreach ([PostTimelinePostTool::class, PostDiaryTool::class] as $tool) {
+            OpenPneServer::tool($tool, ['body' => 'x', 'title' => 'x', 'visibility' => ''])->assertHasErrors();
+        }
+    }
+
+    public function test_changing_an_event_and_joining_spend_the_same_budget(): void
+    {
+        config(['openpne.throttle.posting' => 2]);
+        $event = $this->announced();
+
+        $this->change($event, ['place' => 'One'])->assertOk();
+        OpenPneServer::tool(SetEventParticipationTool::class, ['event_id' => $event->getKey(), 'participating' => true])->assertOk();
+        $this->change($event, ['place' => 'Two'])->assertHasErrors(['Too many posts and changes.']);
+        OpenPneServer::tool(SetEventParticipationTool::class, ['event_id' => $event->getKey(), 'participating' => false])->assertHasErrors(['Too many posts and changes.']);
+        $this->assertSame('One', $event->fresh()->area);
+    }
+
+    public function test_a_deadline_is_measured_against_the_day_another_change_has_just_set(): void
+    {
+        $event = $this->announced(['application_deadline' => null]);
+        // Saved after the tool has read the event and before it takes the lock.
+        $done = false;
+        DB::listen(function (QueryExecuted $query) use ($event, &$done): void {
+            if (! $done && str_contains($query->sql, 'group_members')) {
+                $done = true;
+                GroupEvent::whereKey($event->getKey())->update(['open_date' => '2026-06-12']);
+            }
+        });
+
+        $this->change($event, ['application_deadline' => '2026-06-15'])->assertHasErrors([__('The application deadline must be on or before the open date.')]);
+        $this->assertTrue($done);
+        $this->assertNull($event->fresh()->application_deadline);
+    }
+
+    /** @param  class-string<PostTopicTool|PostEventTool>  $tool */
+    #[TestWith([PostTopicTool::class, GroupTopic::class])]
+    #[TestWith([PostEventTool::class, GroupEvent::class])]
+    public function test_a_group_that_goes_meanwhile_is_one_that_is_not_there(string $tool, string $model): void
+    {
+        DB::listen(function (QueryExecuted $query): void {
+            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, 'group_members')) {
+                Group::query()->whereKey($this->group->getKey())->delete();
+            }
+        });
+
+        OpenPneServer::tool($tool, $this->event())->assertHasErrors(['it is not yours to read.']);
+        $this->assertSame(0, $model::query()->count());
     }
 
     public function test_a_board_that_takes_no_post_of_the_members_answers_as_one_that_is_not_there(): void

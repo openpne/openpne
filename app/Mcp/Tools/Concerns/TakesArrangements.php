@@ -34,7 +34,13 @@ trait TakesArrangements
         $sent = $request->only(array_keys(self::ARRANGEMENTS));
 
         foreach ($sent as $argument => $value) {
-            $fields[self::ARRANGEMENTS[$argument]] = $argument === 'date_note' ? (self::text($request, $argument) ?? '') : self::text($request, $argument);
+            $fields[self::ARRANGEMENTS[$argument]] = self::text($request, $argument);
+        }
+        // As the form reads a blank field: nothing there. The note is stored as text and has no null.
+        foreach (self::ARRANGEMENTS as $field) {
+            if (array_key_exists($field, $fields) && in_array($fields[$field], ['', null], true)) {
+                $fields[$field] = $field === 'open_date_comment' ? '' : null;
+            }
         }
 
         $rules = array_intersect_key($form->rules(), array_flip(['name', 'body', 'format', ...array_values(self::ARRANGEMENTS)]));
