@@ -5,9 +5,9 @@ list, ordered by `bumped_at` rather than by post date. The two are a deliberate 
 OpenPNE 3's `communityTopic` and `communityEvent` modules of `opCommunityTopicPlugin` ported as two
 feature modules whose shared shapes are pinned by tests rather than by a common base class.
 
-Talk is the third thing inside a group and has its own document ([group-talk.md](group-talk.md)).
-All three share the group's `topic_read_access`; `topic_post_authority` gates topics and events
-only.
+Talk has its own document ([group-talk.md](group-talk.md)), and so has the calendar, which
+shows events among its entries ([group-calendar.md](group-calendar.md)). All of these share the group's
+`topic_read_access`; `topic_post_authority` gates topics, events and the calendar, and not talk.
 
 ## Site-wide recent lists
 

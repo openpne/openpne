@@ -28,7 +28,7 @@ class GroupPhotoController extends Controller
     {
         $viewer = $this->viewer();
         $open = GroupPlace::openSections($group, $viewer);
-        abort_unless(in_array(true, $open, true), 404);
+        abort_unless(GroupPlace::hasPhotos($open), 404);
         if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::CLASSIC) {
             return redirect()->route('group.show', $group);
         }

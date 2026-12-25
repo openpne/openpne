@@ -41,6 +41,7 @@ use App\Features\Group\GroupController;
 use App\Features\Group\GroupCoverController;
 use App\Features\Group\GroupMemberManageController;
 use App\Features\Group\GroupPhotoController;
+use App\Features\GroupCalendar\GroupCalendarController;
 use App\Features\GroupEvent\GroupEventCommentController;
 use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupEvent\GroupEventParticipationController;
@@ -1211,6 +1212,14 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             ->whereNumber(['group', 'message'])->middleware('throttle:reaction')->name('group.talk.reactions.delete');
         Route::get('/groups/{group}/talk/messages/{message}/reactions', 'index')
             ->whereNumber(['group', 'message'])->middleware('throttle:reaction-read')->name('group.talk.reactions.index');
+    });
+
+    Route::middleware(EnsureFeatureEnabled::class.':groupCalendar')->controller(GroupCalendarController::class)->group(function () {
+        Route::get('/calendar', 'mine')->name('group.calendar.mine');
+        Route::get('/groups/{group}/calendar', 'show')->whereNumber('group')->name('group.calendar.show');
+        Route::post('/groups/{group}/calendar', 'store')->whereNumber('group')->middleware('throttle:posting')->name('group.calendar.store');
+        Route::post('/groups/{group}/calendar/{entry}/edit', 'update')->whereNumber(['group', 'entry'])->middleware('throttle:posting')->name('group.calendar.update');
+        Route::post('/groups/{group}/calendar/{entry}/delete', 'delete')->whereNumber(['group', 'entry'])->name('group.calendar.delete');
     });
 
     Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventController::class)->group(function () {

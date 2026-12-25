@@ -1,0 +1,322 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\GroupCalendar;
+
+use App\Features\GroupCalendar\Queries\CalendarItems;
+use App\Features\GroupTopic\TopicPostAuthority;
+use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Member\Actions\WithdrawMember;
+use App\Models\Group;
+use App\Models\GroupCalendarEntry;
+use App\Models\GroupEvent;
+use App\Models\GroupMember;
+use App\Models\Member;
+use App\Support\SnsSettingKey;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class GroupCalendarTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Group $group;
+
+    private Member $member;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['openpne.surface_mode' => 'modern_default', 'app.timezone' => 'Asia/Tokyo']);
+        date_default_timezone_set('Asia/Tokyo');
+        $this->travelTo('2026-12-26 10:00:00'); // a Saturday
+        $this->group = Group::factory()->create(['name' => 'Home']);
+        $this->member = $this->join($this->group);
+    }
+
+    protected function tearDown(): void
+    {
+        date_default_timezone_set('UTC');
+        parent::tearDown();
+    }
+
+    private function join(Group $group, ?Member $member = null, string $role = 'member'): Member
+    {
+        $member ??= Member::factory()->create();
+        GroupMember::factory()->{$role}()->create(['group_id' => $group->getKey(), 'member_id' => $member->getKey()]);
+
+        return $member;
+    }
+
+    /** @param  array<string, mixed>  $sent */
+    private function add(array $sent = [], ?Member $as = null): TestResponse
+    {
+        return $this->actingAs($as ?? $this->member)->post($this->url(), $sent + ['title' => 'Piano', 'start' => '2027-01-07', 'end' => '2027-01-07', 'time' => '17:30']);
+    }
+
+    private function url(?GroupCalendarEntry $entry = null, string $what = ''): string
+    {
+        return "/groups/{$this->group->getKey()}/calendar".($entry === null ? '' : "/{$entry->getKey()}/{$what}");
+    }
+
+    private function entry(array $with = []): GroupCalendarEntry
+    {
+        return GroupCalendarEntry::factory()->create($with + ['group_id' => $this->group->getKey(), 'member_id' => $this->member->getKey()]);
+    }
+
+    public function test_an_entry_stands_on_the_day_and_at_the_time_it_was_written_for(): void
+    {
+        $this->add()->assertRedirect($this->url());
+
+        $this->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('group/calendar/index')
+            ->where('entries.0.title', 'Piano')
+            ->where('entries.0.start', '2027-01-07')
+            ->where('entries.0.end', '2027-01-07')
+            ->where('entries.0.time', '17:30')
+            ->where('entries.0.endTime', null)
+            ->where('entries.0.author.id', $this->member->getKey())
+            ->where('entries.0.editor', null)
+            ->where('added.title', 'Piano'));
+        $this->assertDatabaseHas('group_calendar_entries', ['start_date' => '2027-01-07 00:00:00']);
+        // Said once.
+        $this->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page->where('added', null));
+    }
+
+    public function test_the_page_opens_on_five_weeks_from_this_one_and_turns_to_whole_months(): void
+    {
+        $shows = fn (string $query, string $from, string $to, ?string $month) => $this->actingAs($this->member)->get($this->url().$query)
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('window.from', $from)->where('window.to', $to)->where('window.month', $month));
+
+        $shows('', '2026-12-20', '2027-01-23', null);
+        $shows('?month=2027-02', '2027-01-31', '2027-03-06', '2027-02');
+        foreach (['?month=2027-13', '?month=99999-01', '?month[]=2027-01', '?month=2027-1'] as $wrong) {
+            $shows($wrong, '2026-12-20', '2027-01-23', null);
+        }
+    }
+
+    public function test_the_site_day_decides_the_first_week_and_not_the_day_in_utc(): void
+    {
+        $this->travelTo('2026-12-27 00:30:00');
+
+        $this->actingAs($this->member)->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page->where('window.from', '2026-12-27'));
+    }
+
+    public function test_the_weeks_hold_what_reaches_into_them_and_nothing_else(): void
+    {
+        $this->entry(['title' => 'over', 'start_date' => '2026-12-19', 'end_date' => '2026-12-19']);
+        $this->entry(['title' => 'from before', 'start_date' => '2026-01-01', 'end_date' => '2026-12-20']);
+        $this->entry(['title' => 'last day', 'start_date' => '2027-01-23', 'end_date' => '2027-02-10']);
+        $this->entry(['title' => 'after', 'start_date' => '2027-01-24', 'end_date' => '2027-01-24']);
+        GroupCalendarEntry::factory()->create(['title' => 'elsewhere']);
+
+        $this->actingAs($this->member)->get($this->url())
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('entries', fn ($entries) => $entries->pluck('title')->all() === ['from before', 'last day']));
+    }
+
+    public function test_the_events_of_the_group_stand_in_its_calendar_while_the_unit_is_on(): void
+    {
+        $event = GroupEvent::factory()->create(['group_id' => $this->group->getKey(), 'name' => 'Hike', 'open_date' => '2027-01-10', 'open_time' => '09:00', 'area' => 'Station']);
+
+        $this->actingAs($this->member)->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('events', [['id' => $event->getKey(), 'groupId' => $this->group->getKey(), 'title' => 'Hike', 'start' => '2027-01-10', 'time' => '09:00', 'place' => 'Station']]));
+
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupEventEnabled, false);
+        $this->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page->where('events', []));
+    }
+
+    public function test_the_calendar_of_every_group_holds_those_the_member_is_in(): void
+    {
+        $other = Group::factory()->create(['name' => 'Club']);
+        $this->join($other, $this->member);
+        $this->entry(['title' => 'at home']);
+        GroupCalendarEntry::factory()->create(['title' => 'at the club', 'group_id' => $other->getKey()]);
+        GroupCalendarEntry::factory()->create(['title' => 'open to read, not joined']);
+
+        $this->actingAs($this->member)->get('/calendar')->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('group/calendar/index')
+            ->where('group', null)
+            ->where('groups', fn ($groups) => $groups->pluck('name')->all() === ['Club', 'Home'])
+            ->where('entries', fn ($entries) => $entries->pluck('title')->all() === ['at home', 'at the club']));
+    }
+
+    public function test_the_calendar_of_every_group_opens_for_a_member_of_none(): void
+    {
+        $this->actingAs(Member::factory()->create())->get('/calendar')
+            ->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('groups', [])->where('entries', []));
+    }
+
+    public function test_any_member_may_change_an_entry_and_the_page_says_who_did(): void
+    {
+        $entry = $this->entry(['start_date' => '2027-01-07', 'end_date' => '2027-01-07', 'place' => 'Hall']);
+        $other = $this->join($this->group);
+
+        $sent = ['title' => 'Piano', 'start' => '2027-01-08', 'end' => '2027-01-09', 'time' => '10:00', 'endTime' => '09:00', 'place' => '', 'note' => 'Bring the book'];
+        $this->actingAs($other)->post($this->url($entry, 'edit'), $sent)->assertSessionHasNoErrors()->assertRedirect($this->url());
+
+        $this->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('entries.0.start', '2027-01-08')->where('entries.0.end', '2027-01-09')
+            ->where('entries.0.place', null)->where('entries.0.note', 'Bring the book')
+            ->where('entries.0.author.id', $this->member->getKey())
+            ->where('entries.0.editor.id', $other->getKey()));
+
+        // Saved as it stands, it goes on naming who changed it.
+        $this->actingAs($this->member)->post($this->url($entry, 'edit'), $sent);
+        $this->assertSame($other->getKey(), $entry->refresh()->editor_id);
+    }
+
+    public function test_any_member_may_delete_an_entry_and_a_second_press_is_no_error(): void
+    {
+        $entry = $this->entry();
+        $other = $this->join($this->group);
+
+        $this->actingAs($other)->post($this->url($entry, 'delete'))->assertRedirect($this->url());
+        $this->assertModelMissing($entry);
+        $this->post($this->url($entry, 'delete'))->assertRedirect($this->url());
+        $this->post($this->url($entry, 'edit'), ['title' => 'x', 'start' => '2027-01-08', 'end' => '2027-01-08'])->assertSessionHasErrors('title');
+    }
+
+    public function test_an_entry_is_reached_only_through_its_own_group(): void
+    {
+        $theirs = GroupCalendarEntry::factory()->create();
+
+        $this->actingAs($this->member)->post($this->url($theirs, 'delete'));
+        $this->post($this->url($theirs, 'edit'), ['title' => 'x', 'start' => '2027-01-08', 'end' => '2027-01-08'])->assertSessionHasErrors('title');
+
+        $this->assertModelExists($theirs);
+    }
+
+    public function test_someone_outside_the_group_reads_an_open_calendar_and_writes_in_none(): void
+    {
+        $entry = $this->entry();
+        $outsider = Member::factory()->create();
+
+        $this->actingAs($outsider)->get($this->url())->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('groups.0.canWrite', false)->has('entries', 1));
+        $this->add(['title' => ''], $outsider)->assertNotFound();
+        $this->post($this->url($entry, 'edit'), [])->assertNotFound();
+        $this->post($this->url($entry, 'delete'))->assertNotFound();
+        $this->assertModelExists($entry);
+
+        $this->group->update(['topic_read_access' => TopicReadAccess::MembersOnly]);
+        $this->get($this->url())->assertNotFound();
+    }
+
+    public function test_a_guest_is_sent_to_sign_in(): void
+    {
+        $this->get($this->url())->assertRedirect('/login');
+        $this->get('/calendar')->assertRedirect('/login');
+    }
+
+    public function test_a_group_where_only_the_admin_posts_has_a_calendar_only_the_admin_writes(): void
+    {
+        $this->group->update(['topic_post_authority' => TopicPostAuthority::AdminsOnly]);
+        $admin = $this->join($this->group, role: 'admin');
+
+        $this->add()->assertNotFound();
+        $this->add([], $admin)->assertRedirect();
+        $this->assertDatabaseCount('group_calendar_entries', 1);
+    }
+
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function refused(): array
+    {
+        return [
+            'no name' => [['title' => '　'], 'title'],
+            'a long name' => [['title' => str_repeat('あ', 201)], 'title'],
+            'no day' => [['start' => ''], 'start'],
+            'a day that is none' => [['start' => '2027-02-30'], 'start'],
+            'a year of five digits' => [['start' => '12027-01-07', 'end' => '12027-01-07'], 'start'],
+            'an end before the start' => [['end' => '2027-01-06'], 'end'],
+            'more than a year' => [['end' => '2028-01-08'], 'end'],
+            'a time that is none' => [['time' => '25:00'], 'time'],
+            'an end with no start time' => [['time' => '', 'endTime' => '18:00'], 'endTime'],
+            'an end time before the start' => [['endTime' => '17:30'], 'endTime'],
+            'a list for a name' => [['title' => ['x']], 'title'],
+            'a long note' => [['note' => str_repeat('あ', 2001)], 'note'],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $sent */
+    #[DataProvider('refused')]
+    public function test_what_cannot_be_an_entry_is_refused(array $sent, string $field): void
+    {
+        $this->add($sent)->assertSessionHasErrors($field);
+        $this->assertDatabaseCount('group_calendar_entries', 0);
+    }
+
+    public function test_the_longest_entry_is_found_on_its_last_day(): void
+    {
+        $this->add(['start' => '2026-01-01', 'end' => '2027-01-01', 'time' => ''])->assertSessionHasNoErrors();
+
+        $this->get($this->url().'?month=2027-01')->assertInertia(fn (AssertableInertia $page) => $page->has('entries', 1));
+    }
+
+    public function test_an_entry_goes_back_to_the_page_it_was_sent_from_and_to_no_other_site(): void
+    {
+        $this->from(url('/calendar?month=2027-01'))->add()->assertRedirect(url('/calendar?month=2027-01'));
+        $this->from('https://elsewhere.example/')->add()->assertRedirect($this->url());
+    }
+
+    public function test_a_withdrawn_member_leaves_the_entry_to_the_group(): void
+    {
+        // The site's first member cannot withdraw.
+        $leaver = $this->join($this->group);
+        $entry = $this->entry(['member_id' => $leaver->getKey(), 'editor_id' => $leaver->getKey()]);
+        app(WithdrawMember::class)($leaver);
+
+        $this->assertNull($entry->refresh()->member_id);
+        $this->actingAs($this->member)->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page->where('entries.0.author', null)->where('entries.0.editor', null));
+    }
+
+    public function test_past_the_most_the_page_says_that_some_are_missing(): void
+    {
+        GroupCalendarEntry::factory()->count(CalendarItems::MOST)->create(['group_id' => $this->group->getKey(), 'member_id' => $this->member->getKey()]);
+        $this->actingAs($this->member)->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page->has('entries', CalendarItems::MOST)->where('cut', false));
+
+        $this->entry();
+        $this->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page->has('entries', CalendarItems::MOST)->where('cut', true));
+    }
+
+    public function test_the_reads_do_not_grow_with_the_groups_or_the_entries(): void
+    {
+        $count = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs($this->member)->get('/calendar')->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+        $this->entry();
+        $count();
+        $few = $count();
+        foreach (Group::factory()->count(5)->create() as $group) {
+            $this->join($group, $this->member);
+            GroupCalendarEntry::factory()->count(3)->create(['group_id' => $group->getKey()]);
+        }
+
+        $this->assertSame($few, $count());
+    }
+
+    public function test_on_classic_the_address_leads_to_the_group(): void
+    {
+        config(['openpne.surface_mode' => 'classic_default']);
+
+        $this->actingAs($this->member)->get($this->url())->assertRedirect("/groups/{$this->group->getKey()}");
+    }
+
+    public function test_photos_do_not_open_for_a_group_that_has_only_a_calendar(): void
+    {
+        foreach ([SnsSettingKey::FeatureGroupEventEnabled, SnsSettingKey::FeatureGroupTopicEnabled, SnsSettingKey::FeatureGroupTalkEnabled] as $switch) {
+            $this->setSnsSetting($switch, false);
+        }
+
+        $this->actingAs($this->member)->get($this->url())->assertOk();
+        $this->get("/groups/{$this->group->getKey()}/photos")->assertNotFound();
+    }
+}

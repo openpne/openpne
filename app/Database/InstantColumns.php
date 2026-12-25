@@ -11,7 +11,7 @@ use App\Casts\CivilDate;
  * "Site timezone"). A new one is added here. One that goes stays listed: a site that updates across the move
  * to UTC still has it then.
  *
- * Not here: `group_events.open_date`, `group_events.application_deadline`, `member_profiles.value_datetime`
+ * Not here: `group_calendar_entries.start_date` and `end_date`, `group_events.open_date`, `group_events.application_deadline`, `member_profiles.value_datetime`
  * and `home_issues.issue_date` name a day ({@see CivilDate}), and `file_bin` holds two times that nothing
  * reads, in rows as large as the files.
  */
@@ -38,6 +38,7 @@ final class InstantColumns
         'friend_requests' => ['created_at'],
         'friendships' => ['created_at'],
         'gadgets' => ['created_at', 'updated_at'],
+        'group_calendar_entries' => ['created_at', 'updated_at'],
         'group_categories' => ['created_at', 'updated_at'],
         'group_covers' => ['created_at', 'updated_at'],
         'group_event_comments' => ['created_at', 'updated_at', 'link_card_synced_at'],

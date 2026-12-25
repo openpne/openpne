@@ -1,0 +1,120 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\GroupCalendar;
+
+use App\Features\Group\GroupPlace;
+use App\Features\Group\Serializers\GroupSerializer;
+use App\Features\GroupCalendar\Actions\CreateCalendarEntry;
+use App\Features\GroupCalendar\Actions\DeleteCalendarEntry;
+use App\Features\GroupCalendar\Actions\UpdateCalendarEntry;
+use App\Features\GroupCalendar\Queries\CalendarItems;
+use App\Features\GroupCalendar\Serializers\CalendarSerializer;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\GroupCalendar\CalendarEntryRequest;
+use App\Models\Group;
+use App\Models\GroupCalendarEntry;
+use App\Models\Member;
+use App\Support\SameOriginReferer;
+use App\Support\SurfaceResolver;
+use App\Support\ViewerRelations;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** The calendar of a group, and of every group a member is in. Modern only, as OpenPNE 3 had none. */
+class GroupCalendarController extends Controller
+{
+    /** The entry this visitor just added, for the page to say so once and offer to take it back. */
+    private const ADDED = 'group_calendar.added';
+
+    public function __construct(private readonly CalendarItems $items) {}
+
+    /** Every group the viewer is in. */
+    public function mine(Request $request): Response
+    {
+        $viewer = $this->viewer();
+        $groups = Group::query()
+            ->whereIn('id', $viewer->groupMemberships()->select('group_id'))
+            ->orderBy('name')->orderBy('id')->get();
+        app(ViewerRelations::class)->warmRoles($viewer, $groups->modelKeys());
+
+        return $this->page($request, $viewer, $groups, null);
+    }
+
+    public function show(Request $request, Group $group): Response|RedirectResponse
+    {
+        $viewer = $this->viewer();
+        abort_unless(GroupCalendarAccess::canView($group, $viewer), 404);
+        if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::CLASSIC) {
+            return redirect()->route('group.show', $group);
+        }
+
+        return $this->page($request, $viewer, new Collection([$group]), $group);
+    }
+
+    public function store(CalendarEntryRequest $request, Group $group, CreateCalendarEntry $create): RedirectResponse
+    {
+        $entry = $create($this->viewer(), $group, $request->entry());
+        $request->session()->flash(self::ADDED, $entry->getKey());
+
+        return $this->toWhereItWasSentFrom($request, $group);
+    }
+
+    public function update(CalendarEntryRequest $request, Group $group, int $entry, UpdateCalendarEntry $update): RedirectResponse
+    {
+        $found = $group->calendarEntries()->find($entry)
+            ?? throw ValidationException::withMessages(['title' => __('Someone has deleted this entry.')]);
+        $update($this->viewer(), $found->setRelation('group', $group), $request->entry());
+
+        return $this->toWhereItWasSentFrom($request, $group);
+    }
+
+    /** One already gone is what was asked for: a second press, or another member's, is no error. */
+    public function delete(Request $request, Group $group, int $entry, DeleteCalendarEntry $delete): RedirectResponse
+    {
+        abort_unless(GroupCalendarAccess::canWrite($group, $this->viewer()), 404);
+        $found = $group->calendarEntries()->find($entry);
+        if ($found !== null) {
+            $delete($this->viewer(), $found->setRelation('group', $group));
+        }
+
+        return $this->toWhereItWasSentFrom($request, $group);
+    }
+
+    /** @param  Collection<int, Group>  $groups  those whose calendars the viewer may read */
+    private function page(Request $request, Member $viewer, Collection $groups, ?Group $group): Response
+    {
+        $window = CalendarWindow::of($request->query('month'));
+        $items = ($this->items)($groups->modelKeys(), $window);
+        $added = $request->session()->get(self::ADDED);
+        $added = is_int($added)
+            ? GroupCalendarEntry::query()->whereIntegerInRaw('group_id', $groups->modelKeys())->find($added)
+            : null;
+
+        return Inertia::render('group/calendar/index', [
+            'group' => $group === null ? null : GroupSerializer::summary($group),
+            'groups' => $groups->map(fn (Group $one): array => [
+                'id' => $one->getKey(),
+                'name' => $one->name,
+                'canWrite' => GroupCalendarAccess::canWrite($one, $viewer),
+            ])->values()->all(),
+            'window' => CalendarSerializer::window($window),
+            'entries' => $items['entries']->map(CalendarSerializer::entry(...))->values()->all(),
+            'events' => $items['events']->map(CalendarSerializer::event(...))->values()->all(),
+            'cut' => $items['cut'],
+            'added' => $added === null ? null : CalendarSerializer::entry($added),
+            ...($group === null ? [] : ['openSections' => GroupPlace::openSections($group, $viewer)]),
+        ]);
+    }
+
+    /** To the weeks and the calendar the form was sent from. */
+    private function toWhereItWasSentFrom(Request $request, Group $group): RedirectResponse
+    {
+        return redirect(SameOriginReferer::or($request, route('group.calendar.show', $group)), 303);
+    }
+}
