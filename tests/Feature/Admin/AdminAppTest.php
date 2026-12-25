@@ -6,6 +6,7 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
 use App\Admin\AdminRows;
+use App\Admin\Dashboard\Dashboard;
 use App\Auth\AdminEntry;
 use App\Features\Auth\RegistrationMode;
 use App\Http\Middleware\LoadAdminRealmInFull;
@@ -13,6 +14,7 @@ use App\Http\Middleware\SetLocale;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
+use ErrorException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\URL;
@@ -184,6 +186,35 @@ class AdminAppTest extends TestCase
         ], array_last($groups)['items']);
         Exceptions::assertReported(RuntimeException::class);
         Exceptions::assertReported(TypeError::class);
+    }
+
+    public function test_a_package_places_its_rows_and_counts_what_waits(): void
+    {
+        $rows = app(AdminRows::class);
+        $row = fn (?string $group, string $label, array $more = []): array => ['group' => $group, 'label' => $label, 'url' => url('/admin/'.$label), ...$more];
+        $rows->add(fn (): array => $row('Last', 'last'));
+        $rows->add(fn (): array => $row('News', 'plain', ['badge' => 0]));
+        $rows->add(fn (): array => $row('News', 'unread', ['badge' => 3, 'ahead' => true]));
+        $rows->add(fn (): array => $row(null, 'alone', ['badge' => 1]));
+        $rows->add(fn (): array => $row(__('System'), 'system', ['ahead' => true]));
+        $rows->add(fn (): array => $row('Last', 'cached', ['badge' => '2']));
+        $rows->add(fn (): array => ['label' => 'nowhere', 'url' => url('/admin/nowhere')]);
+        Exceptions::fake();
+
+        $groups = $this->actingAsAdmin()->get('/admin')->assertOk()->inertiaProps('navigation');
+
+        $this->assertSame([null, null, 'News', ...array_map(__(...), AdminApp::GROUPS), 'Last'], array_column($groups, 'label'));
+        $this->assertSame([
+            AdminApp::link(Dashboard::class),
+            ['label' => 'alone', 'url' => url('/admin/alone'), 'inApp' => false, 'badge' => 1],
+        ], $groups[1]['items']);
+        $this->assertSame([
+            ['label' => 'plain', 'url' => url('/admin/plain'), 'inApp' => false],
+            ['label' => 'unread', 'url' => url('/admin/unread'), 'inApp' => false, 'badge' => 3],
+        ], $groups[2]['items']);
+        $this->assertSame(['label' => 'cached', 'url' => url('/admin/cached'), 'inApp' => false, 'badge' => 2], array_last($groups)['items'][1]);
+        Exceptions::assertReported(ErrorException::class);
+        Exceptions::assertReportedCount(1);
     }
 
     public function test_the_page_is_titled_with_the_site_and_the_panel(): void

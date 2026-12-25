@@ -183,7 +183,7 @@ function Rows({ rows, here, onNavigate }: { rows: ScreenRow[]; here: string; onN
                             aria-current={current ? (pathOf(row) === here ? 'page' : 'true') : undefined}
                             onClick={onNavigate}
                         >
-                            <span className="min-w-0 flex-1">{row.label}</span>
+                            <span className="min-w-0 flex-1 wrap-anywhere">{row.label}</span>
                             {row.badge !== undefined && (
                                 <span className="ml-2 shrink-0 rounded-full bg-primary/15 px-2 text-xs text-foreground">
                                     {row.badge}
