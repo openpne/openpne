@@ -238,7 +238,13 @@ jobs:
           docker exec el8 php artisan test --parallel --functional
           --shard-test-distribution=round-robin
           --shard=${{ matrix.shard }}/${{ strategy.job-total }}
-          --fail-on-empty-test-suite
+          --fail-on-empty-test-suite --log-junit storage/logs/junit.xml
+      - name: Show the slowest tests
+        if: always()
+        run: |
+          grep -oE '<testcase [^>]*' storage/logs/junit.xml \
+            | sed -E 's/.* name="([^"]*)".* class="([^"]*)".* time="([^"]*)".*/\3 \2 \1/' | sort -rn | head -15
+          docker exec el8 php -r 'echo PCRE_VERSION, " jit ", ini_get("pcre.jit"), " libxml ", LIBXML_DOTTED_VERSION, PHP_EOL;'
 
   # The image suite again, against a live imgproxy sidecar, so the second ImageProcessor is held to
   # the same contract as GD (docs/internals/images.md, "Processing"). The sidecar reads the checkout
