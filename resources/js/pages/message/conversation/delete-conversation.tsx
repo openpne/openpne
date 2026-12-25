@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
  * The confirmation states what is not deleted: deleting is per-side rather than a retraction, so an
  * action that read as one would promise something the store cannot do.
  */
-export function DeleteConversation({ path }: { path: string }) {
+export function DeleteConversation({ path, newestShownId }: { path: string; newestShownId: number | undefined }) {
     const t = useT();
     const confirm = useConfirm();
     const [deleting, setDeleting] = useState(false);
@@ -32,7 +32,9 @@ export function DeleteConversation({ path }: { path: string }) {
         setDeleting(true);
         // The answer is the conversation list, so nothing here has to put the emptied screen back
         // together; a failure lands the member on the page they were already on.
-        router.post(`${path}/delete`, {}, { onFinish: () => setDeleting(false) });
+        // Names the newest message that was on the screen when the button was pressed: one that
+        // arrives while the question is open has not been read, and the server leaves it.
+        router.post(`${path}/delete`, { messageId: newestShownId ?? null }, { onFinish: () => setDeleting(false) });
     };
 
     return (
