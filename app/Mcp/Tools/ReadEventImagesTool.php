@@ -7,6 +7,7 @@ namespace App\Mcp\Tools;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Queries\ShowEvent;
 use App\Files\ImageCache;
+use App\Mcp\Attributes\AsMember;
 use App\Mcp\Tools\Concerns\AnswersWithImages;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -22,6 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('Read the pictures on an event')]
 #[Description('The pictures attached to an event, or to one of its comments, as image data. read-event says how many the event and each of its comments carry, in imageCount.')]
 #[IsReadOnly]
+#[AsMember]
 class ReadEventImagesTool extends GroupEventTool
 {
     use AnswersWithImages;

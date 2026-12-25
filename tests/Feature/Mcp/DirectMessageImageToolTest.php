@@ -60,7 +60,7 @@ class DirectMessageImageToolTest extends McpTestCase
     /** A token that may only read, which is all read-direct-messages asks too. */
     private function readAs(Member $caller, Member|int $counterpart, DirectMessage|int $message, array $more = []): TestResponse
     {
-        Sanctum::actingAs($caller, [McpAbilities::READ]);
+        Sanctum::actingAs($caller, McpAbilities::granted(readOnly: true));
 
         return OpenPneServer::tool(ReadDirectMessageImagesTool::class, [
             'member_id' => $counterpart instanceof Member ? $counterpart->getKey() : $counterpart,

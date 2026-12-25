@@ -58,8 +58,8 @@ use Laravel\Mcp\Server\Tool;
 
 #[Name('OpenPNE')]
 #[Instructions(<<<'MARKDOWN'
-    This server reads and writes group talk, one-to-one direct messages and diaries, and reads the
-    timeline, group board topics and events, polls and member profiles, on an OpenPNE social network. It also posts there,
+    This server reads and writes group talk, one-to-one direct messages and diaries, and reads
+    group board topics and events, polls and member profiles, on an OpenPNE social network. It also reads the timeline, posts there and on the boards,
     comments on, reacts to and edits posts, sends stickers, searches, reads your notifications and, for a person's own account only, joins events and votes, where the token was made for that: with a token from before those tools they are
     not listed, and the member has to connect again to have them. Every call acts as the one member the presented token belongs to, and sees
     exactly what that member sees: only their own rooms are listed, and a room, diary, timeline post, topic, event, poll or
