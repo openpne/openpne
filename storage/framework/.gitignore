@@ -10,5 +10,4 @@ routes.php
 routes.scanned.php
 schedule-*
 services.json
-times-in-utc
 image-locks/

@@ -21,7 +21,7 @@ class WaitForTimesInUtc
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! TimesToUtc::seenMoved()) {
+        if (! TimesToUtc::movedForRequests()) {
             throw new ServiceUnavailableHttpException(self::RETRY_AFTER_SECONDS, 'The update is not finished: `php artisan migrate` has not run yet.');
         }
 

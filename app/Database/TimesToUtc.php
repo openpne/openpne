@@ -48,8 +48,6 @@ final readonly class TimesToUtc
 
             return;
         }
-        // A database from before the move was put here, such as a backup.
-        self::forgetMoved();
 
         // Before the older migrations, which would write in the wrong zone too.
         $times->refuseTheFuture($times->begunIn() === null ? $times->newest() : null);
@@ -57,34 +55,17 @@ final readonly class TimesToUtc
     }
 
     /**
-     * Whether a request may write: asked of the database until the move has been seen once, and of a file
-     * from then on. A database that cannot answer, one not installed yet included, has no times to keep here.
+     * Whether a request may write. Asked of the database each time: a file that remembered the answer
+     * would outlive the database it was true of. A database that cannot answer, one not installed yet
+     * included, has no times to keep here.
      */
-    public static function seenMoved(): bool
+    public static function movedForRequests(): bool
     {
-        if (is_file(self::seenMovedPath())) {
-            return true;
-        }
         try {
-            $moved = new self(DB::connection(), [])->isMoved();
+            return new self(DB::connection(), [])->isMoved();
         } catch (Throwable) {
             return true;
         }
-        if ($moved) {
-            @touch(self::seenMovedPath());
-        }
-
-        return $moved;
-    }
-
-    private static function forgetMoved(): void
-    {
-        @unlink(self::seenMovedPath());
-    }
-
-    private static function seenMovedPath(): string
-    {
-        return storage_path('framework/times-in-utc');
     }
 
     /** The zone the site has written its times in so far: its own, unless the operator names another. */
@@ -131,7 +112,6 @@ final readonly class TimesToUtc
     {
         $zone = $this->zone();
 
-        self::forgetMoved();
         $this->whileDown(fn () => $this->conversion()->toWall());
         StoredTime::inZone($zone);
         if ($zone !== self::readAs()) {
