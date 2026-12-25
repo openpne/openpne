@@ -280,6 +280,16 @@ class AiCallTest extends TestCase
         $this->assertCount($before + 1, $this->outboundRequests);
     }
 
+    public function test_a_subscription_to_an_address_inside_is_refused_without_dialling(): void
+    {
+        $token = $this->ai->createToken(McpAbilities::TOKEN_NAME, McpAbilities::granted(false))->plainTextToken;
+        $answer = $this->events($token, 'events/subscribe', ['name' => 'openpne.called', 'delivery' => ['mode' => 'webhook', 'url' => 'https://inside.example.net/hook', 'secret' => CallSender::newSecret()], 'cursor' => null]);
+
+        $this->assertNotNull($answer->json('error.code'));
+        $this->assertCount(0, $this->outboundRequests);
+        $this->assertSame(0, AiCallDestination::listening()->count());
+    }
+
     public function test_nothing_is_kept_or_sent_while_mcp_is_off(): void
     {
         $this->destination();
