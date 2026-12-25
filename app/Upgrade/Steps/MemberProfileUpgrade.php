@@ -10,7 +10,7 @@ use App\Upgrade\UpgradeStep;
 
 /**
  * OpenPNE 3 `member_profile` → OpenPNE 4 `member_profiles`, flattening the nested set: the filter
- * copies single-value roots, checkbox children (or, with none, their root for its visibility), and
+ * copies single-value roots, checkbox children (or, with none, their root for its visibility or one choice), and
  * a custom date's root, whose value is composed from its children. visibility maps public_flag onto
  * Visibility; 0 / NULL becomes NULL, resolved to the field default at read time as in OpenPNE 3.
  */
@@ -34,16 +34,18 @@ class MemberProfileUpgrade extends UpgradeStep
             'id' => Column::source('id'),
             'member_id' => Column::source('member_id'),
             'profile_id' => Column::source('profile_id'),
-            'profile_option_id' => Column::source('profile_option_id'),
+            'profile_option_id' => Column::expr($this->optionId(), uses: ['profile_option_id', 'value', 'tree_key', 'lft', 'id', 'member_id', 'profile_id']),
             // A checkbox root may keep values from before OpenPNE 3 changed the field's type to checkbox.
             'value' => Column::expr(
                 sprintf(
-                    'CASE WHEN %s THEN %s WHEN %s THEN NULL ELSE `value` END',
+                    'CASE WHEN %s THEN %s WHEN %s THEN NULL WHEN %s THEN %s ELSE `value` END',
                     $this->isCustomDateRoot(),
                     $this->customDateValue(),
                     $this->isCheckboxRoot(),
+                    $this->isCustomText()." AND COALESCE(`value`, '') = ''",
+                    $this->textOfChoices(),
                 ),
-                uses: ['value', 'tree_key', 'lft', 'id', 'member_id', 'profile_id'],
+                uses: ['value', 'tree_key', 'lft', 'id', 'member_id', 'profile_id', 'profile_option_id'],
             ),
             'value_datetime' => Column::expr(
                 sprintf('CASE WHEN %s THEN NULL ELSE %s END', $this->isCheckboxRoot(), $this->normalizedDatetime()),
@@ -94,6 +96,8 @@ class MemberProfileUpgrade extends UpgradeStep
             "OR (`member_profile`.`tree_key` IS NOT NULL AND NOT ($root) AND `member_profile`.`profile_option_id` IS NOT NULL AND $shownRoot AND $ft = 'checkbox')",
             // checkbox root with no choice: a row carrying only the visibility
             "OR ($root AND `member_profile`.`level` = 0 AND `member_profile`.`profile_option_id` IS NULL AND $ft = 'checkbox' AND {$this->profileEditsVisibility()} = 1 AND $shownAmongRoots AND {$this->hasNoChoice()})",
+            // checkbox root that kept the one choice of the select or radio the field was before
+            "OR ($root AND `member_profile`.`level` = 0 AND `member_profile`.`profile_option_id` IS NOT NULL AND $ft = 'checkbox' AND $shownAmongRoots AND {$this->hasNoChoice()})",
             // custom (non-preset) date root — value composed from its children
             "OR ($root AND $shownAmongRoots AND $ft = 'date' AND $name NOT LIKE 'op_preset_%')",
             ')',
@@ -141,6 +145,78 @@ class MemberProfileUpgrade extends UpgradeStep
             .' WHERE `o`.`member_id` = `member_profile`.`member_id` AND `o`.`profile_id` = `member_profile`.`profile_id`'
             .' AND `o`.`level` = 0 AND `o`.`id` <> '.$id.' AND '.$carried
             ." AND (NOT ({$level} <=> 0) OR `o`.`id` < {$id}))";
+    }
+
+    /**
+     * The chosen option in the shape the field's present form type reads. OpenPNE 3 let an administrator
+     * change the type of a field already answered and went on showing the answer as it was stored
+     * (MemberProfile::__toString()), so a field now a select may hold a checkbox's children or a text.
+     */
+    private function optionId(): string
+    {
+        return "CASE WHEN {$this->isCustomText()} THEN NULL"
+            ." WHEN `profile_option_id` IS NULL AND {$this->profileFormType()} IN ('select', 'radio') AND {$this->isCustom()}"
+            ." THEN COALESCE({$this->firstChoice()}, {$this->optionNamedByValue()})"
+            .' ELSE `profile_option_id` END';
+    }
+
+    /** What OpenPNE 3 showed for a text field that was a choice or a date before. */
+    private function textOfChoices(): string
+    {
+        $children = 'FROM '.SourceRef::table('member_profile').' `c`'
+            .' WHERE `c`.`member_id` = `member_profile`.`member_id` AND `c`.`profile_id` = `member_profile`.`profile_id`'
+            .' AND `c`.`tree_key` = `member_profile`.`id` AND `c`.`id` <> `member_profile`.`id`';
+
+        // A date's children hold their numbers in `value`; a checkbox's hold nothing there.
+        return "COALESCE({$this->optionText('`member_profile`.`profile_option_id`')},"
+            ." (SELECT GROUP_CONCAT(NULLIF(`c`.`value`, '') ORDER BY `c`.`lft` SEPARATOR '-') {$children}),"
+            ." (SELECT GROUP_CONCAT({$this->optionText('`c`.`profile_option_id`')} ORDER BY `c`.`lft` SEPARATOR ', ') {$children}),"
+            .' `value`)';
+    }
+
+    private function optionText(string $option): string
+    {
+        return '(SELECT `t`.`value` FROM '.SourceRef::table('profile_option_translation')." `t` WHERE `t`.`id` = {$option}"
+            ." ORDER BY `t`.`lang` = 'ja_JP' DESC, `t`.`lang` LIMIT 1)";
+    }
+
+    private function firstChoice(): string
+    {
+        return '(SELECT `c`.`profile_option_id` FROM '.SourceRef::table('member_profile').' `c`'
+            .' JOIN '.SourceRef::table('profile_option').' `n` ON `n`.`id` = `c`.`profile_option_id` AND `n`.`profile_id` = `c`.`profile_id`'
+            .' WHERE `c`.`member_id` = `member_profile`.`member_id` AND `c`.`profile_id` = `member_profile`.`profile_id`'
+            .' AND `c`.`tree_key` = `member_profile`.`id` AND `c`.`id` <> `member_profile`.`id` AND `c`.`profile_option_id` IS NOT NULL'
+            .' ORDER BY `c`.`lft` + 0 LIMIT 1)';
+    }
+
+    /** Compared as bytes: tables restored apart may differ in collation, and one that equates はは and パパ would change the answer. */
+    private function optionNamedByValue(): string
+    {
+        return '(SELECT MIN(`n`.`id`) FROM '.SourceRef::table('profile_option').' `n`'
+            .' JOIN '.SourceRef::table('profile_option_translation').' `t` ON `t`.`id` = `n`.`id`'
+            ." WHERE `n`.`profile_id` = `member_profile`.`profile_id` AND `member_profile`.`value` <> '' AND CAST(`t`.`value` AS BINARY) = CAST(`member_profile`.`value` AS BINARY))";
+    }
+
+    /** Whether a choice field's root with no option of its own holds more than its type can show here (ProfileAnswerPreflight). */
+    public function unfitAnswer(): string
+    {
+        $text = "COALESCE(`member_profile`.`value`, '') <> '' AND {$this->hasNoChoice()}";
+        $choices = '(SELECT COUNT(*) FROM '.SourceRef::table('member_profile').' `c`'
+            .' WHERE `c`.`member_id` = `member_profile`.`member_id` AND `c`.`profile_id` = `member_profile`.`profile_id`'
+            .' AND `c`.`tree_key` = `member_profile`.`id` AND `c`.`id` <> `member_profile`.`id` AND `c`.`profile_option_id` IS NOT NULL)';
+
+        return "CASE WHEN {$this->profileFormType()} = 'checkbox' THEN {$text}"
+            ." ELSE ({$text} AND {$this->optionNamedByValue()} IS NULL) OR {$choices} > 1 END";
+    }
+
+    private function isCustom(): string
+    {
+        return $this->profileName()." NOT LIKE 'op_preset_%'";
+    }
+
+    private function isCustomText(): string
+    {
+        return "{$this->profileFormType()} IN ('input', 'text', 'textarea') AND {$this->isCustom()}";
     }
 
     /** Probed through the member's rows, as OpenPNE 3 has no `tree_key` index. */

@@ -4,6 +4,7 @@ namespace Tests\Feature\Upgrade\Navigation;
 
 use App\Services\NavigationService;
 use App\Upgrade\InsertSelectCompiler;
+use App\Upgrade\Runner\NavigationPreflight;
 use App\Upgrade\Steps\NavigationTranslationUpgrade;
 use App\Upgrade\Steps\NavigationUpgrade;
 use Illuminate\Support\Facades\DB;
@@ -91,6 +92,70 @@ class NavigationUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertSame('/message/receiveList', $this->upgradedUri(1));
         $this->assertSame('/message/receiveList', $this->upgradedUri(2));
         $this->assertSame('/message/sendToFriend?id=:id', $this->upgradedUri(3));
+    }
+
+    public function test_an_item_that_names_one_record_or_a_query_keeps_it(): void
+    {
+        $uris = [
+            ['default', 'community/home?id=3', '/groups/3'],
+            ['secure_global', '@community_home?id=3', '/groups/3'],
+            ['community', 'community/home?id=3', '/groups/3'],
+            ['default', 'diary/listMember?id=2', '/diary/listMember/2'],
+            ['default', '@communityTopic_show?id=1', '/communityTopic/1'],
+            ['default', '@member_profile?id=2', '/member/2'],
+            ['default', 'friend/list?id=2', '/friend/list?id=2'],
+            ['default', '@friend_list?id=2', '/friend/list?id=2'],
+            ['default', 'friend/link?id=2', '/friend/link?id=2'],
+            ['default', 'community/edit?id=2', '/groups/edit?id=2'],
+            ['default', 'member/config?category=password', '/member/config?category=password'],
+            ['default', '@community_search?search_query=a%3Fb', '/groups?search_query=a%3Fb'],
+            ['friend', 'member/showActivity?x=1', '/member/showActivity?id=:id&x=1'],
+            ['friend', 'message/sendToFriend?id=3', '/message/sendToFriend?id=3'],
+            // Nothing says which record, so there is nothing to link to.
+            ['default', 'community/home?id=x', 'community/home?id=x'],
+            ['default', '@unported_plugin_route?id=3', '@unported_plugin_route?id=3'],
+        ];
+        foreach ($uris as $i => [$type, $uri]) {
+            $this->seedNav($i + 1, $type, $uri);
+        }
+
+        $this->runUpgrade();
+
+        foreach ($uris as $i => [, $uri, $upgraded]) {
+            $this->assertSame($upgraded, $this->upgradedUri($i + 1), $uri);
+        }
+        app(NavigationService::class)->clearCache();
+        $this->assertSame([url('/member/showActivity?id=9&x=1'), url('/message/sendToFriend?id=3')], array_column(app(NavigationService::class)->visibleEntries('friend', 'ja', 9), 'href'));
+    }
+
+    public function test_every_named_action_becomes_a_page_that_is_shown(): void
+    {
+        $actions = array_keys(require database_path('parity/openpne3-module-actions.php'));
+        foreach ($actions as $i => $action) {
+            $this->seedNav($i + 1, 'friend', $action);
+        }
+
+        $this->runUpgrade();
+
+        foreach ($actions as $i => $action) {
+            $this->assertNull(app(NavigationService::class)->hiddenFrom('friend', (string) $this->upgradedUri($i + 1)), $action);
+        }
+    }
+
+    public function test_the_items_that_will_be_hidden_are_named_before_the_run(): void
+    {
+        $this->seedNav(1, 'secure_global', '@homepage');
+        $this->seedNav(2, 'secure_global', '@unported_plugin_route');
+        $this->seedNav(3, 'default', 'community/home');
+        $this->seedNav(4, 'mobile_home', '@unported_mobile_route');
+        $this->seedNav(5, 'friend', "ashiato/list\nERROR x");
+
+        $report = (new NavigationPreflight)->inspect('', null);
+
+        $this->assertSame([], $report->errors);
+        $this->assertCount(1, $report->warnings);
+        $this->assertSame(NavigationPreflight::W_HIDDEN, $report->warnings[0]->code);
+        $this->assertSame(NavigationPreflight::message([2 => '@unported_plugin_route', 3 => 'community/home', 5 => 'ashiato/list ERROR x']), $report->warnings[0]->message);
     }
 
     public function test_links_to_the_core_activity_pages_stay_in_the_menu(): void

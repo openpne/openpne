@@ -19,6 +19,7 @@ use App\Admin\Members\MemberOperation;
 use App\Auth\PassportKeys;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Captcha\Captcha;
+use App\Compat\Openpne3Address;
 use App\Features\AiAccount\AiAccountController;
 use App\Features\Auth\AdminEntryController;
 use App\Features\Auth\PasskeyChallengeController;
@@ -946,7 +947,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     // OpenPNE 3 own-profile alias (routing.yml member_profile_mine): /member/profile is the
     // viewer's own profile — login-required (it needs the viewer), redirects to /member/{id}.
-    Route::get('/member/profile', fn (Request $request) => redirect()->route('member.profile.show', ['member' => $request->user()->getKey()]))
+    // ?id= named another member there.
+    Route::get('/member/profile', fn (Request $request) => redirect()->route('member.profile.show', [
+        'member' => is_string($id = $request->query('id')) && ctype_digit($id) ? $id : $request->user()->getKey(),
+    ]))
         ->name('member.profile.mine_compat');
 
     // OpenPNE 3 member/search.
@@ -1333,5 +1337,7 @@ Route::any('/m/{path?}', function (Request $request, string $path = '') {
 })->where('path', '.*')->name('compat.m_prefix');
 
 // A router-level 404 has no session, locale or Classic shell; routing it here makes it an ordinary
-// request.
-Route::fallback(fn (Request $request) => ClassicErrorPage::respond($request, new NotFoundHttpException));
+// request. An OpenPNE 3 address in a spelling no route above takes is sent on from here.
+Route::fallback(fn (Request $request) => ($target = Openpne3Address::target($request)) !== null
+    ? redirect()->to($target)->header('Referrer-Policy', 'no-referrer')
+    : ClassicErrorPage::respond($request, new NotFoundHttpException));

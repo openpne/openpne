@@ -179,6 +179,11 @@ class NavigationService
             return str_replace(':id', (string) $subjectId, $uri);
         }
 
+        // An item that names its own record keeps it.
+        if (preg_match('/[?&]id=[0-9]/', $uri) === 1) {
+            return $uri;
+        }
+
         return $uri.(str_contains($uri, '?') ? '&' : '?').'id='.$subjectId;
     }
 

@@ -11,7 +11,7 @@ class MemberProfileUpgradePlanTest extends UpgradeSqlTestCase
 {
     protected function sourceTables(): array
     {
-        return ['member', 'profile', 'profile_option', 'member_profile'];
+        return ['member', 'profile', 'profile_option', 'profile_option_translation', 'member_profile'];
     }
 
     /** At this size MySQL 8.4 walks the `lft` index for a bare `lft` order, and a `profile_id`-only lookup is a `ref` that still reads every member's rows of the field. */
@@ -19,7 +19,7 @@ class MemberProfileUpgradePlanTest extends UpgradeSqlTestCase
     {
         $members = 50;
         $this->seedSource($members);
-        DB::statement('ANALYZE TABLE `member`, `profile`, `profile_option`, `member_profile`');
+        DB::statement('ANALYZE TABLE `member`, `profile`, `profile_option`, `profile_option_translation`, `member_profile`');
 
         $plan = collect(DB::select('EXPLAIN '.(new InsertSelectCompiler)->compileSelect(new MemberProfileUpgrade)))
             ->map(fn (object $row): array => array_change_key_case((array) $row));
@@ -54,6 +54,10 @@ class MemberProfileUpgradePlanTest extends UpgradeSqlTestCase
         DB::table('profile_option')->insert(array_map(
             fn (int $i): array => ['id' => 110 + $i, 'profile_id' => 11, 'sort_order' => $i, 'created_at' => $now, 'updated_at' => $now],
             [0, 1, 2],
+        ));
+        DB::table('profile_option_translation')->insert(array_map(
+            fn (int $id): array => ['id' => $id, 'lang' => 'ja_JP', 'value' => "option {$id}"],
+            [110, 111, 112],
         ));
 
         $row = fn (int $id, int $member, int $profile, array $tree): array => $tree + [
