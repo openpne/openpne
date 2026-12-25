@@ -6,19 +6,15 @@ import { YoutubeVideos } from '@/components/youtube-videos';
 import { UserText } from '@/components/user-text';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Copy, Pencil, Trash2 } from 'lucide-react';
-import { ImagesField } from '@/components/images-field';
-import { PollField } from '@/components/polls/poll-field';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { useState } from 'react';
+import { CommentForm } from '@/components/compose/comment-form';
 import { useConfirm } from '@/components/confirm-dialog';
 import { CivilDate } from '@/components/timestamp';
 import { Heading } from '@/components/ui/heading';
-import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
 import { Panel } from '@/components/ui/surface';
-import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { rowReactions } from '@/lib/reactions/row';
@@ -60,7 +56,8 @@ export default function GroupEventShow() {
     const commentUrl = `/events/${event.id}/comments`;
     // Without it the endpoint takes the post for Classic's participate button (GroupEventCommentController).
     const commentExtra = { comment: '1' };
-    const { form, rows, sending: commentSending, setShrinking, submit: submitComment } = useCommentForm(commentUrl, commentExtra);
+    const commentForm = useCommentForm(commentUrl, commentExtra);
+    const { rows, sending: commentSending } = commentForm;
     const [rsvpSending, setRsvpSending] = useState(false);
 
     const deleteEvent = async () => {
@@ -116,7 +113,7 @@ export default function GroupEventShow() {
 
                 <Participation eventId={event.id} groupId={group.id} isMember={canComment} joinPending={joinPending} isParticipant={isParticipant} roster={roster} isFull={isFull} sending={rsvpSending} onSending={setRsvpSending} commentSending={commentSending} />
 
-                {roster !== 'closed' && <AddToCalendar eventId={event.id} unsaved={form.isDirty} />}
+                {roster !== 'closed' && <AddToCalendar eventId={event.id} unsaved={commentForm.form.isDirty} />}
 
                 <BodyWithCards of={event} />
                 <ImageGrid images={event.images} variant="post" className="mt-2" />
@@ -127,18 +124,7 @@ export default function GroupEventShow() {
 
             <BoardComments board="/events" postId={event.id} thread={thread} canComment={canComment} sending={commentSending} rows={rows} reactionEndpoints={eventCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
                 {canComment ? (
-                    <Panel title={t('Post a new event comment')}>
-                        <form onSubmit={submitComment} className="space-y-3">
-                            <Field label={t('Comment')} htmlFor="comment_body" error={form.errors.body}>
-                                <Textarea id="comment_body" required={form.data.poll === null} rows={5} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
-                            </Field>
-                            <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} onBusy={setShrinking} />
-                            <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />
-                            <Button type="submit" loading={form.processing} disabled={rsvpSending || (form.data.poll === null && form.data.body.trim() === '')}>
-                                {t('Post comment')}
-                            </Button>
-                        </form>
-                    </Panel>
+                    <CommentForm of={commentForm} title={t('Post a new event comment')} held={rsvpSending} />
                 ) : (
                     <Panel>
                         <MembersOnlyNotice groupId={group.id} joinPending={joinPending} message={t('To comment, join this %community% first.')} />

@@ -89,6 +89,10 @@ composer hides it.
 - A search leaves its field as it is sent
   ([`put-keyboard-away.ts`](../../resources/js/lib/put-keyboard-away.ts)), so that the keyboard does not stand
   over the results. Its field is an `<input type="search">` in a form of its own.
+- What sends a comment stands right under its field
+  ([`comment-tools.tsx`](../../resources/js/components/compose/comment-tools.tsx)), and is kept above the
+  keyboard while the field is written in ([`send-in-sight.ts`](../../resources/js/lib/send-in-sight.ts)). What
+  is attached goes between the two, only once there is any.
 - A text link or a checkbox that stands by itself takes `touch-room-*` (`app.css`), which widens where it can
   be pressed and moves nothing. One inside a running text does not.
 

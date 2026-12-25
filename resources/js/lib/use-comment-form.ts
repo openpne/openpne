@@ -11,7 +11,7 @@ interface CommentFields {
     poll: PollDraft | null;
 }
 
-interface CommentForm {
+export interface CommentForm {
     form: ReturnType<typeof useForm<CommentFields>>;
     /** For the list of comments, whose last row is the member's own once theirs is taken. */
     rows: RefObject<HTMLUListElement | null>;

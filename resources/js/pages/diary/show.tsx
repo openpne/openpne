@@ -3,11 +3,10 @@ import { PostByline } from '@/components/post-byline';
 import { CommentPager } from '@/components/comment-pager';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react';
+import { CommentForm } from '@/components/compose/comment-form';
 import { useConfirm } from '@/components/confirm-dialog';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
-import { ImagesField } from '@/components/images-field';
-import { PollField } from '@/components/polls/poll-field';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { FirstUseHint } from '@/components/row/first-use-hint';
 import { RowMenu } from '@/components/row/row-menu';
@@ -16,10 +15,7 @@ import { useRowSheet } from '@/components/row/use-row-sheet';
 import { useRowActionsHint } from '@/lib/use-row-actions-hint';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { Heading } from '@/components/ui/heading';
-import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
 import { List, Panel } from '@/components/ui/surface';
-import { Textarea } from '@/components/ui/textarea';
 import { commentsPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { useCommentForm } from '@/lib/use-comment-form';
@@ -59,7 +55,8 @@ export default function DiaryShow() {
     const threadLink = (page: number, ascending: boolean) => diaryThreadLink(diary.id, thread.size, page, ascending);
 
     const commentUrl = `/diary/${diary.id}/comment/create`;
-    const { form, rows, sending: commentSending, setShrinking, submit: submitComment } = useCommentForm(commentUrl);
+    const commentForm = useCommentForm(commentUrl);
+    const { rows, sending: commentSending } = commentForm;
 
     const deleteDiary = async () => {
         if (await confirm({ title: t('Delete this %diary%?'), description: diary.label, confirmLabel: t('Delete'), danger: true })) {
@@ -146,21 +143,7 @@ export default function DiaryShow() {
 
             {/* The thread is readable on a web-public entry; commenting needs an account. */}
             {auth.user && (
-            <Panel title={t('Post a comment')}>
-                <form onSubmit={submitComment} className="space-y-3">
-                    {diary.visibility === 'open' && (
-                        <p className="text-sm text-muted-foreground">{t('Your comment is visible to everyone on the web.')}</p>
-                    )}
-                    <Field label={t('Comment')} htmlFor="comment_body" error={form.errors.body}>
-                        <Textarea id="comment_body" required={form.data.poll === null} rows={8} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
-                    </Field>
-                    <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} onBusy={setShrinking} />
-                    <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />
-                    <Button type="submit" loading={form.processing} disabled={form.data.poll === null && form.data.body.trim() === ''}>
-                        {t('Post comment')}
-                    </Button>
-                </form>
-            </Panel>
+            <CommentForm of={commentForm} title={t('Post a comment')} note={diary.visibility === 'open' ? t('Your comment is visible to everyone on the web.') : undefined} />
             )}
 
             {diaryReactions.reactorsFor !== null && <ReactorsDialog url={diaryReactions.reactorsUrl(diaryReactions.reactorsFor)} emoji={diaryReactions.reactorsEmoji} returnFocusTo={diaryReactions.reactorsOpener} onClose={diaryReactions.closeReactors} />}
