@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Mcp\OAuth;
 
 use App\Features\AiAccount\ActorLock;
+use App\Features\AiAccount\Calls\CallCredential;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Mcp\McpAbilities;
+use App\Models\AiCallDestination;
 use App\Models\Member;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -75,9 +77,16 @@ final class Connections
                 ->delete();
             Passport::token()->newQuery()->where($pair)->delete();
             Passport::authCode()->newQuery()->where($pair)->delete();
+            // Not left to be found dead: the same app connected again would be told without having asked.
+            AiCallDestination::where('member_id', $subjectId)->where('credential', CallCredential::ofClient($clientId))->delete();
 
             return true;
         });
+    }
+
+    public static function isLive(Member $subject, string $clientId): bool
+    {
+        return self::liveQuery()->where('user_id', $subject->getKey())->where('client_id', $clientId)->exists();
     }
 
     public static function countFor(Member $subject): int

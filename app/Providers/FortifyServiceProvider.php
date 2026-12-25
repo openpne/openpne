@@ -222,6 +222,9 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by('ai-manage|'.($request->user()?->getKey() ?? ThrottleAddress::of($request)));
         });
 
+        // Setting a receiver up takes three, and a slip in its address one more each. Two of them make the site dial out.
+        RateLimiter::for('ai-calls', fn (Request $request) => Limit::perMinute(15)->by('ai-calls|'.($request->user()?->getKey() ?? ThrottleAddress::of($request))));
+
         // Apart from ai-manage, so screens opened in a row leave the answer its budget (docs/internals/mcp.md, "Signing in from a client").
         RateLimiter::for('oauth-authorize', function (Request $request) {
             $member = $request->user('member');
