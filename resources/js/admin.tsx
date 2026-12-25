@@ -1,5 +1,6 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
+import '@/admin/dictionary';
 import { AdminLayout, type AdminPageProps } from '@/admin/admin-layout';
 import { installIconRaster } from '@/admin/draw-icon-raster';
 import BannerImageFormPage from '@/admin/pages/banner-image-form';

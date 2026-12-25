@@ -42,7 +42,7 @@ function classicWithoutTheApp(): Plugin {
                     if (chunk?.type !== 'chunk') {
                         continue;
                     }
-                    if (['icons', 'vendor', 'shared'].includes(chunk.name)) {
+                    if (['dictionary', 'icons', 'vendor', 'shared'].includes(chunk.name)) {
                         this.error(`${entry.name} loads the app's ${chunk.name} file: add the module they have in common to the "classic" group.`);
                     }
                     chunk.imports.forEach((name) => loaded.add(name));
@@ -81,13 +81,15 @@ export default defineConfig(({ mode }) => {
             rolldownOptions: {
                 output: {
                     // Ungrouped, each set of pages sharing a module gets its own, mostly sub-kilobyte, file;
-                    // these groups put widely shared code and every icon in three first-load files instead.
+                    // these groups put widely shared code and every icon in a few first-load files instead.
                     codeSplitting: {
                         minShareCount: 20,
                         groups: [
-                            // What Classic's scripts have in common with the app, or they would load the three below.
+                            // What Classic's scripts have in common with the app, or they would load those below.
                             // Taken from two users on: a widely shared module that needs one of them would pull it into `shared` otherwise.
                             { name: 'classic', test: /resources[\\/]js[\\/]lib[\\/](link-target|safe-url|youtube|file-drop|image-picks|image-shrink|reactions[\\/]effects)\.ts$/, priority: 4, minShareCount: 2 },
+                            // A file that needs no other, so that it has run before any module adds its words to it.
+                            { name: 'dictionary', test: /resources[\\/]js[\\/]lib[\\/]dictionary\.ts$|[\\/]lang[\\/][^\\/]+\.json$/, priority: 5, minShareCount: 1 },
                             { name: 'icons', test: /node_modules[\\/]lucide-react/, priority: 3, minShareCount: 1 },
                             { name: 'vendor', test: /node_modules/, priority: 2 },
                             { name: 'shared', test: /resources[\\/]js[\\/](components|layouts|lib)[\\/]/, priority: 1 },
