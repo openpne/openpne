@@ -77,3 +77,25 @@ test('a poll is sent to the talk of a group and voted on there', async ({ newMem
     await expect(poll).toContainText('1 person voted');
     await expect(poll.getByRole('button', { name: /^Go/ })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('the poll dialog opens ready to type in', async ({ newMember }) => {
+    const { page } = await newMember('Mia');
+    await page.goto('/diary/new');
+    await page.getByRole('button', { name: 'Attach a poll' }).click();
+    await expect(page.getByRole('dialog', { name: 'Attach a poll' }).getByLabel('Question')).toBeFocused();
+});
+
+test.describe('on a phone', () => {
+    test.use({ contextOptions: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } });
+
+    test('the poll dialog opens whole, with no field asking for the keyboard', async ({ newMember }) => {
+        const { page } = await newMember('Noa');
+        await page.goto('/diary/new');
+        await page.getByRole('button', { name: 'Attach a poll' }).tap();
+        const dialog = page.getByRole('dialog', { name: 'Attach a poll' });
+        await expect(dialog).toBeFocused();
+        await expect(dialog.getByRole('button', { name: 'Attach', exact: true })).toBeInViewport({ ratio: 1 });
+        await page.keyboard.press('Tab');
+        await expect(dialog.getByLabel('Question')).toBeFocused();
+    });
+});
