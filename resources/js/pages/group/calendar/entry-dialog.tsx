@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
@@ -10,10 +10,11 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
 import { markedName } from '@/lib/identity-mark';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { Entry, EntryDraft } from './types';
 import { useWhen } from './when';
 
-export type Shown = { kind: 'entry'; entry: Entry } | { kind: 'new'; draft: EntryDraft; groupId: number };
+export type Shown = { kind: 'entry'; entry: Entry } | { kind: 'new'; draft: EntryDraft; groupId: number; onAdded: () => void };
 
 interface Props {
     shown: Shown | null;
@@ -25,6 +26,7 @@ interface Props {
 export function EntryDialog({ shown, groupName, canWrite, onClose }: Props) {
     const t = useT();
     const [editing, setEditing] = useState<number | null>(null);
+    const [unsaved, setUnsaved] = useState(false);
     const close = () => {
         setEditing(null);
         onClose();
@@ -32,10 +34,17 @@ export function EntryDialog({ shown, groupName, canWrite, onClose }: Props) {
 
     return (
         <Dialog open={shown !== null} onOpenChange={(open) => !open && close()}>
-            <DialogContent closeLabel={t('Close')} aria-describedby={undefined} onOpenAutoFocus={focusDialogOnTouch}>
+            <DialogContent
+                closeLabel={t('Close')}
+                aria-describedby={undefined}
+                onOpenAutoFocus={focusDialogOnTouch}
+                // A stray press beside the dialog must not cost what was written; the close button says it on purpose.
+                onInteractOutside={(event) => unsaved && event.preventDefault()}
+                onEscapeKeyDown={(event) => unsaved && event.preventDefault()}
+            >
                 {shown !== null &&
                     (shown.kind === 'new' || editing === shown.entry.id ? (
-                        <EntryForm shown={shown} onDone={close} />
+                        <EntryForm shown={shown} onUnsaved={setUnsaved} onDone={close} />
                     ) : (
                         <EntryFacts entry={shown.entry} groupName={groupName(shown.entry.groupId)} canWrite={canWrite(shown.entry.groupId)} onEdit={() => setEditing(shown.entry.id)} onDone={close} />
                     ))}
@@ -92,7 +101,7 @@ function EntryFacts({ entry, groupName, canWrite, onEdit, onDone }: { entry: Ent
     );
 }
 
-function EntryForm({ shown, onDone }: { shown: Shown; onDone: () => void }) {
+function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (unsaved: boolean) => void; onDone: () => void }) {
     const t = useT();
     const from: EntryDraft = shown.kind === 'entry' ? shown.entry : shown.draft;
     const groupId = shown.kind === 'entry' ? shown.entry.groupId : shown.groupId;
@@ -106,12 +115,25 @@ function EntryForm({ shown, onDone }: { shown: Shown; onDone: () => void }) {
         note: from.note ?? '',
     });
 
+    const { isDirty } = form;
+    useUnsavedGuard(isDirty);
+    useEffect(() => {
+        onUnsaved(isDirty);
+
+        return () => onUnsaved(false);
+    }, [isDirty, onUnsaved]);
+
     const submit = (e: FormEvent) => {
         e.preventDefault();
         form.post(shown.kind === 'entry' ? `/groups/${groupId}/calendar/${shown.entry.id}/edit` : `/groups/${groupId}/calendar`, {
             preserveScroll: true,
             preserveState: true,
-            onSuccess: onDone,
+            onSuccess: () => {
+                if (shown.kind === 'new') {
+                    shown.onAdded();
+                }
+                onDone();
+            },
         });
     };
 

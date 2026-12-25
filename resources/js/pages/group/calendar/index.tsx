@@ -118,7 +118,7 @@ export default function GroupCalendar() {
                     ) : (
                         writable.length === 0 && <p className="text-sm text-muted-foreground">{t('Nothing planned')}</p>
                     )}
-                    {writable.length > 0 && <QuickAdd groups={writable} day={selected} today={today} onDetails={(draft, groupId) => setShown({ kind: 'new', draft, groupId })} />}
+                    {writable.length > 0 && <QuickAdd groups={writable} day={selected} today={today} onDetails={(draft, groupId, onAdded) => setShown({ kind: 'new', draft, groupId, onAdded })} />}
                     {added !== null && (
                         <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
                             <span className="min-w-0 wrap-anywhere">{t('Added ":title" on :when.', { title: added.title, when: when.whole(added) })}</span>

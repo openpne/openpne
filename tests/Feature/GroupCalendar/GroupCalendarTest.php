@@ -232,6 +232,7 @@ class GroupCalendarTest extends TestCase
             'no day' => [['start' => ''], 'start'],
             'a day that is none' => [['start' => '2027-02-30'], 'start'],
             'a year of five digits' => [['start' => '12027-01-07', 'end' => '12027-01-07'], 'start'],
+            'a year out of reach' => [['start' => '2207-01-20', 'end' => '2207-01-20'], 'end'],
             'an end before the start' => [['end' => '2027-01-06'], 'end'],
             'more than a year' => [['end' => '2028-01-08'], 'end'],
             'a time that is none' => [['time' => '25:00'], 'time'],

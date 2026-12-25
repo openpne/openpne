@@ -3,7 +3,7 @@ import { expect, newGroup, test } from './fixtures';
 test('a line put in the calendar is seen and changed by another member', async ({ newMember }) => {
     const { page, ...uma } = await newMember('Uma');
     const { page: theirs, ...ken } = await newMember('Ken');
-    const group = newGroup('Film club', uma, ken);
+    const group = newGroup('Matinee club', uma, ken);
 
     await page.goto(`/groups/${group}`);
     await page.getByRole('link', { name: 'Calendar' }).filter({ visible: true }).last().click();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\GroupCalendar;
 
+use App\Features\GroupCalendar\CalendarWindow;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
 use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Models\Group;
@@ -32,8 +33,8 @@ class CalendarEntryRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:200'],
-            'start' => ['bail', 'required', 'date_format:Y-m-d', new FourDigitYear],
-            'end' => ['bail', 'required', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:start'],
+            'start' => ['bail', 'required', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:'.CalendarWindow::FIRST_DAY],
+            'end' => ['bail', 'required', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:start', 'before_or_equal:'.CalendarWindow::LAST_DAY],
             'time' => ['nullable', 'date_format:H:i'],
             'endTime' => ['nullable', 'date_format:H:i'],
             'place' => ['nullable', 'string', 'max:200'],

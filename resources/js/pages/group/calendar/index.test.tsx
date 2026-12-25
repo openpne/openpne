@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import GroupCalendar from './index';
@@ -98,4 +98,29 @@ test('from the weeks ahead, back is this month and on is the next', () => {
     expect(get).toHaveBeenLastCalledWith('/groups/7/calendar', { month: '2026-12' }, expect.anything());
     fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
     expect(get).toHaveBeenLastCalledWith('/groups/7/calendar', { month: '2027-01' }, expect.anything());
+});
+
+test('a line stays until its entry is made, and what is typed meanwhile stays too', () => {
+    open();
+    const line = screen.getByRole<HTMLInputElement>('textbox');
+    fireEvent.change(line, { target: { value: '19:00 First' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a place, a note or more days' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(line.value).toBe('19:00 First');
+
+    fireEvent.submit(line);
+    const { onSuccess } = post.mock.calls[0]![2] as { onSuccess: () => void };
+    fireEvent.change(line, { target: { value: '20:00 Second' } });
+    act(onSuccess);
+    expect(line.value).toBe('20:00 Second');
+});
+
+test('a dialog holding changes is not put away by Escape', () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a place, a note or more days' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Note (optional)'), { target: { value: 'Bring a mat.' } });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+
+    expect(screen.queryByRole('dialog')).not.toBeNull();
 });

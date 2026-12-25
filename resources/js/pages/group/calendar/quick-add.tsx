@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
+import { addDays } from './days';
 import { readLine } from './read-line';
 import type { CalendarGroup, EntryDraft } from './types';
 import { useWhen } from './when';
@@ -14,7 +16,8 @@ interface Props {
     /** The day the entry goes to unless the line names another. */
     day: string;
     today: string;
-    onDetails: (draft: EntryDraft, groupId: number) => void;
+    /** `onAdded` is called once the entry is made: until then the line stays. */
+    onDetails: (draft: EntryDraft, groupId: number, onAdded: () => void) => void;
 }
 
 /** One line for the time and what is planned. What was read out of it is said before it is sent. */
@@ -29,7 +32,10 @@ export function QuickAdd({ groups, day, today, onDetails }: Props) {
     const into = groups.some((group) => group.id === chosen) ? chosen : groups[0]!.id;
     const read = readLine(line, today);
     const start = read.start ?? day;
-    const draft: EntryDraft = { title: read.title, start, end: read.end ?? start, time: read.time, endTime: read.endTime !== null && read.time !== null && read.endTime > read.time ? read.endTime : null, place: null, note: null };
+    const draft: EntryDraft = { title: read.title, start, end: read.end ?? (read.overnight ? addDays(start, 1) : start), time: read.time, endTime: read.endTime, place: null, note: null };
+    // The next line may be under way by the time the answer comes.
+    const sent = () => setLine((now) => (now === line ? '' : now));
+    useUnsavedGuard(line.trim() !== '');
     const named = read.title !== '';
 
     const submit = (e: FormEvent) => {
@@ -44,7 +50,7 @@ export function QuickAdd({ groups, day, today, onDetails }: Props) {
                 setSending(true);
                 setError(null);
             },
-            onSuccess: () => setLine(''),
+            onSuccess: sent,
             onError: (errors) => setError(Object.values(errors)[0] ?? null),
             onFinish: () => setSending(false),
         });
@@ -97,8 +103,7 @@ export function QuickAdd({ groups, day, today, onDetails }: Props) {
                 type="button"
                 className="min-h-9 text-sm text-link hover:underline"
                 onClick={() => {
-                    onDetails(draft, into);
-                    setLine('');
+                    onDetails(draft, into, sent);
                 }}
             >
                 {t('Add a place, a note or more days')}

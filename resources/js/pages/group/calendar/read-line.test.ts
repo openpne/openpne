@@ -5,9 +5,9 @@ import { readLine } from './read-line.ts';
 const TODAY = '2026-12-26'; // a Saturday
 
 const said = (line: string): string => {
-    const { start, end, time, endTime, title } = readLine(line, TODAY);
+    const { start, end, time, endTime, overnight, title } = readLine(line, TODAY);
 
-    return [start, end, time, endTime, title].map((part) => part ?? '-').join('|');
+    return [start, overnight ? '+1' : end, time, endTime, title].map((part) => part ?? '-').join('|');
 };
 
 for (const [line, want] of [
@@ -40,6 +40,21 @@ for (const [line, want] of [
     ['2/30 だめ', '-|-|-|-|2/30 だめ'],
     ['お米を買う', '-|-|-|-|お米を買う'],
     ['第１０回 ①の「～会」', '-|-|-|-|第１０回 ①の「～会」'],
+    ['22:00-06:00 Night shift', '-|+1|22:00|06:00|Night shift'],
+    ['1/20 7pm-2am Party', '2027-01-20|+1|19:00|02:00|Party'],
+    ['7-9pm Practice', '-|-|19:00|21:00|Practice'],
+    ['10-2pm Market', '-|-|10:00|14:00|Market'],
+    ['午後1〜3時 会議', '-|-|13:00|15:00|会議'],
+    ['1/20 10-12時 会議', '2027-01-20|-|10:00|12:00|会議'],
+    ['1/2から3日間 合宿', '2027-01-02|2027-01-04|-|-|合宿'],
+    ['昼1時 会議', '-|-|13:00|-|会議'],
+    // What can be read in two ways stays in sight, in the title.
+    ['10時〜2時 バイト', '-|-|10:00|-|〜2時 バイト'],
+    ['朝9時〜5時 仕事', '-|-|09:00|-|〜5時 仕事'],
+    ['1/1から2週間 留学', '2027-01-01|-|-|-|から2週間 留学'],
+    ['夜12時 初もうで', '-|-|-|-|夜12時 初もうで'],
+    ['深夜1時 流星群', '-|-|-|-|深夜1時 流星群'],
+    ['明日香の誕生日', '-|-|-|-|明日香の誕生日'],
     // An entry stands on its own days: a repeated one is not read as the first of them.
     ['毎週木曜 17時半 ピアノ', '-|-|17:30|-|毎週木曜 ピアノ'],
     // Known to be misread, which is why the reading is shown before it is sent.

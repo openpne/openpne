@@ -45,7 +45,7 @@ and 500 events are read, and the page says when some are missing.
 "1/20 16:00 Meeting" typed in one line becomes an entry
 ([`read-line.ts`](../../resources/js/pages/group/calendar/read-line.ts)). It is read in the browser, by rules and
 with no outside service, and what was read is shown before it is sent. The server takes only the fields. Without
-a day in it, the line goes to the day that is open.
+a day in it, the line goes to the day that is open. An end before its start (22:00-6:00) is of the next day.
 
 **It would rather read too little than wrongly.** What it does not know stays in the title, where the member sees
 it. Words for a repeat ("every Wednesday") are left there too, as reading only the Wednesday would quietly make

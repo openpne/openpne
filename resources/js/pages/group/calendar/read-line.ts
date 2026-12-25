@@ -6,6 +6,8 @@ export interface Reading {
     end: string | null;
     time: string | null;
     endTime: string | null;
+    /** The end time is of the day after: 22:00-6:00. */
+    overnight: boolean;
     /** What is left of the line, as it was typed. */
     title: string;
 }
@@ -28,15 +30,23 @@ const plain = (line: string): string =>
 const DATE = '(?:(\\d{4})\\s*[年/]\\s*)?(?<!\\d)(\\d{1,2})\\s*(?:月|/)\\s*(\\d{1,2})(?!\\d)\\s*日?';
 const NAMED = '(?:\\s*の?\\s*[(]?[日月火水木金土](?:曜日?|(?=[)]))[)]?)?';
 /** 19:00, 19時, 夜7時半 */
-const HALF = '(午前|午後|朝|夜|夕方|夕|昼)?の?\\s*';
-const CLOCK = `${HALF}(?<!\\d)(\\d{1,2})(?::(\\d{2})(?!\\d)|\\s*時(?!間)\\s*(?:(半)|(\\d{1,2})\\s*分)?)`;
+const HALF = '(午前|午後|早朝|朝|深夜|夜中|夜|夕方|夕|お昼|昼)?の?\\s*';
+const HOUR = '\\s*時(?!間)\\s*(?:(半)|(\\d{1,2})\\s*分)?';
+const CLOCK = `${HALF}(?<!\\d)(\\d{1,2})(?::(\\d{2})(?!\\d)|${HOUR})`;
 /** 7pm, 7:30 pm */
 const CLOCK_12 = '(?<![\\d:])(\\d{1,2})(?::(\\d{2}))?\\s*([ap])\\.?m\\b\\.?';
+const TO = '\\s*(?:〜|-|to|から)\\s*';
+/** Before a time that stands alone: in 1〜3時 the 3 is the end of something, and reading it as the start would be wrong. */
+const NOT_AN_END = '(?<!\\d\\s*(?:〜|-)\\s*)';
 
 function clock(half: string | undefined, h: string, m: string | undefined): string | null {
     let hour = Number(h);
     const minute = m === undefined ? 0 : m === '半' ? 30 : Number(m);
-    if (/午後|夜|夕/.test(half ?? '') && hour < 12) {
+    // 夜12時 and 深夜1時 are of the next day to one writer and of this day to another.
+    if (half === '深夜' || half === '夜中' || (/夜|夕/.test(half ?? '') && (hour < 3 || hour === 12)) || (half === '午前' && hour === 12)) {
+        return null;
+    }
+    if ((/午後|夜|夕/.test(half ?? '') && hour < 12) || (/昼/.test(half ?? '') && hour < 6)) {
         hour += 12;
     }
 
@@ -69,23 +79,35 @@ export function readLine(line: string, today: string): Reading {
 
     let time: string | null = null;
     let endTime: string | null = null;
+    let overnight = false;
+    /** An end before its start is of the next day from the afternoon on. From the morning on, 10時〜2時, it is more likely meant for the afternoon. */
+    const between = (from: string | null, to: string | null): boolean => {
+        if (from === null || to === null || from === to || (to < from && (from < '12:00' || to > '12:00'))) {
+            return false;
+        }
+        [time, endTime, overnight] = [from, to, to < from];
+
+        return true;
+    };
     // The times first: the digits of "10:30-11:30" would be read as a day.
     const timed =
-        take(new RegExp(`${CLOCK_12}\\s*(?:〜|-|to)\\s*${CLOCK_12}`, 'i'), (m) => {
-            time = clock12(m[1]!, m[2], m[3]!);
-            endTime = clock12(m[4]!, m[5], m[6]!);
+        take(new RegExp(`${CLOCK_12}${TO}${CLOCK_12}`, 'i'), (m) => between(clock12(m[1]!, m[2], m[3]!), clock12(m[4]!, m[5], m[6]!))) ||
+        // 7-9pm, and 10-2pm from the morning.
+        take(new RegExp(`(?<![\\d:/])(\\d{1,2})(?::(\\d{2}))?${TO}${CLOCK_12}`, 'i'), (m) => {
+            const to = clock12(m[3]!, m[4], m[5]!);
+            const from = clock12(m[1]!, m[2], m[5]!);
 
-            return time !== null && endTime !== null;
+            return between(from !== null && to !== null && from < to ? from : clock12(m[1]!, m[2], 'a'), to);
         }) ||
-        take(new RegExp(CLOCK_12, 'i'), (m) => (time = clock12(m[1]!, m[2], m[3]!)) !== null) ||
-        take(new RegExp(`${CLOCK}\\s*(?:〜|-|から)\\s*${CLOCK}(?:\\s*まで)?`), (m) => {
-            time = clock(m[1], m[2]!, m[3] ?? m[4] ?? m[5]);
-            // 午後1時〜3時 ends in the afternoon as well.
-            endTime = clock(m[6] ?? (Number(m[7]) < 12 ? m[1] : undefined), m[7]!, m[8] ?? m[9] ?? m[10]);
-
-            return time !== null && endTime !== null;
-        }) ||
-        take(new RegExp(`${CLOCK}(?:\\s*(?:〜|から)|[にの](?=\\s))?`), (m) => (time = clock(m[1], m[2]!, m[3] ?? m[4] ?? m[5])) !== null);
+        take(new RegExp(`${NOT_AN_END}${CLOCK_12}`, 'i'), (m) => (time = clock12(m[1]!, m[2], m[3]!)) !== null) ||
+        // 午後1時〜3時 ends in the afternoon as well.
+        take(new RegExp(`${CLOCK}${TO}${CLOCK}(?:\\s*まで)?`), (m) =>
+            between(clock(m[1], m[2]!, m[3] ?? m[4] ?? m[5]), clock(m[6] ?? (Number(m[7]) < 12 ? m[1] : undefined), m[7]!, m[8] ?? m[9] ?? m[10])),
+        ) ||
+        take(new RegExp(`${HALF}(?<![\\d:/月])(\\d{1,2})${TO}(\\d{1,2})${HOUR}(?:\\s*まで)?`), (m) =>
+            between(clock(m[1], m[2]!, undefined), clock(Number(m[3]) < 12 ? m[1] : undefined, m[3]!, m[4] ?? m[5])),
+        ) ||
+        take(new RegExp(`${NOT_AN_END}${CLOCK}(?:\\s*(?:〜(?!\\s*\\d)|から)|[にの](?=\\s))?`), (m) => (time = clock(m[1], m[2]!, m[3] ?? m[4] ?? m[5])) !== null);
     if (!timed) {
         time = endTime = null;
     }
@@ -102,7 +124,14 @@ export function readLine(line: string, today: string): Reading {
     // A repeated one is left as written: an entry is of its days alone, and one day read out of it would pass for all.
     if (!/毎[日週月年]|隔週|おき/.test(text)) {
         void (
-            take(new RegExp(`${DATE}${NAMED}\\s*(?:〜|-|から)\\s*(?:(\\d{1,2})\\s*(?:月|/)\\s*)?(\\d{1,2})(?![\\d:時])\\s*日?${NAMED}(?:\\s*まで)?`), (m) => {
+            // 1/2から3日間
+            take(new RegExp(`${DATE}${NAMED}\\s*(?:〜|から|の)?\\s*(\\d{1,2})\\s*日間`), (m) => {
+                start = dated(m[1], m[2]!, m[3]!);
+                end = start === null || Number(m[4]) === 0 ? null : addDays(start, Number(m[4]) - 1);
+
+                return end !== null;
+            }) ||
+            take(new RegExp(`${DATE}${NAMED}\\s*(?:〜|-|から)\\s*(?:(\\d{1,2})\\s*(?:月|/)\\s*)?(\\d{1,2})(?![\\d:時])(?!\\s*(?:日間|週|泊|[かヶケカ]月|人|名|回))\\s*日?${NAMED}(?:\\s*まで)?`), (m) => {
                 const first = dated(m[1], m[2]!, m[3]!);
                 if (first === null) {
                     return false;
@@ -125,7 +154,7 @@ export function readLine(line: string, today: string): Reading {
 
                 return true;
             }) ||
-            take(/(今日|明日|あした|明後日|あさって)/, (m) => {
+            take(/(今日|明日(?![香菜奈])|あした|明後日|あさって)/, (m) => {
                 start = addDays(today, { 今日: 0, 明日: 1, あした: 1, 明後日: 2, あさって: 2 }[m[1]!]!);
 
                 return true;
@@ -152,5 +181,5 @@ export function readLine(line: string, today: string): Reading {
 
     const title = left.replace(/^\s*(?:から|[、,，にのは])(?=\s|$)/, '').replace(/^\s*[、,，]/, '').replace(/ {2,}/g, ' ').trim();
 
-    return { start, end, time, endTime, title };
+    return { start, end, time, endTime, overnight, title };
 }

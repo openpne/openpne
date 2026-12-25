@@ -12,6 +12,11 @@ final readonly class CalendarWindow
     /** About the height of a month's table. */
     private const WEEKS_AHEAD = 5;
 
+    /** The days a month can be turned to: an entry beyond them would be out of everybody's reach. */
+    public const FIRST_DAY = '1900-01-01';
+
+    public const LAST_DAY = '2199-12-31';
+
     private function __construct(
         public Carbon $from,
         public Carbon $to,
