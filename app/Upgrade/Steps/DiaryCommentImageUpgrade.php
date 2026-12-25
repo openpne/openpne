@@ -6,7 +6,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `diary_comment_image` → OpenPNE 4 `diary_comment_images`, a verbatim join-row copy.
+ * OpenPNE 3 `diary_comment_image` → OpenPNE `diary_comment_images`, a verbatim join-row copy.
  * Neither schema has a `number` column (images order by id); file_id copies verbatim because
  * FileUpgrade preserves file.id.
  */

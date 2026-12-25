@@ -11,7 +11,7 @@
 {{-- Paginated by ?category=: the category nav fills the sidemenu, the active category's form
      the center, or a "pick one" landing when none is selected. Box ids follow OpenPNE 3's
      `{categoryName}Form` (a custom-CSS seam it derived from the category key); the categories
-     OpenPNE 4 added keep their own id, having no OpenPNE 3 id to restore. --}}
+     OpenPNE added keep their own id, having no OpenPNE 3 id to restore. --}}
 @section('sidemenu')
     <x-member.config-sidemenu :current="$category" :public-flag-available="$publicFlagAvailable" :ai-available="$aiAvailable" />
 @endsection

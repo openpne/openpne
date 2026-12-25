@@ -1,6 +1,6 @@
 # Feature modules
 
-OpenPNE 4 serves three UI surfaces:
+OpenPNE serves three UI surfaces:
 
 - **Admin** — React + Inertia, an app of its own beside Modern's (see [admin-navigation.md](admin-navigation.md)).
 - **Classic** — Blade, OpenPNE 3-compatible surface (see [classic-compatibility.md](classic-compatibility.md)).

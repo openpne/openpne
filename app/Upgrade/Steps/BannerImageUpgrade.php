@@ -6,7 +6,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `banner_image` → OpenPNE 4 `banner_images` (the image pool a banner draws from).
+ * OpenPNE 3 `banner_image` → OpenPNE `banner_images` (the image pool a banner draws from).
  *
  * A verbatim copy: file_id resolves because FileUpgrade keeps file.id, and FileUpgrade owns each such
  * file as `bannerImage` keyed by this row's id.

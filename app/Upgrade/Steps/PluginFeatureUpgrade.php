@@ -7,7 +7,7 @@ use App\Support\SnsSettingKey;
 use App\Upgrade\Column;
 
 /**
- * OpenPNE 3 `plugin` (is_enabled) → the OpenPNE 4 feature flags in `sns_settings`; OpenPNE 3 wrote a
+ * OpenPNE 3 `plugin` (is_enabled) → the OpenPNE feature flags in `sns_settings`; OpenPNE 3 wrote a
  * `plugin` row lazily, so only `is_enabled = 0` rows are copied (FeatureFlagUpgrade). The plugin
  * directory names live in pluginFeatures(), and GroupEventPluginFeatureUpgrade reads the same
  * opCommunityTopicPlugin row since OpenPNE 3 shipped topics and events in one plugin. A disabled
@@ -48,7 +48,7 @@ class PluginFeatureUpgrade extends FeatureFlagUpgrade
     }
 
     /**
-     * OpenPNE 3 plugin directory name → the OpenPNE 4 unit whose flag its is_enabled becomes.
+     * OpenPNE 3 plugin directory name → the OpenPNE unit whose flag its is_enabled becomes.
      *
      * @return array<string, Feature>
      */

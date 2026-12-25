@@ -58,7 +58,7 @@ date first and clears that.
 ## Visibility
 
 Values use the shared [`Visibility`](../../app/Support/Visibility.php) scale.
-`member_profiles.visibility` null means "follow the field's `default_visibility`", an OpenPNE 4
+`member_profiles.visibility` null means "follow the field's `default_visibility`", an OpenPNE
 addition: OpenPNE 3 always stored a public_flag, and the upgrade leaves null only where it had no
 valid one.
 

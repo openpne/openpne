@@ -136,7 +136,7 @@ return [
     |
     | This value is only the ABSENT-ROW fallback: sns_settings is the authoritative
     | store (SnsSettingKey::SurfaceMode), not a competing env tier. A fresh install
-    | has no row and resolves to this — modern_only, since a new OpenPNE 4 site has no
+    | has no row and resolves to this — modern_only, since a new OpenPNE site has no
     | Classic heritage. The OpenPNE 3 -> 4 upgrade instead writes a classic_default row
     | so a migrated site keeps its Classic look. Change a live site under Settings >
     | Basic SNS settings in the admin panel, or with `php artisan openpne:surface-mode`.

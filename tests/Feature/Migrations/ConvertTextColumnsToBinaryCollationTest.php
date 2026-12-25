@@ -38,7 +38,7 @@ class ConvertTextColumnsToBinaryCollationTest extends TestCase
         'admin_users' => 'username',
     ];
 
-    /** Two shapes of table an upgraded site keeps beside OpenPNE 4's: utf8mb3, and utf8mb4 with a column comment. */
+    /** Two shapes of table an upgraded site keeps beside OpenPNE's: utf8mb3, and utf8mb4 with a column comment. */
     private const OP3_TABLES = [
         'member_config' => "CREATE TABLE member_config (id INT PRIMARY KEY, name VARCHAR(64) NOT NULL DEFAULT '', value TEXT) DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_unicode_ci",
         'op3_profile' => "CREATE TABLE op3_profile (id INT PRIMARY KEY, name VARCHAR(64) COMMENT 'Profile name') DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",

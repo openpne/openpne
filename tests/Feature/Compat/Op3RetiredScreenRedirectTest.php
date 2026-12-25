@@ -73,7 +73,7 @@ class Op3RetiredScreenRedirectTest extends TestCase
 
         $this->actingAs($nominee)->get('/confirmation?category=community_admin_request')
             ->assertRedirect(route('group.show', ['group' => $group->getKey()]));
-        // The sub-admin handshake has no OpenPNE 4 counterpart, so the same member's nomination does not answer it.
+        // The sub-admin handshake has no OpenPNE counterpart, so the same member's nomination does not answer it.
         $this->actingAs($nominee)->get('/confirmation?category=community_sub_admin_request')
             ->assertRedirect($mode === 'modern_default' ? route('dashboard') : route('home'));
     }

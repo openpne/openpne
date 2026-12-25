@@ -8,7 +8,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `community_member` (is_pre=0, confirmed) → OpenPNE 4 `group_members`; the pending
+ * OpenPNE 3 `community_member` (is_pre=0, confirmed) → OpenPNE `group_members`; the pending
  * applicants (is_pre=1) go to GroupJoinRequestUpgrade, so a group_members read needs no extra
  * filter. OpenPNE 3 modelled roles as community_member_position rows, recovered by roleExpr(). Its table
  * has no unique key on the pair, so a join sent twice at once left two rows for one membership: the first

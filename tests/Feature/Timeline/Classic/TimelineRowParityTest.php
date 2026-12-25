@@ -160,7 +160,7 @@ class TimelineRowParityTest extends TestCase
         $response->assertSee('Answer 1');
         $response->assertDontSee('data-timeline-reply', false);
         $response->assertDontSee('timeline-comment-loadmore', false);
-        // The OpenPNE-4-only list this replaced is gone.
+        // The list OpenPNE 3 lacks that this replaced is gone.
         $response->assertDontSee('<ul class="timeline-comment-list">', false);
     }
 

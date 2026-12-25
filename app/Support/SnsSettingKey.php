@@ -341,7 +341,7 @@ enum SnsSettingKey: string
             self::ClassicLogoFile, self::BrandFaviconFile => null,
             // Not a copied value: the upgrade stamps `none` for a migrated site (App\Upgrade\Runner\UpgradeRunner).
             self::BrandFaviconFallback => null,
-            // OpenPNE 4-native: OpenPNE 3 put this kind of copy on the login page through the login
+            // No OpenPNE 3 counterpart: OpenPNE 3 put this kind of copy on the login page through the login
             // gadgets (freeArea), which upgrade as gadgets — there is no sns_config column behind it.
             self::LoginMessage => null,
             // The policy bodies keep the OpenPNE 3 sns_config name verbatim; only their markup is

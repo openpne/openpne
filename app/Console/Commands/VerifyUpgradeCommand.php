@@ -39,7 +39,7 @@ class VerifyUpgradeCommand extends Command
         }
 
         if (! Schema::hasTable('openpne4_upgrade_state') || ! Schema::hasTable('files')) {
-            $this->error('The OpenPNE 4 schema is not migrated (openpne4_upgrade_state / files missing) — run the upgrade first.');
+            $this->error('The new site\'s schema is not migrated (openpne4_upgrade_state / files missing) — run the upgrade first.');
 
             return self::FAILURE;
         }

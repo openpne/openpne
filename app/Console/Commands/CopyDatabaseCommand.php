@@ -106,7 +106,7 @@ class CopyDatabaseCommand extends Command
         }
 
         if (! Schema::connection($from)->hasTable('migrations')) {
-            $this->error("[{$from}] has no migrations table — it is not an OpenPNE 4 database.");
+            $this->error("[{$from}] has no migrations table — this version of OpenPNE did not make it.");
 
             return self::FAILURE;
         }
@@ -270,7 +270,7 @@ class CopyDatabaseCommand extends Command
         $targetOnly = array_diff($this->tableNames($to), $this->tableNames($from));
 
         if ($sourceOnly !== []) {
-            $this->warn(count($sourceOnly).' table(s) exist only on ['.$from.'] and are no part of the OpenPNE 4 schema — not copied:');
+            $this->warn(count($sourceOnly).' table(s) exist only on ['.$from.'] and are no part of this version\'s schema — not copied:');
 
             foreach ($sourceOnly as $table) {
                 $this->line("  {$table}");

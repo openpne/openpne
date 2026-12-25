@@ -2,7 +2,7 @@
      headings and blockquotes — so Markdown prose renders flat without these rules. --}}
 <style>
     /* A detail box rules off every div inside its dd (.diaryDetailBox dd div); this
-       wrapper is an OpenPNE 4 addition within one, not a section of its own. */
+       wrapper is an addition within one, not a section of its own. */
     {{-- Outranks diary.css's `.diaryDetailBox dd div` (0-1-2): a bare .markdownBody
          (0-1-0) loses on specificity regardless of source order. --}}
     .diaryDetailBox dd div.markdownBody { border-top: none; }

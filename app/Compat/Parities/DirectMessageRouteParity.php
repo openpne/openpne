@@ -105,12 +105,12 @@ class DirectMessageRouteParity extends RouteParity
                 new ScreenElement('sent box: To column is the first recipient', L::Two, S::Ported, '$message->getSendTo() (getSendList()[0]->getMember())', 'an upgraded multi-recipient send names only its first recipient, as OpenPNE 3'),
                 new ScreenElement('sent box: subject links to /message/check/:id', L::One, S::Ported, "link_to(\$detail_title, '@readSendMessage?id='.\$message->getId())"),
                 new ScreenElement('sent box: delete trashes the sender copy only', L::One, S::Ported, 'MessageDeleteForm object_name=SendMessageData', 'sender_deleted_at; each recipient keeps their receipt'),
-                new ScreenElement('sent box: withdrawn recipient leaves the To cell empty', L::Three, S::Partial, 'op_message_link_to_member(null) returns an empty string', 'OpenPNE 4 prints the withdrawn_member term rather than an empty cell'),
+                new ScreenElement('sent box: withdrawn recipient leaves the To cell empty', L::Three, S::Partial, 'op_message_link_to_member(null) returns an empty string', 'OpenPNE prints the withdrawn_member term rather than an empty cell'),
                 // Draft box (@draftList).
                 new ScreenElement('draft box: unsent authored messages, newest first', L::Two, S::Ported, 'SendMessageDataTable::getDraftMessagePager (is_send=0, is_deleted=0, created_at DESC)'),
-                new ScreenElement("draft box: To column from the draft's send list", L::Two, S::Ported, '$message->getSendTo()', 'a draft has no receipt in OpenPNE 4, so the recipient is the draft_recipient_id column'),
+                new ScreenElement("draft box: To column from the draft's send list", L::Two, S::Ported, '$message->getSendTo()', 'a draft has no receipt in OpenPNE, so the recipient is the draft_recipient_id column'),
                 new ScreenElement('draft box: subject opens the edit form', L::One, S::Ported, "\$detail_url = 'message/edit?id='.\$message->getId()", 'a draft has no show page: the trash/receive/send show routes resolve no draft'),
-                new ScreenElement('draft box: unaddressed draft row is unlinked', L::Two, S::Partial, "if (\$messageType == 'draft' && !\$sender->getId()): echo \$detail_title", 'OpenPNE 4 links every draft row; its edit form then opens with no recipient row and refuses the send'),
+                new ScreenElement('draft box: unaddressed draft row is unlinked', L::Two, S::Partial, "if (\$messageType == 'draft' && !\$sender->getId()): echo \$detail_title", 'OpenPNE links every draft row; its edit form then opens with no recipient row and refuses the send'),
                 new ScreenElement('draft box: send from the edit form', L::One, S::Ported, "executeEdit setTemplate('sendToFriend') + SendMessageForm Send", 'message.draft.update action=send materializes the receipt and clears draft_recipient_id'),
                 new ScreenElement('draft box: save-as-draft submit', L::Three, S::Ported, '_sendDraftButton.php input name="is_draft", injected under the compose form by view.yml (sendToFriendInput customize formMessage / formBottom)', 'a Save as draft button beside Send on the compose and draft edit forms'),
                 // Trash box (@dustList).
@@ -118,7 +118,7 @@ class DirectMessageRouteParity extends RouteParity
                 new ScreenElement('trash box: row icon names the box the row came from', L::Two, S::Ported, 'PluginDeletedMessage::getIcon / getIconAlt', 'Sent / Drafts / Inbox, not a read state'),
                 new ScreenElement('trash box: From/To column is the other party of either side', L::Two, S::Ported, '$message->getSendFromOrTo()'),
                 new ScreenElement('trash box: date is the moved-to-trash time', L::Two, S::Ported, 'DeletedMessage::created_at', 'sender_deleted_at / recipient_deleted_at'),
-                new ScreenElement('trash box: subject links to /message/checkDelete/:id', L::Two, S::Ported, "link_to(\$detail_title, '@readDustMessage?id='.\$message->getViewMessageId())", 'OpenPNE 3 keys the row by the DeletedMessage id and links by the underlying message id; OpenPNE 4 keys both by the message id'),
+                new ScreenElement('trash box: subject links to /message/checkDelete/:id', L::Two, S::Ported, "link_to(\$detail_title, '@readDustMessage?id='.\$message->getViewMessageId())", 'OpenPNE 3 keys the row by the DeletedMessage id and links by the underlying message id; OpenPNE keys both by the message id'),
                 new ScreenElement('trash box: restore submit', L::One, S::Ported, 'input type="submit" name="restore"', "action=restore; clears the viewer's own side"),
                 new ScreenElement('trash box: bulk purge confirmation page', L::One, S::Ported, "executeList setTemplate('deleteListConfirm') + deleteListConfirmSuccess.php only_hidden re-submit", 'message/bulk_purge_confirm.blade.php re-submits the ids with confirm=1, keeping id="formMessageDeleteList"'),
                 new ScreenElement("trash box: purge revokes the viewer's copy only", L::Two, S::Ported, "DeletedMessageTable::deleteMessage(object_name='DeletedMessage') sets is_deleted", '*_purged_at; the row and its attachment bytes stay for the other side'),
@@ -142,8 +142,8 @@ class DirectMessageRouteParity extends RouteParity
                 // Trash-box show (@readDustMessage, /message/checkDelete/:id).
                 new ScreenElement('trash box: To or From by the side the viewer is on', L::Two, S::Ported, '$message->getIsSender()', 'a trash row can be either side'),
                 new ScreenElement('trash box: restore + delete buttons, no reply', L::One, S::Ported, "showSuccess.php dust branch: restore form + \$deleteButton = '@deleteConfirmDustMessage?id='"),
-                new ScreenElement('trash box: delete is a POST to the confirm page', L::Two, S::Partial, "\$form->renderFormTag(url_for('@deleteConfirmDustMessage?id='))", 'OpenPNE 4 uses a GET link labelled "Delete permanently" instead of the posted operation form'),
-                new ScreenElement('trash box: previous / next', L::Three, S::Partial, 'DeletedMessageTable::getPrevious/getNextSendMessageData (message_id only)', 'OpenPNE 3 walks only the sender-trashed rows; OpenPNE 4 walks the whole box, receipts included, in the trash list order (trash time, side, row)'),
+                new ScreenElement('trash box: delete is a POST to the confirm page', L::Two, S::Partial, "\$form->renderFormTag(url_for('@deleteConfirmDustMessage?id='))", 'OpenPNE uses a GET link labelled "Delete permanently" instead of the posted operation form'),
+                new ScreenElement('trash box: previous / next', L::Three, S::Partial, 'DeletedMessageTable::getPrevious/getNextSendMessageData (message_id only)', 'OpenPNE 3 walks only the sender-trashed rows; OpenPNE walks the whole box, receipts included, in the trash list order (trash time, side, row)'),
             ],
             // sendToFriendInput.php (PluginSendMessageDataForm) → message/compose.blade.php + edit.blade.php
             'sendToFriend' => [

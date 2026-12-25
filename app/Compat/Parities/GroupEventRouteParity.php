@@ -117,7 +117,7 @@ class GroupEventRouteParity extends RouteParity
             // newSuccess.php (PluginCommunityEventForm) → group-event/new.blade.php
             'new' => [
                 new ScreenElement('title input', L::Two, S::Ported, 'PluginCommunityEventForm name sfWidgetFormInput', 'input#community_event_name; the fields keep their OpenPNE 3 ids (community_event_*), except the two dates, whose year / month / day parts are one native date input'),
-                new ScreenElement('body textarea', L::Two, S::Ported, 'BaseCommunityEventForm body', 'textarea#community_event_body; OpenPNE 4 adds the shared body-format toggle'),
+                new ScreenElement('body textarea', L::Two, S::Ported, 'BaseCommunityEventForm body', 'textarea#community_event_body; OpenPNE adds the shared body-format toggle'),
                 new ScreenElement('open date', L::Two, S::Partial, 'open_date opWidgetFormDate (month_format number, can_be_empty)', 'a native date input is kept on purpose; OpenPNE 3 drew a year input with month / day selects. The optional start time, new here, is a time input in the same cell'),
                 new ScreenElement('open-date supplement input', L::Two, S::Ported, 'open_date_comment sfWidgetFormInput', 'its own labelled row after the open date'),
                 new ScreenElement('area input', L::Two, S::Ported, 'area sfWidgetFormInput'),
@@ -139,7 +139,7 @@ class GroupEventRouteParity extends RouteParity
             ],
             // deleteConfirmSuccess.php → group-event/delete.blade.php
             'deleteConfirm' => [
-                new ScreenElement('delete confirmation form', L::One, S::Ported, "op_include_form('deleteConfirmForm', \$form, title)", 'OpenPNE 4 adds the question paragraph OpenPNE 3 left to the box title'),
+                new ScreenElement('delete confirmation form', L::One, S::Ported, "op_include_form('deleteConfirmForm', \$form, title)", 'OpenPNE adds the question paragraph OpenPNE 3 left to the box title'),
                 new ScreenElement('back-to-previous line', L::Three, S::Ported, "op_include_line('backLink', link_to_function(history.back()))", 'x-classic.history-back; the href falls back to the event'),
             ],
             // memberListSuccess.php / memberListError.php → group-event/member-list.blade.php
@@ -151,7 +151,7 @@ class GroupEventRouteParity extends RouteParity
             ],
             // communityEventComment/deleteConfirmSuccess.php → group-event/comment-delete.blade.php
             'communityEventComment/deleteConfirm' => [
-                new ScreenElement('delete confirmation form', L::One, S::Ported, "communityEventComment/deleteConfirmSuccess.php op_include_form('deleteConfirmForm', \$form, url_for('communityEvent_comment_delete'))", 'the same dparts#deleteConfirmForm box, posting to group.events.comment.delete; OpenPNE 4 adds the question paragraph and a blockquote.commentPreview of the comment'),
+                new ScreenElement('delete confirmation form', L::One, S::Ported, "communityEventComment/deleteConfirmSuccess.php op_include_form('deleteConfirmForm', \$form, url_for('communityEvent_comment_delete'))", 'the same dparts#deleteConfirmForm box, posting to group.events.comment.delete; OpenPNE adds the question paragraph and a blockquote.commentPreview of the comment'),
                 new ScreenElement('box heading (the question)', L::Three, S::Partial, "deleteConfirmSuccess.php title => 'Do you really delete this comment?'", 'headed "Delete the comment", with the question moved into a paragraph inside the box'),
                 new ScreenElement('delete submit button', L::Two, S::Ported, '_partsForm.php div.operation > ul.moreInfo.button > li > input.input_submit', 'same markup and Delete label; the CSRF hidden field sits under the form tag rather than inside the button li'),
                 new ScreenElement('back-to-previous line', L::Three, S::Ported, "op_include_line('backLink', link_to_function(history.back()))", 'x-classic.history-back; the href falls back to the event'),

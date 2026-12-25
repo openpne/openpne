@@ -231,24 +231,24 @@ final class StepRegistry
     {
         return [
             'file_bin' => 'OpenPNE 3 file bytes. Not a copy step: the runner migrates it by an in-place ALTER that re-points the file_id FK from `file` onto `files` (the file_bin schema is frozen, and FileUpgrade keeps file.id, for exactly that), so the gigabytes of BLOBs are never rewritten.',
-            'banner_translation' => 'OpenPNE 3 banner caption (I18n). Not migrated: the caption was an admin-only label, never rendered, and OpenPNE 4 labels the fixed placements in the UI.',
-            'community_member_position' => 'OpenPNE 3 community role rows. Not a standalone source→target step: GroupMemberUpgrade flattens admin/sub_admin onto group_members.role and GroupUpgrade reads admin_confirm into groups.pending_admin_member_id (not one an earlier admin made), both via correlated subquery. The sub_admin_confirm / nomination-handshake rows are dropped: OpenPNE 4 has no nomination handshake.',
+            'banner_translation' => 'OpenPNE 3 banner caption (I18n). Not migrated: the caption was an admin-only label, never rendered, and OpenPNE labels the fixed placements in the UI.',
+            'community_member_position' => 'OpenPNE 3 community role rows. Not a standalone source→target step: GroupMemberUpgrade flattens admin/sub_admin onto group_members.role and GroupUpgrade reads admin_confirm into groups.pending_admin_member_id (not one an earlier admin made), both via correlated subquery. The sub_admin_confirm / nomination-handshake rows are dropped: OpenPNE has no nomination handshake.',
             'deleted_message' => 'OpenPNE 3 message trash index. Not a standalone source→target step: DirectMessageUpgrade / DirectMessageRecipientUpgrade fold its is_deleted (trash) and per-pointer purge into the direct_messages.sender_* / direct_message_recipients.recipient_* soft-delete columns via correlated subquery.',
-            'message_type' => 'OpenPNE 3 message-type registry. Not read: every `message` row is a letter and migrates whatever its type (DirectMessageUpgrade gaps `message_type_id`), and OpenPNE 4 has no message-type concept.',
-            'message_type_translation' => 'OpenPNE 3 message-type I18n labels (the default subject/body templates per type). Not migrated: the letters carry their stored subject and body, and OpenPNE 4 has no per-type template.',
+            'message_type' => 'OpenPNE 3 message-type registry. Not read: every `message` row is a letter and migrates whatever its type (DirectMessageUpgrade gaps `message_type_id`), and OpenPNE has no message-type concept.',
+            'message_type_translation' => 'OpenPNE 3 message-type I18n labels (the default subject/body templates per type). Not migrated: the letters carry their stored subject and body, and OpenPNE has no per-type template.',
             'sns_term' => 'OpenPNE 3 term registry (name, application). Read by TermOverrideUpgrade\'s subqueries for the PC rows of TermOverrideUpgrade::SOURCE_NAMES; the values live in sns_term_translation, the step\'s FROM.',
             'community_config' => 'OpenPNE 3 community KV settings. Read by GroupUpgrade\'s correlated subqueries one name at a time; communityConfigDispositions() is the per-name coverage.',
             // File-owning tables whose rows are not migrated; their binaries still migrate with a null owner.
-            'oauth_consumer' => 'OpenPNE 3 OAuth consumer registry (incl. a consumer logo file_id). OpenPNE 4 has no OAuth provider, so the table is not migrated; the logo binary is kept with a null owner.',
+            'oauth_consumer' => 'OpenPNE 3 OAuth consumer registry (incl. a consumer logo file_id). OpenPNE has no OAuth provider, so the table is not migrated; the logo binary is kept with a null owner.',
             'blacklist' => 'OpenPNE 3 feature-phone UID blacklist. Not migrated: the mobile frontend is out of scope, so no UID exists to block.',
-            'o_auth_admin_token' => 'OpenPNE 3 OAuth 1.0 admin access tokens. Not migrated: OpenPNE 4 has no OAuth provider (see oauth_consumer).',
-            'o_auth_member_token' => 'OpenPNE 3 OAuth 1.0 member access tokens. Not migrated: OpenPNE 4 has no OAuth provider (see oauth_consumer).',
+            'o_auth_admin_token' => 'OpenPNE 3 OAuth 1.0 admin access tokens. Not migrated: OpenPNE has no OAuth provider (see oauth_consumer).',
+            'o_auth_member_token' => 'OpenPNE 3 OAuth 1.0 member access tokens. Not migrated: OpenPNE has no OAuth provider (see oauth_consumer).',
             'openid_trust_log' => 'OpenPNE 3 OpenID relying-party trust log. Not migrated: OpenID sign-in is out of scope.',
             'session' => 'OpenPNE 3 PHP session store. Not migrated: a session cannot carry across the cutover, so members sign in again.',
-            'diary_comment_update' => 'OpenPNE 3 marker of each diary a member commented on and when. Not migrated: OpenPNE 4 derives the comment history from diary_comments (DiaryCommentHistory).',
-            'diary_comment_unread' => 'OpenPNE 3 per-diary unread-comment flag for the diary\'s owner. Not migrated: OpenPNE 4 keeps no diary-comment unread state; the diary_commented notification stands in.',
-            'skin_config' => 'OpenPNE 3 skin settings. Not migrated: no OpenPNE 3 application code read the table, and OpenPNE 4 keeps a site\'s appearance in its own admin settings.',
-            'admin_user' => 'OpenPNE 3 administrator logins (username and password). Not migrated: an OpenPNE 4 administrator is a member holding the role, so the operator invites them again; LoginPreflight counts the rows (W-ADMIN-USER-NOT-COPIED).',
+            'diary_comment_update' => 'OpenPNE 3 marker of each diary a member commented on and when. Not migrated: OpenPNE derives the comment history from diary_comments (DiaryCommentHistory).',
+            'diary_comment_unread' => 'OpenPNE 3 per-diary unread-comment flag for the diary\'s owner. Not migrated: OpenPNE keeps no diary-comment unread state; the diary_commented notification stands in.',
+            'skin_config' => 'OpenPNE 3 skin settings. Not migrated: no OpenPNE 3 application code read the table, and OpenPNE keeps a site\'s appearance in its own admin settings.',
+            'admin_user' => 'OpenPNE 3 administrator logins (username and password). Not migrated: an OpenPNE administrator is a member holding the role, so the operator invites them again; LoginPreflight counts the rows (W-ADMIN-USER-NOT-COPIED).',
         ];
     }
 
@@ -317,12 +317,12 @@ final class StepRegistry
             'lastLogin' => 'members.last_login_at (value_datetime, OpenPNE 3\'s last-access time), MemberUpgrade.',
             'diary_public_flag' => 'member_preferences[diary_default_visibility], MemberPreferenceUpgrade.',
             'age_public_flag' => 'member_preferences[age_visibility], MemberPreferenceUpgrade.',
-            // Owned by another OpenPNE 4 surface, migrated with that feature (not here).
+            // Owned by another OpenPNE surface, migrated with that feature (not here).
             'is_send_*_mail / is_send_*_web' => 'member_notification_settings (kind × channel rows), MemberNotificationSettingUpgrade (the direct-message mail keys: DirectMessageMailSettingUpgrade). Only the registered NotificationKind keys migrate; an is_send_ name outside the registry is an unrecognised custom key the upgrade does not carry.',
             DirectMessageMailSettingUpgrade::TEMPLATE_GATE => 'member_notification_settings: \'0\' turns the mail of direct_message_new and direct_message_new_only_friends off, as OpenPNE 3 sent no new-message mail then, DirectMessageMailSettingUpgrade.',
-            // Intentionally dropped: no OpenPNE 4 consumer.
-            'op_screen_name' => 'Dropped: OpenPNE 4 has no screen-name handle; members are shown by their nickname.',
-            'time_zone' => 'Dropped: no per-member timezone rendering in OpenPNE 4.',
+            // Intentionally dropped: no OpenPNE consumer.
+            'op_screen_name' => 'Dropped: OpenPNE has no screen-name handle; members are shown by their nickname.',
+            'time_zone' => 'Dropped: no per-member timezone rendering in OpenPNE.',
             'daily_news' => 'Dropped: daily-news digest is not in scope.',
             'secret_question' => 'Dropped: secret-question recovery is not in scope.',
             'secret_answer' => 'Dropped: secret-question recovery is not in scope.',
@@ -330,7 +330,7 @@ final class StepRegistry
             'mobile_cookie_uid' => 'Dropped: mobile (feature-phone) frontend is not in scope.',
             'api_key' => 'Dropped: API authentication is handled by the framework, not member_config.',
             'mail_address_hash' => 'Dropped: derived lookup hash, recomputable when needed.',
-            'is_admin_invited' => 'Dropped: registration-flow flag with no OpenPNE 4 successor.',
+            'is_admin_invited' => 'Dropped: registration-flow flag with no OpenPNE successor.',
             'remember_key' => 'Dropped: a member login is kept by its session, not a remember-me token.',
             'register_token' => 'Dropped: registration/confirmation-flow token, transient.',
             'register_auth_mode' => 'Dropped: registration-flow state, transient.',
@@ -338,10 +338,10 @@ final class StepRegistry
             'pc_address_token' => 'Dropped: pending email-change confirmation token.',
             'mobile_address_pre' => 'Dropped: mobile frontend not in scope.',
             'mobile_address_token' => 'Dropped: mobile frontend not in scope.',
-            'notification_center' => 'Dropped: OpenPNE 3 stored each member\'s notification-center items as one serialized value; OpenPNE 4 notifications are written by OpenPNE 4 events, so the list starts empty.',
-            'password_recovery_token' => 'Dropped: opAuthMailAddressPlugin\'s pending password-recovery token, transient; OpenPNE 4 issues its own reset links.',
-            'is_send_pc_birthday_mail' => 'Dropped: OpenPNE 3\'s mail-settings form wrote it for the friends\' birthday mail, which OpenPNE 4 does not send.',
-            'is_send_mobile_birthday_mail' => 'Dropped: the mobile address\'s switch for the friends\' birthday mail, which OpenPNE 4 does not send.',
+            'notification_center' => 'Dropped: OpenPNE 3 stored each member\'s notification-center items as one serialized value; OpenPNE notifications are written by OpenPNE events, so the list starts empty.',
+            'password_recovery_token' => 'Dropped: opAuthMailAddressPlugin\'s pending password-recovery token, transient; OpenPNE issues its own reset links.',
+            'is_send_pc_birthday_mail' => 'Dropped: OpenPNE 3\'s mail-settings form wrote it for the friends\' birthday mail, which OpenPNE does not send.',
+            'is_send_mobile_birthday_mail' => 'Dropped: the mobile address\'s switch for the friends\' birthday mail, which OpenPNE does not send.',
             MemberNotificationSettingUpgrade::MOBILE_FRIEND_LINK_COMPLETE => 'member_notification_settings[friend_link_complete, mail] for a member with no PC address, whose mobile address becomes the email; else dropped, as it governed only the mobile address. MemberNotificationSettingUpgrade.',
             'is_send_pc_friendLinkRequest_mail' => 'Dropped: OpenPNE 3\'s mail-settings form wrote it for the friendLinkRequest template, but the friend-request mail read `is_send_pc_friendLinkConfirm_mail` (migrated as friend_link_confirm), so it never took effect.',
             self::MEMBER_CONFIG_COMMUNITY_MESSAGE_UNSUBSCRIBE_PREFIX.'*' => 'Dropped: opMessagePlugin\'s per-community opt-out from community messages; only past letters are carried, so there is nothing left to opt out of.',
@@ -411,14 +411,14 @@ final class StepRegistry
             'is_send_pc_joinCommunity_mail' => 'groups.is_join_notification_enabled (KV "0"→false, missing/else→true), GroupUpgrade.',
             // Dropped: the mobile (feature-phone) frontend is out of scope.
             'is_send_mobile_joinCommunity_mail' => 'Dropped: mobile join-notification opt-in — the mobile frontend is out of scope.',
-            'send_message_permission' => 'Dropped: opMessagePlugin\'s rule for who may message every member of a community (admin / sub-admin / any member); OpenPNE 4 has no send-to-all-members action for it to gate.',
+            'send_message_permission' => 'Dropped: opMessagePlugin\'s rule for who may message every member of a community (admin / sub-admin / any member); OpenPNE has no send-to-all-members action for it to gate.',
             self::COMMUNITY_CONFIG_ADMIN_INVITED_PREFIX.'*' => 'Dropped: opMessagePlugin\'s pass letting an admin-invited member join an approval-required community without approval, deleted on join; a member invited but not yet joined needs approval again.',
         ];
     }
 
     /**
      * Disposition of each OpenPNE 3 `notification_mail` name: the step's `name IN (…)` filter carries
-     * only the templates OpenPNE 4 sends, so this is the per-name coverage for the rest. The migrated
+     * only the templates OpenPNE sends, so this is the per-name coverage for the rest. The migrated
      * entries must track MailTemplate::importable().
      *
      * @return array<string, string> notification_mail name => where it goes / why it is dropped
@@ -441,8 +441,8 @@ final class StepRegistry
             'pc_joinCommunity' => 'mail_templates[group-join]. Configurable: is_enabled carried over. The per-community opt-in lands on groups.is_join_notification_enabled (GroupUpgrade).',
             'pc_signature' => 'mail_templates[signature]. Appended to every sendable body; not itself toggleable.',
             // Dropped: deliberately not carried.
-            'pc_reissuedPassword' => 'Dropped: OpenPNE 3 mailed a new plaintext password; OpenPNE 4 sends a reset link (password-reset) instead — a different mail with no OpenPNE 3 wording to carry.',
-            'pc_birthday' => 'Dropped: OpenPNE 4 has no birthday digest (its template needs loop/filter constructs the sandboxed renderer does not support).',
+            'pc_reissuedPassword' => 'Dropped: OpenPNE 3 mailed a new plaintext password; OpenPNE sends a reset link (password-reset) instead — a different mail with no OpenPNE 3 wording to carry.',
+            'pc_birthday' => 'Dropped: OpenPNE has no birthday digest (its template needs loop/filter constructs the sandboxed renderer does not support).',
             'pc_dailyNews' => 'Dropped: the daily-news digest is not in scope.',
             // Dropped: the feature-phone frontend is out of scope; every mobile_ row is excluded by the name filter.
             self::NOTIFICATION_MAIL_MOBILE_PREFIX.'*' => 'Dropped: the mobile (feature-phone) frontend is not in scope.',
@@ -496,7 +496,7 @@ final class StepRegistry
             RegistrationModeSelection::MAIL_ENABLE_PC => "sns_settings[{$registration}], RegistrationModeSelection.",
             UncopiedSettingsNotice::IMAGE_MAX_FILESIZE => 'Not copied: the per-file limit is the OPENPNE_IMAGE_MAX_UPLOAD_KB environment variable; the run prints the value to set (UncopiedSettingsNotice).',
             'is_use_captcha' => 'Not copied: CAPTCHA starts on, whatever OpenPNE 3 had.',
-            // Dropped: no OpenPNE 4 counterpart.
+            // Dropped: no OpenPNE counterpart.
             'enable_pc' => 'Dropped: there is no PC / mobile split.',
             'enable_mobile' => 'Dropped: there is no PC / mobile split.',
             'op_auth_MailAddress_plugin_enable_mobile' => $phone,

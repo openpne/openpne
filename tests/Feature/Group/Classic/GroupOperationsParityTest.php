@@ -57,7 +57,7 @@ class GroupOperationsParityTest extends TestCase
     public function test_an_applicant_gets_the_waiting_notice_but_no_join_link(): void
     {
         // OpenPNE 3 offered Join here too, but its join page rendered an error for an applicant;
-        // OpenPNE 4's confirm redirects them straight back, so the link would be a no-op — the
+        // OpenPNE's confirm redirects them straight back, so the link would be a no-op — the
         // Top notice carries the state instead.
         $group = Group::factory()->approval()->create();
         $applicant = Member::factory()->create();

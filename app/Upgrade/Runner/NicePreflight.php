@@ -69,7 +69,7 @@ final class NicePreflight
         }
 
         // A table built before opLikePlugin declared its unique index was never given one by a
-        // migration, so a doubled like can exist and would fail the OpenPNE 4 unique key mid-run.
+        // migration, so a doubled like can exist and would fail the OpenPNE unique key mid-run.
         $twins = DB::select($this->resolve(
             'SELECT MAX(`nice`.`id`) AS `id` FROM '.SourceRef::table('nice').' AS `nice` WHERE ('.implode(') OR (', $carried).')'
             .' GROUP BY `nice`.`member_id`, CAST(`nice`.`foreign_table` AS BINARY), `nice`.`foreign_id` HAVING COUNT(*) > 1 ORDER BY `id`',
@@ -88,7 +88,7 @@ final class NicePreflight
     /** @param  list<int>  $ids  the later row of each pair */
     public static function duplicateLikeMessage(int $pairs, array $ids): string
     {
-        return "source `nice` has {$pairs} member/target pair(s) liked more than once (e.g. the later rows, ids ".implode(', ', $ids).') — OpenPNE 4 keeps one reaction per member and emoji, so the reaction step would fail mid-run. Keep only the earliest row of each pair in the source, then re-run.';
+        return "source `nice` has {$pairs} member/target pair(s) liked more than once (e.g. the later rows, ids ".implode(', ', $ids).') — OpenPNE keeps one reaction per member and emoji, so the reaction step would fail mid-run. Keep only the earliest row of each pair in the source, then re-run.';
     }
 
     /** @param  list<int>  $ids */

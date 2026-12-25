@@ -113,7 +113,7 @@ class UpgradeMatrixCommand extends Command
         $this->registered('community_config');
         $this->line('');
 
-        // notification_mail is stepped, but its name filter only carries the templates OpenPNE 4 sends;
+        // notification_mail is stepped, but its name filter only carries the templates OpenPNE sends;
         // list why each other name is dropped so an excluded template is not an invisible omission.
         $this->line('## `notification_mail` name coverage');
         $this->line('');

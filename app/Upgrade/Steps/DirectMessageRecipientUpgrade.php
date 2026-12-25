@@ -8,7 +8,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `message_send_list` (opMessagePlugin) → OpenPNE 4 `direct_message_recipients`. A receipt
+ * OpenPNE 3 `message_send_list` (opMessagePlugin) → OpenPNE `direct_message_recipients`. A receipt
  * means delivered, so only rows whose parent is a sent message are copied: a
  * draft's recipient is folded onto direct_messages.draft_recipient_id by DirectMessageUpgrade
  * instead, and OpenPNE 3's is_read flag becomes read_at from the row's updated_at.

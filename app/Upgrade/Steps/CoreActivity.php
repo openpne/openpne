@@ -16,7 +16,7 @@ final class CoreActivity
     /** Core's boxes, in any context: the feature-phone homes and profiles offered them too. */
     private const GADGETS = ['activityBox', 'allMemberActivityBox'];
 
-    /** opTimelinePlugin's boxes with an OpenPNE 4 kind; OpenPNE 3 drew none of them while it was off. */
+    /** opTimelinePlugin's boxes with an OpenPNE kind; OpenPNE 3 drew none of them while it was off. */
     private const PLUGIN_GADGETS = ['timelineAll', 'timelineFriend', 'timelineProfile'];
 
     public static function placedClause(): string

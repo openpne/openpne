@@ -1,7 +1,7 @@
 # Classic compatibility
 
 The Classic surface is not "the old UI". It is the compatibility contract that
-lets an existing OpenPNE 3 site move to OpenPNE 4 without breaking its members'
+lets an existing OpenPNE 3 site move to OpenPNE without breaking its members'
 links, its rendered HTML, or its admin-configured look. Three things are
 guarded:
 
@@ -19,7 +19,7 @@ keys) stays in it, and the domain rule behind it stays in the feature module.
 
 ## URLs are canonical, not Classic-only
 
-An OpenPNE 3 URL is treated as an OpenPNE 4 **canonical** URL candidate, not as a
+An OpenPNE 3 URL is treated as an OpenPNE **canonical** URL candidate, not as a
 "Classic URL". A canonical route (`/diary/123`) is served as Classic or Modern by
 [`SurfaceResolver`](../../app/Support/SurfaceResolver.php); the URL itself does not
 change when the surface does.
@@ -70,7 +70,7 @@ component reproduces it; the id and the layout letter come from the route parity
   ([`ClassicPartsFrameGuardTest`](../../tests/Unit/Views/ClassicPartsFrameGuardTest.php)). Body
   markup stays with the caller because it is per kind in OpenPNE 3. Confirm screens had no one
   shape there, so each reproduces the one its own OpenPNE 3 screen used; the `form`-kind delete
-  confirms passed OpenPNE 3 no `body`, so their question text is an OpenPNE 4 addition in bare
+  confirms passed OpenPNE 3 no `body`, so their question text is an addition in bare
   markup.
 - The paged member/community grid (`_partsPhotoTable.php`) is
   [`x-classic.photo-table`](../../resources/views/components/classic/photo-table.blade.php),
@@ -127,7 +127,7 @@ set a page renders follows the community or subject a controller records
 (`Controller::markLocalNavGroup` / `markLocalNavSubject`, OpenPNE 3's `sf_nav_type` / `sf_nav_id`),
 community winning as its module's `default_nav` does. The renderer hides an item whose path matches
 no route or an OpenPNE 3 compatibility shim, and draws a logout-style item (GET-unreachable in
-OpenPNE 4) as a POST form button.
+OpenPNE) as a POST form button.
 
 `#notificationCenter` sits between the logo and `#globalNav`, for a signed-in member only: the
 vendored `NOTIFY_CENTER.png` sprite with three badges over its glyphs. The sprite is **one**
@@ -156,7 +156,7 @@ customize attribute names into, at the end of the first information box on the p
 draws a box of its own.
 
 `/friend/manage` is OpenPNE 3's screen: the member's own roster with the unlink column. The
-pending-request queues — a page OpenPNE 3 never had — live on the OpenPNE 4-native
+pending-request queues — a page OpenPNE 3 never had — live on the new
 `/friend/requests`, so the OpenPNE 3 URL is never answered by an unfamiliar screen.
 
 Carried gaps:
@@ -164,13 +164,13 @@ Carried gaps:
 - The skin's one dead `url(./skin/default/img/marker.gif)` ref (already broken in OpenPNE 3) and its
   fixed 950px width are kept as-is, and, like the OpenPNE 3 PC layout, the shell declares no
   viewport meta, so a narrow screen scales the skin rather than overflowing it.
-- OpenPNE 4 has no `#SmtSwitch` smartphone-view toggle: a phone client is served Modern
+- OpenPNE has no `#SmtSwitch` smartphone-view toggle: a phone client is served Modern
   ([feature-modules.md](feature-modules.md#surface-selection)) and the browser's desktop-site mode
   is the way back, or the site is `classic_only` and a phone gets the scaled skin like everyone.
 - The notification center's badges count the feed's unread rows (above) rather than OpenPNE 3's
   20-item `member_config` event store and clamp at `99+`, and its panel answers a decision by
   replacing the buttons with the outcome rather than OpenPNE 3's hardcoded Japanese.
-- The unread-`%diary%`-comment caution has nothing to port to (OpenPNE 4 tracks no per-entry
+- The unread-`%diary%`-comment caution has nothing to port to (OpenPNE tracks no per-entry
   comment read state).
 - The group talk that replaced the OpenPNE 3 community timeline is reached from a link box on the
   Classic group home rather than drawn inline on it; the OpenPNE 3 timeline URLs land on the talk
@@ -192,7 +192,7 @@ chosen, the default skin is not linked and the package's `css/*.css` are linked 
 The theme plugin also overrode the shell's templates, and with a theme chosen the shell follows them:
 `#Header` becomes a `navbar` holding the local nav and the global nav as one dropdown, and
 `x-classic.parts` writes `.well` where `.parts` was, while the frames marked `hand-written` keep
-`.parts`: those OpenPNE 3 itself wrote as literal markup, plus the OpenPNE 4-only pages
+`.parts`: those OpenPNE 3 itself wrote as literal markup, plus the pages new since OpenPNE 3
 (`timeline/index`, `timeline/tag`, the group talk box) drawn in their image. The themes' own
 JavaScript (jQuery-bound) is not loaded, and the vendored packages leave it out; the `#license` span
 a package's script may have filled stays empty.
@@ -311,7 +311,7 @@ Classic compatibility is judged per item, not as uniform "exact reproduction"
   and impact.
 - **Level 3 — May differ.** Acceptable when functionally equivalent: internal
   controller structure, exact validation wording, JS implementation, minor HTML
-  nesting. **OpenPNE 3 form field names are not preserved.** OpenPNE 4 introduces
+  nesting. **OpenPNE 3 form field names are not preserved.** OpenPNE introduces
   fields with no OpenPNE 3 counterpart, so matching the old field names would require per-form
   input translation, while the hooks most likely to affect existing customizations are ids,
   classes, layout structure, URLs, and configured HTML/CSS. The OpenPNE 3 core and the bundled
@@ -333,7 +333,7 @@ openpne:screen-parity` renders, per Classic screen, the surface elements its inv
 fields, links, widgets and behaviors of the OpenPNE 3 template — with a port status from the same
 classes' `screens()`; anything short of a faithful port must record why. Every GET route that
 renders a Classic screen must carry an inventory — the audit test enumerates them and exempts
-OpenPNE 4-native screens by name — but an inventory's element list is as complete as its author made
+screens new since OpenPNE 3 by name — but an inventory's element list is as complete as its author made
 it, not a guarantee that nothing else is on the template.
 
 Red flags for review: Modern code importing/including `dparts`, `LayoutA`–`LayoutE`, or opSkin

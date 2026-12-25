@@ -7,7 +7,7 @@ namespace App\Mail\Template;
 use Illuminate\Support\Arr;
 
 /**
- * The closed registry of OpenPNE 4 system-mail templates (OpenPNE 3 "NotificationMail"); the case value is
+ * The closed registry of OpenPNE system-mail templates (OpenPNE 3 "NotificationMail"); the case value is
  * the stored `mail_templates.key`.
  */
 enum MailTemplate: string

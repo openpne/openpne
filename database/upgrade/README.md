@@ -20,7 +20,7 @@ Site-specific customizations are out of scope for the OSS upgrade tool.
 
 ## Mapping artifacts
 
-Each feature maps to the OpenPNE 4 schema with a typed `App\Upgrade\Steps\*` step.
+Each feature maps to the OpenPNE schema with a typed `App\Upgrade\Steps\*` step.
 The mapping is the SSoT: it declares source table, target table, per-column
 source/expression, and accepted gaps. `InsertSelectCompiler` compiles a step into
 the `INSERT ... SELECT` the tool runs; the matrix audit test cross-checks every step
