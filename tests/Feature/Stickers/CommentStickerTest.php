@@ -56,6 +56,16 @@ class CommentStickerTest extends TestCase
         return ['diary' => ['diary'], 'topic' => ['topic'], 'event' => ['event'], 'timeline' => ['timeline']];
     }
 
+    /** @return array<string, array{string, string, string}> */
+    public static function commentPlaces(): array
+    {
+        return [
+            'diary' => ['diary', 'diary_comments', 'diary.comment.delete.show'],
+            'topic' => ['topic', 'group_topic_comments', 'group.topics.comment.delete.show'],
+            'event' => ['event', 'group_event_comments', 'group.events.comment.delete.show'],
+        ];
+    }
+
     /** @return array<string, array{string}> */
     public static function boards(): array
     {
@@ -255,6 +265,30 @@ class CommentStickerTest extends TestCase
     private function send(string $place, Model $post, array $fields): TestResponse
     {
         return $this->actingAs($this->author)->post($this->address($place, $post), ['comment' => '1', ...$fields]);
+    }
+
+    #[DataProvider('places')]
+    public function test_a_sticker_sent_from_a_page_of_the_version_before_does_not_reload_it_away(string $place): void
+    {
+        $post = $this->thread($place);
+        $page = $this->page($place, $post);
+        $inertia = ['X-Inertia' => 'true', 'X-Inertia-Version' => 'before'];
+
+        $this->send($place, $post, ['body' => 'Nice', 'sticker' => 'pop']);
+        $this->get($page, $inertia)->assertOk()->assertJsonPath('version', 'before');
+        // The next visit loads the new one, as an ordinary comment does at once.
+        $this->get($page, $inertia)->assertConflict();
+        $this->send($place, $post, ['body' => 'typed']);
+        $this->get($page, $inertia)->assertConflict();
+    }
+
+    #[DataProvider('commentPlaces')]
+    public function test_the_classic_page_that_asks_before_a_deletion_shows_the_picture(string $place, string $table, string $route): void
+    {
+        $this->send($place, $this->thread($place), ['body' => 'x', 'sticker' => 'picture:'.Sticker::factory()->create()->getKey()]);
+        config(['openpne.surface_mode' => 'classic_default']);
+
+        $this->get(route($route, (int) DB::table($table)->max('id')))->assertOk()->assertSee('class="pictureSticker"', false);
     }
 
     /** @return list<array{string, string|null, bool}> the words, the look and whether a picture is drawn, a row each */

@@ -7,6 +7,7 @@ namespace App\Http\Requests\Concerns;
 use App\Features\Stickers\PictureSticker;
 use App\Features\Stickers\StickerLook;
 use App\Features\Stickers\WordSticker;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Group;
 use App\Models\Sticker;
 use Illuminate\Validation\ValidationException;
@@ -22,6 +23,9 @@ trait SendsSticker
     public function sticker(?Group $group = null): StickerLook|Sticker|null
     {
         $named = $this->input('sticker');
+        if (is_string($named)) {
+            $this->session()->flash(HandleInertiaRequests::KEEPS_WRITING, true);
+        }
         // A sticker goes alone.
         $carriesMore = $this->file('images', []) !== [] || $this->pollDraft() !== null;
 

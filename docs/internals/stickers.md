@@ -46,6 +46,9 @@ mentions and the picked files where they are.
 its own, to the address the form itself posts to. On an event it leaves the member's participation as it is.
 The panel opens under the form's row of tools. Who may not comment is handed `null` for `stickers`.
 
+A draft in the field stays also when the site was updated since the page was opened: the answer to a sticker comes
+as a refused form's does, and the next visit loads the new version (`HandleInertiaRequests::onVersionChange()`).
+
 On the server a request takes the field with
 [`SendsSticker`](../../app/Http/Requests/Concerns/SendsSticker.php), and the action that writes the row stores it
 with [`SentSticker`](../../app/Features/Stickers/SentSticker.php), which also gives the row's `sticker` and

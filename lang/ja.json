@@ -1196,7 +1196,7 @@
     "Members can choose in their settings how the site looks on a computer. Visitors and members who have not chosen get Modern on a computer too. Phones always get Modern.": "メンバーは、パソコンでの表示を自分の設定で選べます。ログインしていない人と、まだ選んでいないメンバーには、パソコンでもモダンが出ます。スマートフォンではいつもモダンです。",
     "Members can choose it": "メンバーが選べる",
     "Members can create %communities% in this category": "メンバーがこのカテゴリで%Community%を作成できる",
-    "Members can send these in the talk of this %community%, and nowhere else.": "この%community%のトークだけで送れるスタンプです。",
+    "Members can send these in this %community%, and nowhere else.": "この%community%の中だけで送れるスタンプです。",
     "Members choose from these in this order. One that is switched off can no longer be chosen, but stays where it was given.": "メンバーには、この順番で並びます。オフにしたものは選べなくなりますが、すでに付いている分は残ります。",
     "Members joining or canceling events you created": "作成したイベントへの参加・参加の取り消し",
     "Members send these in talks, direct messages, comments and %activity% replies, chosen in this order. One that is switched off can no longer be chosen, but stays where it was already sent.": "トーク、メッセージ、コメント、%activity%の返信で、メンバーがこの並び順で選んで送れます。オフにすると選べなくなりますが、送信済みのものはそのまま残ります。",
