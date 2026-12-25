@@ -182,6 +182,11 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // A render callback rather than a view per status, which would apply to every realm and surface.
         $exceptions->render(fn (HttpExceptionInterface $e, Request $request) => ClassicErrorPage::render($request, $e));
 
+        // An AI client shows its model the body alone, so the wait is in it.
+        $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->is('mcp')
+            ? response()->json(['message' => 'Too many calls: this one did nothing. Wait '.($e->getHeaders()['Retry-After'] ?? 60).' seconds, then make it again; '.($e->getHeaders()['X-RateLimit-Limit'] ?? 60).' are taken in a minute.'], 429, $e->getHeaders())
+            : null);
+
         // Following the redirect to the login page would take what was written with it, so a form sent after the login
         // ended is answered with the status alone, and the page says so over the text (http-error-dialog.tsx).
         // The withdrawal's own second press is told what became of it ({@see GuestLoginRedirect}).

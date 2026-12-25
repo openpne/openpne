@@ -76,7 +76,7 @@ class ReadTalkMessagesTool extends TalkTool
     {
         return [
             'group_id' => $schema->integer()->min(1)->required()
-                ->description('The room to read, as list-talk-rooms reports it in groupId.'),
+                ->description('The room to read, as list-talk-rooms reports it in groupId, or list-groups for one you have not joined.'),
             'mode' => $schema->string()->enum(self::MODES)->default('latest')
                 ->description('latest: the newest page. before: the page ending just before cursor. after: what has arrived since cursor.'),
             'cursor' => $schema->string()

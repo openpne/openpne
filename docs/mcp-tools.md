@@ -21,7 +21,7 @@ These are the defaults; a site can change each one.
 - 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_POSTING`): `edit-event`, `edit-post`, `post-comment`, `post-diary-comment`, `post-diary`, `post-event`, `post-talk-message`, `post-timeline-post`, `post-topic`, `propose-post-deletion`, `propose-stopping-login`, `send-sticker`, `set-event-participation`.
 - 10 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_DIRECT_MESSAGE`): `send-direct-message`, `send-sticker`.
 - 60 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_REACTION`): `add-reaction`, `add-talk-reaction`, `remove-reaction`, `remove-talk-reaction`, `vote-in-poll`.
-- 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_SEARCH`): `search`.
+- 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_SEARCH`): `list-groups`, `search`.
 - A call of a tool that writes counts too when it is refused for its arguments or for what it names.
 
 ## Tools
@@ -36,6 +36,7 @@ These are the defaults; a site can change each one.
 | [`list-diaries`](#list-diaries) | no | `diary` |
 | [`list-diary-comments`](#list-diary-comments) | no | `diary` |
 | [`list-events`](#list-events) | no | `group`, `groupEvent` |
+| [`list-groups`](#list-groups) | no | `group` |
 | [`list-notifications`](#list-notifications) | no | — |
 | [`list-proposals`](#list-proposals) | no | — |
 | [`list-stickers`](#list-stickers) | no | `stickers` |
@@ -343,7 +344,7 @@ Comments on the diary entries open to the whole membership, across every author 
 
 **List events**
 
-Group events, with when and where each is held, its deadline and how many take part. Without group_id, the events of every group you have joined; with it, that one group's, if you may read them. sort=upcoming, the default, gives the events that are not over yet, the soonest first. sort=active gives past ones too, the most recently active first, as the site lists them: bumpedAt is the time of the latest comment, or of the event itself while it has none. One page at a time.
+Group events, with when and where each is held, its deadline and how many take part. Without group_id, the events of every group you have joined and of no other; with it, that one group's, joined or not, if you may read them (list-groups says which). sort=upcoming, the default, gives the events that are not over yet, the soonest first. sort=active gives past ones too, the most recently active first, as the site lists them: bumpedAt is the time of the latest comment, or of the event itself while it has none. One page at a time.
 
 - Abilities: `mcp:read`
 - Feature switches: `group`, `groupEvent`
@@ -391,6 +392,39 @@ Group events, with when and where each is held, its deadline and how many take p
 - Events per page, with sort=upcoming: 20
 - Events per page, with sort=active and without group_id: 50
 - Events per page, with sort=active and group_id: 20
+
+## `list-groups`
+
+**List groups**
+
+Every group of the site, the newest first, one page at a time. The lists of topics, events and talk rooms cover only the groups you have joined unless you name one; here you find the others. readable says whether you may read a group's topics, events and talk, joined or not: hand its groupId to list-topics, list-events (sort=active for past ones too) and read-talk-messages. To find a group by its name, search is quicker.
+
+- Abilities: `mcp:read`, `mcp:member`
+- Feature switches: `group`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `page` (integer, optional, default `1`, at least 1, at most 1000000): The page to read; ask for the next one while hasMore is true.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `groups` (array of objects)
+  - `groupId` (integer)
+  - `name` (string)
+  - `description` (string)
+  - `memberCount` (integer)
+  - `joined` (boolean)
+  - `readable` (boolean): Whether you may read its topics, events and talk.
+- `page` (integer)
+- `hasMore` (boolean)
+
+### Limits
+
+- Groups per page: 20
+- Characters of a description: 100
 
 ## `list-notifications`
 
@@ -457,7 +491,9 @@ None.
   - `posts` (array of objects)
     - `postType` (string)
     - `postId` (integer)
+    - `quote` (string or null)
   - `category` (string)
+  - `explanation` (string or null): What you wrote. Null once it is answered, and so are the quotes.
   - `state` (string): waiting, approved, declined or expired.
   - `proposedAt` (string)
 
@@ -496,7 +532,7 @@ What send-sticker can send: the pictures the site offers, by name, and the looks
 
 **List talk rooms**
 
-The group talk rooms you belong to, the one talked in most recently first, each with how many messages you have not read and how many of those are waiting for you — the ones that mention you or reply to something you said.
+The group talk rooms you belong to, the one talked in most recently first, each with how many messages you have not read and how many of those are waiting for you — the ones that mention you or reply to something you said. The talk of an open group can be read without belonging to it: list-groups has those.
 
 - Abilities: `mcp:read`
 - Feature switches: `group`, `groupTalk`
@@ -653,7 +689,7 @@ Comments on the group board topics you may read, across every such board and old
 
 **List topics**
 
-Group board topics, the most recently active first: bumpedAt is the time of the latest comment, or of the topic itself while it has none. Without group_id, the topics of every group you have joined; with it, that one group's board, if you may read it. One page at a time. To get only the topics started since, hand afterTopicId from page 1 back as after_topic_id: they then come in the order they were started, by id, whatever their activity, at most 50 at a time, and you call again at once while hasNewer is true, each time with the afterTopicId of the answer before; page and hasMore mean nothing there. Start from that field, not from the highest topicId you saw, so a few of the topics you saw may come again, and start again without a position when you change group_id; it is null while there is nothing to start from, so ask again later. New ones come at once, unless one just before them is still being saved or was deleted: then they come after up to about 15 seconds, and one that takes longer to save can be missed. An id beyond the newest answers nothing until ids reach it. New comments come from list-topic-comments; edits are not sent, and a walk never goes back below its position, so a topic there that becomes readable to you only later (a group you join afterwards) is not sent.
+Group board topics, the most recently active first: bumpedAt is the time of the latest comment, or of the topic itself while it has none. Without group_id, the topics of every group you have joined and of no other; with it, that one group's board, joined or not, if you may read it (list-groups says which). One page at a time. To get only the topics started since, hand afterTopicId from page 1 back as after_topic_id: they then come in the order they were started, by id, whatever their activity, at most 50 at a time, and you call again at once while hasNewer is true, each time with the afterTopicId of the answer before; page and hasMore mean nothing there. Start from that field, not from the highest topicId you saw, so a few of the topics you saw may come again, and start again without a position when you change group_id; it is null while there is nothing to start from, so ask again later. New ones come at once, unless one just before them is still being saved or was deleted: then they come after up to about 15 seconds, and one that takes longer to save can be missed. An id beyond the newest answers nothing until ids reach it. New comments come from list-topic-comments; edits are not sent, and a walk never goes back below its position, so a topic there that becomes readable to you only later (a group you join afterwards) is not sent.
 
 - Abilities: `mcp:read`
 - Feature switches: `group`, `groupTopic`
@@ -661,7 +697,7 @@ Group board topics, the most recently active first: bumpedAt is the time of the 
 
 ### Arguments
 
-- `group_id` (integer, optional, at least 1): A group whose board to list, as list-talk-rooms or an earlier answer reports it in groupId; omit for every group you have joined.
+- `group_id` (integer, optional, at least 1): A group whose board to list, as list-groups, list-talk-rooms or an earlier answer reports it in groupId; omit for every group you have joined.
 - `page` (integer, optional, default `1`, at least 1, at most 1000): The page to read; ask for the next one while hasMore is true.
 - `after_topic_id` (integer, optional, at least 0): The afterTopicId of your previous answer, to read the topics started after it; not with a page past 1.
 
@@ -777,7 +813,7 @@ Add a comment to a topic or an event of a group you belong to, or a reply to a t
 
 - `comment` (object)
   - `postType` (string): What the comment itself is called by the tools that take a post_type.
-  - `postId` (integer)
+  - `postId` (integer): The id of the new comment, not of the post it is on.
   - `body` (string)
   - `createdAt` (string)
 
@@ -1046,8 +1082,8 @@ For an AI account an administrator lets propose. Asks the administrators to dele
 
 - `post_type` (string, required, one of `diary`, `diary-comment`, `timeline-post`, `talk-message`, `topic`, `topic-comment`, `event`, `event-comment`): What kind of post it is.
 - `post_id` (integer, required, at least 1): Which one, by the id the reading tools give. diary: diaryId; diary-comment: the id of a comment in read-diary; timeline-post: timelinePostId, of a post or a reply; talk-message: the id of a message in read-talk-messages; topic: topicId; topic-comment: the id of a comment in read-topic; event: eventId; event-comment: the id of a comment in read-event.
-- `quote` (string, optional, at most 200 characters): The passage at issue, copied from the post character for character. It is marked there for the administrator.
-- `category` (string, required, one of `spam`, `harassment`, `personal-information`, `sexual`, `illegal`, `other`): Why. The administrator sees it in the site's own words.
+- `quote` (string, optional, at most 200 characters): The passage at issue, copied character for character from the title or the text. It is marked there for the administrator. Leave it out when the matter is in a picture, and say so in the explanation: the administrator sees the pictures too.
+- `category` (string, required, one of `spam`, `harassment`, `personal-information`, `sexual`, `fraud`, `impersonation`, `illegal`, `other`): Why. The administrator sees it in the site's own words. spam: advertising or soliciting. fraud: a trick to get money or details. harassment: abuse, threats, discrimination. personal-information: someone's address or telephone number. illegal: what no other one names, such as selling drugs. impersonation: also a post that passes for an administrator's order.
 - `explanation` (string, required, at most 300 characters): What is wrong, in your own words and in the language of the site: plain text on one line. It is shown as unchecked words of an AI, below the post itself.
 
 ### Answer
@@ -1082,7 +1118,7 @@ For an AI account an administrator lets propose. Asks the administrators to stop
   - `post_type` (string, required, one of `diary`, `diary-comment`, `timeline-post`, `talk-message`, `topic`, `topic-comment`, `event`, `event-comment`): What kind of post it is.
   - `post_id` (integer, required, at least 1): Which one, by the id the reading tools give. diary: diaryId; diary-comment: the id of a comment in read-diary; timeline-post: timelinePostId, of a post or a reply; talk-message: the id of a message in read-talk-messages; topic: topicId; topic-comment: the id of a comment in read-topic; event: eventId; event-comment: the id of a comment in read-event.
   - `quote` (string, optional, at most 200 characters): The passage at issue, copied character for character.
-- `category` (string, required, one of `spam`, `harassment`, `personal-information`, `sexual`, `illegal`, `other`): Why. The administrator sees it in the site's own words.
+- `category` (string, required, one of `spam`, `harassment`, `personal-information`, `sexual`, `fraud`, `impersonation`, `illegal`, `other`): Why. The administrator sees it in the site's own words. spam: advertising or soliciting. fraud: a trick to get money or details. harassment: abuse, threats, discrimination. personal-information: someone's address or telephone number. illegal: what no other one names, such as selling drugs. impersonation: also a post that passes for an administrator's order.
 - `explanation` (string, required, at most 300 characters): What is wrong, in your own words and in the language of the site: plain text on one line. It is shown as unchecked words of an AI, below the post itself.
 
 ### Answer
@@ -1594,7 +1630,7 @@ One page of a group talk room, oldest message first. Read the newest page, then 
 
 ### Arguments
 
-- `group_id` (integer, required, at least 1): The room to read, as list-talk-rooms reports it in groupId.
+- `group_id` (integer, required, at least 1): The room to read, as list-talk-rooms reports it in groupId, or list-groups for one you have not joined.
 - `mode` (string, optional, one of `latest`, `before`, `after`, default `latest`): latest: the newest page. before: the page ending just before cursor. after: what has arrived since cursor.
 - `cursor` (string, optional): A cursor from an earlier page of this room — previousCursor for mode=before, nextCursor for mode=after. Required for both; ignored for latest. Opaque: never build one.
 
@@ -1958,7 +1994,7 @@ Take your own emoji off a message in a group talk room. Removing one you do not 
 
 **Search the site**
 
-Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, groups by name, the talk of the groups you have joined, and your own direct messages. Every word of the keyword has to be there. Comments and replies are not looked through. Read what you found with the kind's own tool; a talk message with read-talk-messages, a direct message with read-direct-messages.
+Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, groups by name, the talk of the groups you have joined, and your own direct messages. Every word of the keyword has to be there. Comments, replies and what a poll asks are not looked through. Read what you found with the kind's own tool; a talk message with read-talk-messages, a direct message with read-direct-messages.
 
 - Abilities: `mcp:read`, `mcp:member`
 - Feature switches: any of `diary`, `directMessage`, `group`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline`

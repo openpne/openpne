@@ -44,8 +44,9 @@ class ListProposalsTool extends McpTool
             'proposalId' => $proposal->id,
             'action' => $proposal->action->value,
             'memberId' => $proposal->member_id,
-            'posts' => array_map(static fn (array $post): array => ['postType' => $post['type'], 'postId' => $post['id']], $proposal->posts),
+            'posts' => array_map(static fn (array $post): array => ['postType' => $post['type'], 'postId' => $post['id'], 'quote' => $post['quote']], $proposal->posts),
             'category' => $proposal->category->value,
+            'explanation' => $proposal->explanation,
             'state' => $proposal->state === ProposalState::Waiting && $proposal->expires_at->isPast() ? 'expired' : $proposal->state->value,
             'proposedAt' => $proposal->created_at->toIso8601String(),
         ])->all()]);
@@ -64,8 +65,9 @@ class ListProposalsTool extends McpTool
             'proposalId' => $schema->integer()->required(),
             'action' => $schema->string()->required()->description('delete-post or stop-login.'),
             'memberId' => $schema->integer()->nullable()->required()->description('Whose post, or whose login.'),
-            'posts' => $schema->array()->required()->items($schema->object(['postType' => $schema->string()->required(), 'postId' => $schema->integer()->required()])),
+            'posts' => $schema->array()->required()->items($schema->object(['postType' => $schema->string()->required(), 'postId' => $schema->integer()->required(), 'quote' => $schema->string()->nullable()->required()])),
             'category' => $schema->string()->required(),
+            'explanation' => $schema->string()->nullable()->required()->description('What you wrote. Null once it is answered, and so are the quotes.'),
             'state' => $schema->string()->required()->description('waiting, approved, declined or expired.'),
             'proposedAt' => $schema->string()->required(),
         ]))];

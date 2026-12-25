@@ -114,7 +114,19 @@ trait AnswersWithImages
 
         return ($number !== null || $imageId !== null) && $targets === []
             ? $this->refused()
-            : $this->answerWithImages($cache, $transform, $targets);
+            : $this->answerWithImages($cache, $transform, $targets, self::nameOf($validated));
+    }
+
+    /**
+     * The post as the caller named it, "diary_id 3, comment_id 5".
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private static function nameOf(array $validated): string
+    {
+        $ids = array_filter($validated, static fn (mixed $value, string $key): bool => $value !== null && $key !== 'image_id' && str_ends_with($key, '_id'), ARRAY_FILTER_USE_BOTH);
+
+        return implode(', ', array_map(static fn (string $key, mixed $id): string => $key.' '.(int) $id, array_keys($ids), $ids));
     }
 
     /** Never a geometry built by hand: fromGeometry() is where the size whitelist is applied. */
@@ -125,8 +137,9 @@ trait AnswersWithImages
 
     /**
      * @param  list<array{0: int, 1: File, 2: int}>  $targets  number, file and attachment id of each picture to answer with
+     * @param  string  $post  whose pictures they are
      */
-    protected function answerWithImages(ImageCache $cache, ImageTransform $transform, array $targets): Response|ResponseFactory
+    protected function answerWithImages(ImageCache $cache, ImageTransform $transform, array $targets, string $post): Response|ResponseFactory
     {
         // The stored sizes, which a canonical can exceed: a first cut, not the measure. They say nothing of the thumbnails drawn from them.
         $declared = array_sum(array_map(fn (array $target): int => (int) $target[1]->byte_size, $targets));
@@ -155,6 +168,7 @@ trait AnswersWithImages
             } catch (CanonicalUnavailableException|ImageProcessingException) {
                 // A picture the processor refused, as a canonical or as this variant, is reported in
                 // its slot; the others still answer.
+                $images[] = Response::text("Picture {$number} of {$post} (image_id {$id}) cannot be shown.");
                 $described[] = ['number' => $number, 'id' => $id, 'unavailable' => true];
 
                 continue;
@@ -163,6 +177,7 @@ trait AnswersWithImages
             } catch (StoredBytesMissingException $e) {
                 // Lost, or taken off its post since the rows were read. A line and no trace, as a post can hold many.
                 Log::warning($e->getMessage());
+                $images[] = Response::text("Picture {$number} of {$post} (image_id {$id}) cannot be shown.");
                 $described[] = ['number' => $number, 'id' => $id, 'unavailable' => true];
 
                 continue;
@@ -179,6 +194,8 @@ trait AnswersWithImages
             $size = @getimagesizefromstring($bytes);
             [$width, $height] = $size !== false && $size[0] > 0 && $size[1] > 0 ? [(int) $size[0], (int) $size[1]] : [null, null];
 
+            // Beside the picture itself: a client may keep the structured part from its model, which then takes one post's picture for another's.
+            $images[] = Response::text("Picture {$number} of {$post} (image_id {$id}):");
             $images[] = Response::image($bytes, (string) $file->type);
             $described[] = [
                 'number' => $number,
@@ -191,11 +208,11 @@ trait AnswersWithImages
         }
 
         // Nothing drawable is an error, not an empty success a caller could read as "no such picture".
-        if ($images === [] && $described !== []) {
+        if ($read === 0 && $described !== []) {
             return Response::error(self::ALL_REFUSED);
         }
 
-        return Response::make($images)->withStructuredContent(['images' => $described]);
+        return Response::make($images === [] ? [Response::text('No pictures.')] : $images)->withStructuredContent(['images' => $described]);
     }
 
     /** @return array<string, int> */

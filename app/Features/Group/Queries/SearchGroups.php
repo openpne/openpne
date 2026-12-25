@@ -18,7 +18,7 @@ class SearchGroups
      *
      * @throws SearchInputRejected
      */
-    public function __invoke(string $keyword = '', ?int $categoryId = null, int $perPage = self::PER_PAGE): LengthAwarePaginator
+    public function __invoke(string $keyword = '', ?int $categoryId = null, int $perPage = self::PER_PAGE, ?int $page = null): LengthAwarePaginator
     {
         $keyword = trim($keyword);
         SearchInput::ensureTerm($keyword);
@@ -30,7 +30,7 @@ class SearchGroups
             ->withCount('members')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->paginate($perPage)
+            ->paginate($perPage, page: $page)
             ->withQueryString();
     }
 }

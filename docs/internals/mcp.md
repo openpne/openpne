@@ -477,12 +477,16 @@ error.
 differs here alone: on an entry it is the stored slot, as on every other post; on a comment, whose rows have no slot, it
 is the position in that comment's own pictures. `image_id` names an attachment row within the same
 scope: an entry picture's id with no `comment_id`, a comment picture's with the `comment_id` that
-reported it.
+reported it. In every picture tool a line of text before each picture names its post: a client may show its model
+only the content, and the structured part, which says the same, not at all.
 
 **The diary post tools take no pictures**: a picture would ride inside the JSON body as base64, and
 the whole body is decoded before the app can bound any one picture.
 
 ## Topics
+
+`list-groups` names every group of the site, joined or not, and says of each whether its topics, events and talk are
+open to the caller, as the group list and the group's own page do. The lists without a `group_id` cover the joined ones only.
 
 `list-topics` and `read-topic` decide access with
 [`GroupTopicAccess`](../../app/Features/GroupTopic/GroupTopicAccess.php), the board screens' gate, so a
@@ -610,7 +614,7 @@ layer and the tools' own spending per member decide on an atomic count (`AtomicC
 the figure of the web's limiter under `openpne.throttle`. A post tells others of itself, by a notification, a mail or a push,
 wherever it is made, so what counts is the member. A tool says which one it spends with
 `#[Spends]`, and `refuseMissingWrite()` spends it right after the ability check, so a call refused later counts, as a refused
-form does. `search` spends its own once the arguments hold. The tools that move a read position spend none, as on the
+form does. `search` and `list-groups` spend theirs once the arguments hold. The tools that move a read position spend none, as on the
 screens. A test holds every other tool that writes to one.
 The screens count with Laravel's limiter, on the same keys, so requests handled in parallel there may pass the figure by a few. Over the figure the answer is a tool error that says when to
 retry, with a `throttle.hit` in the security log ([logging.md](logging.md)).

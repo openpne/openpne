@@ -17,6 +17,7 @@ use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
 use App\Mcp\Tools\ListEventsTool;
+use App\Mcp\Tools\ListGroupsTool;
 use App\Mcp\Tools\ListNotificationsTool;
 use App\Mcp\Tools\ListProposalsTool;
 use App\Mcp\Tools\ListStickersTool;
@@ -73,6 +74,7 @@ use App\Support\Feature;
 use App\Support\Visibility;
 use Closure;
 use Laravel\Sanctum\Sanctum;
+use ReflectionClass;
 
 class ToolDeclarationTest extends McpTestCase
 {
@@ -121,6 +123,15 @@ class ToolDeclarationTest extends McpTestCase
                 ? $answer->assertHasErrors(['This token may only read.'])
                 : $answer->assertDontSee('This token may only read.');
         }
+    }
+
+    /** A client that does not follow the cursor loses what is past the first page. */
+    public function test_every_tool_fits_on_the_first_page(): void
+    {
+        $page = (new ReflectionClass(OpenPneServer::class))->getDefaultProperties();
+
+        $this->assertLessThanOrEqual(min($page['defaultPaginationLength'], $page['maxPaginationLength']), count(OpenPneServer::TOOLS));
+        $this->assertSame($page['defaultPaginationLength'], $page['maxPaginationLength']);
     }
 
     /** The tools of 4.0.0-alpha.5, the last release whose tokens lack `mcp:member`, for good: a tool added since then needs that ability. */
@@ -316,6 +327,7 @@ class ToolDeclarationTest extends McpTestCase
             ReadTopicImagesTool::class => fn (array $f): array => ['topic_id' => $f['topic']->getKey()],
             ListTopicCommentsTool::class => fn (array $f): array => [],
             ListEventsTool::class => fn (array $f): array => [],
+            ListGroupsTool::class => fn (array $f): array => [],
             ReadEventTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey()],
             ReadEventImagesTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey()],
             ReadPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey()],

@@ -267,7 +267,9 @@ class McpEndpointTest extends McpTestCase
         $token = $this->token($member);
 
         $this->rpc($token, 'tools/list')->assertOk();
-        $this->rpc($token, 'tools/list')->assertStatus(429);
+        $refused = $this->rpc($token, 'tools/list')->assertStatus(429)->assertHeader('Retry-After');
+        $this->assertStringContainsString("Wait {$refused->headers->get('Retry-After')} seconds", (string) $refused->json('message'));
+        $this->assertStringContainsString('1 are taken in a minute', (string) $refused->json('message'));
         // The bearer's member, though no member session guard resolved it.
         $this->assertEquals($member->getKey(), $this->assertOneSecurityEvent('throttle.hit')['member_id']);
     }
