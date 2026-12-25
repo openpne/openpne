@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp;
 
+use App\Features\AiProposals\ProposalLeave;
 use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\Concerns\AnswersWithImages;
 use App\Mcp\Tools\McpTool;
@@ -72,8 +73,11 @@ final class ToolReference
                 $lines[] = '- Offered only to a token that speaks for a person, not to an AI account\'s';
             }
 
-            if ($tool->onlyOnceLet()) {
-                $lines[] = '- Offered only to an AI account that an administrator lets propose';
+            if ($tool->leaves() !== []) {
+                $lines[] = '- Offered only to an AI account that an administrator lets propose '.implode(' or ', array_map(static fn (ProposalLeave $about): string => match ($about) {
+                    ProposalLeave::Posts => 'about posts and members',
+                    ProposalLeave::Settings => 'changes of the settings',
+                }, $tool->leaves()));
             }
 
             $hints = array_diff_key($tool->annotations(), ['title' => true]);

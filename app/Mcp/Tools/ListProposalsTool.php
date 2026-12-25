@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
+use App\Features\AiProposals\ProposableSetting;
+use App\Features\AiProposals\ProposalAction;
+use App\Features\AiProposals\ProposalLeave;
 use App\Features\AiProposals\ProposalState;
 use App\Mcp\Attributes\AsMember;
 use App\Models\AiProposal;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Support\Str;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -26,9 +30,9 @@ class ListProposalsTool extends McpTool
 {
     private const SHOWN = 50;
 
-    public function onlyOnceLet(): bool
+    public function leaves(): array
     {
-        return true;
+        return ProposalLeave::cases();
     }
 
     public function limits(): array
@@ -45,11 +49,20 @@ class ListProposalsTool extends McpTool
             'action' => $proposal->action->value,
             'memberId' => $proposal->member_id,
             'posts' => array_map(static fn (array $post): array => ['postType' => $post['type'], 'postId' => $post['id'], 'quote' => $post['quote']], $proposal->posts),
-            'category' => $proposal->category->value,
+            'setting' => $proposal->setting === null ? null : [
+                'key' => $proposal->setting['key'],
+                'value' => self::short(ProposableSetting::find($proposal->setting['key'])?->read($proposal->setting['after'])),
+            ],
+            'category' => $proposal->action === ProposalAction::ChangeSetting ? null : $proposal->category->value,
             'explanation' => $proposal->explanation,
             'state' => $proposal->state === ProposalState::Waiting && $proposal->expires_at->isPast() ? 'expired' : $proposal->state->value,
             'proposedAt' => $proposal->created_at->toIso8601String(),
         ])->all()]);
+    }
+
+    private static function short(?string $value): ?string
+    {
+        return $value === null ? null : Str::limit($value, 200, '…');
     }
 
     /** @return array<string, Type> */
@@ -63,10 +76,11 @@ class ListProposalsTool extends McpTool
     {
         return ['proposals' => $schema->array()->required()->items($schema->object([
             'proposalId' => $schema->integer()->required(),
-            'action' => $schema->string()->required()->description('delete-post or stop-login.'),
+            'action' => $schema->string()->required()->description('delete-post, stop-login or change-setting.'),
             'memberId' => $schema->integer()->nullable()->required()->description('Whose post, or whose login.'),
             'posts' => $schema->array()->required()->items($schema->object(['postType' => $schema->string()->required(), 'postId' => $schema->integer()->required(), 'quote' => $schema->string()->nullable()->required()])),
-            'category' => $schema->string()->required(),
+            'setting' => $schema->object(['key' => $schema->string()->required(), 'value' => $schema->string()->nullable()->required()->description('What you proposed; a long text is cut.')])->nullable()->required()->description('For change-setting.'),
+            'category' => $schema->string()->nullable()->required()->description('Null for a setting.'),
             'explanation' => $schema->string()->nullable()->required()->description('What you wrote. Null once it is answered, and so are the quotes.'),
             'state' => $schema->string()->required()->description('waiting, approved, declined or expired.'),
             'proposedAt' => $schema->string()->required(),

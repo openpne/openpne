@@ -6,6 +6,7 @@ namespace Tests\Feature\AiProposals;
 
 use App\Admin\Members\MemberOperation;
 use App\Features\AdminOperations\AdminOperationType;
+use App\Features\AiProposals\ProposalLeave;
 use App\Mcp\McpAbilities;
 use App\Models\Diary;
 use App\Models\Member;
@@ -83,7 +84,7 @@ class ProposalToolsTest extends McpTestCase
     {
         $this->logInMember($this->ai->owner);
         $this->post("/admin/members/{$this->ai->id}/let-propose");
-        $this->assertFalse($this->ai->fresh()->mayPropose());
+        $this->assertFalse($this->ai->fresh()->mayPropose(ProposalLeave::Posts));
     }
 
     /** @return array<string, array{list<string>, list<string>}> */

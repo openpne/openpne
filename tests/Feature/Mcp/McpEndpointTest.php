@@ -67,7 +67,7 @@ class McpEndpointTest extends McpTestCase
         $registered = (new ReflectionProperty(OpenPneServer::class, 'tools'))->getDefaultValue();
         // No account has every tool: this one lacks those only a person answers for.
         $ai = Member::factory()->aiAccount()->create();
-        $ai->forceFill(['proposes_since' => now()])->save();
+        $ai->forceFill(['proposes_since' => now(), 'proposes_settings_since' => now()])->save();
         $offered = array_filter($registered, static fn (string $tool): bool => ! app($tool)->onlyAsThePerson());
 
         $this->rpc($this->token($ai), 'tools/list')

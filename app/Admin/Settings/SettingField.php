@@ -18,7 +18,7 @@ final class SettingField
      */
     private function __construct(
         public readonly SnsSettingKey $key,
-        private readonly string $kind,
+        public readonly string $kind,
         public readonly array $rules,
         private readonly array $props = [],
         private ?string $help = null,

@@ -7,6 +7,7 @@ namespace App\Admin\Http;
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Members\MemberOperation;
 use App\Features\AiProposals\Actions\LetPropose;
+use App\Features\AiProposals\ProposalLeave;
 use App\Features\Member\Actions\AdministratorMfaResult;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\AdministratorRoleResult;
@@ -51,8 +52,10 @@ final class MembersController extends Controller
                 __('An administrator cannot have login rejected'),
             ),
             MemberOperation::AllowLogin => self::allowLogin($member, $actor),
-            MemberOperation::LetPropose => self::propose($member, $actor, true),
-            MemberOperation::StopProposing => self::propose($member, $actor, false),
+            MemberOperation::LetPropose => self::propose($member, $actor, ProposalLeave::Posts, true),
+            MemberOperation::StopProposing => self::propose($member, $actor, ProposalLeave::Posts, false),
+            MemberOperation::LetProposeSettings => self::propose($member, $actor, ProposalLeave::Settings, true),
+            MemberOperation::StopProposingSettings => self::propose($member, $actor, ProposalLeave::Settings, false),
             MemberOperation::RemoveSecondFactor => self::secondFactor(app(DisableMemberMfaByAdministrator::class)($member, $actor)),
             MemberOperation::Withdraw => self::unlessAdministrator(
                 fn () => app(WithdrawMember::class)($member, $actor),
@@ -79,11 +82,16 @@ final class MembersController extends Controller
     }
 
     /** @return array{bool, string} */
-    private static function propose(Member $member, Member $actor, bool $may): array
+    private static function propose(Member $member, Member $actor, ProposalLeave $about, bool $may): array
     {
-        app(LetPropose::class)($member, $actor, $may);
+        app(LetPropose::class)($member, $actor, $about, $may);
 
-        return [true, $may ? __('The AI account can now propose to the administrators') : __('The AI account can no longer propose')];
+        return [true, match ([$about, $may]) {
+            [ProposalLeave::Posts, true] => __('The AI account can now propose to the administrators'),
+            [ProposalLeave::Posts, false] => __('The AI account can no longer propose'),
+            [ProposalLeave::Settings, true] => __('The AI account can now read the settings and propose to change them'),
+            [ProposalLeave::Settings, false] => __('The AI account can no longer read the settings or propose to change them'),
+        }];
     }
 
     /**

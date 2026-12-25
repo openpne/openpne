@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { useT } from '@/lib/i18n';
 
 /** App\Admin\Members\MemberOperation */
-type Operation = 'grant-administrator' | 'revoke-administrator' | 'reject-login' | 'allow-login' | 'let-propose' | 'stop-proposing' | 'remove-second-factor' | 'withdraw';
+type Operation = 'grant-administrator' | 'revoke-administrator' | 'reject-login' | 'allow-login' | 'let-propose' | 'stop-proposing' | 'let-propose-settings' | 'stop-proposing-settings' | 'remove-second-factor' | 'withdraw';
 
 interface MemberRow {
     id: number;
@@ -26,6 +26,7 @@ interface MemberRow {
     aiOwner: string | null;
     /** An AI account that may propose to the administrators. */
     proposes: boolean;
+    proposesSettings: boolean;
     hasTwoFactor: boolean;
     createdAt: string | null;
     lastLoginAt: string | null;
@@ -90,7 +91,8 @@ function States({ row }: { row: MemberRow }) {
     const states = [
         row.isAdministrator && { label: t('Administrator'), className: 'bg-primary/15' },
         row.aiOwner !== null && { label: t('AI account'), className: 'bg-muted' },
-        row.proposes && { label: t('Proposes to administrators'), className: 'bg-primary/15' },
+        row.proposes && { label: t('Proposes about posts and logins'), className: 'bg-primary/15' },
+        row.proposesSettings && { label: t('Proposes changes of settings'), className: 'bg-primary/15' },
         row.isLoginRejected && { label: t('Login rejected'), className: 'bg-destructive/15' },
         row.hasTwoFactor && { label: t('Two-factor authentication'), className: 'bg-success/15' },
     ].filter((state) => state !== false);
@@ -164,14 +166,26 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
         'reject-login': { label: t('Reject login'), description: t('Anyone signed in as the member is signed out.'), danger: true },
         'allow-login': { label: t('Allow login'), description: t('The member will be able to log in again.'), danger: false },
         'let-propose': {
-            label: t('Let it propose to administrators'),
+            label: t('Let it propose about posts and logins'),
             description: t(
                 'This AI account can then propose deleting a post it can read, or stopping a login. Nothing happens until an administrator approves it under “Proposals by AI”. What it reads stays as it is now.',
             ),
             danger: false,
         },
         'stop-proposing': {
-            label: t('Stop it proposing to administrators'),
+            label: t('Stop it proposing about posts and logins'),
+            description: t('What it has proposed already stays until an administrator answers it.'),
+            danger: false,
+        },
+        'let-propose-settings': {
+            label: t('Let it propose changes of the settings'),
+            description: t(
+                'This AI account can then read the settings of the site, except those of security, AI, design, HTML and limits, and propose changes of them. Nothing changes until an administrator approves it under “Proposals by AI”.',
+            ),
+            danger: false,
+        },
+        'stop-proposing-settings': {
+            label: t('Stop it proposing changes of the settings'),
             description: t('What it has proposed already stays until an administrator answers it.'),
             danger: false,
         },

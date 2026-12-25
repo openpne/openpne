@@ -92,7 +92,7 @@ abstract class SettingsScreen extends FormScreen
     }
 
     /** @return list<SettingField> */
-    private function fields(): array
+    final public function fields(): array
     {
         return array_merge(...array_map(static fn (SettingSection $section): array => $section->fields, $this->sections()));
     }

@@ -20,6 +20,7 @@ use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\ListGroupsTool;
 use App\Mcp\Tools\ListNotificationsTool;
 use App\Mcp\Tools\ListProposalsTool;
+use App\Mcp\Tools\ListSettingsTool;
 use App\Mcp\Tools\ListStickersTool;
 use App\Mcp\Tools\ListTalkRoomsTool;
 use App\Mcp\Tools\ListTimelinePostsTool;
@@ -35,6 +36,7 @@ use App\Mcp\Tools\PostTalkMessageTool;
 use App\Mcp\Tools\PostTimelinePostTool;
 use App\Mcp\Tools\PostTopicTool;
 use App\Mcp\Tools\ProposePostDeletionTool;
+use App\Mcp\Tools\ProposeSettingChangeTool;
 use App\Mcp\Tools\ProposeStoppingLoginTool;
 use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
@@ -100,7 +102,7 @@ class ToolDeclarationTest extends McpTestCase
     }
 
     /** For an AI account an administrator lets propose; ProposalToolsTest has who is offered them. */
-    private const PROPOSING = ['propose-post-deletion', 'propose-stopping-login', 'list-proposals'];
+    private const PROPOSING = ['propose-post-deletion', 'propose-stopping-login', 'list-settings', 'propose-setting-change', 'list-proposals'];
 
     public function test_the_read_only_hint_marks_exactly_the_tools_that_do_not_declare_a_write(): void
     {
@@ -286,7 +288,7 @@ class ToolDeclarationTest extends McpTestCase
         $own = $this->say($group, $me, 'Mine');
 
         $proposer = Member::factory()->aiAccount()->create();
-        $proposer->forceFill(['proposes_since' => now()])->save();
+        $proposer->forceFill(['proposes_since' => now(), 'proposes_settings_since' => now()])->save();
 
         foreach ($this->cases() as $class => $arguments) {
             Sanctum::actingAs(in_array(app($class)->name(), self::PROPOSING, true) ? $proposer : $me, McpAbilities::granted(readOnly: false));
@@ -353,6 +355,8 @@ class ToolDeclarationTest extends McpTestCase
                 'member_id' => $f['other']->getKey(), 'posts' => [['post_type' => 'diary', 'post_id' => $f['diary']->getKey()]], 'category' => 'spam', 'explanation' => 'Only sells.',
             ],
             ListProposalsTool::class => fn (array $f): array => [],
+            ListSettingsTool::class => static fn (): array => [],
+            ProposeSettingChangeTool::class => static fn (): array => ['key' => 'sns_title', 'value' => 'Another title', 'explanation' => 'Asked for'],
         ];
     }
 }

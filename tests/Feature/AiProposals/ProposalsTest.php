@@ -11,6 +11,7 @@ use App\Features\AiProposals\Actions\MakeProposal;
 use App\Features\AiProposals\DecisionResult;
 use App\Features\AiProposals\ProposalAction;
 use App\Features\AiProposals\ProposalCategory;
+use App\Features\AiProposals\ProposalLeave;
 use App\Features\AiProposals\ProposalRefused;
 use App\Features\AiProposals\ProposalState;
 use App\Features\AiProposals\Standing;
@@ -455,7 +456,7 @@ class ProposalsTest extends TestCase
     public function test_the_screen_goes_with_the_last_account_once_nothing_waits(): void
     {
         $proposal = $this->propose($this->diary());
-        app(LetPropose::class)($this->ai, $this->admin, false);
+        app(LetPropose::class)($this->ai, $this->admin, ProposalLeave::Posts, false);
         $this->get('/admin/proposals')->assertOk();
 
         $this->post("/admin/proposals/{$proposal->id}/decline")->assertRedirect(url('/admin'));

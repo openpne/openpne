@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
+use App\Features\AiProposals\ProposalLeave;
 use App\Http\Middleware\ScrubMalformedInput;
 use App\Http\Middleware\SetLocale;
 use App\Mcp\Attributes\AsMember;
@@ -102,7 +103,7 @@ abstract class McpTool extends Tool
             && $this->hasSomethingToOffer()
             && (! $this->asMember() || self::tokenCarries([McpAbilities::MEMBER, ...($this->writes() ? [McpAbilities::WRITE] : [])]))
             && (! $this->readsMessages() || self::tokenReachesMessages())
-            && (! $this->onlyOnceLet() || self::mayPropose())
+            && ($this->leaves() === [] || self::holdsOne($this->leaves()))
             && (! $this->onlyAsThePerson() || self::speaksForAPerson());
     }
 
@@ -124,17 +125,22 @@ abstract class McpTool extends Tool
         return $member instanceof Member && McpAbilities::reachesMessages($member);
     }
 
-    /** Whether an administrator has to let the account propose first (docs/internals/ai-proposals.md, "Who proposes"). */
-    public function onlyOnceLet(): bool
+    /**
+     * What an administrator has to let the account propose about first, any one of these (docs/internals/ai-proposals.md, "Who proposes").
+     *
+     * @return list<ProposalLeave>
+     */
+    public function leaves(): array
     {
-        return false;
+        return [];
     }
 
-    private static function mayPropose(): bool
+    /** @param  list<ProposalLeave>  $leaves */
+    private static function holdsOne(array $leaves): bool
     {
         $member = Auth::user();
 
-        return $member instanceof Member && $member->mayPropose();
+        return $member instanceof Member && array_any($leaves, $member->mayPropose(...));
     }
 
     final public function onlyAsThePerson(): bool

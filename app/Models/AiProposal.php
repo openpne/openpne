@@ -22,8 +22,9 @@ use Illuminate\Support\Carbon;
  * @property int $proposer_id the AI account
  * @property ProposalAction $action
  * @property int|null $member_id
- * @property list<array{type: string, id: int, version: string, quote: string|null}> $posts the post to delete, or those a login would be stopped for
- * @property ProposalCategory $category
+ * @property list<array{type: string, id: int, version: string, quote: string|null}> $posts the post it is about, or those a login would be stopped for; none for a setting
+ * @property ProposalCategory $category Other for a setting, which has none
+ * @property array{key: string, before: string, after: string}|null $setting the values as they are stored
  * @property string|null $explanation
  * @property ProposalState $state
  * @property string $target
@@ -43,7 +44,7 @@ class AiProposal extends Model
     public const KEPT_YEARS = 1;
 
     protected $fillable = [
-        'proposer_id', 'action', 'member_id', 'posts', 'category', 'explanation',
+        'proposer_id', 'action', 'member_id', 'posts', 'setting', 'category', 'explanation',
         'state', 'target', 'waiting_target', 'expires_at', 'decided_by', 'decided_at',
     ];
 
@@ -57,6 +58,7 @@ class AiProposal extends Model
             'category' => ProposalCategory::class,
             'state' => ProposalState::class,
             'posts' => 'array',
+            'setting' => 'array',
             'expires_at' => 'datetime',
             'decided_at' => 'datetime',
         ];

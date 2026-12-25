@@ -40,6 +40,8 @@ final class AdminOperationText
             AdminOperationType::MemberUnbanned => __('Allowed the login of :member again', ['member' => $member]),
             AdminOperationType::ProposingAllowed => __('Let :member propose to the administrators', ['member' => $member]),
             AdminOperationType::ProposingStopped => __('Stopped :member from proposing to the administrators', ['member' => $member]),
+            AdminOperationType::ProposingSettingsAllowed => __('Let :member propose changes of the settings', ['member' => $member]),
+            AdminOperationType::ProposingSettingsStopped => __('Stopped :member from proposing changes of the settings', ['member' => $member]),
             AdminOperationType::MemberWithdrawn => __('Withdrew :member', ['member' => $member]),
             AdminOperationType::MemberMfaDisabled => __('Removed the two-factor authentication of :member', ['member' => $member]),
             AdminOperationType::MemberEmailChanged => __('Changed the email address of :member', ['member' => $member]),

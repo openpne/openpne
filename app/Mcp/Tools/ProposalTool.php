@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Admin\AiProposals\ProposalsScreen;
 use App\Features\AiProposals\Actions\MakeProposal;
 use App\Features\AiProposals\ProposalAction;
 use App\Features\AiProposals\ProposalCategory;
+use App\Features\AiProposals\ProposalLeave;
 use App\Features\AiProposals\ProposalRefused;
 use App\Mcp\PostKind;
 use App\Models\Member;
-use App\Support\Utf8;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Str;
@@ -23,19 +22,16 @@ use Laravel\Mcp\ResponseFactory;
 /** For an AI account an administrator lets propose, and nobody else (docs/internals/ai-proposals.md, "Who proposes"). */
 abstract class ProposalTool extends PostKindTool
 {
+    use Proposes;
+
     protected function kinds(): array
     {
         return PostKind::cases();
     }
 
-    public function onlyOnceLet(): bool
+    public function leaves(): array
     {
-        return true;
-    }
-
-    public function limits(): array
-    {
-        return ['proposals waiting at once' => MakeProposal::MAX_WAITING, 'proposals in 24 hours' => MakeProposal::MAX_DAILY];
+        return [ProposalLeave::Posts];
     }
 
     /** @return array<string, list<mixed>> */
@@ -82,30 +78,6 @@ abstract class ProposalTool extends PostKindTool
             return Response::error($refused->getMessage());
         }
 
-        return Response::structured([
-            'proposalId' => $proposal->id,
-            'state' => $proposal->state->value,
-            'expiresAt' => $proposal->expires_at->toIso8601String(),
-            'reviewUrl' => ProposalsScreen::getUrl(),
-        ]);
-    }
-
-    /** @return array<string, Type> */
-    public function outputSchema(JsonSchema $schema): array
-    {
-        return [
-            'proposalId' => $schema->integer()->required(),
-            'state' => $schema->string()->required(),
-            'expiresAt' => $schema->string()->required()->description('When it lapses unanswered.'),
-            'reviewUrl' => $schema->string()->required()->description('Where an administrator answers it. For the person: the site itself tells nobody of a proposal.'),
-        ];
-    }
-
-    /** One line, without the characters that reorder, hide or imitate text. */
-    private static function plain(string $text): string
-    {
-        $text = (string) preg_replace('/[\p{Cc}\p{Zl}\p{Zp}\s]+/u', ' ', Utf8::scrub($text));
-
-        return Str::trim((string) preg_replace('/[\p{Cf}\p{Co}\x{034F}\x{115F}\x{1160}\x{17B4}\x{17B5}\x{180B}-\x{180F}\x{2800}\x{3164}\x{FE00}-\x{FE0F}\x{FFA0}\x{E0100}-\x{E01EF}]+/u', '', $text));
+        return self::answer($proposal);
     }
 }

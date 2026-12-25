@@ -8,4 +8,5 @@ enum ProposalAction: string
 {
     case DeletePost = 'delete-post';
     case StopLogin = 'stop-login';
+    case ChangeSetting = 'change-setting';
 }
