@@ -30,6 +30,7 @@ import type { ReauthState } from '@/lib/reauth-methods';
 import { useDateFormat } from '@/lib/use-date-format';
 import type { MemberRef } from '@/pages/community/types';
 import type { PageProps } from '@/types';
+import { CallPanel, type Calls } from './call-panel';
 
 interface GroupRow {
     id: number;
@@ -81,6 +82,7 @@ interface AiShowProps extends PageProps {
     groups?: Groups;
     tokens: Tokens;
     reauth: ReauthState;
+    calls: Calls;
 }
 
 function GroupRowItem({ group, action }: { group: GroupRow; action: React.ReactNode }) {
@@ -451,7 +453,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
 
 export default function AiAccountShow() {
     const t = useT();
-    const { account, selfIntroduction, groups, tokens, reauth } = usePage<AiShowProps>().props;
+    const { account, selfIntroduction, groups, tokens, reauth, calls } = usePage<AiShowProps>().props;
     const [keyword, setKeyword] = useState(groups?.keyword ?? '');
     const [searching, setSearching] = useState(false);
     const [busy, setBusy] = useState<string | null>(null);
@@ -595,6 +597,8 @@ export default function AiAccountShow() {
             )}
 
             <TokenPanel account={account} tokens={tokens} reauth={reauth} />
+
+            <CallPanel accountId={account.id} calls={calls} />
 
             <Panel tone="destructive" title={t('Delete this AI account')}>
                 <div className="space-y-4">

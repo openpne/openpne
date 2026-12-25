@@ -304,13 +304,16 @@ midnight, not the 06:00 day.
 [`BirthdaysOn`](../../app/Features/Profile/Queries/BirthdaysOn.php) lists a member whose birthday
 field every member may read, the viewer included. One kept to friends is left out for a friend too,
 who finds it on the profile: a member who chose a narrower audience did not ask to be announced. A
-member who blocks the viewer is left out, the year is never sent, and February 29 is kept on March 1
-in a common year, as in the Classic birthday box. The list is capped with friends of the viewer
+member who blocks the viewer is left out, and so is one whose login an administrator has stopped: a
+newcomer is news of one day, but a birthday would be announced every year for someone who cannot come
+to read the wishes. The year is never sent, and February 29 is kept on March 1 in a common year, as in
+the Classic birthday box. The list is capped with friends of the viewer
 first, and says how many more there are.
 
 It reads `value_datetime` alone, as the Classic birthday box and the member search do, so a birthday
 imported with its year withheld ([member-profile.md](member-profile.md#storage-model)) shows on the
-profile and is not listed. Every member's birthday is looked at on each visit, in an index that holds all the query asks for.
+profile and is not listed. Every member's birthday is looked at on each visit, in an index that holds
+all the date and the visibility need; the member's own row is read only for those born that day.
 
 ## The month page
 

@@ -21,6 +21,9 @@ final class InstantColumns
     public const TABLES = [
         'admin_operations' => ['created_at'],
         'admin_role_invites' => ['created_at'],
+        'ai_call_deliveries' => ['delivered_at', 'given_up_at'],
+        'ai_call_destinations' => ['expires_at', 'paused_at', 'failed_at', 'created_at', 'updated_at'],
+        'ai_calls' => ['created_at'],
         'ai_proposals' => ['expires_at', 'decided_at', 'created_at', 'updated_at'],
         'banner_images' => ['created_at', 'updated_at'],
         'banner_use_images' => ['created_at', 'updated_at'],
