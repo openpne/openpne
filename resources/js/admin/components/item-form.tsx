@@ -1,6 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import { ChevronLeft } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
+import { SaveBar } from '@/admin/components/save-bar';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { useDelete } from '@/admin/pages/items';
 import { useSaveKey } from '@/admin/use-save-key';
@@ -25,7 +26,8 @@ export interface ItemFormProps<V> extends ScreenProps {
 export function useItemForm<V extends object>({ values, isNew, saveUrl }: ItemFormProps<V>) {
     const form = useForm<Values>({});
     const current = { ...values, ...form.data } as V;
-    useUnsavedGuard(Object.keys(form.data).length > 0);
+    const unsaved = Object.keys(form.data).length > 0;
+    useUnsavedGuard(unsaved);
 
     // On what the form holds by then: a picture is set a second time once it has been made smaller.
     const change = (changes: Partial<V>) =>
@@ -44,6 +46,7 @@ export function useItemForm<V extends object>({ values, isNew, saveUrl }: ItemFo
         values: current,
         errors: form.errors as Partial<Record<string, string>>,
         saving: form.processing,
+        unsaved,
         change,
         /** For one field: `<Input {...field('uri')} />`. */
         field: <Name extends keyof V & string>(name: Name) => ({
@@ -68,7 +71,7 @@ export function ItemForm({
     children,
 }: {
     page: ItemFormProps<unknown>;
-    form: { saving: boolean; save: () => void };
+    form: { saving: boolean; unsaved: boolean; save: () => void };
     children: ReactNode;
 }) {
     const t = useT();
@@ -99,24 +102,19 @@ export function ItemForm({
                 }}
             >
                 {children}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <Button type="submit" loading={form.saving}>
-                        {page.isNew ? t('Add') : t('Save')}
-                    </Button>
-                    {page.deletable && (
-                        <Button
-                            ref={deleteButton}
-                            type="button"
-                            variant="destructive"
-                            onClick={() =>
-                                void askDelete({ name: page.itemName, note: page.deleteNote, url: page.saveUrl, opener: deleteButton.current })
-                            }
-                        >
-                            {t('Delete')}
-                        </Button>
-                    )}
-                </div>
+                <SaveBar unsaved={form.unsaved} saving={form.saving}>
+                    {page.isNew ? t('Add') : t('Save')}
+                </SaveBar>
             </form>
+            {page.deletable && (
+                <Button
+                    ref={deleteButton}
+                    variant="destructive"
+                    onClick={() => void askDelete({ name: page.itemName, note: page.deleteNote, url: page.saveUrl, opener: deleteButton.current })}
+                >
+                    {t('Delete')}
+                </Button>
+            )}
         </div>
     );
 }

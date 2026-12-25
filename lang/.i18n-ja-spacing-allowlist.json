@@ -31,7 +31,6 @@
         "lang/ja.json Page :current of :last",
         "lang/ja.json Please upload a GIF, JPEG or PNG image of :max_size or less.",
         "lang/ja.json Posts from :from to :to",
-        "lang/ja.json Preset fields define their structure from preset_profile config and cannot be changed here.",
         "lang/ja.json Showing :first - :last of :total",
         "lang/ja.json The :id placeholder is only allowed in member and %community% navigation.",
         "lang/ja.json The confirmation token (used by the app_url_for link).",

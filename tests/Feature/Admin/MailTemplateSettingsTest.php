@@ -42,9 +42,9 @@ class MailTemplateSettingsTest extends TestCase
         });
 
         $this->assertSame(array_column(MailTemplate::cases(), 'value'), array_keys($templates));
-        $this->assertSame([__('Optional'), true, false], [$templates['friend-accepted']['kind'], $templates['friend-accepted']['stopped'], $templates['friend-accepted']['customized']]);
+        $this->assertSame([__('Can be turned off'), true, false], [$templates['friend-accepted']['kind'], $templates['friend-accepted']['stopped'], $templates['friend-accepted']['customized']]);
         $this->assertSame([__('Signature'), false, true], [$templates['signature']['kind'], $templates['signature']['stopped'], $templates['signature']['customized']]);
-        $this->assertSame([__('Required'), false, false], [$templates['registration-link']['kind'], $templates['registration-link']['stopped'], $templates['registration-link']['customized']]);
+        $this->assertSame([__('Cannot be turned off'), false, false], [$templates['registration-link']['kind'], $templates['registration-link']['stopped'], $templates['registration-link']['customized']]);
     }
 
     public function test_each_form_holds_what_its_mail_has(): void
@@ -57,6 +57,16 @@ class MailTemplateSettingsTest extends TestCase
         $this->assertSame(['enabled', 'ja__subject', 'ja__body', 'en__subject', 'en__body'], array_keys($this->values('friend-accepted')));
         $this->get(self::URL.'/no-such-mail/edit')->assertNotFound();
         $this->put(self::URL.'/no-such-mail', [])->assertNotFound();
+    }
+
+    public function test_the_standard_texts_come_with_the_form_whatever_is_stored(): void
+    {
+        $this->put(self::ONE, ['ja__subject' => '件名', 'ja__body' => self::BODY])->assertSessionHasNoErrors();
+
+        $this->get(self::ONE.'/edit')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('defaults.ja__subject', MailTemplate::FriendAccepted->defaultSubject('ja'))
+            ->where('defaults.ja__body', MailTemplate::FriendAccepted->defaultBody('ja'))
+            ->where('defaults.en__body', MailTemplate::FriendAccepted->defaultBody('en')));
     }
 
     public function test_a_body_is_stored_as_written_and_the_mail_is_made_of_it(): void

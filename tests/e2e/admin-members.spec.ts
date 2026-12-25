@@ -1,5 +1,23 @@
 import { expect, test } from './fixtures';
 
+test('an operation far down the list keeps the place, and says what came of it in view', async ({ newAdministrator, newMember }) => {
+    const { page } = await newAdministrator('Mona');
+    for (const name of ['Rob', 'Sue', 'Tim', 'Una', 'Vic', 'Wes']) {
+        await newMember(name);
+    }
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.goto('/admin/members');
+    const menu = page.getByRole('button', { name: 'Operations on Rob' }).filter({ visible: true }).first();
+    await menu.scrollIntoViewIfNeeded();
+    await menu.click();
+    await page.getByRole('menuitem', { name: 'Reject login' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Reject login' }).click();
+    await expect(page.getByText('The member can no longer log in')).toBeInViewport();
+    await expect(menu).toBeInViewport();
+    await page.getByRole('main').getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByText('The member can no longer log in')).toHaveCount(0);
+});
+
 test('an administrator finds a member, rejects their login and lets them back, and exports the chosen ones', async ({
     newAdministrator,
     newMember,

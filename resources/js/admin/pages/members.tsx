@@ -51,7 +51,7 @@ export default function MembersPage({ title, note, links, list, export: exporter
         { key: 'name', label: t('Name'), sortable: true, phone: 'title', cell: (row) => row.name },
         { key: 'email', label: t('Email'), phone: 'plain', cell: (row) => row.email },
         { key: 'state', label: t('Status'), phone: 'plain', cell: (row) => <States row={row} /> },
-        { key: 'created_at', label: t('Created At'), sortable: true, nowrap: true, cell: (row) => row.createdAt },
+        { key: 'created_at', label: t('Registered at'), sortable: true, nowrap: true, cell: (row) => row.createdAt },
         { key: 'last_login_at', label: t('Last login'), sortable: true, nowrap: true, cell: (row) => row.lastLoginAt },
         { key: 'inviter', label: t('Invited by'), optional: true, cell: (row) => row.inviter },
     ];
@@ -119,8 +119,7 @@ function RowMenu({ row }: { row: MemberRow }) {
     const run = async (operation: Operation) => {
         const { label, description, danger } = copy[operation];
         if (await confirm({ title: `${label}: ${row.name}`, description, confirmLabel: label, danger, whole: true, opener: trigger.current })) {
-            // From its top, where the page says what came of it.
-            router.post(`/admin/members/${row.id}/${operation}`);
+            router.post(`/admin/members/${row.id}/${operation}`, {}, { preserveScroll: true });
         }
     };
 

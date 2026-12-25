@@ -90,7 +90,7 @@ export default function ProfileFormPage(props: Props) {
     return (
         <ItemForm page={props} form={form}>
             {props.isNew && (
-                <Section title={t('Setup')}>
+                <Section title={t('Creation mode')}>
                     <RadioCardGroup legend={t('Creation mode')} error={errors.creation_mode}>
                         <div className="flex flex-wrap gap-2">
                             {(['preset', 'custom'] as const).map((mode) => (
@@ -148,7 +148,7 @@ export default function ProfileFormPage(props: Props) {
             {props.locked && (
                 <Section
                     title={t('Field structure')}
-                    note={t('Preset fields define their structure from preset_profile config and cannot be changed here.')}
+                    note={t('The structure of a preset field cannot be changed here.')}
                 >
                     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
                         <dt className="text-muted-foreground">{t('Field Name (ASCII)')}</dt>

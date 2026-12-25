@@ -15,7 +15,8 @@ type Kind = 'diaries' | 'diary-comments' | 'topics' | 'topic-comments' | 'events
 interface PostRow {
     id: number;
     text: string;
-    member: string | null;
+    /** The name leads to the member's row in the member list. */
+    member: { name: string; url: string } | null;
     group: string | null;
     parent: { name: string; url: string } | null;
     visibility: string | null;
@@ -55,7 +56,7 @@ export default function PostsPage({ title, note, links, url, kind, tabs, columns
         member: {
             label: t('Member'),
             phone: kind === 'participants' ? 'title' : undefined,
-            cell: (row) => row.member && <Clamped>{row.member}</Clamped>,
+            cell: (row) => row.member && <Inner url={row.member.url}>{row.member.name}</Inner>,
         },
         visibility: { label: t('Visibility'), nowrap: true, cell: (row) => row.visibility },
         open_date: { label: t('Event Date'), nowrap: true, cell: (row) => row.openDate },
@@ -121,8 +122,7 @@ function DeleteButton({ row, kind, url }: { row: PostRow; kind: Kind; url: strin
             ? { title: label, description, confirmLabel: t('Remove from the participants') }
             : { title: t('Delete :name?', { name }), description, confirmLabel: t('Delete') };
         if (await confirm({ ...question, danger: true, opener: trigger.current })) {
-            // From its top, where the page says what came of it.
-            router.delete(`${url}/${kind}/${row.id}`);
+            router.delete(`${url}/${kind}/${row.id}`, { preserveScroll: true });
         }
     };
 
