@@ -95,7 +95,7 @@ test('Transfer asks in a dialog and sends the note with the page the member was 
     fireEvent.click(screen.getByRole('button', { name: 'Transfer admin role' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Please\nthanks' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Transfer' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Transfer admin role' }));
 
     await waitFor(() =>
         expect(inertia.post).toHaveBeenCalledWith('/groups/2/members/transfer', { member_id: 7, page: 2, note: 'Please\nthanks' }, expect.anything()),

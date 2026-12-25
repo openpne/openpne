@@ -295,7 +295,6 @@ enum MailTemplate: string
                 isConfigurable: true,
                 caption: 'Request to Join a %Community% Approved',
                 variables: [
-                    'member.name' => ['help' => 'The approving administrator’s name.', 'sample' => 'Example'],
                     'community.name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
                     'url' => ['help' => 'The %community% URL.', 'sample' => 'https://example.test'],
                 ],

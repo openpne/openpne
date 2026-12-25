@@ -3,7 +3,6 @@
 namespace App\Notifications\Group;
 
 use App\Features\Group\GroupMembership;
-use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
 use App\Models\Group;
 use App\Models\Member;
@@ -18,7 +17,7 @@ use Illuminate\Notifications\Notification;
 
 /**
  * No per-member catalog kind: it answers what the member asked for, once
- * (docs/internals/notifications.md, "Gating flow").
+ * (docs/internals/notifications.md, "Gating flow"). Who approved is not named: the two may have blocked each other.
  */
 class JoinRequestApprovedNotification extends Notification implements FeatureNotification, ShouldQueue
 {
@@ -28,21 +27,19 @@ class JoinRequestApprovedNotification extends Notification implements FeatureNot
     use Queueable;
     use RendersMailTemplate;
 
-    public function __construct(
-        public readonly Group $group,
-        public readonly Member $approver,
-    ) {}
+    public function __construct(public readonly Group $group) {}
 
     public static function feature(): Feature
     {
         return Feature::Group;
     }
 
-    /** Someone who left or was removed while this was queued is not told that they are in. */
+    /** Not to someone who left or was removed while this was queued, nor to one who cannot sign in. */
     public function shouldSend(object $notifiable, string $channel): bool
     {
         return $this->featureShouldSend($notifiable, $channel)
             && $notifiable instanceof Member
+            && ! $notifiable->is_login_rejected
             && GroupMembership::isMember($this->group, $notifiable);
     }
 
@@ -55,7 +52,6 @@ class JoinRequestApprovedNotification extends Notification implements FeatureNot
     public function toMail(object $notifiable): MailMessage
     {
         return $this->mailFromTemplate(MailTemplate::GroupJoinApproved, [
-            'member' => ['name' => MemberDisplayName::of($this->approver)],
             'community' => ['name' => $this->group->name],
             'url' => route('group.show', ['group' => $this->group->getKey()]),
         ]);
@@ -67,7 +63,6 @@ class JoinRequestApprovedNotification extends Notification implements FeatureNot
         return [
             'kind' => 'group_join_approved',
             'group_id' => $this->group->getKey(),
-            'approver_id' => $this->approver->getKey(),
         ];
     }
 }

@@ -198,7 +198,8 @@ is the **per-group** `groups.is_join_notification_enabled`, applied by the recip
 admins the same way, but only the `group-join-request` template toggle stops its mail: the per-group
 switch is for joins, and an admin who chose approval has to hear about requests to answer them. The
 admin who approves one gets no join notice for it, and the applicant is told: a feed row, and a mail
-only the `group-join-approved` template toggle stops. A declined applicant is told nothing.
+only the `group-join-approved` template toggle stops. It names no approver, as it is sent across a
+block too. A declined applicant is told nothing.
 
 One row has no notification class: `ai_owner_shown`, which a migration writes to every member who owns
 an AI account ([member-profile.md](member-profile.md#the-owner-of-an-ai-account)). It is no catalog

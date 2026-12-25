@@ -14,7 +14,7 @@ class NotifyJoinRequestApproved
         }
 
         $event->member->notify(
-            (new JoinRequestApprovedNotification($event->group, $event->approver))
+            (new JoinRequestApprovedNotification($event->group))
                 ->locale($event->member->locale ?? app()->getLocale()),
         );
     }

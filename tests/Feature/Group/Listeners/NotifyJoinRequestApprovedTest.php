@@ -47,8 +47,7 @@ class NotifyJoinRequestApprovedTest extends TestCase
             $applicant,
             JoinRequestApprovedNotification::class,
             fn (JoinRequestApprovedNotification $n, array $channels) => $channels === ['mail', 'database']
-                && $n->group->is($group)
-                && $n->approver->is($admin),
+                && $n->group->is($group),
         );
         Notification::assertSentTo($otherAdmin, GroupJoinedNotification::class);
         Notification::assertNotSentTo($admin, GroupJoinedNotification::class);
@@ -62,7 +61,7 @@ class NotifyJoinRequestApprovedTest extends TestCase
 
         $row = DatabaseNotification::query()->where('notifiable_id', $applicant->getKey())->sole();
         $this->assertSame(
-            ['kind' => 'group_join_approved', 'group_id' => $group->getKey(), 'approver_id' => $admin->getKey()],
+            ['kind' => 'group_join_approved', 'group_id' => $group->getKey()],
             $row->data,
         );
         $this->actingAs($applicant)->post("/notifications/{$row->getKey()}/open")->assertRedirect("/groups/{$group->getKey()}");
@@ -81,9 +80,19 @@ class NotifyJoinRequestApprovedTest extends TestCase
 
     public function test_someone_no_longer_in_the_group_is_not_told(): void
     {
-        [$group, $admin, , $applicant] = $this->requested();
+        [$group, , , $applicant] = $this->requested();
 
-        $this->assertFalse((new JoinRequestApprovedNotification($group, $admin))->shouldSend($applicant, 'database'));
+        $this->assertFalse((new JoinRequestApprovedNotification($group))->shouldSend($applicant, 'database'));
+    }
+
+    public function test_someone_banned_while_the_request_waited_is_not_told(): void
+    {
+        [$group, $admin, , $applicant] = $this->requested();
+        $applicant->forceFill(['is_login_rejected' => true])->save();
+
+        app(ApproveMember::class)($admin, $group, $applicant);
+
+        $this->assertSame(0, DatabaseNotification::query()->where('notifiable_id', $applicant->getKey())->count());
     }
 
     public function test_joining_an_open_group_or_being_declined_sends_no_approval(): void
