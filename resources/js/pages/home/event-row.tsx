@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { EntryRow } from '@/components/entry-row';
+import { SiteZone } from '@/components/timestamp';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
 import { useSiteDay } from '@/lib/use-site-day';
@@ -24,6 +25,7 @@ export function UpcomingEventRow({ event }: { event: UpcomingEvent }) {
                 <time dateTime={event.openTime ? `${event.openDate}T${event.openTime}` : event.openDate}>
                     {civilMonthDay(event.openDate, true)}
                     {event.openTime && ` ${event.openTime}`}
+                    {event.openTime && <SiteZone at={`${event.openDate}T${event.openTime}`} />}
                 </time>
             }
             participantCount={event.participantCount ?? 0}

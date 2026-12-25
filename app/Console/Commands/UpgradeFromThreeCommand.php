@@ -78,9 +78,9 @@ class UpgradeFromThreeCommand extends Command
             return $this->precheckFailed($report, 'The openpne4_upgrade_state table is missing — run `php artisan migrate` first.');
         }
 
-        // OpenPNE 3 DATETIMEs are copied through unchanged, so APP_TIMEZONE must already name the zone
+        // OpenPNE 3 kept its times on its server's clock, so APP_TIMEZONE must already name the zone
         // the source ran in (docs/internals/runtime.md, "Upgrading from OpenPNE 3").
-        $report->line('Site timezone: '.config('app.timezone').' — migrated timestamps are read as this zone, unconverted.');
+        $report->line('Site timezone: '.config('app.timezone')." — OpenPNE 3's times are read as this zone and stored in UTC.");
 
         // --force-restart is applied inside run(), only after the source preflight passes, so a bad
         // source cannot delete existing target rows before aborting.

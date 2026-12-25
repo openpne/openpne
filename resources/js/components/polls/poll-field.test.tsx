@@ -6,13 +6,14 @@ import type { PollDraft } from '@/lib/polls/types';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 
-const site = vi.hoisted(() => ({ polls: true }));
+const site = vi.hoisted(() => ({ polls: true, timezone: 'UTC' }));
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
-vi.mock('@inertiajs/react', () => ({ usePage: () => ({ props: { enabledFeatures: site } }), router: { on: () => () => {} } }));
+vi.mock('@inertiajs/react', () => ({ usePage: () => ({ props: { enabledFeatures: site, locale: 'en', timezone: site.timezone } }), router: { on: () => () => {} } }));
 
 afterEach(() => {
     cleanup();
     site.polls = true;
+    site.timezone = 'UTC';
 });
 
 const send = vi.fn((event: React.FormEvent) => event.preventDefault());
@@ -92,4 +93,20 @@ test('a site with polls switched off offers none', () => {
     site.polls = false;
     renderWithProviders(<Host />);
     expect(screen.queryByRole('button')).toBeNull();
+});
+
+test('the deadline field names the site\'s zone where the device keeps another clock', () => {
+    site.timezone = 'Pacific/Kiritimati';
+    const { unmount } = renderWithProviders(<Host />);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a poll' }));
+    fireEvent.click(screen.getByLabelText('Set a deadline'));
+    const hint = document.getElementById(screen.getByLabelText('Poll deadline').getAttribute('aria-describedby')!);
+    expect(hint!.textContent).toBe('Enter this in Line Islands Time.');
+    unmount();
+
+    site.timezone = 'UTC';
+    renderWithProviders(<Host />);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a poll' }));
+    fireEvent.click(screen.getByLabelText('Set a deadline'));
+    expect(screen.getByLabelText('Poll deadline').getAttribute('aria-describedby')).toBeNull();
 });

@@ -45,7 +45,8 @@ press that is doubled or retried settles where the member pointed. A single-choi
 A vote can be changed until the poll ends, and the results are visible to every reader throughout.
 
 - **The deadline is judged when the poll is read or voted on**, so nothing has to run at that time. The
-  form sends it as the wall time of the site's timezone. Opening an ended poll again drops a deadline that
+  deadline is an instant, stored in UTC like any other; the form sends it as the wall time of the site's timezone,
+  and says so to an author whose device keeps another ([datetime.md](datetime.md#naming-the-zone)). Opening an ended poll again drops a deadline that
   has passed.
 - **A vote takes the locks a reaction on the post would**
   ([`ChangePoll`](../../app/Features/Polls/Actions/ChangePoll.php),

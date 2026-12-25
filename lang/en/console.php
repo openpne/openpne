@@ -234,7 +234,7 @@ return [
         'name' => 'The site\'s name',
         'name_hint' => 'Shown until an administrator sets one in the admin panel',
         'timezone' => 'Time zone',
-        'timezone_hint' => 'Changing it later moves every time already stored',
+        'timezone_hint' => 'The clock the site shows its times in',
         'timezone_unknown' => 'That is not a time zone name (Asia/Tokyo, UTC).',
         'db' => 'Database',
         'db_sqlite' => 'SQLite (a file in openpne-data/)',

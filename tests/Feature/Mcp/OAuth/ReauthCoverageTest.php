@@ -8,6 +8,7 @@ use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Models\Member;
 use App\Models\ReauthGrant;
+use App\Models\Vendor\Passkey;
 use App\Support\SnsSettingKey;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Notification;
@@ -15,7 +16,6 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
-use Laravel\Passkeys\Passkey;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 

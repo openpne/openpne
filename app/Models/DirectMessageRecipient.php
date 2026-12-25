@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\DirectMessageRecipientFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,6 +15,8 @@ class DirectMessageRecipient extends Model
 {
     /** @use HasFactory<DirectMessageRecipientFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     protected function casts(): array
     {

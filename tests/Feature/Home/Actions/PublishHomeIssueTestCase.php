@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Home\Actions;
 
+use App\Casts\CivilDate;
 use App\Features\Home\Actions\PublishHomeIssue;
 use App\Features\Home\Data\HomeIssueDay;
 use App\Features\Home\Data\HomeIssuePlan;
@@ -118,7 +119,7 @@ abstract class PublishHomeIssueTestCase extends TestCase
                     'number' => 999,
                     // The day this run is about to date its issue to, written the way the model writes
                     // it so the unique sees one value and not two spellings.
-                    'issue_date' => HomeIssueDay::of($this->now()->subSecond()),
+                    'issue_date' => CivilDate::format(HomeIssueDay::of($this->now()->subSecond())),
                     'window_start' => $this->now()->subDay(),
                     'published_at' => $this->now(),
                     'created_at' => $this->now(),

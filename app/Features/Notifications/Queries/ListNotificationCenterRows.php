@@ -8,7 +8,7 @@ use App\Features\Notifications\NotificationCenterRow;
 use App\Features\Notifications\NotificationCenterWindow;
 use App\Features\Notifications\Serializers\NotificationFeedSerializer;
 use App\Models\Member;
-use Illuminate\Notifications\DatabaseNotification;
+use App\Models\Vendor\DatabaseNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 

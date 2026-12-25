@@ -18,6 +18,7 @@ use App\Upgrade\Steps\GroupMemberUpgrade;
 use App\Upgrade\Steps\GroupUpgrade;
 use App\Upgrade\UpgradeStep;
 use App\Upgrade\Verify\UpgradeVerifier;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsSourceMembers;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
@@ -96,7 +97,7 @@ class GroupUpgradeSqlTest extends UpgradeSqlTestCase
             'group_category_id' => 2,
             'pending_admin_member_id' => $member->id,
             'file_id' => null,
-            'created_at' => '2017-08-09 10:11:12',
+            'created_at' => Carbon::parse('2017-08-09 10:11:12'),
         ]);
         // Missing register_policy → Open and missing topic config → the open defaults; reference to
         // the dropped root → null category.

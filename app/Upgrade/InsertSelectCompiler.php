@@ -2,6 +2,9 @@
 
 namespace App\Upgrade;
 
+use App\Database\InstantColumns;
+use App\Database\ZoneShift;
+use DateTimeZone;
 use LogicException;
 
 /**
@@ -10,6 +13,11 @@ use LogicException;
  */
 final class InsertSelectCompiler
 {
+    /** The years whose clock changes a time is read by; OpenPNE's first sites are of 2004. */
+    private const TIMES_FROM = '2000-01-01 00:00:00';
+
+    private const TIMES_TO = '2040-01-01 00:00:00';
+
     public function compile(
         UpgradeStep $step,
         string $sourcePrefix = '',
@@ -32,10 +40,7 @@ final class InsertSelectCompiler
             array_keys($columns),
         ));
 
-        $selectList = implode(', ', array_map(
-            static fn (Column $column): string => $column->selectSql(),
-            array_values($columns),
-        ));
+        $selectList = implode(', ', $this->expressions($step));
 
         $target = self::qualify($targetDatabase, $targetPrefix, $step->targetTable());
 
@@ -49,11 +54,33 @@ final class InsertSelectCompiler
     public function compileSelect(UpgradeStep $step, string $sourcePrefix = '', ?string $sourceDatabase = null): string
     {
         $selectList = [];
-        foreach ($step->columns() as $name => $column) {
-            $selectList[] = $column->selectSql()." AS `{$name}`";
+        foreach ($this->expressions($step) as $name => $sql) {
+            $selectList[] = "{$sql} AS `{$name}`";
         }
 
         return $this->compileQuery($step, implode(', ', $selectList), '', $sourcePrefix, $sourceDatabase);
+    }
+
+    /**
+     * OpenPNE 3 kept its times on its server's clock, which APP_TIMEZONE names, and the target holds them in
+     * UTC (docs/internals/runtime.md, "Upgrading from OpenPNE 3"). Every step's instants are moved here, so a
+     * step maps a time like any other column.
+     *
+     * @return array<string, string> target column => what fills it
+     */
+    private function expressions(UpgradeStep $step): array
+    {
+        $shift = ZoneShift::toUtc(new DateTimeZone(date_default_timezone_get()), self::TIMES_FROM, self::TIMES_TO);
+
+        $expressions = [];
+        foreach ($step->columns() as $name => $column) {
+            $sql = $column->selectSql();
+            $expressions[$name] = InstantColumns::holds($step->targetTable(), $name) && ! $shift->changesNothing()
+                ? $shift->sql("({$sql})", 'mysql')
+                : $sql;
+        }
+
+        return $expressions;
     }
 
     /** $selectList and $tail around the FROM and WHERE that compile() reads the source with. */

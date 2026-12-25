@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\GroupEventMemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +14,8 @@ class GroupEventMember extends Model
 {
     /** @use HasFactory<GroupEventMemberFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     /** @return BelongsTo<GroupEvent, $this> */
     public function event(): BelongsTo

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationType;
+use App\Models\Concerns\StoresTimesInUtc;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
@@ -26,6 +27,7 @@ use Illuminate\Support\Carbon;
 class AdminOperation extends Model
 {
     use MassPrunable;
+    use StoresTimesInUtc;
 
     public const KEPT_YEARS = 1;
 

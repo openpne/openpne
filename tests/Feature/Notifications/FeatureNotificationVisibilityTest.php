@@ -6,11 +6,11 @@ namespace Tests\Feature\Notifications;
 
 use App\Features\Notifications\NotificationCenterCounts;
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
 use App\Support\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;

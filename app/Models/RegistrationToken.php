@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Features\Auth\RegistrationTokenSource;
+use App\Models\Concerns\StoresTimesInUtc;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,7 @@ use Illuminate\Support\Carbon;
 class RegistrationToken extends Model
 {
     use MassPrunable;
+    use StoresTimesInUtc;
 
     public $timestamps = false;
 

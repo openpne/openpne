@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupTalk\Queries;
 
+use App\Database\StoredTime;
 use App\Models\Group;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
@@ -36,7 +37,7 @@ class TalkUnreadSnapshot
 
         return [
             'count' => ($this->counts)($viewerId, [$groupId => $boundary])[$groupId]['count'],
-            'at' => CarbonImmutable::parse($boundary['at']),
+            'at' => StoredTime::parse($boundary['at']),
             'id' => $boundary['id'],
         ];
     }

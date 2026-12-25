@@ -7,11 +7,11 @@ namespace App\Features\Reactions\Notifications;
 use App\Features\Block\BlockLookup;
 use App\Models\Member;
 use App\Models\Reaction;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\FeatureNotificationMap;
 use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 
 /**

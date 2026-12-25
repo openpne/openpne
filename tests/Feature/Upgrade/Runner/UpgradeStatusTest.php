@@ -190,6 +190,11 @@ class UpgradeStatusTest extends TestCase
         $status = UpgradeStatus::read($runner);
         $this->assertSame('completed_unverified', $status->status);
         $this->assertStringContainsString('different set of steps', $status->fields['reason']);
+        $this->assertStringNotContainsString('APP_TIMEZONE', $status->fields['reason']);
+
+        $marker = UpgradeState::query()->where('step_key', UpgradeRunner::RUN_KEY)->sole();
+        $marker->update(['metadata' => [...$marker->metadata, 'timezone' => 'Europe/London']]);
+        $this->assertStringContainsString('It ran with APP_TIMEZONE=Europe/London', UpgradeStatus::read($runner)->fields['reason']);
 
         // A step this build added since the completion: the marker's hash matches the build that wrote
         // it only by construction here, so the missing checkpoint is what reports it.

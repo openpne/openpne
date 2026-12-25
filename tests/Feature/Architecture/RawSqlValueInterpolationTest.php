@@ -27,6 +27,9 @@ class RawSqlValueInterpolationTest extends TestCase
         'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php' => [
             '"{$ym} as ym, count(*) as total")' => 'the month expression is chosen per driver by the code',
         ],
+        'app/Database/StoredTimeConversion.php' => [
+            '"MIN({$held}) AS from_{$i}, MAX({$held}) AS to_{$i}");' => 'quoted column names and constants of the code',
+        ],
         'app/Features/Home/Queries/TalkBurstCandidates.php' => [
             '"{$messageCount} as message_count")' => 'a score term, a literal of the code\'s own written once for the select and the ORDER BY',
             '"{$authorCount} as author_count")' => 'a score term, a literal of the code\'s own written once for the select and the ORDER BY',

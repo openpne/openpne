@@ -13,10 +13,10 @@ use App\Models\Group;
 use App\Models\Member;
 use App\Models\MemberProfile;
 use App\Models\Profile;
+use App\Models\Vendor\PersonalAccessToken;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Laravel\Sanctum\PersonalAccessToken;
 use Tests\Concerns\RecordsViteEntries;
 use Tests\TestCase;
 

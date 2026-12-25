@@ -12,6 +12,7 @@ use App\Models\UpgradeState;
 use App\Upgrade\Runner\RunReport;
 use App\Upgrade\Runner\TalkReadCursorBackfill;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Tests\TestCase;
@@ -57,7 +58,7 @@ class TalkReadCursorBackfillTest extends TestCase
 
         $this->assertTrue($this->runPass());
 
-        $this->assertDatabaseHas('group_members', ['group_id' => $talking->id, 'talk_read_at' => '2015-05-06 07:08:09', 'talk_read_message_id' => 2]);
+        $this->assertDatabaseHas('group_members', ['group_id' => $talking->id, 'talk_read_at' => Carbon::parse('2015-05-06 07:08:09'), 'talk_read_message_id' => 2]);
         // The pass's SQL and the join-time snapshot are two spellings of one rule.
         $snapshot = TalkReadCursor::snapshot($talking->id);
         $this->assertSame(['talk_read_at' => '2015-05-06 07:08:09', 'talk_read_message_id' => 2], ['talk_read_at' => $snapshot['talk_read_at']->format('Y-m-d H:i:s'), 'talk_read_message_id' => $snapshot['talk_read_message_id']]);
@@ -75,7 +76,7 @@ class TalkReadCursorBackfillTest extends TestCase
         $this->freezeSecond();
         $this->assertTrue($this->runPass());
 
-        $this->assertDatabaseHas('group_members', ['group_id' => $group->id, 'talk_read_at' => now()->format('Y-m-d H:i:s'), 'talk_read_message_id' => 0]);
+        $this->assertDatabaseHas('group_members', ['group_id' => $group->id, 'talk_read_at' => now(), 'talk_read_message_id' => 0]);
         GroupMessage::factory()->create(['group_id' => $group->id, 'member_id' => $author->id, 'created_at' => now()->addHour(), 'updated_at' => now()->addHour()]);
         $this->assertSame(1, app(TalkUnreadSnapshot::class)($group, $viewer)['count']);
     }

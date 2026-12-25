@@ -2,6 +2,7 @@
 
 namespace App\Features\DirectMessage\Queries;
 
+use App\Database\StoredTime;
 use App\Features\DirectMessage\DirectMessageBox;
 use App\Features\DirectMessage\DirectMessageListItem;
 use App\Features\DirectMessage\DirectMessageRowStatus;
@@ -169,7 +170,7 @@ class ListDirectMessages
                 (int) $message->getKey(),
                 $counterparty,
                 (string) $message->subject,
-                Carbon::parse($row->sort_at),
+                Carbon::instance(StoredTime::parse($row->sort_at)),
                 false,
                 // OpenPNE 3 labels a trashed row by the box it came from, not by a read state.
                 match (true) {

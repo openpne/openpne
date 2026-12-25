@@ -8,6 +8,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Zone of the times stored so far
+    |--------------------------------------------------------------------------
+    |
+    | Read by one migration only, which moves the times an older release stored on
+    | the site's clock to UTC (docs/internals/runtime.md, "Site timezone"). Empty
+    | means APP_TIMEZONE, which is right unless APP_TIMEZONE was changed or lost.
+    |
+    */
+
+    'stored_timezone' => env('OPENPNE_STORED_TIMEZONE'),
+
+    /*
+    |--------------------------------------------------------------------------
     | File storage backend
     |--------------------------------------------------------------------------
     |

@@ -6,6 +6,7 @@ use App\Features\Group\GroupRole;
 use App\Features\Group\JoinPolicy;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\GroupFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -22,6 +23,8 @@ class Group extends Model
 {
     /** @use HasFactory<GroupFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     protected function casts(): array
     {

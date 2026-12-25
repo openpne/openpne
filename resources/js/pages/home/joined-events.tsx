@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { EntryRow } from '@/components/entry-row';
 import { List, Panel } from '@/components/ui/surface';
+import { SiteZone } from '@/components/timestamp';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
 import { useSiteDay } from '@/lib/use-site-day';
@@ -44,6 +45,7 @@ export function JoinedEventsPanel({ events }: { events: UpcomingEvent[] }) {
                             <time dateTime={event.openTime ? `${event.openDate}T${event.openTime}` : event.openDate}>
                                 {day(event)}
                                 {event.openTime && ` ${event.openTime}`}
+                                {event.openTime && <SiteZone at={`${event.openDate}T${event.openTime}`} />}
                             </time>
                         }
                         participantCount={event.participantCount ?? 0}

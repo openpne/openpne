@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Auth\KnownBrowsers;
+use App\Models\Concerns\StoresTimesInUtc;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 class KnownBrowser extends Model
 {
     use MassPrunable;
+    use StoresTimesInUtc;
 
     public $timestamps = false;
 

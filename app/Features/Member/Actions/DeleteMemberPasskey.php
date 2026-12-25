@@ -7,11 +7,11 @@ use App\Auth\Reauth\VerifiesReauthProof;
 use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Models\Member;
+use App\Models\Vendor\Passkey;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passkeys\Actions\DeletePasskey;
-use Laravel\Passkeys\Passkey;
 
 /**
  * Returns the removed passkey, or null when the member no longer holds that id — a concurrent double

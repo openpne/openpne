@@ -12,6 +12,7 @@ use App\Models\GroupEventComment;
 use App\Models\GroupMember;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -82,7 +83,7 @@ class GroupEventRoutesTest extends TestCase
             'group_id' => $group->getKey(), 'name' => 'A meetup',
             'member_id' => $author->getKey(), 'open_date' => '2026-07-01',
         ]);
-        DB::table('group_events')->where('id', $event->getKey())->update(['bumped_at' => '2026-06-04 13:44:00']);
+        DB::table('group_events')->where('id', $event->getKey())->update(['bumped_at' => Carbon::parse('2026-06-04 13:44:00')]);
 
         $response = $this->actingAs($this->joined($group))
             ->withSession(['locale' => 'ja'])

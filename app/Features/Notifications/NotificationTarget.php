@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Notifications;
 
 use App\Features\AiAccount\OwnerDisclosure;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\Diary\DiaryCommentedNotification;
 use App\Notifications\Diary\DiaryPostedNotification;
 use App\Notifications\Diary\DiaryReactedNotification;
@@ -32,7 +33,6 @@ use App\Notifications\Timeline\TimelineMentionedNotification;
 use App\Notifications\Timeline\TimelinePostedNotification;
 use App\Notifications\Timeline\TimelineReactedNotification;
 use App\Notifications\Timeline\TimelineRepliedNotification;
-use Illuminate\Notifications\DatabaseNotification;
 
 /**
  * The single table saying which `data` ids each kind points at, read by the URL a row opens, by the rule

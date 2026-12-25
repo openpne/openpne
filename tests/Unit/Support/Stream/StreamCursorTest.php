@@ -68,9 +68,9 @@ class StreamCursorTest extends TestCase
         yield 'trailing junk' => ['2026-03-01T12:34:56+09:00x|5'];
     }
 
-    public function test_a_column_the_model_does_not_cast_is_parsed_as_the_engine_wrote_it(): void
+    public function test_a_column_the_model_does_not_cast_is_read_as_the_database_holds_it(): void
     {
-        $post = (new TimelinePost)->setRawAttributes(['id' => 3, 'bumped_at' => '2026-03-01 12:34:56']);
+        $post = (new TimelinePost)->setRawAttributes(['id' => 3, 'bumped_at' => '2026-03-01 03:34:56']);
 
         $cursor = StreamCursor::of($post, 'bumped_at');
 

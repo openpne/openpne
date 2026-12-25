@@ -7,6 +7,7 @@ use App\Models\GroupEventComment;
 use App\Models\Member;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Steps\GroupEventCommentUpgrade;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
@@ -31,8 +32,8 @@ class GroupEventCommentUpgradeSqlTest extends UpgradeSqlTestCase
             'group_event_id' => $event->getKey(),
             'member_id' => $author->getKey(),
             'number' => 3,
-            'created_at' => '2018-03-04 12:34:56',
-            'updated_at' => '2019-06-07 01:02:03',
+            'created_at' => Carbon::parse('2018-03-04 12:34:56'),
+            'updated_at' => Carbon::parse('2019-06-07 01:02:03'),
         ]);
     }
 

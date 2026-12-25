@@ -4,12 +4,16 @@ namespace App\Providers;
 
 use App\Auth\MemberUserProvider;
 use App\Auth\PassportGuard;
+use App\Auth\PasswordBrokers;
 use App\Auth\SessionGuard;
 use App\Captcha\AltchaCaptcha;
 use App\Captcha\Captcha;
 use App\Captcha\ConfigurableCaptcha;
+use App\Database\MariaDbConnection;
+use App\Database\MySqlConnection;
 use App\Database\PatientConnector;
 use App\Database\SQLiteConnection;
+use App\Database\TimesToUtc;
 use App\Features\GroupTalk\GroupTalkNotifyDefault;
 use App\Features\Home\UnreadCounts;
 use App\Features\Polls\Queries\PollReader;
@@ -43,6 +47,13 @@ use App\Models\Member;
 use App\Models\SiteReaction;
 use App\Models\Sticker;
 use App\Models\TimelinePost;
+use App\Models\Vendor\OAuthAccessToken;
+use App\Models\Vendor\OAuthAuthCode;
+use App\Models\Vendor\OAuthClient;
+use App\Models\Vendor\OAuthDeviceCode;
+use App\Models\Vendor\OAuthRefreshToken;
+use App\Models\Vendor\Passkey;
+use App\Models\Vendor\PersonalAccessToken;
 use App\Observers\MemberObserver;
 use App\Policies\FilePolicy;
 use App\Policies\MemberPolicy;
@@ -62,14 +73,18 @@ use App\Support\ThrottleAddress;
 use App\Support\ViewerRelations;
 use App\Translation\TermTranslator;
 use Closure;
+use DateInterval;
+use Illuminate\Auth\Passwords\PasswordBrokerManager;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Connectors\MariaDbConnector;
 use Illuminate\Database\Connectors\MySqlConnector;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
@@ -88,12 +103,13 @@ use Illuminate\Validation\Rules\Password;
 use Inertia\ResponseFactory as InertiaResponseFactory;
 use InvalidArgumentException;
 use Laravel\Mcp\Server\Registrar;
+use Laravel\Passkeys\Passkeys;
 use Laravel\Passport\AccessToken;
 use Laravel\Passport\Bridge\AccessTokenRepository;
 use Laravel\Passport\Bridge\AuthCodeRepository;
 use Laravel\Passport\Bridge\RefreshTokenRepository;
 use Laravel\Passport\Passport;
-use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -105,8 +121,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Registered before any connection is made, so migrations get it too (docs/internals/runtime.md, "Row ids").
+        // Registered before any connection is made, so migrations get them too (docs/internals/runtime.md, "Row ids" and "Site timezone").
         Connection::resolverFor('sqlite', fn ($pdo, $database, $prefix, $config) => new SQLiteConnection($pdo, $database, $prefix, $config));
+        Connection::resolverFor('mysql', fn ($pdo, $database, $prefix, $config) => new MySqlConnection($pdo, $database, $prefix, $config));
+        Connection::resolverFor('mariadb', fn ($pdo, $database, $prefix, $config) => new MariaDbConnection($pdo, $database, $prefix, $config));
         $this->app->bind('db.connector.mysql', fn () => new PatientConnector(new MySqlConnector));
         $this->app->bind('db.connector.mariadb', fn () => new PatientConnector(new MariaDbConnector));
 
@@ -119,6 +137,13 @@ class AppServiceProvider extends ServiceProvider
         // Before Passport boots: its routes are replaced by the subset in routes/ai.php and
         // routes/web.php (docs/internals/mcp.md, "Signing in from a client").
         Passport::ignoreRoutes();
+        Passport::useTokenModel(OAuthAccessToken::class);
+        Passport::useRefreshTokenModel(OAuthRefreshToken::class);
+        Passport::useAuthCodeModel(OAuthAuthCode::class);
+        Passport::useClientModel(OAuthClient::class);
+        Passport::useDeviceCodeModel(OAuthDeviceCode::class);
+        Passkeys::usePasskeyModel(Passkey::class);
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
         $this->app->bind(AccessTokenRepository::class, LockedAccessTokenRepository::class);
         $this->app->bind(RefreshTokenRepository::class, SingleUseRefreshTokenRepository::class);
         $this->app->bind(AuthCodeRepository::class, SingleUseAuthCodeRepository::class);
@@ -180,6 +205,8 @@ class AppServiceProvider extends ServiceProvider
         // Extended, not bound: the framework's deferred provider would bind its own over ours.
         $this->app->extend('mail.manager', MailManager::replacing(...));
 
+        $this->app->extend('auth.password', fn (PasswordBrokerManager $brokers, Application $app): PasswordBrokers => new PasswordBrokers($app));
+
         $this->app->extend('queue', function (QueueManager $queues): QueueManager {
             $queues->addConnector('deferred', fn (): DeferredConnector => new DeferredConnector);
 
@@ -204,6 +231,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         SiteTimezone::assertUsable((string) config('app.timezone'));
+        Event::listen(MigrationsStarted::class, TimesToUtc::whenMigrating(...));
         BootCaches::listen($this->app->make(Dispatcher::class), $this->app);
 
         // Registered after the package providers' listeners so it measures the body they leave.
@@ -308,8 +336,9 @@ class AppServiceProvider extends ServiceProvider
             McpAbilities::READ => 'Read as this member',
             McpAbilities::WRITE => 'Write as this member',
         ]);
-        Passport::tokensExpireIn(now()->addHour());
-        Passport::refreshTokensExpireIn(now()->addDays(30));
+        // Intervals: Passport makes one of a time by its wall clock, an hour off where the clocks are set back.
+        Passport::tokensExpireIn(new DateInterval('PT1H'));
+        Passport::refreshTokensExpireIn(new DateInterval('P30D'));
         Passport::authorizationView(fn (array $params) => $this->app->make(ConsentPage::class)->render($params));
     }
 

@@ -7,9 +7,9 @@ namespace App\Features\GroupTalk;
 use App\Database\SingleStatement;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use Carbon\CarbonImmutable;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 

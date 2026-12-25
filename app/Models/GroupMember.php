@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Features\Group\GroupRole;
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\GroupMemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +15,8 @@ class GroupMember extends Model
 {
     /** @use HasFactory<GroupMemberFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     protected function casts(): array
     {

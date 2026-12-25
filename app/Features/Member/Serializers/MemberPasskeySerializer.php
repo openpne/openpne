@@ -8,8 +8,8 @@ use App\Auth\Reauth\ReauthMethods;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Member\RecoveryCodesPage;
 use App\Models\Member;
+use App\Models\Vendor\Passkey;
 use Illuminate\Contracts\Session\Session;
-use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Support\WebAuthn;
 
 class MemberPasskeySerializer

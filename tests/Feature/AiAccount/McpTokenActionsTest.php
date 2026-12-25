@@ -12,8 +12,8 @@ use App\Features\AiAccount\Exceptions\AiAccountActionFailure;
 use App\Features\AiAccount\MemberSelector;
 use App\Mcp\McpAbilities;
 use App\Models\Member;
+use App\Models\Vendor\PersonalAccessToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
 
 class McpTokenActionsTest extends TestCase

@@ -187,7 +187,8 @@ LOG_LEVEL=warning
 
 - `APP_URL` is the address members use. Links in mail start with it, and a request for any other
   host name is refused.
-- `APP_TIMEZONE` is fixed by the first row written: changing it later moves every stored time
+- `APP_TIMEZONE` is the clock the whole site shows, for every member. Changed later, posts show the same
+  moments on the new clock, and the dates and start times of events stay as they were written
   ([runtime.md](internals/runtime.md#site-timezone)).
 - `LOG_LEVEL` is how much the site logs; `warning` leaves out the routine lines.
 

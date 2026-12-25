@@ -2,13 +2,13 @@
 
 namespace App\Support;
 
+use App\Database\StoredTime;
 use DateTimeZone;
 use InvalidArgumentException;
 
 /**
- * The site's clock, as configured by APP_TIMEZONE. Storage and display share it — there is no
- * per-member timezone — so a wrong value is not a formatting nit but a reinterpretation of every
- * DATETIME in the database (docs/internals/runtime.md).
+ * The site's clock, as configured by APP_TIMEZONE: every time is shown and typed in it, for every member
+ * (docs/internals/runtime.md, "Site timezone"). What the database holds is {@see StoredTime}'s.
  */
 final class SiteTimezone
 {
@@ -19,10 +19,10 @@ final class SiteTimezone
      *
      * @throws InvalidArgumentException
      */
-    public static function assertUsable(string $timezone): void
+    public static function assertUsable(string $timezone, string $setting = 'APP_TIMEZONE'): void
     {
         if (! in_array($timezone, DateTimeZone::listIdentifiers(), true)) {
-            throw new InvalidArgumentException("APP_TIMEZONE [{$timezone}] is not a canonical IANA timezone name.");
+            throw new InvalidArgumentException("{$setting} [{$timezone}] is not a canonical IANA timezone name.");
         }
     }
 }

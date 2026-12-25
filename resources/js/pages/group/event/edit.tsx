@@ -7,6 +7,7 @@ import { CurrentImagesField } from '@/components/current-images-field';
 import type { GridImage } from '@/components/image-grid';
 import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
+import { useSiteZoneHint } from '@/components/timestamp';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -65,6 +66,7 @@ export default function GroupEventEdit() {
         remove_images: [] as number[],
         ...(format === undefined ? {} : { format }),
     });
+    const zoneHint = useSiteZoneHint(form.data.open_date && form.data.open_time ? `${form.data.open_date}T${form.data.open_time}` : '');
     // Picking the input method for a new event is a setting, not writing.
     useUnsavedGuard(start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0)));
 
@@ -113,7 +115,7 @@ export default function GroupEventEdit() {
                             <Input id="open_date" type="date" required value={form.data.open_date} onChange={(e) => form.setData('open_date', e.target.value)} />
                         </Field>
 
-                        <Field label={t('Start time (optional)')} htmlFor="open_time" error={form.errors.open_time} className="min-w-0 flex-1 basis-33">
+                        <Field label={t('Start time (optional)')} htmlFor="open_time" help={zoneHint} error={form.errors.open_time} className="min-w-0 flex-1 basis-33">
                             <Input id="open_time" type="time" value={form.data.open_time} onChange={(e) => form.setData('open_time', e.target.value)} />
                         </Field>
                     </div>

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Notifications;
 
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 
 /**

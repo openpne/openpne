@@ -4,6 +4,9 @@ namespace App\Models;
 
 use App\Files\FileOwners;
 use App\Models\Concerns\ClearsPasswordScheme;
+use App\Models\Concerns\StoresTimesInUtc;
+use App\Models\Vendor\DatabaseNotification;
+use App\Models\Vendor\Passkey;
 use App\Notifications\Auth\ResetPasswordNotification;
 use App\Notifications\HeldAddress;
 use App\Notifications\Settings\NotificationChannel;
@@ -28,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Notifications\Notification;
@@ -38,7 +42,6 @@ use Laravel\Fortify\Events\RecoveryCodeReplaced;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Passkeys\Contracts\PasskeyUser;
-use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\PasskeyAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use NotificationChannels\WebPush\HasPushSubscriptions;
@@ -47,6 +50,8 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
 #[Hidden(['password', 'password_scheme', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'last_login_at', 'tokens', 'inviter_id'])]
 class Member extends Authenticatable implements PasskeyUser
 {
+    use StoresTimesInUtc;
+
     /** From this many on, a list of friends' posts is first looked for among the site's newest (docs/internals/ordering.md, "A window of the axis"). */
     public const MANY_FRIENDS = 200;
 
@@ -85,6 +90,16 @@ class Member extends Authenticatable implements PasskeyUser
     public function passkeys(): HasMany
     {
         return $this->hasMany(Passkey::class, 'user_id');
+    }
+
+    /**
+     * The framework's trait names its own model, which would hand out the times as the database holds them.
+     *
+     * @return MorphMany<DatabaseNotification, $this>
+     */
+    public function notifications(): MorphMany
+    {
+        return $this->morphMany(DatabaseNotification::class, 'notifiable')->latest();
     }
 
     public function getPasskeyUsername(): string

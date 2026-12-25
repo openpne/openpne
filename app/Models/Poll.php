@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 #[Fillable(['pollable_type', 'pollable_id', 'question', 'is_multiple', 'shows_names', 'closes_at', 'closed_at'])]
 class Poll extends Model
 {
+    use StoresTimesInUtc;
+
     protected function casts(): array
     {
         return [

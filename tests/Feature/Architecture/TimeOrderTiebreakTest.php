@@ -36,9 +36,10 @@ class TimeOrderTiebreakTest extends TestCase
         'app/Features/DirectMessage/Queries/ConversationList.php' => '/->orderByDesc\(\'heads\.counterpart_id\'\)/',
     ];
 
-    /** @var array<string, string> orders whose column is unique in that one query, with the reason, by file:line */
+    /** @var array<string, string> orders that need no tiebreak there, with the reason, by file:line */
     private const UNIQUE_ON_ITS_OWN = [
-        'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php:30' => 'ym is the group key',
+        'app/Models/Member.php:102' => 'the order the framework gives the relation, which a reader that lists rows replaces',
+        'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php:41' => 'ym is the group key',
         'app/Console/Commands/PublishHomeIssueCommand.php:137' => 'windows do not overlap (windowIsClear), so one issue per window_start',
         'app/Console/Commands/RebuildHomeIssuesCommand.php:78' => 'windows do not overlap (windowIsClear), so one issue per window_start',
         'app/Console/Commands/RebuildHomeIssuesCommand.php:163' => 'windows do not overlap (windowIsClear), so one issue per window_start',

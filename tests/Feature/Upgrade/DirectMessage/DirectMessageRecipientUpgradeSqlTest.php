@@ -8,6 +8,7 @@ use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Steps\DirectMessageRecipientUpgrade;
 use App\Upgrade\Steps\DirectMessageUpgrade;
 use App\Upgrade\UpgradeStep;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
@@ -50,8 +51,8 @@ class DirectMessageRecipientUpgradeSqlTest extends UpgradeSqlTestCase
             'read_at' => null,
             'recipient_deleted_at' => null,
             'recipient_purged_at' => null,
-            'created_at' => '2018-03-04 12:34:56',
-            'updated_at' => '2019-06-07 01:02:03',
+            'created_at' => Carbon::parse('2018-03-04 12:34:56'),
+            'updated_at' => Carbon::parse('2019-06-07 01:02:03'),
         ]);
     }
 
@@ -64,7 +65,7 @@ class DirectMessageRecipientUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->runUpgrade();
 
-        $this->assertDatabaseHas('direct_message_recipients', ['id' => 901, 'read_at' => '2019-09-09 09:09:09']);
+        $this->assertDatabaseHas('direct_message_recipients', ['id' => 901, 'read_at' => Carbon::parse('2019-09-09 09:09:09')]);
     }
 
     public function test_a_draft_send_list_row_creates_no_receipt(): void
@@ -102,9 +103,9 @@ class DirectMessageRecipientUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->runUpgrade();
 
-        $this->assertDatabaseHas('direct_message_recipients', ['id' => 920, 'direct_message_id' => 690, 'recipient_id' => $a->id, 'read_at' => '2018-02-02 00:00:00']);
+        $this->assertDatabaseHas('direct_message_recipients', ['id' => 920, 'direct_message_id' => 690, 'recipient_id' => $a->id, 'read_at' => Carbon::parse('2018-02-02 00:00:00')]);
         $this->assertDatabaseHas('direct_message_recipients', ['id' => 921, 'recipient_id' => $b->id, 'read_at' => null, 'recipient_deleted_at' => null]);
-        $this->assertDatabaseHas('direct_message_recipients', ['id' => 922, 'recipient_id' => $c->id, 'recipient_deleted_at' => '2018-03-03 00:00:00', 'recipient_purged_at' => null]);
+        $this->assertDatabaseHas('direct_message_recipients', ['id' => 922, 'recipient_id' => $c->id, 'recipient_deleted_at' => Carbon::parse('2018-03-03 00:00:00'), 'recipient_purged_at' => null]);
     }
 
     public function test_a_request_letters_receipt_migrates_like_any_other(): void
@@ -131,7 +132,7 @@ class DirectMessageRecipientUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->assertDatabaseHas('direct_message_recipients', [
             'id' => 940,
-            'recipient_deleted_at' => '2020-02-02 02:02:02',
+            'recipient_deleted_at' => Carbon::parse('2020-02-02 02:02:02'),
             'recipient_purged_at' => null,
         ]);
     }
@@ -148,8 +149,8 @@ class DirectMessageRecipientUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->assertDatabaseHas('direct_message_recipients', [
             'id' => 941,
-            'recipient_deleted_at' => '2020-03-03 03:03:03',
-            'recipient_purged_at' => '2020-04-04 04:04:04',
+            'recipient_deleted_at' => Carbon::parse('2020-03-03 03:03:03'),
+            'recipient_purged_at' => Carbon::parse('2020-04-04 04:04:04'),
         ]);
     }
 

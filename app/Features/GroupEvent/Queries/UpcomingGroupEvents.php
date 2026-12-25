@@ -27,7 +27,7 @@ class UpcomingGroupEvents
                 fn ($events) => $events->whereIn('group_id', GroupMember::query()->where('member_id', $viewer->getKey())->select('group_id')),
             )
             // GroupEvent::isClosed() in SQL; around a clock change at midnight the two can differ by that hour.
-            ->where('open_date', '>=', now()->subDay())
+            ->where('open_date', '>=', now()->subDay()->toDateTimeString())
             ->orderBy('open_date')
             ->orderBy('open_time')
             ->orderBy('id')

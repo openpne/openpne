@@ -18,6 +18,7 @@ import {
     siteCurrentYear,
     siteDay,
     siteDayOffset,
+    siteZoneName,
 } from '@/lib/date';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
@@ -47,6 +48,8 @@ export function useDateFormat(): {
     /** `weekday` counts from Sunday, 0 to 6. */
     weekday: (weekday: number, width?: 'short' | 'long') => string;
     exact: (iso: string) => string;
+    /** The site's zone by name, or null where the reader's device keeps the same clock then. */
+    zoneName: (at: string) => string | null;
     currentYear: () => number;
 } {
     const { locale, timezone } = usePage<PageProps>().props;
@@ -76,6 +79,7 @@ export function useDateFormat(): {
         civilMonthShort: (month) => formatCivilMonthShort(month, context),
         weekday: (weekday, width) => formatWeekday(weekday, context, width),
         exact: (iso) => formatExact(iso, context),
+        zoneName: (at) => siteZoneName(at, context),
         currentYear: () => siteCurrentYear(context),
     };
 }

@@ -151,7 +151,7 @@ final class SettledFeed
         return $end;
     }
 
-    /** Compared as the stored wall-clock text, so a clock set back lengthens the wait rather than lifting it. */
+    /** Compared with `created_at` as the database holds it, in UTC, so daylight saving moves neither. */
     public static function cutoff(Model $model): string
     {
         return $model->fromDateTime(now()->subSeconds(self::SETTLE_SECONDS));

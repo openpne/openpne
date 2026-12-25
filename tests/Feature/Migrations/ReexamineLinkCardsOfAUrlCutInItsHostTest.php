@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Migrations;
 
+use App\Database\StoredTime;
 use App\Jobs\SyncLinkCard;
 use App\LinkCard\LinkCardSettings;
 use App\LinkCard\LinkUrl;
@@ -61,7 +62,7 @@ class ReexamineLinkCardsOfAUrlCutInItsHostTest extends TestCase
         foreach ($again as [$record]) {
             $row = DB::table($record->getTable())->where('id', $record->id)->first();
             $this->assertNull($row->link_card_synced_at, $record->getTable());
-            $this->assertSame($updated->toDateTimeString(), (string) $row->updated_at);
+            $this->assertSame(StoredTime::format($updated), (string) $row->updated_at);
 
             (new SyncLinkCard($record::class, (int) $record->id))->handle(app(LinkCardSettings::class));
             $row = DB::table($record->getTable())->where('id', $record->id)->first();

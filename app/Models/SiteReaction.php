@@ -6,6 +6,7 @@ use App\Features\Reactions\ReactionColor;
 use App\Features\Reactions\ReactionEffect;
 use App\Features\Reactions\ReactionKind;
 use App\Files\FileOwners;
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\SiteReactionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,6 +22,8 @@ class SiteReaction extends Model
 {
     /** @use HasFactory<SiteReactionFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     private const TOKEN_PREFIX = 'site:';
 

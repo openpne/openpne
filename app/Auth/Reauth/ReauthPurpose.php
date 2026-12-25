@@ -7,9 +7,9 @@ use App\Auth\PassportKeys;
 use App\Features\Member\Actions\EnableMemberMfa;
 use App\Features\Member\MemberConfigCategory;
 use App\Models\Member;
+use App\Models\Vendor\Passkey;
 use App\Support\Feature;
 use Illuminate\Support\Facades\Gate;
-use Laravel\Passkeys\Passkey;
 
 /**
  * One case per step-up, so a proof given for one never opens another

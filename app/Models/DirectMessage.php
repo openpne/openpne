@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Files\PostAttachments;
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\DirectMessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,6 +21,8 @@ class DirectMessage extends Model
 {
     /** @use HasFactory<DirectMessageFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     protected function casts(): array
     {

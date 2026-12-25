@@ -7,6 +7,7 @@ use App\Models\GroupEvent;
 use App\Models\Member;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Steps\GroupEventUpgrade;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
@@ -48,10 +49,10 @@ class GroupEventUpgradeSqlTest extends UpgradeSqlTestCase
             'area' => 'Yoyogi Park',
             'application_deadline' => '2020-05-05 00:00:00',
             'capacity' => 12,
-            'bumped_at' => '2018-03-04 12:34:56',
+            'bumped_at' => Carbon::parse('2018-03-04 12:34:56'),
             'edited_at' => null,
-            'created_at' => '2018-03-04 12:34:56',
-            'updated_at' => '2019-06-07 01:02:03',
+            'created_at' => Carbon::parse('2018-03-04 12:34:56'),
+            'updated_at' => Carbon::parse('2019-06-07 01:02:03'),
         ]);
     }
 

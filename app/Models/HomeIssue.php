@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Casts\CivilDate;
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\HomeIssueFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,11 +16,13 @@ class HomeIssue extends Model
     /** @use HasFactory<HomeIssueFactory> */
     use HasFactory;
 
+    use StoresTimesInUtc;
+
     protected function casts(): array
     {
         return [
             'number' => 'integer',
-            'issue_date' => 'date',
+            'issue_date' => CivilDate::class,
             'window_start' => 'datetime',
             'published_at' => 'datetime',
         ];

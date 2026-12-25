@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { ChartColumn, X } from 'lucide-react';
 import { type FormEvent, type RefObject, useId, useRef, useState } from 'react';
+import { useSiteZoneHint } from '@/components/timestamp';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
 import { CheckboxField, Field } from '@/components/ui/field';
@@ -80,6 +81,8 @@ export function PollDialog({ draft, focusAfter, onDone, onClose }: { draft: Poll
     const [error, setError] = useState<string | null>(null);
     const list = useRef<HTMLDivElement>(null);
     const errorId = useId();
+    const zoneHintId = useId();
+    const zoneHint = useSiteZoneHint(closesAt);
     const written = question !== (draft?.question ?? '') || options.map((option) => option.value).join('\n') !== (draft?.options ?? ['', '', '']).join('\n');
     useUnsavedGuard(written);
 
@@ -173,7 +176,12 @@ export function PollDialog({ draft, focusAfter, onDone, onClose }: { draft: Poll
                     </div>
                     <div className="space-y-2">
                         <CheckboxField label={t('Set a deadline')} checked={ends} onChange={(event) => setEnds(event.target.checked)} />
-                        {ends && <Input type="datetime-local" aria-label={t('Poll deadline')} value={closesAt} onChange={(event) => setClosesAt(event.target.value)} />}
+                        {ends && <Input type="datetime-local" aria-label={t('Poll deadline')} aria-describedby={zoneHint && zoneHintId} value={closesAt} onChange={(event) => setClosesAt(event.target.value)} />}
+                        {ends && zoneHint && (
+                            <p id={zoneHintId} className="text-xs text-muted-foreground">
+                                {zoneHint}
+                            </p>
+                        )}
                     </div>
                     {error !== null && (
                         <p id={errorId} role="alert" className="text-sm text-destructive">

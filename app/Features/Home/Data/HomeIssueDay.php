@@ -20,7 +20,7 @@ final class HomeIssueDay
 
     public static function of(CarbonImmutable $instant): CarbonImmutable
     {
-        return $instant->subHours(self::HOUR)->startOfDay();
+        return ($instant->hour < self::HOUR ? $instant->subDay() : $instant)->startOfDay();
     }
 
     /**
@@ -35,7 +35,7 @@ final class HomeIssueDay
     /** The stretch $day covers on the site's clock: (D 06:00, D+1 06:00]. */
     public static function window(CarbonImmutable $day): HomeIssueWindow
     {
-        $start = $day->startOfDay()->addHours(self::HOUR);
+        $start = $day->setTime(self::HOUR, 0);
 
         return new HomeIssueWindow($start, $start->addDay());
     }

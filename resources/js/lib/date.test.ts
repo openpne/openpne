@@ -20,6 +20,7 @@ import {
     siteCurrentYear,
     siteDay,
     siteDayOffset,
+    siteZoneName,
 } from './date.ts';
 
 const tokyo: DateFormatContext = { locale: 'ja-JP', timeZone: 'Asia/Tokyo' };
@@ -332,4 +333,32 @@ test('a formatter is built once per locale and shape, however many values pass t
     siteDay('2026-08-10T15:05:16+00:00', chatham.timeZone);
 
     assert.equal(built.mock.callCount(), 2);
+});
+
+test('the zone is named only where the device keeps another clock at that moment', () => {
+    assert.equal(siteZoneName(evening, tokyo, 'Asia/Tokyo'), null);
+    assert.equal(siteZoneName(evening, tokyo, 'Asia/Seoul'), null);
+    assert.equal(siteZoneName(evening, tokyo, 'Europe/Paris'), '日本標準時');
+    assert.equal(siteZoneName(evening, { ...tokyo, locale: 'en' }, 'Europe/Paris'), 'Japan Standard Time');
+    assert.equal(siteZoneName('nonsense', tokyo, 'Europe/Paris'), null);
+
+    // London keeps UTC's clock in winter only.
+    const london: DateFormatContext = { locale: 'en', timeZone: 'Europe/London' };
+    assert.equal(siteZoneName('2026-12-24T12:00:00Z', london, 'UTC'), null);
+    assert.equal(siteZoneName('2026-07-24T12:00:00Z', london, 'UTC'), 'United Kingdom Time');
+});
+
+test('a wall-clock time is compared on the device it is read on', () => {
+    const before = process.env.TZ;
+    process.env.TZ = 'Asia/Tokyo';
+    try {
+        assert.equal(siteZoneName('2030-04-05T18:30', tokyo), null);
+        assert.equal(siteZoneName('2030-04-05T18:30', { ...newYork, locale: 'en' }), 'Eastern Time');
+    } finally {
+        if (before === undefined) {
+            delete process.env.TZ;
+        } else {
+            process.env.TZ = before;
+        }
+    }
 });

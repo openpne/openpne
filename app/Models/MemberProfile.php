@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Casts\CivilDate;
+use App\Models\Concerns\StoresTimesInUtc;
 use App\Services\CountryListService;
 use App\Services\PresetProfileService;
 use App\Services\RegionListService;
@@ -24,10 +26,12 @@ class MemberProfile extends Model
     /** @use HasFactory<MemberProfileFactory> */
     use HasFactory;
 
+    use StoresTimesInUtc;
+
     protected function casts(): array
     {
         return [
-            'value_datetime' => 'datetime',
+            'value_datetime' => CivilDate::class,
             'visibility' => Visibility::class,
         ];
     }

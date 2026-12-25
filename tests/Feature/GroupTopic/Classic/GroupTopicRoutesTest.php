@@ -12,6 +12,7 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -66,7 +67,7 @@ class GroupTopicRoutesTest extends TestCase
         $topic = GroupTopic::factory()->create([
             'group_id' => $group->getKey(), 'name' => 'A thread', 'member_id' => $author->getKey(),
         ]);
-        DB::table('group_topics')->where('id', $topic->getKey())->update(['bumped_at' => '2026-06-04 13:44:00']);
+        DB::table('group_topics')->where('id', $topic->getKey())->update(['bumped_at' => Carbon::parse('2026-06-04 13:44:00')]);
 
         $response = $this->actingAs($this->joined($group))
             ->withSession(['locale' => 'ja'])

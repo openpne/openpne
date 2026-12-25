@@ -816,6 +816,7 @@
     "Enter the IDs as whole numbers, at least one of them, with the first no greater than the last.": "IDは整数で、少なくとも片方を入れてください。始まりのIDは終わりのID以下にしてください。",
     "Enter the next code your authenticator app shows.": "認証アプリの次のコードを入力してください。",
     "Enter the six-digit code shown in your authenticator app.": "認証アプリに表示されている6桁のコードを入力してください。",
+    "Enter this in :zone.": ":zoneで入力してください。",
     "Enter your email and we will send you a password reset link.": "メールアドレスを入力すると、パスワード再設定用のリンクをお送りします。",
     "Enter your email and we will send you a registration link.": "メールアドレスを入力してください。登録用リンクをお送りします。",
     "Environment file already exists.": "envファイルが既に存在しています。",
