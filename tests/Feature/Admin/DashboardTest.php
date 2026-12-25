@@ -14,6 +14,7 @@ use App\Http\Middleware\SetLocale;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\RegistrationToken;
@@ -197,6 +198,17 @@ class DashboardTest extends TestCase
         app(UpdateTopic::class)($editor, $editedTopic, new GroupTopicFormData('Renamed', $editedTopic->body), ImageEdit::none());
 
         $this->assertSame(1, Statistics::activeGroupCount($since));
+    }
+
+    public function test_active_communities_count_talk_once_per_group(): void
+    {
+        $talking = Group::factory()->create();
+        GroupMessage::factory()->count(2)->create(['group_id' => $talking->getKey()]);
+        GroupTopic::factory()->create(['group_id' => $talking->getKey()]);
+        GroupMessage::factory()->create(['group_id' => Group::factory()->create()->getKey(), 'created_at' => now()->subDays(29)]);
+        GroupMessage::factory()->create(['group_id' => Group::factory()->create()->getKey(), 'created_at' => now()->subDays(31)]);
+
+        $this->assertSame(2, Statistics::activeGroupCount(now()->subDays(30)));
     }
 
     public function test_recent_members_break_a_shared_second_by_id_descending(): void
