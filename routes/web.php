@@ -377,7 +377,8 @@ Route::get('/member/register/{tail?}', [RegistrationController::class, 'legacyLi
     ->where('tail', '.*')->middleware(NoReferrer::class)->name('register.legacy_compat');
 
 Route::middleware(['guest', NoReferrer::class, EnsureOpenRegistration::class])->controller(RegistrationController::class)->group(function () {
-    Route::get('/register', 'requestForm')->name('register');
+    // Not kept for Back: each send takes a render of its own (SpamTrap), and would else be dropped unsaid.
+    Route::get('/register', 'requestForm')->middleware(NoStore::class.':recorded')->name('register');
     Route::post('/register', 'request')->middleware('throttle:register-email')->name('register.request');
     Route::get('/register/sent', 'sent')->name('register.sent');
 });

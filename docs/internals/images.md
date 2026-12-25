@@ -258,6 +258,8 @@ the browser cannot decode skip the frame and take the shrink path above; the ser
 still frames them, as it frames every one of these pictures whatever ratio arrives.
 From the pick until a framed picture's area is written the form holds no file, and `SingleImageInput` marks its
 input invalid, so the browser's own validation holds the submit of whatever form is around it.
+A form that holds the picture alone (the avatars and the header images) is sent as the area is confirmed;
+its upload button is for a picture that skipped the frame, and for another try.
 
 ### Dropping and pasting
 
