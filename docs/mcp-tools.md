@@ -7,7 +7,8 @@ The tools the MCP server at `/mcp` has in this version of OpenPNE. A site offers
 ## Access
 
 - Every call needs a token with the `mcp:read` ability. A tool that writes also needs `mcp:write`, and refuses a token without it before reading any argument.
-- The whole endpoint is behind the `mcp` feature switch. A tool is offered only while every switch listed for it is on as well.
+- A tool that lists `mcp:member` is offered only to a token that carries it, and one of them that writes only to a token that carries `mcp:write` too. Every token and connection made since this version has that ability; an older one goes on with the tools it had, and gains the others by being made again.
+- The whole endpoint is behind the `mcp` feature switch. A tool is offered only while every switch listed for it is on as well, or one of them where it says "any of".
 - Objects in an answer may gain keys in later versions.
 
 ## Rate limits
@@ -22,7 +23,9 @@ These are the defaults; a site can change each one.
 
 | Tool | Writes | Feature switches |
 | --- | --- | --- |
+| [`add-reaction`](#add-reaction) | yes | `reactions`; any of `diary`, `groupEvent`, `groupTopic`, `timeline` |
 | [`add-talk-reaction`](#add-talk-reaction) | yes | `group`, `groupTalk`, `reactions` |
+| [`edit-post`](#edit-post) | yes | any of `diary`, `groupTalk`, `groupTopic`, `timeline` |
 | [`list-conversations`](#list-conversations) | no | `directMessage` |
 | [`list-diaries`](#list-diaries) | no | `diary` |
 | [`list-diary-comments`](#list-diary-comments) | no | `diary` |
@@ -33,6 +36,7 @@ These are the defaults; a site can change each one.
 | [`list-topics`](#list-topics) | no | `group`, `groupTopic` |
 | [`mark-direct-messages-read`](#mark-direct-messages-read) | yes | `directMessage` |
 | [`mark-talk-read`](#mark-talk-read) | yes | `group`, `groupTalk` |
+| [`post-comment`](#post-comment) | yes | any of `groupEvent`, `groupTopic`, `timeline` |
 | [`post-diary`](#post-diary) | yes | `diary` |
 | [`post-diary-comment`](#post-diary-comment) | yes | `diary` |
 | [`post-talk-message`](#post-talk-message) | yes | `group`, `groupTalk` |
@@ -44,14 +48,44 @@ These are the defaults; a site can change each one.
 | [`read-event-images`](#read-event-images) | no | `group`, `groupEvent` |
 | [`read-member-profile`](#read-member-profile) | no | — |
 | [`read-poll`](#read-poll) | no | `polls` |
+| [`read-post-source`](#read-post-source) | no | any of `diary`, `groupTalk`, `groupTopic`, `timeline` |
 | [`read-talk-message-images`](#read-talk-message-images) | no | `group`, `groupTalk` |
 | [`read-talk-messages`](#read-talk-messages) | no | `group`, `groupTalk` |
 | [`read-timeline-post`](#read-timeline-post) | no | `timeline` |
 | [`read-timeline-post-images`](#read-timeline-post-images) | no | `timeline` |
 | [`read-topic`](#read-topic) | no | `group`, `groupTopic` |
 | [`read-topic-images`](#read-topic-images) | no | `group`, `groupTopic` |
+| [`remove-reaction`](#remove-reaction) | yes | `reactions`; any of `diary`, `groupEvent`, `groupTopic`, `timeline` |
 | [`remove-talk-reaction`](#remove-talk-reaction) | yes | `group`, `groupTalk`, `reactions` |
 | [`send-direct-message`](#send-direct-message) | yes | `directMessage` |
+
+## `add-reaction`
+
+**React to a post**
+
+Put an emoji on a diary, a timeline post, a topic, an event, or a comment on one of them, as you. Its author may see it in their notifications, without a mail or a push. Adding one you already hold changes nothing. Answers with the reactions as they now stand. For a talk message, use add-talk-reaction.
+
+- Abilities: `mcp:read`, `mcp:write`, `mcp:member`
+- Feature switches: `reactions`; any of `diary`, `groupEvent`, `groupTopic`, `timeline`
+- Hints: `destructiveHint: false`, `idempotentHint: true`
+
+### Arguments
+
+- `post_type` (string, required, one of `diary`, `diary-comment`, `timeline-post`, `topic`, `topic-comment`, `event`, `event-comment`): What kind of post it is.
+- `post_id` (integer, required, at least 1): Which one, by the id the reading tools give. diary: diaryId; diary-comment: the id of a comment in read-diary; timeline-post: timelinePostId, of a post or a reply; topic: topicId; topic-comment: the id of a comment in read-topic; event: eventId; event-comment: the id of a comment in read-event.
+- `emoji` (string, required, one of `👍`, `❤️`, `😂`, `😮`, `😢`, `🙏`, `🎉`, `✅`): One of the site's reactions.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `postType` (string)
+- `postId` (integer)
+- `reactions` (array of objects)
+  - `emoji` (string)
+  - `count` (integer)
+  - `mine` (boolean)
+  - `name` (string, may be absent): What it says or shows, for a reaction of this site's own.
 
 ## `add-talk-reaction`
 
@@ -79,6 +113,41 @@ Put an emoji on a message in a group talk room you belong to, as you — a quick
   - `count` (integer)
   - `mine` (boolean)
   - `name` (string, may be absent): What it says or shows, for a reaction of this site's own.
+
+## `edit-post`
+
+**Edit your own post**
+
+Change the words of a diary, a timeline post or reply, a talk message or a topic that you wrote. What you send takes the place of the whole title or body, so start from read-post-source: the body the other tools give has lost its formatting. Who may read it, its pictures and its poll stay as they are, and nobody is notified. A member the body already mentions stays mentioned while that @name is still in it; an @name you add is only text.
+
+- Abilities: `mcp:read`, `mcp:write`, `mcp:member`
+- Feature switches: any of `diary`, `groupTalk`, `groupTopic`, `timeline`
+- Hints: `idempotentHint: true`
+
+### Arguments
+
+- `post_type` (string, required, one of `diary`, `timeline-post`, `talk-message`, `topic`): What kind of post it is.
+- `post_id` (integer, required, at least 1): Which one, by the id the reading tools give. diary: diaryId; timeline-post: timelinePostId, of a post or a reply; talk-message: the id of a message in read-talk-messages; topic: topicId.
+- `title` (string, optional): The new title, of a diary or a topic only. Omit it to leave the title as it is.
+- `body` (string, optional): The new body, whole, in the format read-post-source reports. Omit it to change only the title.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `post` (object)
+  - `postType` (string)
+  - `postId` (integer)
+  - `title` (string or null): Null for a kind that has no title.
+  - `body` (string): As its author wrote it, with its markup.
+  - `format` (string): How the body is read: plain as typed, markdown rendered, op3 with the <op:…> tags of OpenPNE 3.
+
+### Limits
+
+- Bytes in the title: 65535
+- Bytes in the body, of a diary or a topic: 65535
+- Characters in the body, of a timeline post: 140
+- Characters in the body, of a talk message: 5000
 
 ## `list-conversations`
 
@@ -502,6 +571,36 @@ Record that you have read a room as far as one message. Only ever moves forward,
 
 Text only, no structured content.
 
+## `post-comment`
+
+**Comment on a topic, an event or a timeline post**
+
+Add a comment to a topic or an event of a group you belong to, or a reply to a timeline post you can read, as you. The author is notified, and so may be those who have already commented. A comment on a topic or an event cannot be edited afterwards; a timeline reply can, with edit-post. On an event this only comments: it does not say that you will take part. For a diary, use post-diary-comment.
+
+- Abilities: `mcp:read`, `mcp:write`, `mcp:member`
+- Feature switches: any of `groupEvent`, `groupTopic`, `timeline`
+
+### Arguments
+
+- `post_type` (string, required, one of `timeline-post`, `topic`, `event`): What kind of post it is.
+- `post_id` (integer, required, at least 1): Which one, by the id the reading tools give. timeline-post: timelinePostId, of a post or a reply; topic: topicId; event: eventId.
+- `body` (string, required): The comment, in plain text. On a timeline post at most 140 characters; on a topic or an event at most 65535 bytes, where a Japanese character costs about three.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `comment` (object)
+  - `postType` (string): What the comment itself is called by the tools that take a post_type.
+  - `postId` (integer)
+  - `body` (string)
+  - `createdAt` (string)
+
+### Limits
+
+- Bytes in the body, on a topic or an event: 65535
+- Characters in the body, on a timeline post: 140
+
 ## `post-diary`
 
 **Post a diary**
@@ -596,7 +695,7 @@ Add a comment to a diary you can read, as yourself. The entry's author is notifi
 
 **Post a talk message**
 
-Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and cannot be edited by these tools afterwards. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified unless they chose no notifications for the room.
+Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and can be changed afterwards only with edit-post, where you have it. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified unless they chose no notifications for the room.
 
 - Abilities: `mcp:read`, `mcp:write`
 - Feature switches: `group`, `groupTalk`
@@ -1063,6 +1162,32 @@ One poll as it stands now: its question, its choices with their counts, whether 
 
 - Names per choice, the count being exact: 100
 
+## `read-post-source`
+
+**Read your own post as you wrote it**
+
+The title and the body of a post of your own exactly as they are stored, markup included, which is what edit-post takes back. The other reading tools give the body with its formatting taken out.
+
+- Abilities: `mcp:read`, `mcp:member`
+- Feature switches: any of `diary`, `groupTalk`, `groupTopic`, `timeline`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `post_type` (string, required, one of `diary`, `timeline-post`, `talk-message`, `topic`): What kind of post it is.
+- `post_id` (integer, required, at least 1): Which one, by the id the reading tools give. diary: diaryId; timeline-post: timelinePostId, of a post or a reply; talk-message: the id of a message in read-talk-messages; topic: topicId.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `post` (object)
+  - `postType` (string)
+  - `postId` (integer)
+  - `title` (string or null): Null for a kind that has no title.
+  - `body` (string): As its author wrote it, with its markup.
+  - `format` (string): How the body is read: plain as typed, markdown rendered, op3 with the <op:…> tags of OpenPNE 3.
+
 ## `read-talk-message-images`
 
 **Read the pictures on a talk message**
@@ -1415,6 +1540,34 @@ The content is the pictures, as image data; `structuredContent` describes them:
 ### Limits
 
 - Bytes of pictures in one answer: 8388608
+
+## `remove-reaction`
+
+**Take back a reaction**
+
+Take your own emoji off a diary, a timeline post, a topic, an event, or a comment on one of them. Removing one you do not hold changes nothing. Answers with the reactions as they now stand. For a talk message, use remove-talk-reaction.
+
+- Abilities: `mcp:read`, `mcp:write`, `mcp:member`
+- Feature switches: `reactions`; any of `diary`, `groupEvent`, `groupTopic`, `timeline`
+- Hints: `idempotentHint: true`
+
+### Arguments
+
+- `post_type` (string, required, one of `diary`, `diary-comment`, `timeline-post`, `topic`, `topic-comment`, `event`, `event-comment`): What kind of post it is.
+- `post_id` (integer, required, at least 1): Which one, by the id the reading tools give. diary: diaryId; diary-comment: the id of a comment in read-diary; timeline-post: timelinePostId, of a post or a reply; topic: topicId; topic-comment: the id of a comment in read-topic; event: eventId; event-comment: the id of a comment in read-event.
+- `emoji` (string, required): The emoji to take back, as the reading tools report it.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `postType` (string)
+- `postId` (integer)
+- `reactions` (array of objects)
+  - `emoji` (string)
+  - `count` (integer)
+  - `mine` (boolean)
+  - `name` (string, may be absent): What it says or shows, for a reaction of this site's own.
 
 ## `remove-talk-reaction`
 

@@ -2,7 +2,7 @@
 
 OpenPNE answers the [Model Context Protocol](https://modelcontextprotocol.io) over streamable HTTP at
 `/mcp`, so an AI client can take part in a group's talk, the site's diaries and a
-member's direct messages, and read the timeline, board topics, events, polls and profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
+member's direct messages, comment on, react to and edit posts, and read the timeline, board topics, events, polls and profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
 [`routes/ai.php`](../../routes/ai.php) on `laravel/mcp`.
 
 Every call acts as **one member** — the one the presented token belongs to — and reaches exactly what
@@ -48,7 +48,7 @@ password is still the owner's ([`SessionCredential`](../../app/Auth/SessionCrede
 person's own account gets a token a third way, by signing in from the client itself ("Signing in
 from a client" below): by their consent on a screen, never by a pasted credential.
 
-Two abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)) in two layers:
+Three abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)):
 
 - **`mcp:read` gates the endpoint.** A token minted for some other purpose cannot list the tools, so
   it learns nothing about what is here.
@@ -56,6 +56,14 @@ Two abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)) in two layers:
   calls `McpTool::refuseMissingWrite()` before it reads an argument). That is what makes
   `--read-only` mean anything: such a token reaches the server, reads, and is told plainly which
   ability it is missing when it tries to write.
+- **`mcp:member` gates each tool added since it exists** (marked `#[AsMember]`). Every mint and every
+  consent since then grants it, read-only ones too, and nothing adds it to a token that lacks it: a
+  refresh hands out the scopes its grant had. So an update never widens what an existing connection may
+  do; the person connects again, and reads on that screen what they are granting. `McpTool::shouldRegister()`
+  leaves these tools out for a token without the ability, and the writing ones out for one that may only
+  read. A tool left out of tools/list is unknown to tools/call as well, so there is no second check. A new
+  tool needs the mark, and `ToolDeclarationTest` holds the list of those that do without it. The
+  settings pages say beside an older token or connection that it has to be made again.
 
 A **wildcard (`['*']`) token passes the ability gate** — Sanctum answers every `can()` with true for
 one. Neither mint path can produce one (the abilities are not an argument to either), nor can a
@@ -105,9 +113,9 @@ offers the AI accounts they own — or creating one there, under the site's usua
 and, as the other choice, themselves; approving spends an identity check made for this screen
 ([security.md](security.md), "AI account access tokens"). A token so minted names that member as
 its subject and is, from the endpoint's side, indistinguishable from a personal one: it carries
-`mcp:read` and, unless *read-only* was ticked, `mcp:write`, which is why the gate reads both kinds
+`mcp:read`, `mcp:member` and, unless *read-only* was ticked, `mcp:write`, which is why the gate reads both kinds
 alike ([`ApproveController`](../../app/Mcp/OAuth/ApproveController.php)). `mcp:use` is the one scope
-the client asks for; the two abilities are granted by the screen, so a client naming `mcp:write` in
+the client asks for; the abilities are granted by the screen, so a client naming `mcp:write` in
 its request gains nothing by it. The screen is never skipped for a client the person connected
 before: each connection is a choice.
 
@@ -199,7 +207,7 @@ message, a member who has left the room, a block in either direction, a frozen a
 still posts, as written; the posted message's `mentions` is what says whether anyone was named, and no
 separate signal is invented for it. A body carrying a handle that names nobody is never stored
 ([`CreateGroupMessage`](../../app/Features/GroupTalk/Actions/CreateGroupMessage.php) rolls the write
-back and the tool posts again), which matters because these tools edit nothing.
+back and the tool posts again), since the room reads a message as soon as it is posted.
 
 **A refusal names nothing.** An id that matches no room, a room the caller may not read, a message
 from another room, a cursor that does not parse — all four answer with one message that distinguishes
@@ -322,8 +330,34 @@ that it was one, since a picture's name was picked and not typed.
 sees: each emoji with its count and whether the caller is among them, from
 [`ReactionAggregates`](../../app/Features/Reactions/Queries/ReactionAggregates.php) a page at a time. A site's own word or
 picture has its `name` ([`McpReactionSerializer`](../../app/Features/Reactions/Serializers/McpReactionSerializer.php)).
-The lists of diaries, topics and events, which give excerpts, leave them out, and who reacted is not told. Only talk has
-tools that react. A reaction moves no position, so a walk past a post never says that someone reacted to it later.
+The lists of diaries, topics and events, which give excerpts, leave them out, and who reacted is not told. Talk has
+its own two tools that react ([above](#reacting)), and `add-reaction` and `remove-reaction` serve every other kind of post
+([Acting on a post](#acting-on-a-post)). A reaction moves no position, so a walk past a post never says that someone reacted to it later.
+
+## Acting on a post
+
+One tool does the same act on every kind of post, so the list a client reads stays short
+([`PostKindTool`](../../app/Mcp/Tools/PostKindTool.php)): the caller names the kind (`post_type`, a
+[`PostKind`](../../app/Mcp/PostKind.php)) and the id. An answer names its post the same way, so what `post-comment` made
+can be handed to `add-reaction` as it stands. The tool is offered while any of its kinds has its unit on, and the
+argument lists those that do. Each kind keeps the gate, the limits and the Action of its own screen, and every refusal
+is one sentence for all kinds.
+
+- `add-reaction`, `remove-reaction`: the gate of each reaction controller, which on a board is membership and elsewhere
+  reading. The emoji is validated after it, as there.
+- `post-comment`: a topic, an event, or a reply on the timeline, only while the timeline takes posts.
+  A diary keeps `post-diary-comment`, which was there first.
+- `edit-post`: a diary, a timeline post or reply, a talk message, a topic, and **only the caller's own**: a group's
+  administrator may edit another's topic on the screen, where a person decides it. It changes words. The audience is a
+  choice about people and stays with the screen, as deleting does.
+
+**An edit starts from `read-post-source`.** The reading tools flatten a body, so writing one of theirs back would take
+the Markdown, or the `<op:*>` tags of a migrated post, out of it. The source tool answers for the same posts as the edit
+and with the stored text and its format; the format itself never changes here.
+
+**An edit keeps the mentions whose text it keeps.** A caller cannot name one, and the edit Actions store what they are
+given, so the tool looks for the handle of each stored mention in the new body, in order, and passes the ranges it finds
+to [`ResolveEditedMentions`](../../app/Features/Timeline/Actions/ResolveEditedMentions.php). A handle typed into the new body mentions nobody.
 
 ## Timeline
 
@@ -335,8 +369,8 @@ it is in, and a thread has one audience, its first post's, so a reply by someone
 the page ([timeline.md](timeline.md)).
 
 A post is short, so the list carries bodies whole, with the poll and the reactions, and only the replies are left to the
-other tool. `mentions` holds member ids, since that is what the caller asks of a post: whether it is named. The tools
-only read: posting here tells the whole membership, and nobody has asked for it.
+other tool. `mentions` holds member ids, since that is what the caller asks of a post: whether it is named. No tool
+writes a new post: posting here tells the whole membership.
 
 `after_timeline_post_id` walks the posts by id ([New comments](#new-comments)). Two replies to one post share its lock and can
 commit out of id order, so `lastReplyId` stays below a gap in the same way; the replies above it are still shown, and come
@@ -419,8 +453,7 @@ same way. Three things are an event's own:
 - **Who takes part is shown to whoever may read the event**, as its member list is, up to
   `MAX_PARTICIPANTS` names beside the exact count.
 
-They only read. An RSVP by an AI account would take a seat, and a comment or a new event notifies the
-group; neither has been asked for. Nor is there a walk by id for events as there is for topics: a client that
+`post-comment` comments on an event and nothing else: no tool takes a seat or makes an event. Nor is there a walk by id for events as there is for topics: a client that
 follows them reads the first page of `sort=active` again.
 
 ## New comments

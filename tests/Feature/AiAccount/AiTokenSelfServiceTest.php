@@ -97,7 +97,7 @@ class AiTokenSelfServiceTest extends TestCase
 
         $minted = PersonalAccessToken::sole();
         $this->assertTrue($minted->tokenable->is($aiAccount));
-        $this->assertSame([McpAbilities::READ, McpAbilities::WRITE], $minted->abilities);
+        $this->assertSame([McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER], $minted->abilities);
         $this->assertTrue(PersonalAccessToken::findToken($plainText)?->is($minted));
         // The Modern panel matches a revoked row to the shown token by this prefix.
         $this->assertStringStartsWith($minted->getKey().'|', $plainText);
@@ -275,7 +275,7 @@ class AiTokenSelfServiceTest extends TestCase
         $this->actingAs($owner)->postJson($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount), 'read_only' => true])
             ->assertCreated();
 
-        $this->assertSame([McpAbilities::READ], PersonalAccessToken::sole()->abilities);
+        $this->assertSame([McpAbilities::READ, McpAbilities::MEMBER], PersonalAccessToken::sole()->abilities);
         $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
             ->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.tokens.0.readOnly', true));
     }

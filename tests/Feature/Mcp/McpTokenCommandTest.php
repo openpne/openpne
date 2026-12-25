@@ -41,7 +41,7 @@ class McpTokenCommandTest extends TestCase
         $this->assertSame(0, $exitCode);
         $token = PersonalAccessToken::sole();
         $this->assertSame(McpAbilities::TOKEN_NAME, $token->name);
-        $this->assertSame(['mcp:read', 'mcp:write'], $token->abilities);
+        $this->assertSame(['mcp:read', 'mcp:write', 'mcp:member'], $token->abilities);
         $this->assertTrue($token->tokenable->is($member));
 
         $this->assertTrue(PersonalAccessToken::findToken($this->plainTextTokenIn($output))?->is($token));
@@ -54,7 +54,7 @@ class McpTokenCommandTest extends TestCase
         [$exitCode] = $this->runCommand(['email' => 'pilot@example.com', '--read-only' => true]);
 
         $this->assertSame(0, $exitCode);
-        $this->assertSame(['mcp:read'], PersonalAccessToken::sole()->abilities);
+        $this->assertSame(['mcp:read', 'mcp:member'], PersonalAccessToken::sole()->abilities);
     }
 
     public function test_the_email_lookup_ignores_case_and_surrounding_space(): void
@@ -240,7 +240,7 @@ class McpTokenCommandTest extends TestCase
 
         $issued = $this->assertOneSecurityEvent('token.issued');
         $this->assertSame((string) $member->getKey(), $issued['member_id']);
-        $this->assertSame('mcp:read mcp:write', $issued['abilities']);
+        $this->assertSame('mcp:read mcp:write mcp:member', $issued['abilities']);
         $this->assertSame('1', $this->assertOneSecurityEvent('token.revoked')['count']);
 
         $this->assertStringNotContainsString(
