@@ -18,6 +18,7 @@ use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
 use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\ListNotificationsTool;
+use App\Mcp\Tools\ListStickersTool;
 use App\Mcp\Tools\ListTalkRoomsTool;
 use App\Mcp\Tools\ListTimelinePostsTool;
 use App\Mcp\Tools\ListTopicCommentsTool;
@@ -50,6 +51,7 @@ use App\Mcp\Tools\RemoveReactionTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SearchTool;
 use App\Mcp\Tools\SendDirectMessageTool;
+use App\Mcp\Tools\SendStickerTool;
 use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\VoteInPollTool;
 use App\Models\Diary;
@@ -314,6 +316,8 @@ class ToolDeclarationTest extends McpTestCase
             AddReactionTool::class => fn (array $f): array => [...$topic($f), 'emoji' => $emoji],
             RemoveReactionTool::class => fn (array $f): array => [...$topic($f), 'emoji' => $emoji],
             PostCommentTool::class => fn (array $f): array => [...$topic($f), 'body' => 'Comment'],
+            ListStickersTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey()],
+            SendStickerTool::class => fn (array $f): array => ['to' => 'topic', 'to_id' => $f['topic']->getKey(), 'words' => 'Thanks', 'look' => 'pop'],
             ReadPostSourceTool::class => $own,
             PostTimelinePostTool::class => fn (array $f): array => ['body' => 'Post'],
             PostTopicTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Title', 'body' => 'Body'],

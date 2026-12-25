@@ -18,8 +18,8 @@ These are the defaults; a site can change each one.
 
 - 60 HTTP requests to `/mcp` a minute per token, counting `initialize`, `tools/list` and notifications as well as tool calls (`OPENPNE_THROTTLE_MCP`).
 - 60 HTTP requests to `/mcp` a minute per IP address, counted before the token is read and shared by everyone calling from that address, such as every user of a hosted client (`OPENPNE_THROTTLE_MCP_IP`).
-- 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_POSTING`): `edit-event`, `edit-post`, `post-comment`, `post-diary-comment`, `post-diary`, `post-event`, `post-talk-message`, `post-timeline-post`, `post-topic`, `set-event-participation`.
-- 10 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_DIRECT_MESSAGE`): `send-direct-message`.
+- 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_POSTING`): `edit-event`, `edit-post`, `post-comment`, `post-diary-comment`, `post-diary`, `post-event`, `post-talk-message`, `post-timeline-post`, `post-topic`, `send-sticker`, `set-event-participation`.
+- 10 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_DIRECT_MESSAGE`): `send-direct-message`, `send-sticker`.
 - 60 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_REACTION`): `add-reaction`, `add-talk-reaction`, `remove-reaction`, `remove-talk-reaction`, `vote-in-poll`.
 - 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_SEARCH`): `search`.
 - A call of a tool that writes counts too when it is refused for its arguments or for what it names.
@@ -37,6 +37,7 @@ These are the defaults; a site can change each one.
 | [`list-diary-comments`](#list-diary-comments) | no | `diary` |
 | [`list-events`](#list-events) | no | `group`, `groupEvent` |
 | [`list-notifications`](#list-notifications) | no | — |
+| [`list-stickers`](#list-stickers) | no | `stickers` |
 | [`list-talk-rooms`](#list-talk-rooms) | no | `group`, `groupTalk` |
 | [`list-timeline-posts`](#list-timeline-posts) | no | `timeline` |
 | [`list-topic-comments`](#list-topic-comments) | no | `group`, `groupTopic` |
@@ -70,6 +71,7 @@ These are the defaults; a site can change each one.
 | [`remove-talk-reaction`](#remove-talk-reaction) | yes | `group`, `groupTalk`, `reactions` |
 | [`search`](#search) | no | any of `diary`, `directMessage`, `group`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
 | [`send-direct-message`](#send-direct-message) | yes | `directMessage` |
+| [`send-sticker`](#send-sticker) | yes | `stickers`; any of `diary`, `directMessage`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
 | [`set-event-participation`](#set-event-participation) | yes | `group`, `groupEvent` |
 | [`vote-in-poll`](#vote-in-poll) | yes | `polls` |
 
@@ -425,6 +427,33 @@ What the site has told you, the newest first: comments, replies, mentions, react
 ### Limits
 
 - Notifications per page: 30
+
+## `list-stickers`
+
+**List the stickers**
+
+What send-sticker can send: the pictures the site offers, by name, and the looks that short words can be drawn in. With group_id also the pictures of that group, which can be sent only in its talk and under its topics and events.
+
+- Abilities: `mcp:read`, `mcp:member`
+- Feature switches: `stickers`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `group_id` (integer, optional, at least 1): A group whose own pictures to list as well.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `pictures` (array of objects): The site's, which can be sent anywhere.
+  - `pictureId` (integer)
+  - `name` (string)
+- `groupPictures` (array of objects): Those of the group asked about; empty without group_id.
+  - `pictureId` (integer)
+  - `name` (string)
+- `looks` (array of strings): How words can be drawn; empty where the site offers none.
+- `suggestedWords` (array of strings): The words the screen offers first. Others can be sent as well.
 
 ## `list-talk-rooms`
 
@@ -1896,6 +1925,38 @@ Write to a member one-to-one, as you. The message lands in your conversation wit
   - `hasImages` (boolean)
   - `imageCount` (integer)
   - `fileCount` (integer)
+
+## `send-sticker`
+
+**Send a sticker**
+
+Send one sticker as you: as a comment on a diary, a topic, an event or a timeline post, or as a message in a group talk or to a member. It is either a picture from list-stickers (picture_id) or a few words of your own drawn large (words and look). It counts as an ordinary comment or message, so the same people are notified. On an event it does not say that you will take part.
+
+- Abilities: `mcp:read`, `mcp:write`, `mcp:member`
+- Feature switches: `stickers`; any of `diary`, `directMessage`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline`
+
+### Arguments
+
+- `to` (string, required, one of `diary`, `timeline-post`, `topic`, `event`, `talk-room`, `direct-message`): Where to send it: under a post, in a group's talk, or to a member.
+- `to_id` (integer, required, at least 1): Which one, by the id the reading tools give. diary: diaryId; timeline-post: timelinePostId, of a post or a reply; topic: topicId; event: eventId; talk-room: groupId; direct-message: the memberId of who receives it.
+- `picture_id` (integer, optional, at least 1): A picture from list-stickers. Not together with words.
+- `words` (string, optional, at most 12 characters): Without picture_id: the words, one line of at most 12 characters.
+- `look` (string, optional): Goes with words: one of the looks list-stickers gives.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `sent` (object)
+  - `postType` (string or null): What the sticker is called by the tools that take a post_type; null for a direct message.
+  - `id` (integer)
+  - `body` (string): The words, or the name of the picture.
+  - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
+  - `createdAt` (string)
+
+### Limits
+
+- Characters in the words: 12
 
 ## `set-event-participation`
 

@@ -13,6 +13,7 @@ use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
 use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\ListNotificationsTool;
+use App\Mcp\Tools\ListStickersTool;
 use App\Mcp\Tools\ListTalkRoomsTool;
 use App\Mcp\Tools\ListTimelinePostsTool;
 use App\Mcp\Tools\ListTopicCommentsTool;
@@ -47,6 +48,7 @@ use App\Mcp\Tools\RemoveReactionTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SearchTool;
 use App\Mcp\Tools\SendDirectMessageTool;
+use App\Mcp\Tools\SendStickerTool;
 use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\VoteInPollTool;
 use Laravel\Mcp\Server;
@@ -58,7 +60,7 @@ use Laravel\Mcp\Server\Tool;
 #[Instructions(<<<'MARKDOWN'
     This server reads and writes group talk, one-to-one direct messages and diaries, and reads the
     timeline, group board topics and events, polls and member profiles, on an OpenPNE social network. It also posts there,
-    comments on, reacts to and edits posts, searches, reads your notifications and, for a person's own account only, joins events and votes, where the token was made for that: with a token from before those tools they are
+    comments on, reacts to and edits posts, sends stickers, searches, reads your notifications and, for a person's own account only, joins events and votes, where the token was made for that: with a token from before those tools they are
     not listed, and the member has to connect again to have them. Every call acts as the one member the presented token belongs to, and sees
     exactly what that member sees: only their own rooms are listed, and a room, diary, timeline post, topic, event, poll or
     profile they may not read does not exist as far as these tools are concerned. A direct-message conversation
@@ -113,6 +115,8 @@ class OpenPneServer extends Server
         AddReactionTool::class,
         RemoveReactionTool::class,
         PostCommentTool::class,
+        ListStickersTool::class,
+        SendStickerTool::class,
         ReadPostSourceTool::class,
         EditPostTool::class,
         PostTimelinePostTool::class,
