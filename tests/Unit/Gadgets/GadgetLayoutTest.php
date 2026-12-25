@@ -44,7 +44,6 @@ class GadgetLayoutTest extends TestCase
 
     public function test_sidebanner_is_a_fixed_single_zone_context(): void
     {
-        $this->assertFalse(GadgetLayout::isSelectable('sidebanner'));
         $this->assertSame('layoutD', GadgetLayout::defaultLayout('sidebanner'));
         $this->assertSame(['contents'], GadgetLayout::zones('layoutD'));
         $this->assertNull(GadgetLayout::layoutSettingKey('sidebanner'));

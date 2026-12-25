@@ -1,8 +1,8 @@
 import { EntryRow } from '@/components/entry-row';
 import { Timestamp } from '@/components/timestamp';
-import type { TimelinePostEntry } from './types';
+import type { TimelinePostSummary } from './types';
 
-export function TimelineRow({ post }: { post: TimelinePostEntry }) {
+export function TimelineRow({ post }: { post: TimelinePostSummary }) {
     return (
         <EntryRow
             href={`/timeline/${post.id}`}

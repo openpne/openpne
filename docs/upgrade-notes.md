@@ -185,6 +185,11 @@ the rest. Class names leave out the leading `App\`.
   - **`cursorPaginate()` ordered by a time** compares with the site's clock and skips or repeats rows: order by the id, or page with
     `App\Support\Stream\StreamCursor` as the lists of OpenPNE do.
   - **Another program that reads the database** (a statistics tool, a script) gets UTC from now on.
+- **The timeline rows of Modern's "What's new" home** get only what they draw: `id`, `body`, `replyCount`, `author` and
+  `createdAt` (`TimelinePostSerializer::summary()`, the type `TimelinePostSummary`). A site whose row draws more, such as the
+  pictures, goes back to `TimelinePostSerializer::entry()` in `HomeSerializer::dashboard()`, which no longer takes the viewer,
+  and loads the relations in `HomeFeed::summaries()`, which was `take()`.
+- **`SiteIcon::faviconUrl()`** and **`GadgetLayout::isSelectable()`**, which nothing used, are gone.
 
 ## 4.0.0-alpha.5
 

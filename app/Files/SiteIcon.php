@@ -27,15 +27,6 @@ class SiteIcon
             : SiteIconState::Generated;
     }
 
-    public function faviconUrl(): ?string
-    {
-        return match ($this->state()) {
-            SiteIconState::Uploaded => brand_favicon_url(),
-            SiteIconState::Generated => route('favicon.svg', ['v' => $this->generated->urlVersion()]),
-            SiteIconState::None => null,
-        };
-    }
-
     public function appIconUrl(int $size): string
     {
         $token = (string) $this->settings->get(SnsSettingKey::BrandFaviconFile);

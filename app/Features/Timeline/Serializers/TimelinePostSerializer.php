@@ -20,6 +20,22 @@ use App\Models\TimelinePostTag;
 class TimelinePostSerializer
 {
     /**
+     * What a digest row draws. The caller loads `replies_count`.
+     *
+     * @return array{id: int, body: string, replyCount: int, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}, createdAt: string}
+     */
+    public static function summary(TimelinePost $post): array
+    {
+        return [
+            'id' => $post->getKey(),
+            'body' => $post->body,
+            'replyCount' => $post->replies_count ?? 0,
+            'author' => MemberRefSerializer::ref($post->member),
+            'createdAt' => $post->created_at->toIso8601String(),
+        ];
+    }
+
+    /**
      * The caller has already gated the viewer's read of the post, which `canEdit` and `canDelete` rely on.
      *
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions  the row's chips, passed rather than read off the model so a page costs one grouped read
