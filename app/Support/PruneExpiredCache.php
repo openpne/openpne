@@ -20,6 +20,9 @@ final class PruneExpiredCache
     /** SQLite before 3.32 takes 999 parameters in one statement. */
     private const CHUNK = 500;
 
+    /** On SQLite a delete locks out every other write; back to back, the chunks would leave the others no turn. */
+    private const PAUSE_MICROSECONDS = 50_000;
+
     /**
      * @param  float  $seconds  after which no further chunk is begun
      * @return int rows removed
@@ -37,12 +40,15 @@ final class PruneExpiredCache
 
         $deadline = microtime(true) + $seconds;
         $removed = 0;
-        do {
+        while (true) {
             // Read first and deleted by key: a delete over the range would lock the date index ahead of the rows, the other way round from the store's own writes.
             $keys = $expired()->orderBy('expiration')->limit(self::CHUNK)->pluck('key')->all();
             $removed += $keys === [] ? 0 : $expired()->whereIn('key', $keys)->delete();
-        } while (count($keys) === self::CHUNK && microtime(true) < $deadline);
 
-        return $removed;
+            if (count($keys) < self::CHUNK || microtime(true) >= $deadline) {
+                return $removed;
+            }
+            usleep(self::PAUSE_MICROSECONDS);
+        }
     }
 }
