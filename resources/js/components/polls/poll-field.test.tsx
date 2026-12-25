@@ -63,15 +63,80 @@ test('a poll is written, corrected and taken off without sending the form around
     expect(draft()).toBeNull();
 });
 
-test('Escape keeps what was written, and Cancel does not', () => {
+test('closed with something written it is held for later, and Cancel lets it go', () => {
     renderWithProviders(<Host />);
+    const close = () => fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a poll' }));
+    close();
+    expect(screen.queryByText('An unfinished poll, not attached yet')).toBeNull();
+
     fireEvent.click(screen.getByRole('button', { name: 'Attach a poll' }));
     type('Choice 1', 'Sat');
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape', isComposing: true });
+    expect(screen.queryByRole('dialog')).not.toBeNull();
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    expect(screen.getByLabelText<HTMLInputElement>('Choice 1').value).toBe('Sat');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('An unfinished poll, not attached yet')).not.toBeNull();
+    expect(draft()).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue writing' }));
+    expect(screen.getByLabelText<HTMLInputElement>('Choice 1').value).toBe('Sat');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a poll' }));
+    expect(screen.getByLabelText<HTMLInputElement>('Choice 1').value).toBe('');
+
+    type('Choice 1', 'Sat');
+    close();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard the unfinished poll' }));
+    expect(screen.queryByRole('button', { name: 'Attach a poll' })).not.toBeNull();
+});
+
+test('changes held for an attached poll go with it when its post is sent', () => {
+    const attached: PollDraft = { question: 'Which day?', options: ['Sat', 'Sun'], multiple: false, names: true, closes_at: null };
+    const { rerender } = renderWithProviders(<PollField draft={attached} onChange={() => {}} errors={{}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    type('Choice 1', 'Fri');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText('Unfinished changes, not in the poll yet')).not.toBeNull();
+
+    rerender(<PollField draft={null} onChange={() => {}} errors={{}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a poll' }));
+    expect(screen.getByLabelText<HTMLInputElement>('Choice 1').value).toBe('');
+});
+
+test('choices are written as one text, and what does not fit is said and not cut', () => {
+    renderWithProviders(<Host />);
+    const attach = () => fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a poll' }));
+    type('Question', 'Which day?');
+    type('Choice 1', 'Sat');
+    fireEvent.click(screen.getByRole('button', { name: 'Write them all at once' }));
+    const text = () => screen.getByLabelText<HTMLTextAreaElement>('Choices, one a line');
+    expect(text().value).toBe('Sat');
+
+    type('Choices, one a line', Array.from({ length: 11 }, (_, index) => `Day ${index}`).join('\n'));
+    attach();
+    expect(screen.getByRole('alert').textContent).toContain('There are 11 now.');
+    fireEvent.click(screen.getByRole('button', { name: 'Write them one by one' }));
+    expect(screen.getByLabelText<HTMLInputElement>('Choice 11').value).toBe('Day 10');
+    fireEvent.click(screen.getByRole('button', { name: 'Write them all at once' }));
+
+    type('Choices, one a line', `Sat\n${'a'.repeat(61)}`);
+    attach();
+    expect(screen.getByRole('alert').textContent).toContain('up to 60 characters');
+    type('Choices, one a line', ' Sat\n\nSun\n');
+    attach();
+    expect(draft().options).toEqual(['Sat', 'Sun']);
+});
+
+test('several lines pasted into a choice become a choice each, and one line is left to the browser', () => {
+    renderWithProviders(<Host />);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a poll' }));
+    const paste = (text: string) => fireEvent.paste(screen.getByLabelText('Choice 2'), { clipboardData: { getData: () => text } });
+    type('Choice 1', 'Fri');
+    expect(paste('Sat\n')).toBe(true);
+    expect(paste('Sat\nSun\nMon')).toBe(false);
+    expect(screen.getAllByLabelText<HTMLInputElement>(/^Choice \d+$/).map((field) => field.value)).toEqual(['Fri', 'Sat', 'Sun', 'Mon']);
 });
 
 test('a poll written before polls were switched off can still be taken off', () => {

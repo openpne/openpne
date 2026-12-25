@@ -1,12 +1,11 @@
 import { usePage } from '@inertiajs/react';
 import { ChartColumn, Paperclip } from 'lucide-react';
-import { type ReactNode, useRef, useState } from 'react';
-import { AttachedPoll, PollDialog } from '@/components/polls/poll-field';
+import type { ReactNode } from 'react';
+import { usePollWriting } from '@/components/polls/poll-field';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import type { PollDraft } from '@/lib/polls/types';
-import { pollErrorIn } from '@/lib/polls/votes';
 import type { PageProps } from '@/types';
 
 interface CommentToolsProps {
@@ -26,13 +25,12 @@ interface CommentToolsProps {
 export function CommentTools({ attach, poll, onPoll, errors, children }: CommentToolsProps) {
     const t = useT();
     const { enabledFeatures } = usePage<PageProps>().props;
-    const [writingPoll, setWritingPoll] = useState(false);
-    const editPoll = useRef<HTMLButtonElement>(null);
+    const writing = usePollWriting({ draft: poll, onChange: onPoll, errors });
 
     return (
         <>
             {/* Switched off meanwhile, a poll already written still has to be seen, to be taken off. */}
-            {poll !== null && <AttachedPoll editButton={editPoll} draft={poll} error={pollErrorIn(errors)} onEdit={() => setWritingPoll(true)} onRemove={() => onPoll(null)} />}
+            {writing.row}
             <div className="flex flex-wrap items-center gap-2">
                 <div className="-ml-2 flex">
                     {attach !== undefined && (
@@ -42,9 +40,9 @@ export function CommentTools({ attach, poll, onPoll, errors, children }: Comment
                             </Button>
                         </Tip>
                     )}
-                    {enabledFeatures.polls && poll === null && (
+                    {enabledFeatures.polls && writing.row === null && (
                         <Tip label={t('Attach a poll')}>
-                            <Button variant="ghost" size="icon" tone="muted" onClick={() => setWritingPoll(true)}>
+                            <Button variant="ghost" size="icon" tone="muted" onClick={writing.write}>
                                 <ChartColumn className="size-5" aria-hidden />
                             </Button>
                         </Tip>
@@ -52,7 +50,7 @@ export function CommentTools({ attach, poll, onPoll, errors, children }: Comment
                 </div>
                 <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1">{children}</div>
             </div>
-            {writingPoll && <PollDialog draft={poll} focusAfter={editPoll} onDone={onPoll} onClose={() => setWritingPoll(false)} />}
+            {writing.dialog}
         </>
     );
 }
