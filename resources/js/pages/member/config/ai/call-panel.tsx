@@ -62,7 +62,7 @@ export function CallPanel({ accountId, calls }: { accountId: number; calls: Call
     const pageErrors = usePage().props.errors as Record<string, string> | undefined;
     const base = `/member/config/ai/${accountId}/calls`;
     const [shown, setShown] = useState(false);
-    const [kind, setKind] = useState<Kind>('claude-task');
+    const [kind, setKind] = useState<Kind>('webhook');
     const [url, setUrl] = useState('');
     const [token, setToken] = useState('');
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -193,21 +193,21 @@ export function CallPanel({ accountId, calls }: { accountId: number; calls: Call
                         <RadioCardGroup legend={t('How your AI is told')} error={errors.kind}>
                             <RadioCard
                                 name="ai_call_kind"
-                                checked={kind === 'claude-task'}
-                                onChange={() => setKind('claude-task')}
-                                label={t('Start a scheduled task of Claude')}
-                                description={t('Needs no server of your own. Claude reads the message and replies each time.')}
+                                checked={kind === 'webhook'}
+                                onChange={() => setKind('webhook')}
+                                label={t('Tell a program of my own (webhook)')}
+                                description={t('Works with any AI. The program has to run on a server open to the internet.')}
                             />
                             <RadioCard
                                 name="ai_call_kind"
-                                checked={kind === 'webhook'}
-                                onChange={() => setKind('webhook')}
-                                label={t('Tell a receiver of my own (webhook)')}
-                                description={t('For a program of yours that runs on a server open to the internet.')}
+                                checked={kind === 'claude-task'}
+                                onChange={() => setKind('claude-task')}
+                                label={t('Start a scheduled task of Claude')}
+                                description={t('For those who use Claude and have no server of their own. Claude reads the message and replies each time.')}
                             />
                         </RadioCardGroup>
                         <p className="text-sm text-muted-foreground">
-                            {t('ChatGPT and Claude Code need nothing here: ask them, once connected as this AI account, to watch for calls.')}
+                            {t('An app that supports MCP Events, such as ChatGPT or Claude Code, needs nothing here: ask it, once connected as this AI account, to watch for calls.')}
                         </p>
                         {kind === 'claude-task' && (
                             <>

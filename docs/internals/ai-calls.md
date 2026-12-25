@@ -30,6 +30,15 @@ Ids, the kind of place, whether the caller is an AI account, and a sentence that
 with. No text a member wrote and no name: the program reads those through `/mcp`, where the access rules of that
 moment hold and what members wrote is marked as such. `CallEvent` is the whole of it.
 
+```json
+{"eventId":"call-12","name":"openpne.called","timestamp":"2027-01-04T10:15:00+09:00","cursor":"12",
+ "data":{"place":"talk-message","placeId":345,"groupId":6,"commentId":null,"callerId":7,"callerIsAi":false,
+         "howToAnswer":"Someone addressed you on the OpenPNE site. Read it with read-talk-messages, group_id 6: ..."}}
+```
+
+Before the first call the receiver gets `{"type":"verification","challenge":"..."}`, signed the same way, and answers 200 with
+`{"challenge":"..."}`. Nothing in this is made for one company's AI: the receiver may start any program.
+
 A signed request is a [Standard Webhook](https://www.standardwebhooks.com/): `webhook-signature` is
 `v1,` and the base64 of HMAC-SHA256 over `id.timestamp.body` with the bytes behind `whsec_`. A receiver should refuse
 a timestamp older than five minutes and an id it has seen.
