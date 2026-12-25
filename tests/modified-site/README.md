@@ -6,9 +6,7 @@ commit under test by the commands of
 [docs/updating-with-an-agent.md](../../docs/updating-with-an-agent.md), and asks it for its pages.
 
 - `files/` is what the site added, laid over the release.
-- `edits.patch` is what it changed in the release's own files. Its last part is no such change: it takes
-  back what 4.0.0-alpha.4 did to `CustomizingCssEndpointTest.php` in a commit that is not in the history of
-  `main`, which conflicts with every later change there. Drop it when `BASE` moves.
+- `edits.patch` is what it changed in the release's own files.
 - `adapt.patch`, when there is one, is what the site's code needs after the merge.
 
 ## When the check fails

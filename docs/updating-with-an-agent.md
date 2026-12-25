@@ -131,9 +131,15 @@ release on another:
 git rev-parse 'vNEW^{commit}'
 grep '^sha=' /path/to/openpne-NEW/RELEASE
 git branch site-OLD
-git switch -c site-NEW
-git merge vNEW
+git switch -c release-NEW vNEW
+git merge -s ours -m "NEW, which follows OLD" vOLD
+git switch -c site-NEW site-OLD
+git merge -m "The site's changes on NEW" release-NEW   # not git merge vNEW, see below
 ```
+
+The first merge, `-s ours`, changes no file: `release-NEW` holds the release as it is. It tells git that
+`NEW` comes after `OLD`, which the tags alone may not say: a release can carry copies of fixes that the next
+one has in another form. `git merge vNEW` would then report conflicts in files the site never changed.
 
 For each conflict, read the site's reason for its change and the release's (`git log -p vOLD..vNEW --
 <file>`), and keep both. For `composer.lock` and `package-lock.json`, take the release's file, and add

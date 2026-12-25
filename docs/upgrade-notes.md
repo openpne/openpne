@@ -11,8 +11,6 @@ the rest. Class names leave out the leading `App\`.
 
 ## 4.0.0-alpha.6
 
-- **Coming from 4.0.0-alpha.4**, the merge reports a conflict in `tests/Feature/Design/CustomizingCssEndpointTest.php` also where the
-  site did not touch it. Take the release's file.
 - **The admin panel no longer uses Filament.** `app/Filament`, `AdminPanelProvider`, the views in `resources/views/filament`
   and the packages `filament/filament` and `livewire/livewire` are gone, and the panel is React: a class in `app/Admin` for
   what a screen holds and a page in `resources/js/admin/pages`. The addresses of OpenPNE's own screens stay. The items below
