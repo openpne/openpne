@@ -4,7 +4,7 @@ namespace App\Features\DirectMessage\Serializers;
 
 use App\Features\DirectMessage\ConversationCursor;
 use App\Features\DirectMessage\ConversationPage;
-use App\Features\Stickers\PictureSticker;
+use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
 use App\Files\PostAttachments;
 use App\LinkCard\BodyAttachments;
@@ -32,8 +32,7 @@ class ConversationMessageSerializer
             'cursor' => (string) ConversationCursor::of($message),
             // A legacy row may hold a null body (subject only), which is a message all the same.
             'body' => (string) $message->body,
-            'sticker' => $message->sticker,
-            'stickerPicture' => PictureSticker::drawn($message->pictureSticker),
+            ...SentSticker::of($message),
             'subject' => $message->subject === null ? null : (string) $message->subject,
             'videos' => BodyAttachments::videos($message->body),
             'createdAt' => self::instant($message->created_at),

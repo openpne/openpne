@@ -16,7 +16,7 @@ class RecentReplies
     /** OpenPNE 3 showed the last ten under a row and offered the rest behind 以前のコメントを見る. */
     public const LIMIT = 10;
 
-    public const WITH = ['member.avatar.file', 'mentions', 'tags', 'linkCard.image'];
+    public const WITH = ['member.avatar.file', 'mentions', 'tags', 'linkCard.image', 'pictureSticker.file'];
 
     /** @param  Collection<int, TimelinePost>  $posts */
     public function __invoke(Collection $posts): void

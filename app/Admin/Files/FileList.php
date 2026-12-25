@@ -86,7 +86,7 @@ final class FileList extends AdminList
             'createdAt' => self::time($record->created_at),
             'takes' => match ($record->related_entity_type) {
                 'siteReaction' => __('This is the picture of a reaction. The reaction goes with it, and is also taken away from everything members gave it to.'),
-                'sticker' => __('This is the picture of a sticker. The sticker goes with it, and messages sent as it show its name instead.'),
+                'sticker' => __('This is the picture of a sticker. The sticker goes with it, and what was sent as it shows its name instead.'),
                 default => null,
             },
         ];

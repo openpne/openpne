@@ -21,6 +21,7 @@ use App\Features\Polls\Serializers\PollSerializer;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
+use App\Features\Stickers\WordSticker;
 use App\Files\AttachmentShape;
 use App\Files\ImageEdit;
 use App\Files\PostAttachments;
@@ -146,6 +147,7 @@ class GroupEventController extends Controller
                     'event' => GroupEventSerializer::detail($found, $viewer, $reactions->of($viewer, $found)),
                     'thread' => GroupEventSerializer::thread($thread, $viewer, $reactions($viewer, GroupEventComment::class, $thread->comments->modelKeys())),
                     'canComment' => $canComment,
+                    'stickers' => $canComment ? WordSticker::offeredIn($found->group, $viewer) : null,
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                     'canEdit' => GroupEventAccess::canEditEvent($found, $viewer),

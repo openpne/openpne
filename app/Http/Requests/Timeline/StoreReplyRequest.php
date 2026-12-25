@@ -5,10 +5,13 @@ namespace App\Http\Requests\Timeline;
 use App\Features\Polls\PollDraft;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\Concerns\PollRules;
+use App\Http\Requests\Concerns\SendsSticker;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreReplyRequest extends FormRequest
 {
+    use SendsSticker;
+
     protected function prepareForValidation(): void
     {
         if (is_string($this->input('body'))) {

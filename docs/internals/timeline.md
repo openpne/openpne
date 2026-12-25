@@ -168,6 +168,9 @@ visibility and the thread stay as they are.
   "Edited". The earlier words are not kept. An imported body may hold CRLF or outer spaces that no form
   sends back, so losing those alone is not an edit
   ([`EditedBody`](../../app/Support/EditedBody.php), which group talk shares).
+- **A reply sent as a sticker** follows the rule of a talk message
+  ([stickers.md](stickers.md#sending-never-fails-for-the-look)): it stays one while the new words fit, and a
+  picture is not edited.
 - **Nobody is notified**, a member the edit newly mentions included: an edit that could notify would let
   one post call people again and again. A notification still queued for a mention the edit took out is
   not delivered.

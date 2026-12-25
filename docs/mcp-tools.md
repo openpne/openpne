@@ -178,6 +178,7 @@ Comments on the diary entries open to the whole membership, across every author 
   - `id` (integer)
   - `number` (integer)
   - `body` (string)
+  - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
   - `poll` (object or null): The poll drawn under the body, with its results so far; null without one. A post written with no words has the question for its body.
     - `pollId` (integer)
     - `question` (string)
@@ -322,6 +323,7 @@ The timeline as you see it, the newest post first: posts for all members, your f
 - `posts` (array of objects)
   - `timelinePostId` (integer)
   - `body` (string)
+  - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
   - `poll` (object or null): The poll drawn under the body, with its results so far; null without one. A post written with no words has the question for its body.
     - `pollId` (integer)
     - `question` (string)
@@ -384,6 +386,7 @@ Comments on the group board topics you may read, across every such board and old
   - `id` (integer)
   - `number` (integer)
   - `body` (string)
+  - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
   - `poll` (object or null): The poll drawn under the body, with its results so far; null without one. A post written with no words has the question for its body.
     - `pollId` (integer)
     - `question` (string)
@@ -563,6 +566,7 @@ Add a comment to a diary you can read, as yourself. The entry's author is notifi
   - `id` (integer)
   - `number` (integer)
   - `body` (string)
+  - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
   - `poll` (object or null): The poll drawn under the body, with its results so far; null without one. A post written with no words has the question for its body.
     - `pollId` (integer)
     - `question` (string)
@@ -614,7 +618,7 @@ Say something in a group talk room you belong to. The message is posted as you, 
 - `message` (object)
   - `id` (integer)
   - `body` (string)
-  - `sticker` (string or null): null for an ordinary message. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
+  - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
   - `poll` (object or null): The poll drawn under the body, with its results so far; null without one. A post written with no words has the question for its body.
     - `pollId` (integer)
     - `question` (string)
@@ -699,6 +703,7 @@ One diary in full — its whole body as plain text, and its whole comment thread
     - `id` (integer)
     - `number` (integer)
     - `body` (string)
+    - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
     - `poll` (object or null): The poll drawn under the body, with its results so far; null without one. A post written with no words has the question for its body.
       - `pollId` (integer)
       - `question` (string)
@@ -826,7 +831,7 @@ One page of your direct-message conversation with a member, oldest message first
 - `messages` (array of objects)
   - `id` (integer)
   - `body` (string)
-  - `sticker` (string or null): null for an ordinary message. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
+  - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
   - `subject` (string or null)
   - `authorId` (integer or null)
   - `authorName` (string or null)
@@ -917,6 +922,7 @@ One group event — when and where it is held, its deadline and capacity, its wh
     - `id` (integer)
     - `number` (integer)
     - `body` (string)
+    - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
     - `poll` (object or null): The poll drawn under the body, with its results so far; null without one. A post written with no words has the question for its body.
       - `pollId` (integer)
       - `question` (string)
@@ -1125,7 +1131,7 @@ One page of a group talk room, oldest message first. Read the newest page, then 
 - `messages` (array of objects)
   - `id` (integer)
   - `body` (string)
-  - `sticker` (string or null): null for an ordinary message. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
+  - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
   - `poll` (object or null): The poll drawn under the body, with its results so far; null without one. A post written with no words has the question for its body.
     - `pollId` (integer)
     - `question` (string)
@@ -1188,6 +1194,7 @@ One timeline post and one page of the replies to it, oldest first. The id of a r
 - `post` (object)
   - `timelinePostId` (integer)
   - `body` (string)
+  - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
   - `poll` (object or null): The poll drawn under the body, with its results so far; null without one. A post written with no words has the question for its body.
     - `pollId` (integer)
     - `question` (string)
@@ -1219,6 +1226,7 @@ One timeline post and one page of the replies to it, oldest first. The id of a r
   - `replies` (array of objects)
     - `timelinePostId` (integer)
     - `body` (string)
+    - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
     - `poll` (object or null): The poll drawn under the body, with its results so far; null without one. A post written with no words has the question for its body.
       - `pollId` (integer)
       - `question` (string)
@@ -1346,6 +1354,7 @@ One group board topic — its whole body as plain text and one page of its comme
     - `id` (integer)
     - `number` (integer)
     - `body` (string)
+    - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
     - `poll` (object or null): The poll drawn under the body, with its results so far; null without one. A post written with no words has the question for its body.
       - `pollId` (integer)
       - `question` (string)
@@ -1465,7 +1474,7 @@ Write to a member one-to-one, as you. The message lands in your conversation wit
 - `message` (object)
   - `id` (integer)
   - `body` (string)
-  - `sticker` (string or null): null for an ordinary message. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
+  - `sticker` (string or null): null for ordinary words. "words": sent as a sticker of its words, which are the body. "picture": sent as a picture sticker, whose name is the body; the sender picked it and did not type the name.
   - `subject` (string or null)
   - `authorId` (integer or null)
   - `authorName` (string or null)

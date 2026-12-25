@@ -31,7 +31,7 @@ const comment: DiaryComment = {
     body: 'Thanks for writing this',
     images: [],
     files: [],
-    linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
+    sticker: null, stickerPicture: null, linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-19T10:00:00+09:00',
     deletable: false,

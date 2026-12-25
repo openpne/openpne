@@ -18,6 +18,7 @@ export function StickerPanel({
     onWords,
     onSend,
     onSendPicture,
+    className,
 }: {
     id: string;
     offered: OfferedStickers;
@@ -30,6 +31,7 @@ export function StickerPanel({
     onWords: (words: string) => void;
     onSend: (look: string) => void;
     onSendPicture: (picture: OfferedPicture) => void;
+    className?: string;
 }) {
     const t = useT();
     const { pictures, manageUrl } = offered;
@@ -42,7 +44,7 @@ export function StickerPanel({
     const open = tabs.some(({ key }) => key === tab) ? tab : 'words';
 
     return (
-        <div id={id} role="group" aria-label={t('Stickers')} className="mb-2 max-h-[45vh] overflow-y-auto overscroll-contain rounded-lg border border-border bg-muted/40 p-2">
+        <div id={id} role="group" aria-label={t('Stickers')} className={cn('max-h-[45vh] overflow-y-auto overscroll-contain rounded-lg border border-border bg-muted/40 p-2', className)}>
             {tabs.length > 1 && (
                 <div role="group" aria-label={t('Kind of sticker')} className="mb-2 flex gap-1 border-b border-border">
                     {tabs.map(({ key, label }) => (

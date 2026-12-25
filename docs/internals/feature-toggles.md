@@ -35,9 +35,9 @@ where it is attached.
 the pin test requires it of every route whose name holds `.reactions.`. Off, it empties the chips and
 the vocabulary a page is handed ([reactions.md](reactions.md#the-vocabulary)).
 
-`stickers` gates the screen where a group's pictures are registered, beside `group` and `groupTalk`. Off,
-the composers are not handed anything to offer, a look sent all the same is dropped and a picture refused,
-while a message already sent keeps its own ([stickers.md](stickers.md)).
+`stickers` gates the screen where a group's pictures are registered, beside `group`. Off,
+the composers and the comment forms are not handed anything to offer, a look sent all the same is dropped and
+a picture refused, while what was already sent keeps its own ([stickers.md](stickers.md)).
 
 `polls` gates every `/polls/` route. Off, no form offers one and none is drawn, a post sent
 with one all the same is refused, and those made before come back with the unit. The unit of the post a

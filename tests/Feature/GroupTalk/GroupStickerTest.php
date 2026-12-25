@@ -91,20 +91,21 @@ class GroupStickerTest extends TalkTestCase
         $this->assertSame($files, File::count());
     }
 
-    public function test_there_is_no_screen_with_stickers_or_talk_switched_off_nor_on_classic(): void
+    public function test_there_is_no_screen_with_stickers_switched_off_nor_on_classic(): void
     {
         $this->actingAs($this->adminOf($this->talk));
 
-        foreach ([SnsSettingKey::FeatureStickersEnabled, SnsSettingKey::FeatureGroupTalkEnabled] as $switch) {
-            $this->setSnsSetting($switch, false);
-            $this->get($this->url)->assertNotFound();
-            $this->setSnsSetting($switch, true);
-        }
+        $this->setSnsSetting(SnsSettingKey::FeatureStickersEnabled, false);
+        $this->get($this->url)->assertNotFound();
+        $this->setSnsSetting(SnsSettingKey::FeatureStickersEnabled, true);
+        // The board's comments still take them.
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupTalkEnabled, false);
+        $this->get($this->url)->assertOk();
         config(['openpne.surface_mode' => 'classic_default']);
         $this->get($this->url)->assertRedirect("/groups/{$this->talk->getKey()}");
     }
 
-    public function test_a_groups_picture_is_seen_by_whoever_may_read_its_talk_and_the_sites_by_members(): void
+    public function test_a_groups_picture_is_seen_by_whoever_may_read_the_group_and_the_sites_by_anyone(): void
     {
         $closed = $this->group(TopicReadAccess::MembersOnly);
         $ours = Sticker::factory()->create(['group_id' => $closed->getKey()])->file->refresh();
@@ -114,9 +115,12 @@ class GroupStickerTest extends TalkTestCase
         $this->assertTrue(Gate::forUser($member)->allows('view', $ours));
         $this->assertFalse(Gate::forUser($outsider)->allows('view', $ours));
         $this->assertTrue(Gate::forUser($outsider)->allows('view', $site));
-        $this->assertFalse(Gate::forUser(null)->allows('view', $site));
+        $this->assertFalse(Gate::forUser(null)->allows('view', $ours));
+        $this->assertTrue(Gate::forUser(null)->allows('view', $site));
 
         $this->setSnsSetting(SnsSettingKey::FeatureGroupTalkEnabled, false);
+        $this->assertTrue(Gate::forUser($member)->allows('view', $ours));
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupEnabled, false);
         $this->assertFalse(Gate::forUser($member)->allows('view', $ours));
         $this->assertTrue(Gate::forUser($member)->allows('view', $site));
     }
