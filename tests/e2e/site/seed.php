@@ -133,6 +133,12 @@ foreach ($groups as $n => $group) {
     }
 }
 
+// An AI account's name keeps room for its mark, so its rows are laid out apart from a person's.
+$assistant = Member::factory()->aiAccount($friends[0])->create(['name' => '集まりの予定と持ち物を毎週まとめてお知らせする案内係']);
+$run(JoinGroup::class, $assistant, $groups[0]);
+$run(CreateTopic::class, $assistant, $groups[0], new GroupTopicFormData('今週の予定と持ち物のまとめ', "まとめました。\n{$url}"));
+$run(CreateEvent::class, $assistant, $groups[0], new GroupEventFormData('来月の下見の集まり', "駅に集合です。\n{$url}", now()->addMonth()->toDateString(), '10時', '高尾山口駅の改札', null, 20));
+
 foreach ([$reader, ...$friends] as $n => $author) {
     Date::setTestNow($n % 2 === 0 ? null : $lastYear);
     $diary = $run(CreateDiary::class, $author, new DiaryFormData('朝早く起きて山に登り、下りてから温泉に入ってきた長い一日のこと', "よく晴れました。\n{$url}", Visibility::Members), $n === 0 ? [UploadedFile::fake()->image('山頂.png', 320, 240)] : []);
@@ -155,8 +161,8 @@ foreach ($friends as $friend) {
 echo json_encode($signIn($reader) + ['records' => [
     'friend' => $friends[0]->id,
     'group' => $groups[0]->id,
-    'topic' => $groups[0]->topics()->value('id'),
-    'event' => $groups[0]->events()->value('id'),
+    'topic' => $groups[0]->topics()->min('id'),
+    'event' => $groups[0]->events()->min('id'),
     'diary' => $diary->id,
     'post' => $post->id,
     'message' => $message->id,
