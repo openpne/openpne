@@ -194,8 +194,15 @@ digest from the settings cache. Saving the CSS, `OPENPNE_OPERATOR_RAW_HTML` and 
 once; a release that changes how the CSS is filtered does within the hour that cache lives.
 
 The shipped rules leave responses from `index.php` alone. Compressing a page that carries a CSRF
-token next to reflected input is the BREACH side channel, so whether to compress dynamic responses
-is the operator's decision.
+token, or anything else private, next to reflected input is the BREACH side channel, so whether to
+compress dynamic responses is the operator's decision. Two things to know when making it:
+
+- **Compress only what the site's own pages or the member asked for**: a request whose `Sec-Fetch-Site`
+  is `same-origin` or `none`. The side channel needs another site to make the browser send the request,
+  and such a request says `cross-site` or `same-site`. Leave one without the header uncompressed too.
+- **A CDN or proxy in front may compress what the server did not.** `no-transform` in `Cache-Control`
+  asks it not to; add it to the answers left uncompressed, keeping the directives the application sent.
+  Not every proxy heeds it, so look at the `Content-Encoding` a browser receives.
 
 ## Apache .htaccess files
 
