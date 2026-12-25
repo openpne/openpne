@@ -173,6 +173,14 @@ how the web server sends them decides how long that visit takes. Three things ar
 and `mod_setenvif` are loaded, and nothing where they are not. Any other server (nginx, Caddy) needs
 the same three rules in its own configuration.
 
+A build also puts a brotli copy beside each script and stylesheet there
+([`brotliCopies()`](../../resources/js/build/brotli-copies.ts)), `app-….js.br` beside `app-….js`, about 14%
+smaller than what gzip makes of it at level 6. The `.htaccess` answers with the copy where the browser takes brotli,
+which browsers do over HTTPS alone, and `mod_rewrite`, `mod_mime` and `mod_headers` are loaded. LiteSpeed reads the same file and is left
+out by its name, as it may pass over the rule that labels the copy, and the scripts would then not run. nginx sends the copies
+with `brotli_static on;`, from a module of its own ([installing.md](../installing.md)). A server that knows nothing of
+them goes on with the plain files.
+
 The scripts and stylesheets the Classic screens load from elsewhere under `public/` keep their paths
 and are linked with a `?v=` digest of the file's bytes keyed with the application key
 (`versioned_asset()`). A file whose bytes are new has a URL no cache has seen, so a page from a new

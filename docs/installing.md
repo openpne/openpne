@@ -362,6 +362,8 @@ server {
 
     location /build/assets/ {
         try_files $uri =404;
+        # Optional: send the smaller brotli copies the release has. First: sudo apt install libnginx-mod-http-brotli-static
+        # brotli_static on;
         add_header Cache-Control "public, max-age=31536000, immutable";
         add_header X-Content-Type-Options nosniff;
     }
