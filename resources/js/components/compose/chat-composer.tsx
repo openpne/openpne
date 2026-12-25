@@ -483,7 +483,7 @@ export function ChatComposer({
                     )}
                     {takesPoll && (
                         <Tip label={t('Attach a poll')}>
-                            <Button variant="ghost" size="icon" tone="muted" onClick={pollWriting.write} disabled={sending} className="shrink-0">
+                            <Button ref={pollWriting.start} variant="ghost" size="icon" tone="muted" onClick={pollWriting.write} disabled={sending} className="shrink-0">
                                 <ChartColumn className="size-5" aria-hidden />
                             </Button>
                         </Tip>

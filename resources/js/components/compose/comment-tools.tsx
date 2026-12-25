@@ -42,7 +42,7 @@ export function CommentTools({ attach, poll, onPoll, errors, children }: Comment
                     )}
                     {enabledFeatures.polls && writing.row === null && (
                         <Tip label={t('Attach a poll')}>
-                            <Button variant="ghost" size="icon" tone="muted" onClick={writing.write}>
+                            <Button ref={writing.start} variant="ghost" size="icon" tone="muted" onClick={writing.write}>
                                 <ChartColumn className="size-5" aria-hidden />
                             </Button>
                         </Tip>

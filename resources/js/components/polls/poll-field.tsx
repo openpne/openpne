@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { ChartColumn, X } from 'lucide-react';
-import { type ClipboardEvent, type CSSProperties, type FormEvent, type ReactNode, type RefObject, useId, useRef, useState } from 'react';
+import { type ClipboardEvent, type CSSProperties, type FormEvent, type ReactNode, type RefObject, useId, useMemo, useRef, useState } from 'react';
 import { useSiteZoneHint } from '@/components/timestamp';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
@@ -19,7 +19,7 @@ import type { PageProps } from '@/types';
 export function PollField({ draft, onChange, errors }: { draft: PollDraft | null; onChange: (draft: PollDraft | null) => void; errors: Partial<Record<string, string>> }) {
     const t = useT();
     const { enabledFeatures } = usePage<PageProps>().props;
-    const { row, dialog, write } = usePollWriting({ draft, onChange, errors });
+    const { row, dialog, write, start } = usePollWriting({ draft, onChange, errors });
 
     // Switched off meanwhile, a poll already written still has to be seen, to be taken off.
     if (!enabledFeatures.polls && row === null) {
@@ -29,7 +29,7 @@ export function PollField({ draft, onChange, errors }: { draft: PollDraft | null
     return (
         <div>
             {row ?? (
-                <Button variant="outline" onClick={write}>
+                <Button ref={start} variant="outline" onClick={write}>
                     <ChartColumn className="size-4" aria-hidden />
                     {t('Attach a poll')}
                 </Button>
@@ -41,21 +41,27 @@ export function PollField({ draft, onChange, errors }: { draft: PollDraft | null
 
 /**
  * What a form shows of the poll it writes: `row` for one attached or left half-written, null without either,
- * and `dialog`, which `write` opens. Closed other than by Cancel, the dialog keeps what was written, so that
+ * and `dialog`, which `write` opens. `start` is for the button that begins one, where the focus goes once the row
+ * is gone. Closed other than by Cancel, the dialog keeps what was written, so that
  * the page under it can be read and copied from.
  */
-export function usePollWriting({ draft, onChange, errors, disabled = false }: { draft: PollDraft | null; onChange: (draft: PollDraft | null) => void; errors: Partial<Record<string, string>>; disabled?: boolean }): { row: ReactNode; dialog: ReactNode; write: () => void } {
+export function usePollWriting({ draft, onChange, errors, disabled = false }: { draft: PollDraft | null; onChange: (draft: PollDraft | null) => void; errors: Partial<Record<string, string>>; disabled?: boolean }): { row: ReactNode; dialog: ReactNode; write: () => void; start: RefObject<HTMLButtonElement | null> } {
     const t = useT();
     const edit = useRef<HTMLButtonElement>(null);
+    const start = useRef<HTMLButtonElement>(null);
+    // Asked once the dialog is gone, when the row may have gone with it.
+    const focusAfter = useMemo(() => ({ get current() { return edit.current ?? start.current; } }), []);
     const [begun, setBegun] = useState<{ open: boolean; onAttached: boolean } | null>(null);
-    // Changes to a poll that has since gone with its post are not a poll for the next one.
-    const writing = begun !== null && begun.onAttached && draft === null ? null : begun;
+    // Changes put aside to a poll that has since gone with its post are not a poll for the next one.
+    const writing = begun !== null && !begun.open && begun.onAttached && draft === null ? null : begun;
     const unfinished = writing !== null && !writing.open;
-    const error = pollErrorIn(errors);
+    // The refusal is of the poll that was sent, and not of one begun since.
+    const error = draft === null ? null : pollErrorIn(errors);
     const write = () => setBegun({ open: true, onAttached: draft !== null });
 
     return {
         write,
+        start,
         row:
             draft === null && !unfinished ? null : (
                 <div>
@@ -80,6 +86,7 @@ export function usePollWriting({ draft, onChange, errors, disabled = false }: { 
                                     if (draft !== null) {
                                         onChange(null);
                                     }
+                                    requestAnimationFrame(() => start.current?.focus({ preventScroll: true }));
                                 }}
                             >
                                 <X className="size-4" aria-hidden />
@@ -94,7 +101,7 @@ export function usePollWriting({ draft, onChange, errors, disabled = false }: { 
                 </div>
             ),
         dialog: writing !== null && (
-            <PollDialog open={writing.open} draft={draft} focusAfter={edit} onDone={onChange} onLeave={() => setBegun({ ...writing, open: false })} onEnd={() => setBegun(null)} />
+            <PollDialog open={writing.open} draft={draft} focusAfter={focusAfter} onDone={onChange} onLeave={() => setBegun({ open: false, onAttached: draft !== null })} onEnd={() => setBegun(null)} />
         ),
     };
 }
@@ -223,7 +230,6 @@ function PollDialog({ open, draft, focusAfter, onDone, onLeave, onEnd }: { open:
                                             className="col-start-1 row-start-(--line)"
                                             style={{ '--line': index + 1 } as CSSProperties}
                                             value={option.value}
-                                            maxLength={POLL_LIMITS.label}
                                             autoComplete="off"
                                             aria-label={t('Choice :number', { number: index + 1 })}
                                             onChange={(event) => setOptions(options.map((other) => (other === option ? { ...other, value: event.target.value } : other)))}

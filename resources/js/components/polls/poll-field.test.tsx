@@ -104,6 +104,19 @@ test('changes held for an attached poll go with it when its post is sent', () =>
     expect(screen.getByLabelText<HTMLInputElement>('Choice 1').value).toBe('');
 });
 
+test('a dialog open as its poll is sent stays, and what it holds becomes a poll of its own', () => {
+    const attached: PollDraft = { question: 'Which day?', options: ['Sat', 'Sun'], multiple: false, names: true, closes_at: null };
+    const { rerender } = renderWithProviders(<PollField draft={attached} onChange={() => {}} errors={{}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    type('Choice 1', 'Fri');
+    rerender(<PollField draft={null} onChange={() => {}} errors={{ poll: 'Not here.' }} />);
+    expect(screen.getByLabelText<HTMLInputElement>('Choice 1').value).toBe('Fri');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText('An unfinished poll, not attached yet')).not.toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+});
+
 test('choices are written as one text, and what does not fit is said and not cut', () => {
     renderWithProviders(<Host />);
     const attach = () => fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
@@ -124,6 +137,11 @@ test('choices are written as one text, and what does not fit is said and not cut
     type('Choices, one a line', `Sat\n${'a'.repeat(61)}`);
     attach();
     expect(screen.getByRole('alert').textContent).toContain('up to 60 characters');
+    fireEvent.click(screen.getByRole('button', { name: 'Write them one by one' }));
+    expect(screen.getByLabelText<HTMLInputElement>('Choice 2').maxLength).toBeLessThan(0);
+    attach();
+    expect(screen.getByRole('alert').textContent).toContain('up to 60 characters');
+    fireEvent.click(screen.getByRole('button', { name: 'Write them all at once' }));
     type('Choices, one a line', ' Sat\n\nSun\n');
     attach();
     expect(draft().options).toEqual(['Sat', 'Sun']);

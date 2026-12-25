@@ -144,6 +144,18 @@ test('the poll dialog opens ready to type in, and closed gives the focus back', 
     await expect(page.getByRole('dialog', { name: 'Attach a poll' }).getByLabel('Question')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Attach a poll' })).toBeFocused();
+    // Reopened from its row, which Cancel and the discard take away, it goes to the button that begins one.
+    for (const leave of ['Cancel', 'Discard the unfinished poll']) {
+        await page.getByRole('button', { name: 'Attach a poll' }).click();
+        await page.getByLabel('Question').fill('Which day?');
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('button', { name: 'Continue writing' })).toBeFocused();
+        if (leave === 'Cancel') {
+            await page.keyboard.press('Enter');
+        }
+        await page.getByRole('button', { name: leave }).click();
+        await expect(page.getByRole('button', { name: 'Attach a poll' })).toBeFocused();
+    }
     await writePoll(page, 'Which day?', ['Saturday', 'Sunday']);
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeFocused();
 });
