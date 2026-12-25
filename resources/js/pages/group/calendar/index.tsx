@@ -40,7 +40,7 @@ export default function GroupCalendar() {
     useSiteDay(timezone);
     const today = date.siteDay(new Date().toISOString())!;
     const { from, to, month } = shownWeeks;
-    const [picked, setPicked] = useState(today);
+    const [picked, setPicked] = useState(shownWeeks.day ?? today);
     const [shown, setShown] = useState<Shown | null>(null);
 
     const items = itemsOf(entries, events);

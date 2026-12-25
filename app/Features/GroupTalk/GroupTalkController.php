@@ -5,6 +5,7 @@ namespace App\Features\GroupTalk;
 use App\Features\Group\GroupMembership;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
+use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTalk\Actions\MarkTalkRead;
@@ -38,6 +39,7 @@ use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
+use App\Support\Feature;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use Carbon\CarbonImmutable;
@@ -138,6 +140,7 @@ class GroupTalkController extends Controller
             'page' => GroupMessageSerializer::page($page, $permissions, $reactions($viewer, GroupMessage::class, $page->messages->map(fn (GroupMessage $message): int => (int) $message->getKey())->all()), $replies($group, $page->messages)),
             'anchor' => $anchor === null ? null : ['messageId' => $anchor->getKey()],
             'canPost' => $permissions->canPost,
+            'canAddToCalendar' => Feature::GroupCalendar->enabled() && GroupCalendarAccess::canWrite($group, $viewer),
             // Only a member holds a cursor or a notification choice, so only a member is offered either.
             'isMember' => $permissions->canPost,
             'joinPending' => ! $permissions->canPost && GroupMembership::isPending($group, $viewer),

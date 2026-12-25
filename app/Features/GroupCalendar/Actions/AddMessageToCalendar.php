@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\GroupCalendar\Actions;
+
+use App\Features\GroupCalendar\Data\CalendarEntryData;
+use App\Features\GroupCalendar\GroupCalendarAccess;
+use App\Features\GroupTalk\TalkReactionVersion;
+use App\Features\GroupTalk\TalkWriteLock;
+use App\Models\GroupCalendarEntry;
+use App\Models\GroupMessage;
+use App\Models\Member;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
+
+/** An entry made from a talk message, which then says that it is in the calendar. */
+class AddMessageToCalendar
+{
+    /** @return GroupMessage|null the message as it now stands, or null where it has been deleted */
+    public function __invoke(Member $author, GroupMessage $message, CalendarEntryData $data): ?GroupMessage
+    {
+        if (! GroupCalendarAccess::canWrite($message->group, $author)) {
+            throw new AuthorizationException;
+        }
+
+        return DB::transaction(function () use ($author, $message, $data): ?GroupMessage {
+            if (! TalkWriteLock::hold($message)) {
+                return null;
+            }
+            // Somebody was first, or it is a second press: what is there stands.
+            if (! GroupCalendarEntry::query()->where('group_message_id', $message->getKey())->lockForUpdate()->exists()) {
+                $message->group->calendarEntries()->create([
+                    'member_id' => $author->getKey(),
+                    'group_message_id' => $message->getKey(),
+                    ...$data->columns(),
+                ]);
+                TalkReactionVersion::bump($message);
+            }
+
+            return GroupMessage::query()->find($message->getKey());
+        }, attempts: 3);
+    }
+}

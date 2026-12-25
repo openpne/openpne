@@ -6,20 +6,27 @@ namespace App\Features\GroupCalendar;
 
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
+use App\Features\GroupCalendar\Actions\AddMessageToCalendar;
 use App\Features\GroupCalendar\Actions\CreateCalendarEntry;
 use App\Features\GroupCalendar\Actions\DeleteCalendarEntry;
 use App\Features\GroupCalendar\Actions\UpdateCalendarEntry;
 use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupCalendar\Serializers\CalendarSerializer;
+use App\Features\GroupTalk\GroupTalkPermissions;
+use App\Features\GroupTalk\Queries\GroupTalkMessages;
+use App\Features\GroupTalk\Queries\ReplyReferences;
+use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupCalendar\CalendarEntryRequest;
 use App\Models\Group;
 use App\Models\GroupCalendarEntry;
+use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\SameOriginReferer;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -65,6 +72,23 @@ class GroupCalendarController extends Controller
         return $this->toWhereItWasSentFrom($request, $group);
     }
 
+    /** Answered as an edit of the message is, for the talk to draw it again where it stands. */
+    public function storeFromMessage(CalendarEntryRequest $request, Group $group, int $message, AddMessageToCalendar $add, ReplyReferences $replies): JsonResponse
+    {
+        $viewer = $this->viewer();
+        abort_unless(GroupPlace::openSections($group, $viewer)['talk'], 404);
+        $found = GroupMessage::query()->whereBelongsTo($group)->findOrFail($message);
+        $found = $add($viewer, $found->setRelation('group', $group), $request->entry())
+            ?? throw ValidationException::withMessages(['title' => __('Someone has deleted this message.')]);
+        $found->load(GroupTalkMessages::WITH);
+
+        return response()->json([
+            // The row keeps the chips it was drawn with.
+            'message' => GroupMessageSerializer::message($found, GroupTalkPermissions::for($group, $viewer), [], $replies->of($group, $found)),
+            'version' => (int) $found->reactions_version,
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
     public function update(CalendarEntryRequest $request, Group $group, int $entry, UpdateCalendarEntry $update): RedirectResponse
     {
         $found = $group->calendarEntries()->find($entry)
@@ -89,7 +113,7 @@ class GroupCalendarController extends Controller
     /** @param  Collection<int, Group>  $groups  those whose calendars the viewer may read */
     private function page(Request $request, Member $viewer, Collection $groups, ?Group $group): Response
     {
-        $window = CalendarWindow::of($request->query('month'));
+        $window = CalendarWindow::of($request->query('month'), $request->query('day'));
         $items = ($this->items)($groups->modelKeys(), $window);
         $added = $request->session()->get(self::ADDED);
         $added = is_int($added)
@@ -104,8 +128,7 @@ class GroupCalendarController extends Controller
                 'canWrite' => GroupCalendarAccess::canWrite($one, $viewer),
             ])->values()->all(),
             'window' => CalendarSerializer::window($window),
-            'entries' => $items['entries']->map(CalendarSerializer::entry(...))->values()->all(),
-            'events' => $items['events']->map(CalendarSerializer::event(...))->values()->all(),
+            ...CalendarSerializer::items($items),
             'cut' => $items['cut'],
             'added' => $added === null ? null : CalendarSerializer::entry($added),
             ...($group === null ? [] : ['openSections' => GroupPlace::openSections($group, $viewer)]),

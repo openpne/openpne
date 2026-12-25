@@ -20,6 +20,8 @@ use App\Features\Group\Queries\SearchGroups;
 use App\Features\Group\Queries\ShowGroup;
 use App\Features\Group\Serializers\GroupPageSerializer;
 use App\Features\Group\Serializers\GroupSerializer;
+use App\Features\GroupCalendar\CalendarWindow;
+use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Queries\RecentGroupEvents;
 use App\Features\GroupTalk\Queries\JoinedTalkRooms;
@@ -63,7 +65,12 @@ class GroupController extends Controller
 
     public function __construct(private readonly ListPendingMembers $pendingList) {}
 
-    public function show(Request $request, int $group, ShowGroup $query, RecentGroupTopics $recentTopics, RecentGroupEvents $recentEvents, LatestGroupMessage $latestMessage, TalkUnreadSnapshot $talkUnread, ConsumeNotificationRows $feedRows): View|InertiaResponse
+    /** What the group page names of its calendar, and how far ahead it looks. */
+    private const UPCOMING = 3;
+
+    private const UPCOMING_DAYS = 60;
+
+    public function show(Request $request, int $group, ShowGroup $query, RecentGroupTopics $recentTopics, RecentGroupEvents $recentEvents, LatestGroupMessage $latestMessage, TalkUnreadSnapshot $talkUnread, ConsumeNotificationRows $feedRows, CalendarItems $calendar): View|InertiaResponse
     {
         $found = $query($group);
         abort_if($found === null, 404);
@@ -126,7 +133,7 @@ class GroupController extends Controller
                     'canViewTalk' => $canViewTalk,
                 ]);
             },
-            SurfaceResolver::MODERN => function () use ($found, $viewer, $role, $isPending, $isTransferNominee, $transferNote, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk, $talkPreview, $talkUnreadCount) {
+            SurfaceResolver::MODERN => function () use ($found, $viewer, $role, $isPending, $isTransferNominee, $transferNote, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk, $talkPreview, $talkUnreadCount, $openSections, $calendar) {
                 $canManage = $role?->canManage() ?? false;
                 $canJoin = $role === null && ! $isPending;
                 $canLeave = $role !== null && $role !== GroupRole::Admin;
@@ -156,6 +163,7 @@ class GroupController extends Controller
                     talkPreview: $preview,
                     talkUnread: $talkUnreadCount,
                     about: GroupSerializer::about($found, $staff),
+                    upcoming: $openSections['calendar'] ? $calendar([(int) $found->getKey()], CalendarWindow::ahead(self::UPCOMING_DAYS), self::UPCOMING) : null,
                 ));
             },
         ]);

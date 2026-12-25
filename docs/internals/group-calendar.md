@@ -51,3 +51,20 @@ a day in it, the line goes to the day that is open. An end before its start (22:
 it. Words for a repeat ("every Wednesday") are left there too, as reading only the Wednesday would quietly make
 one entry out of many. Japanese dates and times are read in the forms people write in chat, and numbers such
 as `1/20` always as month and day.
+
+## From a talk message
+
+Dates are agreed on in talk, so a message can be put in the calendar from its bar or its sheet. Under a message that
+names a day ahead together with a time or its month, the day is offered on a button
+([`from-message.ts`](../../resources/js/pages/group/calendar/from-message.ts)); "tomorrow" alone is not, as it is in half of what
+people say. The words are read in the reader's browser, as of the day they were written, and the member names the entry.
+
+**A message makes one entry** (`group_message_id`, unique), under talk's write lock, so two members pressing at once
+make one and both see it. The message then says that it is in the calendar, and open screens hear of it as of an edit
+([group-talk.md](group-talk.md#the-version-is-the-second-watermark)). The link opens the calendar on that day (`?day=`). A later change or deletion of the entry shows there on the
+next load. An edit of the message does not move the entry, and the entry stays when the message is deleted.
+
+## On the group's page
+
+"Coming up" names the next three in 60 days, entries and events. With nothing planned the section is not there. The list of
+recent events stays beside it: that one is ordered by what was last written, which is where a talk about an event is found.

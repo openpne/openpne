@@ -41,6 +41,8 @@ export interface CalendarWindow {
     to: string;
     /** `Y-m`, or null for the weeks from this one on. */
     month: string | null;
+    /** What a link to one entry asked for. */
+    day: string | null;
 }
 
 /** An entry or an event, as the table and the lists draw both. */

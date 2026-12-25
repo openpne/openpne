@@ -26,7 +26,7 @@ const open = (props: Record<string, unknown> = {}) => {
         timezone: 'Asia/Tokyo',
         group: { id: 7, name: 'Home' },
         groups: [{ id: 7, name: 'Home', canWrite: true }],
-        window: { from: '2026-12-20', to: '2027-01-23', month: null, today: '2026-12-26' },
+        window: { from: '2026-12-20', to: '2027-01-23', month: null, day: null, today: '2026-12-26' },
         entries: [entry(1, { time: '17:30' }), entry(2, { title: 'Trip', end: '2027-01-02' })],
         events: [{ id: 5, groupId: 7, title: 'Hike', start: '2026-12-30', time: '09:00', place: 'Station' }],
         cut: false,

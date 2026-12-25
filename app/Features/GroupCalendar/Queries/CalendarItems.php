@@ -21,7 +21,7 @@ class CalendarItems
      * @param  list<int>  $groupIds
      * @return array{entries: Collection<int, GroupCalendarEntry>, events: Collection<int, GroupEvent>, cut: bool}
      */
-    public function __invoke(array $groupIds, CalendarWindow $window): array
+    public function __invoke(array $groupIds, CalendarWindow $window, int $most = self::MOST): array
     {
         $entries = GroupCalendarEntry::query()
             ->whereIntegerInRaw('group_id', $groupIds)
@@ -30,8 +30,8 @@ class CalendarItems
             ->where('start_date', '<=', CivilDate::format($window->to))
             ->where('end_date', '>=', CivilDate::format($window->from))
             ->with(['member.avatar.file', 'editor.avatar.file'])
-            ->orderBy('start_date')->orderBy('id')
-            ->limit(self::MOST + 1)
+            ->orderBy('start_date')->orderBy('start_time')->orderBy('id')
+            ->limit($most + 1)
             ->get();
 
         $events = Feature::GroupEvent->enabled()
@@ -39,15 +39,15 @@ class CalendarItems
                 ->select(['id', 'group_id', 'name', 'open_date', 'open_time', 'area'])
                 ->whereIntegerInRaw('group_id', $groupIds)
                 ->whereBetween('open_date', [CivilDate::format($window->from), CivilDate::format($window->to)])
-                ->orderBy('open_date')->orderBy('id')
-                ->limit(self::MOST + 1)
+                ->orderBy('open_date')->orderBy('open_time')->orderBy('id')
+                ->limit($most + 1)
                 ->get()
             : new Collection;
 
         return [
-            'entries' => $entries->take(self::MOST),
-            'events' => $events->take(self::MOST),
-            'cut' => $entries->count() > self::MOST || $events->count() > self::MOST,
+            'entries' => $entries->take($most),
+            'events' => $events->take($most),
+            'cut' => $entries->count() > $most || $events->count() > $most,
         ];
     }
 }

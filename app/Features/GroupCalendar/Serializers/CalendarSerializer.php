@@ -8,18 +8,32 @@ use App\Features\GroupCalendar\CalendarWindow;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Models\GroupCalendarEntry;
 use App\Models\GroupEvent;
+use Illuminate\Support\Collection;
 
 /** Days are Y-m-d and times H:i as written: an instant would move by the reader's own time zone. */
 final class CalendarSerializer
 {
-    /** @return array{from: string, to: string, month: string|null, today: string} */
+    /** @return array{from: string, to: string, month: string|null, day: string|null, today: string} */
     public static function window(CalendarWindow $window): array
     {
         return [
             'from' => $window->from->format('Y-m-d'),
             'to' => $window->to->format('Y-m-d'),
             'month' => $window->month,
+            'day' => $window->day,
             'today' => now()->format('Y-m-d'),
+        ];
+    }
+
+    /**
+     * @param  array{entries: Collection<int, GroupCalendarEntry>, events: Collection<int, GroupEvent>, cut: bool}  $items
+     * @return array{entries: list<array<string, mixed>>, events: list<array<string, mixed>>}
+     */
+    public static function items(array $items): array
+    {
+        return [
+            'entries' => $items['entries']->map(self::entry(...))->values()->all(),
+            'events' => $items['events']->map(self::event(...))->values()->all(),
         ];
     }
 
