@@ -7,7 +7,8 @@ re-resolved from its sources every time it is read.
 
 Its purpose is that **every member meets the same page**, as with the front page of a newspaper: what everybody has
 seen is something to talk about. A block that differs from reader to reader belongs on the "What's new" digest, which is
-each member's own, and not here.
+each member's own, and not here. What a reader may not see is still left out for them, and a very long list of
+birthdays leads with their friends.
 
 ## An issue is a ledger, never a copy
 

@@ -31,7 +31,6 @@ interface DashboardProps extends PageProps {
     timeline: TimelinePostSummary[];
     groupActivity: CommunityActivityEntry[];
     myDiaries: DiarySummary[];
-    /** Empty where `/` serves the other home page. */
     firstSteps: FirstStep[];
     /** Empty where `/` serves the other home page. */
     notice: SiteNoticeBody | null;
