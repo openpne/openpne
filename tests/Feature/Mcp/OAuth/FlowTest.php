@@ -11,10 +11,12 @@ use App\Mcp\McpAbilities;
 use App\Models\Member;
 use App\Models\OAuthConsentRequest;
 use App\Support\SnsSettingKey;
+use Defuse\Crypto\Crypto;
+use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Concerns\CapturesSecurityLog;
 
 class FlowTest extends OAuthTestCase
@@ -183,7 +185,7 @@ class FlowTest extends OAuthTestCase
 
         $this->rpc($tokens['access_token'], 'tools/list')->assertOk()->assertSee('list-talk-rooms');
         $row = Passport::token()->newQuery()->where('user_id', $aiAccount->getKey())->sole();
-        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER], $row->scopes);
+        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER, McpAbilities::MESSAGES], $row->scopes);
         // Past the ability gate: the refusal is the room's, not the token's.
         $this->callTool($tokens['access_token'], 'mark-talk-read', ['group_id' => 999999, 'message_id' => 1])
             ->assertOk()->assertDontSee(self::MISSING_WRITE);
@@ -209,6 +211,28 @@ class FlowTest extends OAuthTestCase
 
         $this->assertSame((string) $viewer->getKey(), (string) Passport::token()->newQuery()->sole()->user_id);
         $this->rpc($tokens['access_token'], 'tools/list')->assertOk();
+    }
+
+    #[TestWith([[], []])]
+    #[TestWith([['messages' => '0'], []])]
+    #[TestWith([['messages' => '1'], ['list-conversations', 'mark-direct-messages-read', 'read-direct-message-images', 'read-direct-messages', 'send-direct-message']])]
+    public function test_the_persons_messages_are_reached_only_when_they_say_so(array $choice, array $tools): void
+    {
+        $tokens = $this->connect(Member::factory()->create(), ['actor' => 'self', ...$choice]);
+
+        $offered = collect($this->rpc($tokens['access_token'], 'tools/list')->json('result.tools'))->pluck('name');
+        $this->assertContains('list-talk-rooms', $offered);
+        $this->assertEqualsCanonicalizing($tools, $offered->filter(fn (string $name): bool => str_contains($name, 'direct-message') || str_contains($name, 'conversation'))->values()->all());
+    }
+
+    public function test_an_ai_account_has_its_own_messages_without_being_asked(): void
+    {
+        $viewer = Member::factory()->create();
+        $aiAccount = Member::factory()->aiAccount($viewer)->create();
+
+        $this->connect($viewer, ['actor' => 'ai:'.$aiAccount->getKey()]);
+
+        $this->assertContains(McpAbilities::MESSAGES, Passport::token()->newQuery()->sole()->scopes);
     }
 
     public function test_read_only_drops_the_write_scope_whatever_the_client_asked_for(): void
@@ -350,22 +374,37 @@ class FlowTest extends OAuthTestCase
         $this->assertSame(1, Passport::token()->newQuery()->where('revoked', false)->count());
     }
 
-    public function test_a_refresh_gives_an_older_grant_nothing_it_was_not_granted(): void
+    public function test_a_refresh_hands_out_the_grant_whatever_scope_it_names(): void
     {
         $tokens = $this->connect(Member::factory()->create(), ['actor' => 'self']);
-        // As a grant from before the ability: a refresh may ask for less, and the pair it answers with is that narrower grant.
-        $renew = fn (string $refreshToken, string $scope): TestResponse => $this->post('/oauth/token', [
-            'grant_type' => 'refresh_token', 'refresh_token' => $refreshToken, 'client_id' => $tokens['client_id'], 'scope' => $scope,
-        ]);
-        $this->freshRequestState();
-        $older = $renew($tokens['refresh_token'], 'mcp:use mcp:read mcp:write')->assertOk()->json();
+        $granted = Passport::token()->newQuery()->sole()->scopes;
+        $refreshToken = $tokens['refresh_token'];
+
+        foreach (['mcp:use', 'mcp:use mcp:read mcp:write', 'mcp:read', 'mcp:use mcp:read mcp:write mcp:member mcp:messages'] as $scope) {
+            foreach (['post', 'postJson'] as $send) {
+                $this->freshRequestState();
+                $renewed = $this->{$send}('/oauth/token?scope=mcp:read', ['grant_type' => 'refresh_token', 'refresh_token' => $refreshToken, 'client_id' => $tokens['client_id'], 'scope' => $scope])
+                    ->assertOk()->json();
+                $refreshToken = $renewed['refresh_token'];
+
+                $this->assertEqualsCanonicalizing($granted, Passport::token()->newQuery()->where('revoked', false)->sole()->scopes);
+                $this->rpc($renewed['access_token'], 'tools/list')->assertSee('"name":"post-comment"', false)->assertDontSee('"name":"read-direct-messages"', false);
+            }
+        }
+    }
+
+    public function test_an_older_grant_stays_one_and_keeps_the_messages_it_had(): void
+    {
+        $tokens = $this->connect(Member::factory()->create(), ['actor' => 'self']);
+        // As it was granted before the abilities: the refresh token carries its scopes under the site's key.
+        $key = (string) app(Encrypter::class)->getKey();
+        $payload = json_decode(Crypto::decryptWithPassword($tokens['refresh_token'], $key), true);
+        $payload['scopes'] = ['mcp:use', McpAbilities::READ, McpAbilities::WRITE];
+        $older = Crypto::encryptWithPassword(json_encode($payload), $key);
 
         $this->freshRequestState();
-        $renew($older['refresh_token'], 'mcp:use mcp:read mcp:write mcp:member')->assertStatus(400);
-
-        $this->freshRequestState();
-        $renewed = $this->refresh($tokens['client_id'], $older['refresh_token'])->assertOk()->json();
-        $this->rpc($renewed['access_token'], 'tools/list')->assertOk()->assertSee('add-talk-reaction')->assertDontSee('post-comment');
+        $renewed = $this->refresh($tokens['client_id'], $older)->assertOk()->json();
+        $this->rpc($renewed['access_token'], 'tools/list')->assertOk()->assertSee('add-talk-reaction')->assertSee('read-direct-messages')->assertDontSee('post-comment');
     }
 
     public function test_registration_is_capped_per_address_before_anything_is_stored(): void

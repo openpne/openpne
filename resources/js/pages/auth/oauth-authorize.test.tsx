@@ -57,7 +57,8 @@ function renderPage(grant: { id: string; expiresIn: number } | null, actor: stri
             consentRequest={'a'.repeat(40)}
             grant={grant}
             reauth={{ password: true, totp: false, totpPaused: false, passkey: true, recoveryCodes: false }}
-            choice={{ actor, name: '', readOnly }}
+            choice={{ actor, name: '', readOnly, messages: false }}
+            offersMessages
             csrfToken="csrf"
         />,
     );
@@ -158,4 +159,17 @@ test('the redrawn screen sends the read-only choice it came back with', async ()
     await confirmWithPasskey();
 
     expect(sent[0]).toMatchObject({ read_only: '1', actor: 'self' });
+});
+
+test('the direct messages are asked about only when it is the person who is connected', async () => {
+    renderPage({ id: 'g1', expiresIn: 60 }, null, [{ id: 7, name: 'Scout', isAi: true }]);
+    const label = 'Direct messages too: the AI also reads what others wrote to you';
+
+    expect(screen.queryByLabelText(label)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /As yourself/ }));
+    const asked = screen.getByLabelText<HTMLInputElement>(label);
+    expect(asked.checked).toBe(false);
+    fireEvent.click(asked);
+    connect();
+    expect(sent[0]).toMatchObject({ actor: 'self', messages: '1' });
 });

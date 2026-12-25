@@ -18,6 +18,11 @@ abstract class DirectMessageTool extends McpTool
         return [Feature::DirectMessage];
     }
 
+    public function readsMessages(): bool
+    {
+        return true;
+    }
+
     /** Yourself and an id naming nobody answer alike, as the conversation screen 404s both. */
     protected function counterpart(Member $viewer, int $memberId): ?Member
     {

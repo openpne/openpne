@@ -10,8 +10,9 @@ use App\Models\Member;
  */
 class CountUnreadNotifications
 {
-    public function __invoke(Member $viewer): int
+    /** @param  list<class-string>  $without  kinds of row left out besides those of a unit switched off */
+    public function __invoke(Member $viewer, array $without = []): int
     {
-        return VisibleNotifications::apply($viewer->unreadNotifications())->count();
+        return VisibleNotifications::apply($viewer->unreadNotifications(), $without)->count();
     }
 }

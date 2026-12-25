@@ -17,10 +17,12 @@ use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
 use App\Mcp\Tools\ListEventsTool;
+use App\Mcp\Tools\ListNotificationsTool;
 use App\Mcp\Tools\ListTalkRoomsTool;
 use App\Mcp\Tools\ListTimelinePostsTool;
 use App\Mcp\Tools\ListTopicCommentsTool;
 use App\Mcp\Tools\ListTopicsTool;
+use App\Mcp\Tools\MarkNotificationsReadTool;
 use App\Mcp\Tools\McpTool;
 use App\Mcp\Tools\PostCommentTool;
 use App\Mcp\Tools\PostDiaryCommentTool;
@@ -46,6 +48,7 @@ use App\Mcp\Tools\ReadTopicImagesTool;
 use App\Mcp\Tools\ReadTopicTool;
 use App\Mcp\Tools\RemoveReactionTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
+use App\Mcp\Tools\SearchTool;
 use App\Mcp\Tools\SendDirectMessageTool;
 use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\VoteInPollTool;
@@ -318,6 +321,9 @@ class ToolDeclarationTest extends McpTestCase
             EditEventTool::class => fn (array $f): array => ['event_id' => $f['mine']->getKey(), 'place' => 'Hall'],
             SetEventParticipationTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey(), 'participating' => true],
             VoteInPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey(), 'option_id' => $f['poll']->options->first()->getKey()],
+            SearchTool::class => fn (array $f): array => ['kind' => 'timeline', 'keyword' => 'e'],
+            ListNotificationsTool::class => fn (array $f): array => [],
+            MarkNotificationsReadTool::class => fn (array $f): array => ['all' => true],
             EditPostTool::class => fn (array $f): array => [...$own($f), 'body' => 'Changed'],
         ];
     }

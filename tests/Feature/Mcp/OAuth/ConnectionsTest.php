@@ -67,6 +67,26 @@ class ConnectionsTest extends OAuthTestCase
                 ->where('form.connections.items.1.readOnly', true));
     }
 
+    public function test_the_list_says_what_no_live_token_of_the_connection_can_do(): void
+    {
+        $viewer = Member::factory()->create();
+        $without = ['mcp:use', 'mcp:read', 'mcp:member'];
+        $first = $this->grant($viewer, [...$without, 'mcp:write', 'mcp:messages']);
+        $first->forceFill(['created_at' => now()->subMinute()])->save();
+        $this->grant($viewer, $without, $first->client);
+        $said = function (bool $readOnly, bool $withoutMessages) use ($viewer): void {
+            $this->actingAs($viewer, 'member')->get('/member/config')->assertInertia(fn ($page) => $page->has('form.connections.items', 1)
+                ->where('form.connections.items.0.readOnly', $readOnly)->where('form.connections.items.0.withoutMessages', $withoutMessages));
+        };
+
+        $said(false, false);
+        $first->forceFill(['revoked' => true])->save();
+        $said(true, true);
+
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->actingAs($viewer, 'member')->get('/member/config?category=ai')->assertSee('Without direct messages');
+    }
+
     public function test_a_connection_from_before_the_newer_tools_says_to_connect_again_on_both_looks(): void
     {
         $viewer = Member::factory()->create();

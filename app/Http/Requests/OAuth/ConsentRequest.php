@@ -51,6 +51,7 @@ class ConsentRequest extends FormRequest
             'actor' => ['required', 'string', 'regex:/^(self|new|ai:[0-9]+)$/'],
             'name' => ['exclude_unless:actor,new', ...MemberNameRules::rules()],
             'read_only' => ['sometimes', 'boolean'],
+            'messages' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -65,7 +66,7 @@ class ConsentRequest extends FormRequest
     /** @return array<string, mixed> */
     public function choice(): array
     {
-        return $this->only(['actor', 'name', 'read_only']);
+        return $this->only(['actor', 'name', 'read_only', 'messages']);
     }
 
     public function reauthAgain(): ValidationException

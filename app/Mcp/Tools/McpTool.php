@@ -53,6 +53,12 @@ abstract class McpTool extends Tool
         return [];
     }
 
+    /** False where the settings leave the tool with nothing to serve. */
+    protected function hasSomethingToOffer(): bool
+    {
+        return true;
+    }
+
     /**
      * The arguments as every site takes them; schema() may narrow them to what this site offers.
      *
@@ -84,13 +90,28 @@ abstract class McpTool extends Tool
 
         return array_all($this->features(), fn (Feature $feature): bool => $feature->enabled())
             && ($any === [] || array_any($any, fn (Feature $feature): bool => $feature->enabled()))
+            && $this->hasSomethingToOffer()
             && (! $this->asMember() || self::tokenCarries([McpAbilities::MEMBER, ...($this->writes() ? [McpAbilities::WRITE] : [])]))
+            && (! $this->readsMessages() || self::tokenReachesMessages())
             && (! $this->onlyAsThePerson() || self::speaksForAPerson());
     }
 
     final public function asMember(): bool
     {
         return (new ReflectionClass($this))->getAttributes(AsMember::class) !== [];
+    }
+
+    /** Whether the tool serves the direct messages, which a grant may leave out. */
+    public function readsMessages(): bool
+    {
+        return false;
+    }
+
+    protected static function tokenReachesMessages(): bool
+    {
+        $member = Auth::user();
+
+        return $member instanceof Member && McpAbilities::reachesMessages($member);
     }
 
     final public function onlyAsThePerson(): bool

@@ -2,6 +2,7 @@
 
 namespace App\Features\Notifications;
 
+use App\Features\Notifications\Actions\MarkNotificationsRead;
 use App\Features\Notifications\Queries\CountUnreadNotifications;
 use App\Features\Notifications\Queries\VisibleNotifications;
 use App\Features\Notifications\Serializers\NotificationFeedSerializer;
@@ -13,13 +14,11 @@ use App\Support\Stream\StreamProps;
 use App\Support\Stream\StreamQuery;
 use App\Support\Stream\StreamRequest;
 use App\Support\SurfaceResolver;
-use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
-use Throwable;
 
 /**
  * Opening the feed marks nothing read; opening a row does, as does an explicit mark-all-read
@@ -27,7 +26,6 @@ use Throwable;
  */
 class NotificationFeedController extends Controller
 {
-    use DetectsConcurrencyErrors;
     use RespondsWithSurface;
 
     private const PAGE = 30;
@@ -76,12 +74,9 @@ class NotificationFeedController extends Controller
         return redirect(NotificationFeedSerializer::targetUrl($row) ?? route('notifications.index'));
     }
 
-    public function readAll(Request $request): RedirectResponse
+    public function readAll(Request $request, MarkNotificationsRead $mark): RedirectResponse
     {
-        // InnoDB can roll this statement back when a reaction row is replaced under it
-        // (docs/internals/notifications.md, "Reaction rows").
-        retry(3, fn () => VisibleNotifications::apply($this->viewer()->unreadNotifications())->update(['read_at' => now()]),
-            when: fn (Throwable $e): bool => $this->causedByConcurrencyError($e));
+        $mark($this->viewer());
 
         return redirect(SameOriginReferer::or($request, route('notifications.index')));
     }

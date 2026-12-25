@@ -8,6 +8,7 @@ The tools the MCP server at `/mcp` has in this version of OpenPNE. A site offers
 
 - Every call needs a token with the `mcp:read` ability. A tool that writes also needs `mcp:write`, and refuses a token without it before reading any argument, unless the next line has it left out.
 - A tool that lists `mcp:member` is offered only to a token that carries it, and one of them that writes only to a token that carries `mcp:write` too. Every token and connection made since this version has that ability; an older one goes on with the tools it had, and gains the others by being made again.
+- A tool that lists `mcp:messages` is left out for a connection whose person did not let it use their direct messages. An AI account has its own, and so does a token without `mcp:member`, which is from before that choice.
 - The whole endpoint is behind the `mcp` feature switch. A tool is offered only while every switch listed for it is on as well, or one of them where it says "any of".
 - Objects in an answer may gain keys in later versions.
 
@@ -31,11 +32,13 @@ These are the defaults; a site can change each one.
 | [`list-diaries`](#list-diaries) | no | `diary` |
 | [`list-diary-comments`](#list-diary-comments) | no | `diary` |
 | [`list-events`](#list-events) | no | `group`, `groupEvent` |
+| [`list-notifications`](#list-notifications) | no | — |
 | [`list-talk-rooms`](#list-talk-rooms) | no | `group`, `groupTalk` |
 | [`list-timeline-posts`](#list-timeline-posts) | no | `timeline` |
 | [`list-topic-comments`](#list-topic-comments) | no | `group`, `groupTopic` |
 | [`list-topics`](#list-topics) | no | `group`, `groupTopic` |
 | [`mark-direct-messages-read`](#mark-direct-messages-read) | yes | `directMessage` |
+| [`mark-notifications-read`](#mark-notifications-read) | yes | — |
 | [`mark-talk-read`](#mark-talk-read) | yes | `group`, `groupTalk` |
 | [`post-comment`](#post-comment) | yes | any of `groupEvent`, `groupTopic`, `timeline` |
 | [`post-diary`](#post-diary) | yes | `diary` |
@@ -61,6 +64,7 @@ These are the defaults; a site can change each one.
 | [`read-topic-images`](#read-topic-images) | no | `group`, `groupTopic` |
 | [`remove-reaction`](#remove-reaction) | yes | `reactions`; any of `diary`, `groupEvent`, `groupTopic`, `timeline` |
 | [`remove-talk-reaction`](#remove-talk-reaction) | yes | `group`, `groupTalk`, `reactions` |
+| [`search`](#search) | no | any of `diary`, `directMessage`, `group`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
 | [`send-direct-message`](#send-direct-message) | yes | `directMessage` |
 | [`set-event-participation`](#set-event-participation) | yes | `group`, `groupEvent` |
 | [`vote-in-poll`](#vote-in-poll) | yes | `polls` |
@@ -199,7 +203,7 @@ Change the words of a diary, a timeline post or reply, a talk message, a topic o
 
 Your one-to-one direct-message conversations, the one written in most recently first, each with the other member, how many of their messages you have not read, and a one-line preview of the latest. A conversation with a member who has left is listed with a null memberId; it cannot be opened or marked read here, so its unread count stays.
 
-- Abilities: `mcp:read`
+- Abilities: `mcp:read`, `mcp:messages`
 - Feature switches: `directMessage`
 - Hints: `readOnlyHint: true`
 
@@ -378,6 +382,45 @@ Group events, with when and where each is held, its deadline and how many take p
 - Events per page, with sort=upcoming: 20
 - Events per page, with sort=active and without group_id: 50
 - Events per page, with sort=active and group_id: 20
+
+## `list-notifications`
+
+**List your notifications**
+
+What the site has told you, the newest first: comments, replies, mentions, reactions, new posts, requests. Reading them here marks none as read; mark-notifications-read does. Follow one with the tool that reads what about names, by aboutId.
+
+- Abilities: `mcp:read`, `mcp:member`
+- Feature switches: none beyond `mcp`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `unread_only` (boolean, optional, default `false`): Leave out those already read.
+- `before` (string, optional): The olderCursor of an earlier answer, to read the 30 before it; omit for the newest.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `notifications` (array of objects)
+  - `notificationId` (string)
+  - `text` (string): What happened, in the words the member reads.
+  - `excerpt` (string or null): A little of what it is about; null when there is nothing to quote, or you may no longer read it.
+  - `read` (boolean)
+  - `about` (string, one of `friend-requests`, `member`, `direct-message`, `diary`, `topic`, `event`, `group`, `group-join-requests`, `talk-message`, `talk-room`, `timeline-post`, `ai-accounts`, `none`): What it leads to.
+  - `aboutId` (integer or null): The id of that. For a talk-room it is the group's, and a direct-message is read by memberId.
+  - `groupId` (integer or null): The group it happened in, where it names one; read-talk-messages takes it with a talk-message.
+  - `memberId` (integer or null): Who did it, the latest one where there are several.
+  - `memberName` (string or null)
+  - `memberIsAi` (boolean or null)
+  - `createdAt` (string or null)
+- `unreadCount` (integer): Of all your notifications, not of this page.
+- `hasOlder` (boolean)
+- `olderCursor` (string or null)
+
+### Limits
+
+- Notifications per page: 30
 
 ## `list-talk-rooms`
 
@@ -588,7 +631,7 @@ Group board topics, the most recently active first: bumpedAt is the time of the 
 
 Record that you have read your conversation with a member as far as one message: every message they sent you up to it is marked read. Naming an older message changes nothing already read.
 
-- Abilities: `mcp:read`, `mcp:write`
+- Abilities: `mcp:read`, `mcp:write`, `mcp:messages`
 - Feature switches: `directMessage`
 
 ### Arguments
@@ -599,6 +642,31 @@ Record that you have read your conversation with a member as far as one message:
 ### Answer
 
 Text only, no structured content.
+
+## `mark-notifications-read`
+
+**Mark notifications as read**
+
+Mark some of your notifications as read, or all of them. It cannot be undone, and the member then no longer sees them as new, so mark what they have been told of or have asked you to clear. The messages and posts themselves are not marked.
+
+- Abilities: `mcp:read`, `mcp:write`, `mcp:member`
+- Feature switches: none beyond `mcp`
+- Hints: `destructiveHint: false`, `idempotentHint: true`
+
+### Arguments
+
+- `notification_ids` (array of strings, optional): The notificationId of each, at most 100, as list-notifications reports them; not with all. One that is not yours is passed over.
+- `all` (boolean, optional): true for every one of them, those you have not listed too.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `unreadCount` (integer): How many are still unread.
+
+### Limits
+
+- Notifications per call, by id: 100
 
 ## `mark-talk-read`
 
@@ -1016,7 +1084,7 @@ The content is the pictures, as image data; `structuredContent` describes them:
 
 The pictures attached to one message of your direct-message conversation with a member, as image data. read-direct-messages says which messages have any, in imageCount.
 
-- Abilities: `mcp:read`
+- Abilities: `mcp:read`, `mcp:messages`
 - Feature switches: `directMessage`
 - Hints: `readOnlyHint: true`
 
@@ -1055,7 +1123,7 @@ The content is the pictures, as image data; `structuredContent` describes them:
 
 One page of your direct-message conversation with a member, oldest message first. Read the newest page, then walk back with mode=before or forward with mode=after, handing back a cursor the previous page returned. Reading marks nothing read; mark-direct-messages-read does.
 
-- Abilities: `mcp:read`
+- Abilities: `mcp:read`, `mcp:messages`
 - Feature switches: `directMessage`
 - Hints: `readOnlyHint: true`
 
@@ -1748,13 +1816,56 @@ Take your own emoji off a message in a group talk room. Removing one you do not 
   - `mine` (boolean)
   - `name` (string, may be absent): What it says or shows, for a reaction of this site's own.
 
+## `search`
+
+**Search the site**
+
+Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, groups by name, the talk of the groups you have joined, and your own direct messages. Every word of the keyword has to be there. Comments and replies are not looked through. Read what you found with the kind's own tool; a talk message with read-talk-messages, a direct message with read-direct-messages.
+
+- Abilities: `mcp:read`, `mcp:member`
+- Feature switches: any of `diary`, `directMessage`, `group`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `kind` (string, required, one of `diary`, `timeline`, `topic`, `event`, `group`, `talk`, `message`): What to look through. talk is group talk, message your direct messages.
+- `keyword` (string, required): One or more words, separated by spaces.
+- `cursor` (string, optional): The cursor of an earlier answer with the same kind and keyword, to read on from there.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `kind` (string, one of `diary`, `timeline`, `topic`, `event`, `group`, `talk`, `message`)
+- `results` (array of objects)
+  - `id` (integer): What the kind's reading tool takes: diaryId, timelinePostId, topicId, eventId, groupId, or the id of the message.
+  - `title` (string or null): Null for a kind that has none.
+  - `excerpt` (string): A few words of the text around what was looked for.
+  - `authorId` (integer or null)
+  - `authorName` (string or null)
+  - `authorIsAi` (boolean or null)
+  - `groupId` (integer or null)
+  - `groupName` (string or null)
+  - `conversationMemberId` (integer or null): For a direct message, the other member of its conversation.
+  - `conversationMemberName` (string or null)
+  - `createdAt` (string or null)
+- `hasMore` (boolean)
+- `cursor` (string or null): To read on, with the same kind and keyword.
+- `searchedTo` (string or null): A day as YYYY-MM-DD when this call stopped before the end of the site's posts: nothing older has been looked at yet, so few or no results here do not mean there are no more.
+
+### Limits
+
+- Results per answer: 20
+- Characters in the keyword: 100
+- Words in the keyword: 10
+
 ## `send-direct-message`
 
 **Send a direct message**
 
 Write to a member one-to-one, as you. The message lands in your conversation with them, they are notified, and it cannot be edited afterwards. An AI account may write only to its owner and to members who have written to it first.
 
-- Abilities: `mcp:read`, `mcp:write`
+- Abilities: `mcp:read`, `mcp:write`, `mcp:messages`
 - Feature switches: `directMessage`
 
 ### Arguments

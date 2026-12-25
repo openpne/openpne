@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Mcp\Tools;
+
+use App\Features\Diary\Queries\SearchDiaries;
+use App\Features\Search\Queries\SearchEntries;
+use App\Features\Search\SearchCursor;
+use App\Features\Search\SearchKind;
+use App\Features\Search\Serializers\McpSearchSerializer;
+use App\Mcp\Attributes\AsMember;
+use App\Mcp\Tools\Concerns\SpendsMemberBudget;
+use App\Support\Feature;
+use App\Support\SearchInput;
+use App\Support\SearchInputRejected;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Validation\Rule;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\Title;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+
+#[Name('search')]
+#[Title('Search the site')]
+#[Description('Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, groups by name, the talk of the groups you have joined, and your own direct messages. Every word of the keyword has to be there. Comments and replies are not looked through. Read what you found with the kind\'s own tool; a talk message with read-talk-messages, a direct message with read-direct-messages.')]
+#[IsReadOnly]
+#[AsMember]
+class SearchTool extends McpTool
+{
+    use SpendsMemberBudget;
+
+    protected const REFUSED = 'That cursor does not read: search again without one.';
+
+    public function anyOfFeatures(): array
+    {
+        return [Feature::Diary, Feature::Timeline, Feature::GroupTopic, Feature::GroupEvent, Feature::Group, Feature::GroupTalk, Feature::DirectMessage];
+    }
+
+    public function handle(Request $request, SearchEntries $search): Response|ResponseFactory
+    {
+        $member = $this->member($request);
+        $validated = $request->validate([
+            'kind' => ['required', 'string', Rule::in(self::kinds())],
+            'keyword' => ['required', 'string'],
+            'cursor' => ['sometimes', 'nullable', 'string'],
+        ]);
+
+        $before = null;
+        if (isset($validated['cursor'])) {
+            // Refused rather than read as the head, which would hand the same page out forever.
+            $before = SearchCursor::open($validated['cursor']);
+            if ($before === null) {
+                return $this->refused();
+            }
+        }
+
+        // One search reads up to a window of rows, so it costs what the screen's does.
+        if (($throttled = $this->overBudget($member, 'search', 'mcp-search', 'searches')) !== null) {
+            return $throttled;
+        }
+
+        try {
+            $terms = SearchDiaries::terms((string) self::text($request, 'keyword'));
+        } catch (SearchInputRejected $e) {
+            return Response::error($e->getMessage());
+        }
+        if ($terms === []) {
+            return Response::error('The keyword has no word in it.');
+        }
+
+        $kind = SearchKind::from($validated['kind']);
+
+        return Response::structured(McpSearchSerializer::results($kind, $search($member, $kind, $terms, $before), $member, $terms));
+    }
+
+    protected function hasSomethingToOffer(): bool
+    {
+        return self::kinds() !== [];
+    }
+
+    /** @return list<string> */
+    private static function kinds(): array
+    {
+        return array_values(array_diff(SearchKind::availableValues(), self::tokenReachesMessages() ? [] : [SearchKind::Message->value]));
+    }
+
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return [
+            'Results per answer' => SearchEntries::PER_PAGE,
+            'Characters in the keyword' => SearchInput::MAX_LENGTH,
+            'Words in the keyword' => SearchInput::MAX_TERMS,
+        ];
+    }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function schema(JsonSchema $schema): array
+    {
+        return self::fields($schema, self::kinds());
+    }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function referenceSchema(JsonSchema $schema): array
+    {
+        return self::fields($schema, array_column(SearchKind::cases(), 'value'));
+    }
+
+    /**
+     * @param  list<string>  $kinds
+     * @return array<string, Type>
+     */
+    private static function fields(JsonSchema $schema, array $kinds): array
+    {
+        return [
+            'kind' => $schema->string()->enum($kinds)->required()->description('What to look through. talk is group talk, message your direct messages.'),
+            'keyword' => $schema->string()->required()->description('One or more words, separated by spaces.'),
+            'cursor' => $schema->string()->description('The cursor of an earlier answer with the same kind and keyword, to read on from there.'),
+        ];
+    }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return McpSearchSerializer::schema($schema);
+    }
+}

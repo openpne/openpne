@@ -58,8 +58,10 @@ class ApproveController
         $viewer = $request->user();
         $actor = $request->actor();
         $readOnly = $request->boolean('read_only');
+        // An AI account's messages are written to it, and are what it is there to answer; a person's are asked about.
+        $messages = $actor !== 'self' || $request->boolean('messages');
 
-        $approve = function () use ($request, $session, $psrResponse, $viewer, $actor, $readOnly, $token, $id): ?array {
+        $approve = function () use ($request, $session, $psrResponse, $viewer, $actor, $readOnly, $messages, $token, $id): ?array {
             $locked = Member::whereKey($viewer->getKey())->lockForUpdate()->first();
             if ($locked === null || ! SessionCredential::stillHolds($session, $locked)) {
                 throw new AuthenticationException;
@@ -80,7 +82,7 @@ class ApproveController
             $authRequest->setUser(new User((string) $member->getKey()));
             $authRequest->setScopes(array_map(
                 fn (string $scope): Scope => new Scope($scope),
-                [Registrar::OAUTH_SCOPE, ...McpAbilities::granted($readOnly)],
+                [Registrar::OAUTH_SCOPE, ...McpAbilities::granted($readOnly, $messages)],
             ));
             $authRequest->setAuthorizationApproved(true);
 
@@ -124,6 +126,7 @@ class ApproveController
             'actor_id' => (int) $member->getKey(),
             'client_id' => $clientId,
             'read_only' => $readOnly,
+            'messages' => $messages,
         ]);
 
         return $response;

@@ -39,6 +39,7 @@ use App\Notifications\GroupEvent\EventParticipationNotification;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
+use Closure;
 use Illuminate\Support\Collection;
 use Inertia\ScrollProp;
 
@@ -54,11 +55,29 @@ class NotificationFeedSerializer
      */
     public static function stream(StreamPage $page, ?StreamCursor $before, Member $viewer): ScrollProp
     {
-        $previews = self::previews($page->rows, $viewer);
-        $reactions = ReactionRowActors::resolve($page->rows);
-        $actors = self::actors($page->rows, $reactions);
+        return StreamProps::scroll($page, self::drawer($page->rows, $viewer), $before);
+    }
 
-        return StreamProps::scroll($page, fn (DatabaseNotification $row): array => self::row($row, $actors, $reactions, $previews[$row->getKey()]), $before);
+    /**
+     * @param  Collection<int, DatabaseNotification>  $rows
+     * @return list<array{id: string, kind: string, contentKind: ?string, reason: ?string, label: string, excerpt: ?string, createdAt: string, read: bool, actor: ?array{id: int, name: string, imageUrl: ?string, avatarColor: ?string, isAi: bool}}>
+     */
+    public static function rows(Collection $rows, Member $viewer): array
+    {
+        return $rows->map(self::drawer($rows, $viewer))->values()->all();
+    }
+
+    /**
+     * @param  Collection<int, DatabaseNotification>  $rows  read together, so that a row costs no query of its own
+     * @return Closure(DatabaseNotification): array<string, mixed>
+     */
+    private static function drawer(Collection $rows, Member $viewer): Closure
+    {
+        $previews = self::previews($rows, $viewer);
+        $reactions = ReactionRowActors::resolve($rows);
+        $actors = self::actors($rows, $reactions);
+
+        return fn (DatabaseNotification $row): array => self::row($row, $actors, $reactions, $previews[$row->getKey()]);
     }
 
     /**
