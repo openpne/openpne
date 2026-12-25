@@ -220,7 +220,7 @@ class FileBinMigrationTest extends TestCase
         $this->assertStringContainsString('file has 9 rows but file_bin has 2', $error);
         $this->assertStringContainsString('7 `file` row(s) have no `file_bin` row (id 1, 3, 4, 6, 7 and 2 more).', $error);
         $this->assertStringNotContainsString('have no `file` row', $error);
-        $this->assertStringContainsString('If OpenPNE 4 was used since an earlier run on these same tables, it changed these rows: start again from a fresh database', $error);
+        $this->assertStringContainsString('If the new site was used since an earlier run on these same tables, it changed these rows: start again from a fresh database', $error);
         $this->assertStringContainsString('Otherwise restore a complete dump', $error);
     }
 

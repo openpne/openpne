@@ -10,7 +10,7 @@ use App\Upgrade\UpgradeStep;
 use Illuminate\Support\Facades\DB;
 
 /**
- * OpenPNE 3 `sns_config` → OpenPNE 4 `sns_settings`, for the keys SnsSettingKey::isMigratedFromOp3()
+ * OpenPNE 3 `sns_config` → OpenPNE `sns_settings`, for the keys SnsSettingKey::isMigratedFromOp3()
  * opts in (the name → key CASE derives from the registry, the filter also from unreadUnderPlugin()).
  */
 class SnsSettingUpgrade extends UpgradeStep

@@ -61,7 +61,7 @@ final class LeftPluginPreflight
     {
         $tables = implode(', ', array_map(static fn (string $table, int $count): string => "`{$table}` ({$count} rows)", array_keys($rows), $rows));
 
-        return "source holds what {$plugin} kept: {$tables}. OpenPNE 4 has no such feature, so it is not migrated"
+        return "source holds what {$plugin} kept: {$tables}. OpenPNE has no such feature, so it is not migrated"
             .($plugin === 'opAlbumPlugin'
                 ? '; the photo files themselves arrive with no owner, shown to nobody, and `php artisan openpne:prune-ownerless-files` deletes them. Let members save their albums while OpenPNE 3 is still up.'
                 : '.');

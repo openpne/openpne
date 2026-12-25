@@ -116,7 +116,7 @@ trait FakesOutboundTransport
                 }
             },
             guard: new PublicIpGuard,
-            userAgent: 'OpenPNE/4 (+https://sns.example.com)',
+            userAgent: 'OpenPNE (+https://sns.example.com)',
             connectTimeout: 3,
             requestTimeout: 8,
             fetchTimeout: 10,

@@ -44,7 +44,7 @@ final class NavigationPreflight
         $named = array_map(static fn (int $id, string $uri): string => "{$id} ({$uri})", array_keys($hidden), $hidden);
         $more = count($named) - self::NAMED;
 
-        return count($hidden).' menu item(s) lead to a page OpenPNE 4 does not have and will not be shown: navigation id '
+        return count($hidden).' menu item(s) lead to a page OpenPNE does not have and will not be shown: navigation id '
             .implode(', ', array_slice($named, 0, self::NAMED)).($more > 0 ? " and {$more} more" : '')
             .'. Point them at another page, or remove them, on the admin panel after the upgrade.';
     }

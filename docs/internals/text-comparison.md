@@ -5,7 +5,7 @@ site's members is in [Changing the database engine](../changing-database-engine.
 
 ## Stored text
 
-On MySQL every OpenPNE 4 table and its text columns are `utf8mb4_0900_bin` (the `mysql` connection's
+On MySQL every OpenPNE table and its text columns are `utf8mb4_0900_bin` (the `mysql` connection's
 default, which needs MySQL 8.0.17), apart from the identifiers below and `push_subscriptions.endpoint`,
 which is `ascii_bin`; SQLite compares `BINARY`. An `=`, an `IN`, a join, a
 `GROUP BY` and a unique index compare code points on each engine, and `utf8mb4_0900_bin` is NO PAD,
@@ -124,7 +124,7 @@ A site made before the switch has `utf8mb4_unicode_ci` tables.
 too, where it changes the identifier columns and the columns that name a collation of their own, and
 on SQLite rebuilds the tables its `IDENTIFIERS` names.
 
-- **Which tables.** The OpenPNE 4 tables it names, not the database: an upgraded site keeps
+- **Which tables.** The OpenPNE tables it names, not the database: an upgraded site keeps
   OpenPNE 3's tables beside them, and the upgrade reads those as OpenPNE 3 compared them. `file_bin`
   is left out, since on such a site it is OpenPNE 3's own table. Each named table's default changes
   too, so a column a later migration adds inherits the binary collation.

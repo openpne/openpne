@@ -108,7 +108,7 @@ Five catalog kinds, under their OpenPNE 3 names here, all decided from the two p
 | a top-level post | everyone who can see it | `timelineNewPost`, or `timelineNewPostOnlyFriends` for the author's friends |
 | a reply | the thread root's author | `timelineReplyPost` |
 | a reply | the root's other repliers | `timelineRelatedPost` |
-| either, naming a member | that member | `timeline_mention` (OpenPNE 4 only, so it has no OpenPNE 3 name) |
+| either, naming a member | that member | `timeline_mention` (new, so it has no OpenPNE 3 name) |
 
 The new-post audience follows the post's visibility, exactly as OpenPNE 3's `notifyNewActivity` did:
 Open/Members → every active member, Friends → the author's friends, Private → nobody. The two
@@ -412,13 +412,13 @@ new one read alike; a row whose template, parameters or `uri` cannot be read kee
 
 ## The community timeline was replaced by group talk
 
-OpenPNE 4 first kept a community's posts in this table, apart from the site-wide ones by an exclusion
+OpenPNE's Laravel version first kept a community's posts in this table, apart from the site-wide ones by an exclusion
 in every feed. They are talk messages now ([group-talk.md](group-talk.md)), so **the table holds one
 audience again** and no feed carries an exclusion.
 
 What survives is the URL lineage, because members and OpenPNE 3 mail hold these links:
 `/community/{id}/timeline` (the OpenPNE 3 `community_timeline` route), its global-fallback spelling
-`/timeline/community/id/{id}`, and OpenPNE 4's own `/groups/{id}/timeline` all **redirect to
+`/timeline/community/id/{id}`, and this version's own former `/groups/{id}/timeline` all **redirect to
 `group.talk.show`**, query preserved, path id winning over a stray `?group=`. They are gated on
 `groupTalk`, not on `timeline`: the destination is a talk screen, so a site running talk with the
 timeline unit switched off must still honour them. OpenPNE 3's single-post address,
@@ -431,7 +431,7 @@ per-message kind, [`group_talk_new_message`](group-talk.md#what-talk-notifies), 
 successor — it is an administrator-defaulted kind about a room, and an OpenPNE 3 choice about
 community timeline posts is not migrated into it — and the imported rows are kept because a member's
 stored choice is a record rather than a value to discard. OpenPNE 3 registered the kind and never sent
-it, and OpenPNE 4 wired it for the community timeline only, so nothing that ever reached a member is
+it, and OpenPNE wired it for the community timeline only, so nothing that ever reached a member is
 withdrawn by leaving it dormant.
 
 ### Why `linkableTags()` still exists

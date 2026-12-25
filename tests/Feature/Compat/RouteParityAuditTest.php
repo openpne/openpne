@@ -59,7 +59,7 @@ class RouteParityAuditTest extends TestCase
         foreach (RouteParityRegistry::all() as $parity) {
             $module = $parity->openpne3Module();
             if ($module === null) {
-                continue; // OpenPNE 4-native feature: no inventory module to cover
+                continue; // new since OpenPNE 3: no inventory module to cover
             }
 
             $accounted = array_merge($parity->mappedRoutes(), array_keys($parity->gaps()));
@@ -137,7 +137,7 @@ class RouteParityAuditTest extends TestCase
         foreach (RouteParityRegistry::all() as $parity) {
             foreach ($parity->maps() as $map) {
                 if ($map->op3Route === null) {
-                    continue; // no named OpenPNE 3 route (fallback-reached or OpenPNE 4-native)
+                    continue; // no named OpenPNE 3 route (fallback-reached or new since OpenPNE 3)
                 }
 
                 $this->assertSame($inventory->url($parity->openpne3Module(), $map->op3Route), $map->op3Url,

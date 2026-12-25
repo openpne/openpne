@@ -4,7 +4,7 @@ namespace App\Features\Group;
 
 /**
  * OpenPNE 3 modelled roles as separate community_member_position rows (admin / sub_admin /
- * *_confirm); OpenPNE 4 flattens them onto one group_members.role column. Ascending value is
+ * *_confirm); OpenPNE flattens them onto one group_members.role column. Ascending value is
  * stronger privilege, and values start at 1 for the reason JoinPolicy gives.
  */
 enum GroupRole: int

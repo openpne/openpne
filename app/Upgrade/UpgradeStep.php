@@ -3,7 +3,7 @@
 namespace App\Upgrade;
 
 /**
- * One OpenPNE 3 table's mapping onto one OpenPNE 4 table, compiled by InsertSelectCompiler into a
+ * One OpenPNE 3 table's mapping onto one OpenPNE table, compiled by InsertSelectCompiler into a
  * single INSERT...SELECT. The mapping is typed PHP so an expression can read the runtime enum it
  * must agree with.
  */
@@ -50,7 +50,7 @@ abstract class UpgradeStep
     }
 
     /**
-     * Target columns that are intentionally not sourced (new OpenPNE 4 columns that
+     * Target columns that are intentionally not sourced (new OpenPNE columns that
      * rely on their schema default). Lets the audit flag unhandled target columns
      * without false positives.
      *

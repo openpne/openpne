@@ -296,7 +296,8 @@ came from. What members write after step 9 is not in the copy of step 2, so goin
 3. **Put the database back**, if step 7 had begun. A dump replaces only the tables it contains, and a
    migration that ran before the failure may have created one it does not; left behind, that table stops
    the next attempt at `migrate`. So it goes **into an emptied database**. For MySQL (`mariadb` and
-   `utf8mb4_nopad_bin` for MariaDB):
+   `utf8mb4_nopad_bin` for MariaDB), writing the database `.env` names in `DB_DATABASE` for each
+   `openpne`: on a server that also held OpenPNE 3, `openpne` may be the old site's:
 
    ```bash
    mysql -h 127.0.0.1 -u openpne -p -e 'DROP DATABASE openpne; CREATE DATABASE openpne CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin'

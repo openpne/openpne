@@ -36,7 +36,7 @@ class ClassicGadgetMoreInfoTest extends TestCase
         $viewer = Member::factory()->create();
         $this->makeGadget('profile', 'memberImageBox');
 
-        // OpenPNE 3's remaining entry there, "Show more Photos", has no OpenPNE 4 counterpart, so the
+        // OpenPNE 3's remaining entry there, "Show more Photos", has no OpenPNE counterpart, so the
         // frame stays off rather than render an empty list.
         $this->actingAs($viewer)->get("/member/{$owner->getKey()}")
             ->assertOk()

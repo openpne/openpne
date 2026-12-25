@@ -75,7 +75,7 @@ class ClassicProfileDiaryGadgetTest extends TestCase
         $viewer = Member::factory()->create();
         Diary::factory()->create(['member_id' => $owner->getKey(), 'title' => 'OldOwnerDiary', 'visibility' => Visibility::Members, 'created_at' => '2026-01-01']);
         Diary::factory()->create(['member_id' => $owner->getKey(), 'title' => 'NewOwnerDiary', 'visibility' => Visibility::Members, 'created_at' => '2026-03-01']);
-        // OpenPNE 3 ignored the config here and always showed 5; OpenPNE 4 honors max.
+        // OpenPNE 3 ignored the config here and always showed 5; OpenPNE honors max.
         $this->makeGadget('diaryMemberList', ['max' => 1]);
 
         $this->actingAs($viewer)->get("/member/{$owner->getKey()}")

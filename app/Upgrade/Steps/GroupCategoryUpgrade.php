@@ -7,7 +7,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `community_category` → OpenPNE 4 `group_categories`, a flat master. OpenPNE 3 stored one
+ * OpenPNE 3 `community_category` → OpenPNE `group_categories`, a flat master. OpenPNE 3 stored one
  * NestedSet tree per big category, whose root (lft=1) is never a selectable category, so the roots are
  * dropped and the tree columns are not carried.
  */

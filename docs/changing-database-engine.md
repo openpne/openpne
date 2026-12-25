@@ -1,6 +1,6 @@
 # Changing the database engine
 
-OpenPNE 4 runs on MySQL, MariaDB or SQLite. A fresh install starts on SQLite because it needs no
+OpenPNE runs on MySQL, MariaDB or SQLite. A fresh install starts on SQLite because it needs no
 server to set up; [the OpenPNE 3 upgrade](upgrading-from-openpne3.md) requires MySQL.
 `openpne:copy-database` moves an existing site's data between any two of them. Every foreign-key column
 is indexed on all three, so a query that read an index on one engine reads one on the other; the
@@ -147,7 +147,7 @@ the command creates the schema in it, not the database itself.
 ```console
 $ php artisan openpne:copy-database \
     --from=sqlite --from-database=/path/to/database.sqlite \
-    --to=mysql --to-database=openpne4
+    --to=mysql --to-database=openpne_mysql
 ```
 
 Files larger than the server's `max_allowed_packet` (16 MB on MariaDB and 64 MB on MySQL by default)
@@ -197,5 +197,5 @@ before any row is written:
   schema is created and before any row is written, so running it again needs no cleanup.
 
 Extra *tables on the source* are the one exception — after an OpenPNE 3 upgrade the OpenPNE 3 tables
-are still there, and they are no part of the OpenPNE 4 schema. The command names each one it leaves
+are still there, and they are not OpenPNE's own. The command names each one it leaves
 behind rather than copying it or passing over it in silence.

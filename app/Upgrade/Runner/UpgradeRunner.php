@@ -62,7 +62,7 @@ final class UpgradeRunner
     /** Every row of these names a member, or a post, by an id no foreign key carries; reset() empties them. */
     public const MEMBER_OWNED_TABLES = ['admin_operations', 'oauth_refresh_tokens', 'oauth_access_tokens', 'oauth_auth_codes', 'oauth_device_codes', 'personal_access_tokens', 'notifications', 'push_subscriptions', 'password_reset_tokens', 'polls'];
 
-    public const PENDING_ADMIN_INVITE_MESSAGE = 'OpenPNE 4 table `admin_role_invites` holds an administrator invite (openpne:admin:invite), whose registration, while it is live, would make an administrator of the upgraded site. Restore the schema fresh, or rerun with --force-restart, which empties it first.';
+    public const PENDING_ADMIN_INVITE_MESSAGE = 'the new site\'s table `admin_role_invites` holds an administrator invite (openpne:admin:invite), whose registration, while it is live, would make an administrator of the upgraded site. Restore the schema fresh, or rerun with --force-restart, which empties it first.';
 
     /** The `step_key` of the completion marker, written once on the first full success; not a step either. */
     public const RUN_KEY = 'upgrade_completed';
@@ -71,7 +71,7 @@ final class UpgradeRunner
     public const RESET_KEY = 'reset_running';
 
     /** Ends every refusal to resume. A site completed before the completion marker existed can be refused too, so it names who may restart. */
-    private const RESTART_ADVICE = 'finish it with the build that started it, or, on a site nobody uses yet, start over with --force-restart, which empties the OpenPNE 4 tables. If that run stops on `file` and `file_bin`, start again from a fresh database (docs/upgrading-from-openpne3.md, stages 1 and 2).';
+    private const RESTART_ADVICE = 'finish it with the build that started it, or, on a site nobody uses yet, start over with --force-restart, which empties the new site\'s tables. If that run stops on `file` and `file_bin`, start again from a fresh database (docs/upgrading-from-openpne3.md, stages 1 and 2).';
 
     public const LEGACY_SPLIT_MESSAGE = 'the upgrade state was written before this version recorded the set of steps, and MemberNotificationSettingUpgrade, completed by an older build, copied the direct-message mail settings that this version copies in DirectMessageNewMailSettingUpgrade and DirectMessageNewOnlyFriendsMailSettingUpgrade, so it cannot be resumed — '.self::RESTART_ADVICE;
 
@@ -152,7 +152,7 @@ final class UpgradeRunner
                 $report->error(self::PENDING_ADMIN_INVITE_MESSAGE);
             }
             if ($installed !== []) {
-                $report->abort('the OpenPNE 4 schema is not empty; nothing was migrated.');
+                $report->abort('the new site\'s schema is not empty; nothing was migrated.');
 
                 return false;
             }
@@ -291,7 +291,7 @@ final class UpgradeRunner
             }
 
             // Reformat the policy bodies after the walk: OpenPNE 3 stored them as raw HTML honouring
-            // newlines, OpenPNE 4 renders them as Markdown, and no INSERT...SELECT can bridge that.
+            // newlines, OpenPNE renders them as Markdown, and no INSERT...SELECT can bridge that.
             if ($walked) {
                 $walked = (new SitePolicyMarkdownTransform)->run($this->targetTables(), $report);
             }
@@ -559,7 +559,7 @@ final class UpgradeRunner
     {
         // Before the completion: nothing the other rows say holds once their tables are being emptied.
         if (UpgradeState::query()->where('step_key', self::RESET_KEY)->exists()) {
-            return new ResumeVerdict(ResumeVerdict::BLOCKED, 'a --force-restart stopped while it was emptying the OpenPNE 4 tables; run it again with --force-restart');
+            return new ResumeVerdict(ResumeVerdict::BLOCKED, 'a --force-restart stopped while it was emptying the new site\'s tables; run it again with --force-restart');
         }
 
         $completed = UpgradeState::query()->where('step_key', self::RUN_KEY)->first();
@@ -929,7 +929,7 @@ final class UpgradeRunner
 
     public static function installedTargetMessage(string $table): string
     {
-        return "OpenPNE 4 table `{$table}` already holds rows (a new-site install writes them: openpne:install, a registration such as the one openpne:admin:invite leads to, or opening the admin Banner page); the upgrade needs the schema `php artisan migrate` alone creates. Restore it fresh, or rerun with --force-restart, which empties every target table first.";
+        return "the new site's table `{$table}` already holds rows (a new-site install writes them: openpne:install, a registration such as the one openpne:admin:invite leads to, or opening the admin Banner page); the upgrade needs the schema `php artisan migrate` alone creates. Restore it fresh, or rerun with --force-restart, which empties every target table first.";
     }
 
     /** @return list<string> distinct step target tables in reverse run order (FK-safe delete order). */

@@ -49,7 +49,7 @@ class Navigation extends Model
     }
 
     /**
-     * OpenPNE 3's `op_url_to_id` over the original uri, plus `:` for the `:id` placeholder OpenPNE 4
+     * OpenPNE 3's `op_url_to_id` over the original uri, plus `:` for the `:id` placeholder OpenPNE
      * introduces.
      */
     public static function slug(string $uri): string

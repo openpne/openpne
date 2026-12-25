@@ -72,7 +72,7 @@ abstract class NiceReactionUpgrade extends UpgradeStep
     public function gaps(): array
     {
         return [
-            'foreign_hash' => 'A lookup key over (foreign_table, foreign_id); the OpenPNE 4 unique key covers the same rows.',
+            'foreign_hash' => 'A lookup key over (foreign_table, foreign_id); the OpenPNE unique key covers the same rows.',
         ];
     }
 

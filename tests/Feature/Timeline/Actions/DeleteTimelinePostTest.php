@@ -103,7 +103,7 @@ class DeleteTimelinePostTest extends TestCase
 
     public function test_purges_an_image_a_reply_carries(): void
     {
-        // OpenPNE 4's writer attaches no image to a reply, but the column allows one and upgraded
+        // OpenPNE's writer attaches no image to a reply, but the column allows one and upgraded
         // OpenPNE 3 threads can carry one — and the cascade takes the join row with it, so nothing
         // else could ever reach that File again.
         $post = TimelinePost::factory()->create();

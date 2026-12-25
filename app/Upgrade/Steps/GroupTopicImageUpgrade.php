@@ -2,7 +2,7 @@
 
 namespace App\Upgrade\Steps;
 
-/** OpenPNE 3 `community_topic_image` → OpenPNE 4 `group_topic_images`. */
+/** OpenPNE 3 `community_topic_image` → OpenPNE `group_topic_images`. */
 class GroupTopicImageUpgrade extends PostImageUpgrade
 {
     protected string $source = 'community_topic_image';

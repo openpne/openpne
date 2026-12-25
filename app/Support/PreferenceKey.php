@@ -37,7 +37,7 @@ enum PreferenceKey: string
     /** Whether an administrator's Classic pages carry the administrator's bar (App\Support\ClassicAdminBar); default Shown. */
     case ClassicAdminBar = 'classic_admin_bar';
 
-    /** The OpenPNE 3 `member_config.name` this preference upgrades from, or null if it is OpenPNE 4-native. */
+    /** The OpenPNE 3 `member_config.name` this preference upgrades from, or null if it is new since OpenPNE 3. */
     public function op3SourceName(): ?string
     {
         return match ($this) {
@@ -55,7 +55,7 @@ enum PreferenceKey: string
 
     /**
      * Cases that migrate from `member_config` (those with an OpenPNE 3 source name). The single
-     * derivation point for the upgrade's name set, so an OpenPNE 4-native key never leaks an empty
+     * derivation point for the upgrade's name set, so a key new since OpenPNE 3 never leaks an empty
      * name into the upgrade SQL.
      *
      * @return list<self>

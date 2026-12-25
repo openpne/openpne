@@ -77,7 +77,7 @@ class ClassicOnlyCoverageTest extends TestCase
     {
         $response->assertOk();
         $response->assertDontSee('data-page=', false);
-        // The Classic shell; an OpenPNE 4-native page carries an empty body id.
+        // The Classic shell; a page new since OpenPNE 3 carries an empty body id.
         $response->assertSee('<div id="Body">', false);
     }
 
