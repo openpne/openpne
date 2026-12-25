@@ -25,6 +25,7 @@ import { trackPageLanding } from '@/lib/page-landing';
 import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
 import { preloadPlaces } from '@/lib/preload-places';
 import { installPutKeyboardAway } from '@/lib/put-keyboard-away';
+import { installSubmitKey } from '@/lib/submit-key';
 import { installRefreshOnReturn } from '@/lib/refresh-on-return';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { withUnreadPrefix } from '@/lib/unread-title';
@@ -88,6 +89,7 @@ void createInertiaApp({
         installDragSelect();
         installKeepFocus();
         installPutKeyboardAway();
+        installSubmitKey();
         installTapPutsAway();
         installFocusFirstError(router);
         installViewportPan();

@@ -6,6 +6,7 @@ import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { List, ListRow, Panel, stretchedLink } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import type { MessageMember } from './types';
 
 /** Long enough that typing a name is one search, short enough that the list feels like it is following. */
@@ -62,6 +63,7 @@ export default function MessageNew() {
                 </label>
                 <Input
                     id="recipient_search"
+                    autoFocus={!hasCoarsePointer()}
                     type="search"
                     enterKeyHint="search"
                     autoComplete="off"

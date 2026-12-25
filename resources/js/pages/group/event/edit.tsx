@@ -9,11 +9,14 @@ import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
 import { useSiteZoneHint } from '@/components/timestamp';
 import { Button } from '@/components/ui/button';
+import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
+import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
 import type { PageProps } from '@/types';
@@ -105,9 +108,9 @@ export default function GroupEventEdit() {
             <Heading variant="pageCompose">{title}</Heading>
 
             <Panel overflow="visible" variant="sheet">
-                <form id={COMPOSE_FORM_ID} onSubmit={submit} className="space-y-4">
+                <form id={COMPOSE_FORM_ID} onSubmit={submit} onKeyDown={enterGoesOn} className="space-y-4">
                     <Field label={t('Title')} htmlFor="name" error={form.errors.name}>
-                        <Input id="name" type="text" required value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
+                        <Input id="name" type="text" autoFocus={!isEdit && !hasCoarsePointer()} required value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
                     </Field>
 
                     <div className="flex flex-wrap gap-4">
@@ -158,14 +161,16 @@ export default function GroupEventEdit() {
                     {!event?.hasPoll && <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />}
 
                     {/* The sheet header carries this action below lg (ComposeSheetAction above). */}
-                    <Button
-                        type="submit"
-                        className="max-lg:hidden"
-                        loading={form.processing}
-                        disabled={form.data.name.trim() === '' || (form.data.poll === null && form.data.body.trim() === '') || form.data.area.trim() === ''}
-                    >
-                        {isEdit ? t('Save') : t('Post')}
-                    </Button>
+                    <SubmitKeyTip>
+                        <Button
+                            type="submit"
+                            className="max-lg:hidden"
+                            loading={form.processing}
+                            disabled={form.data.name.trim() === '' || (form.data.poll === null && form.data.body.trim() === '') || form.data.area.trim() === ''}
+                        >
+                            {isEdit ? t('Save') : t('Post')}
+                        </Button>
+                    </SubmitKeyTip>
                 </form>
             </Panel>
         </>

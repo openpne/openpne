@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Field } from '@/components/ui/field';
+import { Field, LabelRow } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -46,35 +46,37 @@ export function ProfileFieldInput({ field, value, onChange, error, labelRight }:
         const isRadio = field.form_type === 'radio';
         const errorId = error ? `${id}-error` : undefined;
         return (
-            // aria-labelledby pins the group's name to the caption span, so the visibility control
-            // living in the legend row does not leak into it.
             <fieldset className="space-y-2" aria-labelledby={`${id}-legend`} aria-invalid={error ? true : undefined} aria-describedby={errorId}>
-                {/* aria-required is not valid on a group/fieldset, so the required cue rides the
-                    legend's text: the star is decorative and the translated word is sr-only. */}
-                <legend className="flex w-full items-center justify-between gap-2 text-sm text-foreground">
-                    <span id={`${id}-legend`}>
-                        {field.caption}
-                        {field.is_required && (
-                            <>
-                                <span aria-hidden="true" className="text-destructive"> *</span>
-                                <span className="sr-only"> {t('Required')}</span>
-                            </>
-                        )}
-                    </span>
-                    {labelRight}
-                </legend>
-                <div className="space-y-1.5">
-                    {field.options.map((opt) => (
-                        <label key={opt.id} className="flex items-center gap-2 text-sm text-foreground">
-                            {isRadio ? (
-                                <input type="radio" name={id} value={opt.id} checked={scalar === opt.id} onChange={() => onChange(opt.id)} className={radioClass} />
-                            ) : (
-                                <Checkbox value={opt.id} checked={selected.includes(opt.id)} onChange={() => toggle(opt.id)} />
+                {/* Not a legend, which stands ahead of every option and cannot take a place in the row the visibility shares.
+                    aria-required is not valid on a group/fieldset, so the required cue rides the name's text: the star is
+                    decorative and the translated word is sr-only. */}
+                <LabelRow
+                    label={
+                        <span id={`${id}-legend`} className="text-sm text-foreground">
+                            {field.caption}
+                            {field.is_required && (
+                                <>
+                                    <span aria-hidden="true" className="text-destructive"> *</span>
+                                    <span className="sr-only"> {t('Required')}</span>
+                                </>
                             )}
-                            {opt.caption}
-                        </label>
-                    ))}
-                </div>
+                        </span>
+                    }
+                    right={labelRight}
+                >
+                    <div className="space-y-1.5">
+                        {field.options.map((opt) => (
+                            <label key={opt.id} className="flex items-center gap-2 text-sm text-foreground">
+                                {isRadio ? (
+                                    <input type="radio" name={id} value={opt.id} checked={scalar === opt.id} onChange={() => onChange(opt.id)} className={radioClass} />
+                                ) : (
+                                    <Checkbox value={opt.id} checked={selected.includes(opt.id)} onChange={() => toggle(opt.id)} />
+                                )}
+                                {opt.caption}
+                            </label>
+                        ))}
+                    </div>
+                </LabelRow>
                 {field.info && !error && <p className="text-xs text-muted-foreground">{field.info}</p>}
                 {error && (
                     <p id={errorId} role="alert" className="text-xs text-destructive">

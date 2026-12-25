@@ -1,5 +1,5 @@
 import { Head, usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { EntryRow } from '@/components/entry-row';
 import { KeywordResults, KeywordSearchForm, type SearchEntries } from '@/components/keyword-search';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
@@ -7,7 +7,9 @@ import { Timestamp } from '@/components/timestamp';
 import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import type { SearchKind } from '@/lib/member-chrome';
+import { focused } from '@/lib/return-focus';
 import { useReactions } from '@/lib/reactions/use-reactions';
+import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import type { PageProps } from '@/types';
 import { ActivityRow, type CommunityActivityEntry } from '../community/activity-row';
 import { CommunityRow } from '../community/community-row';
@@ -59,12 +61,16 @@ export default function SearchIndex() {
     const { props } = usePage<SearchProps>();
     const { kind, keyword, hasKeyword, entries, streamGeneration, headUrl } = props;
 
+    // Someone going through the kinds stays in their row.
+    const [toWrite] = useState(() => !hasKeyword && !hasCoarsePointer() && !focused()?.closest('nav')?.querySelector('[href^="/search/"]'));
+
     return (
         <>
             <Head title={hasKeyword ? t('Search results for :keyword', { keyword }) : t('Search')} />
             <KeywordSearchForm
                 action={`/search/${kind}`}
                 keyword={keyword}
+                autoFocus={toWrite}
                 placeholder={kind === 'group' ? t('Search by %community% name') : t('Search by keyword')}
             />
             {hasKeyword && (

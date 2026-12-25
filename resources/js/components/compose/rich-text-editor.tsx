@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { EditorContent, useEditor } from '@tiptap/react';
 import type { Editor } from '@tiptap/core';
@@ -37,6 +37,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Tip } from '@/components/ui/tooltip';
+import { focused } from '@/lib/return-focus';
+import { useOneTabStop } from '@/lib/use-one-tab-stop';
 import { cn } from '@/lib/utils';
 import { composeEditorAttributes, createComposeEditorOptions } from '@/components/compose/editor-extensions';
 import { composeEditorRowsStyle } from '@/components/compose/editor-rows';
@@ -51,6 +53,8 @@ type RichTextEditorProps = {
     rows?: number;
     /** The form's file input: the toolbar then has a button that opens it. */
     attachmentsId?: string;
+    /** Whether the reader came to the field before it was there to be written in. */
+    awaited?: RefObject<boolean>;
     // Hyphen-named DOM attributes exactly as components/ui/field.tsx clone-injects them.
     'aria-required'?: 'true';
     'aria-invalid'?: 'true';
@@ -161,14 +165,15 @@ function ToolbarButton({
     label,
     pressed,
     disabled,
-    tabIndex,
+    fleeting,
     onClick,
     children,
 }: {
     label: string;
     pressed?: boolean;
     disabled?: boolean;
-    tabIndex?: number;
+    /** Out of the Tab order: it goes with the focus of the text, so it could not hold it. */
+    fleeting?: boolean;
     onClick: () => void;
     children: ReactNode;
 }) {
@@ -178,7 +183,8 @@ function ToolbarButton({
                 type="button"
                 aria-pressed={pressed}
                 disabled={disabled}
-                tabIndex={tabIndex}
+                tabIndex={fleeting ? -1 : undefined}
+                data-no-stop={fleeting || undefined}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={onClick}
                 className={TOOLBAR_BUTTON_CLASS}
@@ -606,12 +612,14 @@ function ToolbarGroup({ children, className }: { children: ReactNode; className?
  * visual viewport was tried and removed: the measurement differs per engine and lags scroll, so it
  * drifted off the keyboard on real hardware.
  */
-function FormattingToolbar({ editor, compact, attachmentsId }: { editor: Editor; compact: boolean; attachmentsId?: string }) {
+function FormattingToolbar({ toolbar, editor, compact, attachmentsId }: { toolbar: RefObject<HTMLDivElement | null>; editor: Editor; compact: boolean; attachmentsId?: string }) {
     const t = useT();
     const actions = useToolbarActions(editor);
+    useOneTabStop(toolbar);
 
     return (
         <div
+            ref={toolbar}
             role="toolbar"
             aria-label={t('Formatting')}
             data-testid="compose-toolbar"
@@ -620,7 +628,7 @@ function FormattingToolbar({ editor, compact, attachmentsId }: { editor: Editor;
             // The host Panel has to pass `overflow="visible"`, or the sticky resolves against the
             // clipped card instead of the page.
             // On the narrowest phones the targets give up some width, so that the compact set stays one row.
-            className="sticky top-below-place-0 z-10 flex flex-wrap items-center gap-x-3 border-b border-border bg-muted px-1 max-[389px]:gap-x-1 max-[389px]:[&_button]:w-9 lg:-mx-5 lg:px-5"
+            className="sticky top-below-place-0 z-10 order-first flex flex-wrap items-center gap-x-3 border-b border-border bg-muted px-1 max-[389px]:gap-x-1 max-[389px]:[&_button]:w-9 lg:-mx-5 lg:px-5"
         >
             {compact ? (
                 <ToolbarGroup>
@@ -663,8 +671,7 @@ function FormattingToolbar({ editor, compact, attachmentsId }: { editor: Editor;
             )}
             {editor.isFocused && (
                 <ToolbarGroup className="ml-auto pointer-fine:hidden">
-                    {/* Out of the Tab order: it goes with the focus of the text, so it could not hold it. */}
-                    <ToolbarButton label={t('Hide the keyboard')} tabIndex={-1} onClick={() => editor.commands.blur()}>
+                    <ToolbarButton label={t('Hide the keyboard')} fleeting onClick={() => editor.commands.blur()}>
                         <KeyboardOff className="size-4" />
                     </ToolbarButton>
                 </ToolbarGroup>
@@ -681,6 +688,7 @@ export default function RichTextEditor({
     id,
     rows,
     attachmentsId,
+    awaited,
     'aria-required': ariaRequired,
     'aria-invalid': ariaInvalid,
     'aria-describedby': ariaDescribedby,
@@ -723,12 +731,33 @@ export default function RichTextEditor({
     );
     const editor = useEditor({ ...baseOptions, editorProps, immediatelyRender: false, shouldRerenderOnTransaction: true });
 
+    useEffect(() => {
+        if (editor && awaited?.current) {
+            awaited.current = false;
+            if (focused() === null) {
+                editor.commands.focus('end');
+            }
+        }
+    }, [editor, awaited]);
+
     const isCompact = useIsCompact();
+    const toolbar = useRef<HTMLDivElement>(null);
+
+    // Tab goes from cell to cell and never out of a table, so going back from its first cell leads to the buttons that
+    // change it. Alt+F10 does from anywhere in the text, as in other editors.
+    const toButtons = (event: ReactKeyboardEvent) => {
+        const outOfTable = event.key === 'Tab' && event.shiftKey && editor?.isActive('table') === true;
+        if (!event.defaultPrevented && (outOfTable || (event.key === 'F10' && event.altKey))) {
+            event.preventDefault();
+            toolbar.current?.querySelector<HTMLElement>('button[tabindex="0"]')?.focus();
+        }
+    };
 
     return (
-        <div className="space-y-2">
-            {editor && <FormattingToolbar editor={editor} compact={isCompact} attachmentsId={attachmentsId} />}
-            {editor && <EditorContent editor={editor} />}
+        // The buttons stand over the text and come after it: Tab from the title goes to the text, and from the text to them.
+        <div className="flex flex-col gap-2">
+            {editor && <EditorContent editor={editor} className="min-w-0" onKeyDown={toButtons} />}
+            {editor && <FormattingToolbar toolbar={toolbar} editor={editor} compact={isCompact} attachmentsId={attachmentsId} />}
         </div>
     );
 }

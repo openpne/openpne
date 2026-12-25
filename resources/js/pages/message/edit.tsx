@@ -6,6 +6,7 @@ import { CurrentImagesField } from '@/components/current-images-field';
 import { ImagesField } from '@/components/images-field';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/ui/button';
+import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
 import { Field, FormActions } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
@@ -130,9 +131,11 @@ export default function MessageEdit() {
                     <ImagesField id="message_images" label={t('Add attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} onBusy={setShrinking} />
 
                     <FormActions className="max-lg:hidden">
-                        <Button onClick={() => submit('send')} loading={active === 'send' || held === 'send'} disabled={form.processing || incomplete}>
-                            {t('Send')}
-                        </Button>
+                        <SubmitKeyTip>
+                            <Button data-submit-key onClick={() => submit('send')} loading={active === 'send' || held === 'send'} disabled={form.processing || incomplete}>
+                                {t('Send')}
+                            </Button>
+                        </SubmitKeyTip>
                         <Button
                             variant="secondary"
                             onClick={() => submit('draft')}

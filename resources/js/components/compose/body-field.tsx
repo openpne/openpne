@@ -1,4 +1,4 @@
-import { type CSSProperties, lazy, Suspense, useState } from 'react';
+import { type CSSProperties, lazy, Suspense, useRef, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { MarkdownPreview } from '@/components/markdown-preview';
 import { Field } from '@/components/ui/field';
@@ -26,11 +26,11 @@ import { cn } from '@/lib/utils';
 const RichTextEditor = lazy(() => import('./rich-text-editor'));
 
 /**
- * Wider than a plain field's gap because the input-method trigger's touch target overhangs the row
- * by 12px, and anything less lets the control below take taps meant for the trigger. Both branches
- * share it, so switching method moves nothing.
+ * The label's row, then the field and what follows it. The row gap is wider than a plain field's because the
+ * input-method trigger's touch target overhangs the row by 12px, and anything less lets the control below take
+ * taps meant for the trigger. Both branches share it, so switching method moves nothing.
  */
-const FIELD_GAP = 'space-y-3';
+const FIELD_LAYOUT = 'grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-1 gap-y-3';
 
 interface BodyFieldProps {
     id: string;
@@ -75,6 +75,9 @@ export function BodyField({
     // Resolution runs once (useState initializer) and NEVER writes the preference — a mount is not a
     // member choice; only an explicit pick persists.
     const [mode, setMode] = useState<EditorMode>(() => initialEditorMode(editorPreference, recordFormat));
+
+    // Set while the place of an editor still loading has the focus, which the editor then takes over.
+    const awaited = useRef(false);
 
     const errorId = error ? `${id}-error` : undefined;
 
@@ -121,62 +124,81 @@ export function BodyField({
 
     // Field's clone-injection cannot reach the contenteditable through <Suspense>, so the label, the
     // aria-* wiring and the error are rendered by hand in both branches.
-    const header = (
-        // The trigger's touch target overhangs this fixed-height row; FIELD_GAP below pays for it.
-        <div className="flex h-5 items-center gap-1">
-            <Label htmlFor={id}>{label}</Label>
+    const labelNode = (
+        <Label htmlFor={id} className="flex h-5 items-center">
+            {label}
+        </Label>
+    );
+    // After the field, though drawn beside the label: Tab goes from the title straight to the text.
+    const methodNode = (
+        // The trigger's touch target overhangs this fixed-height row; the gap of FIELD_LAYOUT pays for it.
+        <div className="col-start-2 row-start-1 flex h-5 items-center gap-1">
             <InputMethodMenu value={method} onSelect={selectMethod} />
             <InputMethodBadge method={method} />
         </div>
     );
 
     const errorNode = error ? (
-        <p id={errorId} role="alert" className="text-xs text-destructive">
+        <p id={errorId} role="alert" className="col-span-full text-xs text-destructive">
             {error}
         </p>
     ) : null;
 
     if (mode === 'rich') {
         return (
-            <div className={FIELD_GAP}>
-                {header}
-                <Suspense
-                    fallback={
-                        // Same height the editable will open at, off the same line-height, so the lazy
-                        // chunk lands without the field jumping.
-                        <div
-                            style={rows ? ({ '--rows-min-h': composeEditorRowsMinHeight(rows) } as CSSProperties) : undefined}
-                            className={cn(
-                                'flex w-full items-center rounded-field border border-field-border bg-field px-3 py-2 text-base text-muted-foreground md:text-sm',
-                                rows ? 'min-h-(--rows-min-h)' : 'min-h-24',
-                            )}
-                        >
-                            {t('Loading editor…')}
-                        </div>
-                    }
-                >
-                    {/* Mounted anew on every entry, the raw field having stood in its place: it reads
-                        its text once, at mount. */}
-                    <RichTextEditor
-                        initialMarkdown={value}
-                        onChange={onChange}
-                        label={label}
-                        id={id}
-                        rows={rows}
-                        attachmentsId={attachmentsId}
-                        aria-required={required ? 'true' : undefined}
-                        aria-invalid={error ? 'true' : undefined}
-                        aria-describedby={errorId}
-                    />
-                </Suspense>
+            <div className={FIELD_LAYOUT}>
+                {labelNode}
+                <div className="col-span-full row-start-2 min-w-0">
+                    <Suspense
+                        fallback={
+                            // Same height the editable will open at, off the same line-height, so the lazy
+                            // chunk lands without the field jumping.
+                            // Takes the focus as the field will, or Enter and Tab from the title would pass it by and
+                            // what is typed next would fall on the visibility.
+                            <div
+                                tabIndex={0}
+                                data-field-to-come
+                                onFocus={() => {
+                                    awaited.current = true;
+                                }}
+                                onBlur={() => {
+                                    awaited.current = false;
+                                }}
+                                style={rows ? ({ '--rows-min-h': composeEditorRowsMinHeight(rows) } as CSSProperties) : undefined}
+                                className={cn(
+                                    'flex w-full items-center rounded-field border border-field-border bg-field px-3 py-2 text-base text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm',
+                                    rows ? 'min-h-(--rows-min-h)' : 'min-h-24',
+                                )}
+                            >
+                                {t('Loading editor…')}
+                            </div>
+                        }
+                    >
+                        {/* Mounted anew on every entry, the raw field having stood in its place: it reads
+                            its text once, at mount. */}
+                        <RichTextEditor
+                            initialMarkdown={value}
+                            onChange={onChange}
+                            label={label}
+                            id={id}
+                            rows={rows}
+                            attachmentsId={attachmentsId}
+                            awaited={awaited}
+                            aria-required={required ? 'true' : undefined}
+                            aria-invalid={error ? 'true' : undefined}
+                            aria-describedby={errorId}
+                        />
+                    </Suspense>
+                </div>
+                {methodNode}
                 {errorNode}
             </div>
         );
     }
 
     return (
-        <div className={FIELD_GAP}>
-            {header}
+        <div className={FIELD_LAYOUT}>
+            {labelNode}
             <Textarea
                 id={id}
                 required={required}
@@ -185,9 +207,13 @@ export function BodyField({
                 onChange={(e) => onChange(e.target.value)}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={errorId}
+                className="col-span-full row-start-2"
             />
+            {methodNode}
             {errorNode}
-            <MarkdownPreview body={value} enabled={format === 'markdown'} />
+            <div className="col-span-full min-w-0 empty:hidden">
+                <MarkdownPreview body={value} enabled={format === 'markdown'} />
+            </div>
         </div>
     );
 }

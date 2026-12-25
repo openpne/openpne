@@ -21,6 +21,8 @@ import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import type { PollDraft } from '@/lib/polls/types';
 import { pollErrorIn } from '@/lib/polls/votes';
+import { submitKeyName } from '@/lib/submit-key';
+import { focusAfterRemoval, pressOnce } from '@/lib/return-focus';
 import { safeUrl } from '@/lib/safe-url';
 import { fitsSticker, type OfferedPicture, type OfferedStickers, pictureToken } from '@/lib/stickers/layout';
 import { useDropTarget } from '@/lib/use-drop-target';
@@ -113,6 +115,7 @@ export function ChatComposer({
     const unfolder = useRef<HTMLButtonElement>(null);
     const tools = useRef<HTMLDivElement>(null);
     const unfoldedAt = useRef(-Infinity);
+    const picks = useRef<HTMLUListElement>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const converting = useRef(false);
     useComposerHeight(form);
@@ -183,6 +186,11 @@ export function ChatComposer({
     const remove = (index: number) => {
         setCapNote(null);
         select(held.current.filter((_, i) => i !== index));
+        focusAfterRemoval(
+            () => picks.current?.querySelectorAll<HTMLElement>('button'),
+            index,
+            () => form.current?.querySelector('textarea'),
+        );
     };
 
     // A drop on the bar or a file-only paste into it attaches the way the button does, and is
@@ -376,13 +384,14 @@ export function ChatComposer({
             {(images.length > 0 || attachmentNote !== null) && (
                 <div className="pb-2">
                     {images.length > 0 && (
-                        <ul className="flex gap-2">
+                        <ul ref={picks} className="flex gap-2">
                             {images.map((image, index) => (
                                 <li key={`${image.name}-${index}`} className="relative w-16">
                                     <AttachmentPreview src={previews[index]} name={image.name} />
                                     <Tip label={t('Remove attachment :number', { number: index + 1 })}>
                                         <button
                                             type="button"
+                                            onKeyDown={pressOnce}
                                             onClick={() => remove(index)}
                                             disabled={sending}
                                             className="absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
@@ -509,7 +518,7 @@ export function ChatComposer({
                 </div>
                 {/* A disabled button hears no press, so what stands around it does. */}
                 <span onMouseDown={stayInField} className="flex shrink-0">
-                    <Tip label={t('Send')}>
+                    <Tip label={t('Send')} keys={submitKeyName()}>
                         <Button type="submit" size="icon" disabled={sending || nothingToSend} aria-busy={sending} className="shrink-0">
                             {sending ? <Spinner size={5} /> : <SendHorizontal className="size-5" aria-hidden />}
                         </Button>

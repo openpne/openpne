@@ -5,12 +5,15 @@ import { initialComposeFormat, type ComposeEditorPreference } from '@/components
 import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
 import { Button } from '@/components/ui/button';
+import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
+import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
 import type { VisibilityOption } from './types';
@@ -49,6 +52,7 @@ export default function DiaryNew({
             <Panel overflow="visible" variant="sheet">
                 <form
                     id={COMPOSE_FORM_ID}
+                    onKeyDown={enterGoesOn}
                     onSubmit={(e) => {
                         e.preventDefault();
                         // No forceFormData — a fileless save posts JSON, keeping LF byte-stable
@@ -59,7 +63,7 @@ export default function DiaryNew({
                     className="space-y-4"
                 >
                     <Field label={t('Title (optional)')} htmlFor="diary_title" error={errors.title}>
-                        <Input id="diary_title" type="text" value={data.title} onChange={(e) => setData('title', e.target.value)} />
+                        <Input id="diary_title" type="text" autoFocus={!hasCoarsePointer()} value={data.title} onChange={(e) => setData('title', e.target.value)} />
                     </Field>
 
                     <BodyField
@@ -91,9 +95,11 @@ export default function DiaryNew({
                     <PollField draft={data.poll} onChange={(poll) => setData('poll', poll)} errors={errors} />
 
                     {/* The sheet header carries this action below lg (ComposeSheetAction above). */}
-                    <Button type="submit" className="max-lg:hidden" loading={processing} disabled={data.poll === null && data.body.trim() === ''}>
-                        {t('Post')}
-                    </Button>
+                    <SubmitKeyTip>
+                        <Button type="submit" className="max-lg:hidden" loading={processing} disabled={data.poll === null && data.body.trim() === ''}>
+                            {t('Post')}
+                        </Button>
+                    </SubmitKeyTip>
                 </form>
             </Panel>
         </>

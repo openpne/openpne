@@ -12,7 +12,9 @@ import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
+import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { GROUP_PICTURE_CROP } from '@/lib/image-crop';
 import type { PageProps } from '@/types';
@@ -92,10 +94,11 @@ export default function CommunityEdit() {
             <Heading variant="page">{title}</Heading>
 
             <Panel>
-                <form onSubmit={submit} className="space-y-4">
+                <form onSubmit={submit} onKeyDown={enterGoesOn} className="space-y-4">
                     <Field label={t('Name')} htmlFor="name" error={form.errors.name}>
                         <Input
                             id="name"
+                            autoFocus={!isEdit && !hasCoarsePointer()}
                             type="text"
                             maxLength={64}
                             required

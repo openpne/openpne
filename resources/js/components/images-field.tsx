@@ -5,6 +5,7 @@ import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import { acceptPicks, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import { shrink } from '@/lib/image-shrink';
+import { focusAfterRemoval, pressOnce } from '@/lib/return-focus';
 import { useDropTarget } from '@/lib/use-drop-target';
 import { useSubmitHold } from '@/lib/use-submit-hold';
 import { cn } from '@/lib/utils';
@@ -168,6 +169,11 @@ export function ImagesField({ id, label, files, onChange, errors, name = 'images
         setClientError(null);
         places.current = places.current.filter((_, i) => i !== index);
         onChange(files.filter((_, i) => i !== index));
+        focusAfterRemoval(
+            () => root.current?.querySelectorAll<HTMLElement>('li button'),
+            index,
+            () => (bare ? root.current?.closest('form')?.querySelector<HTMLElement>('textarea') : document.getElementById(id)),
+        );
     }
 
     const atLimit = !busy && !error && files.length >= max;
@@ -188,6 +194,7 @@ export function ImagesField({ id, label, files, onChange, errors, name = 'images
                             <Tip label={t('Remove :name', { name: file.name })}>
                                 <button
                                     type="button"
+                                    onKeyDown={pressOnce}
                                     onClick={() => remove(index)}
                                     className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >

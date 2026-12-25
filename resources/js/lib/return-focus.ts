@@ -21,3 +21,21 @@ export function returnFocus(to: HTMLElement | null): boolean {
 
     return document.activeElement === to;
 }
+
+/**
+ * After the button that takes an item off a list has gone with it: the focus goes on to the button of the item now in
+ * its place, or of the last one, and with none left to `otherwise`. Call it as the item is taken off, and give the buttons `pressOnce`.
+ */
+export function focusAfterRemoval(list: () => ArrayLike<HTMLElement> | undefined, index: number, otherwise: () => HTMLElement | null | undefined): void {
+    requestAnimationFrame(() => {
+        const left = list() ?? [];
+        returnFocus(left[Math.min(index, left.length - 1)] ?? otherwise() ?? null);
+    });
+}
+
+/** The `onKeyDown` of such a button: a held Enter is one press, and must not go on to the button that has the focus next. */
+export function pressOnce(event: { key: string; repeat: boolean; preventDefault: () => void }): void {
+    if (event.key === 'Enter' && event.repeat) {
+        event.preventDefault();
+    }
+}
