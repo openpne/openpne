@@ -38,15 +38,16 @@ final class StoredDeliveries
 
     private const AI_CALLS = 'deferred-ai-call';
 
-    /** First, as somebody waits for the answer in the talk; one takes five seconds at most. */
+    /** Each has a process of its own, which holds the lock of that name. */
     private const CALLS = 'deferred-ai-calls';
 
-    /** Each has a process of its own. The link cards first, as whoever takes the mails about a post may be at it for minutes. */
+    private const CARDS = 'deferred-link-cards';
+
     private const DELIVERIES = 'deferred-deliveries';
 
     private const LANES = [
         self::CALLS => [self::AI_CALLS],
-        'deferred-link-cards' => [self::LINK_CARDS],
+        self::CARDS => [self::LINK_CARDS],
         self::DELIVERIES => [self::SINGLES, self::PUSHES, self::MAILS],
     ];
 
@@ -103,19 +104,32 @@ final class StoredDeliveries
     /** Sends what is stored until nothing is left, leaving out what another process is at. */
     public function send(): void
     {
-        foreach (array_keys(self::LANES) as $lane) {
-            $this->empty($lane);
-        }
+        $this->sendUrgent();
+        // Before the mails: whoever takes those about a post may be at it for minutes.
+        $this->empty(self::CARDS, self::LANES[self::CARDS]);
+        $this->empty(self::DELIVERIES, self::LANES[self::DELIVERIES]);
     }
 
-    private function empty(string $lane): void
+    /** Somebody waits for these: a password reset first, as the calls may be to several receivers that take five seconds each. */
+    private function sendUrgent(): void
+    {
+        $this->empty(self::DELIVERIES, [self::SINGLES]);
+        $this->empty(self::CALLS, self::LANES[self::CALLS]);
+    }
+
+    /** @param  non-empty-list<string>  $queues  of that lane */
+    private function empty(string $lane, array $queues): void
     {
         // Again when something came between the last look and the lock's release: its own process found the lock taken.
-        while ($this->isWaiting($lane) && $this->work($lane));
+        while ($this->isWaiting([$lane => $queues]) && $this->work($lane, $queues));
     }
 
-    /** False when another process is at it, or this one had to stop. */
-    private function work(string $lane): bool
+    /**
+     * False when another process is at it, or this one had to stop.
+     *
+     * @param  non-empty-list<string>  $queues
+     */
+    private function work(string $lane, array $queues): bool
     {
         $lock = Cache::lock($lane, self::LOCK_SECONDS);
         if (! $lock->get()) {
@@ -136,7 +150,7 @@ final class StoredDeliveries
                     $renewed = time();
                 }
 
-                $job = $this->next($lane);
+                $job = $this->next($queues);
                 if ($job === null) {
                     return true;
                 }
@@ -159,10 +173,14 @@ final class StoredDeliveries
         }
     }
 
-    /** Asked for each time: the push of a later post goes ahead of the mails of an earlier one. */
-    private function next(string $lane): ?Job
+    /**
+     * Asked for each time: the push of a later post goes ahead of the mails of an earlier one.
+     *
+     * @param  non-empty-list<string>  $queues
+     */
+    private function next(array $queues): ?Job
     {
-        foreach (self::LANES[$lane] as $queue) {
+        foreach ($queues as $queue) {
             if (($job = $this->queue()->pop($queue)) !== null) {
                 return $job;
             }
@@ -178,43 +196,35 @@ final class StoredDeliveries
     public function resume(): void
     {
         // One question for both, as every request asks it.
-        foreach ($this->waiting([self::CALLS, self::DELIVERIES]) as $lane) {
-            $this->empty($lane);
+        if ($this->isWaiting([self::CALLS => self::LANES[self::CALLS], self::DELIVERIES => self::LANES[self::DELIVERIES]])) {
+            $this->sendUrgent();
+            $this->empty(self::DELIVERIES, self::LANES[self::DELIVERIES]);
         }
     }
 
-    private function isWaiting(string $lane): bool
-    {
-        return $this->waiting([$lane]) !== [];
-    }
-
     /**
-     * The lanes where something is due and nobody is at it, told from one row each: whoever sends takes the first one,
-     * so while somebody does, that one is taken. Ordered as the index on `queue` is.
+     * Whether in one of the lanes something is due and nobody is at it, told from one row each: whoever sends takes the first
+     * one, so while somebody does, that one is taken. Ordered as the index on `queue` is.
      *
-     * @param  non-empty-list<string>  $lanes
-     * @return list<string>
+     * @param  non-empty-array<string, non-empty-list<string>>  $lanes
      */
-    private function waiting(array $lanes): array
+    private function isWaiting(array $lanes): bool
     {
         $config = config('queue.connections.database');
         $connection = DB::connection($config['connection']);
-        $oldest = array_map(fn (string $lane) => $connection->query()->fromSub(
+        $oldest = array_map(fn (string $lane, array $queues) => $connection->query()->fromSub(
             $connection->table($config['table'])
-                ->whereIn('queue', self::LANES[$lane])
+                ->whereIn('queue', $queues)
                 ->where('available_at', '<=', now()->getTimestamp())
                 ->orderBy('queue')
                 ->orderBy('id')
                 ->limit(1)
                 ->select(['queue', 'reserved_at']),
             str_replace('-', '_', $lane),
-        ), $lanes);
+        ), array_keys($lanes), $lanes);
 
-        $free = array_reduce(array_slice($oldest, 1), fn ($all, $one) => $all->unionAll($one), $oldest[0])->get()
-            ->filter(fn (object $job): bool => $job->reserved_at === null || $job->reserved_at <= now()->getTimestamp() - $config['retry_after'])
-            ->pluck('queue')->all();
-
-        return array_values(array_filter($lanes, fn (string $lane): bool => array_intersect(self::LANES[$lane], $free) !== []));
+        return array_reduce(array_slice($oldest, 1), fn ($all, $one) => $all->unionAll($one), $oldest[0])->get()
+            ->contains(fn (object $job): bool => $job->reserved_at === null || $job->reserved_at <= now()->getTimestamp() - $config['retry_after']);
     }
 
     public function queue(): DatabaseQueue

@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Tests\Feature\AiAccount;
 
 use App\Features\AiAccount\Calls\CallBrief;
+use App\Features\AiAccount\Calls\CallEvent;
 use App\Features\AiAccount\Calls\CallPlace;
 use App\Features\AiAccount\Calls\CallSender;
 use App\Features\AiAccount\Calls\DestinationKind;
 use App\Features\AiAccount\Calls\HeldCall;
 use App\Features\AiAccount\Calls\RecordCall;
+use App\Features\AiAccount\Serializers\AiCallSerializer;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Mcp\McpAbilities;
+use App\Mcp\OAuth\Connections;
 use App\Models\AiCall;
 use App\Models\AiCallDelivery;
 use App\Models\AiCallDestination;
@@ -19,15 +22,27 @@ use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Notifications\Friend\FriendRequestedNotification;
 use App\Outbound\SafeHttpFetcher;
 use App\Queue\StoredDeliveries;
 use App\Support\Feature;
+use App\Support\Housekeeping;
 use App\Support\SnsSettingKey;
+use Closure;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\SendQueuedNotifications;
+use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
+use Laravel\Passport\Client;
+use Laravel\Passport\Passport;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 use Tests\Concerns\FakesOutboundTransport;
 use Tests\TestCase;
 
@@ -157,12 +172,105 @@ class AiCallTest extends TestCase
             $down();
             app(StoredDeliveries::class)->resume();
         }
-        $this->assertSame(0, AiCallDelivery::whereNull('given_up_at')->count());
+        [$first, $second] = AiCallDelivery::orderBy('id')->get()->all();
+        $this->assertSame([3, '503', false], [$first->attempts, $first->result, $first->given_up_at === null]);
+        $this->assertSame([0, 'waiting', true], [$second->attempts, $second->result, $second->given_up_at === null]);
+
+        // Nothing is wrong with the second: it goes out as soon as the receiver is back.
+        $this->travel(61)->seconds();
+        $this->queueResponse(new Response(200));
+        app(StoredDeliveries::class)->resume();
+        $this->assertNotNull($second->refresh()->delivered_at);
+        $this->assertSame(0, $destination->refresh()->failures);
 
         $destination->refresh()->update(['failures' => 9, 'failed_at' => null]);
         $this->queueResponse(new Response(404));
         $this->mention($this->caller);
         $this->assertNotNull($destination->refresh()->paused_at);
+    }
+
+    public function test_calls_that_only_waited_neither_pause_the_receiver_nor_wait_for_ever(): void
+    {
+        $destination = $this->destination();
+        $this->queueResponse(new Response(503));
+        for ($i = 0; $i < 12; $i++) {
+            $this->mention($this->caller);
+        }
+        $this->assertCount(1, $this->outboundRequests);
+        $this->assertSame([null, 0], [$destination->refresh()->paused_at, $destination->failures]);
+
+        $destination->update(['failed_at' => now()->addMinutes(61)]);
+        $this->travel(61)->minutes();
+        app(StoredDeliveries::class)->resume();
+        $this->assertSame(0, AiCallDelivery::whereNull('given_up_at')->count());
+        $this->assertSame([null, 0], [$destination->refresh()->paused_at, $destination->failures]);
+        $this->assertDatabaseCount('jobs', 0);
+    }
+
+    #[TestWith([504, 1])]
+    #[TestWith([500, 1])]
+    #[TestWith([503, 2])]
+    #[TestWith([429, 2])]
+    public function test_a_claude_task_is_asked_again_only_when_it_turned_the_call_away(int $status, int $asked): void
+    {
+        $this->destination(DestinationKind::ClaudeTask, 'https://api.anthropic.com/v1/claude_code/routines/trig_01abc/fire');
+        $this->queueResponse(new Response($status));
+        $this->mention($this->caller);
+        $this->travel(61)->seconds();
+        $this->queueResponse(new Response(200));
+        app(StoredDeliveries::class)->resume();
+        $this->assertCount($asked, $this->outboundRequests);
+    }
+
+    public function test_a_claude_task_is_not_started_again_by_who_takes_over_from_a_stopped_process(): void
+    {
+        $this->destination(DestinationKind::ClaudeTask, 'https://api.anthropic.com/v1/claude_code/routines/trig_01abc/fire');
+        $call = app(RecordCall::class)($this->ai, $this->caller, CallPlace::DirectMessage, 1);
+        $attempts = null;
+        $sender = $this->createMock(CallSender::class);
+        $sender->method('send')->willReturnCallback(function () use (&$attempts): never {
+            $attempts = AiCallDelivery::sole()->attempts;
+
+            throw new RuntimeException('stopped');
+        });
+        $this->app->instance(CallSender::class, $sender);
+        $this->finish();
+        $this->assertSame(1, $attempts, 'written down before it is sent');
+        $this->assertNull(AiCallDelivery::sole()->given_up_at);
+
+        $this->app->forgetInstance(CallSender::class);
+        $this->travel(10)->minutes();
+        app(StoredDeliveries::class)->resume();
+        $this->assertCount(0, $this->outboundRequests);
+        $this->assertSame('no-answer', $call->deliveries()->sole()->result);
+    }
+
+    public function test_a_receiver_that_says_it_is_gone_is_paused_with_that_reason(): void
+    {
+        $this->destination();
+        $this->queueResponse(new Response(410));
+        $this->mention($this->caller);
+        $this->assertSame('gone', AiCallSerializer::panel($this->ai)['destination']['state']);
+    }
+
+    public function test_a_password_mail_does_not_wait_for_slow_receivers(): void
+    {
+        $order = [];
+        Event::listen(function (JobProcessed $event) use (&$order): void {
+            $order[] = $event->job->getQueue();
+        });
+        $this->destination();
+        $this->queueResponse(new Response(200));
+        $busy = Cache::lock('deferred-ai-calls', 60);
+        $busy->get();
+        $this->mention($this->caller);
+        $busy->release();
+        $order = [];
+        app(StoredDeliveries::class)->storeSingle(new SendQueuedNotifications($this->caller, new FriendRequestedNotification($this->owner), ['mail']));
+
+        app(StoredDeliveries::class)->resume();
+
+        $this->assertSame(['deferred-1-single', 'deferred-ai-call'], $order);
     }
 
     public function test_an_address_inside_is_refused_and_a_redirect_not_followed(): void
@@ -237,6 +345,33 @@ class AiCallTest extends TestCase
         $this->queueJson(['ok' => true]);
         $this->post($url.'/start')->assertSessionHasErrors('destination');
         $this->assertNotNull(AiCallDestination::sole()->paused_at);
+
+        // Nothing but the challenge goes to one that has not confirmed, and nothing at all while the feature is off.
+        $dialled = count($this->outboundRequests);
+        $this->post($url.'/test')->assertSessionHasErrors('destination');
+        AiCallDestination::sole()->update(['paused_at' => null]);
+        $this->setSnsSetting(SnsSettingKey::FeatureMcpEnabled, false);
+        $this->post($url.'/test')->assertSessionHasErrors('destination');
+        $this->post($url.'/start')->assertSessionHasErrors('destination');
+        $this->assertCount($dialled, $this->outboundRequests);
+    }
+
+    public function test_the_page_opens_with_an_address_that_cannot_be_read_any_more(): void
+    {
+        $this->destination();
+        $foreign = (new Encrypter(random_bytes(32), 'AES-256-CBC'))->encryptString('x');
+        AiCallDestination::query()->toBase()->update(['url' => $foreign]);
+
+        $this->assertNull(AiCallSerializer::panel($this->ai)['destination']);
+        $this->mention($this->caller);
+        $this->assertSame('ended', AiCallDelivery::sole()->result);
+    }
+
+    public function test_a_message_of_somebody_who_has_left_asks_for_nothing(): void
+    {
+        $call = app(RecordCall::class)($this->ai, $this->caller, CallPlace::DirectMessage, 1);
+        $call->forceFill(['caller_id' => null])->save();
+        $this->assertStringContainsString('Do nothing', CallEvent::howToAnswer($call));
     }
 
     public function test_a_client_polls_for_calls(): void
@@ -250,6 +385,10 @@ class AiCallTest extends TestCase
         $page = $this->events($token, 'events/poll', ['name' => 'openpne.called', 'cursor' => $cursor]);
         $this->assertSame([$message->getKey()], array_column(array_column($page->json('result.events'), 'data'), 'placeId'));
         $this->assertSame([], $this->events($token, 'events/poll', ['name' => 'openpne.called', 'cursor' => $page->json('result.cursor')])->json('result.events'));
+
+        foreach ([PHP_INT_MAX, -5] as $age) {
+            $this->events($token, 'events/poll', ['name' => 'openpne.called', 'cursor' => '0', 'maxAgeMs' => $age])->assertOk()->assertJsonMissingPath('error');
+        }
 
         $person = $this->caller->createToken(McpAbilities::TOKEN_NAME, McpAbilities::granted(false))->plainTextToken;
         $this->app['auth']->forgetGuards();
@@ -265,13 +404,7 @@ class AiCallTest extends TestCase
         $this->queueJson(['challenge' => 'something else']);
         $this->assertSame('challenge_failed', $this->events($token->plainTextToken, 'events/subscribe', $ask)->json('error.data.reason'));
 
-        $this->app->bind(CallSender::class, fn () => new class($this->fakeFetcher()) extends CallSender
-        {
-            public function confirms(string $url, #[\SensitiveParameter] string $secret): bool
-            {
-                return true;
-            }
-        });
+        $this->everyReceiverConfirms();
         $first = $this->events($token->plainTextToken, 'events/subscribe', $ask)->assertOk()->json('result.id');
         $this->assertSame($first, $this->events($token->plainTextToken, 'events/subscribe', $ask)->json('result.id'));
 
@@ -283,6 +416,84 @@ class AiCallTest extends TestCase
         $token->accessToken->delete();
         $this->mention($this->caller);
         $this->assertCount($before + 1, $this->outboundRequests);
+    }
+
+    public function test_two_requests_for_the_same_address_make_one_subscription(): void
+    {
+        $token = $this->ai->createToken(McpAbilities::TOKEN_NAME, McpAbilities::granted(false))->plainTextToken;
+        $ask = $this->subscription();
+        $other = fn () => $this->events($token, 'events/subscribe', $ask);
+        // The other one comes while the receiver of the first has yet to answer.
+        $this->everyReceiverConfirms(function () use (&$other): void {
+            [$now, $other] = [$other, null];
+            $now && $now();
+        });
+
+        $this->events($token, 'events/subscribe', $ask)->assertJsonMissingPath('error');
+        $this->assertSame(1, AiCallDestination::count());
+        $this->events($token, 'events/unsubscribe', $ask)->assertJsonMissingPath('error');
+        $this->assertSame(0, AiCallDestination::count());
+    }
+
+    public function test_ended_subscriptions_take_no_place_and_do_not_come_back(): void
+    {
+        $this->everyReceiverConfirms();
+        foreach (range(1, 6) as $i) {
+            $token = $this->ai->createToken(McpAbilities::TOKEN_NAME, McpAbilities::granted(false));
+            $this->app['auth']->forgetGuards();
+            $this->events($token->plainTextToken, 'events/subscribe', $this->subscription("https://bot.example.net/{$i}"))->assertJsonMissingPath('error');
+            $token->accessToken->delete();
+        }
+        $this->assertSame(1, AiCallDestination::count());
+        $this->travel(8)->days();
+        app(Housekeeping::class)->run();
+        $this->assertSame(0, AiCallDestination::count());
+
+        $client = Client::factory()->asPublic()->create();
+        Passport::token()->forceFill(['id' => 'access', 'user_id' => $this->ai->getKey(), 'client_id' => $client->getKey(), 'scopes' => ['mcp:use'], 'revoked' => false, 'expires_at' => now()->addHour()])->save();
+        $this->destination(DestinationKind::Subscription)->update(['credential' => 'client:'.$client->getKey(), 'expires_at' => now()->addDay()]);
+        $this->assertTrue(Connections::revoke($this->owner, (string) $client->getKey(), (int) $this->ai->getKey()));
+        $this->assertSame(0, AiCallDestination::count());
+    }
+
+    public function test_a_client_that_subscribes_again_is_told_what_it_missed(): void
+    {
+        $this->everyReceiverConfirms();
+        $token = $this->ai->createToken(McpAbilities::TOKEN_NAME, McpAbilities::granted(false))->plainTextToken;
+        $ask = $this->subscription();
+        $ask['cursor'] = $this->events($token, 'events/subscribe', $ask)->json('result.cursor');
+
+        $this->queueResponse(new Response(200));
+        $this->mention($this->caller);
+        $this->assertFalse($this->events($token, 'events/subscribe', $ask)->json('result.truncated'));
+
+        AiCallDestination::sole()->update(['expires_at' => now()]);
+        $this->mention($this->caller);
+        $this->assertTrue($this->events($token, 'events/subscribe', $ask)->json('result.truncated'));
+    }
+
+    /** @return array<string, mixed> */
+    private function subscription(string $url = 'https://bot.example.net/hook'): array
+    {
+        return ['name' => 'openpne.called', 'delivery' => ['mode' => 'webhook', 'url' => $url, 'secret' => CallSender::newSecret()], 'cursor' => null];
+    }
+
+    private function everyReceiverConfirms(?Closure $meanwhile = null): void
+    {
+        $this->app->bind(CallSender::class, fn () => new class($this->fakeFetcher(), $meanwhile) extends CallSender
+        {
+            public function __construct(SafeHttpFetcher $fetcher, private readonly ?Closure $meanwhile)
+            {
+                parent::__construct($fetcher);
+            }
+
+            public function confirms(string $url, #[\SensitiveParameter] string $secret): bool
+            {
+                $this->meanwhile && ($this->meanwhile)();
+
+                return true;
+            }
+        });
     }
 
     public function test_a_subscription_to_an_address_inside_is_refused_without_dialling(): void

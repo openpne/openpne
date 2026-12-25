@@ -14,6 +14,7 @@ use App\Models\AiCall;
 use App\Models\AiCallDestination;
 use App\Models\Member;
 use App\Outbound\OutboundException;
+use App\Support\Feature;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,7 +37,7 @@ class AiCallController extends Controller
     /** Has the receiver confirm that it wants the calls, or starts again one that was paused. */
     public function start(Member $member, CallSender $sender): RedirectResponse
     {
-        $destination = $this->own($member);
+        $destination = $this->ownToDial($member);
 
         if ($destination->kind === DestinationKind::Webhook) {
             try {
@@ -57,7 +58,10 @@ class AiCallController extends Controller
 
     public function test(Member $member, CallSender $sender): RedirectResponse
     {
-        $destination = $this->own($member);
+        $destination = $this->ownToDial($member);
+        if ($destination->isUnconfirmed()) {
+            throw ValidationException::withMessages(['destination' => __('Waiting for your receiver to confirm')]);
+        }
         $call = new AiCall(['member_id' => $member->getKey(), 'place' => CallPlace::Test, 'place_id' => 0]);
         $call->forceFill(['id' => 0, 'created_at' => now()]);
 
@@ -89,8 +93,14 @@ class AiCallController extends Controller
         return redirect(route('member.config.ai.show', $member))->with('status', __('Settings saved.'));
     }
 
-    private function own(Member $member): AiCallDestination
+    private function ownToDial(Member $member): AiCallDestination
     {
-        return AiCallDestination::where('member_id', $member->getKey())->ownersOwn()->firstOrFail();
+        if (! Feature::Mcp->enabled()) {
+            throw ValidationException::withMessages(['destination' => __('This site has AI connections switched off.')]);
+        }
+        $destination = AiCallDestination::where('member_id', $member->getKey())->ownersOwn()->firstOrFail();
+        abort_unless($destination->isReadable(), 404);
+
+        return $destination;
     }
 }

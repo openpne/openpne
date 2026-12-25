@@ -19,7 +19,12 @@ final class CallCredential
         return $token instanceof PersonalAccessToken
             ? 'token:'.$token->getKey()
             // A refresh replaces the token every hour; the client stays.
-            : 'client:'.$token->oauth_client_id;
+            : self::ofClient((string) $token->oauth_client_id);
+    }
+
+    public static function ofClient(string $clientId): string
+    {
+        return 'client:'.$clientId;
     }
 
     public static function isLive(AiCallDestination $destination): bool

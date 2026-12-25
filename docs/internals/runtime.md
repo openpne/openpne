@@ -359,7 +359,8 @@ server that did not answer stopped the whole site for a minute at the fifth comm
 post held one for five minutes. Now a request puts them into the `jobs` table, and the process that gets a lock sends what is
 there until nothing is left, while whoever finds the lock taken leaves its own to that one. A mail or push to one member goes first,
 then the pushes of broadcasts, then their mails.
-A process with both kinds stored fetches the link cards first.
+A process with several kinds stored sends the mails and pushes to one member first, then the calls of AI accounts, the link cards, and what
+broadcasts stored.
 
 A job that announces to an audience ([`Broadcast`](../../app/Queue/Broadcast.php)) runs behind the request's other jobs and
 writes the rows of the notification page before it stores anything, in about a second for 2,000 members. A thousand

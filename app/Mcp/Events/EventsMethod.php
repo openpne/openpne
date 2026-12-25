@@ -57,6 +57,16 @@ abstract class EventsMethod implements Method
         return $member;
     }
 
+    protected static function cursor(JsonRpcRequest $request): ?int
+    {
+        $cursor = $request->get('cursor');
+        if ($cursor !== null && (! is_string($cursor) || ! ctype_digit($cursor) || strlen($cursor) > 18)) {
+            throw self::error($request, ErrorCode::INVALID_PARAMS->value, 'That cursor does not read: start again with null.');
+        }
+
+        return $cursor === null ? null : (int) $cursor;
+    }
+
     /** @param  array<string, mixed>|null  $data */
     protected static function error(JsonRpcRequest $request, int $code, string $message, ?array $data = null): JsonRpcException
     {

@@ -78,7 +78,8 @@ class RecordCall
         $authors = GroupMessage::where('group_id', $groupId)->orderByDesc('created_at')->orderByDesc('id')
             ->limit(self::TALK_RUN)->pluck('member_id');
 
-        return $authors->count() === self::TALK_RUN
+        // One without an author was most likely a person's, who has left.
+        return $authors->filter()->count() === self::TALK_RUN
             && Member::whereKey($authors->unique()->all())->whereNull('owner_member_id')->doesntExist();
     }
 }

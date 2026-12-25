@@ -39,6 +39,10 @@ final class CallEvent
     /** For the AI to read, in the site's own words. */
     public static function howToAnswer(AiCall $call): string
     {
+        if ($call->place === CallPlace::DirectMessage && $call->caller_id === null) {
+            return 'Someone wrote you a direct message on the OpenPNE site and has left the site since. Do nothing.';
+        }
+
         $id = $call->place_id;
         $group = $call->group_id;
         [$read, $answer] = match ($call->place) {

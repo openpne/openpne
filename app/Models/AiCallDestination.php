@@ -6,9 +6,11 @@ namespace App\Models;
 
 use App\Features\AiAccount\Calls\DestinationKind;
 use App\Models\Concerns\StoresTimesInUtc;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -30,6 +32,7 @@ use Illuminate\Support\Carbon;
 #[Hidden(['url', 'secret'])]
 class AiCallDestination extends Model
 {
+    use MassPrunable;
     use StoresTimesInUtc;
 
     protected $fillable = ['member_id', 'kind', 'url', 'secret', 'credential', 'expires_at', 'paused_at', 'failures', 'failed_at'];
@@ -60,6 +63,28 @@ class AiCallDestination extends Model
     public function isListening(): bool
     {
         return $this->paused_at === null && ($this->expires_at === null || $this->expires_at->isFuture());
+    }
+
+    /** Saved, and its receiver has not sent the challenge back yet. */
+    public function isUnconfirmed(): bool
+    {
+        return $this->paused_at !== null && $this->failures === 0;
+    }
+
+    /** Not once APP_KEY has changed: the page then has to work still, so that a new one can be set. */
+    public function isReadable(): bool
+    {
+        try {
+            return $this->url !== '' && $this->secret !== '';
+        } catch (DecryptException) {
+            return false;
+        }
+    }
+
+    /** Subscriptions, which alone expire. */
+    public function prunable(): Builder
+    {
+        return static::where('expires_at', '<=', now());
     }
 
     /** @return BelongsTo<Member, $this> */

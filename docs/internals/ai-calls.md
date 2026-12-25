@@ -66,14 +66,19 @@ The request that posted the message does not wait: [`DeliverAiCall`](../../app/J
 sent after the page has gone out, by one process at a time, apart from mails ([runtime](runtime.md), "Queue").
 A receiver has five seconds, so it answers first and works afterwards. No answer, 429 and 5xx are
 tried three times, a minute apart, by whatever request comes then; a host with cron or a worker does it on time.
-While a destination has just failed, other calls to it wait without dialling. Ten in a row that did not get through,
-or one 410, pause it until the owner starts it again.
+While a destination has just failed, other calls to it wait without dialling. A wait is not a try, and after an hour a call
+that still waits is given up. Ten calls in a row that were sent and did not get through, or one 410, pause the destination until
+the owner starts it again.
 
-A request to a `claude-task` starts a run each time, so one that may have arrived is not sent again.
+A try is counted before the request leaves, as the process may be stopped while it waits for the answer. A receiver may so get a
+call twice, with the same `webhook-id`. A request to a `claude-task` starts a run each time, so it is sent again only
+after 429 and 503, which say that it was turned away, and never when the answer is not known.
 
 ## MCP Events
 
 `events/list`, `events/poll`, `events/subscribe` and `events/unsubscribe` follow the extension
 `io.modelcontextprotocol/events`, a beta of late 2026. `events/stream` is left out: it holds one PHP process per
-client for as long as the client is connected. A subscription ends with the token or connection that asked for it. Connections made
+client for as long as the client is connected. A subscription ends with the token or connection that asked for it, and connecting the same app
+again does not bring it back. One address has one subscription, however many requests ask for it at once. When a client subscribes
+with a cursor and something after it was never sent to it, the answer says `truncated`: `events/poll` has it. Connections made
 before `mcp:member`, and a person's own, are offered no event.

@@ -22,7 +22,7 @@ type Kind = 'claude-task' | 'webhook';
 export interface Calls {
     /** For the owner to hand to the AI they use. */
     brief: string;
-    destination: { kind: Kind; host: string; state: 'on' | 'paused' | 'unconfirmed' } | null;
+    destination: { kind: Kind; host: string; state: 'on' | 'paused' | 'gone' | 'unconfirmed' } | null;
     /** Hosts of the apps that asked to be told by themselves. */
     subscriptions: string[];
     byAi: boolean;
@@ -118,7 +118,9 @@ export function CallPanel({ accountId, calls }: { accountId: number; calls: Call
                                     ? t('Working')
                                     : own.state === 'paused'
                                       ? t('Paused, because 10 calls in a row did not get through')
-                                      : t('Waiting for your receiver to confirm')}
+                                      : own.state === 'gone'
+                                        ? t('Paused, because the receiver answered that it is gone (410)')
+                                        : t('Waiting for your receiver to confirm')}
                             </p>
                         </div>
 
@@ -143,7 +145,7 @@ export function CallPanel({ accountId, calls }: { accountId: number; calls: Call
                         <FormActions>
                             {own.state !== 'on' && (
                                 <Button type="button" size="sm" loading={busy === 'start'} onClick={() => post('start')}>
-                                    {own.state === 'paused' ? t('Start again') : t('Check the receiver and start')}
+                                    {own.state === 'unconfirmed' ? t('Check the receiver and start') : t('Resume telling it')}
                                 </Button>
                             )}
                             {own.state === 'on' && (

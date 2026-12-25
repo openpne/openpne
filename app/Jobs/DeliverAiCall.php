@@ -31,8 +31,11 @@ class DeliverAiCall implements ShouldQueue
     /** Calls in a row that did not get through before the destination is paused. */
     public const PAUSED_AFTER = 10;
 
-    /** Counted on the row, so the queue's own count must not end it first. */
-    public int $tries = 10;
+    /** Then it is too late to answer. By then the program has most likely asked by itself, or its owner has looked. */
+    private const WAITS_AT_MOST_MINUTES = 60;
+
+    /** Counted on the row, so the queue's own count must not end it first: it also counts the waits. */
+    public int $tries = 100;
 
     public function __construct(public readonly int $deliveryId) {}
 
@@ -46,40 +49,60 @@ class DeliverAiCall implements ShouldQueue
 
         $destination = $delivery->destination;
 
+        if (! CallCredential::isLive($destination)) {
+            // The connection it was asked for with is over. Made anew, it has to ask anew.
+            $destination->delete();
+
+            return;
+        }
+
         // What held when it was queued may not any more.
-        if (! Feature::Mcp->enabled() || ! $destination->isListening()
-            || ! TokenActorEligibility::permits($destination->member) || ! CallCredential::isLive($destination)) {
+        if (! Feature::Mcp->enabled() || ! $destination->isListening() || ! $destination->isReadable()
+            || ! TokenActorEligibility::permits($destination->member)) {
             $delivery->update(['given_up_at' => now(), 'result' => 'ended']);
 
             return;
         }
 
-        $attempt = $delivery->attempts + 1;
-
-        // One that has just failed is not dialled again for the next call: each try may hold this process for seconds.
-        if ($destination->failed_at?->gt(now()->subSeconds(self::AGAIN_AFTER_SECONDS - 5))) {
-            $this->notDelivered($delivery, $destination, $attempt, 'waiting', again: true, dialled: false);
+        // The process that sent it was stopped before it knew the answer.
+        $unknown = $delivery->attempts > 0 && $delivery->result === null;
+        if ($delivery->attempts >= self::TRIES || ($unknown && $destination->kind === DestinationKind::ClaudeTask)) {
+            $this->notDelivered($delivery, $destination, 'no-answer', again: false);
 
             return;
         }
 
+        // One that has just failed is not dialled again for the next call: each try may hold this process for seconds.
+        $free = $destination->failed_at?->addSeconds(self::AGAIN_AFTER_SECONDS);
+        if ($free?->isFuture()) {
+            $this->wait($delivery, (int) ceil(now()->diffInSeconds($free)));
+
+            return;
+        }
+
+        // Before it is sent: a process stopped in the middle must not start a Claude task a second time.
+        $delivery->update(['attempts' => $delivery->attempts + 1, 'result' => null]);
+
         try {
             $status = $sender->send($destination, $delivery->call)->status;
         } catch (OutboundException $e) {
-            // A Claude task starts a run for every request, so one that may have arrived is not sent twice.
-            $this->notDelivered($delivery, $destination, $attempt, $e->isBlocked() ? 'refused' : 'no-answer', again: ! $e->isBlocked() && $destination->kind !== DestinationKind::ClaudeTask);
+            $this->notDelivered($delivery, $destination, $e->isBlocked() ? 'refused' : 'no-answer', again: ! $e->isBlocked() && $destination->kind !== DestinationKind::ClaudeTask);
 
             return;
         }
 
         if ($status >= 200 && $status < 300) {
-            $delivery->update(['attempts' => $attempt, 'delivered_at' => now(), 'result' => (string) $status]);
+            $delivery->update(['delivered_at' => now(), 'result' => (string) $status]);
             $destination->update(['failures' => 0, 'failed_at' => null]);
 
             return;
         }
 
-        $this->notDelivered($delivery, $destination, $attempt, (string) $status, again: $status === 429 || $status >= 500);
+        $this->notDelivered($delivery, $destination, (string) $status, again: match ($destination->kind) {
+            // Every request starts a run, so only what was plainly turned away is sent again.
+            DestinationKind::ClaudeTask => in_array($status, [429, 503], true),
+            default => $status === 429 || $status >= 500,
+        });
 
         // Gone, in so many words.
         if ($status === 410) {
@@ -87,17 +110,25 @@ class DeliverAiCall implements ShouldQueue
         }
     }
 
-    private function notDelivered(AiCallDelivery $delivery, AiCallDestination $destination, int $attempt, string $result, bool $again, bool $dialled = true): void
+    /** Not a try: it was not sent, and says nothing about the destination. */
+    private function wait(AiCallDelivery $delivery, int $seconds): void
     {
-        $again = $again && $attempt < self::TRIES;
-        $delivery->update(['attempts' => $attempt, 'result' => $result, 'given_up_at' => $again ? null : now()]);
+        $late = $delivery->call->created_at->lt(now()->subMinutes(self::WAITS_AT_MOST_MINUTES));
+        $delivery->update(['result' => $delivery->result ?? 'waiting', 'given_up_at' => $late ? now() : null]);
 
-        if ($dialled) {
-            $destination->failed_at = now();
+        if (! $late) {
+            $this->release(max(1, $seconds));
         }
-        if (! $again) {
-            $destination->failures++;
-            $destination->paused_at = $destination->failures >= self::PAUSED_AFTER ? now() : null;
+    }
+
+    private function notDelivered(AiCallDelivery $delivery, AiCallDestination $destination, string $result, bool $again): void
+    {
+        $again = $again && $delivery->attempts < self::TRIES;
+        $delivery->update(['result' => $result, 'given_up_at' => $again ? null : now()]);
+
+        $destination->failed_at = now();
+        if (! $again && ++$destination->failures >= self::PAUSED_AFTER) {
+            $destination->paused_at = now();
         }
         $destination->save();
 

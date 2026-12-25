@@ -6,7 +6,6 @@ namespace App\Mcp\Events;
 
 use App\Features\AiAccount\Calls\CallEvent;
 use App\Models\AiCall;
-use Laravel\Mcp\Enums\ErrorCode;
 use Laravel\Mcp\Server\ServerContext;
 use Laravel\Mcp\Transport\JsonRpcRequest;
 use Laravel\Mcp\Transport\JsonRpcResponse;
@@ -21,10 +20,7 @@ final class PollEvents extends EventsMethod
     public function handle(JsonRpcRequest $request, ServerContext $context): JsonRpcResponse
     {
         $member = self::subscriber($request);
-        $cursor = $request->get('cursor');
-        if ($cursor !== null && (! is_string($cursor) || ! ctype_digit($cursor) || strlen($cursor) > 18)) {
-            throw self::error($request, ErrorCode::INVALID_PARAMS->value, 'That cursor does not read: start again with null.');
-        }
+        $cursor = self::cursor($request);
 
         $calls = AiCall::where('member_id', $member->getKey());
         $last = (int) $calls->clone()->max('id');
@@ -33,14 +29,15 @@ final class PollEvents extends EventsMethod
         }
 
         $most = min(self::PAGE, max(1, (int) $request->get('maxEvents', self::PAGE)));
-        $oldest = is_int($request->get('maxAgeMs')) ? now()->subMilliseconds($request->get('maxAgeMs')) : null;
-        $rows = $calls->with('caller')->whereNull('held')->where('id', '>', (int) $cursor)
+        $age = $request->get('maxAgeMs');
+        $oldest = is_int($age) ? now()->subMilliseconds(min(AiCall::KEPT_DAYS * 86_400_000, max(0, $age))) : null;
+        $rows = $calls->with('caller')->whereNull('held')->where('id', '>', $cursor)
             ->when($oldest, fn ($query) => $query->where('created_at', '>=', $oldest))
             ->orderBy('id')->limit($most + 1)->get();
         $more = $rows->count() > $most;
         $rows = $rows->take($most);
 
-        return self::page($request, $rows->map(CallEvent::occurrence(...))->all(), $more ? (int) $rows->last()->getKey() : max((int) $cursor, $last), $more);
+        return self::page($request, $rows->map(CallEvent::occurrence(...))->all(), $more ? (int) $rows->last()->getKey() : max($cursor, $last), $more);
     }
 
     /** @param  list<array<string, mixed>>  $events */
