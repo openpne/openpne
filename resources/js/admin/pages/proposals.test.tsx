@@ -1,13 +1,15 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import ProposalsPage from './proposals';
 
 const post = vi.hoisted(() => vi.fn());
+const proof = vi.hoisted(() => vi.fn((goOn: () => void) => goOn()));
+const asked = vi.hoisted(() => vi.fn<(question: object) => Promise<boolean>>(async () => true));
 vi.mock('@inertiajs/react', () => ({ router: { post }, Link: ({ children }: { children: string }) => <a href="/x">{children}</a> }));
 vi.mock('@/lib/i18n', () => ({ useT: () => (text: string) => text }));
-vi.mock('@/components/confirm-dialog', () => ({ useConfirm: () => async () => true }));
-vi.mock('@/admin/after-proof', () => ({ afterProof: (goOn: () => void) => goOn() }));
+vi.mock('@/components/confirm-dialog', () => ({ useConfirm: () => asked }));
+vi.mock('@/admin/after-proof', () => ({ afterProof: proof }));
 vi.mock('@/admin/components/screen-head', () => ({ ScreenHead: () => null }));
 
 beforeEach(() => post.mockReset());
@@ -15,7 +17,7 @@ afterEach(cleanup);
 
 const account = { name: 'Watcher', url: '/admin/members?member=7', owner: 'Taro' };
 
-function open(over: object) {
+function pageProps(over: object) {
     const proposal = {
         id: 3,
         action: 'delete-post',
@@ -37,7 +39,11 @@ function open(over: object) {
         shown: 'digest',
         ...over,
     };
-    const props = { title: 'Proposals by AI', note: null, links: [], url: '/admin/proposals', accounts: [account], proposals: [proposal], more: 0, recent: [] };
+    return { title: 'Proposals by AI', note: null, links: [], url: '/admin/proposals', accounts: [account], proposals: [proposal], more: 0, recent: [] };
+}
+
+function open(over: object) {
+    const props = pageProps(over);
     render(<ProposalsPage {...(props as unknown as ComponentProps<typeof ProposalsPage>)} />);
 }
 
@@ -52,6 +58,24 @@ test('an approval sends what the page showed', async () => {
     open({});
     fireEvent.click(screen.getByRole('button', { name: /^Delete this post/ }));
     await vi.waitFor(() => expect(post).toHaveBeenCalledWith('/admin/proposals/3/approve', { shown: 'digest' }, expect.anything()));
+});
+
+test('the question is about the page as the check of identity drew it again', async () => {
+    const at = (answers: number, shown: string) => {
+        const base = pageProps({ shown });
+        base.proposals.forEach(({ posts }) => posts.forEach((named) => (named.post.answers = answers)));
+        return <ProposalsPage {...(base as unknown as ComponentProps<typeof ProposalsPage>)} />;
+    };
+    const { rerender } = render(at(0, 'before'));
+    proof.mockImplementationOnce((goOn) => {
+        setTimeout(() => {
+            act(() => rerender(at(2, 'after')));
+            goOn();
+        });
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Delete this post/ }));
+    await vi.waitFor(() => expect(post).toHaveBeenCalledWith('/admin/proposals/3/approve', { shown: 'after' }, expect.anything()));
+    expect(asked).toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining('comments or replies') }));
 });
 
 test('one that cannot be approved offers only to clear it away', () => {

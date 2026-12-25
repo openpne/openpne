@@ -59,15 +59,13 @@ class MakeProposal
         }
 
         $rows = array_map(static fn (ProposedPost $post, array $named): array => ['type' => $named['type']->value, 'id' => $named['id'], 'version' => $post->version(), 'quote' => $named['quote']], $read, $posts);
-        $versions = array_map(static fn (array $row): string => $row['type'].':'.$row['id'].':'.$row['version'], $rows);
-        sort($versions);
-        $fingerprint = hash('sha256', implode("\n", $versions));
 
         try {
-            $proposal = DB::transaction(function () use ($proposer, $action, $memberId, $category, $explanation, $rows, $target, $fingerprint): AiProposal {
+            $proposal = DB::transaction(function () use ($proposer, $action, $memberId, $category, $explanation, $rows, $target): AiProposal {
                 // The proposer's row orders the calls of one account, so that two at once are both counted.
                 Member::whereKey($proposer->getKey())->lockForUpdate()->firstOrFail();
-                AiProposal::query()->where('waiting_target', $target)->where('expires_at', '<=', now())->delete();
+                // Read first and deleted by key: a deletion that finds nothing would lock the gap others insert into.
+                AiProposal::query()->whereKey(AiProposal::query()->where('waiting_target', $target)->where('expires_at', '<=', now())->pluck('id'))->delete();
 
                 $own = AiProposal::query()->where('proposer_id', $proposer->getKey());
                 if ((clone $own)->waiting()->count() >= self::MAX_WAITING) {
@@ -76,7 +74,7 @@ class MakeProposal
                 if ((clone $own)->where('created_at', '>', now()->subDay())->count() >= self::MAX_DAILY) {
                     throw new ProposalRefused('No more than '.self::MAX_DAILY.' proposals are taken in 24 hours. Tell the administrator what is left.');
                 }
-                if (AiProposal::query()->where('target', $target)->where('fingerprint', $fingerprint)->where('state', ProposalState::Declined)->exists()) {
+                if (self::declined($target, $rows)) {
                     throw new ProposalRefused('An administrator has declined this already, and nothing has changed since. Do not propose it again.');
                 }
 
@@ -90,10 +88,9 @@ class MakeProposal
                     'state' => ProposalState::Waiting,
                     'target' => $target,
                     'waiting_target' => $target,
-                    'fingerprint' => $fingerprint,
                     'expires_at' => now()->addDays(AiProposal::DAYS),
                 ]);
-            });
+            }, attempts: 5);
         } catch (UniqueConstraintViolationException) {
             throw new ProposalRefused('This is proposed already and waits for an administrator.');
         }
@@ -104,6 +101,21 @@ class MakeProposal
         ]);
 
         return $proposal;
+    }
+
+    /**
+     * Whether every post named has been declined for this target as it is now, in one proposal or over several: leaving
+     * some out makes no new case.
+     *
+     * @param  non-empty-list<array{type: string, id: int, version: string, quote: string|null}>  $rows
+     */
+    private static function declined(string $target, array $rows): bool
+    {
+        $key = static fn (array $row): string => $row['type'].':'.$row['id'].':'.$row['version'];
+        $seen = AiProposal::query()->where('target', $target)->where('state', ProposalState::Declined)->get(['id', 'posts'])
+            ->flatMap(static fn (AiProposal $proposal): array => array_map($key, $proposal->posts))->all();
+
+        return array_diff(array_map($key, $rows), $seen) === [];
     }
 
     /** @param  array{type: PostKind, id: int, quote: string|null}  $named */

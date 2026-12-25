@@ -76,9 +76,9 @@ final class ProposalsScreen extends Screen
                 ->map(static fn (AiProposal $proposal): array => [
                     'id' => $proposal->id,
                     'title' => self::title($proposal),
-                    'member' => $proposal->action === ProposalAction::StopLogin ? null : $proposal->member?->name,
+                    'member' => $proposal->action === ProposalAction::StopLogin ? null : self::upright($proposal->member?->name),
                     'approved' => $proposal->state === ProposalState::Approved,
-                    'by' => $proposal->decider?->name,
+                    'by' => self::upright($proposal->decider?->name),
                     'at' => self::time($proposal->decided_at),
                 ])->all(),
         ];
@@ -94,9 +94,9 @@ final class ProposalsScreen extends Screen
     private static function account(Member $account): array
     {
         return [
-            'name' => $account->name,
+            'name' => self::upright($account->name),
             'url' => MemberListScreen::urlFor($account),
-            'owner' => $account->isAiAccount() ? AdminOperationText::member($account->owner, (int) $account->owner_member_id) : null,
+            'owner' => $account->isAiAccount() ? self::upright(AdminOperationText::member($account->owner, (int) $account->owner_member_id)) : null,
         ];
     }
 
@@ -115,7 +115,7 @@ final class ProposalsScreen extends Screen
             'expiresAt' => self::time($proposal->expires_at),
             'member' => $member === null ? null : [
                 'id' => (int) $member->getKey(),
-                'name' => $member->name,
+                'name' => self::upright($member->name),
                 'url' => MemberListScreen::urlFor($member),
                 'registeredAt' => self::time($member->created_at),
                 'lastLoginAt' => self::time($member->last_login_at),
@@ -143,9 +143,9 @@ final class ProposalsScreen extends Screen
             'kind' => AdminOperationSubject::of($post->record)?->label(),
             'on' => $parent === null ? null : [
                 'kind' => AdminOperationSubject::of($parent->record)?->label(),
-                'text' => Str::limit(Str::squish(($reading = $parent->reading())['title'] ?? $reading['body']), 60, '…'),
+                'text' => Str::limit(Str::squish((string) self::upright(($reading = $parent->reading())['title'] ?? $reading['body'])), 60, '…'),
             ],
-            'group' => $post->group()?->name,
+            'group' => self::upright($post->group()?->name),
             'visibility' => $visibility === null ? null : __($visibility->label()),
             'answers' => $post->answers(),
             'postedAt' => self::time($post->record->getAttribute('created_at')),
@@ -156,7 +156,7 @@ final class ProposalsScreen extends Screen
     private static function title(AiProposal $proposal): string
     {
         if ($proposal->action === ProposalAction::StopLogin) {
-            return __('Stop the login of :name', ['name' => $proposal->member->name ?? "ID {$proposal->member_id}"]);
+            return __('Stop the login of :name', ['name' => self::upright($proposal->member?->name) ?? __('%Withdrawn_member%')]);
         }
 
         return __('Delete a post (:kind)', ['kind' => match ($proposal->posts[0]['type'] ?? null) {
@@ -170,6 +170,12 @@ final class ProposalsScreen extends Screen
             'event-comment' => __('Event comment'),
             default => '?',
         }]);
+    }
+
+    /** A member's text inside the site's own line, without the characters that would turn the rest of the line around. */
+    private static function upright(?string $text): ?string
+    {
+        return $text === null ? null : preg_replace('/[\x{061C}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $text);
     }
 
     private static function time(?CarbonInterface $at): ?string

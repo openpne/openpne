@@ -13,8 +13,11 @@ use App\Models\Member;
 /** What a proposal is about, read from the site at this moment; asked for the screen and again as the administrator approves. */
 final readonly class Standing
 {
-    /** @param  list<array{post: ProposedPost|null, state: 'same'|'changed'|'gone', quote: string|null}>  $posts */
-    private function __construct(public array $posts, public ?string $obstacle) {}
+    /**
+     * @param  list<array{post: ProposedPost|null, state: 'same'|'changed'|'gone', quote: string|null}>  $posts
+     * @param  int  $lost  what others wrote that a deletion takes with it
+     */
+    private function __construct(public array $posts, public ?string $obstacle, private int $lost) {}
 
     public static function of(AiProposal $proposal, Member $actor): self
     {
@@ -45,7 +48,7 @@ final readonly class Standing
             $proposal->member === null || ! MemberOperation::RejectLogin->isOfferedOn($proposal->member, $actor) => __('The login of this member cannot be stopped, or is stopped already.'),
             ! in_array('same', $states, true) => __('None of the posts it is based on is left as it was then, so this proposal cannot be approved.'),
             default => null,
-        });
+        }, $proposal->action === ProposalAction::DeletePost ? $posts[0]['post']?->answers() ?? 0 : 0);
     }
 
     /** Sent back with the approval, which then holds only for what the page showed. */
@@ -54,6 +57,7 @@ final readonly class Standing
         return hash('sha256', (string) json_encode([
             array_map(static fn (array $named): array => [$named['state'], $named['post']?->version()], $this->posts),
             $this->obstacle === null,
+            $this->lost,
         ]));
     }
 }

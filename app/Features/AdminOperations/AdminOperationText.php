@@ -103,8 +103,10 @@ final class AdminOperationText
             $parts[] = __('Posted: :time', ['time' => Carbon::createFromTimestamp($details['posted_at'], config('app.timezone'))->format('Y-m-d H:i')]);
         }
 
-        if (isset($details['proposal'])) {
-            $parts[] = __('Approved a proposal by an AI account (:name)', ['name' => $details['ai'] ?? '']);
+        if (isset($details['proposal'], $details['ai'])) {
+            // By id, as members are named everywhere here, so that one who withdraws leaves no name.
+            $ai = (int) $details['ai'];
+            $parts[] = __('Approved a proposal by an AI account: :name', ['name' => self::member(Member::query()->find($ai), $ai)]);
         }
 
         if ($operation->subject === AdminOperationSubject::File && $operation->subject_id !== null) {

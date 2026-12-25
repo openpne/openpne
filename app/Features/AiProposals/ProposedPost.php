@@ -78,7 +78,7 @@ final readonly class ProposedPost
     public function version(): string
     {
         $record = $this->record;
-        $columns = ['title', 'name', 'body', 'format', 'visibility', 'sticker_id', 'open_date', 'open_time', 'open_date_comment', 'area'];
+        $columns = ['title', 'name', 'body', 'format', 'visibility', 'sticker_id', 'open_date', 'open_time', 'open_date_comment', 'area', 'application_deadline', 'capacity'];
         $poll = Poll::query()->with('options')->whereMorphedTo('pollable', $record)->first();
 
         return substr(hash('sha256', (string) json_encode([

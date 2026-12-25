@@ -392,7 +392,7 @@
     "Approval required": "承認が必要",
     "Approve": "承認",
     "Approved": "承認",
-    "Approved a proposal by an AI account (:name)": "AIアカウント（:name）の提案を承認",
+    "Approved a proposal by an AI account: :name": "AIアカウントの提案を承認: :name",
     "Archive": "アーカイブ",
     "Area": "場所",
     "As :name": ":nameとして",

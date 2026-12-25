@@ -18,8 +18,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('proposer_id')->index()->constrained('members')->cascadeOnDelete();
             $table->string('action', 32);
-            // Whose post it is, or whose login; null for a post whose author has withdrawn.
-            $table->foreignId('member_id')->nullable()->index()->constrained()->cascadeOnDelete();
+            // Whose post it is, or whose login; null once that member has withdrawn, as the post can outlive them.
+            $table->foreignId('member_id')->nullable()->index()->constrained()->nullOnDelete();
             $table->json('posts');
             $table->string('category', 32);
             // The AI's words, emptied once the proposal is decided.
@@ -28,7 +28,6 @@ return new class extends Migration
             $table->string('target', 64)->index();
             // The target while the proposal waits, so that one target never waits twice.
             $table->string('waiting_target', 64)->nullable()->unique();
-            $table->string('fingerprint', 64);
             $table->dateTime('expires_at')->index();
             $table->foreignId('decided_by')->nullable()->index()->constrained('members')->nullOnDelete();
             $table->dateTime('decided_at')->nullable();

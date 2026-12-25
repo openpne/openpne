@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { Bot } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { afterProof } from '@/admin/after-proof';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { ScreenLink } from '@/admin/components/screen-link';
@@ -153,25 +153,40 @@ function Card({ proposal, url }: { proposal: Proposal; url: string }) {
     const confirm = useConfirm();
     const approve = useRef<HTMLButtonElement>(null);
     const [sending, setSending] = useState(false);
+    // The check of identity draws the page again before it goes on, and the question has to be about what is there then.
+    const latest = useRef(proposal);
+    useEffect(() => {
+        latest.current = proposal;
+    }, [proposal]);
     const { action, member, posts, obstacle } = proposal;
     const stops = action === 'stop-login';
-    const answers = posts[0]?.post?.answers ?? 0;
 
-    const consequence = stops
-        ? t('The member is signed out everywhere and cannot sign in until an administrator allows it again. The posts stay.')
-        : answers > 0
-          ? t('The comments or replies on it (:n) and its pictures are deleted with it. This cannot be undone.', { n: answers })
-          : (posts[0]?.post?.pictures.length ?? 0) > 0
-            ? t('Its pictures are deleted with it. This cannot be undone.')
-            : t('It is deleted at once. This cannot be undone.');
+    const consequenceOf = ({ posts: [first] }: Proposal) => {
+        const answers = first?.post?.answers ?? 0;
+
+        return stops
+            ? t('The member is signed out everywhere and cannot sign in until an administrator allows it again. The posts stay.')
+            : answers > 0
+              ? t('The comments or replies on it (:n) and its pictures are deleted with it. This cannot be undone.', { n: answers })
+              : (first?.post?.pictures.length ?? 0) > 0
+                ? t('Its pictures are deleted with it. This cannot be undone.')
+                : t('It is deleted at once. This cannot be undone.');
+    };
     const decline = obstacle ? t('Clear away') : t('Decline');
     const label = stops ? t('Stop this login') : t('Delete this post');
 
     const send = (path: string, data: Record<string, string>) =>
         router.post(`${url}/${proposal.id}/${path}`, data, { onStart: () => setSending(true), onFinish: () => setSending(false) });
     const onApprove = async () => {
-        if (await confirm({ title: proposal.title, description: consequence, confirmLabel: label, danger: true, whole: true, opener: approve.current })) {
-            send('approve', { shown: proposal.shown });
+        const now = latest.current;
+        if (now.obstacle !== null) {
+            // Refused by the server, which says why above the list.
+            send('approve', { shown: now.shown });
+
+            return;
+        }
+        if (await confirm({ title: now.title, description: consequenceOf(now), confirmLabel: label, danger: true, whole: true, opener: approve.current })) {
+            send('approve', { shown: now.shown });
         }
     };
 
@@ -221,7 +236,7 @@ function Card({ proposal, url }: { proposal: Proposal; url: string }) {
                     {obstacle}
                 </p>
             ) : (
-                <p>{consequence}</p>
+                <p>{consequenceOf(proposal)}</p>
             )}
             <div className="flex flex-wrap gap-3">
                 {!obstacle && (

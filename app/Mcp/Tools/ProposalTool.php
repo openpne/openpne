@@ -106,6 +106,6 @@ abstract class ProposalTool extends PostKindTool
     {
         $text = (string) preg_replace('/[\p{Cc}\p{Zl}\p{Zp}\s]+/u', ' ', Utf8::scrub($text));
 
-        return Str::trim((string) preg_replace('/[\p{Cf}\p{Co}]+/u', '', $text));
+        return Str::trim((string) preg_replace('/[\p{Cf}\p{Co}\x{034F}\x{115F}\x{1160}\x{17B4}\x{17B5}\x{180B}-\x{180F}\x{2800}\x{3164}\x{FE00}-\x{FE0F}\x{FFA0}\x{E0100}-\x{E01EF}]+/u', '', $text));
     }
 }

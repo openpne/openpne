@@ -8,6 +8,7 @@ use App\Admin\Operations\PanelOperationRecorder;
 use App\Features\AiProposals\DecisionResult;
 use App\Features\AiProposals\ProposalAction;
 use App\Features\AiProposals\ProposalState;
+use App\Features\AiProposals\ProposedPost;
 use App\Features\AiProposals\Standing;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\RejectMemberLogin;
@@ -15,6 +16,7 @@ use App\Models\AiProposal;
 use App\Models\Member;
 use App\Support\SecurityLog;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Throwable;
 
 /**
@@ -40,7 +42,7 @@ class ApproveProposal
             return DecisionResult::NotWaiting;
         }
 
-        $by = ['proposal' => $proposal->id, 'ai' => $proposal->proposer?->name];
+        $by = ['proposal' => $proposal->id, 'ai' => $proposal->proposer_id];
         try {
             if ($proposal->action === ProposalAction::DeletePost) {
                 $post = $standing->posts[0]['post'];
@@ -53,7 +55,10 @@ class ApproveProposal
 
             return DecisionResult::ChangedSinceShown;
         } catch (Throwable $failed) {
-            self::reopen($proposal);
+            // A deletion can fail after its commit, on a file: the post is gone and there is nothing left to approve.
+            if ($proposal->action !== ProposalAction::DeletePost || ProposedPost::standing($standing->posts[0]['post']->kind, (int) $standing->posts[0]['post']->record->getKey()) !== null) {
+                self::reopen($proposal);
+            }
 
             throw $failed;
         }
@@ -66,7 +71,12 @@ class ApproveProposal
 
     private static function reopen(AiProposal $proposal): void
     {
-        AiProposal::query()->whereKey($proposal->id)->where('state', ProposalState::Approved)
-            ->update(['state' => ProposalState::Waiting, 'waiting_target' => $proposal->target, 'decided_by' => null, 'decided_at' => null]);
+        $taken = AiProposal::query()->whereKey($proposal->id)->where('state', ProposalState::Approved);
+        try {
+            $taken->update(['state' => ProposalState::Waiting, 'waiting_target' => $proposal->target, 'decided_by' => null, 'decided_at' => null]);
+        } catch (UniqueConstraintViolationException) {
+            // The AI has proposed the same again meanwhile, and that one waits.
+            $taken->delete();
+        }
     }
 }

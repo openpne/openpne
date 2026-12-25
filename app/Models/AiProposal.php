@@ -28,7 +28,6 @@ use Illuminate\Support\Carbon;
  * @property ProposalState $state
  * @property string $target
  * @property string|null $waiting_target
- * @property string $fingerprint of the posts as they were proposed on
  * @property Carbon $expires_at
  * @property int|null $decided_by
  * @property Carbon|null $decided_at
@@ -45,7 +44,7 @@ class AiProposal extends Model
 
     protected $fillable = [
         'proposer_id', 'action', 'member_id', 'posts', 'category', 'explanation',
-        'state', 'target', 'waiting_target', 'fingerprint', 'expires_at', 'decided_by', 'decided_at',
+        'state', 'target', 'waiting_target', 'expires_at', 'decided_by', 'decided_at',
     ];
 
     protected function casts(): array

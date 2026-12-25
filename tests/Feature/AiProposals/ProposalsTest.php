@@ -14,7 +14,9 @@ use App\Features\AiProposals\ProposalCategory;
 use App\Features\AiProposals\ProposalRefused;
 use App\Features\AiProposals\ProposalState;
 use App\Features\AiProposals\Standing;
+use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Member\Actions\WithdrawMember;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
 use App\Mcp\PostKind;
 use App\Models\AiProposal;
@@ -23,6 +25,7 @@ use App\Models\DiaryComment;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
+use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\SnsSettingKey;
@@ -226,6 +229,89 @@ class ProposalsTest extends TestCase
         $this->approve($proposal)->assertServerError();
         $this->assertSame([ProposalState::Waiting, $proposal->target], [$proposal->refresh()->state, $proposal->waiting_target]);
         $this->assertSame('It only sells things.', $proposal->explanation);
+    }
+
+    public function test_an_operation_that_fails_after_the_post_is_gone_leaves_nothing_to_approve(): void
+    {
+        $diary = $this->diary();
+        $proposal = $this->propose($diary);
+        $real = app(DeleteDiary::class);
+        $this->mock(DeleteDiary::class)->shouldReceive('purge')->andReturnUsing(function (Diary $diary) use ($real): never {
+            $real->purge($diary);
+            throw new RuntimeException('disk');
+        });
+
+        $this->approve($proposal)->assertServerError();
+        $this->assertModelMissing($diary);
+        $this->assertSame(ProposalState::Approved, $proposal->refresh()->state);
+    }
+
+    public function test_one_proposed_again_while_an_operation_fails_waits_alone(): void
+    {
+        $diary = $this->diary();
+        $this->mock(DeleteDiary::class)->shouldReceive('purge')->andReturnUsing(function () use ($diary): never {
+            $this->propose($diary);
+            throw new RuntimeException('disk');
+        });
+
+        $this->assertInstanceOf(RuntimeException::class, $this->approve($this->propose($diary))->exception);
+        $this->assertSame([ProposalState::Waiting], AiProposal::query()->pluck('state')->all());
+    }
+
+    public function test_comments_written_since_the_page_was_drawn_are_not_deleted_unseen(): void
+    {
+        $diary = $this->diary();
+        $proposal = $this->propose($diary);
+        $shown = $this->shown($proposal);
+        DiaryComment::factory()->create(['diary_id' => $diary->id]);
+
+        $this->approve($proposal, $shown)->assertSessionHas('error');
+        $this->assertModelExists($diary);
+        $this->approve($proposal)->assertSessionHas('status');
+        $this->assertModelMissing($diary);
+    }
+
+    public function test_a_declined_login_is_not_taken_again_with_some_of_the_posts_left_out(): void
+    {
+        $first = $this->diary();
+        $second = $this->diary(['member_id' => $first->member_id]);
+        $new = $this->diary(['member_id' => $first->member_id]);
+        $this->post("/admin/proposals/{$this->propose([$first, $second], memberId: $first->member_id)->id}/decline")->assertSessionHas('status');
+
+        $this->assertStringContainsString('declined this already', $this->refusal(fn () => $this->propose($second, memberId: $first->member_id)));
+        $this->assertSame(ProposalState::Waiting, $this->propose([$second, $new], memberId: $first->member_id)->state);
+    }
+
+    public function test_a_topic_outlives_its_author_and_so_does_what_was_proposed_on_it(): void
+    {
+        $group = Group::factory()->create(['topic_read_access' => TopicReadAccess::Everyone]);
+        $declined = GroupTopic::factory()->create(['group_id' => $group->id]);
+        $waiting = GroupTopic::factory()->create(['group_id' => $group->id, 'member_id' => $declined->member_id]);
+        $this->post("/admin/proposals/{$this->propose($declined, PostKind::Topic)->id}/decline");
+        $proposal = $this->propose($waiting, PostKind::Topic);
+        app(WithdrawMember::class)($declined->member);
+
+        $this->assertStringContainsString('declined this already', $this->refusal(fn () => $this->propose($declined->fresh(), PostKind::Topic)));
+        $this->approve($proposal)->assertSessionHas('status');
+        $this->assertModelMissing($waiting);
+    }
+
+    public function test_the_history_forgets_the_name_of_an_ai_account_that_is_gone(): void
+    {
+        $this->approve($this->propose($this->diary()));
+        $this->get('/admin/operations')->assertOk()->assertSee('Watcher');
+        app(WithdrawMember::class)($this->ai);
+        $this->get('/admin/operations')->assertOk()->assertDontSee('Watcher');
+    }
+
+    public function test_a_name_cannot_turn_the_sites_own_lines_around(): void
+    {
+        $diary = $this->diary();
+        $diary->member->update(['name' => "\u{202E}Taro"]);
+        $this->propose($diary, memberId: $diary->member_id);
+
+        $this->get('/admin/proposals')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('proposals.0.title', __('Stop the login of :name', ['name' => 'Taro']))->where('proposals.0.member.name', 'Taro'));
     }
 
     public function test_what_a_proposal_needs(): void

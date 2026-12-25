@@ -110,7 +110,7 @@ class ProposalToolsTest extends McpTestCase
         $diary = Diary::factory()->create(['visibility' => Visibility::Members, 'body' => 'Buy pills at example.com now']);
 
         $this->ask($token, 'propose-post-deletion', [
-            'post_type' => 'diary', 'post_id' => $diary->id, 'quote' => 'Buy pills', 'category' => 'spam', 'explanation' => "Sells\n\u{202E}pills\u{200B}",
+            'post_type' => 'diary', 'post_id' => $diary->id, 'quote' => 'Buy pills', 'category' => 'spam', 'explanation' => "Sells\n\u{202E}pills\u{200B}\u{3164}\u{2800}",
         ])->assertJsonPath('result.structuredContent.state', 'waiting')->assertJsonPath('result.structuredContent.reviewUrl', url('/admin/proposals'));
         $this->ask($token, 'propose-stopping-login', [
             'member_id' => $diary->member_id, 'posts' => [['post_type' => 'diary', 'post_id' => $diary->id]], 'category' => 'spam', 'explanation' => 'Only sells.',
