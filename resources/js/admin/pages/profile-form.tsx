@@ -1,8 +1,10 @@
 import { Plus, X } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { ItemForm, useItemForm, type ItemFormProps } from '@/admin/components/item-form';
 import { SortableList } from '@/admin/components/sortable-list';
 import { Toggle } from '@/admin/components/toggle';
+import { type Labels, pastedRows, pasteLabels } from '@/admin/option-lines';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Field, RadioCardGroup } from '@/components/ui/field';
@@ -13,6 +15,7 @@ import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
+import { focusAfterRemoval, pressOnce } from '@/lib/return-focus';
 
 interface Choice {
     value: string;
@@ -285,9 +288,50 @@ function Options({
     const confirm = useConfirm();
     const list = useRef<HTMLDivElement>(null);
 
-    const add = () => {
-        onChange([...options, { id: Math.min(0, ...options.map((option) => option.id)) - 1, caption_ja: '', caption_en: '' }]);
-        requestAnimationFrame(() => [...(list.current?.querySelectorAll<HTMLElement>('[data-label]') ?? [])].at(-1)?.focus());
+    const addButton = useRef<HTMLButtonElement>(null);
+
+    const blank = (index = 0): Option => ({ id: Math.min(0, ...options.map((option) => option.id)) - 1 - index, caption_ja: '', caption_en: '' });
+    const focusLabel = (index: number, name: keyof Labels) => list.current?.querySelectorAll<HTMLElement>(`[data-label="${name}"]`)[index]?.focus();
+    /** Drawn before the focus moves, and the focus moved before the next key arrives, however slow the machine. */
+    const changeAndFocus = (next: Option[], index: number, name: keyof Labels) => {
+        flushSync(() => onChange(next));
+        focusLabel(index, name);
+    };
+    /** The last paste: the browser cannot take back what it did not write, and would undo in another label. */
+    const pasted = useRef<{ from: Option[]; to: string; index: number; name: keyof Labels } | null>(null);
+    const add = (name: keyof Labels = 'caption_ja') => {
+        changeAndFocus([...options, blank()], options.length, name);
+    };
+    // Enter goes down the column, as in a spreadsheet; the browser would save the form half written.
+    const goDown = (event: KeyboardEvent<HTMLInputElement>, index: number, name: keyof Labels) => {
+        const last = pasted.current;
+        if (last !== null && event.key.toLowerCase() === 'z' && (event.ctrlKey || event.metaKey) && !event.shiftKey && JSON.stringify(options) === last.to) {
+            event.preventDefault();
+            pasted.current = null;
+            changeAndFocus(last.from, last.index, last.name);
+            return;
+        }
+        if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing || event.keyCode === 229) {
+            return;
+        }
+        event.preventDefault();
+        if (index < options.length - 1) {
+            focusLabel(index + 1, name);
+        } else if (!event.repeat && event.currentTarget.value.trim() !== '') {
+            add(name);
+        }
+    };
+    const paste = (event: ClipboardEvent<HTMLInputElement>, index: number, name: keyof Labels) => {
+        const rows = pastedRows(event.clipboardData.getData('text/plain'), name);
+        if (rows === null) {
+            return;
+        }
+        event.preventDefault();
+        const { value, selectionStart, selectionEnd } = event.currentTarget;
+        const at = { index, name, before: value.slice(0, selectionStart ?? value.length), after: value.slice(selectionEnd ?? value.length) };
+        const { options: next, last } = pasteLabels(options, at, rows, blank);
+        pasted.current = { from: options, to: JSON.stringify(next), index, name };
+        changeAndFocus(next, last, name);
     };
     const remove = async (option: Option, opener: HTMLElement) => {
         const stored = option.id > 0;
@@ -306,6 +350,7 @@ function Options({
                 options.filter((one) => one.id !== option.id),
                 stored ? option.id : undefined,
             );
+            focusAfterRemoval(() => list.current?.querySelectorAll<HTMLElement>('[data-remove]'), options.indexOf(option), () => addButton.current);
         }
     };
     const nameOf = (option: Option) => option.caption_ja || option.caption_en || t('Option');
@@ -316,6 +361,7 @@ function Options({
                 <Heading as="h2" variant="section">
                     {t('Options')}
                 </Heading>
+                <p className="text-xs text-muted-foreground">{t('Enter goes on to the next option. Several lines pasted into a label become an option each.')}</p>
                 {errors.options && (
                     <p role="alert" className="text-xs text-destructive">
                         {errors.options}
@@ -345,8 +391,10 @@ function Options({
                                             <Input
                                                 aria-label={`${label} ${index + 1}`}
                                                 placeholder={label}
-                                                data-label={name === 'caption_ja' ? '' : undefined}
+                                                data-label={name}
                                                 value={option[name]}
+                                                onKeyDown={(event) => goDown(event, index, name)}
+                                                onPaste={(event) => paste(event, index, name)}
                                                 onChange={(event) =>
                                                     onChange(options.map((one) => (one.id === option.id ? { ...one, [name]: event.target.value } : one)))
                                                 }
@@ -359,7 +407,9 @@ function Options({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
+                                data-remove
                                 aria-label={t('Delete :name', { name: nameOf(option) })}
+                                onKeyDown={pressOnce}
                                 onClick={(event) => void remove(option, event.currentTarget)}
                             >
                                 <X className="size-5" aria-hidden />
@@ -369,7 +419,7 @@ function Options({
                 </SortableList>
             </div>
             <div className="border-t border-border px-4 py-3">
-                <Button type="button" variant="outline" size="sm" onClick={add}>
+                <Button ref={addButton} type="button" variant="outline" size="sm" onKeyDown={pressOnce} onClick={() => add()}>
                     <Plus className="size-4" aria-hidden />
                     {t('Add an option')}
                 </Button>
