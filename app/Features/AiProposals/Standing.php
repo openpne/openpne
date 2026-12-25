@@ -6,7 +6,9 @@ namespace App\Features\AiProposals;
 
 use App\Admin\Content\PostReading;
 use App\Admin\Members\MemberOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Mcp\PostKind;
+use App\Models\AdminOperation;
 use App\Models\AiProposal;
 use App\Models\Member;
 
@@ -14,7 +16,7 @@ use App\Models\Member;
 final readonly class Standing
 {
     /**
-     * @param  list<array{post: ProposedPost|null, state: 'same'|'changed'|'gone', quote: string|null}>  $posts
+     * @param  list<array{post: ProposedPost|null, state: 'same'|'changed'|'deleted'|'gone', quote: string|null}>  $posts
      * @param  int  $lost  what others wrote that a deletion takes with it
      */
     private function __construct(public array $posts, public ?string $obstacle, private int $lost) {}
@@ -30,7 +32,7 @@ final readonly class Standing
             return [
                 'post' => $hidden ? null : $post,
                 'state' => match (true) {
-                    $post === null => 'gone',
+                    $post === null => self::deletedAsNamed($named) ? 'deleted' : 'gone',
                     $hidden || ! hash_equals($named['version'], $post->version()) => 'changed',
                     default => 'same',
                 },
@@ -41,14 +43,34 @@ final readonly class Standing
 
         return new self($posts, match (true) {
             $proposal->action === ProposalAction::DeletePost => match ($states[0]) {
-                'gone' => __('The post is already gone.'),
+                'gone', 'deleted' => __('The post is already gone.'),
                 'changed' => __('The post was changed after the proposal, so this proposal cannot be approved. To delete the post as it is now, use the list of posts.'),
                 default => null,
             },
             $proposal->member === null || ! MemberOperation::RejectLogin->isOfferedOn($proposal->member, $actor) => __('The login of this member cannot be stopped, or is stopped already.'),
-            ! in_array('same', $states, true) => __('None of the posts it is based on is left as it was then, so this proposal cannot be approved.'),
+            array_intersect(['same', 'deleted'], $states) === [] => __('None of the posts it is based on is left as it was then, so this proposal cannot be approved. To stop the login all the same, use the member list.'),
             default => null,
         }, $proposal->action === ProposalAction::DeletePost ? $posts[0]['post']?->answers() ?? 0 : 0);
+    }
+
+    /**
+     * Whether an administrator deleted the post by approving a proposal about it as it is named here. It then still speaks
+     * against its author, by the passage quoted, which was found in it; without one there is nothing left to judge by. The
+     * operation history says that the approval did delete it: the state is written before, and stays when nothing was.
+     *
+     * @param  array{type: string, id: int, version: string, quote: string|null}  $named
+     */
+    private static function deletedAsNamed(array $named): bool
+    {
+        if ($named['quote'] === null) {
+            return false;
+        }
+        $approved = AiProposal::query()->where('target', ProposalAction::DeletePost->value.':'.$named['type'].':'.$named['id'])
+            ->where('state', ProposalState::Approved)->get(['id', 'posts'])
+            ->filter(static fn (AiProposal $approved): bool => $approved->posts[0]['version'] === $named['version'])->modelKeys();
+
+        return $approved !== [] && AdminOperation::query()->where('operation', AdminOperationType::ContentDeleted)->where('subject_id', $named['id'])->get(['id', 'details'])
+            ->contains(static fn (AdminOperation $deletion): bool => in_array($deletion->details['proposal'] ?? null, $approved, true));
     }
 
     /** Sent back with the approval, which then holds only for what the page showed. */

@@ -136,6 +136,55 @@ class ProposalsTest extends TestCase
         $this->assertModelExists($diary);
     }
 
+    public function test_a_login_can_still_be_stopped_once_a_proposal_to_delete_its_post_is_approved(): void
+    {
+        $diary = $this->diary();
+        $deletion = $this->propose($diary);
+        $stop = $this->propose($diary, memberId: $diary->member_id, quote: 'Buy pills');
+        $shown = $this->shown($stop);
+        $this->approve($deletion)->assertSessionHas('status');
+        $this->assertModelMissing($diary);
+
+        // The page drawn before showed the post itself.
+        $this->approve($stop, $shown)->assertSessionHas('error');
+        $this->get('/admin/proposals')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('proposals.0.obstacle', null)
+            ->where('proposals.0.posts.0', ['state' => 'deleted', 'quote' => 'Buy pills', 'post' => null]));
+        $this->approve($stop)->assertSessionHas('status');
+        $this->assertTrue($diary->member->fresh()->is_login_rejected);
+    }
+
+    public function test_a_post_deleted_otherwise_or_after_a_change_is_no_ground_to_stop_a_login(): void
+    {
+        $changed = $this->diary();
+        $stop = $this->propose($changed, memberId: $changed->member_id, quote: 'Buy pills');
+        $changed->update(['body' => 'Sorry, taken back']);
+        $this->approve($this->propose($changed))->assertSessionHas('status');
+        $this->approve($stop)->assertSessionHas('error');
+        $this->assertFalse($changed->member->fresh()->is_login_rejected);
+
+        $withdrawn = $this->diary();
+        $this->propose($withdrawn);
+        $stop = $this->propose($withdrawn, memberId: $withdrawn->member_id, quote: 'Buy pills');
+        app(DeleteDiary::class)($withdrawn->member, $withdrawn);
+        $this->approve($stop)->assertSessionHas('error');
+        $this->assertFalse($withdrawn->member->fresh()->is_login_rejected);
+
+        // Without a passage nothing is left to judge by.
+        $silent = $this->diary();
+        $stop = $this->propose($silent, memberId: $silent->member_id);
+        $this->approve($this->propose($silent))->assertSessionHas('status');
+        $this->approve($stop)->assertSessionHas('error');
+
+        // An approval that died before it deleted anything, and then the author's own deletion.
+        $undone = $this->diary();
+        $this->propose($undone)->update(['state' => ProposalState::Approved, 'waiting_target' => null]);
+        $stop = $this->propose($undone, memberId: $undone->member_id, quote: 'Buy pills');
+        app(DeleteDiary::class)($undone->member, $undone);
+        $this->approve($stop)->assertSessionHas('error');
+        $this->assertFalse($undone->member->fresh()->is_login_rejected);
+    }
+
     public function test_a_declined_proposal_changes_nothing_and_is_not_taken_again_while_the_post_stays_the_same(): void
     {
         $diary = $this->diary();

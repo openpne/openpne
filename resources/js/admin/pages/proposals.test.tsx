@@ -90,3 +90,10 @@ test('the accounts that may propose are named with their owners', () => {
     const row = screen.getByText('Watcher').closest('li');
     expect(row && within(row).getByText('Owner: :name')).toBeTruthy();
 });
+
+test('a post deleted by an earlier approval shows the passage it held', () => {
+    open({ action: 'stop-login', posts: [{ state: 'deleted', quote: 'Buy <b>pills</b>', post: null }] });
+    expect(screen.getByText('An administrator deleted this post by approving a proposal of an AI.')).toBeTruthy();
+    expect(screen.getByText('Buy <b>pills</b>')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Stop this login/ })).toBeTruthy();
+});
