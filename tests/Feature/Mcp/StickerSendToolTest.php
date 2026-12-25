@@ -116,8 +116,14 @@ class StickerSendToolTest extends McpTestCase
         $this->assertSame($before + (int) $inGroup, $made::query()->count());
     }
 
+    /** @return array<string, array{string, class-string<Model>}> */
+    public static function made(): array
+    {
+        return array_map(fn (array $place): array => array_slice($place, 0, 2), self::places());
+    }
+
     /** @param  class-string<Model>  $made */
-    #[DataProvider('places')]
+    #[DataProvider('made')]
     public function test_who_may_not_write_there_learns_nothing_of_the_pictures(string $to, string $made): void
     {
         $place = match ($to) {
