@@ -51,7 +51,7 @@ the rest. Class names leave out the leading `App\`.
   - A server or proxy that puts scripts into the pages, for statistics for example, stops working there. Leave the
     site out of it and add the script to `app.blade.php`.
 - **The admin panel loads `resources/css/app.css`**, as the Modern pages do. Colors and sizes the site changed there, or in a file it imports, now show in the panel
-  too: begin their selectors with `html:not([data-admin])` to keep them out.
+  too: put the light colors under `html:root:not([data-admin]):not(.dark)` and the dark ones under `html:root:not([data-admin]).dark` to keep them out.
 - **The borders of fields are darker** (`--input` and `--field-border` in `resources/css/app.css`), so that they stand out from the page at 3:1. A site that set these
   two itself still has its old, paler ones.
 - **Thirteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,

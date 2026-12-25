@@ -88,8 +88,8 @@ cd work
 git fetch https://github.com/openpne/openpne.git tag vOLD tag vNEW
 ```
 
-If `git rev-parse --is-shallow-repository` prints `true`, the merge below would say `refusing to merge unrelated histories`: fetch again
-with `--unshallow`, in the site's repository as well.
+If `git rev-parse --is-shallow-repository` prints `true`, the merge below may say `refusing to merge unrelated histories`. Run
+`git fetch --unshallow` in the repository it was cloned from, if that one is shallow too, and then `git fetch --unshallow origin` in `work`.
 
 **Otherwise** make a repository that starts at the release the site runs. On the server, pack the source
 without the site's keys and data. The patterns are for GNU tar:
@@ -222,7 +222,7 @@ GitHub and npm:
 ```
 
 The first writes `openpne-NEW-site.1.tar.gz`, a `.zip` and `SHA256SUMS` into `../out`. The second
-installs them as a new site in a temporary directory and asks it for its pages. Copy the `.tar.gz` and
+installs them as a new site in a temporary directory and asks it for its pages, on port 8141 unless `ARCHIVE_PORT` names another. Copy the `.tar.gz` and
 `SHA256SUMS` to the server, beside the site, check them there with `sha256sum --check --ignore-missing
 SHA256SUMS`, and unpack.
 

@@ -141,6 +141,6 @@ class WriteThrottleRoutesTest extends TestCase
         $listed = array_keys(self::throttledRoutes());
         sort($listed);
 
-        $this->assertSame($listed, $carrying);
+        $this->assertSame($listed, $carrying, 'A route carries a limiter and is not in throttledRoutes() above, or the other way round.');
     }
 }

@@ -13,7 +13,8 @@ Members see one of two looks, or choose between them, and `php artisan openpne:s
 belong to one look alone:
 
 - **Classic**: themes, custom CSS, gadgets, banners and the menu (Navigation).
-- **Modern**: the site color, the logos and the order of the home blocks. Its menu and the rest of its look have no setting: change the source.
+- **Modern**: the site color, the logos and the order of the home blocks. Turning a feature
+  off takes its entry out of the menu. The rest of the menu and of the look have no setting: change the source.
 - **Inserted HTML** is for Classic, and for Modern too with `OPENPNE_OPERATOR_RAW_HTML=true` in `.env`. Only then does a `<script>` or a
   `<style>` in it work ([security.md](internals/security.md#administrator-content)).
 
@@ -66,11 +67,13 @@ How a part of OpenPNE works is in [`internals/`](internals): read the page for t
   - The Classic menu is not in the source: add the page under Navigation in the admin panel.
 - **A screen in the admin panel**: [admin-navigation.md](internals/admin-navigation.md#a-screen-of-the-sites-own).
 - **A look of your own for Modern**: a stylesheet of your own (`resources/css/site.css`) that one line in `resources/css/app.css` imports. Colors are the
-  variables at the top of that file and sizes are in `rem`. The admin panel loads the same file: begin the selectors with
-  `html:not([data-admin])` to leave it as it is. Give the dark colors too (`.dark`).
+  variables under `:root` and `.dark` in that file (`--background`, not `--color-background`) and sizes are in `rem`. Set the light ones under
+  `html:root:not([data-admin]):not(.dark)` and the dark ones under `html:root:not([data-admin]).dark`, both: the admin panel loads the same file and
+  stays as it is, and a shorter selector loses to the release's in one place or wins in dark mode too. Look at a page in each mode.
 - **Something to do when a member writes or joins**: a listener in `app/Listeners/Site/` for an event of OpenPNE
   (`app/Features/*/Events`). Laravel finds it by the type of its argument, with no line anywhere else, and
-  `php artisan event:list` shows it. Mind who may read what was written: most posts have an audience.
+  `php artisan event:list` shows it. For slow work, such as a request to another service, have it dispatch a job of your own that holds
+  the id alone. Do not queue the listener itself: the event's models would be written into the queue whole. Mind who may read what was written: most posts have an audience.
 - **A request to another service**: only to an address the site's administrator gave, with a short timeout. `OutboundEgressBoundaryTest` lists the classes that
   may send one: add yours. A page whose address a member typed is fetched with `SafeHttpFetcher` ([outbound-http.md](internals/outbound-http.md)).
 - **Work at a set time**: `routes/console.php`. It runs only where cron runs the scheduler
@@ -91,8 +94,8 @@ npm run type-check && npm run lint && npm test
 ```
 
 The tests take some minutes, more than a tool that runs commands for an agent may wait: write their output to a file. Some of them hold a list of every page, form,
-notification or admin screen, so that none is forgotten, and fail for one of the site's own. The message says what to
-add, and where. Look at the pages in a browser too: [developing.md](developing.md#without-docker) starts a site to try things on.
+notification or admin screen, so that none is forgotten, and fail for one of the site's own. The message, or the comment
+beside the list, says what to add. Look at the pages in a browser too: [developing.md](developing.md#without-docker) starts a site to try things on.
 
 ## Put it on the server
 

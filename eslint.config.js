@@ -100,7 +100,8 @@ const SHIPPED_TS = ['resources/js/**/*.{ts,tsx}'];
 const TEST_TS = ['resources/js/**/*.test.{ts,tsx}', 'resources/js/**/test-*.{ts,tsx}', 'tests/e2e/**/*.ts'];
 
 export default tseslint.config(
-    { ignores: ['public/build'] },
+    // The old admin panel's scripts, which the source of a site from 4.0.0-alpha.5 or older still holds.
+    { ignores: ['public/build', 'public/js/filament'] },
     js.configs.recommended,
     tseslint.configs.recommended,
     {

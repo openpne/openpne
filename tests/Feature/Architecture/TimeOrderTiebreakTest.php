@@ -24,11 +24,13 @@ class TimeOrderTiebreakTest extends TestCase
      * `(role, row_id)`, the conversation heads' counterpart after a shared latest message. Not by line:
      * a site that changed the file, by as little as an import, would then have to change this one too.
      *
-     * @var array<string, string>
+     * A list where the file has several, in their order in it.
+     *
+     * @var array<string, string|list<string>>
      */
     private const COMPOSITE_TAILS = [
         'app/Features/Friend/Queries/ListFriends.php' => '/->orderByPivot\(\'friend_id\'/',
-        'app/Features/Friend/Queries/ListPendingRequests.php' => '/->orderByPivot\(\'(?:target|requester)_id\'/',
+        'app/Features/Friend/Queries/ListPendingRequests.php' => ['/->orderByPivot\(\'target_id\'/', '/->orderByPivot\(\'requester_id\'/'],
         'app/Features/Block/Queries/ListBlocks.php' => '/->orderByPivot\(\'blocked_id\'/',
         'app/Features/Group/Queries/ListPendingMembers.php' => '/->orderByPivot\(\'member_id\'/',
         'app/Features/DirectMessage/Queries/ListDirectMessages.php' => '/->orderByDesc\(\'role\'\)->orderByDesc\(\'row_id\'\)/',
@@ -56,13 +58,14 @@ class TimeOrderTiebreakTest extends TestCase
         foreach ($this->phpFilesUnder($root.'/app') as $path) {
             $relative = substr($path, strlen($root) + 1);
             $source = file_get_contents($path);
+            $nth = 0;
 
             foreach ($this->statementsMatching($pattern, $source) as [$line, $order, $chain]) {
                 $matches++;
                 if (preg_match(self::PRIMARY_KEY, $chain) === 1) {
                     continue;
                 }
-                if ($this->isAllowed($relative, $order, $chain)) {
+                if ($this->isAllowed($relative, $nth++, $order, $chain)) {
                     $unused = array_values(array_diff($unused, [$relative]));
 
                     continue;
@@ -77,12 +80,14 @@ class TimeOrderTiebreakTest extends TestCase
         $this->assertSame([], $unused);
     }
 
-    private function isAllowed(string $file, string $order, string $chain): bool
+    private function isAllowed(string $file, int $nth, string $order, string $chain): bool
     {
+        $tails = self::COMPOSITE_TAILS[$file] ?? [];
+        $tail = is_array($tails) ? ($tails[$nth] ?? null) : $tails;
         [$column] = self::UNIQUE_ON_ITS_OWN[$file] ?? [null];
 
         return ($column !== null && preg_match("/\b{$column}\b/", $order) === 1)
-            || (isset(self::COMPOSITE_TAILS[$file]) && preg_match(self::COMPOSITE_TAILS[$file], $chain) === 1);
+            || ($tail !== null && preg_match($tail, $chain) === 1);
     }
 
     /**

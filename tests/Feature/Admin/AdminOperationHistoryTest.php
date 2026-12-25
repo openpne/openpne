@@ -3,10 +3,10 @@
 namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
+use App\Admin\Items\GroupCategories;
 use App\Admin\Items\ItemRow;
 use App\Admin\Items\ItemsScreen;
 use App\Admin\Members\InviteMembers;
-use App\Admin\Operations\PanelOperationRecorder;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\AdminOperations\AdminOperationType;
@@ -89,9 +89,13 @@ class AdminOperationHistoryTest extends TestCase
                 return 'Shop link';
             }
 
+            /** Stands in for a model OpenPNE does not know. */
             public static function model(): string
             {
-                return GroupCategory::class;
+                return get_class(new class extends GroupCategory
+                {
+                    protected $table = 'group_categories';
+                });
             }
 
             public static function formPage(): string
@@ -119,21 +123,21 @@ class AdminOperationHistoryTest extends TestCase
                 return [];
             }
 
-            public function save(Model $item, array $values, array $changed): void {}
+            public function save(Model $item, array $values, array $changed): void
+            {
+                $item->forceFill(['name' => 'Changed'])->save();
+            }
         };
-        // Stands in for a model OpenPNE does not know.
-        $link = new class extends GroupCategory
-        {
-            protected $table = 'group_categories';
-        };
-        $link->forceFill(GroupCategory::factory()->create()->getAttributes())->exists = true;
-        $recorder = app(PanelOperationRecorder::class);
+        $this->app->bind(GroupCategories::class, fn () => $screen);
+        $one = $screen::model()::query()->forceCreate(GroupCategory::factory()->raw(['sort_order' => 1]));
+        $two = $screen::model()::query()->forceCreate(GroupCategory::factory()->raw(['sort_order' => 2]));
 
-        $recorder->saved($link, created: true, screen: $screen);
-        $recorder->reordering($link::class, fn () => $link->newQuery()->toBase()->update(['sort_order' => 77]), $screen);
-        $recorder->deleting($link, fn () => $link->delete(), screen: $screen);
+        $this->post("/admin/group-categories/{$one->id}")->assertRedirect();
+        $this->put('/admin/group-categories/order', ['ids' => [$two->id, $one->id]])->assertRedirect();
+        $this->delete("/admin/group-categories/{$one->id}")->assertRedirect();
 
-        $this->assertSame([
+        // Equal, not the same: MySQL keeps the keys of a JSON object in an order of its own.
+        $this->assertEquals([
             ['label' => 'Shop link', 'name' => 'Our shop'],
             ['label' => 'Shop link'],
             ['label' => 'Shop link', 'name' => 'Our shop'],
