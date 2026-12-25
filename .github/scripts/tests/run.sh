@@ -49,7 +49,7 @@ commit() { # commit <path> <content> <message>: prints the new commit
 }
 
 # main: base, a migration, v4.0.0-alpha.1 and alpha.2 (on a branch with one copied fix), then a
-# fix and later work. release/4.0.0-alpha.3 is cut from main after that fix.
+# fix and later work. release/2027.01.01 is cut from main after that fix.
 make_origin() {
   git init -q -b main "$root/seed" && cd "$root/seed" || exit 1
   commit app.txt one base > /dev/null
@@ -66,7 +66,7 @@ make_origin() {
   git switch -q main
   git branch -qD release/4.0.0-alpha.2
   commit more.txt more "more work" > /dev/null
-  git switch -qc release/4.0.0-alpha.3
+  git switch -qc release/2027.01.01
   git switch -q main
   fix=$(commit fix2.txt fix "a fix after the branch")
   conflicting=$(commit app.txt two "a fix that changes a shared line")
@@ -77,13 +77,13 @@ make_origin() {
 # A checkout of its own for the next case, on the release branch.
 fresh() {
   cd "$root" && rm -rf work origin && cp -r origin.git origin && git clone -q origin work && cd work || exit 1
-  git switch -q release/4.0.0-alpha.3
+  git switch -q release/2027.01.01
 }
 push() { git push -q --force origin HEAD 2> /dev/null && git fetch -q origin; }
 copy() { git cherry-pick -x "$1" > /dev/null 2>&1; }
 validate() { "$scripts/release-validate.sh" "$@"; }
 compat() { "$scripts/release-compat.sh" "$@"; }
-check() { validate check 4.0.0-alpha.3 "$(git rev-parse HEAD)"; }
+check() { validate check 2027.01.01 "$(git rev-parse HEAD)"; }
 
 make_origin
 
@@ -91,6 +91,8 @@ make_origin
 . "$scripts/release-versions.sh"
 prints "versions sort by what they are, not by their text" "4.0.1 4.0.0 4.0.0-rc.1 4.0.0-beta.2 4.0.0-alpha.10 4.0.0-alpha.9" \
   bash -c '. "$0"; printf "%s\n" 4.0.0-alpha.9 4.0.0 4.0.0-beta.2 4.0.1 4.0.0-alpha.10 4.0.0-rc.1 | by_version | paste -sd" "' "$scripts/release-versions.sh"
+prints "a date is after every version before 2027, and another release of that day after the first" "2027.10.05 2027.09.30 2027.01.02 2027.01.01.10 2027.01.01.2 2027.01.01 4.0.0-alpha.5" \
+  bash -c '. "$0"; printf "%s\n" 2027.01.01 4.0.0-alpha.5 2027.10.05 2027.01.01.10 2027.09.30 2027.01.01.2 2027.01.02 | by_version | paste -sd" "' "$scripts/release-versions.sh"
 accepts "a version is newer than none" "" newer 4.0.0-alpha.1 ""
 refuses "a version is not newer than itself" "" newer 4.0.0 4.0.0
 refuses "a prerelease is not newer than its release" "" newer 4.0.0-rc.1 4.0.0
@@ -108,13 +110,13 @@ refuses "an origin that does not answer" "This says nothing about what is being 
 fresh; git tag -l | xargs git push -q --delete origin; git tag -l | xargs git tag -d > /dev/null
 prints "no release yet" "" compat last-release
 fresh
-prints "a release branch ahead of the last tag is the baseline" origin/release/4.0.0-alpha.3 compat baseline main
-prints "a change going onto a release branch is held to the last tag" v4.0.0-alpha.2 compat baseline release/4.0.0-alpha.3
-git push -q origin HEAD:refs/heads/release/4.0.0-alpha.9-copy-fix HEAD:refs/heads/release/4.0.0-alpha.1; git fetch -q
-prints "somebody's branch and an old release branch are not the baseline" origin/release/4.0.0-alpha.3 compat baseline main
-git tag v4.0.0-alpha.3 && git push -q origin v4.0.0-alpha.3
-prints "the tag, once the branch is released" v4.0.0-alpha.3 compat baseline main
-fresh; git update-ref -d refs/remotes/origin/release/4.0.0-alpha.3
+prints "a release branch ahead of the last tag is the baseline" origin/release/2027.01.01 compat baseline main
+prints "a change going onto a release branch is held to the last tag" v4.0.0-alpha.2 compat baseline release/2027.01.01
+git push -q origin HEAD:refs/heads/release/2027.01.02-copy-fix HEAD:refs/heads/release/2026.12.31; git fetch -q
+prints "somebody's branch and an old release branch are not the baseline" origin/release/2027.01.01 compat baseline main
+git tag v2027.01.01 && git push -q origin v2027.01.01
+prints "the tag, once the branch is released" v2027.01.01 compat baseline main
+fresh; git update-ref -d refs/remotes/origin/release/2027.01.01
 refuses "a checkout without all release branches" "the release branches here differ from origin's (here: 0, origin: 1)" compat baseline main
 
 # --- release-older.sh: list ------------------------------------------------------------------------
@@ -157,22 +159,25 @@ refuses "a baseline that is not here" "v9.9.9 is not a commit in this repository
 
 # --- release-validate.sh: check --------------------------------------------------------------------
 fresh; copy "$fix"; push
-prints "a branch with a copied fix" "release/4.0.0-alpha.3 at $(git rev-parse HEAD): 1 copied fix(es) on top of main at $(git merge-base HEAD origin/main), updating from v4.0.0-alpha.2
+prints "a branch with a copied fix" "release/2027.01.01 at $(git rev-parse HEAD): 1 copied fix(es) on top of main at $(git merge-base HEAD origin/main), updating from v4.0.0-alpha.2
 sha=$(git rev-parse HEAD)
 baseline=v4.0.0-alpha.2
 baseline_sha=$(git rev-parse v4.0.0-alpha.2)" check
-for version in v4.0.0-alpha.3 4.0.0 4.0.0-alpha 4.0-alpha.3 "4.0.0-alpha.3 "; do
-  refuses "\"$version\" is not a version to release" "is not a prerelease version like 4.0.0-alpha.1" validate check "$version" "$(git rev-parse HEAD)"
+for version in v2027.01.01 4.0.0-alpha.6 2027.1.1 2027.13.01 2027.01.32 2027.01 2027.01.01.0 2027.01.01-beta.1 "2027.01.01 "; do
+  refuses "\"$version\" is not a version to release" "is not a version like 2027.01.01" validate check "$version" "$(git rev-parse HEAD)"
 done
-refuses "a version already released" "the tag v4.0.0-alpha.2 already exists" validate check 4.0.0-alpha.2 "$(git rev-parse HEAD)"
-refuses "a version without a branch" "origin has no release/4.0.0-alpha.4 branch" validate check 4.0.0-alpha.4 "$(git rev-parse HEAD)"
-refuses "a branch name for the commit" "\"release/4.0.0-alpha.3\" is not a full commit id" validate check 4.0.0-alpha.3 release/4.0.0-alpha.3
-refuses "a commit that is not here" "is not a commit in this repository" validate check 4.0.0-alpha.3 "$(printf 'a%.0s' {1..40})"
-refuses "a commit behind the branch" "the branch moved after the notes were written" validate check 4.0.0-alpha.3 "$(git rev-parse HEAD^)"
-git tag v4.0.0-alpha.10 && git push -q origin v4.0.0-alpha.10
-refuses "a version older than the last release" "4.0.0-alpha.3 is not newer than v4.0.0-alpha.10" check
+git tag v2027.01.01 && git push -q origin v2027.01.01
+refuses "a day there is not" "is not a day there is" validate check 2027.02.31 "$(git rev-parse HEAD)"
+refuses "a version already released" "the tag v2027.01.01 already exists" check
+git push -q --delete origin v2027.01.01; git tag -d v2027.01.01 > /dev/null
+refuses "a version without a branch" "origin has no release/2027.01.02 branch" validate check 2027.01.02 "$(git rev-parse HEAD)"
+refuses "a branch name for the commit" "\"release/2027.01.01\" is not a full commit id" validate check 2027.01.01 release/2027.01.01
+refuses "a commit that is not here" "is not a commit in this repository" validate check 2027.01.01 "$(printf 'a%.0s' {1..40})"
+refuses "a commit behind the branch" "the branch moved after the notes were written" validate check 2027.01.01 "$(git rev-parse HEAD^)"
+git tag v2027.01.01.1 && git push -q origin v2027.01.01.1
+refuses "a version older than the last release" "2027.01.01 is not newer than v2027.01.01.1" check
 
-fresh; git switch -q main; commit .github/workflows/ci.yml changed "a workflow on main" > /dev/null; push; git switch -q release/4.0.0-alpha.3
+fresh; git switch -q main; commit .github/workflows/ci.yml changed "a workflow on main" > /dev/null; push; git switch -q release/2027.01.01
 refuses "main's workflows changed after the cut" "differ under .github/workflows" check
 fresh; commit extra.txt x "work of its own" > /dev/null; push
 refuses "a commit that copies nothing" 'has to name exactly one "(cherry picked from commit <sha>)"' check
@@ -185,13 +190,13 @@ fresh; commit extra.txt x "copy
 
 (cherry picked from commit $(printf 'b%.0s' {1..40}))" > /dev/null; push
 refuses "a copy of a commit that is not here" "which is not a commit here" check
-fresh; git switch -qc side; own=$(commit side.txt x "never on main"); git push -q origin side; git switch -q release/4.0.0-alpha.3; copy "$own"; push
+fresh; git switch -qc side; own=$(commit side.txt x "never on main"); git push -q origin side; git switch -q release/2027.01.01; copy "$own"; push
 refuses "a copy of a commit that is not on main" "which is not on main" check
 fresh; commit fix1.txt again "copy
 
 (cherry picked from commit $shipped_fix)" > /dev/null; push
 refuses "a copy of what the branch holds already" "which main had before the branch left it" check
-fresh; git switch -qc side; copy "$fix"; git switch -q release/4.0.0-alpha.3; git merge -q --no-ff -m merge side; push
+fresh; git switch -qc side; copy "$fix"; git switch -q release/2027.01.01; git merge -q --no-ff -m merge side; push
 refuses "a merge commit" "holds a merge commit" check
 fresh; copy "$migrating"; push
 refuses "a copy with a migration" "touches database/migrations" check
@@ -212,20 +217,24 @@ DIFFERS=nothing refuses "a declared copy that is not a commit" "given as a diffe
 fresh; git reset -q --hard v4.0.0-alpha.1; push
 refuses "a branch that leaves main before the last release did" "a site on v4.0.0-alpha.2 would go back in time" check
 fresh; git reset -q --hard "$(git merge-base v4.0.0-alpha.2 origin/main)"; push
-refuses "a branch without a fix the last release carries" "v4.0.0-alpha.2 carries a fix (main's $shipped_fix) that release/4.0.0-alpha.3 does not" check
+refuses "a branch without a fix the last release carries" "v4.0.0-alpha.2 carries a fix (main's $shipped_fix) that release/2027.01.01 does not" check
 copy "$shipped_fix"; push
 accepts "the same with the fix copied" "1 copied fix(es)" check
 git reset -q --hard v4.0.0-alpha.2; copy "$fix"; push
 accepts "an urgent fix on top of the last release's tag" "2 copied fix(es)" check
 fresh; git tag -l | xargs git push -q --delete origin; git tag -l | xargs git tag -d > /dev/null
 accepts "the first release" "updating from nothing" check
+fresh; git push -q origin HEAD:refs/heads/release/2027.01.01.1; git fetch -q
+prints "a second release of the day is ahead of the first" origin/release/2027.01.01.1 compat baseline main
+accepts "a second release of the day" "release/2027.01.01.1 at" validate check 2027.01.01.1 "$(git rev-parse HEAD)"
+git push -q --delete origin release/2027.01.01.1
 
 # --- release-validate.sh: archives, published ------------------------------------------------------
-tag=v4.0.0-alpha.3
+tag=v2027.01.01
 assets=$root/assets
 attach() { # the three files a draft of $tag is given, and the marker that pins them
   rm -rf "$assets" && mkdir "$assets"
-  (cd "$assets" && echo tar > openpne-4.0.0-alpha.3.tar.gz && echo zip > openpne-4.0.0-alpha.3.zip && sha256sum openpne-* > SHA256SUMS)
+  (cd "$assets" && echo tar > openpne-2027.01.01.tar.gz && echo zip > openpne-2027.01.01.zip && sha256sum openpne-* > SHA256SUMS)
   sums=$(sha256sum "$assets/SHA256SUMS" | cut -d' ' -f1)
 }
 marker() { # marker <sums> [<baseline> <its commit>]
@@ -238,17 +247,17 @@ fresh; git tag $tag; git push -q origin $tag
 attach; BODY=$(marker "$sums"); export BODY
 prints "the files the draft was given" attached archives
 accepts "a published release that is what was checked" "archives: attached" published
-echo changed > "$assets/openpne-4.0.0-alpha.3.zip"
+echo changed > "$assets/openpne-2027.01.01.zip"
 refuses "an archive replaced" "an archive attached to $tag is not the file its SHA256SUMS was written for" archives
 (cd "$assets" && sha256sum openpne-* > SHA256SUMS)
 refuses "an archive replaced together with its sum" "the SHA256SUMS attached to $tag is not the one its draft was given" archives
 refuses "the same, right after publishing" "Delete the release and the tag, and draft it again." published
 attach; echo x > "$assets/extra.txt"
 refuses "a file added" "has [ SHA256SUMS extra.txt openpne-" archives
-attach; rm "$assets/openpne-4.0.0-alpha.3.zip"
-refuses "a file missing" "was drafted with openpne-4.0.0-alpha.3.tar.gz, openpne-4.0.0-alpha.3.zip and SHA256SUMS" archives
+attach; rm "$assets/openpne-2027.01.01.zip"
+refuses "a file missing" "was drafted with openpne-2027.01.01.tar.gz, openpne-2027.01.01.zip and SHA256SUMS" archives
 attach; (cd "$assets" && sha256sum openpne-*.zip > SHA256SUMS); BODY=$(marker "$(sha256sum "$assets/SHA256SUMS" | cut -d' ' -f1)")
-refuses "a SHA256SUMS that leaves an archive out" "lists [ openpne-4.0.0-alpha.3.zip ], not the two archives" archives
+refuses "a SHA256SUMS that leaves an archive out" "lists [ openpne-2027.01.01.zip ], not the two archives" archives
 BODY=$(marker none)
 refuses "a file on a release drafted without archives" "was drafted without archives (sums=none)" archives
 rm -rf "$assets"
@@ -256,8 +265,8 @@ prints "a release without archives" none archives
 accepts "the same, published" "archives: none" published
 BODY="Notes only."
 refuses "a body without the line" "does not have the line its draft carries" published
-BODY=$(marker none | sed "s/tag=$tag/tag=v4.0.0-alpha.4/")
-refuses "a release published under another tag" "drafted as v4.0.0-alpha.4 and published as $tag" published
+BODY=$(marker none | sed "s/tag=$tag/tag=v2027.01.02/")
+refuses "a release published under another tag" "drafted as v2027.01.02 and published as $tag" published
 BODY=$(marker none | sed -E "s/ commit=[0-9a-f]+/ commit=$fix/")
 refuses "a tag on another commit" "but the draft was checked as $fix" published
 BODY=$(marker none v4.0.0-alpha.1 "$(git rev-parse v4.0.0-alpha.1)")

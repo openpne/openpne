@@ -1,4 +1,4 @@
-# Checks the tip of release/<version> and, when everything passes, leaves a draft prerelease for a
+# Checks the tip of release/<version> and, when everything passes, leaves a draft release for a
 # maintainer to publish (RELEASE.md). Publishing is what creates the tag; this workflow never does.
 name: Release
 
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to release, without the v (4.0.0-alpha.1)
+        description: Version to release, without the v (2027.01.01)
         required: true
         type: string
       sha:
@@ -328,9 +328,9 @@ jobs:
           marker="<!-- release: tag=v$VERSION commit=$SHA baseline=${BASELINE:-none} baseline_commit=${BASELINE_SHA:-none} sums=$sums -->"
           files=("archive/openpne-$VERSION.tar.gz" "archive/openpne-$VERSION.zip" archive/SHA256SUMS)
           if [ -n "$BASELINE" ]; then
-            gh release create "v$VERSION" "${files[@]}" --target "$SHA" --draft --prerelease --title "v$VERSION" \
+            gh release create "v$VERSION" "${files[@]}" --target "$SHA" --draft --title "v$VERSION" \
               --notes "$marker" --generate-notes --notes-start-tag "$BASELINE"
           else
-            gh release create "v$VERSION" "${files[@]}" --target "$SHA" --draft --prerelease --title "v$VERSION" \
-              --notes "$marker"$'\n\n'"The first alpha release."
+            gh release create "v$VERSION" "${files[@]}" --target "$SHA" --draft --title "v$VERSION" \
+              --notes "$marker"$'\n\n'"The first release."
           fi

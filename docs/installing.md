@@ -132,15 +132,15 @@ From here on, the commands without `sudo` are run in that shell, as `www-data`, 
 ### Either: from the release's archive
 
 As the site user, download the [release](https://github.com/openpne/openpne/releases), check it and
-unpack it (`4.0.0-alpha.N` stands for its version in every line; the `.zip` does as well):
+unpack it (`YYYY.MM.DD` stands for its version in every line, with the `.1` of one such as `2027.01.01.1`; the `.zip` does as well):
 
 ```bash
 cd /srv/openpne
-curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/openpne-4.0.0-alpha.N.tar.gz
-curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/SHA256SUMS
+curl -LO https://github.com/openpne/openpne/releases/download/vYYYY.MM.DD/openpne-YYYY.MM.DD.tar.gz
+curl -LO https://github.com/openpne/openpne/releases/download/vYYYY.MM.DD/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf openpne-4.0.0-alpha.N.tar.gz     # or unzip; makes /srv/openpne/openpne-4.0.0-alpha.N
-mv openpne-4.0.0-alpha.N site
+tar -xzf openpne-YYYY.MM.DD.tar.gz     # or unzip; makes /srv/openpne/openpne-YYYY.MM.DD
+mv openpne-YYYY.MM.DD site
 cd site
 ```
 
@@ -152,7 +152,7 @@ place, which needs Composer 2 and Node.js 26 on the server (Ubuntu packages Comp
 but an older Node.js):
 
 ```bash
-git clone --branch v4.0.0-alpha.N https://github.com/openpne/openpne.git /srv/openpne/site
+git clone --branch vYYYY.MM.DD https://github.com/openpne/openpne.git /srv/openpne/site
 cd /srv/openpne/site
 composer install --no-dev --optimize-autoloader
 npm ci

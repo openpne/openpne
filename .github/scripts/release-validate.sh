@@ -45,11 +45,12 @@ check() {
   local version=$1 given=$2 last tip sha point copies c orig touched originals="" differing="" expected last_point listed=${DIFFERS:-}
   export LC_ALL=C
 
-  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)\.[0-9]+$ ]] \
-    || die "\"$version\" is not a prerelease version like 4.0.0-alpha.1 (no leading v)"
+  [[ "$version" =~ ^$version_re$ ]] \
+    || die "\"$version\" is not a version like 2027.01.01, or 2027.01.01.1 for another release of that day (no leading v)"
+  date -d "${version:0:4}-${version:5:2}-${version:8:2}" >/dev/null 2>&1 || die "\"$version\" is not a day there is"
   last=$("$here/release-compat.sh" last-release)
   ! git rev-parse --verify --quiet "refs/tags/v$version" >/dev/null || die "the tag v$version already exists"
-  [ -z "$last" ] || newer "$version" "${last#v}" || die "$version is not newer than $last"
+  [ -z "$last" ] || newer "$version" "${last#v}" || die "$version is not newer than $last: cut or rename the branch as a later version"
 
   tip=$(git rev-parse --verify --quiet "refs/remotes/origin/release/$version^{commit}") \
     || die "origin has no release/$version branch"

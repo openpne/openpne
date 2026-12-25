@@ -17,7 +17,7 @@ release the site runs:
 ```bash
 git clone https://github.com/openpne/openpne.git
 cd openpne
-git switch -c site v4.0.0-alpha.N
+git switch -c site vYYYY.MM.DD
 ```
 
 Change that, not the files on the server, and put it on the server the way

@@ -9,7 +9,7 @@ The newest is first. Read every section between the release the site runs and th
 These are the parts a site's own code is likely to use, not a full list: step 4 of the update finds
 the rest. Class names leave out the leading `App\`.
 
-## 4.0.0-alpha.6
+## 2027.01.01
 
 - **The admin panel no longer uses Filament.** `app/Filament`, `AdminPanelProvider`, the views in `resources/views/filament`
   and the packages `filament/filament` and `livewire/livewire` are gone, and the panel is React: a class in `app/Admin` for
