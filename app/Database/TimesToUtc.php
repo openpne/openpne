@@ -173,8 +173,13 @@ final readonly class TimesToUtc
 
     private function conversion(): StoredTimeConversion
     {
-        return new StoredTimeConversion($this->db, new DateTimeZone($this->zone()), function (string $table, int $rows): void {
-            $this->say("{$table}: ".number_format($rows).' rows');
+        // A new site has only the rows its migrations put in: nothing to tell whoever installs it.
+        $tells = $this->hasMembers();
+
+        return new StoredTimeConversion($this->db, new DateTimeZone($this->zone()), function (string $table, int $rows) use ($tells): void {
+            if ($tells) {
+                $this->say("{$table}: ".number_format($rows).' rows');
+            }
         });
     }
 
