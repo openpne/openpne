@@ -36,7 +36,7 @@ class UpdateEvent
             // Serialize concurrent edits of this event: the free-slot read below and the inserts must
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
-            $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->first();
+            $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
             // edited_at marks a name or body change; an edit never lifts the event on the board.
             $contentChanged = $event->name !== $data->name || $event->body !== $data->body;

@@ -7,6 +7,9 @@ namespace App\Mcp\Tools;
 use App\Features\Diary\Actions\UpdateDiary;
 use App\Features\Diary\Data\DiaryFormData;
 use App\Features\Diary\Exceptions\DiaryActionException;
+use App\Features\GroupEvent\Actions\UpdateEvent;
+use App\Features\GroupEvent\Data\GroupEventFormData;
+use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupTalk\Actions\UpdateGroupMessage;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\TalkBody;
@@ -21,6 +24,7 @@ use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\KeptMentions;
 use App\Models\Diary;
+use App\Models\GroupEvent;
 use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
@@ -41,7 +45,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('edit-post')]
 #[Title('Edit your own post')]
-#[Description('Change the words of a diary, a timeline post or reply, a talk message or a topic that you wrote. What you send takes the place of the whole title or body, so start from read-post-source: the body the other tools give has lost its formatting. Who may read it, its pictures and its poll stay as they are, and nobody is notified. A member the body mentions stays mentioned while that @name stands in it as before; an @name you add is only text.')]
+#[Description('Change the words of a diary, a timeline post or reply, a talk message, a topic or an event that you wrote. What you send takes the place of the whole title or body, so start from read-post-source: the body the other tools give has lost its formatting. Who may read it, its pictures and its poll stay as they are, and nobody is notified; when and where an event is, edit-event changes. A member the body mentions stays mentioned while that @name stands in it as before; an @name you add is only text.')]
 #[IsIdempotent]
 #[Writes]
 #[AsMember]
@@ -69,10 +73,11 @@ class EditPostTool extends OwnPostTool
             $edited = match (true) {
                 $post instanceof Diary => self::diary($member, $post, $words),
                 $post instanceof GroupTopic => self::topic($member, $post, $words),
+                $post instanceof GroupEvent => self::event($member, $post, $words),
                 $post instanceof TimelinePost => self::timelinePost($member, $post, $words),
                 $post instanceof GroupMessage => self::talkMessage($member, $post, $words),
             };
-        } catch (DiaryActionException|GroupTopicActionException|GroupTalkActionException|ModelNotFoundException) {
+        } catch (DiaryActionException|GroupTopicActionException|GroupEventActionException|GroupTalkActionException|ModelNotFoundException) {
             // Gone, or no longer the caller's to edit, between the read above and the write's own check.
             return $this->refused();
         }
@@ -100,15 +105,41 @@ class EditPostTool extends OwnPostTool
     /** @param  array<string, mixed>  $words */
     private static function topic(Member $member, GroupTopic $topic, array $words): GroupTopic
     {
-        $words = Validator::make($words, [
-            'title' => ['string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
-            'body' => [Rule::requiredIf(! array_key_exists('title', $words)), 'string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
-        ])->validate();
+        $words = self::titled($words);
 
         return app(UpdateTopic::class)($member, $topic, new GroupTopicFormData(
             name: $words['title'] ?? $topic->name,
             body: $words['body'] ?? $topic->body,
         ), ImageEdit::none());
+    }
+
+    /** @param  array<string, mixed>  $words */
+    private static function event(Member $member, GroupEvent $event, array $words): GroupEvent
+    {
+        $words = self::titled($words);
+        $now = GroupEventFormData::of($event);
+
+        return app(UpdateEvent::class)($member, $event, new GroupEventFormData(
+            name: $words['title'] ?? $now->name,
+            body: $words['body'] ?? $now->body,
+            open_date: $now->open_date,
+            open_date_comment: $now->open_date_comment,
+            area: $now->area,
+            application_deadline: $now->application_deadline,
+            capacity: $now->capacity,
+        ), ImageEdit::none());
+    }
+
+    /**
+     * @param  array<string, mixed>  $words
+     * @return array{title?: string, body?: string}
+     */
+    private static function titled(array $words): array
+    {
+        return Validator::make($words, [
+            'title' => ['string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
+            'body' => [Rule::requiredIf(! array_key_exists('title', $words)), 'string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
+        ])->validate();
     }
 
     /** @param  array<string, mixed>  $words */
@@ -147,7 +178,7 @@ class EditPostTool extends OwnPostTool
     {
         return [
             'Bytes in the title' => self::BODY_MAX_BYTES,
-            'Bytes in the body, of a diary or a topic' => self::BODY_MAX_BYTES,
+            'Bytes in the body, of a diary, a topic or an event' => self::BODY_MAX_BYTES,
             'Characters in the body, of a timeline post' => StoreReplyRequest::BODY_MAX,
             'Characters in the body, of a talk message' => TalkBody::MAX,
         ];
@@ -161,7 +192,7 @@ class EditPostTool extends OwnPostTool
         return [
             ...parent::arguments($schema, $kinds),
             'title' => $schema->string()
-                ->description('The new title, of a diary or a topic only. Omit it to leave the title as it is.'),
+                ->description('The new title, of a diary, a topic or an event only. Omit it to leave the title as it is.'),
             'body' => $schema->string()
                 ->description('The new body, whole, in the format read-post-source reports. Omit it to change only the title.'),
         ];

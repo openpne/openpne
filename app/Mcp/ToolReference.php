@@ -65,6 +65,10 @@ final class ToolReference
             $lines[] = '- Abilities: `'.McpAbilities::READ.'`'.($tool->writes() ? ', `'.McpAbilities::WRITE.'`' : '').($tool->asMember() ? ', `'.McpAbilities::MEMBER.'`' : '');
             $lines[] = '- Feature switches: '.($this->switches($tool) ?: 'none beyond `'.Feature::Mcp->value.'`');
 
+            if ($tool->onlyAsThePerson()) {
+                $lines[] = '- Offered only to a token that speaks for a person, not to an AI account\'s';
+            }
+
             $hints = array_diff_key($tool->annotations(), ['title' => true]);
             ksort($hints);
 

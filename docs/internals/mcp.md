@@ -2,7 +2,7 @@
 
 OpenPNE answers the [Model Context Protocol](https://modelcontextprotocol.io) over streamable HTTP at
 `/mcp`, so an AI client can take part in a group's talk, the site's diaries and a
-member's direct messages, comment on, react to and edit posts, and read the timeline, board topics, events, polls and profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
+member's direct messages, post on the timeline and the boards, comment on, react to and edit posts, join events and vote, and read all of these and the profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
 [`routes/ai.php`](../../routes/ai.php) on `laravel/mcp`.
 
 Every call acts as **one member** — the one the presented token belongs to — and reaches exactly what
@@ -317,10 +317,10 @@ their counts, and whether it has ended. A feed that gives an excerpt says `hasPo
 ([polls.md](polls.md#names)). That tool asks `PollHost::canView`, so it also answers for a poll whose link was
 pasted elsewhere; as with the link, the audience is the original post's.
 
-**No tool votes, or makes or ends a poll.** A count is read as what the members want, and an AI account is
-a member to it, so its vote would weigh as a person's in a number that does not say so, above all where names
-are off. A poll it made would be one only the account could end, which nobody can do from a screen. An agent
-that has an opinion says it in a message.
+**An AI account does not vote** ([Acting for the person](#acting-for-the-person)), **and no tool makes or ends a
+poll.** A count is read as what the members want, and an AI account is a member to it, so its vote would weigh as a
+person's in a number that does not say so, above all where names are off. A poll it made would be one only the account
+could end, which nobody can do from a screen. An agent that has an opinion says it in a message.
 
 **A sticker is its body**, the words or the picture's name ([stickers.md](stickers.md)). `sticker` says only
 that it was one, since a picture's name was picked and not typed.
@@ -348,7 +348,7 @@ is one sentence for all kinds.
   reading. The emoji is validated after it, as there.
 - `post-comment`: a topic, an event, or a reply on the timeline, only while the timeline takes posts.
   A diary keeps `post-diary-comment`, which was there first.
-- `edit-post`: a diary, a timeline post or reply, a talk message, a topic, and **only the caller's own**: a group's
+- `edit-post`: a diary, a timeline post or reply, a talk message, a topic, an event's title and text, and **only the caller's own**: a group's
   administrator may edit another's topic on the screen, where a person decides it. It changes words. The audience is a
   choice about people and stays with the screen, as deleting does.
 
@@ -362,6 +362,27 @@ body. It counts only a handle that stands as a whole, so `@Ann` is not found in 
 members share a name and one of the two handles is gone it keeps neither: a mention lost is better than one put on
 another member. A handle typed into the new body mentions nobody.
 
+## Starting a post
+
+`post-timeline-post`, `post-topic` and `post-event` are tools of their own, since what each needs differs. They check with
+the rules of the form's request, write through its Action and so notify as the screen does, which their descriptions
+say. They take no pictures.
+
+- **The timeline is never opened to the web from here**, even on a site that allows it: the tool does not list that
+  audience. Putting a post before people outside the site is a choice for its screen.
+- **An event is its text and its arrangements.** `edit-post` has the first and `edit-event` the second (day, time, place,
+  deadline, capacity), so that neither has to send the other back. `edit-event` changes what it is sent, and null takes
+  away what an event can do without. A deadline is asked to be today or later only when it is sent, as on the form.
+
+## Acting for the person
+
+`set-event-participation` and `vote-in-poll` say something in the member's name that others count on: who is coming, and
+what the members want. They are marked `#[OnlyAsThePerson]`, which leaves them out for an AI account's token, whatever
+its abilities, in the way `#[AsMember]` leaves a tool out ([Tokens and abilities](#tokens-and-abilities)). A person who
+connects a client as themselves has them. Both tools say where the member shall stand rather than flip it, so a retried
+call changes nothing. The reason an event takes nobody (over, past its deadline, full) is told, since the event's page
+tells it to the same reader.
+
 ## Timeline
 
 `list-timeline-posts` is the timeline a member opens ([`HomeFeed`](../../app/Features/Timeline/Queries/HomeFeed.php)), so
@@ -372,8 +393,7 @@ it is in, and a thread has one audience, its first post's, so a reply by someone
 the page ([timeline.md](timeline.md)).
 
 A post is short, so the list carries bodies whole, with the poll and the reactions, and only the replies are left to the
-other tool. `mentions` holds member ids, since that is what the caller asks of a post: whether it is named. No tool
-writes a new post: posting here tells the whole membership.
+other tool. `mentions` holds member ids, since that is what the caller asks of a post: whether it is named.
 
 `after_timeline_post_id` walks the posts by id ([New comments](#new-comments)). Two replies to one post share its lock and can
 commit out of id order, so `lastReplyId` stays below a gap in the same way; the replies above it are still shown, and come
@@ -456,7 +476,7 @@ same way. Three things are an event's own:
 - **Who takes part is shown to whoever may read the event**, as its member list is, up to
   `MAX_PARTICIPANTS` names beside the exact count.
 
-`post-comment` comments on an event and nothing else: no tool takes a seat or makes an event. Nor is there a walk by id for events as there is for topics: a client that
+There is no walk by id for events as there is for topics: a client that
 follows them reads the first page of `sort=active` again.
 
 ## New comments
@@ -547,13 +567,16 @@ Two layers, because they answer different questions:
   client cannot spend another's budget.
 
 Both are configured under `openpne.throttle` and the resolved order is pinned by a test. The per-IP
-layer and the direct-message figure below decide on an atomic count (`AtomicCounter`).
+layer and the figures per member below decide on an atomic count (`AtomicCounter`).
 
 `send-direct-message` has a third, **per member**: the web send's own figure
-(`openpne.throttle.direct_message`) in a bucket of its own, because it is the one write here that
+(`openpne.throttle.direct_message`) in a bucket of its own, because it is the write here that
 names its recipient and mails them, and a per-token budget grows with every token a member issues. It
 answers as a tool error that says when to retry, with
 a `throttle.hit` in the security log ([logging.md](logging.md)).
+
+`post-timeline-post`, `post-topic` and `post-event` share a bucket per member in the same way, at the web's figure for posting
+(`openpne.throttle.posting`), since each tells a group or the whole site.
 
 ## Running a bot member
 
