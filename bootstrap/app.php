@@ -20,6 +20,7 @@ use App\Http\Middleware\ScrubMalformedInput;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TickHousekeeping;
+use App\Http\Middleware\WaitForTimesInUtc;
 use App\Models\Member;
 use App\Support\BootCaches;
 use App\Support\ClassicErrorPage;
@@ -86,6 +87,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(PrefixSessionCookie::class);
         // Outermost, so every answer carries them, one refused before a route is found included.
         $middleware->prepend(SecurityHeaders::class);
+        // Before anything that writes.
+        $middleware->append(WaitForTimesInUtc::class);
         $middleware->append(LoadAdminRealmInFull::class);
         $middleware->append(ScrubMalformedInput::class);
 

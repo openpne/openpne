@@ -6,6 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\Timeline\Queries\ShowTimelinePost;
 use App\Files\ImageCache;
+use App\Mcp\Attributes\AsMember;
 use App\Mcp\Tools\Concerns\AnswersWithImages;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -21,6 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('Read the pictures on a timeline post')]
 #[Description('The pictures attached to one timeline post, or to one reply, as image data. list-timeline-posts and read-timeline-post say which have any, in imageCount.')]
 #[IsReadOnly]
+#[AsMember]
 class ReadTimelinePostImagesTool extends TimelineTool
 {
     use AnswersWithImages;

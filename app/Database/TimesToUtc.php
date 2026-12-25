@@ -54,6 +54,20 @@ final readonly class TimesToUtc
         StoredTime::inZone($times->zone());
     }
 
+    /**
+     * Whether a request may write. Asked of the database each time: a file that remembered the answer
+     * would outlive the database it was true of. A database that cannot answer, one not installed yet
+     * included, has no times to keep here.
+     */
+    public static function movedForRequests(): bool
+    {
+        try {
+            return new self(DB::connection(), [])->isMoved();
+        } catch (Throwable) {
+            return true;
+        }
+    }
+
     /** The zone the site has written its times in so far: its own, unless the operator names another. */
     public static function readAs(): string
     {

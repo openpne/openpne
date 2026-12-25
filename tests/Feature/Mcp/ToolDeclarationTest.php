@@ -123,14 +123,13 @@ class ToolDeclarationTest extends McpTestCase
         }
     }
 
-    /** The tools of a token from before `mcp:member`, for good: a tool added since then needs that ability. */
+    /** The tools of 4.0.0-alpha.5, the last release whose tokens lack `mcp:member`, for good: a tool added since then needs that ability. */
     private const BEFORE_MEMBER = [
         'add-talk-reaction', 'list-conversations', 'list-diaries', 'list-diary-comments', 'list-events', 'list-talk-rooms',
-        'list-timeline-posts', 'list-topic-comments', 'list-topics', 'mark-direct-messages-read', 'mark-talk-read', 'post-diary',
-        'post-diary-comment', 'post-talk-message', 'read-diary', 'read-diary-images', 'read-direct-message-images',
-        'read-direct-messages', 'read-event', 'read-event-images', 'read-member-profile', 'read-poll', 'read-talk-message-images',
-        'read-talk-messages', 'read-timeline-post', 'read-timeline-post-images', 'read-topic', 'read-topic-images',
-        'remove-talk-reaction', 'send-direct-message',
+        'list-topic-comments', 'list-topics', 'mark-direct-messages-read', 'mark-talk-read', 'post-diary', 'post-diary-comment',
+        'post-talk-message', 'read-diary', 'read-diary-images', 'read-direct-messages', 'read-event', 'read-member-profile',
+        'read-poll', 'read-talk-message-images', 'read-talk-messages', 'read-topic', 'remove-talk-reaction',
+        'send-direct-message',
     ];
 
     public function test_a_token_is_offered_what_its_abilities_were_granted_for(): void

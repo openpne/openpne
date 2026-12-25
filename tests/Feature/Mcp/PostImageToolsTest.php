@@ -57,7 +57,7 @@ class PostImageToolsTest extends McpTestCase
 
     private function acting(Member $member): Member
     {
-        return Sanctum::actingAs($member, [McpAbilities::READ]);
+        return Sanctum::actingAs($member, McpAbilities::granted(readOnly: true));
     }
 
     private function boardPost(string $model, Group $group): GroupTopic|GroupEvent
