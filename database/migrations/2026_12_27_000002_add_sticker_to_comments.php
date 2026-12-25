@@ -33,6 +33,10 @@ return new class extends Migration
         if (! Schema::hasColumn($name, 'sticker_id')) {
             DB::statement("alter table \"{$name}\" add column \"sticker_id\" integer references \"stickers\" (\"id\") on delete set null");
         }
+        // A run of this migration's first form, cut off, left the column without its key.
+        if (! $this->pointsAtStickers($name)) {
+            $this->addForeignKey($name);
+        }
         if (! Schema::hasIndex($name, ['sticker_id'])) {
             Schema::table($name, function (Blueprint $table): void {
                 $table->index('sticker_id');
@@ -53,15 +57,20 @@ return new class extends Migration
 
         // With the checks on, InnoDB copies the whole table to add the key: minutes for millions of comments. No row
         // names a sticker yet, so there is nothing to check.
-        $checks = (int) DB::scalar('select @@session.foreign_key_checks');
+        $checks = (int) (DB::scalar('select @@session.foreign_key_checks') ?? 1);
         DB::statement('set session foreign_key_checks = 0');
         try {
-            Schema::table($name, function (Blueprint $table): void {
-                $table->foreign('sticker_id')->references('id')->on('stickers')->nullOnDelete();
-            });
+            $this->addForeignKey($name);
         } finally {
             DB::statement("set session foreign_key_checks = {$checks}");
         }
+    }
+
+    private function addForeignKey(string $name): void
+    {
+        Schema::table($name, function (Blueprint $table): void {
+            $table->foreign('sticker_id')->references('id')->on('stickers')->nullOnDelete();
+        });
     }
 
     public function down(): void

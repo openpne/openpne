@@ -45,6 +45,19 @@ class AddStickerToCommentsTest extends TestCase
         return ['nothing done' => [0], 'the look' => [1], 'and the column' => [2], 'and its key or index' => [3], 'all of one table' => [4]];
     }
 
+    /** The migration's first form, which sites that follow main may have run, added the key after the column on SQLite too. */
+    public function test_a_column_left_without_its_key_gets_one(): void
+    {
+        $migration = $this->migration();
+        $migration->down();
+        Schema::table('timeline_posts', fn (Blueprint $table) => $table->string('sticker', 16)->nullable());
+        Schema::table('timeline_posts', fn (Blueprint $table) => $table->unsignedBigInteger('sticker_id')->nullable());
+
+        $migration->up();
+
+        $this->assertContains(['sticker_id'], array_column(Schema::getForeignKeys('timeline_posts'), 'columns'));
+    }
+
     #[DataProvider('stops')]
     public function test_a_run_that_was_cut_off_goes_on_where_it_stopped(int $done): void
     {
