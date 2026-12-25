@@ -58,6 +58,7 @@ class TextCollationTest extends TestCase
         'openpne4_upgrade_state(step_key)' => 'constant',
         'passkeys(credential_id)' => 'machine',
         'password_reset_tokens(email)' => 'identifier',
+        'ai_proposals(waiting_target)' => 'machine',
         'personal_access_tokens(token)' => 'machine',
         'polls(pollable_type,pollable_id)' => 'machine',
         'profile_option_translations(id,lang)' => 'constant',
@@ -124,7 +125,7 @@ class TextCollationTest extends TestCase
             $this->markTestSkipped('MariaDB only: its JSON is LONGTEXT held to a column check.');
         }
 
-        $this->assertSame(['admin_operations.details', 'home_issue_items.stats', 'openpne4_upgrade_state.metadata', 'passkeys.credential'], $this->mariaDbJsonColumns());
+        $this->assertSame(['admin_operations.details', 'ai_proposals.posts', 'home_issue_items.stats', 'openpne4_upgrade_state.metadata', 'passkeys.credential'], $this->mariaDbJsonColumns());
     }
 
     public function test_every_other_text_column_compares_binary(): void

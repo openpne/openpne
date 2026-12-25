@@ -6,6 +6,8 @@ export interface ScreenRow {
     label: string;
     url: string;
     inApp: boolean;
+    /** How many things wait there; left out for none. */
+    badge?: number;
 }
 
 export function ScreenLink({ screen, ...props }: { screen: ScreenRow } & Omit<ComponentPropsWithRef<'a'>, 'href' | 'onProgress'>) {

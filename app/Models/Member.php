@@ -187,6 +187,7 @@ class Member extends Authenticatable implements PasskeyUser
             'session_generation' => 'integer',
             'mfa_setup_version' => 'integer',
             'withdrawal_started_at' => 'datetime',
+            'proposes_since' => 'datetime',
             'inviter_id' => 'integer',
         ];
     }
@@ -534,6 +535,12 @@ class Member extends Authenticatable implements PasskeyUser
     public function isAiAccount(): bool
     {
         return $this->owner_member_id !== null;
+    }
+
+    /** Whether an administrator lets this AI account propose to them (docs/internals/ai-proposals.md, "Who proposes"). */
+    public function mayPropose(): bool
+    {
+        return $this->isAiAccount() && $this->proposes_since !== null;
     }
 
     /** Written only under this row's lock (docs/internals/administrators.md, "Locks"). */

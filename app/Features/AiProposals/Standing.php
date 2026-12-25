@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\AiProposals;
+
+use App\Admin\Content\PostReading;
+use App\Admin\Members\MemberOperation;
+use App\Mcp\PostKind;
+use App\Models\AiProposal;
+use App\Models\Member;
+
+/** What a proposal is about, read from the site at this moment; asked for the screen and again as the administrator approves. */
+final readonly class Standing
+{
+    /**
+     * @param  list<array{post: ProposedPost|null, state: 'same'|'changed'|'gone', quote: string|null}>  $posts
+     * @param  int  $lost  what others wrote that a deletion takes with it
+     */
+    private function __construct(public array $posts, public ?string $obstacle, private int $lost) {}
+
+    public static function of(AiProposal $proposal, Member $actor): self
+    {
+        $posts = array_map(static function (array $named): array {
+            $kind = PostKind::tryFrom($named['type']);
+            $post = $kind === null ? null : ProposedPost::standing($kind, $named['id']);
+            // What only its author sees now is not shown to an administrator either.
+            $hidden = $post !== null && ! PostReading::allows($post->record);
+
+            return [
+                'post' => $hidden ? null : $post,
+                'state' => match (true) {
+                    $post === null => 'gone',
+                    $hidden || ! hash_equals($named['version'], $post->version()) => 'changed',
+                    default => 'same',
+                },
+                'quote' => $named['quote'],
+            ];
+        }, $proposal->posts);
+        $states = array_column($posts, 'state');
+
+        return new self($posts, match (true) {
+            $proposal->action === ProposalAction::DeletePost => match ($states[0]) {
+                'gone' => __('The post is already gone.'),
+                'changed' => __('The post was changed after the proposal, so this proposal cannot be approved. To delete the post as it is now, use the list of posts.'),
+                default => null,
+            },
+            $proposal->member === null || ! MemberOperation::RejectLogin->isOfferedOn($proposal->member, $actor) => __('The login of this member cannot be stopped, or is stopped already.'),
+            ! in_array('same', $states, true) => __('None of the posts it is based on is left as it was then, so this proposal cannot be approved.'),
+            default => null,
+        }, $proposal->action === ProposalAction::DeletePost ? $posts[0]['post']?->answers() ?? 0 : 0);
+    }
+
+    /** Sent back with the approval, which then holds only for what the page showed. */
+    public function digest(): string
+    {
+        return hash('sha256', (string) json_encode([
+            array_map(static fn (array $named): array => [$named['state'], $named['post']?->version()], $this->posts),
+            $this->obstacle === null,
+            $this->lost,
+        ]));
+    }
+}

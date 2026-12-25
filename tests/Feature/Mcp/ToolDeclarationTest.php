@@ -18,6 +18,7 @@ use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
 use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\ListNotificationsTool;
+use App\Mcp\Tools\ListProposalsTool;
 use App\Mcp\Tools\ListStickersTool;
 use App\Mcp\Tools\ListTalkRoomsTool;
 use App\Mcp\Tools\ListTimelinePostsTool;
@@ -32,6 +33,8 @@ use App\Mcp\Tools\PostEventTool;
 use App\Mcp\Tools\PostTalkMessageTool;
 use App\Mcp\Tools\PostTimelinePostTool;
 use App\Mcp\Tools\PostTopicTool;
+use App\Mcp\Tools\ProposePostDeletionTool;
+use App\Mcp\Tools\ProposeStoppingLoginTool;
 use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
 use App\Mcp\Tools\ReadDirectMessageImagesTool;
@@ -94,6 +97,9 @@ class ToolDeclarationTest extends McpTestCase
         return $tools;
     }
 
+    /** For an AI account an administrator lets propose; ProposalToolsTest has who is offered them. */
+    private const PROPOSING = ['propose-post-deletion', 'propose-stopping-login', 'list-proposals'];
+
     public function test_the_read_only_hint_marks_exactly_the_tools_that_do_not_declare_a_write(): void
     {
         foreach ($this->tools() as $name => $tool) {
@@ -135,7 +141,7 @@ class ToolDeclarationTest extends McpTestCase
             return collect($this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Authorization' => 'Bearer '.$this->token($member, $abilities)])
                 ->assertOk()->json('result.tools'))->pluck('name')->sort()->values()->all();
         };
-        $since = collect($this->tools())->except(self::BEFORE_MEMBER);
+        $since = collect($this->tools())->except([...self::BEFORE_MEMBER, ...self::PROPOSING]);
 
         $this->assertSame(self::BEFORE_MEMBER, $offered([McpAbilities::READ, McpAbilities::WRITE]));
         $this->assertSame(self::BEFORE_MEMBER, $offered([McpAbilities::READ]));
@@ -187,7 +193,7 @@ class ToolDeclarationTest extends McpTestCase
         $listed = fn (): array => collect($this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Authorization' => 'Bearer '.$token])
             ->assertOk()->json('result.tools'))->pluck('name')->sort()->values()->all();
 
-        $all = $this->tools();
+        $all = collect($this->tools())->except(self::PROPOSING)->all();
         $this->assertSame(collect(array_keys($all))->sort()->values()->all(), $listed());
 
         $units = collect($all)->flatMap(fn (McpTool $tool): array => $tool->features())
@@ -268,9 +274,11 @@ class ToolDeclarationTest extends McpTestCase
         $mine = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'member_id' => $me->getKey(), 'open_date' => today()->addWeek()]);
         $own = $this->say($group, $me, 'Mine');
 
-        Sanctum::actingAs($me, McpAbilities::granted(readOnly: false));
+        $proposer = Member::factory()->aiAccount()->create();
+        $proposer->forceFill(['proposes_since' => now()])->save();
 
         foreach ($this->cases() as $class => $arguments) {
+            Sanctum::actingAs(in_array(app($class)->name(), self::PROPOSING, true) ? $proposer : $me, McpAbilities::granted(readOnly: false));
             OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm', 'own', 'mine')))
                 ->assertHasNoErrors();
         }
@@ -328,6 +336,11 @@ class ToolDeclarationTest extends McpTestCase
             ListNotificationsTool::class => fn (array $f): array => [],
             MarkNotificationsReadTool::class => fn (array $f): array => ['all' => true],
             EditPostTool::class => fn (array $f): array => [...$own($f), 'body' => 'Changed'],
+            ProposePostDeletionTool::class => fn (array $f): array => [...$topic($f), 'category' => 'spam', 'explanation' => 'Only sells.'],
+            ProposeStoppingLoginTool::class => fn (array $f): array => [
+                'member_id' => $f['other']->getKey(), 'posts' => [['post_type' => 'diary', 'post_id' => $f['diary']->getKey()]], 'category' => 'spam', 'explanation' => 'Only sells.',
+            ],
+            ListProposalsTool::class => fn (array $f): array => [],
         ];
     }
 }

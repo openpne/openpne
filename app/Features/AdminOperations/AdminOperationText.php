@@ -38,6 +38,8 @@ final class AdminOperationText
         return match ($operation->operation) {
             AdminOperationType::MemberBanned => __('Rejected the login of :member', ['member' => $member]),
             AdminOperationType::MemberUnbanned => __('Allowed the login of :member again', ['member' => $member]),
+            AdminOperationType::ProposingAllowed => __('Let :member propose to the administrators', ['member' => $member]),
+            AdminOperationType::ProposingStopped => __('Stopped :member from proposing to the administrators', ['member' => $member]),
             AdminOperationType::MemberWithdrawn => __('Withdrew :member', ['member' => $member]),
             AdminOperationType::MemberMfaDisabled => __('Removed the two-factor authentication of :member', ['member' => $member]),
             AdminOperationType::MemberEmailChanged => __('Changed the email address of :member', ['member' => $member]),
@@ -99,6 +101,12 @@ final class AdminOperationText
         }
         if (isset($details['posted_at'])) {
             $parts[] = __('Posted: :time', ['time' => Carbon::createFromTimestamp($details['posted_at'], config('app.timezone'))->format('Y-m-d H:i')]);
+        }
+
+        if (isset($details['proposal'], $details['ai'])) {
+            // By id, as members are named everywhere here, so that one who withdraws leaves no name.
+            $ai = (int) $details['ai'];
+            $parts[] = __('Approved a proposal by an AI account: :name', ['name' => self::member(Member::query()->find($ai), $ai)]);
         }
 
         if ($operation->subject === AdminOperationSubject::File && $operation->subject_id !== null) {

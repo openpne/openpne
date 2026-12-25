@@ -13,6 +13,7 @@ use App\Models\GadgetConfig;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupEventMember;
+use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
@@ -85,13 +86,15 @@ final class PanelOperationRecorder
 
     /**
      * @param  Closure(): mixed  $delete
+     * @param  array<string, mixed>  $by  what led to it, for the record's details
      */
-    public function deleting(Model $record, Closure $delete): void
+    public function deleting(Model $record, Closure $delete, array $by = []): void
     {
         // Gone already when another administrator deleted it since the list was drawn: then it is their record.
         $described = $record->newQuery()->whereKey($record->getKey())->exists() ? $this->describe($record) : null;
         $delete();
         if ($described !== null) {
+            $described['details'] += $by;
             $this->recordDelete($record, $described);
         }
     }
@@ -159,7 +162,7 @@ final class PanelOperationRecorder
         }
 
         $group = match (true) {
-            $record instanceof GroupTopic, $record instanceof GroupEvent => $record->group,
+            $record instanceof GroupTopic, $record instanceof GroupEvent, $record instanceof GroupMessage => $record->group,
             $record instanceof GroupTopicComment => $record->topic?->group,
             $record instanceof GroupEventComment, $record instanceof GroupEventMember => $record->event?->group,
             default => null,

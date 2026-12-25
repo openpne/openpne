@@ -83,7 +83,7 @@ abstract class PostKindTool extends McpTool
     }
 
     /** @return list<PostKind> */
-    private function offered(): array
+    protected function offered(): array
     {
         return array_values(array_filter($this->kinds(), $this->offers(...)));
     }
@@ -92,7 +92,7 @@ abstract class PostKindTool extends McpTool
      * @param  list<PostKind>  $kinds
      * @return list<string>
      */
-    private static function values(array $kinds): array
+    protected static function values(array $kinds): array
     {
         return array_map(fn (PostKind $kind): string => $kind->value, $kinds);
     }

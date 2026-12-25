@@ -13,6 +13,7 @@ use App\Admin\Http\LookController;
 use App\Admin\Http\MailTemplatesController;
 use App\Admin\Http\MembersController;
 use App\Admin\Http\OperationHistoryController;
+use App\Admin\Http\ProposalsController;
 use App\Admin\Http\SettingsController;
 use App\Admin\Http\SurfaceModeController;
 use App\Admin\Members\MemberOperation;
@@ -213,6 +214,12 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
         Route::delete('/{group}', [GroupsController::class, 'destroy'])->whereNumber('group')->name('.destroy');
         Route::post('/{group}/default', [GroupsController::class, 'makeDefault'])->whereNumber('group')->name('.default');
         Route::post('/{group}/members', [GroupsController::class, 'addAllMembers'])->whereNumber('group')->name('.members');
+    });
+    Route::prefix('/admin/proposals')->name('admin.proposals')->missing(fn () => ProposalsController::answered())->group(function () {
+        Route::get('/', [ProposalsController::class, 'index']);
+        Route::post('/decline', [ProposalsController::class, 'declineShown'])->name('.decline_shown');
+        Route::post('/{proposal}/approve', [ProposalsController::class, 'approve'])->whereNumber('proposal')->name('.approve');
+        Route::post('/{proposal}/decline', [ProposalsController::class, 'decline'])->whereNumber('proposal')->name('.decline');
     });
     Route::get('/admin/operations', OperationHistoryController::class)->name('admin.operations');
     // The addresses of the lists that the posts screen took the place of.

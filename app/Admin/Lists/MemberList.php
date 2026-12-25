@@ -63,6 +63,7 @@ final class MemberList extends AdminList
             'isAdministrator' => $record->isAdministrator(),
             'isLoginRejected' => (bool) $record->is_login_rejected,
             'aiOwner' => $record->isAiAccount() ? AdminOperationText::member($record->owner, (int) $record->owner_member_id) : null,
+            'proposes' => $record->mayPropose(),
             'hasTwoFactor' => ListedSecondFactor::held($record),
             'createdAt' => self::time($record->created_at),
             'lastLoginAt' => self::time($record->last_login_at),

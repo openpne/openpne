@@ -102,6 +102,7 @@ abstract class McpTool extends Tool
             && $this->hasSomethingToOffer()
             && (! $this->asMember() || self::tokenCarries([McpAbilities::MEMBER, ...($this->writes() ? [McpAbilities::WRITE] : [])]))
             && (! $this->readsMessages() || self::tokenReachesMessages())
+            && (! $this->onlyOnceLet() || self::mayPropose())
             && (! $this->onlyAsThePerson() || self::speaksForAPerson());
     }
 
@@ -121,6 +122,19 @@ abstract class McpTool extends Tool
         $member = Auth::user();
 
         return $member instanceof Member && McpAbilities::reachesMessages($member);
+    }
+
+    /** Whether an administrator has to let the account propose first (docs/internals/ai-proposals.md, "Who proposes"). */
+    public function onlyOnceLet(): bool
+    {
+        return false;
+    }
+
+    private static function mayPropose(): bool
+    {
+        $member = Auth::user();
+
+        return $member instanceof Member && $member->mayPropose();
     }
 
     final public function onlyAsThePerson(): bool
