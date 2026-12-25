@@ -107,7 +107,7 @@ class PostCommentTool extends PostKindTool
 
         try {
             return $topic?->group === null ? null : app(CreateTopicComment::class)($member, $topic, $body);
-        } catch (GroupTopicActionException) {
+        } catch (GroupTopicActionException|ModelNotFoundException) {
             return null;
         }
     }
@@ -118,7 +118,7 @@ class PostCommentTool extends PostKindTool
 
         try {
             return $event?->group === null ? null : app(CreateEventComment::class)($member, $event, $body);
-        } catch (GroupEventActionException) {
+        } catch (GroupEventActionException|ModelNotFoundException) {
             return null;
         }
     }

@@ -30,6 +30,8 @@ use App\Support\Feature;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -292,6 +294,10 @@ class PostToolsTest extends McpTestCase
         $diary->refresh();
         $this->assertSame(['New', '*thin*', BodyFormat::Markdown], [$diary->title, $diary->body, $diary->format]);
 
+        $this->on(EditPostTool::class, 'diary', $diary, ['title' => ''])->assertOk();
+        $this->assertSame(['', '*thin*'], [$diary->fresh()->title, $diary->fresh()->body]);
+        $this->on(EditPostTool::class, 'diary', $diary, ['title' => 'New'])->assertOk();
+
         $this->on(EditPostTool::class, 'diary', $diary)->assertHasErrors(['本文']);
         $this->on(EditPostTool::class, 'diary', $diary, ['title' => 'x', 'body' => ' '])->assertHasErrors(['本文']);
         $this->assertSame('New', $diary->fresh()->title);
@@ -318,6 +324,52 @@ class PostToolsTest extends McpTestCase
         $this->assertSame(0, $post->mentions()->count());
     }
 
+    /**
+     * @param  list<string>  $mentioned  in the order they stand in $before
+     * @param  list<array{string, int}>  $expected
+     */
+    #[DataProvider('mentionEdits')]
+    public function test_a_mention_never_lands_on_another_name(string $before, array $mentioned, string $after, array $expected): void
+    {
+        $post = $this->make('timeline-post', $this->me);
+        $post->update(['body' => $before]);
+        $names = [];
+        $from = 0;
+        foreach ($mentioned as $i => $name) {
+            $member = Member::factory()->create(['name' => $name]);
+            $names[$member->getKey()] = $name.($i > 0 && $mentioned[0] === $name ? ' (2)' : '');
+            // Not the longer name that stands before it as plain text.
+            $at = mb_strpos($before, '@'.$name, $from);
+            if (str_contains(mb_substr($before, $at, 8), 'Annabel') && $name === 'Ann') {
+                $at = mb_strpos($before, '@'.$name, $at + 1);
+            }
+            $post->mentions()->create(['member_id' => $member->getKey(), 'offset' => $at, 'length' => mb_strlen($name) + 1]);
+            $from = $at + 1;
+        }
+
+        $this->on(EditPostTool::class, 'timeline-post', $post, ['body' => $after])->assertOk();
+
+        $this->assertSame($expected, $post->mentions()->orderBy('offset')->get()->map(fn ($m): array => [$names[$m->member_id], (int) $m->offset])->all());
+    }
+
+    /** @return array<string, array{string, list<string>, string, list<array{string, int}>}> */
+    public static function mentionEdits(): array
+    {
+        return [
+            'the order changed' => ['@Ann and @Anna', ['Ann', 'Anna'], '@Anna and @Ann', [['Anna', 0], ['Ann', 10]]],
+            'the shorter name taken out' => ['@Ann @Anna', ['Ann', 'Anna'], '@Anna', [['Anna', 0]]],
+            'a longer name in its place' => ['hi @Ann', ['Ann'], 'hi @Annabel', []],
+            'a longer name before it as plain text' => ['@Annabel left, @Ann stays', ['Ann'], '@Annabel left, @Ann stays!', [['Ann', 15]]],
+            'a name that begins another with a space' => ['@Ann @Ann Lee', ['Ann', 'Ann Lee'], '@Ann Lee @Ann', [['Ann Lee', 0], ['Ann', 9]]],
+            'into an address' => ['ask @Ann', ['Ann'], 'mail info@Ann.example', []],
+            'a Japanese suffix that was there' => ['@花子さんへ', ['花子'], 'やあ、@花子さんへ', [['花子', 3]]],
+            'a longer Japanese name' => ['@花 へ', ['花'], '@花子 へ', []],
+            'two of one name, both there' => ['@Sato, @Sato', ['Sato', 'Sato'], 'To @Sato, @Sato', [['Sato', 3], ['Sato (2)', 10]]],
+            'two of one name, one gone' => ['@Sato, then @Sato', ['Sato', 'Sato'], 'then @Sato', []],
+            'the same name once more' => ['@Ann', ['Ann'], '@Ann @Ann', [['Ann', 0]]],
+        ];
+    }
+
     /** @return array<string, array{string}> */
     public static function mentioning(): array
     {
@@ -336,6 +388,32 @@ class PostToolsTest extends McpTestCase
 
         $sticker = GroupMessage::factory()->create(['group_id' => $this->group->getKey(), 'member_id' => $this->me->getKey(), 'sticker_id' => Sticker::factory()->create()->getKey()]);
         $this->on(EditPostTool::class, 'talk-message', $sticker, ['body' => 'x'])->assertHasErrors([self::NOT_EDITABLE]);
+    }
+
+    /** The post goes after the tool has read it and before the Action takes its lock. */
+    #[DataProvider('swept')]
+    public function test_a_post_deleted_meanwhile_answers_as_one_that_is_not_there(string $tool, string $type, string $refusal): void
+    {
+        $post = $this->make($type, $this->me);
+        $class = $post::class;
+        $class::retrieved(fn (Model $read) => DB::table($read->getTable())->where('id', $read->getKey())->delete());
+
+        try {
+            $this->on($tool, $type, $post, ['body' => 'x'])->assertHasErrors([$refusal]);
+        } finally {
+            Event::forget('eloquent.retrieved: '.$class);
+        }
+    }
+
+    /** @return array<string, array{class-string, string, string}> */
+    public static function swept(): array
+    {
+        return [
+            'edited diary' => [EditPostTool::class, 'diary', self::NOT_EDITABLE],
+            'edited topic' => [EditPostTool::class, 'topic', self::NOT_EDITABLE],
+            'topic commented on' => [PostCommentTool::class, 'topic', self::NOT_REACTABLE],
+            'event commented on' => [PostCommentTool::class, 'event', self::NOT_REACTABLE],
+        ];
     }
 
     public function test_a_member_who_left_the_group_edits_nothing_there(): void

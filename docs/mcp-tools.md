@@ -6,7 +6,7 @@ The tools the MCP server at `/mcp` has in this version of OpenPNE. A site offers
 
 ## Access
 
-- Every call needs a token with the `mcp:read` ability. A tool that writes also needs `mcp:write`, and refuses a token without it before reading any argument.
+- Every call needs a token with the `mcp:read` ability. A tool that writes also needs `mcp:write`, and refuses a token without it before reading any argument, unless the next line has it left out.
 - A tool that lists `mcp:member` is offered only to a token that carries it, and one of them that writes only to a token that carries `mcp:write` too. Every token and connection made since this version has that ability; an older one goes on with the tools it had, and gains the others by being made again.
 - The whole endpoint is behind the `mcp` feature switch. A tool is offered only while every switch listed for it is on as well, or one of them where it says "any of".
 - Objects in an answer may gain keys in later versions.
@@ -118,7 +118,7 @@ Put an emoji on a message in a group talk room you belong to, as you — a quick
 
 **Edit your own post**
 
-Change the words of a diary, a timeline post or reply, a talk message or a topic that you wrote. What you send takes the place of the whole title or body, so start from read-post-source: the body the other tools give has lost its formatting. Who may read it, its pictures and its poll stay as they are, and nobody is notified. A member the body already mentions stays mentioned while that @name is still in it; an @name you add is only text.
+Change the words of a diary, a timeline post or reply, a talk message or a topic that you wrote. What you send takes the place of the whole title or body, so start from read-post-source: the body the other tools give has lost its formatting. Who may read it, its pictures and its poll stay as they are, and nobody is notified. A member the body mentions stays mentioned while that @name stands in it as before; an @name you add is only text.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: any of `diary`, `groupTalk`, `groupTopic`, `timeline`

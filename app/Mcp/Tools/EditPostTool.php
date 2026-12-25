@@ -19,6 +19,7 @@ use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\Timeline\StoreReplyRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\KeptMentions;
 use App\Models\Diary;
 use App\Models\GroupMessage;
 use App\Models\GroupTopic;
@@ -29,6 +30,7 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -39,7 +41,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('edit-post')]
 #[Title('Edit your own post')]
-#[Description('Change the words of a diary, a timeline post or reply, a talk message or a topic that you wrote. What you send takes the place of the whole title or body, so start from read-post-source: the body the other tools give has lost its formatting. Who may read it, its pictures and its poll stay as they are, and nobody is notified. A member the body already mentions stays mentioned while that @name is still in it; an @name you add is only text.')]
+#[Description('Change the words of a diary, a timeline post or reply, a talk message or a topic that you wrote. What you send takes the place of the whole title or body, so start from read-post-source: the body the other tools give has lost its formatting. Who may read it, its pictures and its poll stay as they are, and nobody is notified. A member the body mentions stays mentioned while that @name stands in it as before; an @name you add is only text.')]
 #[IsIdempotent]
 #[Writes]
 #[AsMember]
@@ -83,7 +85,7 @@ class EditPostTool extends OwnPostTool
     {
         $words = Validator::make($words, [
             'title' => ['string', new MaxBytes(self::BODY_MAX_BYTES)],
-            'body' => ['required_without:title', 'string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
+            'body' => [Rule::requiredIf(! array_key_exists('title', $words)), 'string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
         ])->validate();
 
         app(UpdateDiary::class)($member, $diary, new DiaryFormData(
@@ -100,7 +102,7 @@ class EditPostTool extends OwnPostTool
     {
         $words = Validator::make($words, [
             'title' => ['string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
-            'body' => ['required_without:title', 'string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
+            'body' => [Rule::requiredIf(! array_key_exists('title', $words)), 'string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
         ])->validate();
 
         return app(UpdateTopic::class)($member, $topic, new GroupTopicFormData(
@@ -114,7 +116,7 @@ class EditPostTool extends OwnPostTool
     {
         $body = self::body($words, (new StoreReplyRequest)->rules()['body']);
 
-        return app(UpdateTimelinePost::class)($member, $post, $body, self::keptMentions($post, $body));
+        return app(UpdateTimelinePost::class)($member, $post, $body, KeptMentions::in($post, $body));
     }
 
     /** @param  array<string, mixed>  $words */
@@ -123,7 +125,7 @@ class EditPostTool extends OwnPostTool
         // An attachment stands on its own, so its words may be taken away.
         $body = self::body($words, [$message->images()->doesntExist() ? 'required' : 'present', 'string', 'max:'.TalkBody::MAX]);
 
-        return app(UpdateGroupMessage::class)($member, $message, $body, self::keptMentions($message, $body));
+        return app(UpdateGroupMessage::class)($member, $message, $body, KeptMentions::in($message, $body));
     }
 
     /**
@@ -138,30 +140,6 @@ class EditPostTool extends OwnPostTool
         }
 
         return Validator::make($words, ['title' => ['missing'], 'body' => $rules], ['title.missing' => 'This kind of post has no title.'])->validate()['body'];
-    }
-
-    /**
-     * The mentions the post holds, each where its text next stands in the new body: a caller cannot send them,
-     * and an edit without them would take them all away.
-     *
-     * @return list<array{member_id: int, offset: int, length: int}>
-     */
-    private static function keptMentions(TimelinePost|GroupMessage $post, string $body): array
-    {
-        $kept = [];
-        $from = 0;
-
-        foreach ($post->mentions->sortBy('offset') as $mention) {
-            $length = (int) $mention->length;
-            $at = mb_strpos($body, mb_substr($post->body, (int) $mention->offset, $length), $from);
-
-            if ($at !== false) {
-                $kept[] = ['member_id' => (int) $mention->member_id, 'offset' => $at, 'length' => $length];
-                $from = $at + $length;
-            }
-        }
-
-        return $kept;
     }
 
     /** @return array<string, int> */

@@ -62,8 +62,9 @@ Three abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)):
   do; the person connects again, and reads on that screen what they are granting. `McpTool::shouldRegister()`
   leaves these tools out for a token without the ability, and the writing ones out for one that may only
   read. A tool left out of tools/list is unknown to tools/call as well, so there is no second check. A new
-  tool needs the mark, and `ToolDeclarationTest` holds the list of those that do without it. The
-  settings pages say beside an older token or connection that it has to be made again.
+  tool of OpenPNE's needs the mark, and `ToolDeclarationTest` holds the list of those that do without it. The
+  settings pages say beside an older connection, and beside an older token of an AI account, that it has to
+  be made again; a personal token the operator issued is listed on no page.
 
 A **wildcard (`['*']`) token passes the ability gate** — Sanctum answers every `can()` with true for
 one. Neither mint path can produce one (the abilities are not an argument to either), nor can a
@@ -213,7 +214,7 @@ back and the tool posts again), since the room reads a message as soon as it is 
 from another room, a cursor that does not parse — all four answer with one message that distinguishes
 none of them, so the tools cannot be used to enumerate what exists. It is the token realm's form of
 the 404 every talk screen answers with. The missing-ability error is deliberately *not*
-hidden ([`McpTool`](../../app/Mcp/Tools/McpTool.php)).
+hidden, for the tools listed whatever the token may do ([`McpTool`](../../app/Mcp/Tools/McpTool.php)).
 
 The one place this realm is stricter than the web one is a **malformed cursor**, which is refused
 rather than read as "no cursor". A screen that dropped a page over a bad cursor would take the
@@ -355,9 +356,11 @@ is one sentence for all kinds.
 the Markdown, or the `<op:*>` tags of a migrated post, out of it. The source tool answers for the same posts as the edit
 and with the stored text and its format; the format itself never changes here.
 
-**An edit keeps the mentions whose text it keeps.** A caller cannot name one, and the edit Actions store what they are
-given, so the tool looks for the handle of each stored mention in the new body, in order, and passes the ranges it finds
-to [`ResolveEditedMentions`](../../app/Features/Timeline/Actions/ResolveEditedMentions.php). A handle typed into the new body mentions nobody.
+**An edit keeps the mentions whose text it keeps** ([`KeptMentions`](../../app/Mcp/KeptMentions.php)). A caller cannot
+name one, and the edit Actions store what they are given, so the tool finds the handle of each stored mention in the new
+body. It counts only a handle that stands as a whole, so `@Ann` is not found in `@Annabel` or in an address, and where two
+members share a name and one of the two handles is gone it keeps neither: a mention lost is better than one put on
+another member. A handle typed into the new body mentions nobody.
 
 ## Timeline
 
