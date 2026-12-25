@@ -236,3 +236,19 @@ test('with the keyboard up, what arrives moves a reader at the foot only as far 
     expect(window.scrollTo).not.toHaveBeenCalled();
     expect(result.current.atEnd).toBe(true);
 });
+
+test('a pan of the visual viewport, which is no scroll of the window, also says whether the reader is at the foot', () => {
+    vi.useFakeTimers();
+    writing(440 + 200);
+    const { result } = position(stream());
+    const pan = () => act(() => void window.visualViewport!.dispatchEvent(new Event('scroll')));
+
+    pan();
+    expect(result.current.atBottom).toBe(true);
+    act(() => void vi.advanceTimersByTime(400));
+    expect(result.current.atBottom).toBe(false);
+
+    document.querySelector<HTMLElement>('[data-end]')!.getBoundingClientRect = () => ({ bottom: 430 }) as DOMRect;
+    pan();
+    expect(result.current.atBottom).toBe(true);
+});

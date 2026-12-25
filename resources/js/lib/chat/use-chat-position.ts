@@ -1,10 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { isIos } from '../ios.ts';
 import { arrivalsAfter, type ChatSeenMark } from './arrivals.ts';
-import { outOfSightWhileTyping } from './composer.ts';
+import { COMPOSER, outOfSightWhileTyping } from './composer.ts';
 import type { ChatStreamRow } from './types';
 import type { useChatStream } from './use-chat-stream.ts';
 
 const NEAR_BOTTOM_PX = 96;
+
+/** Longer than a keyboard takes to come or go, with the browser panning to the field. */
+const KEYBOARD_MS = 400;
 
 const HIGHLIGHT_MS = 2_000;
 
@@ -29,6 +33,11 @@ const toFoot = (): void => {
         window.scrollTo({ top: document.documentElement.scrollHeight });
     } else if (hidden > 0) {
         window.scrollBy({ top: hidden });
+        // Chromium moves only the page, and a short one has nowhere to go: this pans what is seen of it.
+        // Not on iOS, where the scroll has panned and the composer takes its place above the keyboard only after it.
+        if (!isIos() && (outOfSightWhileTyping() ?? 0) > 1) {
+            document.activeElement?.closest(COMPOSER)?.scrollIntoView({ block: 'end' });
+        }
     }
 };
 
@@ -93,7 +102,27 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
         };
         window.addEventListener('scroll', onScroll, { passive: true });
 
-        return () => window.removeEventListener('scroll', onScroll);
+        // The keyboard, and Chromium's pan over the page, move what is seen without a scroll of the window.
+        // Not at the foot is believed only once they stand still: the keyboard comes before the pan to the field.
+        const viewport = window.visualViewport;
+        let settling: ReturnType<typeof setTimeout> | undefined;
+        const onViewport = () => {
+            clearTimeout(settling);
+            if (atFoot()) {
+                onScroll();
+            } else {
+                settling = setTimeout(onScroll, KEYBOARD_MS);
+            }
+        };
+        viewport?.addEventListener('scroll', onViewport);
+        viewport?.addEventListener('resize', onViewport);
+
+        return () => {
+            window.removeEventListener('scroll', onScroll);
+            viewport?.removeEventListener('scroll', onViewport);
+            viewport?.removeEventListener('resize', onViewport);
+            clearTimeout(settling);
+        };
     }, []);
 
     useLayoutEffect(() => {
