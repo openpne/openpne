@@ -348,7 +348,7 @@ runs an artisan command in-process drops the jobs queued before it, and `max_exe
 the deferred work with the request: a timeout there is fatal and takes the remaining jobs with it.
 
 **What waits for another server is stored and done by one PHP process at a time**
-([`StoredDeliveries`](../../app/Queue/StoredDeliveries.php)): mails and pushes by one, link cards by one of their own.
+([`StoredDeliveries`](../../app/Queue/StoredDeliveries.php)): mails and pushes by one, link cards and [calls of AI accounts](ai-calls.md) each by one of their own.
 Done by each request itself, it held a process for as long as the other server took. On a host with five of them a mail
 server that did not answer stopped the whole site for a minute at the fifth comment, and 2,000 mails at 0.15 s about a
 post held one for five minutes. Now a request puts them into the `jobs` table, and the process that gets a lock sends what is
@@ -369,7 +369,7 @@ mails still take as long as they take: they arrive one after the other.
 - The queues have names of their own, `deferred-1-single`, `deferred-2-push`, `deferred-3-mail` and
   `deferred-link-card`: what an earlier `database` setting left in `default` is not sent months later. A site that moves
   to a worker with deliveries still waiting has it take them with
-  `queue:work --queue=default,deferred-1-single,deferred-2-push,deferred-3-mail,deferred-link-card`.
+  `queue:work --queue=default,deferred-ai-call,deferred-1-single,deferred-2-push,deferred-3-mail,deferred-link-card`.
 
 A delayed job runs at once on `deferred` as on `sync`, so only a worker waits a delay. `sync` itself
 — every job inside the request, a failing job failing the request — is kept for tests. A host with

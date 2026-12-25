@@ -80,6 +80,11 @@ final class Connections
         });
     }
 
+    public static function isLive(Member $subject, string $clientId): bool
+    {
+        return self::liveQuery()->where('user_id', $subject->getKey())->where('client_id', $clientId)->exists();
+    }
+
     public static function countFor(Member $subject): int
     {
         return self::liveQuery()->where('user_id', $subject->getKey())->distinct()->count('client_id');

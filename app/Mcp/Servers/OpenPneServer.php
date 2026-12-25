@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Events\EventsMethod;
+use App\Mcp\Events\ListEvents;
+use App\Mcp\Events\PollEvents;
+use App\Mcp\Events\SubscribeToEvents;
+use App\Mcp\Events\UnsubscribeFromEvents;
 use App\Mcp\Tools\AddReactionTool;
 use App\Mcp\Tools\AddTalkReactionTool;
 use App\Mcp\Tools\EditEventTool;
@@ -153,4 +158,20 @@ class OpenPneServer extends Server
 
     /** @var array<int, class-string<Tool>> */
     protected array $tools = self::TOOLS;
+
+    /** The extension MCP Events (docs/internals/ai-calls.md, "MCP Events"), which the library does not have. */
+    protected function boot(): void
+    {
+        $this->addMethod('events/list', ListEvents::class);
+        $this->addMethod('events/poll', PollEvents::class);
+        $this->addMethod('events/subscribe', SubscribeToEvents::class);
+        $this->addMethod('events/unsubscribe', UnsubscribeFromEvents::class);
+    }
+
+    protected function resolvedCapabilities(): array
+    {
+        $capabilities = parent::resolvedCapabilities();
+
+        return [...$capabilities, 'extensions' => [...($capabilities['extensions'] ?? []), EventsMethod::EXTENSION => (object) []]];
+    }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Queue;
 
 use App\Database\SingleStatement;
+use App\Jobs\DeliverAiCall;
 use App\Jobs\FetchLinkCard;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Notifications\SendQueuedNotifications;
@@ -35,10 +36,16 @@ final class StoredDeliveries
 
     private const LINK_CARDS = 'deferred-link-card';
 
+    private const AI_CALLS = 'deferred-ai-call';
+
+    /** First, as somebody waits for the answer in the talk; one takes five seconds at most. */
+    private const CALLS = 'deferred-ai-calls';
+
     /** Each has a process of its own. The link cards first, as whoever takes the mails about a post may be at it for minutes. */
     private const DELIVERIES = 'deferred-deliveries';
 
     private const LANES = [
+        self::CALLS => [self::AI_CALLS],
         'deferred-link-cards' => [self::LINK_CARDS],
         self::DELIVERIES => [self::SINGLES, self::PUSHES, self::MAILS],
     ];
@@ -60,13 +67,18 @@ final class StoredDeliveries
     public static function takes(mixed $job): bool
     {
         return $job instanceof FetchLinkCard
+            || $job instanceof DeliverAiCall
             || ($job instanceof SendQueuedNotifications && array_intersect($job->channels, ['mail', WebPushChannel::class]) !== []);
     }
 
     /** Ahead of what a broadcast stored: a password reset does not wait for a thousand mails about a post. */
-    public function storeSingle(FetchLinkCard|SendQueuedNotifications $job): void
+    public function storeSingle(DeliverAiCall|FetchLinkCard|SendQueuedNotifications $job): void
     {
-        $this->insert([$job], $job instanceof FetchLinkCard ? self::LINK_CARDS : self::SINGLES);
+        $this->insert([$job], match (true) {
+            $job instanceof FetchLinkCard => self::LINK_CARDS,
+            $job instanceof DeliverAiCall => self::AI_CALLS,
+            default => self::SINGLES,
+        });
     }
 
     /** @param  list<SendQueuedNotifications>  $jobs */
@@ -80,7 +92,7 @@ final class StoredDeliveries
         }
     }
 
-    /** @param  list<FetchLinkCard|SendQueuedNotifications>  $jobs */
+    /** @param  list<DeliverAiCall|FetchLinkCard|SendQueuedNotifications>  $jobs */
     private function insert(array $jobs, string $queue): void
     {
         if ($jobs !== []) {
@@ -165,24 +177,44 @@ final class StoredDeliveries
      */
     public function resume(): void
     {
-        $this->empty(self::DELIVERIES);
+        // One question for both, as every request asks it.
+        foreach ($this->waiting([self::CALLS, self::DELIVERIES]) as $lane) {
+            $this->empty($lane);
+        }
+    }
+
+    private function isWaiting(string $lane): bool
+    {
+        return $this->waiting([$lane]) !== [];
     }
 
     /**
-     * Whether something is due and nobody is at it, told from one row: whoever sends takes the first one,
+     * The lanes where something is due and nobody is at it, told from one row each: whoever sends takes the first one,
      * so while somebody does, that one is taken. Ordered as the index on `queue` is.
+     *
+     * @param  non-empty-list<string>  $lanes
+     * @return list<string>
      */
-    private function isWaiting(string $lane): bool
+    private function waiting(array $lanes): array
     {
         $config = config('queue.connections.database');
-        $oldest = DB::connection($config['connection'])->table($config['table'])
-            ->whereIn('queue', self::LANES[$lane])
-            ->where('available_at', '<=', now()->getTimestamp())
-            ->orderBy('queue')
-            ->orderBy('id')
-            ->first(['reserved_at']);
+        $connection = DB::connection($config['connection']);
+        $oldest = array_map(fn (string $lane) => $connection->query()->fromSub(
+            $connection->table($config['table'])
+                ->whereIn('queue', self::LANES[$lane])
+                ->where('available_at', '<=', now()->getTimestamp())
+                ->orderBy('queue')
+                ->orderBy('id')
+                ->limit(1)
+                ->select(['queue', 'reserved_at']),
+            str_replace('-', '_', $lane),
+        ), $lanes);
 
-        return $oldest !== null && ($oldest->reserved_at === null || $oldest->reserved_at <= now()->getTimestamp() - $config['retry_after']);
+        $free = array_reduce(array_slice($oldest, 1), fn ($all, $one) => $all->unionAll($one), $oldest[0])->get()
+            ->filter(fn (object $job): bool => $job->reserved_at === null || $job->reserved_at <= now()->getTimestamp() - $config['retry_after'])
+            ->pluck('queue')->all();
+
+        return array_values(array_filter($lanes, fn (string $lane): bool => array_intersect(self::LANES[$lane], $free) !== []));
     }
 
     public function queue(): DatabaseQueue

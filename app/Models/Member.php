@@ -191,6 +191,7 @@ class Member extends Authenticatable implements PasskeyUser
             'proposes_since' => 'datetime',
             'proposes_settings_since' => 'datetime',
             'inviter_id' => 'integer',
+            'is_callable_by_ai' => 'boolean',
         ];
     }
 

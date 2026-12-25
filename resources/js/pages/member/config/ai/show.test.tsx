@@ -109,6 +109,7 @@ beforeEach(() => {
             selfIntroduction: null,
             groups: null,
             tokens: { tokens: [token], mcpEnabled: true, connections: 0 },
+            calls: { destination: null, subscriptions: [], byAi: false, recent: [] },
             reauth: { password: true, totp: false, totpPaused: false, passkey: true, recoveryCodes: true },
         },
     };
