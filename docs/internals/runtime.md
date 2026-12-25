@@ -265,6 +265,9 @@ slower, until `optimize` is run again.
   site's account can write to. Point `APP_CONFIG_CACHE` outside the release for those two commands, so that no stamp stays
   where the sites look for theirs. A site with OAuth keys has more routes and needs a file made with keys. No site then
   runs `optimize`, which would try to write all three.
+- **Compiled views stay in each site's own storage**, where they are by default. In a folder that several sites write to, the
+  PHP of one could put code into the pages of all. A folder made by `view:cache` and closed to writing is not enough
+  either: Classic's gadgets, among others, compile views of their own when first shown, and the page answers 500.
 - A setting that comes from the environment of the web server and not from `.env` is not noticed, and a command line with
   another environment caches its own.
 - Where PHP runs as an account that cannot write to `bootstrap/cache`, or OPcache never looks at the files again
