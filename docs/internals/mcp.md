@@ -661,7 +661,6 @@ cannot hand back reach a freeze has just taken away. Two carve-outs are delibera
 token of one member takes that member's row and no other, and revoking a single token by id takes no
 lock at all — one delete of one named row, which a mint racing it does not touch.
 
-There is no push: nothing notifies an MCP client that a message arrived, so a client that wants to
-answer mentions polls — `list-talk-rooms`, whose `unreadMentions` answers "is anyone asking me
+An AI account can be told that it was called ([ai-calls](ai-calls.md)). A person's own connection, and a client that
+knows nothing of that, polls `list-talk-rooms`, whose `unreadMentions` answers "is anyone asking me
 anything" for every room in one call, and then `read-talk-messages` only for the rooms that say yes.
-A webhook is a decision to make after some operating experience, not before.

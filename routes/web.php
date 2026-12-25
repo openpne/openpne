@@ -22,6 +22,7 @@ use App\Auth\Reauth\ReauthPurpose;
 use App\Captcha\Captcha;
 use App\Compat\Openpne3Address;
 use App\Features\AiAccount\AiAccountController;
+use App\Features\AiAccount\AiCallController;
 use App\Features\Auth\AdminEntryController;
 use App\Features\Auth\PasskeyChallengeController;
 use App\Features\Auth\PasskeyLoginController;
@@ -867,6 +868,14 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
                 ->whereNumber('member')->middleware('throttle:ai-manage')->name('member.config.ai.avatar.delete');
             Route::post('/member/config/ai/{member}/delete', 'destroy')
                 ->whereNumber('member')->middleware('throttle:ai-manage')->name('member.config.ai.destroy');
+            // Who is told when the account is called.
+            Route::controller(AiCallController::class)->middleware('throttle:ai-calls')->group(function () {
+                Route::post('/member/config/ai/{member}/calls', 'store')->whereNumber('member')->middleware(NoStore::class)->name('member.config.ai.calls.store');
+                Route::post('/member/config/ai/{member}/calls/start', 'start')->whereNumber('member')->name('member.config.ai.calls.start');
+                Route::post('/member/config/ai/{member}/calls/test', 'test')->whereNumber('member')->name('member.config.ai.calls.test');
+                Route::post('/member/config/ai/{member}/calls/delete', 'destroy')->whereNumber('member')->name('member.config.ai.calls.destroy');
+                Route::post('/member/config/ai/{member}/calls/by-ai', 'byAi')->whereNumber('member')->name('member.config.ai.calls.by-ai');
+            });
             // The token pair spends the same budget and carries no `mcp` feature gate on purpose: the
             // unit is the endpoint's kill switch, and revoking a token has to keep working while it
             // is off.

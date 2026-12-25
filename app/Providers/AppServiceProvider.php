@@ -57,6 +57,7 @@ use App\Models\Vendor\PersonalAccessToken;
 use App\Observers\MemberObserver;
 use App\Policies\FilePolicy;
 use App\Policies\MemberPolicy;
+use App\Queue\DeferredCallbacks;
 use App\Queue\DeferredConnector;
 use App\Rules\MaxBytes;
 use App\Rules\NotCommonPassword;
@@ -92,6 +93,7 @@ use Illuminate\Pagination\Paginator;
 use Illuminate\Queue\QueueManager;
 use Illuminate\Session\Middleware\StartSession as FrameworkStartSession;
 use Illuminate\Session\SessionManager;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -130,6 +132,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind('db.connector.mariadb', fn () => new PatientConnector(new MariaDbConnector));
 
         SniffedType::install();
+
+        $this->app->scoped(DeferredCallbackCollection::class, DeferredCallbacks::class);
 
         $this->app->singleton(TermService::class);
         // Rebinds the package singleton: app providers register after package ones.

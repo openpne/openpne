@@ -16,6 +16,7 @@ use App\Features\AiAccount\Actions\RevokeMcpToken;
 use App\Features\AiAccount\Actions\UpdateAiAccountIdentity;
 use App\Features\AiAccount\Exceptions\AiAccountActionException;
 use App\Features\AiAccount\Serializers\AiAccountSerializer;
+use App\Features\AiAccount\Serializers\AiCallSerializer;
 use App\Features\Group\Actions\CancelGroupJoinRequest;
 use App\Features\Group\Actions\JoinGroup;
 use App\Features\Group\Actions\QuitGroup;
@@ -109,6 +110,7 @@ class AiAccountController extends Controller
                     'selfIntroduction' => $page['selfIntroduction'],
                     'tokens' => $page['tokens'],
                     'reauth' => ReauthMethods::of($this->viewer()),
+                    'calls' => AiCallSerializer::panel($member),
                 ];
 
                 if ($page['groupsOn']) {
