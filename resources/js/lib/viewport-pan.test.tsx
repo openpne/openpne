@@ -236,6 +236,40 @@ test('a reader further up, or one who takes the page, keeps their place', () => 
     expect(scrollBy).not.toHaveBeenCalled();
 });
 
+test('a reader who swipes away while the keyboard is still coming is not brought back', () => {
+    const { field, scrollBy } = conversation(FOOT);
+    field.focus();
+    keyboard(200);
+    window.dispatchEvent(new Event('pointerdown'));
+    window.dispatchEvent(new Event('pointercancel'));
+    window.dispatchEvent(new Event('scroll'));
+    keyboard(KEYBOARD);
+    settle();
+    expect(scrollBy).not.toHaveBeenCalled();
+});
+
+test('a keyboard that shrinks moves nobody', () => {
+    const { field, scrollBy } = conversation(FOOT + 60);
+    field.focus();
+    keyboard(KEYBOARD);
+    settle();
+    scrollBy.mockClear();
+    pan(20);
+    keyboard(340, 20);
+    settle();
+    expect(scrollBy).not.toHaveBeenCalled();
+});
+
+test('a keyboard no resize tells of, as its height was never taken back, brings the foot up too', () => {
+    const { field, scrollBy } = conversation(FOOT);
+    keyboard(KEYBOARD);
+    settle();
+    field.focus();
+    settle();
+    expect(covered()).toBe('390px');
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: KEYBOARD });
+});
+
 test('a scroll with no touch, long after the keyboard came, is not undone', () => {
     const { field, scrollBy } = conversation(FOOT);
     field.focus();
