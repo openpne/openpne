@@ -537,50 +537,27 @@ test('a page still open the day after no longer calls them today’s', () => {
     expect(screen.queryByRole('heading', { name: "Today's birthdays" })).toBeNull();
 });
 
-test("the reader's events are headed by their day, with or without an issue", () => {
-    const event = (id: number, openDate: string, openTime: string | null = null) => ({ ...brief('event', id), openDate, openTime });
-    const joinedEvents = [event(61, '2026-08-28', '19:00'), event(62, '2026-08-29'), event(63, '2026-09-05')];
+test("today's birthdays stand above the band, unless the site put them lower", () => {
+    const order = (ids: string[]) => ids.map((id) => ({ id, shown: true }));
+    const isAbove = () => {
+        const [name, band] = [screen.getByRole('heading', { name: "Today's birthdays" }), screen.getByRole('heading', { level: 1 })];
 
-    for (const issue of [issueOf(), null]) {
-        arrive({ issue, joinedEvents });
-        const panel = screen.getByRole('link', { name: 'event 61' }).closest('ul') as HTMLElement;
-        expect(screen.getByRole('heading', { name: 'Your upcoming events' })).toBeTruthy();
+        return Boolean(name.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING);
+    };
 
-        expect(Array.from(panel.querySelectorAll('time')).map((time) => time.textContent)).toEqual(['Today 19:00 (Japan Standard Time)', 'Tomorrow', 'Sat, Sep 5']);
-        expect(linksIn(panel).map((link) => link.split(' -> ')[1])).toEqual(['/events/61', '/events/62', '/events/63']);
+    for (const [ids, above] of [
+        [['birthdays', 'stories'], true],
+        // Talk has nothing to show here, so it does not hold the band up.
+        [['talk', 'birthdays', 'stories'], true],
+        [['stories', 'birthdays'], false],
+    ] as const) {
+        arrive({ issue: issueOf(), birthdays, blocks: order([...ids]) });
+        expect(isAbove()).toBe(above);
         cleanup();
     }
 
-    // Past midnight in Tokyo, still the 28th in UTC.
-    vi.setSystemTime(new Date('2026-08-28T15:30:00Z'));
-    arrive({ issue: issueOf(), joinedEvents });
-    expect(screen.queryByText('Today 19:00')).toBeNull();
-    expect(screen.getByText('Today')).toBeTruthy();
+    // Nothing left of the day: its name still stands, last.
+    arrive({ issue: issueOf({ stories: undefined }), birthdays, blocks: order(['birthdays', 'stories']) });
+    expect(isAbove()).toBe(true);
 });
 
-test('a new member is offered what is left to do, in place of the welcome', () => {
-    for (const issue of [issueOf(), null]) {
-        arrive({ issue, firstSteps: ['picture', 'group'] });
-
-        const card = screen.getByRole('link', { name: 'Choose a profile image' }).closest('ul') as HTMLElement;
-        expect(linksIn(card)).toEqual(['Choose a profile image -> /member/avatar', 'Join a %community% -> /groups']);
-        expect(screen.queryByText('Search members')).toBeNull();
-        cleanup();
-    }
-
-    arrive({ issue: null, firstSteps: [] });
-    expect(screen.getByText('Search members')).toBeTruthy();
-});
-
-test('the first steps are put away for good, and the welcome does not jump into their place', () => {
-    const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
-    vi.stubGlobal('fetch', fetch);
-    arrive({ issue: null, firstSteps: ['picture'] });
-
-    act(() => screen.getByRole('button', { name: 'Dismiss' }).click());
-
-    expect(screen.queryByText('First steps')).toBeNull();
-    expect(screen.queryByText('Search members')).toBeNull();
-    expect(fetch).toHaveBeenCalledWith('/member/config/first-steps', expect.objectContaining({ method: 'POST' }));
-    vi.unstubAllGlobals();
-});

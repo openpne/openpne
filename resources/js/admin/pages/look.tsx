@@ -49,7 +49,6 @@ const SWATCHES: Record<string, string> = {
 };
 
 const BLOCK_NAMES: Record<string, string> = {
-    joinedEvents: 'Your upcoming events',
     birthdays: 'Birthdays today',
     stories: 'Featured posts',
     talk: 'Busy talks',

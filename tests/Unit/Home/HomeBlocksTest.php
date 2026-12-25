@@ -22,7 +22,7 @@ class HomeBlocksTest extends TestCase
 
     public function test_an_order_and_what_is_left_out_come_back_as_stored(): void
     {
-        $stored = 'issue:talk,-newcomers,joinedEvents,birthdays,stories,upcomingEvents,newGroups';
+        $stored = 'issue:talk,-newcomers,birthdays,stories,upcomingEvents,newGroups';
 
         $this->assertSame($stored, HomeBlocks::encode(HomeBlocks::parse($stored)));
         $this->assertSame(['id' => 'newcomers', 'shown' => false], HomeBlocks::parse($stored)['issue'][1]);
@@ -33,10 +33,10 @@ class HomeBlocksTest extends TestCase
     public function test_a_block_the_stored_order_does_not_name_stands_where_it_is_shipped(): void
     {
         $this->assertSame(
-            ['newGroups', 'birthdays', 'newcomers', 'stories', 'talk', 'upcomingEvents', 'joinedEvents'],
-            array_column(HomeBlocks::parse('issue:newGroups,newcomers,stories,talk,upcomingEvents,joinedEvents')['issue'], 'id'),
+            ['birthdays', 'newGroups', 'newcomers', 'stories', 'talk', 'upcomingEvents'],
+            array_column(HomeBlocks::parse('issue:newGroups,newcomers,stories,talk,upcomingEvents')['issue'], 'id'),
         );
-        $this->assertTrue(HomeBlocks::parse('issue:newGroups,newcomers,stories,talk,upcomingEvents,joinedEvents')['issue'][1]['shown']);
+        $this->assertTrue(HomeBlocks::parse('issue:newGroups,newcomers,stories,talk,upcomingEvents')['issue'][0]['shown']);
     }
 
     /** As after an update that removed one, or a value written by hand. */

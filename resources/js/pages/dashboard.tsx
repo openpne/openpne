@@ -10,9 +10,7 @@ import { DiaryRow } from './diary/diary-row';
 import type { DiarySummary } from './diary/types';
 import { FirstStepsCard, type FirstStep } from './home/first-steps';
 import { HomeBlocks, type HomeBlock } from './home/home-blocks';
-import { JoinedEventsPanel } from './home/joined-events';
 import { SiteNotice, type SiteNoticeBody } from './home/site-notice';
-import type { UpcomingEvent } from './home/types';
 import { WelcomePanel } from './home/welcome';
 import { TimelineRow } from './timeline/timeline-row';
 import type { TimelinePostSummary } from './timeline/types';
@@ -33,10 +31,8 @@ interface DashboardProps extends PageProps {
     timeline: TimelinePostSummary[];
     groupActivity: CommunityActivityEntry[];
     myDiaries: DiarySummary[];
-    /** Empty where `/` serves the other home page. */
     firstSteps: FirstStep[];
     /** Empty where `/` serves the other home page. */
-    joinedEvents: UpcomingEvent[];
     notice: SiteNoticeBody | null;
     blocks?: HomeBlock[];
 }
@@ -135,7 +131,7 @@ function DigestSection({ title, viewAllHref, children }: { title: string; viewAl
 
 export default function Dashboard() {
     const t = useT();
-    const { auth, announcements, newcomer, friendDiaries, diaries, commentedDiaries, timeline, groupActivity, myDiaries, firstSteps, joinedEvents, enabledFeatures, notice, modernHome, blocks } =
+    const { auth, announcements, newcomer, friendDiaries, diaries, commentedDiaries, timeline, groupActivity, myDiaries, firstSteps, enabledFeatures, notice, modernHome, blocks } =
         usePage<DashboardProps>().props;
     const user = auth.user;
 
@@ -157,21 +153,19 @@ export default function Dashboard() {
 
             <FirstStepsCard steps={firstSteps} />
 
+            {newcomer
+                ? firstSteps.length === 0 && <WelcomePanel name={user.name} enabledFeatures={enabledFeatures} />
+                : nothingToShow && (
+                      <Panel>
+                          <p className="text-sm text-muted-foreground">{t('There are no new posts.')}</p>
+                      </Panel>
+                  )}
+
             {/* A section's rows arrive empty once its unit is switched off; the check keeps the
                 header and its deep links from outliving them. */}
             <HomeBlocks
                 order={blocks}
-                greeting={
-                    newcomer
-                        ? firstSteps.length === 0 && <WelcomePanel name={user.name} enabledFeatures={enabledFeatures} />
-                        : nothingToShow && (
-                              <Panel>
-                                  <p className="text-sm text-muted-foreground">{t('There are no new posts.')}</p>
-                              </Panel>
-                          )
-                }
                 blocks={{
-                    joinedEvents: joinedEvents.length > 0 && <JoinedEventsPanel events={joinedEvents} />,
                     friendDiaries: enabledFeatures.diary && enabledFeatures.friend && friendDiaries.length > 0 && (
                         <DigestSection title={t('%Diaries% of %My_friends%')} viewAllHref="/diary/listFriend">
                             {friendDiaries.map((diary) => (

@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { act, cleanup, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import Dashboard from './dashboard';
@@ -56,7 +56,6 @@ const arrive = (props: Record<string, unknown>) => {
             commentedDiaries: [],
             myDiaries: [],
             firstSteps: [],
-            joinedEvents: [],
             groupActivity: [],
             timeline: [],
             notice: null,
@@ -113,4 +112,25 @@ test('the needs-action rows are named for assistive tech, with no heading on scr
     const rows = screen.getByRole('region', { name: 'Notices' });
     expect(within(rows).getByRole('heading', { level: 2, name: 'Notices' }).className).toContain('sr-only');
     expect(within(rows).getByRole('link').getAttribute('href')).toBe('/friend/requests');
+});
+
+test('a new member is offered what is left to do in place of the welcome, and puts it away for good', () => {
+    const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal('fetch', fetch);
+    arrive({ newcomer: true, firstSteps: ['picture', 'group'] });
+
+    const card = screen.getByRole('link', { name: 'Choose a profile image' }).closest('ul') as HTMLElement;
+    expect(within(card).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/member/avatar', '/groups']);
+    expect(screen.queryByText('Search members')).toBeNull();
+
+    act(() => screen.getByRole('button', { name: 'Dismiss' }).click());
+
+    expect(screen.queryByText('First steps')).toBeNull();
+    expect(screen.queryByText('Search members')).toBeNull();
+    expect(fetch).toHaveBeenCalledWith('/member/config/first-steps', expect.objectContaining({ method: 'POST' }));
+    vi.unstubAllGlobals();
+
+    cleanup();
+    arrive({ newcomer: true });
+    expect(screen.getByText('Search members')).toBeTruthy();
 });
