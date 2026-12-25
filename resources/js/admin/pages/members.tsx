@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { Download, Ellipsis } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { csrfToken } from '@/admin/admin-layout';
+import { afterProof } from '@/admin/after-proof';
 import { DataList, type Column, type ListProps } from '@/admin/components/data-list';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { useConfirm } from '@/components/confirm-dialog';
@@ -13,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { useT } from '@/lib/i18n';
 
 /** App\Admin\Members\MemberOperation */
-type Operation = 'grant-administrator' | 'revoke-administrator' | 'reject-login' | 'allow-login' | 'remove-second-factor' | 'withdraw';
+type Operation = 'grant-administrator' | 'revoke-administrator' | 'reject-login' | 'allow-login' | 'let-propose' | 'stop-proposing' | 'remove-second-factor' | 'withdraw';
 
 interface MemberRow {
     id: number;
@@ -23,6 +24,8 @@ interface MemberRow {
     isLoginRejected: boolean;
     /** Null for a person. */
     aiOwner: string | null;
+    /** An AI account that may propose to the administrators. */
+    proposes: boolean;
     hasTwoFactor: boolean;
     createdAt: string | null;
     lastLoginAt: string | null;
@@ -37,9 +40,6 @@ interface Props extends ScreenProps {
 }
 
 const NEEDS_PROOF: Operation[] = ['grant-administrator', 'remove-second-factor'];
-
-/** Asks the server, as this page may have been open for long: either goes on, or to the entry, which comes back here. The operation itself is checked again. */
-const afterProof = (goOn: () => void) => router.post('/admin/members/proof', {}, { preserveState: true, preserveScroll: true, onSuccess: goOn });
 
 export default function MembersPage({ title, note, links, list, export: exporter }: Props) {
     const t = useT();
@@ -90,6 +90,7 @@ function States({ row }: { row: MemberRow }) {
     const states = [
         row.isAdministrator && { label: t('Administrator'), className: 'bg-primary/15' },
         row.aiOwner !== null && { label: t('AI account'), className: 'bg-muted' },
+        row.proposes && { label: t('Proposes to administrators'), className: 'bg-primary/15' },
         row.isLoginRejected && { label: t('Login rejected'), className: 'bg-destructive/15' },
         row.hasTwoFactor && { label: t('Two-factor authentication'), className: 'bg-success/15' },
     ].filter((state) => state !== false);
@@ -162,6 +163,18 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
         },
         'reject-login': { label: t('Reject login'), description: t('Anyone signed in as the member is signed out.'), danger: true },
         'allow-login': { label: t('Allow login'), description: t('The member will be able to log in again.'), danger: false },
+        'let-propose': {
+            label: t('Let it propose to administrators'),
+            description: t(
+                'This AI account can then propose deleting a post it can read, or stopping a login. Nothing happens until an administrator approves it under “Proposals by AI”. What it reads stays as it is now.',
+            ),
+            danger: false,
+        },
+        'stop-proposing': {
+            label: t('Stop it proposing to administrators'),
+            description: t('What it has proposed already stays until an administrator answers it.'),
+            danger: false,
+        },
         'remove-second-factor': {
             label: t('Remove two-factor authentication'),
             description: [

@@ -19,10 +19,11 @@ class RejectMemberLogin
 
     /**
      * @param  Member  $actor  the administrator acting from the admin panel
+     * @param  array<string, mixed>  $by  what led to it, for the record's details
      *
      * @throws AdministratorRoleHeld
      */
-    public function __invoke(Member $member, Member $actor): void
+    public function __invoke(Member $member, Member $actor, array $by = []): void
     {
         // Defensive: the admin UI hides the action for id 1, so reaching here is a programming error.
         if ((int) $member->getKey() === 1) {
@@ -61,7 +62,7 @@ class RejectMemberLogin
             return;
         }
 
-        app(RecordAdminOperation::class)(AdminOperationType::MemberBanned, $actor, (int) $member->getKey());
+        app(RecordAdminOperation::class)(AdminOperationType::MemberBanned, $actor, (int) $member->getKey(), details: $by);
         rescue(fn () => SecurityLog::event('member.banned', [
             'member_id' => $member->getKey(),
             'admin_member_id' => $actor->getKey(),

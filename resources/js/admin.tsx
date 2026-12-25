@@ -23,6 +23,7 @@ import NavigationFormPage from '@/admin/pages/navigation-form';
 import OperationsPage from '@/admin/pages/operations';
 import PostsPage from '@/admin/pages/posts';
 import ProfileFormPage from '@/admin/pages/profile-form';
+import ProposalsPage from '@/admin/pages/proposals';
 import ReactionFormPage from '@/admin/pages/reaction-form';
 import SettingsPage from '@/admin/pages/settings';
 import StickerFormPage from '@/admin/pages/sticker-form';
@@ -57,6 +58,7 @@ const pages = {
     operations: OperationsPage,
     members: MembersPage,
     posts: PostsPage,
+    proposals: ProposalsPage,
     settings: SettingsPage,
     items: ItemsPage,
     'navigation-form': NavigationFormPage,

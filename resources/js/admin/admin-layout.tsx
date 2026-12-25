@@ -165,6 +165,8 @@ const isCurrent = (row: ScreenRow, here: string): boolean => {
 };
 
 function Rows({ rows, here, onNavigate }: { rows: ScreenRow[]; here: string; onNavigate?: () => void }) {
+    const t = useT();
+
     return (
         <ul>
             {rows.map((row) => {
@@ -181,7 +183,13 @@ function Rows({ rows, here, onNavigate }: { rows: ScreenRow[]; here: string; onN
                             aria-current={current ? (pathOf(row) === here ? 'page' : 'true') : undefined}
                             onClick={onNavigate}
                         >
-                            {row.label}
+                            <span className="min-w-0 flex-1">{row.label}</span>
+                            {row.badge !== undefined && (
+                                <span className="ml-2 shrink-0 rounded-full bg-primary/15 px-2 text-xs text-foreground">
+                                    {row.badge}
+                                    <span className="sr-only"> {t('waiting')}</span>
+                                </span>
+                            )}
                         </ScreenLink>
                     </li>
                 );

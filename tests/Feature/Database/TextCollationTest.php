@@ -58,6 +58,7 @@ class TextCollationTest extends TestCase
         'openpne4_upgrade_state(step_key)' => 'constant',
         'passkeys(credential_id)' => 'machine',
         'password_reset_tokens(email)' => 'identifier',
+        'ai_proposals(waiting_target)' => 'machine',
         'personal_access_tokens(token)' => 'machine',
         'polls(pollable_type,pollable_id)' => 'machine',
         'profile_option_translations(id,lang)' => 'constant',

@@ -6,6 +6,7 @@ namespace App\Admin\Http;
 
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Members\MemberOperation;
+use App\Features\AiProposals\Actions\LetPropose;
 use App\Features\Member\Actions\AdministratorMfaResult;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\AdministratorRoleResult;
@@ -50,6 +51,8 @@ final class MembersController extends Controller
                 __('An administrator cannot have login rejected'),
             ),
             MemberOperation::AllowLogin => self::allowLogin($member, $actor),
+            MemberOperation::LetPropose => self::propose($member, $actor, true),
+            MemberOperation::StopProposing => self::propose($member, $actor, false),
             MemberOperation::RemoveSecondFactor => self::secondFactor(app(DisableMemberMfaByAdministrator::class)($member, $actor)),
             MemberOperation::Withdraw => self::unlessAdministrator(
                 fn () => app(WithdrawMember::class)($member, $actor),
@@ -73,6 +76,14 @@ final class MembersController extends Controller
         app(AllowMemberLogin::class)($member, $actor);
 
         return [true, __('The member can log in again')];
+    }
+
+    /** @return array{bool, string} */
+    private static function propose(Member $member, Member $actor, bool $may): array
+    {
+        app(LetPropose::class)($member, $actor, $may);
+
+        return [true, $may ? __('The AI account can now propose to the administrators') : __('The AI account can no longer propose')];
     }
 
     /**

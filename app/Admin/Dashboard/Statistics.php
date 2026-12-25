@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin\Dashboard;
 
 use App\Admin\AdminApp;
+use App\Admin\AiProposals\ProposalsScreen;
 use App\Admin\Content\ContentKind;
 use App\Admin\Content\ContentScreen;
 use App\Admin\Groups\GroupListScreen;
@@ -35,6 +36,7 @@ final class Statistics
     public function toProps(): array
     {
         return array_values(array_filter([
+            self::proposals(),
             $this->memberCount(),
             $this->aiAccountCount(),
             self::thisMonth(__('New members this month'), Member::query()->whereNull('owner_member_id'), MemberListScreen::class),
@@ -58,6 +60,14 @@ final class Statistics
             ->merge(GroupEvent::query()->where('bumped_at', '>=', $since)->distinct()->pluck('group_id'))
             ->unique()
             ->count();
+    }
+
+    /** @return array<string, mixed>|null only while some wait: the site tells administrators of them nowhere else */
+    private static function proposals(): ?array
+    {
+        $waiting = ProposalsScreen::badge();
+
+        return $waiting === 0 ? null : self::statistic(__('Proposals by AI'), number_format($waiting), __('Waiting for an answer'), 'low', ProposalsScreen::class);
     }
 
     /** @return array<string, mixed> */

@@ -23,7 +23,7 @@ final class ToolReference
 
     public const COMMAND = 'php artisan openpne:mcp:tool-reference';
 
-    private const KNOWN_KEYWORDS = ['type', 'properties', 'required', 'items', 'anyOf', 'enum', 'description', 'default', 'minimum', 'maximum', 'maxLength'];
+    private const KNOWN_KEYWORDS = ['type', 'properties', 'required', 'items', 'anyOf', 'enum', 'description', 'default', 'minimum', 'maximum', 'maxLength', 'minItems', 'maxItems'];
 
     public function render(): string
     {
@@ -70,6 +70,10 @@ final class ToolReference
 
             if ($tool->onlyAsThePerson()) {
                 $lines[] = '- Offered only to a token that speaks for a person, not to an AI account\'s';
+            }
+
+            if ($tool->onlyOnceLet()) {
+                $lines[] = '- Offered only to an AI account that an administrator lets propose';
             }
 
             $hints = array_diff_key($tool->annotations(), ['title' => true]);
@@ -193,6 +197,8 @@ final class ToolReference
             array_key_exists('default', $schema) ? 'default `'.$this->json($schema['default']).'`' : null,
             isset($schema['minimum']) ? 'at least '.$schema['minimum'] : null,
             isset($schema['maximum']) ? 'at most '.$schema['maximum'] : null,
+            isset($schema['minItems']) ? 'at least '.$schema['minItems'].' of them' : null,
+            isset($schema['maxItems']) ? 'at most '.$schema['maxItems'].' of them' : null,
             isset($schema['maxLength']) ? 'at most '.$schema['maxLength'].' characters' : null,
         ]));
 
