@@ -89,7 +89,7 @@ export default defineConfig(({ mode }) => {
                             // Taken from two users on: a widely shared module that needs one of them would pull it into `shared` otherwise.
                             { name: 'classic', test: /resources[\\/]js[\\/]lib[\\/](link-target|safe-url|youtube|file-drop|image-picks|image-shrink|reactions[\\/]effects)\.ts$/, priority: 4, minShareCount: 2 },
                             // A file that needs no other, so that it has run before any module adds its words to it.
-                            { name: 'dictionary', test: /resources[\\/]js[\\/]lib[\\/]dictionary\.ts$|[\\/]lang[\\/][^\\/]+\.json$/, priority: 5, minShareCount: 1 },
+                            { name: 'dictionary', test: (id: string) => id === path.resolve(__dirname, 'resources/js/lib/dictionary.ts') || path.dirname(id) === path.resolve(__dirname, 'lang'), priority: 5, minShareCount: 1 },
                             { name: 'icons', test: /node_modules[\\/]lucide-react/, priority: 3, minShareCount: 1 },
                             { name: 'vendor', test: /node_modules/, priority: 2 },
                             { name: 'shared', test: /resources[\\/]js[\\/](components|layouts|lib)[\\/]/, priority: 1 },

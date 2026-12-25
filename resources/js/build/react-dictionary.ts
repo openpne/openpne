@@ -33,7 +33,7 @@ export function reactDictionary(dictionary: Record<string, string>, react: strin
 }
 
 /** A module that has the dictionary at hand already, so that carrying lines of its own gives it no new import. */
-const SPEAKS = /from\s+['"][^'"]*\/(?:i18n|dictionary)['"]/;
+const SPEAKS = /from\s+['"]@\/lib\/(?:i18n|dictionary)['"]/;
 
 /** Written in more modules than this, a line costs less said once for all of them. */
 const MANY = 6;
@@ -75,7 +75,7 @@ function sources(root: string, wanted: RegExp): string[] {
 
 /**
  * In a build alone: `npm run dev` has the whole dictionary, so a string just written needs no restart.
- * `lang/*.json?carried` has the lines of all modules at once (admin/dictionary.ts).
+ * admin/dictionary.ts gets the lines of all modules at once.
  */
 export function reactDictionaryOnly(base: string): Plugin {
     const lang = path.join(base, 'lang');
@@ -95,21 +95,20 @@ export function reactDictionaryOnly(base: string): Plugin {
             });
         },
         transform(code, id) {
-            const [file = id, query] = id.split('?');
+            const [file = id] = id.split('?');
             const dictionary = path.dirname(file) === lang && files.find(({ name }) => name === path.basename(file));
             if (dictionary) {
-                return query === 'carried'
-                    // With a query the name no longer ends in .json, so the module says itself that it is a script.
-                    ? { code: `export default ${JSON.stringify(dictionary.carried)};`, moduleType: 'js', map: null }
-                    : { code: JSON.stringify(dictionary.shared), map: null };
+                return { code: JSON.stringify(dictionary.shared), map: null };
             }
-            if (!/\.[jt]sx?$/.test(file) || file.includes('/node_modules/') || file.startsWith(path.join(base, 'resources/js/admin'))) {
+            if (!/\.[jt]sx?$/.test(file) || file.includes('/node_modules/')) {
                 return null;
             }
-            const words = files.map(({ name, carried }) => [`/lang/${name}`, linesSaidIn(code, carried)] as const).filter(([, lines]) => Object.keys(lines).length > 0);
+            const everyLine = file === path.join(base, 'resources/js/admin/dictionary.ts');
+            const words = files.map(({ name, carried }) => [`/lang/${name}`, everyLine ? carried : linesSaidIn(code, carried)] as const).filter(([, lines]) => Object.keys(lines).length > 0);
 
+            // Before the module's own code, which may say a line as it runs, and on its first line, so that the others keep their numbers.
             return words.length > 0
-                ? { code: `${code}\nimport { addWords as __addWords } from '@/lib/dictionary';\n__addWords(${JSON.stringify(Object.fromEntries(words))});\n`, map: null }
+                ? { code: `import { addWords as __addWords } from '@/lib/dictionary'; __addWords(${JSON.stringify(Object.fromEntries(words))}); ${code}`, map: null }
                 : null;
         },
     };
