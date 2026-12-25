@@ -4,6 +4,7 @@ namespace Tests;
 
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Database\StoredTime;
 use App\Features\Profile\ProfileVisibilityPolicy;
 use App\Files\FileOwners;
 use App\Files\ImageCache;
@@ -125,6 +126,8 @@ abstract class TestCase extends BaseTestCase
     protected function tearDown(): void
     {
         (new Filesystem)->deleteDirectory($this->imageLockDirectory());
+        // A `migrate` that a test gave a --path of its own ends without the migration that puts this back.
+        StoredTime::inZone(null);
 
         parent::tearDown();
     }

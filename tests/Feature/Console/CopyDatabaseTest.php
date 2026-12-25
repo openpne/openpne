@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Console;
 
+use App\Database\StoredTimeConversion;
 use App\Database\TimesToUtc;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Files\DbBlobFileStorage;
@@ -91,10 +92,11 @@ class CopyDatabaseTest extends TestCase
     public function test_times_part_of_the_way_to_utc_are_not_copied(): void
     {
         $this->temporaryConnection('copy_target');
+        DB::table(StoredTimeConversion::PROGRESS)->updateOrInsert(['table_name' => 'diaries', 'column_name' => 'created_at'], ['zone' => 'Asia/Tokyo', 'state' => 'in_utc']);
         DB::table('migrations')->where('migration', TimesToUtc::MIGRATION)->delete();
 
         $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])
-            ->expectsOutputToContain('part of the way to UTC')
+            ->expectsOutputToContain('Finish `php artisan migrate` there first')
             ->assertFailed();
     }
 

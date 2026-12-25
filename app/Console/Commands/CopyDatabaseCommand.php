@@ -111,8 +111,9 @@ class CopyDatabaseCommand extends Command
             return self::FAILURE;
         }
 
-        if (new TimesToUtc(DB::connection($from), InstantColumns::TABLES)->isUnderWay()) {
-            $this->error("The times in [{$from}] are part of the way to UTC. Finish `php artisan migrate` there first.");
+        $unfinished = new TimesToUtc(DB::connection($from), InstantColumns::TABLES)->unfinished();
+        if ($unfinished !== null) {
+            $this->error("Some of the times in [{$from}] are in UTC and some are not. Finish `php artisan {$unfinished}` there first.");
 
             return self::FAILURE;
         }

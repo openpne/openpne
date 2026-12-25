@@ -37,13 +37,18 @@ final readonly class TimesToUtc
      */
     public static function whenMigrating(MigrationsStarted $event): void
     {
-        if (in_array(self::MIGRATION, app('migrator')->getRepository()->getRan(), true)) {
+        $times = new self(DB::connection(), InstantColumns::TABLES);
+        $unfinished = $times->unfinished();
+        // Any other migration would meet times of both kinds.
+        if ($unfinished !== null && $unfinished !== ($event->method === 'up' ? 'migrate' : 'migrate:rollback')) {
+            throw new RuntimeException("Nothing was changed. Some of the times are in UTC and some are not: finish `php artisan {$unfinished}` first.");
+        }
+        if ($times->isMoved()) {
             StoredTime::inZone(null);
 
             return;
         }
 
-        $times = new self(DB::connection(), InstantColumns::TABLES);
         // Before the older migrations, which would write in the wrong zone too.
         $times->refuseTheFuture($times->begunIn() === null ? $times->newest() : null);
         StoredTime::inZone($times->zone());
@@ -67,10 +72,11 @@ final readonly class TimesToUtc
         return StoredTimeConversion::zoneOf($this->db);
     }
 
-    /** Begun and cut off, so that some of the times are in UTC and some are not. */
-    public function isUnderWay(): bool
+    /** The command that finishes what was cut off and left some of the times in UTC and some not, or null. */
+    public function unfinished(): ?string
     {
-        return $this->begunIn() !== null && ! $this->isMoved();
+        return StoredTimeConversion::unfinished($this->db)
+            ?? ($this->begunIn() !== null && ! $this->isMoved() ? 'migrate' : null);
     }
 
     public function convert(): void

@@ -78,7 +78,9 @@ final readonly class ZoneShift
         $moved = $sqlite ? "datetime({$column}, {$by})" : "{$column} + INTERVAL {$by} SECOND";
 
         // A zero date, whole or in part, stays as it is and so do the ends of the range and what SQLite cannot
-        // read as a time: moving it would give NULL.
-        return "CASE WHEN {$column} BETWEEN '".self::FIRST."' AND '".self::LAST."' THEN COALESCE({$moved}, {$column}) ELSE {$column} END";
+        // read as a time: moving it would give NULL, or on MariaDB an error.
+        $time = "{$column} BETWEEN '".self::FIRST."' AND '".self::LAST."'".($sqlite ? '' : " AND MONTH({$column}) > 0 AND DAYOFMONTH({$column}) > 0");
+
+        return "CASE WHEN {$time} THEN COALESCE({$moved}, {$column}) ELSE {$column} END";
     }
 }

@@ -37,7 +37,6 @@ class TimesToUtcTest extends TestCase
 
     protected function tearDown(): void
     {
-        StoredTime::inZone(null);
         app()->maintenanceMode()->deactivate();
 
         parent::tearDown();
@@ -138,7 +137,7 @@ class TimesToUtcTest extends TestCase
         DB::table('migrations')->where('migration', TimesToUtc::MIGRATION)->delete();
         config(['app.timezone' => 'Europe/London']);
 
-        $this->artisan('openpne:stored-times')->expectsOutputToContain('part of the way to UTC, read as Asia/Tokyo')->assertSuccessful();
+        $this->artisan('openpne:stored-times')->expectsOutputToContain('Run `php artisan migrate` to finish: it keeps to Asia/Tokyo')->assertSuccessful();
         event(new MigrationsStarted('up'));
         $this->assertSame('Asia/Tokyo', StoredTime::zone());
 
@@ -166,6 +165,59 @@ class TimesToUtcTest extends TestCase
         new TimesToUtc(DB::connection(), [])->takeBack();
         $this->assertSame(['2026-12-01 08:00:00', '2026-12-01 09:00:00'], array_values((array) DB::table('diaries')->first(['created_at', 'updated_at'])));
         $this->assertDatabaseCount(StoredTimeConversion::PROGRESS, 0);
+    }
+
+    public function test_a_way_back_cut_off_between_two_tables_is_known_as_one(): void
+    {
+        Diary::factory()->create(['created_at' => '2026-12-01 08:00:00']);
+        $this->move()->convert();
+
+        try {
+            new TimesToUtc(DB::connection(), [], fn (string $line) => str_starts_with($line, 'members') ? throw new RuntimeException('cut off') : null)->takeBack();
+            $this->fail('the way back was to be cut off');
+        } catch (RuntimeException $e) {
+            $this->assertSame('cut off', $e->getMessage());
+        }
+        $this->assertSame(['2026-12-01 08:00:00'], $this->createdAt());
+
+        $this->assertSame('migrate:rollback', $this->move()->unfinished());
+        $this->artisan('openpne:stored-times')->expectsOutputToContain('Run `php artisan migrate:rollback` to finish')->assertSuccessful();
+        foreach ([fn () => event(new MigrationsStarted('up')), fn () => $this->move()->convert()] as $forward) {
+            try {
+                $forward();
+                $this->fail('it went forward from the middle of the way back');
+            } catch (RuntimeException $e) {
+                $this->assertStringContainsString('migrate:rollback', $e->getMessage());
+            }
+        }
+
+        event(new MigrationsStarted('down'));
+        $this->move()->takeBack();
+        $this->assertNull($this->move()->unfinished());
+        $this->assertDatabaseCount(StoredTimeConversion::PROGRESS, 0);
+    }
+
+    public function test_a_way_back_does_not_start_from_the_middle_of_the_way_there(): void
+    {
+        Diary::factory()->create(['created_at' => '2026-12-01 08:00:00']);
+        $this->move()->convert();
+        DB::table(StoredTimeConversion::PROGRESS)->where('table_name', 'group_topics')->update(['state' => 'to_utc']);
+
+        foreach ([fn () => event(new MigrationsStarted('down')), fn () => $this->move()->takeBack()] as $back) {
+            try {
+                $back();
+                $this->fail('it went back from the middle of the way there');
+            } catch (RuntimeException $e) {
+                $this->assertStringContainsString('`php artisan migrate`', $e->getMessage());
+            }
+            $this->assertSame(['2026-11-30 23:00:00'], $this->createdAt());
+        }
+
+        // Cut off between two tables: every mark says that its column is done, and the migration has not run.
+        DB::table(StoredTimeConversion::PROGRESS)->update(['state' => 'in_utc']);
+        DB::table('migrations')->where('migration', TimesToUtc::MIGRATION)->delete();
+        $this->expectExceptionMessage('finish `php artisan migrate` first');
+        event(new MigrationsStarted('down'));
     }
 
     public function test_a_date_with_zeros_stays_and_does_not_stop_the_rest(): void

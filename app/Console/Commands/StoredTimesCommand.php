@@ -29,8 +29,9 @@ class StoredTimesCommand extends Command
         }
 
         $from = $times->begunIn();
-        if ($times->isUnderWay()) {
-            $this->line("The times are part of the way to UTC, read as {$from}. Run `php artisan migrate` to go on: it keeps to {$from}, whatever .env says now.");
+        $unfinished = $times->unfinished();
+        if ($unfinished !== null) {
+            $this->line("Some of the times are in UTC and some are not yet, read as {$from}. Run `php artisan {$unfinished}` to finish: it keeps to {$from}, whatever .env says now.");
 
             return self::SUCCESS;
         }

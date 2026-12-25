@@ -47,13 +47,6 @@ class StoredTimesTest extends TestCase
         $this->siteIn('Asia/Tokyo');
     }
 
-    protected function tearDown(): void
-    {
-        StoredTime::inZone(null);
-
-        parent::tearDown();
-    }
-
     public function test_every_time_column_is_an_instant_listed_as_one_or_a_day(): void
     {
         $columns = [];

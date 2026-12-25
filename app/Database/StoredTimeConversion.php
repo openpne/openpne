@@ -39,15 +39,13 @@ final readonly class StoredTimeConversion
     public function toUtc(array $tables): void
     {
         $this->makeProgressTable();
+        if (self::under($this->db, self::TO_WALL)) {
+            throw new RuntimeException('The times are part of the way back from UTC. Finish `php artisan migrate:rollback` first.');
+        }
 
         $this->allowingZeroDates(function () use ($tables): void {
             foreach ($this->present($tables) as $table => $columns) {
-                $known = $this->progress($table);
-                $states = $known->pluck('state', 'column_name');
-                if ($states->contains(self::TO_WALL)) {
-                    throw new RuntimeException("The times of [{$table}] are part of the way back to {$known[0]->zone}. Finish `php artisan migrate:rollback` first.");
-                }
-
+                $states = $this->progress($table)->pluck('state', 'column_name');
                 $this->move($table, $states->filter(static fn (string $state): bool => $state === self::TO_UTC)->keys()->all(), self::TO_UTC);
                 $this->move($table, array_values(array_diff($columns, $states->keys()->all())), self::TO_UTC);
             }
@@ -60,17 +58,19 @@ final readonly class StoredTimeConversion
         if (! $this->db->getSchemaBuilder()->hasTable(self::PROGRESS)) {
             return;
         }
+        if (self::under($this->db, self::TO_UTC)) {
+            throw new RuntimeException('The times are part of the way to UTC. Finish `php artisan migrate` first.');
+        }
+
+        // All at once and before the first table, so that a way back cut off between two tables shows as one.
+        $this->db->table(self::PROGRESS)->where('state', self::IN_UTC)->update(['state' => self::TO_WALL]);
 
         $this->allowingZeroDates(function (): void {
             foreach ($this->db->table(self::PROGRESS)->useWritePdo()->distinct()->orderBy('table_name')->pluck('table_name') as $table) {
-                $known = $this->progress($table);
-                if ($known->contains('state', self::TO_UTC)) {
-                    throw new RuntimeException("The times of [{$table}] are part of the way to UTC. Finish `php artisan migrate` first.");
-                }
-
-                $back = new self($this->db, new DateTimeZone($known[0]->zone), $this->told, $this->rows);
-                foreach ($known->groupBy('state') as $columns) {
-                    $back->move($table, $columns->pluck('column_name')->all(), self::TO_WALL);
+                $marks = $this->progress($table);
+                if ($marks->isNotEmpty()) {
+                    new self($this->db, new DateTimeZone($marks[0]->zone), $this->told, $this->rows)
+                        ->move($table, $marks->pluck('column_name')->all(), self::TO_WALL);
                 }
             }
         });
@@ -82,6 +82,22 @@ final readonly class StoredTimeConversion
         return $db->getSchemaBuilder()->hasTable(self::PROGRESS)
             ? $db->table(self::PROGRESS)->useWritePdo()->value('zone')
             : null;
+    }
+
+    /** The command that finishes a move or a way back that was cut off within a table, or null. */
+    public static function unfinished(Connection $db): ?string
+    {
+        return match (true) {
+            self::zoneOf($db) === null => null,
+            self::under($db, self::TO_WALL) => 'migrate:rollback',
+            self::under($db, self::TO_UTC) => 'migrate',
+            default => null,
+        };
+    }
+
+    private static function under(Connection $db, string $state): bool
+    {
+        return $db->table(self::PROGRESS)->useWritePdo()->where('state', $state)->exists();
     }
 
     /**
@@ -180,8 +196,6 @@ final readonly class StoredTimeConversion
             $this->db->table(self::PROGRESS)->insertOrIgnore(array_map(fn (string $column): array => [
                 'table_name' => $table, 'column_name' => $column, 'zone' => $this->zone->getName(), 'state' => $state, 'after_key' => null,
             ], $columns));
-        } else {
-            $this->marks($table, $columns)->where('state', self::IN_UTC)->update(['state' => $state]);
         }
 
         $rows = $this->marks($table, $columns)->orderBy('column_name')->lockForUpdate()->get();

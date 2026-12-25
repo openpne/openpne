@@ -109,7 +109,8 @@ Up to 4.0.0-alpha.5 the database held the site's wall clock. One migration
 - **`file_bin` is not moved.** Nothing reads its times, and rewriting its rows would write every uploaded
   file into the binary log.
 - **Back**: `migrate:rollback` moves every column that was moved back to the zone it was read in, and says so
-  when that is not `APP_TIMEZONE` any more.
+  when that is not `APP_TIMEZONE` any more. A move and a way back that were cut off have to be finished before
+  the other begins; `openpne:stored-times` names the command.
 
 A table that a later release adds holds UTC from the start. It is added to `InstantColumns` with its columns,
 and nothing is taken out of there: a site that updates across the move needs the whole list.
