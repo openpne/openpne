@@ -138,7 +138,8 @@ export function EntryRow({ href, author, group, content, contentLines = 1, bylin
         <div className={cn('min-w-0 flex-1', metaBelowOnPhone && 'max-sm:flex max-sm:flex-col')}>
             {/* `contents` makes the name and the meta items of the column, so the meta can be ordered last. */}
             <div className={cn('flex min-h-5 min-w-0 flex-wrap items-center gap-x-4 overflow-x-clip', metaBelowOnPhone && 'max-sm:contents max-sm:overflow-x-visible')}>
-                <span className={cn('flex min-h-5 items-center gap-1.5', yieldingName, metaBelowOnPhone && 'max-sm:grow-0 max-sm:basis-auto')}>
+                {/* In a column a basis is a height. The one for an AI account's name needs an answer of its own, `has-` outweighing `max-sm:`. */}
+                <span className={cn('flex min-h-5 items-center gap-1.5', yieldingName, metaBelowOnPhone && 'max-sm:grow-0 max-sm:basis-auto max-sm:has-data-ai-chip:basis-auto')}>
                     <span className="truncate text-sm text-foreground">{subjectName}</span>
                     <AiChip isAi={author?.isAi ?? false} />
                 </span>
