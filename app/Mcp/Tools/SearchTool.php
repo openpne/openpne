@@ -78,6 +78,11 @@ class SearchTool extends McpTool
         return Response::structured(McpSearchSerializer::results($kind, $search($member, $kind, $terms, $before), $member, $terms));
     }
 
+    protected function hasSomethingToOffer(): bool
+    {
+        return self::kinds() !== [];
+    }
+
     /** @return list<string> */
     private static function kinds(): array
     {

@@ -38,8 +38,10 @@ final class Connections
                     'clientName' => (string) $latest->client?->name,
                     'host' => (string) parse_url((string) ($latest->client?->redirect_uris[0] ?? ''), PHP_URL_HOST),
                     'actor' => (int) $latest->user_id === (int) $viewer->getKey() ? null : MemberRefSerializer::ref($subjects[(int) $latest->user_id]),
-                    'readOnly' => ! in_array(McpAbilities::WRITE, (array) $latest->scopes, true),
-                    'withoutMessages' => McpAbilities::leavesMessagesOut((array) $latest->scopes),
+                    // What the pair cannot do is what none of its tokens can: connecting again leaves an earlier one alive.
+                    'readOnly' => $tokens->every(fn (Token $token): bool => ! in_array(McpAbilities::WRITE, (array) $token->scopes, true)),
+                    'withoutMessages' => (int) $latest->user_id === (int) $viewer->getKey()
+                        && $tokens->every(fn (Token $token): bool => McpAbilities::leavesMessagesOut((array) $token->scopes)),
                     'older' => McpAbilities::isOlderGrant((array) $latest->scopes),
                     'lastRenewedAt' => $latest->created_at?->toIso8601String(),
                 ];

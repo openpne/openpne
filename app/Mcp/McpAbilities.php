@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp;
 
+use App\Mcp\OAuth\TokenController;
 use App\Models\Member;
 
 /**
@@ -31,10 +32,14 @@ final class McpAbilities
         return [self::READ, ...($readOnly ? [] : [self::WRITE]), self::MEMBER, ...($messages ? [self::MESSAGES] : [])];
     }
 
-    /** A grant from before the choice was offered had them, and keeps them. */
+    /**
+     * A grant from before the choice was offered had them, and keeps them. A client cannot make a newer one look older
+     * ({@see TokenController}).
+     */
     public static function reachesMessages(Member $member): bool
     {
-        return $member->tokenCan(self::MESSAGES) || ! $member->tokenCan(self::MEMBER);
+        // What is written to an AI account is written to an AI.
+        return $member->isAiAccount() || $member->tokenCan(self::MESSAGES) || ! $member->tokenCan(self::MEMBER);
     }
 
     /** @param  array<int, string>  $abilities  as a token's row holds them */

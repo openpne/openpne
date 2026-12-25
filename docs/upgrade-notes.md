@@ -207,6 +207,9 @@ the rest. Class names leave out the leading `App\`.
   `BEFORE_MEMBER` in `ToolDeclarationTest`. One that reads direct messages and does not extend `DirectMessageTool` has to return
   `true` from `readsMessages()`, or it reads them for a person who chose, on connecting, that they are not to be read.
 
+- **`AiAccount\Actions\IssueMcpToken`** and **`Notifications\Queries\CountUnreadNotifications`** take one more optional argument,
+  which a class of the site's own that extends one needs too.
+
 ## 4.0.0-alpha.5
 
 - **`Features\GroupEvent\Actions\ToggleParticipation`** is `SetParticipation`, which takes a third

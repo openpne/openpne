@@ -53,6 +53,12 @@ abstract class McpTool extends Tool
         return [];
     }
 
+    /** False where the settings leave the tool with nothing to serve. */
+    protected function hasSomethingToOffer(): bool
+    {
+        return true;
+    }
+
     /**
      * The arguments as every site takes them; schema() may narrow them to what this site offers.
      *
@@ -84,6 +90,7 @@ abstract class McpTool extends Tool
 
         return array_all($this->features(), fn (Feature $feature): bool => $feature->enabled())
             && ($any === [] || array_any($any, fn (Feature $feature): bool => $feature->enabled()))
+            && $this->hasSomethingToOffer()
             && (! $this->asMember() || self::tokenCarries([McpAbilities::MEMBER, ...($this->writes() ? [McpAbilities::WRITE] : [])]))
             && (! $this->readsMessages() || self::tokenReachesMessages())
             && (! $this->onlyAsThePerson() || self::speaksForAPerson());

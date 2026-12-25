@@ -38,13 +38,21 @@ class MarkNotificationsReadTool extends NotificationTool
             return $refused;
         }
 
+        /** @var array{notification_ids?: list<string>|null, all?: bool|null} $validated */
         $validated = $request->validate([
-            'notification_ids' => ['required_without:all', 'prohibits:all', 'array', 'list', 'min:1', 'max:'.self::MAX_IDS],
+            'notification_ids' => ['sometimes', 'nullable', 'array', 'list', 'max:'.self::MAX_IDS],
             'notification_ids.*' => ['required', 'string', 'uuid'],
-            'all' => ['sometimes', 'accepted'],
+            'all' => ['sometimes', 'nullable', 'boolean'],
         ]);
+        $ids = $validated['notification_ids'] ?? [];
+        $all = (bool) ($validated['all'] ?? false);
 
-        $mark($member, isset($validated['all']) ? null : $validated['notification_ids'], self::leftOut());
+        // Neither is not taken for all: a client that lost its list would clear the member's.
+        if ($all === ($ids !== [])) {
+            return Response::error('Name the notifications in notification_ids, or, to mark every one of them, send all as true and no ids.');
+        }
+
+        $mark($member, $all ? null : $ids, self::leftOut());
 
         return Response::structured(['unreadCount' => $unread($member, self::leftOut())]);
     }

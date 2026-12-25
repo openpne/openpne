@@ -51,7 +51,10 @@ class ListNotificationsTool extends NotificationTool
         $rows = ($validated['unread_only'] ?? false) ? $member->unreadNotifications() : $member->notifications();
         $page = StreamQuery::older(VisibleNotifications::apply($rows, self::leftOut()), $before, self::PAGE);
 
-        return Response::structured(McpNotificationSerializer::page($page, $unread($member, self::leftOut()), $member));
+        // The sentences are the member's to read, in the language of their screens; this endpoint has no session to set it.
+        $answer = $this->inLanguageOf($member, fn (): array => McpNotificationSerializer::page($page, $unread($member, self::leftOut()), $member));
+
+        return Response::structured($answer);
     }
 
     /** @return array<string, int> */

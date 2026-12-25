@@ -39,7 +39,7 @@ final class ToolReference
             '',
             '- Every call needs a token with the `'.McpAbilities::READ.'` ability. A tool that writes also needs `'.McpAbilities::WRITE.'`, and refuses a token without it before reading any argument, unless the next line has it left out.',
             '- A tool that lists `'.McpAbilities::MEMBER.'` is offered only to a token that carries it, and one of them that writes only to a token that carries `'.McpAbilities::WRITE.'` too. Every token and connection made since this version has that ability; an older one goes on with the tools it had, and gains the others by being made again.',
-            '- A tool that lists `'.McpAbilities::MESSAGES.'` is left out for a connection whose person did not let it use their direct messages. A token or connection from before that choice has them.',
+            '- A tool that lists `'.McpAbilities::MESSAGES.'` is left out for a connection whose person did not let it use their direct messages. An AI account has its own, and so does a token without `'.McpAbilities::MEMBER.'`, which is from before that choice.',
             '- The whole endpoint is behind the `'.Feature::Mcp->value.'` feature switch. A tool is offered only while every switch listed for it is on as well, or one of them where it says "any of".',
             '- Objects in an answer may gain keys in later versions.',
             '',

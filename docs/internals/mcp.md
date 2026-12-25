@@ -58,7 +58,8 @@ Four abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)):
   ability it is missing when it tries to write.
 - **`mcp:member` gates each tool added since it exists** (marked `#[AsMember]`). Every mint and every
   consent since then grants it, read-only ones too, and nothing adds it to a token that lacks it: a
-  refresh hands out the scopes its grant had. So an update never widens what an existing connection may
+  refresh hands out the scopes its grant had, whatever `scope` the client
+  names ([`TokenController`](../../app/Mcp/OAuth/TokenController.php)): a client that could drop this one would pass for older. So an update never widens what an existing connection may
   do; the person connects again, and reads on that screen what they are granting. `McpTool::shouldRegister()`
   leaves these tools out for a token without the ability, and the writing ones out for one that may only
   read. A tool left out of tools/list is unknown to tools/call as well, so there is no second check. A new
@@ -70,7 +71,8 @@ Four abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)):
   the person connects as themselves. An AI account always has it: what is written to it is written to an AI. Without it
   the direct-message tools are left out (`McpTool::readsMessages()`), `search` does not offer the kind, and the
   notifications of a message, which quote it, are neither listed, counted nor marked. A token without `mcp:member` is
-  from before the choice and keeps what it had. `openpne:mcp:token --without-messages` mints one without.
+  from before the choice and keeps what it had. `openpne:mcp:token --without-messages` mints one for
+  a person without.
 
 A **wildcard (`['*']`) token passes the ability gate** — Sanctum answers every `can()` with true for
 one. Neither mint path can produce one (the abilities are not an argument to either), nor can a

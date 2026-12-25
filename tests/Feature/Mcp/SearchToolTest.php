@@ -137,6 +137,11 @@ class SearchToolTest extends McpTestCase
         $this->assertNotContains('message', app(SearchTool::class)->toArray()['inputSchema']['properties']['kind']['enum']);
         $this->search('message')->assertHasErrors();
         $this->search('talk')->assertOk();
+
+        foreach ([Feature::Diary, Feature::Timeline, Feature::Group] as $feature) {
+            $this->setSnsSetting($feature->settingKey(), false);
+        }
+        $this->assertFalse(app(SearchTool::class)->shouldRegister(), 'Nothing is left to search.');
     }
 
     public function test_a_keyword_the_screen_refuses_is_refused(): void

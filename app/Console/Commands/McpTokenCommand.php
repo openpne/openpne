@@ -44,6 +44,12 @@ class McpTokenCommand extends Command
     {
         $member = $selector->member();
 
+        if ($member->isAiAccount() && $this->option('without-messages')) {
+            $this->error('An AI account always reaches its own direct messages.');
+
+            return self::FAILURE;
+        }
+
         try {
             $token = $issue($selector, (bool) $this->option('read-only'), messages: ! $this->option('without-messages'));
         } catch (AiAccountActionException $e) {

@@ -117,8 +117,8 @@ final class ConsentPage
             'choice' => [
                 'actor' => is_string($actor = $request->old('actor')) ? $actor : null,
                 'name' => is_string($name = $request->old('name')) ? $name : '',
-                'readOnly' => (bool) $request->old('read_only'),
-                'messages' => (bool) $request->old('messages'),
+                'readOnly' => $request->old('read_only') === '1',
+                'messages' => $request->old('messages') === '1',
             ],
             'offersMessages' => Feature::DirectMessage->enabled(),
             // A plain form, not an Inertia visit: the approval answers with a redirect to the client,

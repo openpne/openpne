@@ -13,6 +13,7 @@ use App\Mcp\Tools\MarkNotificationsReadTool;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
+use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Support\Feature;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
@@ -68,6 +69,25 @@ class NotificationToolsTest extends McpTestCase
         $this->assertSame(1, $this->me->unreadNotifications()->count(), 'Listing marks nothing.');
     }
 
+    public function test_it_is_told_in_the_language_of_the_member(): void
+    {
+        $this->told();
+        $this->me->forceFill(['locale' => 'en'])->save();
+
+        $this->assertSame($this->other->name.' posted to the timeline.', $this->listed()['notifications'][0]['text']);
+        $this->assertSame('ja', app()->getLocale());
+    }
+
+    public function test_a_mention_in_a_talk_names_its_group(): void
+    {
+        $group = $this->group();
+        $message = $this->say($group, $this->other, 'Hi');
+        $this->me->notifications()->create(['id' => (string) Str::uuid(), 'type' => GroupTalkMentionedNotification::class, 'data' => ['kind' => 'group_talk_mention', 'message_id' => $message->getKey(), 'group_id' => $group->getKey(), 'author_id' => $this->other->getKey()]]);
+
+        $row = $this->listed()['notifications'][0];
+        $this->assertSame(['talk-message', $message->getKey(), $group->getKey()], [$row['about'], $row['aboutId'], $row['groupId']]);
+    }
+
     public function test_what_can_no_longer_be_read_is_not_quoted(): void
     {
         $this->told()->update(['visibility' => Visibility::Private]);
@@ -83,7 +103,7 @@ class NotificationToolsTest extends McpTestCase
         $theirs->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'x', 'data' => ['kind' => 'x']]);
         [$first, $second] = $this->listed()['notifications'];
 
-        OpenPneServer::tool(MarkNotificationsReadTool::class, ['notification_ids' => [$first['notificationId'], $theirs->notifications()->sole()->getKey()]])
+        OpenPneServer::tool(MarkNotificationsReadTool::class, ['all' => false, 'notification_ids' => [$first['notificationId'], $theirs->notifications()->sole()->getKey()]])
             ->assertOk()->assertStructuredContent(['unreadCount' => 1]);
 
         $this->assertSame(1, $theirs->unreadNotifications()->count());
@@ -96,7 +116,7 @@ class NotificationToolsTest extends McpTestCase
         $this->told();
         $this->told();
 
-        foreach ([[], ['all' => false], ['notification_ids' => []], ['notification_ids' => ['x']], ['notification_ids' => [(string) Str::uuid()], 'all' => true]] as $arguments) {
+        foreach ([[], ['all' => false], ['all' => null, 'notification_ids' => null], ['notification_ids' => []], ['notification_ids' => ['x']], ['notification_ids' => [(string) Str::uuid()], 'all' => true]] as $arguments) {
             OpenPneServer::tool(MarkNotificationsReadTool::class, $arguments)->assertHasErrors();
         }
         $this->assertSame(2, $this->me->unreadNotifications()->count());

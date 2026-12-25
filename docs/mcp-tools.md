@@ -8,7 +8,7 @@ The tools the MCP server at `/mcp` has in this version of OpenPNE. A site offers
 
 - Every call needs a token with the `mcp:read` ability. A tool that writes also needs `mcp:write`, and refuses a token without it before reading any argument, unless the next line has it left out.
 - A tool that lists `mcp:member` is offered only to a token that carries it, and one of them that writes only to a token that carries `mcp:write` too. Every token and connection made since this version has that ability; an older one goes on with the tools it had, and gains the others by being made again.
-- A tool that lists `mcp:messages` is left out for a connection whose person did not let it use their direct messages. A token or connection from before that choice has them.
+- A tool that lists `mcp:messages` is left out for a connection whose person did not let it use their direct messages. An AI account has its own, and so does a token without `mcp:member`, which is from before that choice.
 - The whole endpoint is behind the `mcp` feature switch. A tool is offered only while every switch listed for it is on as well, or one of them where it says "any of".
 - Objects in an answer may gain keys in later versions.
 
@@ -409,6 +409,7 @@ What the site has told you, the newest first: comments, replies, mentions, react
   - `read` (boolean)
   - `about` (string, one of `friend-requests`, `member`, `direct-message`, `diary`, `topic`, `event`, `group`, `group-join-requests`, `talk-message`, `talk-room`, `timeline-post`, `ai-accounts`, `none`): What it leads to.
   - `aboutId` (integer or null): The id of that. For a talk-room it is the group's, and a direct-message is read by memberId.
+  - `groupId` (integer or null): The group it happened in, where it names one; read-talk-messages takes it with a talk-message.
   - `memberId` (integer or null): Who did it, the latest one where there are several.
   - `memberName` (string or null)
   - `memberIsAi` (boolean or null)

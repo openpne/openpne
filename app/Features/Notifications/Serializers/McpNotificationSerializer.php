@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications\Serializers;
 
+use App\Features\Notifications\NotificationPreview;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\NotificationTargetType;
 use App\Models\Member;
@@ -47,6 +48,7 @@ class McpNotificationSerializer
             'read' => $shown['read'],
             'about' => self::about($target?->type),
             'aboutId' => $target === null || $target->id === 0 ? null : $target->id,
+            'groupId' => NotificationPreview::id($row->data, 'group_id'),
             'memberId' => $shown['actor']['id'] ?? null,
             'memberName' => $shown['actor']['name'] ?? null,
             'memberIsAi' => $shown['actor']['isAi'] ?? null,
@@ -85,6 +87,7 @@ class McpNotificationSerializer
                 'read' => $schema->boolean()->required(),
                 'about' => $schema->string()->enum(array_map(self::about(...), [...NotificationTargetType::cases(), null]))->required()->description('What it leads to.'),
                 'aboutId' => $schema->integer()->nullable()->required()->description('The id of that. For a talk-room it is the group\'s, and a direct-message is read by memberId.'),
+                'groupId' => $schema->integer()->nullable()->required()->description('The group it happened in, where it names one; read-talk-messages takes it with a talk-message.'),
                 'memberId' => $schema->integer()->nullable()->required()->description('Who did it, the latest one where there are several.'),
                 'memberName' => $schema->string()->nullable()->required(),
                 'memberIsAi' => $schema->boolean()->nullable()->required(),
