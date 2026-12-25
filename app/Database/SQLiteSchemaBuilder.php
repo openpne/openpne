@@ -2,6 +2,7 @@
 
 namespace App\Database;
 
+use Closure;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Schema\SQLiteBuilder;
 use LogicException;
@@ -30,19 +31,49 @@ class SQLiteSchemaBuilder extends SQLiteBuilder
         $this->refuseUnsafeRebuild($blueprint, $statements, $schema, $table, $triggers);
         $before = $this->highWaterMark($schema, $table);
 
-        try {
-            foreach ($statements as $statement) {
-                if (preg_match('/^alter table \S*__temp__\S* rename to /', $statement) === 1) {
-                    $this->renameUnchecked($statement);
-                } else {
-                    $this->connection->statement($statement);
+        $this->atOnce($statements, function () use ($statements, $before, $blueprint, $schema, $table, $triggers): void {
+            try {
+                foreach ($statements as $statement) {
+                    if (preg_match('/^alter table \S*__temp__\S* rename to /', $statement) === 1) {
+                        $this->renameUnchecked($statement);
+                    } else {
+                        $this->connection->statement($statement);
+                    }
                 }
+            } finally {
+                if ($before !== null) {
+                    $this->restore($schema, $this->currentName($blueprint, $schema, $table), $before);
+                }
+                $this->restoreTriggers($schema, $table, $triggers);
             }
+        });
+    }
+
+    /**
+     * All of a Blueprint or nothing: a rebuild that is cut off would leave a copy the next run stops at, and between its last two steps no table at all.
+     * The pragma among a rebuild's own statements does nothing inside a transaction, so the foreign keys are turned off before it opens.
+     *
+     * @param  list<string>  $statements
+     */
+    private function atOnce(array $statements, Closure $build): void
+    {
+        if ($this->connection->transactionLevel() > 0) {
+            $build();
+
+            return;
+        }
+
+        $foreignKeys = $this->rebuilds($statements) && $this->connection->scalar('PRAGMA foreign_keys');
+        if ($foreignKeys) {
+            $this->connection->statement('PRAGMA foreign_keys = 0');
+        }
+
+        try {
+            $this->connection->transaction($build);
         } finally {
-            if ($before !== null) {
-                $this->restore($schema, $this->currentName($blueprint, $schema, $table), $before);
+            if ($foreignKeys) {
+                $this->connection->statement('PRAGMA foreign_keys = 1');
             }
-            $this->restoreTriggers($schema, $table, $triggers);
         }
     }
 

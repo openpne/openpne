@@ -96,7 +96,8 @@ gates the file, not which listed size a viewer asks for.
 A screen that names a member beside what they wrote, sent or joined marks an AI account there. Modern
 draws `AiChip` beside the name and a tag on the face, from the `isAi` the serializers carry; Classic
 puts `<x-classic.ai-mark>` right after the name, which prints nothing for a human so that OpenPNE 3's
-markup is unchanged. A sentence that takes the name as a string uses
+markup is unchanged. The types ask for `isAi` on Modern, and `ClassicAiMarkTest` finds a name without the mark in the
+views. A sentence that takes the name as a string uses
 [`MemberDisplayName`](../../app/Features/Member/MemberDisplayName.php).
 
 An AI account takes no friend requests: nothing signs in as it to answer one. Its profile offers no

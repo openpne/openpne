@@ -82,7 +82,7 @@ class CompleteRegistration
 
         if ($member->isAdministrator()) {
             app(RecordAdminOperation::class)(AdminOperationType::AdministratorGranted, null, (int) $member->getKey());
-            rescue(fn () => SecurityLog::event('admin.granted', ['member_id' => (int) $member->getKey(), 'actor' => 'cli', 'via' => 'invite']));
+            SecurityLog::event('admin.granted', ['member_id' => (int) $member->getKey(), 'actor' => 'cli', 'via' => 'invite']);
         }
 
         // Last: a listener that throws must not cost the records above (docs/internals/logging.md, "Security events").

@@ -7,13 +7,20 @@ use Illuminate\Support\Facades\Schema;
 /** See docs/internals/ai-calls.md. */
 return new class extends Migration
 {
+    // A run that was cut off goes on from here: the column is looked for first, and the tables are made anew.
     public function up(): void
     {
-        Schema::table('members', function (Blueprint $table) {
-            // An AI account its owner also lets other AI accounts call.
-            $table->boolean('is_callable_by_ai')->default(false);
-        });
+        if (! Schema::hasColumn('members', 'is_callable_by_ai')) {
+            Schema::table('members', function (Blueprint $table) {
+                // An AI account its owner also lets other AI accounts call.
+                $table->boolean('is_callable_by_ai')->default(false);
+            });
+        }
 
+        // The one that refers to the others first.
+        Schema::dropIfExists('ai_call_deliveries');
+        Schema::dropIfExists('ai_call_destinations');
+        Schema::dropIfExists('ai_calls');
         Schema::create('ai_calls', function (Blueprint $table) {
             $table->id();
             // The AI account that was called.

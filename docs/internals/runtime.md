@@ -21,6 +21,17 @@ needs, runs with the site in maintenance mode (`php artisan down`): neither vers
 run against the other's table ([group-boards.md](group-boards.md#the-board-key-is-bumped_at) is
 one).
 
+A migration can be run again after it was cut off at any point, by a shared host's time limit for one: until it is
+through, every request answers 503. MySQL and MariaDB commit each statement by itself, and finish a long
+`ALTER TABLE` after the client is gone, so a run started again at once can fail until that is over. So
+each step looks first whether it is done: `Schema::hasColumn()` before a column, `Schema::hasIndex()` before an
+index, each in a `Schema::table()` of its own, and `Schema::dropIfExists()` before a new table.
+`InterruptedMigrationTest` cuts each migration that is not released yet after each of its statements, the last
+included, and runs it again. What a migration does to rows needs a test of its own.
+
+On SQLite a Blueprint outside a transaction is one transaction (`App\Database\SQLiteSchemaBuilder`), so a
+rebuild that is cut off leaves the table as it was.
+
 ## OAuth signing keys
 
 An AI client that signs in rather than pasting a token ([mcp.md](mcp.md), "Signing in from a
@@ -291,8 +302,7 @@ where the engine would not:
   ([changing-database-engine.md](../changing-database-engine.md#copying-the-database)).
 - On SQLite, Laravel rebuilds a table to apply `change()`, an added or dropped foreign key, a
   primary key change, or (before SQLite 3.35) `dropColumn()`, and the rebuild resets the mark to
-  the highest id left. `App\Database\SQLiteConnection` restores it after each schema Blueprint,
-  failed ones included, so an insert later in the same migration does not reuse an id. Only a
+  the highest id left. `App\Database\SQLiteSchemaBuilder` restores it after each schema Blueprint, so an insert later in the same migration does not reuse an id. Only a
   rebuild inside one Blueprint is covered: a migration that rebuilds a table across several
   (creating a copy, copying the rows, dropping the original, renaming the copy) or in raw SQL
   restores the mark itself.
@@ -305,8 +315,7 @@ restore, which is one reason an update runs in maintenance mode ([updating.md](.
 ## Triggers
 
 On SQLite some rules that MySQL holds as a `CHECK` are triggers, and the rebuild above drops the
-table's triggers. `App\Database\SQLiteSchemaBuilder` puts them back after the Blueprint, failed ones
-included, as long as the table is there. Before the first statement it refuses two kinds of rebuild:
+table's triggers. `App\Database\SQLiteSchemaBuilder` puts them back after the Blueprint, as long as the table is there. Before the first statement it refuses two kinds of rebuild:
 
 - **Inside a transaction with foreign keys on**, of a table that another one, or the table itself, refers to. SQLite ignores the
   pragma that turns them off there, so the rebuild's `DROP TABLE` would delete or clear the referring

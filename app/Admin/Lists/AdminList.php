@@ -9,6 +9,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * A list screen is its query, what can be searched, sorted and filtered, and a row; reading those from
@@ -104,7 +105,7 @@ abstract class AdminList
     {
         $value = $request->query($name);
 
-        return is_string($value) ? mb_substr(trim($value), 0, self::MAX_SEARCH_LENGTH) : '';
+        return is_string($value) ? mb_substr(Str::trim($value), 0, self::MAX_SEARCH_LENGTH) : '';
     }
 
     /** @return list<string> split at spaces, full-width ones included, but for those inside quotation marks */

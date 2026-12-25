@@ -303,7 +303,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         $body = (string) app(SnsSettingService::class)->get(SnsSettingKey::LoginMessage);
 
-        if (trim($body) === '') {
+        if (Str::trim($body) === '') {
             return null;
         }
 

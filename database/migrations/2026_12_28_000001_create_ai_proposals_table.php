@@ -7,13 +7,20 @@ use Illuminate\Support\Facades\Schema;
 /** See docs/internals/ai-proposals.md. */
 return new class extends Migration
 {
+    // A run that was cut off goes on from here: each step looks first, and a table is made anew.
     public function up(): void
     {
-        Schema::table('members', function (Blueprint $table) {
-            // An AI account an administrator lets propose, and since when.
-            $table->dateTime('proposes_since')->nullable()->index();
-        });
+        if (! Schema::hasColumn('members', 'proposes_since')) {
+            Schema::table('members', function (Blueprint $table) {
+                // An AI account an administrator lets propose, and since when.
+                $table->dateTime('proposes_since')->nullable();
+            });
+        }
+        if (! Schema::hasIndex('members', ['proposes_since'])) {
+            Schema::table('members', fn (Blueprint $table) => $table->index('proposes_since'));
+        }
 
+        Schema::dropIfExists('ai_proposals');
         Schema::create('ai_proposals', function (Blueprint $table) {
             $table->id();
             $table->foreignId('proposer_id')->index()->constrained('members')->cascadeOnDelete();

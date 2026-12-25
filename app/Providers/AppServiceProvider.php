@@ -101,6 +101,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Translation\Translator;
 use Illuminate\Validation\Rules\Password;
 use Inertia\ResponseFactory as InertiaResponseFactory;
@@ -378,7 +379,7 @@ class AppServiceProvider extends ServiceProvider
         }
         $keyword = $request->query('keyword');
 
-        return ! is_string($keyword) || trim($keyword) === '';
+        return ! is_string($keyword) || Str::trim($keyword) === '';
     }
 
     /**

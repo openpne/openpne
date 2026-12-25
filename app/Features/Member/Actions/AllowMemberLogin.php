@@ -17,9 +17,9 @@ class AllowMemberLogin
         $member->save();
 
         app(RecordAdminOperation::class)(AdminOperationType::MemberUnbanned, $actor, (int) $member->getKey());
-        rescue(fn () => SecurityLog::event('member.unbanned', [
+        SecurityLog::event('member.unbanned', [
             'member_id' => $member->getKey(),
             'admin_member_id' => $actor->getKey(),
-        ]));
+        ]);
     }
 }

@@ -175,7 +175,7 @@ final readonly class ProposableSetting
                 'off' => false,
                 default => throw new ProposalRefused('Give on or off.'),
             },
-            'checks' => array_map(trim(...), explode(',', $written)),
+            'checks' => array_map(Str::trim(...), explode(',', $written)),
             default => $written,
         };
         $validator = Validator::make(['value' => $value], ['value' => $this->field->rules], attributes: ['value' => $this->key->label()]);

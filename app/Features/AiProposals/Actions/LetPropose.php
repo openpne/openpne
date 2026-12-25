@@ -40,11 +40,11 @@ class LetPropose
                 [ProposalLeave::Settings, true] => AdminOperationType::ProposingSettingsAllowed,
                 [ProposalLeave::Settings, false] => AdminOperationType::ProposingSettingsStopped,
             }, $actor, (int) $account->getKey());
-            rescue(fn () => SecurityLog::event($may ? 'ai_proposal.account_allowed' : 'ai_proposal.account_stopped', [
+            SecurityLog::event($may ? 'ai_proposal.account_allowed' : 'ai_proposal.account_stopped', [
                 'member_id' => $account->getKey(),
                 'about' => strtolower($about->name),
                 'admin_member_id' => $actor->getKey(),
-            ]));
+            ]);
         }
 
         return $changed;

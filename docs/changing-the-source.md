@@ -81,6 +81,7 @@ How a part of OpenPNE works is in [`internals/`](internals): read the page for t
 - **A table**: its model needs `use App\Models\Concerns\StoresTimesInUtc;`, with or without times in it, and each of its
   columns that holds a time a line in `App\Database\InstantColumns`. A migration that also fills the table stops `openpne:copy-database`, which
   copies into an empty database, unless the table is added to `SEEDED` there: put first rows in from the admin panel or with a command.
+  Each step looks first whether it is done, so that an update cut off midway can be run again ([runtime.md](internals/runtime.md#migrations-and-maintenance-mode)).
 
 ## Try it
 

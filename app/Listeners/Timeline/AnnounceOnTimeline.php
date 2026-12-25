@@ -21,6 +21,7 @@ use App\Support\SiteLocale;
 use App\Support\Visibility;
 use Closure;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -100,7 +101,7 @@ class AnnounceOnTimeline
             return;
         }
 
-        $comment = trim((string) $record->open_date_comment);
+        $comment = Str::trim((string) $record->open_date_comment);
         $open = LocalizedDate::dateIn($record->open_date, $this->locale())
             .($record->open_time === null ? '' : ' '.$record->open_time)
             .($comment === '' ? '' : ' '.$comment);

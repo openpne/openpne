@@ -11,6 +11,7 @@ use App\Support\SearchInput;
 use App\Support\SearchInputRejected;
 use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 
 /**
  * Diary keyword search over the recent feed's tier: each whitespace-split term must match the title
@@ -62,7 +63,7 @@ class SearchDiaries
      */
     public static function terms(string $keyword): array
     {
-        $normalized = trim(str_replace('　', ' ', $keyword));
+        $normalized = Str::trim(str_replace('　', ' ', $keyword));
         SearchInput::ensureLength($normalized);
 
         $terms = preg_split('/\s+/u', $normalized, -1, PREG_SPLIT_NO_EMPTY) ?: [];

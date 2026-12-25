@@ -43,7 +43,7 @@
                 <dl>
                     <dt>{{ \App\Support\LocalizedDate::dateTime($entry->created_at) }}</dt>
                     {{-- op_diary_link_to_show with withName: the author trails the link, outside it. --}}
-                    <dd><a href="{{ \App\Features\Diary\DiaryTitle::showUrl($entry) }}">{{ \App\Features\Diary\DiaryTitle::withCount($entry) }}</a> ({{ $entry->member->name }})@if ($entry->pictures_count > 0) <x-diary.image-icon />@endif</dd>
+                    <dd><a href="{{ \App\Features\Diary\DiaryTitle::showUrl($entry) }}">{{ \App\Features\Diary\DiaryTitle::withCount($entry) }}</a> ({{ $entry->member->name }}<x-classic.ai-mark :is-ai="$entry->member->isAiAccount()" />)@if ($entry->pictures_count > 0) <x-diary.image-icon />@endif</dd>
                 </dl>
             @endforeach
             @include('diary._feed-pager')

@@ -7,6 +7,7 @@ use App\Support\Database\SearchCollation;
 use App\Support\SearchInput;
 use App\Support\SearchInputRejected;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 
 /** An empty keyword applies no name filter. */
 class SearchGroups
@@ -20,7 +21,7 @@ class SearchGroups
      */
     public function __invoke(string $keyword = '', ?int $categoryId = null, int $perPage = self::PER_PAGE, ?int $page = null): LengthAwarePaginator
     {
-        $keyword = trim($keyword);
+        $keyword = Str::trim($keyword);
         SearchInput::ensureTerm($keyword);
 
         return Group::query()
