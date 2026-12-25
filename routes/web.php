@@ -440,7 +440,7 @@ Route::get('/privacyPolicy', fn () => redirect()->route('policy.privacy', [], 30
 Route::get('/default/privacyPolicy', fn () => redirect()->route('policy.privacy', [], 301))->name('policy.privacy.default_compat');
 
 Route::get('/altcha/challenge', fn (Captcha $captcha) => response()->json($captcha->challenge()))
-    ->middleware(['throttle:60,1', AsBackgroundFetch::class])->name('altcha.challenge');
+    ->middleware(['throttle:captcha-challenge', AsBackgroundFetch::class])->name('altcha.challenge');
 
 // Standalone display with a site-wide scope: without it iOS overlays a title bar on every in-app
 // navigation.
