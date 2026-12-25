@@ -339,4 +339,20 @@ class TimesToUtcTest extends TestCase
             DB::setDefaultConnection($default);
         }
     }
+
+    public function test_a_release_not_in_place_yet_says_which_database_to_name(): void
+    {
+        $default = DB::getDefaultConnection();
+        config(['database.connections.absent' => ['driver' => 'sqlite', 'database' => '/nowhere/database.sqlite', 'prefix' => '']]);
+        DB::setDefaultConnection('absent');
+
+        try {
+            $this->artisan('openpne:stored-times')
+                ->expectsOutputToContain('There is no database at /nowhere/database.sqlite')
+                ->expectsOutputToContain('DB_DATABASE=/path/to/site/database/database.sqlite php artisan openpne:stored-times')
+                ->assertFailed();
+        } finally {
+            DB::setDefaultConnection($default);
+        }
+    }
 }

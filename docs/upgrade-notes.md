@@ -166,8 +166,10 @@ the rest. Class names leave out the leading `App\`.
   read a parent. A site that wrote one itself copies the column elsewhere before it updates.
 - **The database holds times in UTC** instead of the site's clock ([runtime.md](internals/runtime.md#site-timezone)). A
   migration moves what is stored; screens show what they showed. Code of the site's own:
-  - **A model** of the site's own needs `use App\Models\Concerns\StoresTimesInUtc;`, or its times come out hours off. The
-    test `tests/Feature/Database/StoredTimesTest.php` names a model that lacks it. The models of Passport, Sanctum, passkeys, notifications and push are
+  - **A model** of the site's own needs `use App\Models\Concerns\StoresTimesInUtc;`, and its table a line in
+    `App\Database\InstantColumns` (below). **Do both in the same update**: one without the other shows the older times hours off. With
+    neither, the page looks right, but a query that compares its times with `now()` is hours off. The
+    test `tests/Feature/Database/StoredTimesTest.php` names a model that lacks the trait. The models of Passport, Sanctum, passkeys, notifications and push are
     subclasses in `App\Models\Vendor` for the same reason: use those.
   - **A time read without a model** (`DB::table('diaries')->value('created_at')`, `toBase()`) is a string in UTC: read it with
     `App\Database\StoredTime::parse()` instead of `Carbon::parse()`. The same `value()` on a model's query gives the site's time as before. A time bound to a query as a Carbon object is right as it

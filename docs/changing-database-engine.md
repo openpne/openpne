@@ -94,7 +94,15 @@ which SQLite reads as literal characters, and `--hex-blob` writes `0x…` blob l
 moves rows through PDO, which leaves escaping and BLOB binding to the driver.
 
 Run it with nothing writing to the site: the copy is one snapshot per table, not a single instant
-across all of them.
+across all of them. Take the site down, stop its worker and cron, and send what still waits in the queue first,
+since a waiting notification names the connection it was written on and fails on the other one:
+
+```console
+$ php artisan down
+$ php artisan queue:work --stop-when-empty --force
+```
+
+`--force` is needed there: without it the command does nothing while the site is down. Then copy:
 
 ```console
 $ touch /path/to/database.sqlite
@@ -118,6 +126,9 @@ DB_CONNECTION=sqlite
 DB_DATABASE=/path/to/database.sqlite
 ```
 
+Run `php artisan config:clear`, in case the settings are cached, then `php artisan up`, and start the worker and
+cron again.
+
 Swapping the options runs it the other way, which is how a site that outgrows SQLite goes back. Both
 overrides are needed there, for the same reason: on a site serving from SQLite, `DB_DATABASE` holds
 the SQLite path, and without `--to-database` the MySQL connection would take that path for a database
@@ -140,7 +151,7 @@ server and run it again.
 The `mysql` and `mariadb` connections read the same `DB_HOST`, `DB_PORT` and login, so one run cannot
 reach two servers. Go through an SQLite file, which loses nothing on the way:
 
-1. With `.env` still on the old server, copy to an empty SQLite file as above (`--to=sqlite`).
+1. With `.env` still on the old server, empty the queue and copy to an empty SQLite file as above (`--to=sqlite`).
 2. Create the empty database on the new server, and change `DB_CONNECTION` (`mysql` or `mariadb`),
    `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` to it. If `.env` has
    `DB_SOCKET` or `DB_URL`, which win over those, change it too or take it out. Take out `DB_COLLATION`:
