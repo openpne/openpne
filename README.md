@@ -18,7 +18,7 @@ It succeeds [OpenPNE 3](https://github.com/openpne/OpenPNE3), rewritten on Larav
 
 ## What it does
 
-**For members**
+**The site you get**
 
 - **Groups**: a talk room to chat in, with photos, stickers and polls; topics for longer threads;
   events with sign-up and a button that adds them to a calendar.
@@ -26,9 +26,9 @@ It succeeds [OpenPNE 3](https://github.com/openpne/OpenPNE3), rewritten on Larav
 - **A home page** that sums up what has happened on the site, and **a timeline** for short posts.
 - **Profiles, friends and direct messages**, and **a search** across what a member may see.
 - **Push notifications** to a phone or a desktop browser, with no app to install.
-- **Japanese and English**, chosen per member.
+- **Japanese and English**, chosen by each person.
 
-**For whoever runs the site**
+**What you decide as the one who runs it**
 
 - **Who may join**: anyone, or only people who are invited.
 - **The look**: the logo, the colours and the order of the home page, set beside a live preview.
