@@ -56,7 +56,7 @@ Four abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)):
   calls `McpTool::refuseMissingWrite()` before it reads an argument). That is what makes
   `--read-only` mean anything: such a token reaches the server, reads, and is told plainly which
   ability it is missing when it tries to write.
-- **`mcp:member` gates each tool added since it exists** (marked `#[AsMember]`). Every mint and every
+- **`mcp:member` gates each tool added after 4.0.0-alpha.5** (marked `#[AsMember]`). Every mint and every
   consent since then grants it, read-only ones too, and nothing adds it to a token that lacks it: a
   refresh hands out the scopes its grant had, whatever `scope` the client
   names ([`TokenController`](../../app/Mcp/OAuth/TokenController.php)): a client that could drop this one would pass for older. So an update never widens what an existing connection may

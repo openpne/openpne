@@ -6,6 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\DirectMessage\ConversationScope;
 use App\Files\ImageCache;
+use App\Mcp\Attributes\AsMember;
 use App\Mcp\Tools\Concerns\AnswersWithImages;
 use App\Models\DirectMessage;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -22,6 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('Read the pictures on a direct message')]
 #[Description('The pictures attached to one message of your direct-message conversation with a member, as image data. read-direct-messages says which messages have any, in imageCount.')]
 #[IsReadOnly]
+#[AsMember]
 class ReadDirectMessageImagesTool extends DirectMessageTool
 {
     use AnswersWithImages;

@@ -234,7 +234,7 @@ class CommentStickerTest extends TestCase
             'timeline' => [ReadTimelinePostTool::class, 'timeline_post_id', 'post.replies'],
         };
 
-        Sanctum::actingAs($this->author, [McpAbilities::READ]);
+        Sanctum::actingAs($this->author, McpAbilities::granted(readOnly: true));
         OpenPneServer::tool($tool, [$argument => $post->getKey()])->assertStructuredContent(fn ($json) => $json
             ->where("{$rows}.0.sticker", 'words')
             ->where("{$rows}.1.sticker", 'picture')

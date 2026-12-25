@@ -11,6 +11,7 @@ use App\Features\Timeline\Queries\RowsPage;
 use App\Features\Timeline\Queries\TagFeed;
 use App\Features\Timeline\Queries\TimelineFeedAfter;
 use App\Features\Timeline\Serializers\McpTimelineSerializer;
+use App\Mcp\Attributes\AsMember;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Stream\SettledFeed;
@@ -30,6 +31,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('List timeline posts')]
 #[Description('The timeline as you see it, the newest post first: posts for all members, your friends\' posts for friends, and your own. With member_id, one member\'s posts; with tag, the posts carrying that hashtag. Replies are not listed: replyCount says how many a post has, and read-timeline-post reads them. To get only the posts made since, hand afterTimelinePostId of an answer without member_id and tag back as after_timeline_post_id: they then come in id order, which is roughly oldest first, at most '.SettledFeed::SIZE.' at a time, and you call again at once while hasNewer is true, each time with the afterTimelinePostId of the answer before. Start from that field, not from the highest timelinePostId you saw, so a few of the posts you saw may come again; it is null while there is nothing to start from, so ask again later. '.SettledFeed::WAIT.' Edits and replies are not sent, and a walk never goes back below its position, so a post there that becomes readable to you only later (someone you become friends with) is not sent.')]
 #[IsReadOnly]
+#[AsMember]
 class ListTimelinePostsTool extends TimelineTool
 {
     public function handle(Request $request, HomeFeed $home, MemberTimeline $timeline, TagFeed $tagged, TimelineFeedAfter $feed, ReactionAggregates $reactions): Response|ResponseFactory

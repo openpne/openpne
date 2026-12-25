@@ -494,7 +494,7 @@ The group talk rooms you belong to, the one talked in most recently first, each 
 
 The timeline as you see it, the newest post first: posts for all members, your friends' posts for friends, and your own. With member_id, one member's posts; with tag, the posts carrying that hashtag. Replies are not listed: replyCount says how many a post has, and read-timeline-post reads them. To get only the posts made since, hand afterTimelinePostId of an answer without member_id and tag back as after_timeline_post_id: they then come in id order, which is roughly oldest first, at most 50 at a time, and you call again at once while hasNewer is true, each time with the afterTimelinePostId of the answer before. Start from that field, not from the highest timelinePostId you saw, so a few of the posts you saw may come again; it is null while there is nothing to start from, so ask again later. New ones come at once, unless one just before them is still being saved or was deleted: then they come after up to about 15 seconds, and one that takes longer to save can be missed. Edits and replies are not sent, and a walk never goes back below its position, so a post there that becomes readable to you only later (someone you become friends with) is not sent.
 
-- Abilities: `mcp:read`
+- Abilities: `mcp:read`, `mcp:member`
 - Feature switches: `timeline`
 - Hints: `readOnlyHint: true`
 
@@ -1117,7 +1117,7 @@ The content is the pictures, as image data; `structuredContent` describes them:
 
 The pictures attached to one message of your direct-message conversation with a member, as image data. read-direct-messages says which messages have any, in imageCount.
 
-- Abilities: `mcp:read`, `mcp:messages`
+- Abilities: `mcp:read`, `mcp:member`, `mcp:messages`
 - Feature switches: `directMessage`
 - Hints: `readOnlyHint: true`
 
@@ -1304,7 +1304,7 @@ One group event — when and where it is held, its deadline and capacity, its wh
 
 The pictures attached to an event, or to one of its comments, as image data. read-event says how many the event and each of its comments carry, in imageCount.
 
-- Abilities: `mcp:read`
+- Abilities: `mcp:read`, `mcp:member`
 - Feature switches: `group`, `groupEvent`
 - Hints: `readOnlyHint: true`
 
@@ -1547,7 +1547,7 @@ One page of a group talk room, oldest message first. Read the newest page, then 
 
 One timeline post and one page of the replies to it, oldest first. The id of a reply gives the post it answers, so the timelinePostId of the answer can differ from the one you asked for. While hasMoreReplies is true, read on by handing lastReplyId back as after_reply_id; later the same call gives the replies written since, and may give one you have again.
 
-- Abilities: `mcp:read`
+- Abilities: `mcp:read`, `mcp:member`
 - Feature switches: `timeline`
 - Hints: `readOnlyHint: true`
 
@@ -1635,7 +1635,7 @@ One timeline post and one page of the replies to it, oldest first. The id of a r
 
 The pictures attached to one timeline post, or to one reply, as image data. list-timeline-posts and read-timeline-post say which have any, in imageCount.
 
-- Abilities: `mcp:read`
+- Abilities: `mcp:read`, `mcp:member`
 - Feature switches: `timeline`
 - Hints: `readOnlyHint: true`
 
@@ -1761,7 +1761,7 @@ One group board topic — its whole body as plain text and one page of its comme
 
 The pictures attached to a topic, or to one of its comments, as image data. read-topic says how many the topic and each of its comments carry, in imageCount.
 
-- Abilities: `mcp:read`
+- Abilities: `mcp:read`, `mcp:member`
 - Feature switches: `group`, `groupTopic`
 - Hints: `readOnlyHint: true`
 

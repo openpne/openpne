@@ -7,6 +7,7 @@ namespace App\Mcp\Tools;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\Queries\ShowTopic;
 use App\Files\ImageCache;
+use App\Mcp\Attributes\AsMember;
 use App\Mcp\Tools\Concerns\AnswersWithImages;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -22,6 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('Read the pictures on a topic')]
 #[Description('The pictures attached to a topic, or to one of its comments, as image data. read-topic says how many the topic and each of its comments carry, in imageCount.')]
 #[IsReadOnly]
+#[AsMember]
 class ReadTopicImagesTool extends GroupTopicTool
 {
     use AnswersWithImages;

@@ -36,7 +36,7 @@ class TimelineToolsTest extends McpTestCase
         }
         $this->viewer = Member::factory()->create();
         $this->author = Member::factory()->create(['name' => 'Hanako']);
-        Sanctum::actingAs($this->viewer, [McpAbilities::READ]);
+        Sanctum::actingAs($this->viewer, McpAbilities::granted(readOnly: true));
     }
 
     private function posted(array $attributes = [], ?Member $author = null): TimelinePost
@@ -148,7 +148,7 @@ class TimelineToolsTest extends McpTestCase
         $forOwnersFriend = $this->posted(['visibility' => Visibility::Friends], $friend);
         $ofBlocker = $this->posted([], $blocker);
 
-        Sanctum::actingAs(Member::factory()->aiAccount($this->viewer)->create(), [McpAbilities::READ]);
+        Sanctum::actingAs(Member::factory()->aiAccount($this->viewer)->create(), McpAbilities::granted(readOnly: true));
 
         $this->assertSame([$forAll->getKey()], $this->listed());
         $this->assertSame([$forAll->getKey()], $this->listed(['after_timeline_post_id' => 0]));
