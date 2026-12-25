@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { xsrfHeader } from '@/lib/csrf';
 import { consumeHistoryRestore } from '@/lib/history-restore';
-import { isLive, onLive } from '@/lib/live';
+import { type Live, type LiveTicket, startLive } from '@/lib/live';
 import { raiseHttpFailure, raiseUnanswered } from '@/lib/http-exception';
 import { focused } from '@/lib/return-focus';
 import {
@@ -30,7 +30,7 @@ import type { ReactionOp } from '../reactions/overlay.ts';
 import type { ChatPage, ChatStreamRow } from './types';
 
 const POLL_MS = 8_000;
-/** While the hub tells of what is new, the poll is only there for what it missed. */
+/** While the hub tells of what is new, the poll is there for what it missed. */
 const LIVE_POLL_MS = 60_000;
 
 /**
@@ -72,7 +72,7 @@ export class SendFailed extends Error {
  * not refresh on return — the moment a stale chat is seen. This hook owns the network and nothing
  * else: what arrives is folded in by the pure merges in stream-state.ts.
  */
-export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndpoints, page: ChatPage<M>, reactions?: ChatReactions, topic?: string) {
+export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndpoints, page: ChatPage<M>, reactions?: ChatReactions, ticket?: LiveTicket | null) {
     const [state, setState] = useState<ChatStreamState<M>>(() => initial(page, reactions?.initialVersion));
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [loadingNewer, setLoadingNewer] = useState(false);
@@ -89,6 +89,9 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
     // the answer already on the wire worthless, and there is no reason to wait for it.
     const polling = useRef<AbortController | null>(null);
     const pollNow = useRef<() => void>(() => {});
+    // The ticket the page was drawn with; the polls bring the later ones.
+    const firstTicket = useRef(ticket);
+    const live = useRef<Live | null>(null);
     // The last intent wins — see ChatIntents.
     const intents = useRef(newIntents());
     const navigating = useRef<AbortController | null>(null);
@@ -165,6 +168,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
     );
 
     useEffect(() => {
+        let polledAt = Date.now();
         const poll = () => {
             // Only the window that ends at the newest message has anything to poll for; in the
             // history window what arrives does not follow the last row on screen.
@@ -172,6 +176,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                 return;
             }
 
+            polledAt = Date.now();
             polling.current?.abort();
             const controller = new AbortController();
             polling.current = controller;
@@ -190,6 +195,9 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             if (sinceReactions !== undefined) {
                 asked.push(`reactionsAfter=${sinceReactions}`);
             }
+            if (live.current?.wantsTicket()) {
+                asked.push('live=1');
+            }
             const query = asked.length === 0 ? '' : `?${asked.join('&')}`;
 
             void fetchPage(query, controller.signal)
@@ -198,6 +206,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                         return;
                     }
                     setCaughtUp(true);
+                    live.current?.renew(arrived.live);
                     // The touched rows and the watermark ride the same fold, so a discarded response
                     // moves neither: a watermark moved alone would mark changes as read into a list
                     // that never saw them.
@@ -214,21 +223,20 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         };
 
         pollNow.current = poll;
-        let polledAt = Date.now();
-        const tick = () => {
-            if (topic === undefined || !isLive(topic) || Date.now() - polledAt >= LIVE_POLL_MS - 1_000) {
-                polledAt = Date.now();
+        const timer = setInterval(() => {
+            // Half an interval early, as a timer is never on the dot.
+            if (!live.current?.isOpen() || Date.now() - polledAt >= LIVE_POLL_MS - POLL_MS / 2) {
                 poll();
             }
-        };
-        const timer = setInterval(tick, POLL_MS);
-        const unlisten = topic === undefined ? undefined : onLive(topic, () => {
-            polledAt = Date.now();
+        }, POLL_MS);
+        live.current = firstTicket.current ? startLive(firstTicket.current, poll) : null;
+        const visibility = () => {
+            live.current?.visibility();
             poll();
-        });
+        };
         // Returning to the tab is when a stale conversation is seen, so refresh then too; a bfcache
         // return remounts nothing, so this listener is also what answers it.
-        document.addEventListener('visibilitychange', poll);
+        document.addEventListener('visibilitychange', visibility);
         // This list is seeded once at mount, so the app-wide reload that answers a restore does not
         // refresh it and a restore that remounts the page has to poll here.
         if (consumeHistoryRestore()) {
@@ -239,11 +247,12 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         return () => {
             pollNow.current = () => {};
             clearInterval(timer);
-            unlisten?.();
-            document.removeEventListener('visibilitychange', poll);
+            live.current?.stop();
+            live.current = null;
+            document.removeEventListener('visibilitychange', visibility);
             polling.current?.abort();
         };
-    }, [fetchPage, fold, topic]);
+    }, [fetchPage, fold]);
 
     const loadOlder = useCallback(async () => {
         const boundary = oldestBoundary(stateRef.current);
@@ -396,6 +405,8 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
     /** Not held to a generation, as a deletion is not: what a message says is a fact about it wherever the reader stands. */
     const edited = useCallback((message: M, version: number) => setState((current) => mergeEdited(current, message, version)), []);
 
+    const isLive = useCallback(() => live.current?.isOpen() ?? false, []);
+
     /**
      * The row the write answers with is read for nothing else: a slow answer landing after the poll
      * has moved the watermark past it would put back a count no later poll corrects. Not held to a
@@ -448,6 +459,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         remove,
         edited,
         react,
+        isLive,
     };
 }
 

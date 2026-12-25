@@ -363,17 +363,6 @@ return [
     |
     */
 
-    /*
-    | A process that holds a connection open for every page on screen and tells it at once that a talk or a
-    | direct message has something new. Without it the pages ask at an interval, which is how a shared host runs.
-    | 'url' is where PHP reaches it (http://127.0.0.1:7070); the web server passes /.well-known/mercure on to it.
-    */
-
-    'live' => [
-        'url' => rtrim((string) env('OPENPNE_LIVE_URL', ''), '/'),
-        'secret' => (string) env('OPENPNE_LIVE_SECRET', ''),
-    ],
-
     'outbound' => [
         'request_timeout' => (int) env('OPENPNE_OUTBOUND_REQUEST_TIMEOUT', 8),
         'connect_timeout' => (int) env('OPENPNE_OUTBOUND_CONNECT_TIMEOUT', 3),
@@ -388,6 +377,23 @@ return [
         // alone permits 5000 x 5000, some 200 MB under GD (docs/internals/security.md, "Decoding an upload").
         'max_image_pixels' => (int) env('OPENPNE_OUTBOUND_MAX_IMAGE_PIXELS', 4_000_000),
         'denied_cidrs' => array_filter(explode(',', (string) env('OPENPNE_OUTBOUND_DENIED_CIDRS', ''))),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Live updates
+    |--------------------------------------------------------------------------
+    |
+    | An open conversation is told at once of something new by a process that runs
+    | beside the site (bin/live-hub.php). 'url' is where PHP reaches that process,
+    | and 'secret' is what the two share, of at least 32 characters. Without both,
+    | the page asks at an interval (docs/internals/live-updates.md).
+    |
+    */
+
+    'live' => [
+        'url' => rtrim((string) env('OPENPNE_LIVE_URL', ''), '/'),
+        'secret' => (string) env('OPENPNE_LIVE_SECRET', ''),
     ],
 
 ];

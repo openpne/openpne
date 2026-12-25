@@ -108,8 +108,6 @@ export interface PageProps {
     talkNavRooms: TalkNavRooms | null;
     /** Null when push is unavailable here: a guest, or a site with no VAPID keypair. */
     push: { vapidPublicKey: string; login: string } | null;
-    /** Whether the site runs a hub that tells an open page of something new (lib/live.ts). */
-    live?: boolean;
     flash: {
         status: string | null;
         error: string | null;

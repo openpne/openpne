@@ -34,7 +34,6 @@ final class TalkReactionVersion
 
         DB::table('group_messages')->where('id', $message->getKey())->update(['reactions_version' => $version]);
 
-        $groupId = (int) $message->group_id;
-        DB::afterCommit(static fn () => app(LiveHub::class)->changed(LiveHub::room($groupId)));
+        LiveHub::changed(LiveHub::room((int) $message->group_id));
     }
 }

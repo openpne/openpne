@@ -20,6 +20,7 @@ use App\Features\Stickers\WordSticker;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DirectMessage\MarkConversationReadRequest;
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
+use App\Live\LiveHub;
 use App\Models\DirectMessage;
 use App\Models\Member;
 use Illuminate\Http\JsonResponse;
@@ -174,6 +175,7 @@ class ConversationController extends Controller
             // Independent of the slice `?m=` opened: a link names a message, the boundary names what
             // has not been read.
             'unreadSnapshot' => ConversationMessageSerializer::unreadSnapshot($unread($viewer, $counterpart)),
+            'live' => $this->live($viewer, $counterpart),
         ]);
     }
 
@@ -214,7 +216,16 @@ class ConversationController extends Controller
             default => $query->latest($viewer, $counterpart),
         };
 
-        return response()->json(ConversationMessageSerializer::page($page, $viewer));
+        return response()->json([
+            ...ConversationMessageSerializer::page($page, $viewer),
+            ...($request->boolean('live') ? ['live' => $this->live($viewer, $counterpart)] : []),
+        ]);
+    }
+
+    /** @return array{topic: string, token: string, seconds: int}|null null for the withdrawn too, who write nothing more */
+    private function live(Member $viewer, ?Member $counterpart): ?array
+    {
+        return $counterpart === null ? null : LiveHub::ticket(LiveHub::conversation((int) $viewer->getKey(), (int) $counterpart->getKey()), $viewer);
     }
 
     /**

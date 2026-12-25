@@ -8,6 +8,7 @@ use App\Files\AttachmentLimit;
 use App\Files\ImageSourceLimit;
 use App\Files\PostImages;
 use App\Files\UploadLimit;
+use App\Live\LiveHub;
 use Illuminate\Contracts\Filesystem\LockTimeoutException;
 use Illuminate\Filesystem\LockableFile;
 use Illuminate\Support\Facades\File;
@@ -128,6 +129,9 @@ final class WebCheck
 
         if ($root->verdict === Verdict::Ok) {
             array_push($findings, $this->up($url), ...$this->php($url, $name));
+            if (config('openpne.live.url') !== '') {
+                $findings[] = $this->live($url);
+            }
         } else {
             $findings[] = Finding::unknown('web.php', 'web_php_unchecked');
         }
@@ -181,6 +185,26 @@ final class WebCheck
             $page->status === null => Finding::fail('web.up', 'web_up_unreachable', ['reason' => $page->reason()]),
             default => Finding::fail('web.up', 'web_up_status', ['status' => $page->status]),
         };
+    }
+
+    /** Both ways to the hub: from PHP, which tells it of a change, and from the web, where the pages listen. */
+    private function live(string $url): Finding
+    {
+        if (! LiveHub::configured()) {
+            return Finding::fail('web.live', 'web_live_secret', ['length' => LiveHub::SECRET_LENGTH]);
+        }
+        $told = LiveHub::publish('check');
+        if ($told === null || $told >= 300) {
+            return $told === null
+                ? Finding::warn('web.live', 'web_live_down', ['hub' => (string) config('openpne.live.url')])
+                : Finding::fail('web.live', 'web_live_refused', ['status' => $told]);
+        }
+        // Without a ticket the hub refuses, where the site itself would say 404.
+        $page = $this->fetcher->get($url.LiveHub::PATH.'?match=check');
+
+        return $page->status === 401
+            ? Finding::ok('web.live', 'web_live')
+            : Finding::fail('web.live', 'web_live_unreached', ['path' => LiveHub::PATH, 'status' => $page->status ?? $page->reason()]);
     }
 
     /** @return list<Finding> */

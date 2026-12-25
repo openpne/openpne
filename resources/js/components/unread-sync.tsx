@@ -1,6 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
-import { onAnyLive, startLive } from '@/lib/live';
 import { isPageLanding, pageLanded } from '@/lib/page-landing';
 import { clearAppBadge, reconcileSubscription, resumeRegistration, setAppBadge } from '@/lib/push';
 import { type UnreadPayload, withUnreadPayload } from '@/lib/unread-payload';
@@ -25,7 +24,7 @@ function writeBadge(count: number): void {
  * seen.
  */
 export function UnreadSync() {
-    const { unread, push, auth, live } = usePage<PageProps>().props;
+    const { unread, push, auth } = usePage<PageProps>().props;
     const signedIn = unread != null;
     const vapidPublicKey = push?.vapidPublicKey ?? null;
     const login = push?.login ?? null;
@@ -47,8 +46,6 @@ export function UnreadSync() {
             reconcileSubscription(memberId, login, vapidPublicKey).catch(() => {});
         }
     }, [vapidPublicKey, signedIn, memberId, login]);
-
-    useEffect(() => (signedIn && live === true ? startLive() : undefined), [signedIn, live, memberId]);
 
     useEffect(() => {
         if (!signedIn) {
@@ -112,7 +109,6 @@ export function UnreadSync() {
         // A page that has just settled a count with the server; without this the badge sits on its
         // stale number until the interval comes round.
         window.addEventListener(UNREAD_REFRESH_EVENT, refresh);
-        const unlisten = onAnyLive(refresh);
 
         // A page restored from history is not this component's problem: the app-wide revalidation
         // (lib/revalidate-on-restore.ts) reloads it whole, and a full reload re-reads the shared
@@ -135,7 +131,6 @@ export function UnreadSync() {
             clearInterval(timer);
             document.removeEventListener('visibilitychange', refresh);
             window.removeEventListener(UNREAD_REFRESH_EVENT, refresh);
-            unlisten();
             sw?.removeEventListener('message', onMessage);
             inFlight?.abort();
         };

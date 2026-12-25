@@ -60,7 +60,7 @@ class SendDirectMessage
         );
 
         if (! $asDraft) {
-            app(LiveHub::class)->changed(LiveHub::member((int) $recipient->getKey()), LiveHub::member((int) $sender->getKey()));
+            LiveHub::changed(LiveHub::conversation((int) $sender->getKey(), (int) $recipient->getKey()));
 
             // After the attach transaction commits, so the queued notification sees the rows.
             $recipient->notify(

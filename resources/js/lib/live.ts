@@ -1,182 +1,172 @@
 /**
- * One connection per window to the site's hub, open while the window is visible. It carries the name of what
- * changed and nothing of it: whoever listens asks the application, which decides who may see it.
- * Everything here is an earlier start to a poll that would have run anyway, so every failure is silent.
+ * Hears from the site's hub that a conversation has something new, and nothing of what it is
+ * (docs/internals/live-updates.md). It only starts early a poll that would have run anyway, so every
+ * failure is silent.
+ *
+ * Read with fetch() and not EventSource, which can send no token of its own, tells no refusal from a
+ * dropped line, and hides the heartbeat that shows a hung hub.
  */
-const HUB = '/.well-known/mercure?match=*';
+const HUB = '/.well-known/mercure';
 
-/** A busy room asks once for all that arrived in this time, and the open pages do not all ask in one instant. */
-export const ROOM_GAP_MS = 2_000;
-export const ROOM_SPREAD_MS = 250;
-/** The badges of the pages that are not reading the room. */
-export const BADGE_GAP_MS = 10_000;
-export const BADGE_SPREAD_MS = 5_000;
-/** After the hub went away with everyone's connection at once. */
-const RETRY_MS = 5_000;
-const RETRY_SPREAD_MS = 10_000;
+/** A lively conversation is asked once for all that arrived in this time, and its pages do not all ask in one instant. */
+export const GAP_MS = 2_000;
+export const SPREAD_MS = 250;
+/** Two heartbeats of the hub, and some. */
+export const SILENCE_MS = 75_000;
+/** After a hub went away with everyone's connection at once, and doubled for as long as it stays away. */
+export const RETRY_MS = 5_000;
+const MOST_RETRY_MS = 300_000;
 
-interface Listener {
-    /** Null hears every topic nobody here is reading. */
-    topic: string | null;
-    call: () => void;
-    timer?: ReturnType<typeof setTimeout>;
-    ranAt: number;
+/** What the server hands a page that may read the conversation. */
+export interface LiveTicket {
+    topic: string;
+    token: string;
+    seconds: number;
 }
 
-const listeners = new Set<Listener>();
-let source: EventSource | null = null;
-let connected = false;
-let wanted = 0;
-let topics: string[] = [];
-let ticketUntil = 0;
-let renewTimer: ReturnType<typeof setTimeout> | undefined;
-let retryTimer: ReturnType<typeof setTimeout> | undefined;
-let attempt = 0;
-/** A room whose reader was refused it, so that it is asked for once. */
-const refused = new Set<string>();
-
-export const isLive = (topic: string): boolean => connected && topics.includes(topic);
-
-function schedule(listener: Listener, gap: number, spread: number): void {
-    if (listener.timer !== undefined) {
-        return;
-    }
-    const wait = Math.max(0, listener.ranAt + gap - Date.now()) + Math.random() * spread;
-    listener.timer = setTimeout(() => {
-        listener.timer = undefined;
-        listener.ranAt = Date.now();
-        listener.call();
-    }, wait);
+export interface Live {
+    /** Whether the hub would tell this page of something new. */
+    isOpen: () => boolean;
+    /** Whether the next poll should bring a new ticket. */
+    wantsTicket: () => boolean;
+    renew: (ticket: LiveTicket | null | undefined) => void;
+    /** The page came to the front or left it. */
+    visibility: () => void;
+    stop: () => void;
 }
 
-function arrived(topic: string): void {
-    const readers = [...listeners].filter((listener) => listener.topic === topic);
-    readers.forEach((listener) => schedule(listener, ROOM_GAP_MS, ROOM_SPREAD_MS));
-    // A page that reads the room reports it read, which refreshes the badge by itself.
-    if (readers.length === 0) {
-        listeners.forEach((listener) => listener.topic === null && schedule(listener, BADGE_GAP_MS, BADGE_SPREAD_MS));
-    }
-}
+export function startLive(first: LiveTicket, told: () => void): Live {
+    let ticket: LiveTicket | null = null;
+    let current: AbortController | null = null;
+    let opening: AbortController | null = null;
+    let failures = 0;
+    let toldAt = -Infinity;
+    let telling: ReturnType<typeof setTimeout> | undefined;
+    let retrying: ReturnType<typeof setTimeout> | undefined;
+    let expiring: ReturnType<typeof setTimeout> | undefined;
 
-function close(): void {
-    clearTimeout(renewTimer);
-    clearTimeout(retryTimer);
-    source?.close();
-    source = null;
-    connected = false;
-}
+    const tell = () => {
+        telling ??= setTimeout(
+            () => {
+                telling = undefined;
+                toldAt = Date.now();
+                told();
+            },
+            Math.max(0, toldAt + GAP_MS - Date.now()) + Math.random() * SPREAD_MS,
+        );
+    };
 
-/** The room on screen first: it may be one the reader has not joined, or has quieted. */
-function openRoom(): string | undefined {
-    return [...listeners].find((listener) => listener.topic?.startsWith('room/'))?.topic ?? undefined;
-}
+    const close = () => {
+        clearTimeout(retrying);
+        retrying = undefined;
+        opening?.abort();
+        current?.abort();
+        opening = current = null;
+    };
 
-async function connect(fresh = false): Promise<void> {
-    clearTimeout(retryTimer);
-    if (wanted === 0 || document.visibilityState !== 'visible') {
-        return;
-    }
-    const mine = ++attempt;
-    if (fresh || Date.now() > ticketUntil) {
-        const room = openRoom();
-        const answer = await fetch(`/live/ticket${room === undefined ? '' : `?room=${room.slice(5)}`}`, {
-            headers: { Accept: 'application/json' },
-            credentials: 'same-origin',
-        })
-            .then((response) => (response.ok ? (response.json() as Promise<{ topics: string[]; expiresIn: number }>) : null))
-            .catch(() => null);
-        if (mine !== attempt) {
+    const connect = async () => {
+        clearTimeout(retrying);
+        retrying = undefined;
+        if (ticket === null || opening !== null || document.visibilityState !== 'visible') {
             return;
         }
-        if (answer === null) {
-            retryLater();
+        const mine = new AbortController();
+        opening = mine;
+        let silence: ReturnType<typeof setTimeout> | undefined;
+        const heard = () => {
+            clearTimeout(silence);
+            silence = setTimeout(() => mine.abort(), SILENCE_MS);
+        };
+        let refused = false;
+        try {
+            heard();
+            const response = await fetch(`${HUB}?match=${encodeURIComponent(ticket.topic)}`, {
+                headers: { Accept: 'text/event-stream', Authorization: `Bearer ${ticket.token}` },
+                credentials: 'omit',
+                cache: 'no-store',
+                signal: mine.signal,
+            });
+            refused = response.status === 401 || response.status === 403;
+            if (response.ok && response.body !== null) {
+                opening = null;
+                failures = 0;
+                const before = current;
+                current = mine;
+                before?.abort();
+                if (before === null) {
+                    // What was said before anyone listened.
+                    tell();
+                }
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let rest = '';
+                for (;;) {
+                    const { done, value } = await reader.read();
+                    if (done) {
+                        break;
+                    }
+                    heard();
+                    const lines = (rest + decoder.decode(value, { stream: true })).split('\n');
+                    rest = lines.pop() ?? '';
+                    if (lines.some((line) => line.startsWith('data:'))) {
+                        tell();
+                    }
+                }
+            }
+        } catch {
+            // Dropped, refused by the network, or let go below and by close().
+        } finally {
+            clearTimeout(silence);
+        }
 
+        // Replaced by a newer connection, or closed on purpose.
+        if (opening !== mine && current !== mine) {
             return;
         }
-        topics = answer.topics;
-        // Renewed a while before the hub would close it.
-        ticketUntil = Date.now() + answer.expiresIn * 800;
-        if (room !== undefined && !topics.includes(room)) {
-            refused.add(room);
+        if (opening === mine) {
+            opening = null;
+        } else {
+            current = null;
         }
-    }
-    if (wanted === 0 || document.visibilityState !== 'visible') {
-        return;
-    }
-
-    const before = source;
-    const next = new EventSource(HUB);
-    const missed = !connected;
-    source = next;
-    next.onopen = () => {
-        before?.close();
-        connected = true;
-        // What was said while nobody was listening.
-        if (missed) {
-            listeners.forEach((listener) => schedule(listener, ROOM_GAP_MS, listener.topic === null ? BADGE_SPREAD_MS : ROOM_SPREAD_MS));
+        // The answer of a server that is no hub may still be on its way.
+        mine.abort();
+        if (refused) {
+            ticket = null;
         }
+        retrying = setTimeout(() => void connect(), Math.min(MOST_RETRY_MS, RETRY_MS * 2 ** failures++) * (1 + Math.random()));
     };
-    next.onmessage = (event: MessageEvent<string>) => arrived(event.data);
-    next.onerror = () => {
-        before?.close();
-        if (source === next) {
-            close();
-            retryLater();
+
+    const renew = (next: LiveTicket | null | undefined) => {
+        if (next == null) {
+            return;
         }
-    };
-    clearTimeout(renewTimer);
-    renewTimer = setTimeout(() => void connect(true), Math.max(1_000, ticketUntil - Date.now()));
-}
-
-function retryLater(): void {
-    // The ticket may be what was refused.
-    ticketUntil = 0;
-    retryTimer = setTimeout(() => void connect(), RETRY_MS + Math.random() * RETRY_SPREAD_MS);
-}
-
-function visibility(): void {
-    if (document.visibilityState === 'visible') {
-        if (source === null) {
+        ticket = next;
+        clearTimeout(expiring);
+        // A while before the hub would close it, so that a poll of a minute's interval brings the next one in time.
+        expiring = setTimeout(() => (ticket = null), next.seconds * 750);
+        if (retrying === undefined) {
             void connect();
         }
-    } else {
-        close();
-    }
-}
+    };
 
-export function startLive(): () => void {
-    if (typeof EventSource === 'undefined') {
-        return () => {};
-    }
-    if (wanted++ === 0) {
-        document.addEventListener('visibilitychange', visibility);
-        ticketUntil = 0;
-        void connect();
-    }
+    renew(first);
 
-    return () => {
-        if (--wanted === 0) {
-            document.removeEventListener('visibilitychange', visibility);
-            attempt++;
+    return {
+        isOpen: () => current !== null,
+        wantsTicket: () => ticket === null,
+        renew,
+        visibility: () => {
+            if (document.visibilityState !== 'visible') {
+                close();
+            } else if (current === null) {
+                void connect();
+            }
+        },
+        stop: () => {
             close();
-            topics = [];
-        }
+            clearTimeout(telling);
+            clearTimeout(expiring);
+            telling = undefined;
+        },
     };
 }
-
-function listen(topic: string | null, call: () => void): () => void {
-    const listener: Listener = { topic, call, ranAt: 0 };
-    listeners.add(listener);
-    if (topic?.startsWith('room/') && connected && !topics.includes(topic) && !refused.has(topic)) {
-        void connect(true);
-    }
-
-    return () => {
-        clearTimeout(listener.timer);
-        listeners.delete(listener);
-    };
-}
-
-export const onLive = (topic: string, call: () => void): (() => void) => listen(topic, call);
-/** What nobody on this page is reading. */
-export const onAnyLive = (call: () => void): (() => void) => listen(null, call);

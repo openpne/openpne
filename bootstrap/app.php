@@ -78,7 +78,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         // Read as sent by the check that runs before the framework boots; both names, literal, because
         // this runs before the configuration that picks one (docs/internals/images.md, "The fast path").
-        $middleware->encryptCookies(except: ['openpne-img', '__Host-openpne-img', '__Secure-mercure_access_token']);
+        $middleware->encryptCookies(except: ['openpne-img', '__Host-openpne-img']);
 
         // Markdown and a stylesheet are stored as written, their first and last spaces and lines included.
         $middleware->trimStrings(except: ['config_value', 'config_value_markdown', AdminApp::savesSettings(...)]);

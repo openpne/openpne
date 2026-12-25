@@ -7,6 +7,12 @@ import { answer, visibility, wire } from '@/lib/test-fetch';
 
 vi.mock('@/lib/csrf', () => ({ xsrfHeader: () => ({ 'X-XSRF-TOKEN': 'token' }) }));
 
+const hub = vi.hoisted(() => ({
+    start: vi.fn<(ticket: unknown, told: () => void) => unknown>(),
+    line: { isOpen: vi.fn(() => true), wantsTicket: vi.fn(() => false), renew: vi.fn(), visibility: vi.fn(), stop: vi.fn() },
+}));
+vi.mock('@/lib/live', () => ({ startLive: hub.start }));
+
 const restore = vi.hoisted(() => ({ consumed: false }));
 vi.mock('@/lib/history-restore', () => ({ consumeHistoryRestore: () => restore.consumed }));
 
@@ -572,4 +578,58 @@ test("a reaction on the reader's own new message outlives the read that was alre
     await net.settle(1, answer({ ...page([mine]), touched: [], reactionsVersion: 4 }));
 
     expect(result.current.messages.at(-1)?.reactions).toHaveLength(1);
+});
+
+const ticket = { topic: 'room/1', token: 'one', seconds: 600 };
+
+test('while the hub tells of what is new, the poll runs once a minute and when told', async () => {
+    vi.useFakeTimers();
+    hub.start.mockReturnValue(hub.line);
+    const net = wire();
+    const { unmount } = renderHook(() => useChatStream(endpoints, page([row(1, 0)]), undefined, ticket));
+    expect(hub.start).toHaveBeenCalledWith(ticket, expect.any(Function));
+
+    for (let i = 0; i < 6; i++) await tick();
+    expect(net.fetch).not.toHaveBeenCalled();
+    act(() => hub.start.mock.lastCall?.[1]());
+    expect(net.fetch).toHaveBeenCalledTimes(1);
+    // The minute runs from the last poll.
+    for (let i = 0; i < 6; i++) await tick();
+    expect(net.fetch).toHaveBeenCalledTimes(1);
+    await tick();
+    await tick();
+    expect(net.fetch).toHaveBeenCalledTimes(2);
+
+    hub.line.isOpen.mockReturnValue(false);
+    await tick();
+    expect(net.fetch).toHaveBeenCalledTimes(3);
+
+    unmount();
+    expect(hub.line.stop).toHaveBeenCalled();
+});
+
+test('a poll asks for a ticket only when one is wanted, and hands it on', async () => {
+    vi.useFakeTimers();
+    hub.start.mockReturnValue(hub.line);
+    hub.line.isOpen.mockReturnValue(false);
+    const net = wire();
+    renderHook(() => useChatStream(endpoints, page([]), undefined, ticket));
+
+    await tick();
+    expect(net.url(0)).toBe('/talk');
+    hub.line.wantsTicket.mockReturnValue(true);
+    await tick();
+    expect(net.url(1)).toBe('/talk?live=1');
+    await net.settle(1, answer({ ...page([]), live: { ...ticket, token: 'two' } }));
+    expect(hub.line.renew).toHaveBeenLastCalledWith({ ...ticket, token: 'two' });
+});
+
+test('a site without a hub gives no ticket, and nothing is opened', async () => {
+    vi.useFakeTimers();
+    hub.start.mockClear();
+    const net = wire();
+    renderHook(() => useChatStream(endpoints, page([]), undefined, null));
+    await tick();
+    expect(net.url(0)).toBe('/talk');
+    expect(hub.start).not.toHaveBeenCalled();
 });

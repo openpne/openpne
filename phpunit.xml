@@ -46,5 +46,6 @@
         <env name="OPENPNE_IMAGE_FAST_PATH" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
+        <env name="OPENPNE_LIVE_URL" value=""/>
     </php>
 </phpunit>

@@ -1,13 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { xsrfHeader } from '@/lib/csrf';
-import { isLive } from '@/lib/live';
 import { requestUnreadRefresh } from '@/lib/unread-refresh';
 import { nextReport, type ReportOutcome, settleReport } from './mark-read';
 
 /** A poll burst merges several messages at once; one call covers them all. */
 const DEBOUNCE_MS = 700;
-/** The most often a reader reports, which is how often the poll brought something: told at once, a lively room would have each reader report every message. */
-const REPORT_GAP_MS = 8_000;
+/**
+ * The least between two re-reads of the badges while the hub tells of each message: a reader at the foot of a lively
+ * room reports every few seconds, and what they read there leaves the badges as they were.
+ */
+const LIVE_REFRESH_MS = 30_000;
 
 /**
  * How a response settles (mark-read.ts owns what each outcome means). 5xx and the two transient
@@ -30,37 +32,13 @@ const RETRY_MS = 5_000;
  * not patched here — the shell's own refresh owns them — and an accepted report only asks it to
  * re-read now (lib/unread-refresh.ts).
  */
-export function useMarkRead(readUrl: string, newestRenderedId: number | undefined, active: boolean, topic?: string) {
+export function useMarkRead(readUrl: string, newestRenderedId: number | undefined, active: boolean, isLive?: () => boolean) {
     const acked = useRef(0);
     const pending = useRef<number | null>(null);
     const inFlight = useRef(false);
-    const reportedAt = useRef(-Infinity);
-    // Set while a report waits for the gap, which only a page told by the hub has.
-    const heldBack = useRef(false);
-
-    // What was held back goes out as the reader leaves, by the page or the tab.
-    useEffect(() => {
-        const last = () => {
-            const id = pending.current;
-            if (id !== null && heldBack.current) {
-                pending.current = null;
-                void fetch(readUrl, {
-                    method: 'POST',
-                    keepalive: true,
-                    headers: { ...xsrfHeader(), 'Content-Type': 'application/json', Accept: 'application/json' },
-                    credentials: 'same-origin',
-                    body: JSON.stringify({ messageId: id }),
-                }).catch(() => {});
-            }
-        };
-        const hidden = () => document.visibilityState === 'hidden' && last();
-        document.addEventListener('visibilitychange', hidden);
-
-        return () => {
-            document.removeEventListener('visibilitychange', hidden);
-            last();
-        };
-    }, [readUrl]);
+    const refreshedAt = useRef(-Infinity);
+    const refreshing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    useEffect(() => () => clearTimeout(refreshing.current), []);
 
     useEffect(() => {
         pending.current = active ? nextReport(newestRenderedId, acked.current) : null;
@@ -91,8 +69,6 @@ export function useMarkRead(readUrl: string, newestRenderedId: number | undefine
             }
 
             inFlight.current = true;
-            reportedAt.current = Date.now();
-            heldBack.current = false;
             let outcome: ReportOutcome;
             try {
                 const response = await fetch(readUrl, {
@@ -111,7 +87,17 @@ export function useMarkRead(readUrl: string, newestRenderedId: number | undefine
             // Only an accepted report: a terminal 4xx moved no cursor, so the badge has nothing new
             // to say and asking would just be a wasted round trip on a screen that is already stuck.
             if (outcome === 'ok') {
-                requestUnreadRefresh();
+                const wait = isLive?.() ? refreshedAt.current + LIVE_REFRESH_MS - Date.now() : 0;
+                clearTimeout(refreshing.current);
+                const refresh = () => {
+                    refreshedAt.current = Date.now();
+                    requestUnreadRefresh();
+                };
+                if (wait > 0) {
+                    refreshing.current = setTimeout(refresh, wait);
+                } else {
+                    refresh();
+                }
             }
 
             const settled = settleReport({ acked: acked.current, pending: pending.current }, id, outcome);
@@ -123,9 +109,7 @@ export function useMarkRead(readUrl: string, newestRenderedId: number | undefine
         };
 
         if (pending.current !== null) {
-            const gap = topic !== undefined && isLive(topic) ? reportedAt.current + REPORT_GAP_MS - Date.now() : 0;
-            heldBack.current = gap > DEBOUNCE_MS;
-            arm(Math.max(DEBOUNCE_MS, gap));
+            arm(DEBOUNCE_MS);
         }
         document.addEventListener('visibilitychange', flush);
 
@@ -136,5 +120,5 @@ export function useMarkRead(readUrl: string, newestRenderedId: number | undefine
             }
             document.removeEventListener('visibilitychange', flush);
         };
-    }, [active, readUrl, newestRenderedId, topic]);
+    }, [active, readUrl, newestRenderedId, isLive]);
 }

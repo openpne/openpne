@@ -4,44 +4,35 @@ declare(strict_types=1);
 
 namespace App\Live;
 
-use App\Features\GroupTalk\GroupTalkAccess;
-use App\Features\GroupTalk\Queries\JoinedTalkRooms;
-use App\Features\GroupTalk\TalkNotifyLevel;
 use App\Models\Member;
-use App\Support\Feature;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\Cookie;
+
+use function Illuminate\Support\defer;
 
 /**
- * Tells open pages that a room or a conversation has something new, never what: the page then asks the
- * application, which decides who may see it. The hub is another process that holds the connections, and it
- * speaks the part of the Mercure 1.0 protocol used here, so any server of that protocol will do.
- *
- * A hub that is absent, down or slow costs nothing but time: the pages go on asking at an interval.
+ * Tells the open pages of a conversation that it has something new, never what: the page then asks the application,
+ * which decides who may see it. Without a hub, or while it is down, the pages ask at an interval
+ * (docs/internals/live-updates.md).
  */
 final class LiveHub
 {
     public const PATH = '/.well-known/mercure';
 
-    public const COOKIE = '__Secure-mercure_access_token';
-
-    /** How long a page hears of a room its member has left. */
+    /** How long a page hears of a room that its member can no longer read. */
     public const TICKET_SECONDS = 600;
 
-    /** The token travels in a cookie, which a browser keeps to 4 KB. The rooms past it are found by the interval. */
-    private const MAX_ROOMS = 150;
+    public const SECRET_LENGTH = 32;
 
     private const DETAIL = 'https://mercure.rocks/authorization-detail';
 
-    public function __construct(private readonly JoinedTalkRooms $rooms) {}
-
     public static function configured(): bool
     {
-        return config('openpne.live.url') !== '' && strlen((string) config('openpne.live.secret')) >= 32;
+        return config('openpne.live.url') !== '' && strlen((string) config('openpne.live.secret')) >= self::SECRET_LENGTH;
     }
 
     public static function room(int $groupId): string
@@ -49,84 +40,77 @@ final class LiveHub
         return "room/{$groupId}";
     }
 
-    public static function member(int $memberId): string
+    public static function conversation(int $memberId, int $otherId): string
     {
-        return "member/{$memberId}";
+        return 'conversation/'.min($memberId, $otherId).'-'.max($memberId, $otherId);
     }
 
     /**
-     * What the member's pages may hear of. `$openRoom` is a room the caller has already been let into by
-     * {@see GroupTalkAccess::canView()}: a reader who has not joined, or one who quieted it.
+     * What a page needs to hear of the topic. Only for a caller that has already let the member read it.
      *
-     * @return list<string>
+     * @return array{topic: string, token: string, seconds: int}|null null on a site without a hub
      */
-    public function topics(Member $member, ?int $openRoom = null): array
+    public static function ticket(string $topic, Member $member): ?array
     {
-        $rooms = Feature::GroupTalk->enabled()
-            ? $this->rooms->ordered($member)->limit(self::MAX_ROOMS)->get()
-                // A quiet room moves no badge.
-                ->reject(static fn ($group): bool => (bool) TalkNotifyLevel::tryFrom((string) $group->talk_notify_level)?->isQuiet())
-                ->map(static fn ($group): string => self::room((int) $group->getKey()))->all()
-            : [];
-
-        return array_values(array_unique([
-            self::member((int) $member->getKey()),
-            ...($openRoom === null ? [] : [self::room($openRoom)]),
-            ...$rooms,
-        ]));
+        return self::configured() ? [
+            'topic' => $topic,
+            'token' => self::token('subscribe', $topic, self::TICKET_SECONDS, (string) $member->getKey()),
+            'seconds' => self::TICKET_SECONDS,
+        ] : null;
     }
 
-    /** @param  list<string>  $topics */
-    public function cookie(Member $member, array $topics): Cookie
+    /**
+     * Once the change is committed, as a page would otherwise ask too early and find nothing; and once the answer is
+     * sent, so that a hub that hangs keeps nobody waiting. Call it before queueing what another server delivers: a site
+     * without a worker does that in the same place, in the order asked for.
+     */
+    public static function changed(string $topic): void
     {
-        $token = $this->token('subscribe', $topics, self::TICKET_SECONDS, (string) $member->getKey());
-
-        return Cookie::create(self::COOKIE, $token, time() + self::TICKET_SECONDS, self::PATH, null, true, true, false, Cookie::SAMESITE_STRICT);
-    }
-
-    /** Called once the change is committed, or a page would ask too early and find nothing. */
-    public function changed(string ...$topics): void
-    {
-        if (! self::configured() || $topics === []) {
-            return;
-        }
-
-        foreach ($topics as $topic) {
-            try {
-                $answer = Http::withToken($this->token('publish', ['*'], 60, 'server'))
-                    // A hub may refuse a host other than the site's own.
-                    ->withHeaders(['Host' => (string) parse_url((string) config('app.url'), PHP_URL_HOST)])
-                    ->connectTimeout(0.1)->timeout(0.3)
-                    ->asForm()
-                    ->post(config('openpne.live.url').self::PATH, ['topic' => $topic, 'data' => $topic, 'private' => 'on']);
-            } catch (ConnectionException) {
-                // The interval finds it.
-                return;
-            }
-
-            if (! $answer->successful()) {
-                Log::warning('The live hub refused a change.', ['status' => $answer->status()]);
-            }
+        if (self::configured()) {
+            DB::afterCommit(static fn () => defer(static fn () => self::tell($topic), "live:{$topic}", always: true));
         }
     }
 
-    /** @param  list<string>  $topics */
-    private function token(string $action, array $topics, int $seconds, string $subject): string
+    private static function tell(string $topic): void
     {
-        $issuer = rtrim((string) config('app.url'), '/');
+        $status = self::publish($topic);
+
+        // One that does not answer is not logged, or a hub that is down would fill the log. The interval finds the change.
+        if ($status !== null && $status >= 300) {
+            Log::warning('The live hub refused a change.', ['status' => $status]);
+        }
+    }
+
+    /** @return int|null what the hub answered, null when it did not */
+    public static function publish(string $topic): ?int
+    {
+        try {
+            return Http::withToken(self::token('publish', '*', 60, 'site'))
+                ->connectTimeout(0.2)->timeout(0.5)
+                ->asForm()
+                ->post(config('openpne.live.url').self::PATH, ['topic' => $topic, 'data' => $topic, 'private' => 'on'])
+                ->status();
+        } catch (ConnectionException) {
+            return null;
+        }
+    }
+
+    private static function token(string $action, string $topic, int $seconds, string $subject): string
+    {
+        $site = rtrim((string) config('app.url'), '/');
 
         return JWT::encode([
-            'iss' => $issuer,
-            'aud' => $issuer.self::PATH,
+            'iss' => $site,
+            'aud' => $site.self::PATH,
             'sub' => $subject,
-            'client_id' => $issuer,
+            'client_id' => $site,
             'iat' => time(),
             'exp' => time() + $seconds,
             'jti' => (string) Str::uuid(),
             'authorization_details' => [[
                 'type' => self::DETAIL,
                 'actions' => [$action],
-                'topics' => array_map(static fn (string $topic): array => ['match' => $topic], $topics),
+                'topics' => [['match' => $topic]],
             ]],
         ], (string) config('openpne.live.secret'), 'HS256', head: ['typ' => 'at+jwt']);
     }

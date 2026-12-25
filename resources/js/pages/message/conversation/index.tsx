@@ -12,6 +12,7 @@ import { atFoot, useChatPosition } from '@/lib/chat/use-chat-position';
 import { useChatStream } from '@/lib/chat/use-chat-stream';
 import { useScrollDay } from '@/lib/chat/use-scroll-day';
 import { useMarkRead } from '@/lib/chat/use-mark-read';
+import type { LiveTicket } from '@/lib/live';
 import { separatorsAbove } from '@/lib/chat/separators';
 import { dividerBeforeId, firstUnreadBoundary } from '@/lib/chat/unread';
 import { jumpToUnreadPhrase } from '@/lib/count-phrase';
@@ -37,12 +38,14 @@ interface ConversationProps extends PageProps {
     canSend: boolean;
     /** What a sticker may be made of; null while the site has them switched off. */
     stickers: OfferedStickers | null;
+    /** Lets the page hear at once of something new; null on a site without a hub (lib/live.ts). */
+    live: LiveTicket | null;
 }
 
 export default function MessageConversation() {
     const t = useT();
     const date = useDateFormat();
-    const { counterpart, page, anchor, unreadSnapshot, canSend, stickers, auth } = usePage<ConversationProps>().props;
+    const { counterpart, page, anchor, unreadSnapshot, canSend, stickers, live } = usePage<ConversationProps>().props;
     // A departed member leaves no id to key a conversation by, so every one of them is addressed by
     // the bucket's own literal.
     const path = `/messages/${counterpart?.id ?? 'withdrawn'}`;
@@ -52,7 +55,7 @@ export default function MessageConversation() {
         () => ({ messages: (query: string) => `${path}/messages${query}`, send: canSend ? path : undefined }),
         [path, canSend],
     );
-    const stream = useChatStream(endpoints, page, undefined, auth.user ? `member/${auth.user.id}` : undefined);
+    const stream = useChatStream(endpoints, page, undefined, live);
     const messages = stream.messages;
     const streamSend = stream.send;
     const generation = stream.generation;
@@ -60,7 +63,7 @@ export default function MessageConversation() {
     const { atLatest, atBottom, arrivals, highlightId } = position;
 
     // Reported only from the foot of the live window (docs/internals/direct-messages.md, "Mark-read").
-    useMarkRead(`${path}/read`, messages[messages.length - 1]?.id, position.atEnd, auth.user ? `member/${auth.user.id}` : undefined);
+    useMarkRead(`${path}/read`, messages[messages.length - 1]?.id, position.atEnd, stream.isLive);
 
     // The line and the banner below come off the render-time snapshot, which only the reload after a
     // history restore rewrites (docs/internals/direct-messages.md, "Unread").
