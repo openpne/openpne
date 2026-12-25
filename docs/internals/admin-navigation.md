@@ -133,3 +133,5 @@ pins the order, so a new settings screen fails it until it is given a place.
   says so while something is unsaved. A switch looks as though it had taken effect, and the save may be screens below it.
 - **An operation on a row keeps the list where it was** (`preserveScroll: true`). The layout then keeps the message of
   what came of it in view under the header, since the top of the page may not be. A saved form starts from its top.
+- **What is pinned to an edge of the window takes [`useScrollPadding`](../../resources/js/admin/use-scroll-padding.ts)**, so that
+  neither a focused control nor the line being written ends up behind it.

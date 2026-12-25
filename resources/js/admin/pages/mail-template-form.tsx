@@ -36,6 +36,7 @@ export default function MailTemplateFormPage({ title, note, links, list, saveUrl
     });
 
     const standard = (locale: string) => Object.keys(defaults).filter((name) => name.startsWith(`${locale}__`));
+    const isStandard = (locale: string) => standard(locale).every((name) => sameValue(form.valueOf(name), defaults[name] ?? ''));
     const restore = async (locale: string) => {
         const sure = await confirm({
             title: t('Go back to the standard text?'),
@@ -44,8 +45,6 @@ export default function MailTemplateFormPage({ title, note, links, list, saveUrl
         });
         if (sure) {
             standard(locale).forEach((name) => form.change(name, defaults[name] ?? ''));
-            // The button is gone with the difference, and what is left to do is the save.
-            window.setTimeout(() => document.querySelector<HTMLElement>('[data-save-bar] [type=submit]')?.focus({ preventScroll: true }));
         }
     };
 
@@ -88,11 +87,17 @@ export default function MailTemplateFormPage({ title, note, links, list, saveUrl
                                 <Heading as="h2" variant="section">
                                     {label}
                                 </Heading>
-                                {standard(key).some((name) => !sameValue(form.valueOf(name), defaults[name] ?? '')) && (
-                                    <Button variant="outline" size="sm" onClick={() => void restore(key)} aria-label={`${t('Back to the standard text')}: ${label}`}>
-                                        {t('Back to the standard text')}
-                                    </Button>
-                                )}
+                                {/* Not `disabled`, which would drop the focus as soon as the texts are back. */}
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    aria-label={`${t('Back to the standard text')}: ${label}`}
+                                    aria-disabled={isStandard(key)}
+                                    tone={isStandard(key) ? 'muted' : 'default'}
+                                    onClick={() => !isStandard(key) && void restore(key)}
+                                >
+                                    {t('Back to the standard text')}
+                                </Button>
                             </div>
                             {values[`${key}__subject`] !== undefined && (
                                 <Field label={t('Subject')} help={t('Leave blank to use the default subject.')} error={form.errors[`${key}__subject`]}>

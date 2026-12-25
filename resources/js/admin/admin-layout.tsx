@@ -2,6 +2,7 @@ import { router, usePage } from '@inertiajs/react';
 import { Check, Globe, LogOut, Menu, Moon, Sun, SunMoon, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
+import { useScrollPadding } from '@/admin/use-scroll-padding';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { FlashMessage } from '@/components/flash-message';
 import { SkipLink } from '@/components/skip-link';
@@ -94,6 +95,8 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
 function Notice({ flash }: { flash: PageProps['flash'] }) {
     const t = useT();
     const [shown, setShown] = useState({ flash, pinned: stayed, closed: false });
+    const visible = !shown.closed && Boolean(flash.status || flash.error);
+    const ref = useScrollPadding<HTMLDivElement>('top', visible && shown.pinned);
     if (shown.flash !== flash) {
         setShown({ flash, pinned: stayed, closed: false });
     }
@@ -102,12 +105,12 @@ function Notice({ flash }: { flash: PageProps['flash'] }) {
         // The button goes with the message.
         focusMain();
     };
-    if (shown.closed || (!flash.status && !flash.error)) {
+    if (!visible) {
         return null;
     }
 
     return (
-        <div className={cn(shown.pinned && 'sticky top-offset-2 z-20 flex items-start gap-1 rounded-md border border-border bg-background shadow-md')}>
+        <div ref={ref} className={cn(shown.pinned && 'sticky top-offset-2 z-20 flex items-start gap-1 rounded-md border border-border bg-background shadow-md')}>
             <div className="min-w-0 flex-1 space-y-4">
                 {flash.status && <FlashMessage>{lines(flash.status)}</FlashMessage>}
                 {flash.error && <FlashMessage variant="error">{lines(flash.error)}</FlashMessage>}

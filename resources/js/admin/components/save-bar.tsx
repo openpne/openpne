@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useScrollPadding } from '@/admin/use-scroll-padding';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -9,9 +10,11 @@ import { cn } from '@/lib/utils';
  */
 export function SaveBar({ unsaved, saving, children }: { unsaved: boolean; saving: boolean; children?: ReactNode }) {
     const t = useT();
+    const ref = useScrollPadding<HTMLDivElement>('bottom', unsaved);
 
     return (
         <div
+            ref={ref}
             data-save-bar={unsaved ? 'unsaved' : 'saved'}
             // The same box either way, so that the button does not move from under the pointer.
             className={cn(

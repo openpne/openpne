@@ -386,9 +386,6 @@
     main:has([data-over-foot]) {
         --modern-over-foot: 3rem;
     }
-    main:has([data-save-bar='unsaved']) {
-        --modern-over-foot: 4rem;
-    }
 }
 
 /* Reserve the scrollbar gutter permanently so the mx-auto shell (and its sidebar) doesn't shift
