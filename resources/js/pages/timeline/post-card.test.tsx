@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { TimelinePostCard } from './post-card';
 import { fakeT } from '@/lib/test-i18n';
+import { installTapPutsAway } from '@/lib/tap-puts-away';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
 import type { TimelinePostEntry } from './types';
@@ -146,4 +147,57 @@ test('deleting asks first, and says when the post is another member\'s', async (
         fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     });
     expect(inertiaPost).toHaveBeenCalledWith('/timeline/delete/7');
+});
+
+test('under a finger the row opens the post, and what answers a press by itself does not', () => {
+    stubCoarsePointer();
+    const opened = vi.fn((event: Event) => event.preventDefault());
+    renderWithProviders(<TimelinePostCard post={{ ...post, replyCount: 2 }} viewerId={1} reactions={{ chips: [{ emoji: '\u{1F44D}', count: 1, mine: false }], vocabulary, onToggle: vi.fn() }} />);
+    const detail = screen.getByRole('link', { name: /2 replies/ });
+    expect(detail.getAttribute('href')).toBe('/timeline/7');
+    detail.addEventListener('click', opened);
+
+    fireEvent.click(screen.getByText('a post'));
+    expect(opened).toHaveBeenCalledTimes(1);
+
+    screen.getByRole('link', { name: /Rin/ }).addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(screen.getByText('Rin'));
+    fireEvent.click(screen.getByRole('button', { pressed: false }));
+    expect(opened).toHaveBeenCalledTimes(1);
+});
+
+test('with a cursor a click on the words of a row opens nothing', () => {
+    stubCoarsePointer(false);
+    const opened = vi.fn((event: Event) => event.preventDefault());
+    renderWithProviders(<TimelinePostCard post={post} viewerId={1} reactions={{ chips: [], vocabulary }} />);
+    screen.getAllByRole('link').forEach((link) => link.addEventListener('click', opened));
+    fireEvent.click(screen.getByText('a post'));
+    expect(opened).not.toHaveBeenCalled();
+});
+
+test('a tap that puts an open menu away does not open the post under it, and the next one does', async () => {
+    stubCoarsePointer();
+    const uninstall = installTapPutsAway();
+    const opened = vi.fn((event: Event) => event.preventDefault());
+    renderWithProviders(
+        <>
+            <button type="button" aria-expanded>
+                Menu
+            </button>
+            <TimelinePostCard post={post} viewerId={1} reactions={{ chips: [], vocabulary }} />
+        </>,
+    );
+    screen.getAllByRole('link').forEach((link) => link.addEventListener('click', opened));
+    const words = screen.getByText('a post');
+
+    fireEvent.pointerDown(document.documentElement);
+    screen.getByRole('button', { name: 'Menu' }).setAttribute('aria-expanded', 'false');
+    fireEvent.click(words);
+    expect(opened).not.toHaveBeenCalled();
+
+    await new Promise((done) => setTimeout(done));
+    fireEvent.pointerDown(words);
+    fireEvent.click(words);
+    expect(opened).toHaveBeenCalledTimes(1);
+    uninstall();
 });

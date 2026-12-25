@@ -138,19 +138,19 @@ export default function GroupShow() {
 
                             {canManage && (
                                 <div className="flex flex-wrap gap-4 text-sm">
-                                    <Link href={`/groups/edit?id=${group.id}`} className="text-link hover:underline">
+                                    <Link href={`/groups/edit?id=${group.id}`} className="touch-room-2 text-link hover:underline">
                                         {t('Edit %community%')}
                                     </Link>
-                                    <Link href={`/groups/${group.id}/members/manage`} className="text-link hover:underline">
+                                    <Link href={`/groups/${group.id}/members/manage`} className="touch-room-2 text-link hover:underline">
                                         {t('Manage members')}
                                     </Link>
                                     {canViewTalk && enabledFeatures.stickers && (
-                                        <Link href={`/groups/${group.id}/stickers`} className="text-link hover:underline">
+                                        <Link href={`/groups/${group.id}/stickers`} className="touch-room-2 text-link hover:underline">
                                             {t('Stickers')}
                                         </Link>
                                     )}
                                     {viewerRole === 'admin' && (
-                                        <Link href={`/groups/${group.id}/members/pending`} className="text-link hover:underline">
+                                        <Link href={`/groups/${group.id}/members/pending`} className="touch-room-2 text-link hover:underline">
                                             {t('Pending members')}
                                         </Link>
                                     )}

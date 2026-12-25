@@ -79,6 +79,17 @@ at the foot of a conversation is therefore asked of the last message and the com
 ([`composer.ts`](../../resources/js/lib/chat/composer.ts)), and what arrives moves them only as far as the
 composer hides it.
 
+## Under a finger
+
+- A row of the timeline opens its post wherever it is tapped, apart from what answers a press by itself. With
+  a cursor only the time and the count of replies do, since its words are there to be selected. A tap beside an
+  open menu only puts that away ([`tap-puts-away.ts`](../../resources/js/lib/tap-puts-away.ts)).
+- A search leaves its field as it is sent
+  ([`put-keyboard-away.ts`](../../resources/js/lib/put-keyboard-away.ts)), so that the keyboard does not stand
+  over the results. Its field is an `<input type="search">` in a form of its own.
+- A text link or a checkbox that stands by itself takes `touch-room-*` (`app.css`), which widens where it can
+  be pressed and moves nothing. One inside a running text does not.
+
 ## The menu drawer
 
 [`NavDrawer`](../../resources/js/components/nav-drawer.tsx) is the header's mirror, and its foot

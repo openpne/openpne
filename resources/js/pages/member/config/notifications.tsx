@@ -269,7 +269,7 @@ export default function NotificationSettings() {
                                     <span className="text-sm text-foreground">{kind.caption}</span>
                                     <span className="flex flex-wrap gap-x-5 gap-y-2">
                                         {kind.channels.map((channel) => (
-                                            <label key={channel} className="flex items-center gap-1.5 text-sm text-foreground">
+                                            <label key={channel} className="touch-room-2 flex items-center gap-1.5 text-sm text-foreground">
                                                 <Checkbox
                                                     checked={kind[channel]}
                                                     disabled={saving}

@@ -54,8 +54,9 @@ export default function MessageNew() {
             <Heading variant="pageCompose">{t('New message')}</Heading>
 
             {/* Card-less pill, the shape member search opens with — but no submit control: the list
-                follows the field, so a magnifier would offer to do what has already happened. */}
-            <div>
+                follows the field, so a magnifier would offer to do what has already happened. A form all the
+                same, whose submit puts the phone's keyboard away. */}
+            <form role="search" onSubmit={(e) => e.preventDefault()}>
                 <label htmlFor="recipient_search" className="sr-only">
                     {t('%nickname%')}
                 </label>
@@ -69,7 +70,7 @@ export default function MessageNew() {
                     onChange={(e) => setTerm(e.target.value)}
                     variant="pill"
                 />
-            </div>
+            </form>
 
             {/* The list changes under a member who is typing rather than navigating, so how many
                 names it now holds is announced. */}

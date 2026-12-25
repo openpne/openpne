@@ -109,7 +109,7 @@ export default function MemberShow() {
                             right={
                                 <Link
                                     href={`/diary/listMember/${profile.id}`}
-                                    className="flex shrink-0 items-center gap-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                                    className="touch-room-2 flex shrink-0 items-center gap-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
                                 >
                                     {t('More')}
                                     <ChevronRight className="size-4" aria-hidden />

@@ -43,7 +43,7 @@ export function HomeSection({
                         {viewAll && (
                             <Link
                                 href={viewAll.href}
-                                className="flex shrink-0 items-center gap-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                                className="touch-room-3 flex shrink-0 items-center gap-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
                             >
                                 {viewAll.label}
                                 <ChevronRight className="size-4" aria-hidden />
