@@ -9,7 +9,7 @@ import os
 import re
 import sys
 
-PLACEHOLDER = '4.0.0-alpha.N'
+PLACEHOLDER = 'YYYY.MM.DD'
 CSH_UNSAFE = re.compile(r'\$\(|`|2>&1|!|#|<<|^\s*[A-Za-z_][A-Za-z0-9_]*=')
 
 

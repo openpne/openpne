@@ -46,15 +46,15 @@ Make a folder for the site, outside the folders the host already serves where it
 (`~/openpne` here). Where a document root has to be inside a served folder, make it there, and read
 its path for `~/openpne` throughout. Where the host serves the domain from a folder it names and
 offers no other, make it beside that folder, as [the section after this
-step](#where-the-host-fixes-the-document-root) says. `4.0.0-alpha.N` is the release: write its
-version, from [Releases](https://github.com/openpne/openpne/releases), in each line. For the `.zip`,
+step](#where-the-host-fixes-the-document-root) says. `YYYY.MM.DD` is the release: write its
+version, with the `.1` of one such as `2027.01.01.1`, from [Releases](https://github.com/openpne/openpne/releases), in each line. For the `.zip`,
 write `.zip` for `.tar.gz` and unpack it with `unzip`.
 
 ```
 mkdir ~/openpne
 cd ~/openpne
-curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/openpne-4.0.0-alpha.N.tar.gz
-curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/SHA256SUMS
+curl -LO https://github.com/openpne/openpne/releases/download/vYYYY.MM.DD/openpne-YYYY.MM.DD.tar.gz
+curl -LO https://github.com/openpne/openpne/releases/download/vYYYY.MM.DD/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
@@ -62,16 +62,16 @@ The last line has to say `OK`, or that word in the shell's language, for the arc
 without `sha256sum` checks it with this line instead:
 
 ```
-grep openpne-4.0.0-alpha.N.tar.gz SHA256SUMS | shasum -a 256 --check
+grep openpne-YYYY.MM.DD.tar.gz SHA256SUMS | shasum -a 256 --check
 ```
 
 Then unpack it as `site`, and remove what was downloaded, which a served folder would hand to
 anyone who asks:
 
 ```
-tar -xzf openpne-4.0.0-alpha.N.tar.gz
-mv openpne-4.0.0-alpha.N site
-rm openpne-4.0.0-alpha.N.tar.gz SHA256SUMS
+tar -xzf openpne-YYYY.MM.DD.tar.gz
+mv openpne-YYYY.MM.DD site
+rm openpne-YYYY.MM.DD.tar.gz SHA256SUMS
 ```
 
 On a host that fixes the document root, the next section comes before step 3.
@@ -189,7 +189,7 @@ To hand the update to an AI agent, give it the text at the top of
   that nothing opens the database, and start them again once the site is open. A queue worker of
   your own stops and starts with them.
 
-`4.0.0-alpha.N` below is the release you are moving to.
+`YYYY.MM.DD` below is the release you are moving to, with the `.1` of one such as `2027.01.01.1`.
 
 ### 1. Download the release
 
@@ -197,8 +197,8 @@ The site keeps running.
 
 ```
 cd ~/openpne
-curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/openpne-4.0.0-alpha.N.tar.gz
-curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/SHA256SUMS
+curl -LO https://github.com/openpne/openpne/releases/download/vYYYY.MM.DD/openpne-YYYY.MM.DD.tar.gz
+curl -LO https://github.com/openpne/openpne/releases/download/vYYYY.MM.DD/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
@@ -206,7 +206,7 @@ As in [step 2](#2-put-the-release-in-place), it has to say `OK`, a host without 
 the archive with `shasum`, and a `.zip` is unpacked with `unzip`. Then unpack it beside the site:
 
 ```
-tar -xzf openpne-4.0.0-alpha.N.tar.gz
+tar -xzf openpne-YYYY.MM.DD.tar.gz
 ```
 
 ### 2. Stop the site and back it up
@@ -219,15 +219,15 @@ php artisan down --render="errors::503"
 For SQLite:
 
 ```
-php artisan openpne:backup-sqlite ../openpne-data/before-4.0.0-alpha.N.sqlite
+php artisan openpne:backup-sqlite ../openpne-data/before-YYYY.MM.DD.sqlite
 ```
 
 For MySQL or MariaDB, write the database's name, `DB_DATABASE` in `.env`, for `DATABASE`, and
 `mariadb-dump` for `mysqldump` where setup's backup line runs `mariadb-dump`:
 
 ```
-(umask 077 && mysqldump --defaults-extra-file=../openpne-data/mysql-backup.cnf --single-transaction --no-tablespaces DATABASE > ../openpne-data/before-4.0.0-alpha.N.sql)
-tail -n 1 ../openpne-data/before-4.0.0-alpha.N.sql
+(umask 077 && mysqldump --defaults-extra-file=../openpne-data/mysql-backup.cnf --single-transaction --no-tablespaces DATABASE > ../openpne-data/before-YYYY.MM.DD.sql)
+tail -n 1 ../openpne-data/before-YYYY.MM.DD.sql
 ```
 
 The SQLite line prints nothing when it has worked. For MySQL, `tail` prints a line that begins with
@@ -241,11 +241,11 @@ with `umask 077`, the MySQL copy is readable by your account alone, as the SQLit
 cd ~/openpne/site
 php artisan view:clear
 cd ~/openpne
-cp -a site/.env openpne-4.0.0-alpha.N/.env
-rm -rf openpne-4.0.0-alpha.N/storage
-cp -a site/storage openpne-4.0.0-alpha.N/storage
-rm -rf openpne-4.0.0-alpha.N/storage/app/private/livewire-tmp
-chmod o-rwx openpne-4.0.0-alpha.N/bootstrap/cache
+cp -a site/.env openpne-YYYY.MM.DD/.env
+rm -rf openpne-YYYY.MM.DD/storage
+cp -a site/storage openpne-YYYY.MM.DD/storage
+rm -rf openpne-YYYY.MM.DD/storage/app/private/livewire-tmp
+chmod o-rwx openpne-YYYY.MM.DD/bootstrap/cache
 ```
 
 `livewire-tmp` can hold pictures picked in the admin panel of 4.0.0-alpha.5 and older. Later releases have none.
@@ -259,8 +259,8 @@ archive that has it, before step 1.
 ### 4. Put it in place and open the site
 
 ```
-mv site site-before-4.0.0-alpha.N
-mv openpne-4.0.0-alpha.N site
+mv site site-before-YYYY.MM.DD
+mv openpne-YYYY.MM.DD site
 cd site
 php artisan migrate --force
 ```
@@ -275,7 +275,7 @@ php artisan up
 
 The web server and cron go on pointing at `site`, which is now the new release. Open the site, and
 run `php artisan openpne:check`, whose first line names the release now in place. Once the site works,
-`~/openpne/site-before-4.0.0-alpha.N`, the archive, `SHA256SUMS` and the copy of the database can be
+`~/openpne/site-before-YYYY.MM.DD`, the archive, `SHA256SUMS` and the copy of the database can be
 removed.
 
 ### If a step fails
@@ -293,16 +293,16 @@ php artisan up
 
 #### From step 4 on
 
-Put the release you came from back in place, and the database as it was. `site-failed-4.0.0-alpha.N`
+Put the release you came from back in place, and the database as it was. `site-failed-YYYY.MM.DD`
 must not exist yet: rename one an earlier attempt left. For SQLite, the database is
 `openpne-data/database.sqlite` unless setup gave it another name:
 
 ```
 cd ~/openpne
-mv site site-failed-4.0.0-alpha.N
-mv site-before-4.0.0-alpha.N site
+mv site site-failed-YYYY.MM.DD
+mv site-before-YYYY.MM.DD site
 rm -f openpne-data/database.sqlite-wal openpne-data/database.sqlite-shm
-cp openpne-data/before-4.0.0-alpha.N.sqlite openpne-data/database.sqlite
+cp openpne-data/before-YYYY.MM.DD.sqlite openpne-data/database.sqlite
 cd site
 ```
 
@@ -313,11 +313,11 @@ backup line runs `mariadb-dump`:
 
 ```
 cd ~/openpne
-mv site site-failed-4.0.0-alpha.N
-mv site-before-4.0.0-alpha.N site
+mv site site-failed-YYYY.MM.DD
+mv site-before-YYYY.MM.DD site
 cd site
 php artisan db:wipe --force
-mysql --defaults-extra-file=../openpne-data/mysql-backup.cnf DATABASE < ../openpne-data/before-4.0.0-alpha.N.sql
+mysql --defaults-extra-file=../openpne-data/mysql-backup.cnf DATABASE < ../openpne-data/before-YYYY.MM.DD.sql
 ```
 
 For either database, where no line printed an error, open the site:

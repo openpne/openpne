@@ -65,7 +65,7 @@ production install below.
 
 ### For production (a release)
 
-A site that serves people installs a tagged release (`v4.0.0-alpha.N`, under
+A site that serves people installs a tagged release (`vYYYY.MM.DD`, under
 [Releases](https://github.com/openpne/openpne/releases)), not the `main` branch. `main` is the
 development line and moves with every merged change.
 
@@ -83,8 +83,13 @@ On a shared host, a rental server where you sign in over SSH and the host runs t
 [docs/installing-on-a-shared-host.md](docs/installing-on-a-shared-host.md) is the shorter way: a
 command asks for the settings and sets the site up, and the guide covers updating there too.
 
-While the version carries `-alpha`, a release may change behaviour or stored data without a
-compatibility path, and a fix is published as a new release: an earlier alpha is not patched.
+A version is the date the release was planned for, such as `2027.01.01`, with `.1` added for another
+one of the same day. A later date is a newer release, and the number says nothing about how much has
+changed: its notes do. The releases before 2027 were `4.0.0-alpha.1` to `4.0.0-alpha.5`.
+
+OpenPNE is still being developed, on one line: there is no alpha, beta or stable version beside it. An
+update may change how a site behaves, so read the notes and take a backup first. Fixes, security fixes
+among them, go into the newest release only.
 
 ## Upgrading from OpenPNE 3
 

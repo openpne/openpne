@@ -1,8 +1,13 @@
 # Releasing
 
-A release is a tag `v<version>` (`v4.0.0-alpha.3`) with a GitHub prerelease. Sites run releases,
+A release is a tag `v<version>` (`v2027.01.01`) with a GitHub release. Sites run releases,
 not `main`, and move from one to the next ([docs/updating.md](docs/updating.md)), so a release has
 to be an update of the one before it. The checks below hold it to that.
+
+The version is the day the release is planned for, `YYYY.MM.DD` with both zeros, in Japan's time. It is
+fixed when the branch is cut, and stays when publishing slips by a few days. Another release of a day
+that has one adds `.1`, then `.2`. Every version is one of a single line: none is called alpha, beta or
+stable, and none is marked as a prerelease on GitHub.
 
 The tag name matters: the checks count a tag as a release only when it starts with `v` and a
 digit. A release tagged any other way is invisible to them.
@@ -31,7 +36,9 @@ digit. A release tagged any other way is invisible to them.
 
 An urgent fix to the last release is the same thing with another starting point: cut
 `release/<next version>` from the last release's tag and copy the fix onto it. If a release is
-already being reviewed under that version, rename its branch to the version after, release the fix,
+already being reviewed under that version or an earlier one, a release that slipped, rename its branch to
+a version after the fix's before you cut the fix's branch: once the fix is out, a lower version cannot be
+released, and until then `main` is held to the higher branch alone. Release the fix,
 then copy the fix from `main` onto the renamed branch as well (the checks ask for it).
 
 ## Draft, then publish
@@ -51,8 +58,8 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
    report carries one). A package on Composer's malware list cannot be accepted this way, because
    Composer does not install it: a list that is wrong about a package is overruled for that package
    in `composer.json` (`config.policy.malware.ignore`).
-2. **Publish the draft** it leaves under Releases, without changing its tag or its files, and
-   keeping the `<!-- release: … -->` line when you edit the notes. Publishing creates the tag. A
+2. **Publish the draft** it leaves under Releases, as the latest release, without changing its tag or
+   its files, and keeping the `<!-- release: … -->` line when you edit the notes. Publishing creates the tag. A
    check then compares the tag and the attached files with what was drafted. If it fails, the
    last error it reports says what to do: delete the release and the tag and draft again, or, when
    GitHub did not answer, run the check again. A failure that reports no such error is not about
@@ -83,7 +90,7 @@ rehearsal and the audit are not run at all. The body has to carry the line the w
 write, or the check after publishing fails:
 
 ```bash
-gh release create v<version> --target <sha> --draft --prerelease --title v<version> \
+gh release create v<version> --target <sha> --draft --title v<version> \
   --notes '<!-- release: tag=v<version> commit=<sha> baseline=<last tag, or none> baseline_commit=<its commit, or none> sums=none -->'
 ```
 
