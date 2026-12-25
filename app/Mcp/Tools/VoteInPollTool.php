@@ -12,8 +12,10 @@ use App\Features\Polls\Queries\PollVoters;
 use App\Features\Polls\Serializers\McpPollSerializer;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\OnlyAsThePerson;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Models\Poll;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -31,6 +33,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[IsIdempotent]
 #[IsDestructive(false)]
 #[Writes]
+#[Spends(MemberBudget::Reaction)]
 #[AsMember]
 #[OnlyAsThePerson]
 class VoteInPollTool extends PollTool

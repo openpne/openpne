@@ -12,8 +12,9 @@ use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\Timeline\StoreReplyRequest;
 use App\Http\Requests\Timeline\StoreTimelinePostRequest;
 use App\Mcp\Attributes\AsMember;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
-use App\Mcp\Tools\Concerns\SpendsMemberBudget;
+use App\Support\MemberBudget;
 use App\Support\Visibility;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -30,20 +31,16 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Post on the timeline')]
 #[Description('Write a new post on the timeline, as you. Mind the audience: a post for all members, the default, reaches the notifications of the whole site, and one for friends those of your friends. An @name in it is only text and mentions nobody. To answer a post, use post-comment.')]
 #[Writes]
+#[Spends(MemberBudget::Posting)]
 #[AsMember]
 class PostTimelinePostTool extends TimelineTool
 {
-    use SpendsMemberBudget;
-
     public function handle(Request $request, CreateTimelinePost $create): Response|ResponseFactory
     {
         $member = $this->member($request);
 
         if (($refused = $this->refuseMissingWrite($member)) !== null) {
             return $refused;
-        }
-        if (($throttled = $this->overBudget($member, 'posting', 'mcp-posting', 'posts and changes')) !== null) {
-            return $throttled;
         }
 
         self::refuseImages($request);

@@ -8,6 +8,7 @@ use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\Concerns\AnswersWithImages;
 use App\Mcp\Tools\McpTool;
 use App\Support\Feature;
+use App\Support\MemberBudget;
 use App\Support\ThrottleDefaults;
 use Illuminate\JsonSchema\JsonSchema;
 use LogicException;
@@ -49,7 +50,8 @@ final class ToolReference
             '',
             '- '.ThrottleDefaults::MCP.' HTTP requests to `/mcp` a minute per token, counting `initialize`, `tools/list` and notifications as well as tool calls (`OPENPNE_THROTTLE_MCP`).',
             '- '.ThrottleDefaults::MCP_IP.' HTTP requests to `/mcp` a minute per IP address, counted before the token is read and shared by everyone calling from that address, such as every user of a hosted client (`OPENPNE_THROTTLE_MCP_IP`).',
-            '- `send-direct-message` also allows '.ThrottleDefaults::DIRECT_MESSAGE.' calls a minute per member, counting from the ability check on, so a call refused for its arguments or recipient counts too: the same setting as direct messages on the web (`OPENPNE_THROTTLE_DIRECT_MESSAGE`), counted separately from them.',
+            ...array_map(self::budget(...), MemberBudget::cases()),
+            '- A call of a tool that writes counts too when it is refused for its arguments or for what it names.',
             '',
             '## Tools',
             '',
@@ -103,6 +105,17 @@ final class ToolReference
         }
 
         return implode("\n", $lines)."\n";
+    }
+
+    private static function budget(MemberBudget $budget): string
+    {
+        $names = array_values(array_map(
+            fn (string $class): string => '`'.app($class)->name().'`',
+            array_filter(OpenPneServer::TOOLS, fn (string $class): bool => in_array($budget, app($class)->budgets(), true)),
+        ));
+        sort($names);
+
+        return '- '.$budget->default().' calls a minute per member, whichever token they come by and together with what the member does on the site\'s own screens (`'.$budget->envName().'`): '.implode(', ', $names).'.';
     }
 
     /** @return array<string, McpTool> */

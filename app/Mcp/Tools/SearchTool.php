@@ -10,8 +10,9 @@ use App\Features\Search\SearchCursor;
 use App\Features\Search\SearchKind;
 use App\Features\Search\Serializers\McpSearchSerializer;
 use App\Mcp\Attributes\AsMember;
-use App\Mcp\Tools\Concerns\SpendsMemberBudget;
+use App\Mcp\Attributes\Spends;
 use App\Support\Feature;
+use App\Support\MemberBudget;
 use App\Support\SearchInput;
 use App\Support\SearchInputRejected;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -30,10 +31,9 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Description('Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, groups by name, the talk of the groups you have joined, and your own direct messages. Every word of the keyword has to be there. Comments and replies are not looked through. Read what you found with the kind\'s own tool; a talk message with read-talk-messages, a direct message with read-direct-messages.')]
 #[IsReadOnly]
 #[AsMember]
+#[Spends(MemberBudget::Search)]
 class SearchTool extends McpTool
 {
-    use SpendsMemberBudget;
-
     protected const REFUSED = 'That cursor does not read: search again without one.';
 
     public function anyOfFeatures(): array
@@ -60,7 +60,7 @@ class SearchTool extends McpTool
         }
 
         // One search reads up to a window of rows, so it costs what the screen's does.
-        if (($throttled = $this->overBudget($member, 'search', 'mcp-search', 'searches')) !== null) {
+        if (($throttled = $this->overBudget($member, MemberBudget::Search)) !== null) {
             return $throttled;
         }
 

@@ -7,10 +7,13 @@ namespace App\Mcp\Tools;
 use App\Http\Middleware\ScrubMalformedInput;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\OnlyAsThePerson;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\McpAbilities;
 use App\Models\Member;
 use App\Support\Feature;
+use App\Support\MemberBudget;
+use App\Support\SecurityLog;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -20,6 +23,7 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tool;
+use ReflectionAttribute;
 use ReflectionClass;
 
 /**
@@ -142,11 +146,55 @@ abstract class McpTool extends Tool
     /**
      * A tool marked #[Writes] calls this before it reads any argument, so a read-only token learns
      * nothing from the answer; it asks for the ability whether or not the mark is there, so a missing
-     * mark cannot open the write.
+     * mark cannot open the write. It then spends the tool's budget, so a refused call counts as a refused form does; a
+     * tool with several names the one itself, by overBudget().
      */
     protected function refuseMissingWrite(Member $member): ?Response
     {
-        return $member->tokenCan(McpAbilities::WRITE) ? null : Response::error(self::MISSING_WRITE);
+        if (! $member->tokenCan(McpAbilities::WRITE)) {
+            return Response::error(self::MISSING_WRITE);
+        }
+        $budgets = $this->budgets();
+
+        return count($budgets) === 1 ? $this->overBudget($member, $budgets[0]) : null;
+    }
+
+    /**
+     * What a call may count against, by the #[Spends] of the class, or of the nearest parent that has one.
+     *
+     * @return list<MemberBudget>
+     */
+    public function budgets(): array
+    {
+        for ($class = new ReflectionClass($this); $class !== false; $class = $class->getParentClass()) {
+            if (($spends = $class->getAttributes(Spends::class)) !== []) {
+                return array_map(fn (ReflectionAttribute $spend): MemberBudget => $spend->newInstance()->budget, $spends);
+            }
+        }
+
+        return [];
+    }
+
+    /** Counted per member, with the screens (docs/internals/mcp.md, "Rate limits"). */
+    protected function overBudget(Member $member, MemberBudget $budget): ?Response
+    {
+        $retryAfter = $budget->spend($member);
+        if ($retryAfter === 0) {
+            return null;
+        }
+
+        SecurityLog::event('throttle.hit', [
+            'route' => request()->route()?->getName(),
+            'member_id' => $member->getKey(),
+            'tool' => $this->name(),
+        ]);
+
+        return Response::error('Too many '.match ($budget) {
+            MemberBudget::Posting => 'posts and changes',
+            MemberBudget::DirectMessage => 'direct messages',
+            MemberBudget::Reaction => 'reactions and votes',
+            MemberBudget::Search => 'searches',
+        }.'. Try again in '.$retryAfter.' seconds.');
     }
 
     /** The endpoint authenticated before any tool ran (routes/ai.php). */

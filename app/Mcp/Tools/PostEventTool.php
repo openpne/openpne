@@ -10,11 +10,12 @@ use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
 use App\Http\Requests\GroupEvent\StoreEventRequest;
 use App\Mcp\Attributes\AsMember;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
-use App\Mcp\Tools\Concerns\SpendsMemberBudget;
 use App\Mcp\Tools\Concerns\TakesArrangements;
 use App\Models\Group;
 use App\Support\BodyFormat;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\QueryException;
 use Illuminate\JsonSchema\Types\Type;
@@ -29,10 +30,11 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Announce an event')]
 #[Description('Announce an event in a group you belong to, as you. The group\'s members are notified. Some groups let only their administrator announce one. Announcing it does not make you a participant.')]
 #[Writes]
+#[Spends(MemberBudget::Posting)]
 #[AsMember]
 class PostEventTool extends GroupEventTool
 {
-    use SpendsMemberBudget, TakesArrangements;
+    use TakesArrangements;
 
     public function handle(Request $request, CreateEvent $create): Response|ResponseFactory
     {
@@ -40,9 +42,6 @@ class PostEventTool extends GroupEventTool
 
         if (($refused = $this->refuseMissingWrite($member)) !== null) {
             return $refused;
-        }
-        if (($throttled = $this->overBudget($member, 'posting', 'mcp-posting', 'posts and changes')) !== null) {
-            return $throttled;
         }
 
         self::refuseImages($request);

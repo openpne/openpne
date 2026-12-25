@@ -68,6 +68,7 @@ use App\Session\MemberSessionLifetime;
 use App\Session\RealmDatabaseSessionHandler;
 use App\Support\BootCaches;
 use App\Support\ClassicOnlyResponseFactory;
+use App\Support\MemberBudget;
 use App\Support\SiteTimezone;
 use App\Support\ThrottleAddress;
 use App\Support\ViewerRelations;
@@ -352,16 +353,16 @@ class AppServiceProvider extends ServiceProvider
      */
     private function configureRateLimiting(): void
     {
-        RateLimiter::for('posting', $this->writeLimiter('posting', 'posting', 'posting_ip'));
+        foreach ([MemberBudget::Posting, MemberBudget::DirectMessage, MemberBudget::Reaction] as $budget) {
+            RateLimiter::for($budget->limiter(), $this->budgetLimiter($budget));
+        }
         RateLimiter::for('preview', $this->writeLimiter('preview', 'preview', 'preview_ip'));
         RateLimiter::for('mention-search', $this->writeLimiter('mention-search', 'mention_search', 'mention_search_ip'));
-        RateLimiter::for('direct-message-send', $this->writeLimiter('direct-message', 'direct_message', 'direct_message_ip'));
         RateLimiter::for('friend-request', $this->writeLimiter('friend', 'friend', 'friend_ip'));
         RateLimiter::for('group-join', $this->writeLimiter('group', 'group', 'group_ip'));
-        RateLimiter::for('reaction', $this->writeLimiter('reaction', 'reaction', 'reaction_ip'));
         RateLimiter::for('reaction-read', $this->writeLimiter('reaction-read', 'reaction_read', 'reaction_read_ip'));
-        $search = $this->writeLimiter('search', 'search', 'search_ip');
-        RateLimiter::for('search', fn (Request $request): array|Limit => self::isUnfilteredMemberArchive($request) ? Limit::none() : $search($request));
+        $search = $this->budgetLimiter(MemberBudget::Search);
+        RateLimiter::for(MemberBudget::Search->limiter(), fn (Request $request): array|Limit => self::isUnfilteredMemberArchive($request) ? Limit::none() : $search($request));
         RateLimiter::for('mcp', $this->tokenLimiter());
     }
 
@@ -400,6 +401,12 @@ class AppServiceProvider extends ServiceProvider
                 default => ThrottleAddress::of($request),
             });
         };
+    }
+
+    /** A budget the MCP tools spend too, so its keys are MemberBudget's. */
+    private function budgetLimiter(MemberBudget $budget): Closure
+    {
+        return $this->writeLimiter($budget->prefix(), $budget->value, $budget->value.'_ip');
     }
 
     /**

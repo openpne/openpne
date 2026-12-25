@@ -8,8 +8,10 @@ use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Http\Requests\Reactions\StoreReactionRequest;
 use App\Mcp\Attributes\AsMember;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\Tools\Concerns\OffersEmoji;
+use App\Support\MemberBudget;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -25,6 +27,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[IsIdempotent]
 #[IsDestructive(false)]
 #[Writes]
+#[Spends(MemberBudget::Reaction)]
 #[AsMember]
 class AddReactionTool extends ReactionTool
 {

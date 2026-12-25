@@ -21,6 +21,7 @@ use App\Files\ImageEdit;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\Timeline\StoreReplyRequest;
 use App\Mcp\Attributes\AsMember;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\KeptMentions;
 use App\Models\Diary;
@@ -30,6 +31,7 @@ use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Rules\MaxBytes;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\JsonSchema\Types\Type;
@@ -48,6 +50,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[Description('Change the words of a diary, a timeline post or reply, a talk message, a topic or an event that you wrote. What you send takes the place of the whole title or body, so start from read-post-source: the body the other tools give has lost its formatting. Who may read it, its pictures and its poll stay as they are, and nobody is notified; when and where an event is, edit-event changes. A member the body mentions stays mentioned while that @name stands in it as before; an @name you add is only text.')]
 #[IsIdempotent]
 #[Writes]
+#[Spends(MemberBudget::Posting)]
 #[AsMember]
 class EditPostTool extends OwnPostTool
 {
