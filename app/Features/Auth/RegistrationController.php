@@ -33,6 +33,8 @@ use Inertia\Response as InertiaResponse;
 
 class RegistrationController extends Controller
 {
+    private const string SENT_TO = 'registration.sent_to';
+
     public function __construct(private readonly MemberCapacity $capacity) {}
 
     public function requestForm(Request $request, SpamTrap $trap, Captcha $captcha): View|InertiaResponse
@@ -70,7 +72,7 @@ class RegistrationController extends Controller
             return redirect()->route('register');
         }
 
-        return redirect()->route('register.sent');
+        return redirect()->route('register.sent')->with(self::SENT_TO, $request->validated()['email']);
     }
 
     /** The invite link itself. Whose link it is stays unsaid: whoever finds it posted somewhere can open it. */
@@ -108,7 +110,7 @@ class RegistrationController extends Controller
             return $this->expired(); // stopped since it was read above
         }
 
-        return redirect()->route('invite_link.sent');
+        return redirect()->route('invite_link.sent')->with(self::SENT_TO, $request->validated()['email']);
     }
 
     private function openInviteLink(string $token): ?InviteLink
@@ -134,7 +136,7 @@ class RegistrationController extends Controller
 
     public function sent(Request $request): View|InertiaResponse
     {
-        return $this->screen($request, 'auth.register-sent', 'auth/register-sent');
+        return $this->screen($request, 'auth.register-sent', 'auth/register-sent', ['email' => $request->session()->get(self::SENT_TO)]);
     }
 
     public function form(Request $request, string $token, RegistrationFields $fields): View|InertiaResponse|RedirectResponse

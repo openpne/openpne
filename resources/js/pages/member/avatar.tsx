@@ -40,7 +40,7 @@ export default function MemberAvatar() {
     const { avatar, cover, auth, badgeColor } = usePage<AvatarProps>().props;
 
     const upload = useForm<{ image: File | null }>({ image: null });
-    const image = useCroppedPick(upload.data.image, (file) => upload.setData('image', file), AVATAR_CROP);
+    const image = useCroppedPick(upload.data.image, (file) => upload.setData('image', file), AVATAR_CROP, { send: true });
     const remove = useForm({});
     // Picking a swatch only updates the previews; the choice persists on the explicit save below.
     const color = useForm<{ avatar_color: string | null }>({ avatar_color: badgeColor.value });

@@ -55,7 +55,7 @@ export default function RegisterComplete() {
                     <div className="pb-5 last:pb-0">
                         {/* Read-only, and the username a password manager saves the new password under. */}
                         <Field label={t('Email address')} htmlFor="email">
-                            <Input id="email" type="email" autoComplete="username" readOnly value={email} />
+                            <Input id="email" type="email" autoComplete="username" readOnly variant="readonly" value={email} />
                         </Field>
                     </div>
 

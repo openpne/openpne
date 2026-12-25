@@ -42,7 +42,7 @@ class ApproveMember
                 ...TalkReadCursor::snapshot((int) $locked->getKey()),
             ]);
 
-            GroupJoined::dispatch($locked, $applicant);
+            GroupJoined::dispatch($locked, $applicant, $actor);
         });
 
         ViewerRelations::flush();

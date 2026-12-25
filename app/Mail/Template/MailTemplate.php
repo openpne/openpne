@@ -32,6 +32,7 @@ enum MailTemplate: string
     case GroupEventParticipation = 'group-event-participation';
     case GroupJoinNotice = 'group-join';
     case GroupJoinRequestNotice = 'group-join-request';
+    case GroupJoinApproved = 'group-join-approved';
     case RegistrationCompleted = 'registration-complete';
     case WithdrawalCompleted = 'withdrawal-complete';
     case WithdrawalAdminNotice = 'withdrawal-admin-notice';
@@ -286,6 +287,16 @@ enum MailTemplate: string
                     'member.name' => ['help' => 'The requesting member’s name.', 'sample' => 'Example'],
                     'community.name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
                     'url' => ['help' => 'The URL of the %community%’s pending requests.', 'sample' => 'https://example.test'],
+                ],
+            ),
+            self::GroupJoinApproved => new MailTemplateDefinition(
+                // OpenPNE 3 told the applicant nothing.
+                op3SourceName: null,
+                isConfigurable: true,
+                caption: 'Request to Join a %Community% Approved',
+                variables: [
+                    'community.name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
+                    'url' => ['help' => 'The %community% URL.', 'sample' => 'https://example.test'],
                 ],
             ),
             self::RegistrationCompleted => new MailTemplateDefinition(
