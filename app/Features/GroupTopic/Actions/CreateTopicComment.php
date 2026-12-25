@@ -37,7 +37,7 @@ class CreateTopicComment
             'groupTopicComment',
             $images,
             persist: function () use ($author, $topic, $body, $poll): GroupTopicComment {
-                GroupTopic::whereKey($topic->getKey())->lockForUpdate()->first();
+                GroupTopic::whereKey($topic->getKey())->lockForUpdate()->firstOrFail();
 
                 $number = (int) $topic->comments()->max('number') + 1;
 

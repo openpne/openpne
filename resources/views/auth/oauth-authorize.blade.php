@@ -43,7 +43,7 @@
                                         <input type="text" id="oauth_new_name" name="name" class="input_text" maxlength="255" value="{{ old('name') }}"></p>
                                     @error('name')<p class="error" role="alert">{{ $message }}</p>@enderror
                                 @endif
-                                <p><label><input type="radio" name="actor" value="self" @checked($selected === 'self')> {{ __('As yourself') }}</label> — {{ __('Reads and writes under your name. What the AI writes is yours.') }}</p>
+                                <p><label><input type="radio" name="actor" value="self" @checked($selected === 'self')> {{ __('As yourself') }}</label> — {{ __('Under your name it reads, posts, comments, reacts and edits your posts. What the AI does counts as yours.') }}</p>
                                 @error('actor')<p class="error" role="alert">{{ $message }}</p>@enderror
                             </td>
                         </tr>
@@ -51,7 +51,7 @@
                         <tr>
                             <td colspan="2">
                                 <input type="hidden" name="actor" value="self">
-                                {{ __('Reads and writes under your name. What the AI writes is yours.') }}
+                                {{ __('Under your name it reads, posts, comments, reacts and edits your posts. What the AI does counts as yours.') }}
                             </td>
                         </tr>
                     @endif

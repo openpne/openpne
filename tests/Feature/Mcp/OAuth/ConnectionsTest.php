@@ -67,6 +67,22 @@ class ConnectionsTest extends OAuthTestCase
                 ->where('form.connections.items.1.readOnly', true));
     }
 
+    public function test_a_connection_from_before_the_newer_tools_says_to_connect_again_on_both_looks(): void
+    {
+        $viewer = Member::factory()->create();
+        $this->grant($viewer);
+        $client = Client::factory()->asPublic()->create(['name' => 'Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']]);
+        $hint = 'Connect again to use the newer tools';
+
+        $this->actingAs($viewer, 'member')->get('/member/config')->assertInertia(fn ($page) => $page->where('form.connections.items.0.older', true));
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->get('/member/config?category=ai')->assertSee($hint);
+
+        Passport::token()->newQuery()->delete();
+        $this->grant($viewer, ['mcp:use', 'mcp:read', 'mcp:member'], $client);
+        $this->get('/member/config?category=ai')->assertSee('claude.ai')->assertDontSee($hint);
+    }
+
     public function test_the_hub_offers_no_section_while_nothing_is_connected(): void
     {
         $this->actingAs(Member::factory()->create(), 'member')->get('/member/config')

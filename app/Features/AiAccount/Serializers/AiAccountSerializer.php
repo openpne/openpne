@@ -43,7 +43,7 @@ class AiAccountSerializer
     }
 
     /**
-     * @return array{tokens: list<array{id: int, readOnly: bool, createdAt: string, lastUsedAt: string|null}>, mcpEnabled: bool, connections: int}
+     * @return array{tokens: list<array{id: int, readOnly: bool, older: bool, createdAt: string, lastUsedAt: string|null}>, mcpEnabled: bool, connections: int}
      */
     public static function tokens(Member $aiAccount): array
     {
@@ -80,13 +80,14 @@ class AiAccountSerializer
     }
 
     /**
-     * @return array{id: int, readOnly: bool, createdAt: string, lastUsedAt: string|null}
+     * @return array{id: int, readOnly: bool, older: bool, createdAt: string, lastUsedAt: string|null}
      */
     private static function token(PersonalAccessToken $token): array
     {
         return [
             'id' => (int) $token->getKey(),
             'readOnly' => ! in_array(McpAbilities::WRITE, (array) $token->abilities, true),
+            'older' => McpAbilities::isOlderGrant((array) $token->abilities),
             'createdAt' => $token->created_at->toIso8601String(),
             'lastUsedAt' => $token->last_used_at?->toIso8601String(),
         ];

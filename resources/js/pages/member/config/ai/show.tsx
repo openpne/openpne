@@ -52,6 +52,8 @@ interface Groups {
 interface TokenRow {
     id: number;
     readOnly: boolean;
+    /** Issued before the tools that comment, react and edit, which it does not reach. */
+    older: boolean;
     createdAt: string;
     lastUsedAt: string | null;
 }
@@ -373,6 +375,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
                                         {t('Issued :date', { date: absolute(token.createdAt) })}
                                         {' · '}
                                         {token.lastUsedAt ? t('Last used :date', { date: absolute(token.lastUsedAt) }) : t('Never used')}
+                                        {token.older && ` · ${t('Issue a new token to use the newer tools')}`}
                                     </p>
                                 </div>
                                 <Button

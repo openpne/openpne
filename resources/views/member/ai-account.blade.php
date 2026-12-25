@@ -176,6 +176,7 @@
                             {{ $token['readOnly'] ? __('Read-only') : __('Read and write') }}
                             — {{ __('Issued :date', ['date' => LocalizedDate::dateTime(Carbon::parse($token['createdAt']))]) }}
                             — {{ $token['lastUsedAt'] ? __('Last used :date', ['date' => LocalizedDate::dateTime(Carbon::parse($token['lastUsedAt']))]) : __('Never used') }}
+                            @if ($token['older']) — {{ __('Issue a new token to use the newer tools') }}@endif
                             <form method="POST" action="{{ route('member.config.ai.tokens.destroy', ['member' => $aiAccount->getKey(), 'token' => $token['id']]) }}">
                                 @csrf
                                 <input type="submit" class="input_submit" value="{{ __('Revoke') }}">

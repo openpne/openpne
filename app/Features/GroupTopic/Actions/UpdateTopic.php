@@ -33,7 +33,7 @@ class UpdateTopic
             // Serialize concurrent edits of this topic: the free-slot read below and the inserts must
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
-            GroupTopic::whereKey($topic->getKey())->lockForUpdate()->first();
+            GroupTopic::whereKey($topic->getKey())->lockForUpdate()->firstOrFail();
 
             // edited_at marks a name or body change; an edit never lifts the thread on the board.
             $contentChanged = $topic->name !== $data->name || $topic->body !== $data->body;

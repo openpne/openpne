@@ -80,7 +80,7 @@ class ApproveController
             $authRequest->setUser(new User((string) $member->getKey()));
             $authRequest->setScopes(array_map(
                 fn (string $scope): Scope => new Scope($scope),
-                $readOnly ? [Registrar::OAUTH_SCOPE, McpAbilities::READ] : [Registrar::OAUTH_SCOPE, McpAbilities::READ, McpAbilities::WRITE],
+                [Registrar::OAUTH_SCOPE, ...McpAbilities::granted($readOnly)],
             ));
             $authRequest->setAuthorizationApproved(true);
 
