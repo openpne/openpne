@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupEvent\Data;
 
+use App\Models\GroupEvent;
 use App\Support\BodyFormat;
 
 /**
@@ -24,4 +25,18 @@ final readonly class GroupEventFormData
         // field existed does: update then preserves the current.
         public ?string $open_time = null,
     ) {}
+
+    /** The event as it stands, for an edit that changes only a part of it. */
+    public static function of(GroupEvent $event): self
+    {
+        return new self(
+            name: $event->name,
+            body: $event->body,
+            open_date: $event->open_date->format('Y-m-d'),
+            open_date_comment: (string) $event->open_date_comment,
+            area: (string) $event->area,
+            application_deadline: $event->application_deadline?->format('Y-m-d'),
+            capacity: $event->capacity,
+        );
+    }
 }

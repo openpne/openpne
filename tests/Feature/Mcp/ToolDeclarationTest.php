@@ -11,6 +11,7 @@ use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\AddReactionTool;
 use App\Mcp\Tools\AddTalkReactionTool;
+use App\Mcp\Tools\EditEventTool;
 use App\Mcp\Tools\EditPostTool;
 use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\ListDiariesTool;
@@ -24,7 +25,10 @@ use App\Mcp\Tools\McpTool;
 use App\Mcp\Tools\PostCommentTool;
 use App\Mcp\Tools\PostDiaryCommentTool;
 use App\Mcp\Tools\PostDiaryTool;
+use App\Mcp\Tools\PostEventTool;
 use App\Mcp\Tools\PostTalkMessageTool;
+use App\Mcp\Tools\PostTimelinePostTool;
+use App\Mcp\Tools\PostTopicTool;
 use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
 use App\Mcp\Tools\ReadDirectMessageImagesTool;
@@ -43,6 +47,8 @@ use App\Mcp\Tools\ReadTopicTool;
 use App\Mcp\Tools\RemoveReactionTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SendDirectMessageTool;
+use App\Mcp\Tools\SetEventParticipationTool;
+use App\Mcp\Tools\VoteInPollTool;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DirectMessage;
@@ -134,6 +140,21 @@ class ToolDeclarationTest extends McpTestCase
             collect(self::BEFORE_MEMBER)->concat($since->reject(fn (McpTool $tool): bool => $tool->writes())->keys())->sort()->values()->all(),
             $offered(McpAbilities::granted(readOnly: true)),
         );
+    }
+
+    public function test_an_ai_account_is_not_offered_what_only_a_person_answers_for(): void
+    {
+        $names = fn (Member $member): array => collect($this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Authorization' => 'Bearer '.$this->token($member)])
+            ->assertOk()->json('result.tools'))->pluck('name')->sort()->values()->all();
+        $person = $names(Member::factory()->create());
+        $this->freshRequestState();
+        $aiAccount = Member::factory()->aiAccount()->create();
+
+        $this->assertSame(['set-event-participation', 'vote-in-poll'], array_values(array_diff($person, $names($aiAccount))));
+
+        $this->freshRequestState();
+        $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'vote-in-poll', 'arguments' => []]], ['Authorization' => 'Bearer '.$this->token($aiAccount)])
+            ->assertJsonPath('error.message', 'Tool [vote-in-poll] not found.');
     }
 
     public function test_a_tool_that_is_not_offered_cannot_be_called_by_its_name(): void
@@ -240,12 +261,13 @@ class ToolDeclarationTest extends McpTestCase
         $dm = DirectMessage::factory()->create(['sender_id' => $other->getKey(), 'body' => 'Hi', 'subject' => null]);
         DirectMessageRecipient::factory()->create(['direct_message_id' => $dm->getKey(), 'recipient_id' => $me->getKey()]);
 
+        $mine = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'member_id' => $me->getKey(), 'open_date' => today()->addWeek()]);
         $own = $this->say($group, $me, 'Mine');
 
         Sanctum::actingAs($me, McpAbilities::granted(readOnly: false));
 
         foreach ($this->cases() as $class => $arguments) {
-            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm', 'own')))
+            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm', 'own', 'mine')))
                 ->assertHasNoErrors();
         }
     }
@@ -290,6 +312,12 @@ class ToolDeclarationTest extends McpTestCase
             RemoveReactionTool::class => fn (array $f): array => [...$topic($f), 'emoji' => $emoji],
             PostCommentTool::class => fn (array $f): array => [...$topic($f), 'body' => 'Comment'],
             ReadPostSourceTool::class => $own,
+            PostTimelinePostTool::class => fn (array $f): array => ['body' => 'Post'],
+            PostTopicTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Title', 'body' => 'Body'],
+            PostEventTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Title', 'body' => 'Body', 'date' => today()->addWeek()->format('Y-m-d'), 'place' => 'Hall'],
+            EditEventTool::class => fn (array $f): array => ['event_id' => $f['mine']->getKey(), 'place' => 'Hall'],
+            SetEventParticipationTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey(), 'participating' => true],
+            VoteInPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey(), 'option_id' => $f['poll']->options->first()->getKey()],
             EditPostTool::class => fn (array $f): array => [...$own($f), 'body' => 'Changed'],
         ];
     }

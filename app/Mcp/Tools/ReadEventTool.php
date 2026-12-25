@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('read-event')]
 #[Title('Read an event')]
-#[Description('One group event — when and where it is held, its deadline and capacity, its whole body as plain text, who takes part, and one page of its comments, oldest first. While hasMoreComments is true, read on by handing lastEventCommentId back as after_event_comment_id. These tools cannot join an event or cancel.')]
+#[Description('One group event — when and where it is held, its deadline and capacity, its whole body as plain text, who takes part, and one page of its comments, oldest first. While hasMoreComments is true, read on by handing lastEventCommentId back as after_event_comment_id. set-event-participation joins or cancels, where you have it.')]
 #[IsReadOnly]
 class ReadEventTool extends GroupEventTool
 {

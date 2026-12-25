@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Mcp\Tools\Concerns;
+
+use App\Http\Requests\GroupEvent\StoreEventRequest;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use Laravel\Mcp\Request;
+
+/** When, where and for how many an event is, by the names read-event gives them, under the event form's own rules. */
+trait TakesArrangements
+{
+    /** The tool's argument => the form's field. */
+    private const ARRANGEMENTS = [
+        'date' => 'open_date', 'start_time' => 'open_time', 'date_note' => 'open_date_comment', 'place' => 'area',
+        'application_deadline' => 'application_deadline', 'capacity' => 'capacity',
+    ];
+
+    /**
+     * Only what was sent, by the form's field names; null where the argument was, and '' for text.
+     *
+     * @param  array<string, mixed>  $fields  other fields of the form, already read
+     * @param  list<string>  $optional  the fields that may be left out
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    private static function arrangements(Request $request, StoreEventRequest $form, array $fields, array $optional): array
+    {
+        $sent = $request->only(array_keys(self::ARRANGEMENTS));
+
+        foreach ($sent as $argument => $value) {
+            $fields[self::ARRANGEMENTS[$argument]] = self::text($request, $argument);
+        }
+        // As the form reads a blank field: nothing there. The note is stored as text and has no null.
+        foreach (self::ARRANGEMENTS as $field) {
+            if (array_key_exists($field, $fields) && in_array($fields[$field], ['', null], true)) {
+                $fields[$field] = $field === 'open_date_comment' ? '' : null;
+            }
+        }
+
+        $rules = array_intersect_key($form->rules(), array_flip(['name', 'body', 'format', ...array_values(self::ARRANGEMENTS)]));
+
+        foreach ($optional as $field) {
+            array_unshift($rules[$field], 'sometimes');
+        }
+
+        return Validator::make($fields, $rules, $form->messages(), $form->attributes())->validate();
+    }
+
+    /** @throws ValidationException */
+    private static function refuseLateDeadline(string $date, ?string $deadline): void
+    {
+        if ($deadline !== null && $deadline > $date) {
+            throw ValidationException::withMessages(['application_deadline' => [__('The application deadline must be on or before the open date.')]]);
+        }
+    }
+
+    /** @return array<string, Type> */
+    private static function arrangementArguments(JsonSchema $schema, bool $creating): array
+    {
+        $needed = fn (Type $type): Type => $creating ? $type->required() : $type;
+        $clears = $creating ? '' : ' Null takes it away.';
+        // Null is an answer only where there is something to take away.
+        $clearable = fn (Type $type): Type => $creating ? $type : $type->nullable();
+
+        return [
+            'date' => $needed($schema->string())->description('The day it is held, as YYYY-MM-DD on the site\'s clock'.($creating ? '; today or later.' : '.')),
+            'start_time' => $clearable($schema->string())->description('When it starts, as HH:MM on the site\'s clock.'.$clears),
+            'date_note' => $schema->string()->description('What to say beside the date, such as when it ends.'),
+            'place' => $needed($schema->string())->description('Where it is held.'),
+            'application_deadline' => $clearable($schema->string())->description('The last day to join, as YYYY-MM-DD; today or later, and no later than the date.'.$clears),
+            'capacity' => $clearable($schema->integer()->min(0))->description('How many may take part; without one there is no limit.'.$clears),
+        ];
+    }
+}

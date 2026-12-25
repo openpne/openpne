@@ -6,6 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Http\Middleware\ScrubMalformedInput;
 use App\Mcp\Attributes\AsMember;
+use App\Mcp\Attributes\OnlyAsThePerson;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\McpAbilities;
 use App\Models\Member;
@@ -83,12 +84,25 @@ abstract class McpTool extends Tool
 
         return array_all($this->features(), fn (Feature $feature): bool => $feature->enabled())
             && ($any === [] || array_any($any, fn (Feature $feature): bool => $feature->enabled()))
-            && (! $this->asMember() || self::tokenCarries([McpAbilities::MEMBER, ...($this->writes() ? [McpAbilities::WRITE] : [])]));
+            && (! $this->asMember() || self::tokenCarries([McpAbilities::MEMBER, ...($this->writes() ? [McpAbilities::WRITE] : [])]))
+            && (! $this->onlyAsThePerson() || self::speaksForAPerson());
     }
 
     final public function asMember(): bool
     {
         return (new ReflectionClass($this))->getAttributes(AsMember::class) !== [];
+    }
+
+    final public function onlyAsThePerson(): bool
+    {
+        return (new ReflectionClass($this))->getAttributes(OnlyAsThePerson::class) !== [];
+    }
+
+    private static function speaksForAPerson(): bool
+    {
+        $member = Auth::user();
+
+        return $member instanceof Member && ! $member->isAiAccount();
     }
 
     /** @param  list<string>  $abilities */

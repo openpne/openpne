@@ -254,7 +254,7 @@ class PostToolsTest extends McpTestCase
     /** @return array<string, array{string}> */
     public static function editable(): array
     {
-        return ['diary' => ['diary'], 'timeline post' => ['timeline-post'], 'timeline reply' => ['timeline-reply'], 'talk message' => ['talk-message'], 'topic' => ['topic']];
+        return ['diary' => ['diary'], 'timeline post' => ['timeline-post'], 'timeline reply' => ['timeline-reply'], 'talk message' => ['talk-message'], 'topic' => ['topic'], 'event' => ['event']];
     }
 
     #[DataProvider('editable')]
@@ -418,6 +418,7 @@ class PostToolsTest extends McpTestCase
         return [
             'edited diary' => [EditPostTool::class, 'diary', self::NOT_EDITABLE],
             'edited topic' => [EditPostTool::class, 'topic', self::NOT_EDITABLE],
+            'edited event' => [EditPostTool::class, 'event', self::NOT_EDITABLE],
             'topic commented on' => [PostCommentTool::class, 'topic', self::NOT_REACTABLE],
             'event commented on' => [PostCommentTool::class, 'event', self::NOT_REACTABLE],
         ];

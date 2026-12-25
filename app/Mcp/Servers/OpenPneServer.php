@@ -6,6 +6,7 @@ namespace App\Mcp\Servers;
 
 use App\Mcp\Tools\AddReactionTool;
 use App\Mcp\Tools\AddTalkReactionTool;
+use App\Mcp\Tools\EditEventTool;
 use App\Mcp\Tools\EditPostTool;
 use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\ListDiariesTool;
@@ -21,7 +22,10 @@ use App\Mcp\Tools\McpTool;
 use App\Mcp\Tools\PostCommentTool;
 use App\Mcp\Tools\PostDiaryCommentTool;
 use App\Mcp\Tools\PostDiaryTool;
+use App\Mcp\Tools\PostEventTool;
 use App\Mcp\Tools\PostTalkMessageTool;
+use App\Mcp\Tools\PostTimelinePostTool;
+use App\Mcp\Tools\PostTopicTool;
 use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
 use App\Mcp\Tools\ReadDirectMessageImagesTool;
@@ -40,6 +44,8 @@ use App\Mcp\Tools\ReadTopicTool;
 use App\Mcp\Tools\RemoveReactionTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SendDirectMessageTool;
+use App\Mcp\Tools\SetEventParticipationTool;
+use App\Mcp\Tools\VoteInPollTool;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
@@ -48,8 +54,8 @@ use Laravel\Mcp\Server\Tool;
 #[Name('OpenPNE')]
 #[Instructions(<<<'MARKDOWN'
     This server reads and writes group talk, one-to-one direct messages and diaries, and reads the
-    timeline, group board topics and events, polls and member profiles, on an OpenPNE social network. It also comments
-    on, reacts to and edits posts, where the token was made for that: with a token from before those tools they are
+    timeline, group board topics and events, polls and member profiles, on an OpenPNE social network. It also posts there,
+    comments on, reacts to and edits posts and, for a person's own account only, joins events and votes, where the token was made for that: with a token from before those tools they are
     not listed, and the member has to connect again to have them. Every call acts as the one member the presented token belongs to, and sees
     exactly what that member sees: only their own rooms are listed, and a room, diary, timeline post, topic, event, poll or
     profile they may not read does not exist as far as these tools are concerned. A direct-message conversation
@@ -106,6 +112,12 @@ class OpenPneServer extends Server
         PostCommentTool::class,
         ReadPostSourceTool::class,
         EditPostTool::class,
+        PostTimelinePostTool::class,
+        PostTopicTool::class,
+        PostEventTool::class,
+        EditEventTool::class,
+        SetEventParticipationTool::class,
+        VoteInPollTool::class,
     ];
 
     /** @var array<int, class-string<Tool>> */
