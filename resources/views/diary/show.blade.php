@@ -29,7 +29,7 @@
         {{-- The entry itself is a one-row dl: the stacked timestamp in the dt column, title and
              body in the dd, images ahead of the body text. --}}
         <dl>
-            <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($diary->created_at) as $line){{ $line }}@if (! $loop->last)<br />@endif@endforeach</dt>
+            <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($diary->created_at) as $line)@if (! $loop->first)<br />@endif{{ $line }}@endforeach</dt>
             <dd>
                 @if (\App\Features\Diary\DiaryTitle::own($diary) !== '')
                     <div class="title">
@@ -89,7 +89,7 @@
             @foreach ($thread->comments as $comment)
                 <dl id="comment-{{ $comment->getKey() }}">
                     {{-- XDateTimeJaBr, as the entry's own dt: year / date / time stacked. --}}
-                    <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($comment->created_at) as $line){{ $line }}@if (! $loop->last)<br />@endif@endforeach</dt>
+                    <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($comment->created_at) as $line)@if (! $loop->first)<br />@endif{{ $line }}@endforeach</dt>
                     <dd>
                         <div class="title">
                             <p class="heading">

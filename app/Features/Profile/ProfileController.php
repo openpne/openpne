@@ -26,7 +26,6 @@ use App\Support\PreferenceKey;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use App\Support\Visibility;
-use Filament\Facades\Filament;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -74,7 +73,7 @@ class ProfileController extends Controller
             default => 'none',
         } : null;
 
-        $adminUrl = $viewer !== null && ! $isSelf && $viewer->canAccessPanel(Filament::getPanel('admin'))
+        $adminUrl = $viewer !== null && ! $isSelf && $viewer->canAccessAdmin()
             ? MemberListScreen::urlFor($member)
             : null;
 

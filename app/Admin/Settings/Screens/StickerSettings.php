@@ -12,14 +12,11 @@ use App\Features\Stickers\WordSticker;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 use Closure;
-use Filament\Support\Icons\Heroicon;
 
 /** The words and the looks members are offered for a word sticker. */
 final class StickerSettings extends SettingsScreen
 {
     protected static int $navigationSort = 18;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedFaceSmile;
 
     public static function getNavigationLabel(): string
     {

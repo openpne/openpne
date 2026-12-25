@@ -206,8 +206,9 @@ on to the [steps](#steps).
    php artisan route:clear
    php artisan view:clear
    php artisan event:clear
-   php artisan filament:optimize-clear
    ```
+
+   When the running release is 4.0.0-alpha.5 or older, also run `php artisan filament:optimize-clear`.
 
    Not `optimize:clear`: that also runs `cache:clear`, which empties the application cache — the
    login throttle's counters among what it holds.
@@ -219,6 +220,9 @@ on to the [steps](#steps).
    rm -rf openpne-NEW/storage
    cp -a site/storage openpne-NEW/storage
    ```
+
+   From 4.0.0-alpha.5 or older, also `rm -rf openpne-NEW/storage/app/private/livewire-tmp`: it can hold pictures
+   picked in the old admin panel, and nothing clears it any more.
 
 5. **Only where the database is SQLite inside the site's directory**: put step 2's copy at the same place
    in the new release. At the default place:
@@ -372,6 +376,12 @@ In place of steps 4 to 6:
    composer install --no-dev --optimize-autoloader
    npm ci
    npm run build
+   ```
+
+   From 4.0.0-alpha.5 or older, also remove what only the old admin panel used, pictures picked in it among them:
+
+   ```bash
+   rm -rf public/js/filament public/css/filament public/fonts/filament storage/app/private/livewire-tmp
    ```
 
 Steps 7 to 9 are as above. In step 8, a worker that kept running is told to load the new code instead:

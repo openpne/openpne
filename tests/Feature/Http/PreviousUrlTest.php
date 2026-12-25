@@ -102,16 +102,13 @@ class PreviousUrlTest extends TestCase
 
     public function test_a_client_side_visit_is_recorded(): void
     {
-        // Inertia's client sends X-Requested-With alongside X-Inertia (Livewire's navigate fetch does
-        // not), so the framework's XHR exclusion covers the very case this must record.
-        foreach (['inertia', 'livewire'] as $client) {
-            $this->withHeader('Sec-Fetch-Dest', 'document')->get('/login');
+        // Inertia's client sends X-Requested-With alongside X-Inertia, so the framework's XHR
+        // exclusion covers the very case this must record.
+        $this->withHeader('Sec-Fetch-Dest', 'document')->get('/login');
 
-            $headers = $client === 'inertia' ? $this->inertiaVisitHeaders() : ['X-Livewire-Navigate' => ''];
-            $this->withHeaders($headers + ['Sec-Fetch-Dest' => 'empty'])->get('/forgot-password');
+        $this->withHeaders($this->inertiaVisitHeaders() + ['Sec-Fetch-Dest' => 'empty'])->get('/forgot-password');
 
-            $this->assertSame(url('/forgot-password'), $this->previousUrl(), $client);
-        }
+        $this->assertSame(url('/forgot-password'), $this->previousUrl());
     }
 
     public function test_a_prefetched_visit_is_not_recorded(): void

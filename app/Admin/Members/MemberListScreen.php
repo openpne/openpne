@@ -10,14 +10,11 @@ use App\Admin\Screen;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Features\Member\Export\MemberCsv;
 use App\Models\Member;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Http\Request;
 
 final class MemberListScreen extends Screen
 {
     protected static int $navigationSort = 1;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedUsers;
 
     public static function slug(): string
     {

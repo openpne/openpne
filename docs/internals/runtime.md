@@ -188,11 +188,10 @@ Counters that must be read fresh, the login throttle among them, stay on the pla
 `bootstrap/cache`, which saves about 10 ms of CPU a request, a quarter of the smallest. The framework then reads neither
 `.env` nor the source of the three, so an edit would have no effect until someone thought of the cache.
 [`BootCaches`](../../app/Support/BootCaches.php) removes the files instead, at the first request or command that finds
-the content of `.env`, the time or size of a file in `config/`, `routes/`, `bootstrap/`, `app/Providers/`,
-`app/Listeners/` or `app/Filament/`, the packages, the OAuth keys, the release or the site's path changed since. The site then runs without them, a little
+the content of `.env`, the time or size of a file in `config/`, `routes/`, `bootstrap/`, `app/Providers/` or
+`app/Listeners/`, the list of admin screens in `AdminApp`, the packages, the OAuth keys, the release or the site's path changed since. The site then runs without them, a little
 slower, until `optimize` is run again.
 
-- Filament's list of the admin panel's screens goes with them: with a screen on it that is gone, every page fails.
 - What to compare with is in `bootstrap/cache/openpne-stamp`, written by `optimize`, `config:cache`, `route:cache` and
   `event:cache`. Caches without one are left alone, as they are where there is no `.env` to read.
 - A setting that comes from the environment of the web server and not from `.env` is not noticed, and a command line with

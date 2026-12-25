@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Support;
+namespace App\Admin\Lists;
 
 use App\Support\Database\SearchCollation;
 use Closure;
@@ -9,18 +9,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
- * Filament still splits the words and ORs the columns; only the comparison of one word with one
- * attribute is SearchCollation's (docs/internals/text-comparison.md, "Filament").
+ * What one word of an admin list's search box is compared with. {@see AdminList} splits the words; how a
+ * word is compared is SearchCollation's (docs/internals/text-comparison.md, "Admin lists").
  */
 final class CollatedSearch
 {
-    /** @return Closure(Builder<*>, string): Builder<*> a column's searchable(query:) */
+    /** @return Closure(Builder<*>, string): Builder<*> for AdminList::searches() */
     public static function on(string $attribute): Closure
     {
         return fn (Builder $query, string $search): Builder => self::apply($query, $attribute, $search);
     }
 
-    /** @return Closure(Builder<*>, string): Builder<*> a searchable(query:) matching either attribute */
+    /** @return Closure(Builder<*>, string): Builder<*> the same, matching either attribute */
     public static function onEither(string $attribute, string $other): Closure
     {
         return fn (Builder $query, string $search): Builder => self::apply(self::apply($query, $attribute, $search), $other, $search, 'or');

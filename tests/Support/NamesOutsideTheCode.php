@@ -86,7 +86,7 @@ final class NamesOutsideTheCode
             }
 
             if (in_array('GET', $route->methods(), true)) {
-                if (preg_match('#^(admin|filament|livewire[^/]*|storage|_[^/]*)(/|$)#', $route->uri()) !== 1) {
+                if (preg_match('#^(admin|storage|_[^/]*)(/|$)#', $route->uri()) !== 1) {
                     array_push($names, ...self::shapes($route));
                 }
             } elseif (preg_match('#^(mcp|oauth)(/|$)#', $route->uri()) === 1) {
@@ -163,7 +163,7 @@ final class NamesOutsideTheCode
         }
 
         foreach (File::allFiles(resource_path('views')) as $file) {
-            if (preg_match('#^(admin|filament|mail)/#', $file->getRelativePathname()) === 1) {
+            if (preg_match('#^(admin|mail)/#', $file->getRelativePathname()) === 1) {
                 continue;
             }
 

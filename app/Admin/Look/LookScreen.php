@@ -14,7 +14,6 @@ use App\Support\BrandColor;
 use App\Support\FaviconFallback;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
-use Filament\Support\Icons\Heroicon;
 
 /**
  * How the Modern screens look, changed beside a preview of the page itself (docs/internals/look-editor.md). Under
@@ -33,8 +32,6 @@ final class LookScreen extends Screen
     ];
 
     protected static int $navigationSort = 8;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedSwatch;
 
     public static function slug(): string
     {

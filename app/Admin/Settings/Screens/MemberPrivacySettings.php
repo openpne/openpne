@@ -10,13 +10,10 @@ use App\Admin\Settings\SettingsScreen;
 use App\Features\Profile\ProfileVisibilityPolicy;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
-use Filament\Support\Icons\Heroicon;
 
 final class MemberPrivacySettings extends SettingsScreen
 {
     protected static int $navigationSort = 3;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedEye;
 
     public static function getNavigationLabel(): string
     {

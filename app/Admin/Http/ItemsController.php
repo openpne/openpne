@@ -6,7 +6,7 @@ namespace App\Admin\Http;
 
 use App\Admin\AdminApp;
 use App\Admin\Items\ItemsScreen;
-use App\Filament\Support\PanelOperationRecorder;
+use App\Admin\Operations\PanelOperationRecorder;
 use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
 use App\Http\Controllers\Controller;

@@ -127,6 +127,7 @@ use App\Support\SameOriginReferer;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\Request;
 use Illuminate\Routing\RedirectController;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
@@ -163,6 +164,15 @@ Route::post('/locale', function (Request $request) {
 
 // A bookmark from when the panel had its own login; under /admin, so a guest is sent to the member login first.
 Route::redirect('/admin/login', '/admin')->name('admin.login.legacy');
+
+// Of the admin screens' own, for EnsureAdministrator leaves it alone: a lapsed proof or a role taken away does not keep one signed in.
+Route::post('/admin/logout', function (Request $request) {
+    Auth::guard('member')->logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
+
+    return redirect()->route('login');
+})->name('admin.logout');
 
 // Under /admin so EnsureAdministrator gates it; SetLocale reads it on the admin realm.
 Route::post('/admin/locale/session', function (Request $request) {

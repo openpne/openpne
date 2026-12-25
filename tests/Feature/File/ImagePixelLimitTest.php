@@ -54,7 +54,6 @@ class ImagePixelLimitTest extends TestCase
 
     public function test_the_uploader_the_admin_pages_call_refuses_it_as_too_large(): void
     {
-        // Livewire's temporary upload is not drivable here, so this stops at the uploader the admin pages catch around.
         $this->expectException(ImageTooLargeException::class);
 
         try {

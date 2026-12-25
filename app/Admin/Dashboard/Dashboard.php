@@ -8,7 +8,6 @@ use App\Admin\Members\MemberListScreen;
 use App\Admin\Screen;
 use App\Features\Member\RecoveryCodesPage;
 use App\Models\Member;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Http\Request;
 
 /** What the panel opens with. Its address is the panel's own; its operations are under `/admin/dashboard`. */
@@ -17,8 +16,6 @@ final class Dashboard extends Screen
     private const int RECENT_MEMBERS = 10;
 
     protected static int $navigationSort = -2;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedHome;
 
     public static function getNavigationLabel(): string
     {

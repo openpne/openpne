@@ -47,7 +47,7 @@ class RawSqlValueInterpolationTest extends TestCase
             '"{$expr} <= ?", [$to]);' => 'the age expression is chosen per driver by the code; the bound is bound',
             '"(({$effAge} <= {$this->clearanceCase()}) AND (({$effAge} <> 0) OR ({$allowWeb})))",' => 'the age visibility expression is composed by the code from enum values and driver-chosen column names; the viewer id is bound',
         ],
-        'app/Filament/Support/CollatedSearch.php' => [
+        'app/Admin/Lists/CollatedSearch.php' => [
             '"/*+ SUBQUERY(MATERIALIZATION) */ {$key}"), $boolean);' => 'the key column is the model\'s own, wrapped by the grammar',
         ],
         'app/Support/Database/SearchCollation.php' => [

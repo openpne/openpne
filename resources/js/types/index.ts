@@ -6,7 +6,7 @@ export interface AuthUser {
     avatarColor: string | null;
     /** Always false — an AI account has no credentials — but the shape is a member reference. */
     isAi: boolean;
-    /** `Member::canAccessPanel()`; never sent about a member other than the viewer. */
+    /** `Member::canAccessAdmin()`; never sent about a member other than the viewer. */
     canAccessAdmin?: boolean;
 }
 

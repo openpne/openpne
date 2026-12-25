@@ -14,7 +14,6 @@ use App\Models\Group;
 use App\Models\GroupCategory;
 use App\Rules\MaxBytes;
 use BackedEnum;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -22,8 +21,6 @@ use Illuminate\Validation\Rule;
 final class GroupListScreen extends Screen
 {
     protected static int $navigationSort = 1;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedUserGroup;
 
     public static function slug(): string
     {

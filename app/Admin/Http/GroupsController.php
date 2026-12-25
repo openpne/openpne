@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Admin\Http;
 
 use App\Admin\Groups\GroupListScreen;
+use App\Admin\Operations\PanelActor;
+use App\Admin\Operations\PanelOperationRecorder;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Group\Actions\AddAllMembers;
 use App\Features\Group\Actions\DeleteGroup;
-use App\Filament\Support\PanelActor;
-use App\Filament\Support\PanelOperationRecorder;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Support\SameOriginReferer;

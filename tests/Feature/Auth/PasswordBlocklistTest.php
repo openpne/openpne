@@ -103,7 +103,7 @@ class PasswordBlocklistTest extends TestCase
 
     public function test_a_dot_nested_name_from_a_filament_form_is_rejected(): void
     {
-        // Filament nests form state under `data.*`; the allowlist matches on the key's last segment.
+        // A nested form's state reaches it under a prefix; the allowlist matches on the key's last segment.
         $this->assertContains($this->contextMessage(), $this->passwordErrors('yamada-secret-9', ['data' => ['name' => 'Yamada']]));
     }
 

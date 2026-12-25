@@ -11,7 +11,6 @@ use App\Features\Reactions\ReactionEffect;
 use App\Features\Reactions\ReactionKind;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Models\SiteReaction;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
@@ -31,8 +30,6 @@ final class SiteReactions extends ItemsScreen
     private const PICTURE_NAME_LENGTH = 20;
 
     protected static int $navigationSort = 17;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedFaceSmile;
 
     public function __construct(private readonly SaveSiteReaction $saveReaction, private readonly DeleteSiteReaction $deleteReaction) {}
 

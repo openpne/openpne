@@ -10,7 +10,6 @@ use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia;
-use Livewire\Mechanisms\HandleRequests\EndpointResolver;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\CapturesSecurityLog;
@@ -81,7 +80,6 @@ class RequiredSecondFactorTest extends TestCase
             ->assertDontSee('name="current_password"', false);
         $this->get(route('member.admin_entry', ['again' => 1]))->assertOk()->assertSee(__(self::LEAD));
 
-        $this->post(EndpointResolver::updatePath(), ['components' => []], ['X-Livewire' => '1'])->assertRedirect(route('member.admin_entry'));
         $this->post('/admin/locale/session', [], ['Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Mode' => 'cors'])->assertForbidden();
 
         $this->get('/')->assertOk();

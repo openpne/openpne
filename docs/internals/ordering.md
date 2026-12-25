@@ -25,10 +25,8 @@ The key only has to be unique; it need not be monotonic (a notification's id is 
 pivot table it is the other half of the composite primary key. Across a UNION it is a pair no two
 arms share — the mailbox's trash orders by `(sort_at, role, row_id)`, where `role` names the arm.
 
-Filament appends the table's primary key to any sort it renders, in the direction of the sort the
-reader or `defaultSort` chose and ascending when neither did, so an admin table's
-`defaultSort('id', 'desc')` is a structural order; a query-level time order states its own key so
-the two directions agree.
+[`AdminList`](../../app/Admin/Lists/AdminList.php) adds the primary key, newest first, to whatever order the reader chose, so a list of
+the admin panel names only its columns.
 
 ## Prev / next derive from the list
 

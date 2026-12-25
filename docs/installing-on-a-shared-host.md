@@ -244,8 +244,11 @@ cd ~/openpne
 cp -a site/.env openpne-4.0.0-alpha.N/.env
 rm -rf openpne-4.0.0-alpha.N/storage
 cp -a site/storage openpne-4.0.0-alpha.N/storage
+rm -rf openpne-4.0.0-alpha.N/storage/app/private/livewire-tmp
 chmod o-rwx openpne-4.0.0-alpha.N/bootstrap/cache
 ```
+
+`livewire-tmp` can hold pictures picked in the admin panel of 4.0.0-alpha.5 and older. Later releases have none.
 
 Where a line prints an error, a full disk for one, stop: [If a step fails](#if-a-step-fails) says
 how to open the site again. A theme or any other file you or the host added to the release comes

@@ -7,8 +7,6 @@ namespace App\Admin\Lists;
 use App\Admin\Members\MemberOperation;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\Member\ListedSecondFactor;
-use App\Filament\Support\CollatedSearch;
-use App\Filament\Support\IdSearch;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
 use Illuminate\Database\Eloquent\Builder;

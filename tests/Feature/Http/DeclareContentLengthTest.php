@@ -2,16 +2,15 @@
 
 namespace Tests\Feature\Http;
 
-use Filament\Facades\Filament;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Tests\Support\InstallsPanelExtension;
 use Tests\TestCase;
 
 class DeclareContentLengthTest extends TestCase
 {
-    use InstallsPanelExtension;
     use RefreshDatabase;
 
     public function test_a_body_declares_its_byte_length(): void
@@ -23,16 +22,16 @@ class DeclareContentLengthTest extends TestCase
         $this->get('/_probe/json')->assertHeader('Content-Length', (string) strlen('{"ok":true}'));
     }
 
-    public function test_the_length_is_of_the_body_livewire_finished_injecting_into(): void
+    public function test_the_length_is_of_the_body_a_listener_finished_rewriting(): void
     {
-        Filament::setCurrentPanel('admin');
+        Route::get('/_probe/rewritten', fn () => response('abc'));
+        $listeners = Event::getRawListeners()[RequestHandled::class];
+        Event::forget(RequestHandled::class);
+        // As a package's provider registers its own, ahead of the application's.
+        Event::listen(RequestHandled::class, fn (RequestHandled $event) => $event->response->setContent('abcdef'));
+        array_map(fn (mixed $listener) => Event::listen(RequestHandled::class, $listener), $listeners);
 
-        $response = $this->actingAsAdmin()->get('/admin/add-on-page');
-
-        $response->assertOk();
-        // The injected script tag (livewire.js in debug, livewire.min.js otherwise), not Filament's own wire: markup.
-        $this->assertMatchesRegularExpression('~<script src="[^"]*/livewire(\.min)?\.js~', $response->getContent());
-        $this->assertSame(strlen($response->getContent()), (int) $response->headers->get('Content-Length'));
+        $this->get('/_probe/rewritten')->assertContent('abcdef')->assertHeader('Content-Length', '6');
     }
 
     public function test_a_length_a_controller_declared_is_replaced_by_the_measured_one(): void

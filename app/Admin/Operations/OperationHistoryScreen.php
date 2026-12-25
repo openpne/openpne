@@ -5,15 +5,12 @@ declare(strict_types=1);
 namespace App\Admin\Operations;
 
 use App\Admin\Screen;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Http\Request;
 
 /** Read-only: no administrator can alter or remove a record from the panel, their own included. */
 final class OperationHistoryScreen extends Screen
 {
     protected static int $navigationSort = 2;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
 
     public static function slug(): string
     {

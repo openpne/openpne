@@ -12,14 +12,11 @@ use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
-use Filament\Support\Icons\Heroicon;
 
 /** The surface mode stands apart from the form and is switched on its own ({@see SurfaceModeController}), so a save here never writes it. */
 final class SnsBaseSettings extends SettingsScreen
 {
     protected static int $navigationSort = 1;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedIdentification;
 
     public static function getNavigationLabel(): string
     {

@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { Globe, LogOut, Menu } from 'lucide-react';
+import { Check, Globe, LogOut, Menu, Moon, Sun, SunMoon, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
@@ -7,23 +7,24 @@ import { FlashMessage } from '@/components/flash-message';
 import { SkipLink } from '@/components/skip-link';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogTitle, DialogTrigger, SheetContent } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItemIndicator,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Heading } from '@/components/ui/heading';
+import { useColorMode, type ColorMode } from '@/lib/color-mode';
 import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 
-/** A row of the panel's sidebar; one without an address only heads its children. */
-interface NavigationRow extends Omit<ScreenRow, 'url'> {
-    url: string | null;
-    newTab: boolean;
-    badge: string | null;
-    children: NavigationRow[];
-}
-
 interface NavigationGroup {
     label: string | null;
-    items: NavigationRow[];
+    items: ScreenRow[];
 }
 
 export type AdminPageProps = PageProps & { panelName: string; navigation: NavigationGroup[] };
@@ -55,6 +56,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                     </SheetContent>
                 </Dialog>
                 <p className="min-w-0 flex-1 truncate">{title}</p>
+                <ColorModeSwitch />
                 <LanguageSwitch />
                 <form method="post" action="/admin/logout">
                     <input type="hidden" name="_token" value={csrfToken()} />
@@ -103,61 +105,81 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
     );
 }
 
-const pathOf = (row: NavigationRow): string | null => (row.url === null ? null : new URL(row.url, window.location.origin).pathname);
-
-/** On the row's page, or on one under it: a form opened from its list. The dashboard's address stands before every other. */
-const isCurrent = (row: NavigationRow, here: string): boolean => {
-    const path = pathOf(row);
-
-    return path !== null && (path === here || (path !== '/admin' && here.startsWith(`${path}/`)));
+/** Null for an address of a package's row that is none, which then only leads nowhere. */
+const pathOf = (row: ScreenRow): string | null => {
+    try {
+        return new URL(row.url, window.location.origin).pathname;
+    } catch {
+        return null;
+    }
 };
 
-/** As in Filament's sidebar, a row's children show while it or one of them is the page, or while nothing else would lead to them. */
-const isOpen = (row: NavigationRow, here: string): boolean =>
-    row.url === null || isCurrent(row, here) || row.children.some((child) => isCurrent(child, here));
+/** On the row's page, or on one under it: a form opened from its list. The dashboard's address stands before every other. */
+const isCurrent = (row: ScreenRow, here: string): boolean => {
+    const path = pathOf(row);
 
-function Rows({ rows, here, onNavigate }: { rows: NavigationRow[]; here: string; onNavigate?: () => void }) {
-    const t = useT();
+    return path === here || (path !== null && path !== '/admin' && here.startsWith(`${path}/`));
+};
 
+function Rows({ rows, here, onNavigate }: { rows: ScreenRow[]; here: string; onNavigate?: () => void }) {
     return (
         <ul>
-            {rows.map((row, index) => {
+            {rows.map((row) => {
                 const current = isCurrent(row, here);
-                const content = (
-                    <>
-                        <span className="min-w-0 flex-1">{row.label}</span>
-                        {row.badge && <span className="rounded-full bg-muted px-2 text-xs text-muted-foreground">{row.badge}</span>}
-                        {row.newTab && <span className="sr-only" data-new-tab-notice={t('Opens in a new tab')} />}
-                    </>
-                );
 
                 return (
-                    <li key={row.url ?? index}>
-                        {row.url === null ? (
-                            <p className="flex min-h-10 items-center gap-2 px-3">{content}</p>
-                        ) : (
-                            <ScreenLink
-                                screen={{ ...row, url: row.url }}
-                                className={cn(
-                                    'flex min-h-10 items-center gap-2 rounded-field px-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
-                                    current && 'bg-muted text-primary',
-                                )}
-                                aria-current={current ? (pathOf(row) === here ? 'page' : 'true') : undefined}
-                                onClick={onNavigate}
-                                {...(row.newTab && { target: '_blank', rel: 'noopener' })}
-                            >
-                                {content}
-                            </ScreenLink>
-                        )}
-                        {row.children.length > 0 && isOpen(row, here) && (
-                            <div className="pl-4">
-                                <Rows rows={row.children} here={here} onNavigate={onNavigate} />
-                            </div>
-                        )}
+                    <li key={row.url}>
+                        <ScreenLink
+                            screen={row}
+                            className={cn(
+                                'flex min-h-10 items-center rounded-field px-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
+                                current && 'bg-muted text-primary',
+                            )}
+                            aria-current={current ? (pathOf(row) === here ? 'page' : 'true') : undefined}
+                            onClick={onNavigate}
+                        >
+                            {row.label}
+                        </ScreenLink>
                     </li>
                 );
             })}
         </ul>
+    );
+}
+
+const MODES: { value: ColorMode; label: string; icon: LucideIcon }[] = [
+    { value: 'light', label: 'Light', icon: Sun },
+    { value: 'dark', label: 'Dark', icon: Moon },
+    { value: 'system', label: 'Use system setting', icon: SunMoon },
+];
+
+/** The panel's own choice, kept by the browser apart from the member pages'. */
+function ColorModeSwitch() {
+    const t = useT();
+    const { preference, set } = useColorMode();
+    const Current = MODES.find(({ value }) => value === preference)?.icon ?? SunMoon;
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={t('Appearance')}>
+                    <Current className="size-4" aria-hidden />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup value={preference} onValueChange={(mode) => set(mode as ColorMode)}>
+                    {MODES.map(({ value, label, icon: Icon }) => (
+                        <DropdownMenuRadioItem key={value} value={value} className="items-center">
+                            <Icon className="size-4" aria-hidden />
+                            <span className="flex-1">{t(label)}</span>
+                            <DropdownMenuItemIndicator>
+                                <Check className="size-4" aria-hidden />
+                            </DropdownMenuItemIndicator>
+                        </DropdownMenuRadioItem>
+                    ))}
+                </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }
 

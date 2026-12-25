@@ -21,7 +21,6 @@ use App\Rules\NewEmailAddress;
 use App\Support\ShellInsertions;
 use App\Support\SiteLocale;
 use App\Support\SurfaceResolver;
-use Filament\Facades\Filament;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -206,7 +205,7 @@ class RegistrationController extends Controller
 
         // Before the login, which then opens the panel's entry too (docs/internals/administrators.md, "The panel's entry").
         if ($member->isAdministrator()) {
-            redirect()->setIntendedUrl(Filament::getPanel('admin')->getUrl());
+            redirect()->setIntendedUrl(url('/admin'));
         }
 
         Auth::login($member);
@@ -215,7 +214,7 @@ class RegistrationController extends Controller
         if ($member->isAdministrator()) {
             $request->session()->forget('url.intended');
 
-            return redirect()->to(Filament::getPanel('admin')->getUrl());
+            return redirect()->to(url('/admin'));
         }
 
         return redirect()->intended(route('home'))->with('status', __('Your account is ready.'));
