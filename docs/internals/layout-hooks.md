@@ -59,6 +59,16 @@ non-empty entries only, re-sent on every visit. [`<LayoutHook>`](../../resources
 writes the string through `innerHTML` and then re-creates every `<script>` it contained, because a
 script that arrives by `innerHTML` never runs; the scripts run again only when the string changes.
 
+A page runs only the scripts it printed with its own nonce ([security.md](security.md#scripts-of-a-page)). At
+`ModernHead` and `ModernBodyEnd` a script therefore needs it, which is empty where the page has no policy:
+
+```php
+'<script '.\App\Support\ScriptPolicy::attribute().' src="…"></script>'
+```
+
+At the five React positions a `<script>` runs without it. An `onclick="…"` attribute or a `javascript:` link runs at none:
+use `addEventListener`.
+
 Two lifetimes follow from Inertia's persistent layout, which keeps the shell and the frame mounted
 while pages change under them:
 

@@ -648,10 +648,30 @@ page, the language switch and the admin bar's, sends the page it is on for
 `SameOriginReferer::namedOr()`. `NoStore:recorded` is for the screens of the admin panel and for a form
 whose URL carries no secret.
 
+### Scripts of a page
+
+The admin screens and, unless `OPENPNE_OPERATOR_RAW_HTML` is on, the Modern pages add
+`script-src 'nonce-…' 'strict-dynamic'; object-src 'none'` ([`ScriptPolicy`](../../app/Support/ScriptPolicy.php)). The
+browser then runs only the scripts that the response printed with its own nonce, and what those load. HTML that found
+its way into a page runs nothing: no inline script, no `onclick`, no `javascript:` link, no script of another site.
+`eval` stops too.
+
+- The root views (`admin.blade.php`, `app.blade.php`) open the policy, and `SecurityHeaders` names the nonce in the
+  header only where the answer holds it. A page of another layout, Classic's and the error pages among them, has none.
+- `'self'` is not in it: any file of the site could then be loaded as a script.
+- A script in one of the root views, or printed by a package at `ModernHead` or `ModernBodyEnd`, needs
+  `{!! \App\Support\ScriptPolicy::attribute() !!}` in its tag ([layout-hooks.md](layout-hooks.md#modern)).
+- `<LayoutHook>` makes a package's `<script>` anew, which a trusted script may do, so those run without a nonce. It is
+  the one place that does: a second one would let HTML from a member run.
+- A site that lets members use Classic is protected in part only. A script that runs on a Classic page acts as the same
+  member.
+- While `npm run dev` runs, the pages have the policy too, and Vite marks its own scripts.
+
 Deliberately not set:
 
-- **A content CSP (`script-src`)**: the Vite/Inertia bundle has no nonce or hash wiring, nor have
-  the inline scripts of the shells, and operators' own HTML may hold scripts.
+- **A `script-src` on Classic pages, and on Modern ones in raw mode**: Classic's templates and themes hold inline
+  scripts and `onclick`, and in raw mode an administrator's HTML may run any script.
+- **`style-src`**: the components add `<style>` elements as they run, and a style does far less harm than a script.
 - **`frame-src`**: a pressed YouTube frame loads `https://www.youtube-nocookie.com`, and operators'
   own HTML (Classic's free areas) may frame other sites. A policy adding `frame-src`, or `child-src`
   or `default-src` with no `frame-src`, which iframes fall back to, has to allow that origin. The

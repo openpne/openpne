@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Admin\Look\LookScreen;
+use App\Support\ScriptPolicy;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -32,7 +33,11 @@ class SecurityHeaders
         $headers->set('Cross-Origin-Opener-Policy', 'same-origin');
 
         if (! $headers->has('Content-Security-Policy')) {
-            $headers->set('Content-Security-Policy', 'frame-ancestors '.($preview ? "'self'" : "'none'")."; base-uri 'self'");
+            $headers->set('Content-Security-Policy', implode('; ', array_filter([
+                'frame-ancestors '.($preview ? "'self'" : "'none'"),
+                "base-uri 'self'",
+                ScriptPolicy::directives($response),
+            ])));
         }
 
         if (! $headers->has('Referrer-Policy')) {

@@ -1,4 +1,8 @@
 @php
+    // Raw mode has no policy: there an administrator's HTML may run any script.
+    if (! \App\Support\OperatorContent::rawHtml()) {
+        \App\Support\ScriptPolicy::open();
+    }
     // The per-site brand color overrides --primary / --primary-foreground only, as an inline style so
     // it outranks both the :root and .dark declarations (and Vite's late-injected stylesheet in dev).
     // data-theme-color-light is read by lib/color-mode.ts, which owns the chrome color after hydration.
@@ -21,7 +25,7 @@
     @include('partials.site-icons')
     {{-- Apply the saved color mode before first paint so a dark-mode member never sees a light flash.
          lib/color-mode.ts keeps the class in sync after mount. --}}
-    <script>
+    <script {!! \App\Support\ScriptPolicy::attribute() !!}>
         (function () {
             try {
                 var p = localStorage.getItem('openpne-color-mode');
@@ -34,11 +38,16 @@
     </script>
     {{-- Shown when a script of the app could not be fetched, which would leave an empty page: an installed app has no reload button. --}}
     <style>#did-not-load { padding: 40vh 1.5rem 0; text-align: center; font-family: system-ui, sans-serif } #did-not-load[hidden], #app:not(:empty) ~ #did-not-load { display: none }</style>
-    <script>
+    <script {!! \App\Support\ScriptPolicy::attribute() !!}>
         window.addEventListener('error', function (event) {
             var script = event.target;
             if (script instanceof HTMLScriptElement && script.src.indexOf('/build/') !== -1) {
-                var show = function () { document.getElementById('did-not-load').hidden = false; };
+                var show = function () {
+                    var shown = document.getElementById('did-not-load');
+                    shown.hidden = false;
+                    // The property, not a listener more: one missing file can fail several scripts.
+                    shown.querySelector('a').onclick = function () { location.reload(); return false; };
+                };
                 document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', show) : show();
             }
         }, true);
@@ -67,7 +76,7 @@
     @inertia
     <div id="did-not-load" role="alert" hidden>
         <p>{{ __('Could not load. Try again.') }}</p>
-        <p><a href="" onclick="location.reload(); return false" style="text-decoration: underline">{{ __('Reload') }}</a></p>
+        <p><a href="" style="text-decoration: underline">{{ __('Reload') }}</a></p>
     </div>
     {!! \App\Support\OperatorContent::modernBodyEnd() !!}
     {!! layout_hook(\App\Support\LayoutHook::ModernBodyEnd) !!}
