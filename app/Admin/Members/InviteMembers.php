@@ -18,6 +18,9 @@ final class InviteMembers extends Screen
     /** How many links are revoked at once. */
     public const int MAX_SELECTED = 100;
 
+    /** Flashed: the lines of the last send that were not mailed and can be put right. */
+    public const string UNSENT = 'admin_invites_unsent';
+
     protected static int $navigationSort = 2;
 
     public static function getNavigationLabel(): string
@@ -49,6 +52,7 @@ final class InviteMembers extends Screen
             'list' => (new PendingRegistrationLinks)->toProps($request),
             'maxSelected' => self::MAX_SELECTED,
             'inviteLinks' => $this->inviteLinks(),
+            'unsent' => $request->session()->get(self::UNSENT, []),
         ];
     }
 

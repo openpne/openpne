@@ -6,6 +6,7 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\Content\ContentKind;
 use App\Admin\Content\ContentScreen;
+use App\Admin\Members\MemberListScreen;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DiaryCommentImage;
@@ -137,7 +138,7 @@ class ContentScreenTest extends TestCase
 
         $this->assertEqualsCanonicalizing($comments->pluck('id')->all(), array_column($this->rowsAt($row['comments']['url']), 'id'));
         [$found] = $this->rowsAt($row['participants']['url']);
-        $this->assertSame([$participant->id, $participant->member->name], [$found['id'], $found['member']]);
+        $this->assertSame([$participant->id, ['name' => $participant->member->name, 'url' => MemberListScreen::urlFor($participant->member)]], [$found['id'], $found['member']]);
         $this->assertSame([$event->id], array_column($this->rowsAt($found['parent']['url']), 'id'));
     }
 

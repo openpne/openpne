@@ -22,6 +22,14 @@ export type ConfirmOptions = {
 
 type ResolvedOptions = ConfirmOptions & { resolve: (ok: boolean) => void; opener: HTMLElement | null };
 
+/** The dialog is gone by the second click of a double click, which would press what stands under it: a link of a list. */
+const dropSecondClick = (event: MouseEvent) => {
+    if (event.detail > 1) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+};
+
 const EVENT_NAME = 'modern:confirm-request';
 
 /**
@@ -70,6 +78,8 @@ export function ConfirmDialogHost() {
         }
         opts?.resolve(ok);
         setOpts(null);
+        window.addEventListener('click', dropSecondClick, true);
+        window.setTimeout(() => window.removeEventListener('click', dropSecondClick, true), 500);
     };
 
     return (

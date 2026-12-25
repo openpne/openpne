@@ -62,8 +62,8 @@ final class MailTemplateSettings extends Screen
                 'url' => self::editUrl($template),
                 'name' => $template->caption(),
                 'kind' => match (true) {
-                    $template->isConfigurable() => __('Optional'),
-                    $template->isSendable() => __('Required'),
+                    $template->isConfigurable() => __('Can be turned off'),
+                    $template->isSendable() => __('Cannot be turned off'),
                     default => __('Signature'),
                 },
                 'stopped' => $template->isConfigurable() && ! ($enabled[$template->value] ?? true),
@@ -81,6 +81,7 @@ final class MailTemplateSettings extends Screen
             'list' => ['label' => self::getNavigationLabel(), 'url' => self::getUrl()],
             'saveUrl' => self::getUrl().'/'.$template->value,
             'values' => $this->values($template),
+            'defaults' => $this->defaults($template),
             'locales' => array_map(static fn (string $locale): array => ['key' => $locale, 'label' => match ($locale) {
                 'ja' => '日本語 (ja)',
                 'en' => 'English (en)',
@@ -105,6 +106,20 @@ final class MailTemplateSettings extends Screen
         }
 
         return $values;
+    }
+
+    /** @return array<string, string> */
+    private function defaults(MailTemplate $template): array
+    {
+        $defaults = [];
+        foreach (SetLocale::SUPPORTED_LOCALES as $locale) {
+            if ($template->isSendable()) {
+                $defaults["{$locale}__subject"] = (string) $template->defaultSubject($locale);
+            }
+            $defaults["{$locale}__body"] = $template->defaultBody($locale);
+        }
+
+        return $defaults;
     }
 
     /**

@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { AdminLayout } from '@/admin/admin-layout';
 
 vi.mock('@inertiajs/react', () => ({
+    router: { on: vi.fn() },
     Link: ({ href, children, 'aria-current': current }: { href: string; children?: ReactNode; 'aria-current'?: 'page' | 'true' }) => (
         <a href={href} aria-current={current}>
             {children}

@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
+import { SaveBar } from '@/admin/components/save-bar';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { SettingControl, type SettingField, type SettingValue } from '@/admin/components/setting-control';
 import { useSettingsForm } from '@/admin/use-settings-form';
-import { Button } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
-import { useT } from '@/lib/i18n';
 
 /** App\Admin\Settings\SettingsScreen::toProps(). */
 export interface SettingsProps extends ScreenProps {
@@ -22,7 +21,6 @@ export default function SettingsPage(props: SettingsProps & { children?: ReactNo
 }
 
 function SettingsForm({ title, url, note, links, sections, children }: SettingsProps & { children?: ReactNode }) {
-    const t = useT();
     const form = useSettingsForm(url, Object.fromEntries(sections.flatMap((section) => section.fields).map((field) => [field.name, field.value])));
 
     return (
@@ -55,9 +53,7 @@ function SettingsForm({ title, url, note, links, sections, children }: SettingsP
                         </div>
                     </Panel>
                 ))}
-                <Button type="submit" loading={form.saving}>
-                    {t('Save')}
-                </Button>
+                <SaveBar unsaved={form.unsaved} saving={form.saving} />
             </form>
             {children}
         </div>

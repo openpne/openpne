@@ -83,8 +83,7 @@ const Thumbnail = ({ url, name }: { url: string; name: string }) => (
     </a>
 );
 
-/** From the top of the list, where the page says what came of it. */
-const remove = (url: string, ids: number[], onSuccess: () => void) => router.post(`${url}/delete`, { ids }, { onSuccess });
+const remove = (url: string, ids: number[], onSuccess: () => void) => router.post(`${url}/delete`, { ids }, { preserveScroll: true, onSuccess });
 
 function RowMenu({ row, url, onDeleted }: { row: FileRow; url: string; onDeleted: () => void }) {
     const t = useT();

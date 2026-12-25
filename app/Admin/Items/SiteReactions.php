@@ -84,7 +84,7 @@ final class SiteReactions extends ItemsScreen
     {
         return new ItemRow(
             $item->name,
-            lines: [$item->effect->label()],
+            lines: [__('Effect: :effect', ['effect' => $item->effect->label()])],
             enabled: $item->is_enabled,
             deletable: $this->deletable($item),
             extra: ['reaction' => ['emoji' => $item->token(), 'face' => $item->face(), 'effect' => $item->effect->value]],

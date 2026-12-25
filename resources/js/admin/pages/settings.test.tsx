@@ -73,6 +73,16 @@ test('what is changed while a save is on its way is still to be saved', () => {
     expect(sent.dirty).toBe(false);
 });
 
+test('the save stays in view and says so only while something is unsaved', () => {
+    const { container } = render(<SettingsPage {...page(true)} />);
+    const pinned = () => container.querySelector('[data-save-bar="unsaved"]');
+    expect(pinned()).toBeNull();
+    fireEvent.click(on('group'));
+    expect(pinned()?.textContent).toContain('Not saved yet');
+    fireEvent.click(on('group'));
+    expect(pinned()).toBeNull();
+});
+
 test('Ctrl+S saves, but not from a dialog over the form', () => {
     const { rerender } = render(<SettingsPage {...page(true)} />);
     fireEvent.click(on('group'));

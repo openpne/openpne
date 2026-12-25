@@ -1,8 +1,10 @@
 import { Link } from '@inertiajs/react';
 import { ChevronLeft } from 'lucide-react';
+import { SaveBar } from '@/admin/components/save-bar';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { Toggle } from '@/admin/components/toggle';
-import { useSettingsForm } from '@/admin/use-settings-form';
+import { sameValue, useSettingsForm } from '@/admin/use-settings-form';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -17,18 +19,35 @@ interface Props extends ScreenProps {
     saveUrl: string;
     /** `enabled` where the mail can be stopped; `{locale}__subject` where it has one; `{locale}__body`. */
     values: Record<string, string | boolean>;
+    /** The standard subjects and bodies, by the same names. */
+    defaults: Record<string, string>;
     locales: { key: string; label: string }[];
     /** What each says, by its name. */
     variables: Record<string, string>;
 }
 
-export default function MailTemplateFormPage({ title, note, links, list, saveUrl, values, locales, variables }: Props) {
+export default function MailTemplateFormPage({ title, note, links, list, saveUrl, values, defaults, locales, variables }: Props) {
     const t = useT();
+    const confirm = useConfirm();
     const form = useSettingsForm(saveUrl, values);
     const text = (name: string) => ({
         value: form.valueOf(name) as string,
         onChange: (event: { target: { value: string } }) => form.change(name, event.target.value),
     });
+
+    const standard = (locale: string) => Object.keys(defaults).filter((name) => name.startsWith(`${locale}__`));
+    const restore = async (locale: string) => {
+        const sure = await confirm({
+            title: t('Go back to the standard text?'),
+            description: t('The subject and body in this language are replaced here. Nothing changes on the site until you save.'),
+            confirmLabel: t('Back to the standard text'),
+        });
+        if (sure) {
+            standard(locale).forEach((name) => form.change(name, defaults[name] ?? ''));
+            // The button is gone with the difference, and what is left to do is the save.
+            window.setTimeout(() => document.querySelector<HTMLElement>('[data-save-bar] [type=submit]')?.focus({ preventScroll: true }));
+        }
+    };
 
     return (
         <div className="max-w-3xl space-y-4">
@@ -65,9 +84,16 @@ export default function MailTemplateFormPage({ title, note, links, list, saveUrl
                 {locales.map(({ key, label }) => (
                     <Panel key={key}>
                         <div className="space-y-6">
-                            <Heading as="h2" variant="section">
-                                {label}
-                            </Heading>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <Heading as="h2" variant="section">
+                                    {label}
+                                </Heading>
+                                {standard(key).some((name) => !sameValue(form.valueOf(name), defaults[name] ?? '')) && (
+                                    <Button variant="outline" size="sm" onClick={() => void restore(key)} aria-label={`${t('Back to the standard text')}: ${label}`}>
+                                        {t('Back to the standard text')}
+                                    </Button>
+                                )}
+                            </div>
                             {values[`${key}__subject`] !== undefined && (
                                 <Field label={t('Subject')} help={t('Leave blank to use the default subject.')} error={form.errors[`${key}__subject`]}>
                                     <Input maxLength={255} {...text(`${key}__subject`)} />
@@ -79,9 +105,7 @@ export default function MailTemplateFormPage({ title, note, links, list, saveUrl
                         </div>
                     </Panel>
                 ))}
-                <Button type="submit" loading={form.saving}>
-                    {t('Save')}
-                </Button>
+                <SaveBar unsaved={form.unsaved} saving={form.saving} />
             </form>
         </div>
     );

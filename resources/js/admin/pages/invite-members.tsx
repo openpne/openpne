@@ -38,6 +38,8 @@ interface Props extends ScreenProps {
     list: ListProps<PendingLink>;
     maxSelected: number;
     inviteLinks: InviteLink[];
+    /** The lines of the last send that were not mailed and can be put right. */
+    unsent: string[];
 }
 
 export default function InviteMembersPage({ title, url, note, links, full, list, maxSelected, inviteLinks }: Props) {
@@ -83,7 +85,7 @@ function InviteForm({ url }: { url: string }) {
                     if (!form.processing) {
                         form.post(url, {
                             preserveScroll: 'errors',
-                            onSuccess: () => form.setData({ emails: '' }),
+                            onSuccess: ({ props }) => form.setData({ emails: (props as unknown as Props).unsent.join('\n') }),
                         });
                     }
                 }}
@@ -125,8 +127,7 @@ function PendingLinks({ url, list, maxSelected }: { url: string; list: ListProps
     const revoke = async (ids: number[], question: ConfirmOptions, before?: () => void) => {
         if (await confirm({ ...question, danger: true, whole: true })) {
             before?.();
-            // From its top, where the page says what came of it.
-            router.post(`${url}/revoke`, { ids });
+            router.post(`${url}/revoke`, { ids }, { preserveScroll: true });
         }
     };
 
@@ -218,7 +219,7 @@ function InviteLinks({ url, links }: { url: string; links: InviteLink[] }) {
             whole: true,
         });
         if (sure) {
-            router.post(`${url}/links/${link.id}/stop`);
+            router.post(`${url}/links/${link.id}/stop`, {}, { preserveScroll: true });
         }
     };
 

@@ -89,16 +89,16 @@ function RowMenu({ row, url, editUrl, deleteNote }: { row: GroupRow; url: string
                 : t(
                       'Members who register from now on start out in this %community%. Members already registered are not added; use Add all members for them.',
                   ),
-            () => router.post(`${url}/default`, { default: !isDefault }),
+            () => router.post(`${url}/default`, { default: !isDefault }, { preserveScroll: true }),
         );
     const addAll = () =>
         ask(t('Add all members'), t('Add every member who is not already in this %community%. This may take a while on large sites.'), () =>
-            router.post(`${url}/members`),
+            router.post(`${url}/members`, {}, { preserveScroll: true }),
         );
     const remove = async () => {
         const question = { title: t('Delete :name?', { name }), description: deleteNote, confirmLabel: t('Delete') };
         if (await confirm({ ...question, danger: true, whole: true, opener: trigger.current })) {
-            router.delete(url);
+            router.delete(url, { preserveScroll: true });
         }
     };
 

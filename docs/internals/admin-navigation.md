@@ -129,3 +129,7 @@ pins the order, so a new settings screen fails it until it is given a place.
 - **No search over the whole panel.** A box above every page reads as searching all of it, settings
   included. Each list has its own search.
 - **A page asks before unsaved changes are lost**, through `useUnsavedGuard`, as the member pages do.
+- **A form of settings ends in a [`SaveBar`](../../resources/js/admin/components/save-bar.tsx)**, which stays in view and
+  says so while something is unsaved. A switch looks as though it had taken effect, and the save may be screens below it.
+- **An operation on a row keeps the list where it was** (`preserveScroll: true`). The layout then keeps the message of
+  what came of it in view under the header, since the top of the page may not be. A saved form starts from its top.

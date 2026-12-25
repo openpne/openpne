@@ -8,6 +8,7 @@ use App\Admin\Lists\AdminList;
 use App\Admin\Lists\CollatedSearch;
 use App\Admin\Lists\IdSearch;
 use App\Admin\Lists\ListFilter;
+use App\Admin\Members\MemberListScreen;
 use App\Features\Diary\DiaryTitle;
 use App\Models\Diary;
 use App\Models\GroupEvent;
@@ -141,7 +142,10 @@ final class ContentList extends AdminList
         return [
             'id' => (int) $record->getKey(),
             'text' => self::name($record),
-            'member' => $record->member?->name, // null once the author has withdrawn
+            'member' => $record->member === null ? null : [ // null once the author has withdrawn
+                'name' => $record->member->name,
+                'url' => MemberListScreen::urlFor($record->member),
+            ],
             'group' => $group?->name,
             'parent' => $parent === null ? null : [
                 'name' => self::name($parent),

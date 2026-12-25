@@ -1,5 +1,5 @@
-import { usePage } from '@inertiajs/react';
-import { Check, Globe, LogOut, Menu, Moon, Sun, SunMoon, type LucideIcon } from 'lucide-react';
+import { router, usePage } from '@inertiajs/react';
+import { Check, Globe, LogOut, Menu, Moon, Sun, SunMoon, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
@@ -18,6 +18,7 @@ import {
 import { Heading } from '@/components/ui/heading';
 import { useColorMode, type ColorMode } from '@/lib/color-mode';
 import { xsrfHeader } from '@/lib/csrf';
+import { focusMain } from '@/lib/focus-main';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
@@ -28,6 +29,12 @@ interface NavigationGroup {
 }
 
 export type AdminPageProps = PageProps & { panelName: string; navigation: NavigationGroup[] };
+
+/** Whether the last visit left the page scrolled where it was: an operation on a row of a list does. */
+let stayed = false;
+router.on('start', ({ detail }) => {
+    stayed = detail.visit.preserveScroll === true;
+});
 
 const lines = (message: string) => <span className="break-words whitespace-pre-line">{message}</span>;
 
@@ -71,12 +78,45 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                     <Navigation />
                 </aside>
                 <main id="main" className="min-w-0 flex-1 space-y-4 px-3 py-5 pb-safe-4 outline-none sm:px-6 lg:px-8">
-                    {flash.status && <FlashMessage>{lines(flash.status)}</FlashMessage>}
-                    {flash.error && <FlashMessage variant="error">{lines(flash.error)}</FlashMessage>}
+                    <Notice flash={flash} />
                     {children}
                 </main>
             </div>
             <ConfirmDialogHost />
+        </div>
+    );
+}
+
+/**
+ * What came of the last request, at the top of the page. Where the page kept its place that top may be out of sight, so
+ * the message comes along under the header until it is closed or the next visit.
+ */
+function Notice({ flash }: { flash: PageProps['flash'] }) {
+    const t = useT();
+    const [shown, setShown] = useState({ flash, pinned: stayed, closed: false });
+    if (shown.flash !== flash) {
+        setShown({ flash, pinned: stayed, closed: false });
+    }
+    const close = () => {
+        setShown({ ...shown, closed: true });
+        // The button goes with the message.
+        focusMain();
+    };
+    if (shown.closed || (!flash.status && !flash.error)) {
+        return null;
+    }
+
+    return (
+        <div className={cn(shown.pinned && 'sticky top-offset-2 z-20 flex items-start gap-1 rounded-md border border-border bg-background shadow-md')}>
+            <div className="min-w-0 flex-1 space-y-4">
+                {flash.status && <FlashMessage>{lines(flash.status)}</FlashMessage>}
+                {flash.error && <FlashMessage variant="error">{lines(flash.error)}</FlashMessage>}
+            </div>
+            {shown.pinned && (
+                <Button variant="ghost" size="icon" className="size-9" aria-label={t('Close')} onClick={close}>
+                    <X className="size-4" aria-hidden />
+                </Button>
+            )}
         </div>
     );
 }
@@ -200,9 +240,16 @@ function LanguageSwitch() {
     };
 
     return (
-        <Button variant="ghost" size="sm" onClick={() => void change()} title={t('Switch to :language', { language })}>
+        <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void change()}
+            title={t('Switch to :language', { language })}
+            aria-label={t('Switch to :language', { language })}
+        >
             <Globe className="size-4" aria-hidden />
-            {language}
+            {/* A phone's header has the site's name to show. */}
+            <span className="max-sm:hidden">{language}</span>
         </Button>
     );
 }

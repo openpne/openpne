@@ -82,3 +82,23 @@ test('asked with an opener, the question returns focus there even when what aske
     expect(document.activeElement).toBe(row);
     row.remove();
 });
+
+test('the second click of a double click on the answer does not press what stood under the dialog', async () => {
+    const pressed = vi.fn();
+    renderWithProviders(
+        <>
+            <Asker onAnswer={() => undefined} />
+            <button type="button" onClick={pressed}>
+                under
+            </button>
+            <ConfirmDialogHost />
+        </>,
+    );
+    const under = screen.getByRole('button', { name: 'under' });
+    fireEvent.click(screen.getByRole('button', { name: 'ask' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'OK' }), { detail: 1 });
+    fireEvent.click(under, { detail: 2 });
+    expect(pressed).not.toHaveBeenCalled();
+    fireEvent.click(under, { detail: 1 });
+    expect(pressed).toHaveBeenCalledOnce();
+});

@@ -12,6 +12,7 @@ use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class InviteMembersTest extends TestCase
@@ -32,7 +33,14 @@ class InviteMembersTest extends TestCase
 
         $this->post(InviteMembers::getUrl(), ['emails' => "alice@example.com\nBob@example.com\ntaken@example.com\nnot-an-email"])->assertRedirect(InviteMembers::getUrl())->assertSessionHasNoErrors();
 
-        $this->assertSame(__(':sent sent, :skipped already registered, :invalid invalid.', ['sent' => 2, 'skipped' => 1, 'invalid' => 1]), session('status'));
+        $this->assertSame(implode("\n", [
+            __('Invitations sent: :count', ['count' => 2]),
+            __('Already members, so not sent: :emails', ['emails' => 'taken@example.com']),
+            __('Not an email address, so not sent: :lines', ['lines' => 'not-an-email']),
+            __('What can be put right is left in the box.'),
+        ]), session('error'));
+        $this->withoutVite()->get(InviteMembers::getUrl())->assertInertia(fn (AssertableInertia $page) => $page->where('unsent', ['not-an-email']));
+        $this->get(InviteMembers::getUrl())->assertInertia(fn (AssertableInertia $page) => $page->where('unsent', []));
 
         // alice + bob issued, taken skipped (already a member), the garbage line ignored.
         $this->assertDatabaseCount('registration_tokens', 2);
@@ -48,6 +56,20 @@ class InviteMembersTest extends TestCase
             RegistrationLinkNotification::class,
             fn (RegistrationLinkNotification $n): bool => $n->source === RegistrationTokenSource::AdminInvite
         );
+    }
+
+    public function test_a_send_that_left_nothing_to_put_right_is_no_error_and_a_long_list_of_names_is_cut(): void
+    {
+        Notification::fake();
+        Member::factory()->create(['email' => 'taken@example.com']);
+
+        $this->post(InviteMembers::getUrl(), ['emails' => "alice@example.com\ntaken@example.com"]);
+        $this->assertStringContainsString('taken@example.com', session('status'));
+        $this->assertNull(session('error'));
+
+        $this->post(InviteMembers::getUrl(), ['emails' => implode("\n", array_map(static fn (int $i): string => "line{$i}", range(1, 7)))]);
+        $this->assertStringContainsString(__(':names and :count more', ['names' => 'line1, line2, line3, line4, line5', 'count' => 2]), session('error'));
+        $this->assertStringContainsString(__('No invitation was sent.'), session('error'));
     }
 
     public function test_duplicate_lines_issue_a_single_token(): void
