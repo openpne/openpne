@@ -289,3 +289,38 @@ test('an earlier pick that finishes opening first does not release the hold on a
 
     expect(onSubmit).not.toHaveBeenCalled();
 });
+
+test('a form that holds the picture alone is sent once, with the crop, as the area is confirmed', async () => {
+    const sent: Array<string | undefined> = [];
+    function Sender() {
+        const [file, setFile] = useState<File | null>(null);
+        const picked = useCroppedPick(file, setFile, HEADER_CROP, { send: true });
+
+        return (
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    sent.push(file?.name);
+                }}
+            >
+                <label htmlFor="picture">Picture</label>
+                <SingleImageInput id="picture" picked={picked} />
+            </form>
+        );
+    }
+    const view = renderWithProviders(<Sender />);
+    const input = view.getByLabelText('Picture');
+
+    pick(input, jpeg('a.jpeg'));
+    fireEvent.click(await view.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(view.queryByTestId('cropper')).toBeNull());
+    expect(sent).toEqual([]);
+
+    pick(input, jpeg('b.jpeg'));
+    fireEvent.click(await view.findByRole('button', { name: 'Use this area' }));
+    await waitFor(() => expect(sent).toEqual(['b.jpg']));
+
+    pick(input, jpeg('b.jpeg'));
+    fireEvent.click(await view.findByRole('button', { name: 'Use this area' }));
+    await waitFor(() => expect(sent).toEqual(['b.jpg', 'b.jpg']));
+});

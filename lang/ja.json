@@ -2470,6 +2470,7 @@
     "waiting": "件待ち",
     "Waiting for an answer": "承認か却下を待っています",
     "We sent a confirmation link to your new email address. Open it to finish the change.": "新しいメールアドレスに確認リンクを送信しました。リンクを開くと変更が完了します。",
+    "We sent a registration link to :email.": ":emailに登録用リンクをお送りしました。",
     "We sent you a registration link.": "登録用リンクをお送りしました。",
     "Web Server is Down": "Webサーバーが停止中",
     "Wed": "水",

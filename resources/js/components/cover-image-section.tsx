@@ -12,7 +12,7 @@ import { HEADER_CROP } from '@/lib/image-crop';
 export function CoverImageSection({ cover, action }: { cover: { thumbnailUrl: string } | null; action: string }) {
     const t = useT();
     const upload = useForm<{ cover_image: File | null }>({ cover_image: null });
-    const image = useCroppedPick(upload.data.cover_image, (file) => upload.setData('cover_image', file), HEADER_CROP);
+    const image = useCroppedPick(upload.data.cover_image, (file) => upload.setData('cover_image', file), HEADER_CROP, { send: true });
     const remove = useForm({});
 
     return (

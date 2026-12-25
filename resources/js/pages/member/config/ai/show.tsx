@@ -144,7 +144,7 @@ function IdentityPanel({ account, selfIntroduction }: { account: MemberRef; self
     const identity = useForm({ name: account.name, self_introduction: selfIntroduction?.value ?? '' });
     useUnsavedGuard(identity.isDirty);
     const image = useForm<{ image: File | null }>({ image: null });
-    const picked = useCroppedPick(image.data.image, (file) => image.setData('image', file), AVATAR_CROP);
+    const picked = useCroppedPick(image.data.image, (file) => image.setData('image', file), AVATAR_CROP, { send: true });
     const removeImage = useForm({});
 
     return (

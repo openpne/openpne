@@ -1,16 +1,21 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
+import type { PageProps } from '@/types';
 
 export default function RegisterSent() {
     const t = useT();
+    // The address as typed, so that a slip shows; null on a reload.
+    const { email } = usePage<PageProps & { email: string | null }>().props;
     const title = t('Register');
 
     return (
         <AuthLayout title={title}>
             <Head title={title} />
 
-            <p className="text-sm text-foreground">{t('We sent you a registration link.')}</p>
+            <p className="text-sm break-words text-foreground">
+                {email === null ? t('We sent you a registration link.') : t('We sent a registration link to :email.', { email })}
+            </p>
             <p className="text-sm text-muted-foreground">
                 {t('Open the link in the mail to begin your registration.')}
             </p>

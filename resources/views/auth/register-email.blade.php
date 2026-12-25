@@ -6,7 +6,8 @@
     {{-- Enter an address, a registration link is mailed. The "sent" confirmation is a separate
          screen (register.sent). --}}
     <x-classic.parts id="requestRegisterURL" name="form" :title="__('Register')">
-        <form method="POST" action="{{ $action }}">
+        {{-- autocomplete: else Back shows the captcha's box ticked with nothing solved. --}}
+        <form method="POST" action="{{ $action }}" autocomplete="off">
             @csrf
             {{-- Honeypot: off-screen and not announced, so a person never fills it; a bot that
                  does has its submit silently dropped (SpamTrap). --}}
