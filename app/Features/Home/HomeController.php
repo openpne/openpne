@@ -9,7 +9,6 @@ use App\Features\Diary\Queries\ListRecentDiaries;
 use App\Features\Diary\Queries\RecentMemberDiaries;
 use App\Features\DirectMessage\Queries\CountUnreadDirectMessages;
 use App\Features\Group\Queries\PendingJoinRequestCounts;
-use App\Features\GroupEvent\Queries\JoinedEventsAhead;
 use App\Features\Home\Actions\PublishDueHomeIssue;
 use App\Features\Home\Queries\AdjacentHomeIssues;
 use App\Features\Home\Queries\FirstSteps;
@@ -165,7 +164,7 @@ class HomeController extends Controller
             ($friendOn || $groupOn)
                 && ! ($friendOn && $viewer->friendships()->exists())
                 && ! ($groupOn && $viewer->groupMemberships()->exists()),
-        ), 'firstSteps' => app(FirstSteps::class)($viewer, CarbonImmutable::now()), 'joinedEvents' => $this->joinedEvents($viewer, CarbonImmutable::now()), 'notice' => $this->notice(ModernHome::WhatsNew), 'blocks' => HomeBlocks::of(ModernHome::WhatsNew)]);
+        ), 'firstSteps' => app(FirstSteps::class)($viewer, CarbonImmutable::now()), 'notice' => $this->notice(ModernHome::WhatsNew), 'blocks' => HomeBlocks::of(ModernHome::WhatsNew)]);
     }
 
     /**
@@ -188,20 +187,6 @@ class HomeController extends Controller
         $html = MarkdownText::renderOperator($body)->toHtml();
 
         return trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
-    }
-
-    /**
-     * The viewer's own events (docs/internals/home-issues.md, "The reader's events").
-     *
-     * @return list<array>
-     */
-    private function joinedEvents(Member $viewer, CarbonImmutable $now): array
-    {
-        if (! Feature::GroupEvent->enabled()) {
-            return [];
-        }
-
-        return app(JoinedEventsAhead::class)($viewer, $now)->map([HomeSerializer::class, 'activityEntry'])->values()->all();
     }
 
     /** Rows shown on the community activity page — the dashboard digest's full "View all" target. */

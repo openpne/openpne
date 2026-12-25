@@ -114,6 +114,9 @@ the rest. Class names leave out the leading `App\`.
 - **The blocks of the Modern home** (`resources/js/pages/home/issue.tsx` and `pages/dashboard.tsx`) are drawn through
   `HomeBlocks`, in the order the site chose. A block the site added is listed in `Features\Home\HomeBlocks::SHIPPED` and
   named in `look.tsx`, or stands outside `HomeBlocks` and keeps its place.
+- **The list of the events a member is going to** is gone from the Modern home, and with it `GroupEvent\Queries\JoinedEventsAhead`,
+  `resources/js/pages/home/joined-events.tsx` and the prop `joinedEvents`. The first steps of a new member (`firstSteps`) are
+  a prop of the "What's new" digest alone, `pages/dashboard.tsx`, whichever page is home.
 - **A link to an admin screen by its old route name** (`filament.admin.pages.diary-settings` and the like) stops the page it is
   on with "Route not defined". Link to the address, `/admin/diary-settings`, or to the class's `getUrl()`.
 - **`Files\FileResponse::inline()` and `attachment()`** are private: `send()` takes the same arguments and picks one by the

@@ -13,10 +13,9 @@ const TODAY = ['birthdays'];
 
 /**
  * The blocks of a home page in the site's order. Only the look editor's preview gets a box around each, to be pointed at.
- * `greeting` leads them, below the member's own events where those come first. `band` names the day of the blocks under
- * it, and stands above the first of those that has something to show.
+ * `band` names the day of the blocks under it, and stands above the first of those that has something to show.
  */
-export function HomeBlocks({ order, blocks, greeting, band }: { order?: HomeBlock[]; blocks: Record<string, ReactNode>; greeting?: ReactNode; band?: ReactNode }) {
+export function HomeBlocks({ order, blocks, band }: { order?: HomeBlock[]; blocks: Record<string, ReactNode>; band?: ReactNode }) {
     const shown = (order ?? Object.keys(blocks).map((id) => ({ id, shown: true }))).filter((block) => block.shown);
     const drawn = shown.map(({ id }) =>
         previewing() ? (
@@ -28,13 +27,12 @@ export function HomeBlocks({ order, blocks, greeting, band }: { order?: HomeBloc
         ),
     );
     const firstOfDay = shown.findIndex(({ id }) => !TODAY.includes(id) && Boolean(blocks[id]));
-    const lead = band ? (firstOfDay === -1 ? shown.length : firstOfDay) : order?.[0]?.id === 'joinedEvents' && order[0].shown ? 1 : 0;
+    const lead = firstOfDay === -1 ? shown.length : firstOfDay;
 
     return (
         <>
             {drawn.slice(0, lead)}
             {band}
-            {greeting}
             {drawn.slice(lead)}
         </>
     );

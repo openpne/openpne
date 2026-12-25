@@ -19,7 +19,7 @@ final class HomeBlocks
 {
     public const SHIPPED = [
         'issue' => ['birthdays', 'stories', 'talk', 'upcomingEvents', 'newcomers', 'newGroups'],
-        'whats_new' => ['joinedEvents', 'friendDiaries', 'diaries', 'commentedDiaries', 'myDiaries', 'groupActivity', 'timeline'],
+        'whats_new' => ['friendDiaries', 'diaries', 'commentedDiaries', 'myDiaries', 'groupActivity', 'timeline'],
     ];
 
     /** @return list<array{id: string, shown: bool}> */

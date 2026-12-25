@@ -240,7 +240,7 @@ further. The payload is still one ranked list in one shape — the placement is 
 Every story and talk card opens on its kind's mark ([modern-frame.md](modern-frame.md), "Content
 kinds"), which carries a board entry's group as well, so the byline does not repeat it.
 
-**The issue opens on a band**: the days' name, the neighbouring days either side of it, and, on the
+**An issue opens on a band**: the days' name, the neighbouring days either side of it, and, on the
 newest issue, when the next one comes (06:00) where the step forward would be. On the front page the
 name is a phrase and the `h1`, and calls a day "yesterday" by the site's calendar, not by the 06:00
 day: before 06:00 the latest issue is two calendar days back. A past day's page is a page of the
@@ -292,24 +292,11 @@ for an answer counts as done.
 While the card is there the welcome panel, which greets the members of a new site, is not, so that a page has
 one greeting.
 
-## The reader's events
-
-The "What's new" digest lists the events the reader is taking part in, soonest first, from today on
-([`JoinedEventsAhead`](../../app/Features/GroupEvent/Queries/JoinedEventsAhead.php)). **It is read live
-and is no part of the issue**, which is one page for everybody and could not hold an event of a
-members-only group. An issue's own calendar may list the same event: that one tells everyone what is
-on, this one what the reader said yes to.
-
-An event stays until its day is over, as a start time says nothing of the end. A roster row outlives
-membership of the group, so an event is listed only while the reader may read its board, which a
-member who left a members-only group may not. An event has no place in the list until its member joins it,
-the organizer included.
-
 ## Today's birthdays
 
-The front page names the members whose birthday is today, above the band: the band names a day that is
-over. **They are read live and are no part of the issue.** The ledger would lose most of them on a small site, where a quiet day
-publishes nothing, and an archive would keep a list of birthdays under each past day. So a past day's
+The front page names the members whose birthday is today, above the band, as the band names a day that is
+over. **They are read live and are no part of the issue.** The ledger would lose most of them on a small
+site, where a quiet day publishes nothing, and an archive would keep a list of birthdays under each past day. So a past day's
 page has none, a front page with no issue yet still has them, and the day is the calendar's, from
 midnight, not the 06:00 day.
 

@@ -52,11 +52,11 @@ test('the blocks of the home are moved with the keyboard and left out', async ({
     await page.goto('/admin/look');
     await page.getByRole('button', { name: 'Home', exact: true }).click();
     const names = page.locator('form li > div > button:nth-of-type(2)');
-    await expect(names.first()).toContainText('Your upcoming events');
+    await expect(names.first()).toContainText('Birthdays today');
 
     const handle = page.getByRole('button', { name: 'Move Busy talks' });
     await handle.focus();
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 2; step++) {
         await page.keyboard.press('ArrowUp');
         await expect(handle).toBeFocused();
     }
@@ -75,7 +75,7 @@ test('the blocks of the home are moved with the keyboard and left out', async ({
     // The other tests of this site find the home as it was.
     await page.getByRole('button', { name: 'Show Birthdays today' }).click();
     await handle.focus();
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 2; step++) {
         await page.keyboard.press('ArrowDown');
     }
     await page.getByRole('button', { name: 'Save', exact: true }).click();
