@@ -16,29 +16,54 @@ The people and posts in these pictures are made up ([docs/images](docs/images/RE
 
 It succeeds [OpenPNE 3](https://github.com/openpne/OpenPNE3), rewritten on Laravel 13.
 
-## Features
+## What it does
 
-- **Members**: profiles, friends, direct messages, notifications.
+**For members**
+
+- **Groups**: a talk room to chat in, with photos, stickers and polls; topics for longer threads;
+  events with sign-up and a button that adds them to a calendar.
 - **Diaries**: posts with photos, comments and reactions, and a choice of who may read each one.
-- **Groups**: a talk room for chat, topics for longer threads, events with sign-up.
-- **A timeline** for short posts, and **a home page** that sums up what has happened on the site.
+- **A home page** that sums up what has happened on the site, and **a timeline** for short posts.
+- **Profiles, friends and direct messages**, and **a search** across what a member may see.
 - **Push notifications** to a phone or a desktop browser, with no app to install.
-- **Two looks**: Modern, built for phones first, and Classic, which keeps the screens, addresses and
-  themes of an OpenPNE 3 site.
-- **An admin panel** for members, what they post, who may register and the look of the site.
-- **Sign-in** with a password, two-factor codes or passkeys.
 - **Japanese and English**, chosen per member.
-- **AI clients** can read and post through an MCP (Model Context Protocol) server, as a member or
-  as an AI account a member owns.
-- **An upgrade from OpenPNE 3** that carries over a site's members, diaries, groups and more
-  ([docs/upgrading-from-openpne3.md](docs/upgrading-from-openpne3.md)).
+
+**For whoever runs the site**
+
+- **Who may join**: anyone, or only people who are invited.
+- **The look**: the logo, the colours and the order of the home page, set beside a live preview.
+- **Members and posts**: read what was posted, delete it, or stop a member from signing in.
+- **Only the features you want**: diaries, groups, the timeline and others can each be switched off.
+- **Sign-in** with a password, two-factor codes or passkeys.
+
+<p align="center">
+  <img src="docs/images/en/event.webp" width="26%" alt="An event of a group: date, place, how many are coming, and a poll on what to drink">
+  <img src="docs/images/en/admin.webp" width="66%" alt="The admin panel: choosing the site's colour and logo beside a preview of its home page">
+</p>
+
+**For AI clients**
+
+- An AI client can read, post, comment and search through an MCP (Model Context Protocol) server, as a
+  member or as an AI account a member owns ([docs/mcp-tools.md](docs/mcp-tools.md)).
+
+**For an OpenPNE 3 site**
+
+- **An upgrade** carries over its members, diaries, groups and more
+  ([below](#upgrading-from-openpne-3)).
+- **Classic**, the second of the two looks, keeps the screens, addresses and themes of an OpenPNE 3
+  site. The first, Modern, is the one in the pictures above, built for phones first.
+
+<p align="center">
+  <img src="docs/images/en/classic.webp" width="66%" alt="The home page in the Classic look, laid out as in OpenPNE 3">
+</p>
 
 ## Installation
 
-There are two ways to install OpenPNE, depending on what it is for:
-
-- **To try it or develop it**: start it on your own machine with Docker Compose.
-- **For production**: install a tagged release on a server.
+| You want to | Way | It needs |
+|---|---|---|
+| Try it on your own machine, or develop it | [Docker Compose](#to-try-or-develop-docker-compose) | Git and Docker |
+| Run a site on a shared host | [A release](#for-production-a-release), set up by a command that asks for the settings | SSH and PHP 8.5 or 8.6; no cron, no Node.js |
+| Run a site on a server of your own | [A release](#for-production-a-release) | PHP 8.5 or 8.6, a web server, and SQLite, MySQL or MariaDB |
 
 ### To try or develop (Docker Compose)
 

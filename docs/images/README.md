@@ -1,8 +1,8 @@
 # Pictures in the README
 
-`en/` and `ja/` hold the three screenshots [README.md](../../README.md) and
-[README.ja.md](../../README.ja.md) show: the home page, a group's talk room and a diary entry, at
-phone width.
+`en/` and `ja/` hold the screenshots [README.md](../../README.md) and
+[README.ja.md](../../README.ja.md) show: the home page, a group's talk room, a diary entry and an event
+at phone width, and the admin panel and the Classic home page at desktop width.
 
 They were taken from a freshly installed site filled with made-up content. No member, name, post
 or address in them belongs to a real person or site, and the AI account's message was written by
