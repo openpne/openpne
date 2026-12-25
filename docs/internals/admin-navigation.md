@@ -72,13 +72,14 @@ the release's own are added. For records an administrator adds, edits, puts in o
 
 - A class that extends [`ItemsScreen`](../../app/Admin/Items/ItemsScreen.php), in the site's own directory:
   the model, the group, label and sort of its row, what a row of the list shows, and the values, rules and save of
-  its form. The model's table needs an integer `sort_order`. `App\Site\SiteLinks` answers at `/admin/site-links`.
+  its form. The model's table needs an integer `sort_order`; a
+  boolean `is_enabled`, cast as one and given as the row's `enabled`, puts a switch in the list. `App\Site\SiteLinks` answers at `/admin/site-links`.
 - A line for it in `AdminApp::ITEMS`. The routes, the list, its order, the deletes and the operation history
   follow from that.
 - The form, a React component on `useItemForm` and `ItemForm`, and a line for it in the `pages` of
   [`admin.tsx`](../../resources/js/admin.tsx) under the name `formPage()` gives.
 
-`tests/modified-site/adapt.patch` is such a screen, whole. For the others:
+`tests/modified-site/adapt.patch` is such a screen, whole; the class `App\Site\SiteLinks` is in it, not in a release. For the others:
 
 - **A form of settings that are not `SnsSettingKey`s**, kept in the site's own table: a class that extends
   [`FormScreen`](../../app/Admin/Settings/FormScreen.php), listed in `AdminApp::SETTINGS`. Its `toProps()` gives the

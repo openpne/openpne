@@ -3,6 +3,9 @@
 namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
+use App\Admin\Items\GroupCategories;
+use App\Admin\Items\ItemRow;
+use App\Admin\Items\ItemsScreen;
 use App\Admin\Members\InviteMembers;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationText;
@@ -23,6 +26,7 @@ use App\Models\TimelinePost;
 use App\Services\SnsSettingService;
 use App\Support\Housekeeping;
 use App\Support\SnsSettingKey;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -63,6 +67,81 @@ class AdminOperationHistoryTest extends TestCase
     private function assertByAdmin(AdminOperation $operation): void
     {
         $this->assertSame($this->admin->id, $operation->actor_id);
+    }
+
+    /** One of a site's own is no subject of OpenPNE's: its screen says what it is called. */
+    public function test_an_item_of_a_sites_own_is_recorded_by_the_names_its_screen_gives(): void
+    {
+        $screen = new class extends ItemsScreen
+        {
+            public static function getNavigationGroup(): string
+            {
+                return 'Content';
+            }
+
+            public static function getNavigationLabel(): string
+            {
+                return 'Our links';
+            }
+
+            public static function itemLabel(): string
+            {
+                return 'Shop link';
+            }
+
+            /** Stands in for a model OpenPNE does not know. */
+            public static function model(): string
+            {
+                return get_class(new class extends GroupCategory
+                {
+                    protected $table = 'group_categories';
+                });
+            }
+
+            public static function formPage(): string
+            {
+                return 'link-form';
+            }
+
+            protected function row(Model $item): ItemRow
+            {
+                return new ItemRow('Our shop');
+            }
+
+            protected function values(Model $item): array
+            {
+                return [];
+            }
+
+            public function rules(Model $item, array $values): array
+            {
+                return [];
+            }
+
+            public function attributes(): array
+            {
+                return [];
+            }
+
+            public function save(Model $item, array $values, array $changed): void
+            {
+                $item->forceFill(['name' => 'Changed'])->save();
+            }
+        };
+        $this->app->bind(GroupCategories::class, fn () => $screen);
+        $one = $screen::model()::query()->forceCreate(GroupCategory::factory()->raw(['sort_order' => 1]));
+        $two = $screen::model()::query()->forceCreate(GroupCategory::factory()->raw(['sort_order' => 2]));
+
+        $this->post("/admin/group-categories/{$one->id}")->assertRedirect();
+        $this->put('/admin/group-categories/order', ['ids' => [$two->id, $one->id]])->assertRedirect();
+        $this->delete("/admin/group-categories/{$one->id}")->assertRedirect();
+
+        // Equal, not the same: MySQL keeps the keys of a JSON object in an order of its own.
+        $this->assertEquals([
+            ['label' => 'Shop link', 'name' => 'Our shop'],
+            ['label' => 'Shop link'],
+            ['label' => 'Shop link', 'name' => 'Our shop'],
+        ], AdminOperation::query()->orderBy('id')->get()->map(fn (AdminOperation $one): array => $one->details)->all());
     }
 
     public function test_a_deleted_diary_is_recorded_without_its_title_or_text(): void

@@ -20,15 +20,17 @@ class TimeOrderTiebreakTest extends TestCase
     private const PRIMARY_KEY = '/->(?:orderBy|orderByDesc)\(\'(?:[a-z_]+\.)?id\'|->orderByRaw\(\'min\(id\)\'\)/';
 
     /**
-     * Tails that are unique only in one query, by file or file:line: a pivot's other key column, the
-     * union's `(role, row_id)`, the conversation heads' counterpart after a shared latest message.
+     * Tails that are unique only in one query, by file: a pivot's other key column, the union's
+     * `(role, row_id)`, the conversation heads' counterpart after a shared latest message. Not by line:
+     * a site that changed the file, by as little as an import, would then have to change this one too.
      *
-     * @var array<string, string>
+     * A list where the file has several, in their order in it.
+     *
+     * @var array<string, string|list<string>>
      */
     private const COMPOSITE_TAILS = [
         'app/Features/Friend/Queries/ListFriends.php' => '/->orderByPivot\(\'friend_id\'/',
-        'app/Features/Friend/Queries/ListPendingRequests.php:19' => '/->orderByPivot\(\'target_id\'/',
-        'app/Features/Friend/Queries/ListPendingRequests.php:22' => '/->orderByPivot\(\'requester_id\'/',
+        'app/Features/Friend/Queries/ListPendingRequests.php' => ['/->orderByPivot\(\'target_id\'/', '/->orderByPivot\(\'requester_id\'/'],
         'app/Features/Block/Queries/ListBlocks.php' => '/->orderByPivot\(\'blocked_id\'/',
         'app/Features/Group/Queries/ListPendingMembers.php' => '/->orderByPivot\(\'member_id\'/',
         'app/Features/DirectMessage/Queries/ListDirectMessages.php' => '/->orderByDesc\(\'role\'\)->orderByDesc\(\'row_id\'\)/',
@@ -36,13 +38,12 @@ class TimeOrderTiebreakTest extends TestCase
         'app/Features/DirectMessage/Queries/ConversationList.php' => '/->orderByDesc\(\'heads\.counterpart_id\'\)/',
     ];
 
-    /** @var array<string, string> orders that need no tiebreak there, with the reason, by file:line */
+    /** @var array<string, array{string, string}> the column, or latest(), whose order needs no tiebreak there, with the reason, by file */
     private const UNIQUE_ON_ITS_OWN = [
-        'app/Models/Member.php:103' => 'the order the framework gives the relation, which a reader that lists rows replaces',
-        'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php:41' => 'ym is the group key',
-        'app/Console/Commands/PublishHomeIssueCommand.php:137' => 'windows do not overlap (windowIsClear), so one issue per window_start',
-        'app/Console/Commands/RebuildHomeIssuesCommand.php:78' => 'windows do not overlap (windowIsClear), so one issue per window_start',
-        'app/Console/Commands/RebuildHomeIssuesCommand.php:163' => 'windows do not overlap (windowIsClear), so one issue per window_start',
+        'app/Models/Member.php' => ['latest', 'the order the framework gives the relation, which a reader that lists rows replaces'],
+        'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php' => ['ym', 'ym is the group key'],
+        'app/Console/Commands/PublishHomeIssueCommand.php' => ['window_start', 'windows do not overlap (windowIsClear), so one issue per window_start'],
+        'app/Console/Commands/RebuildHomeIssuesCommand.php' => ['window_start', 'windows do not overlap (windowIsClear), so one issue per window_start'],
     ];
 
     public function test_every_literal_time_order_ends_on_a_unique_key(): void
@@ -57,15 +58,15 @@ class TimeOrderTiebreakTest extends TestCase
         foreach ($this->phpFilesUnder($root.'/app') as $path) {
             $relative = substr($path, strlen($root) + 1);
             $source = file_get_contents($path);
+            $nth = 0;
 
-            foreach ($this->statementsMatching($pattern, $source) as [$line, $chain]) {
+            foreach ($this->statementsMatching($pattern, $source) as [$line, $order, $chain]) {
                 $matches++;
                 if (preg_match(self::PRIMARY_KEY, $chain) === 1) {
                     continue;
                 }
-                $key = $this->allowanceFor($relative, $line);
-                if ($key !== null && (isset(self::UNIQUE_ON_ITS_OWN[$key]) || preg_match(self::COMPOSITE_TAILS[$key], $chain) === 1)) {
-                    $unused = array_values(array_diff($unused, [$key]));
+                if ($this->isAllowed($relative, $nth++, $order, $chain)) {
+                    $unused = array_values(array_diff($unused, [$relative]));
 
                     continue;
                 }
@@ -79,22 +80,21 @@ class TimeOrderTiebreakTest extends TestCase
         $this->assertSame([], $unused);
     }
 
-    private function allowanceFor(string $relative, int $line): ?string
+    private function isAllowed(string $file, int $nth, string $order, string $chain): bool
     {
-        foreach (["{$relative}:{$line}", $relative] as $key) {
-            if (isset(self::COMPOSITE_TAILS[$key]) || isset(self::UNIQUE_ON_ITS_OWN[$key])) {
-                return $key;
-            }
-        }
+        $tails = self::COMPOSITE_TAILS[$file] ?? [];
+        $tail = is_array($tails) ? ($tails[$nth] ?? null) : $tails;
+        [$column] = self::UNIQUE_ON_ITS_OWN[$file] ?? [null];
 
-        return null;
+        return ($column !== null && preg_match("/\b{$column}\b/", $order) === 1)
+            || ($tail !== null && preg_match($tail, $chain) === 1);
     }
 
     /**
      * The chain runs from the order to the call that executes or caps it, so a tiebreak on another
      * arm of the same statement does not count for this one.
      *
-     * @return list<array{int, string}>
+     * @return list<array{int, string, string}> the line, the order and what follows it
      */
     private function statementsMatching(string $pattern, string $source): array
     {
@@ -104,7 +104,7 @@ class TimeOrderTiebreakTest extends TestCase
             $rest = substr($source, $offset + strlen($text));
             preg_match('/;|->(?:paginate|simplePaginate|cursorPaginate|get|first|firstOrFail|sole|pluck|limit|take|count|exists|chunk|lazy|cursor|value|toBase)\(/', $rest, $terminal, PREG_OFFSET_CAPTURE);
             $chain = $terminal === [] ? $rest : substr($rest, 0, $terminal[0][1]);
-            $out[] = [substr_count(substr($source, 0, $offset), "\n") + 1, $chain];
+            $out[] = [substr_count(substr($source, 0, $offset), "\n") + 1, $text, $chain];
         }
 
         return $out;

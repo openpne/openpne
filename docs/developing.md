@@ -49,7 +49,7 @@ built files are what is tested.
 
 ```bash
 npx playwright install chromium   # once; or name one you have in OPENPNE_E2E_CHROMIUM
-npm run build                     # again after each change to resources/js or resources/css
+npm run build                     # again after each change to resources/js, css or views
 npm run e2e
 ```
 

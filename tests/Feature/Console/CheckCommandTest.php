@@ -113,6 +113,7 @@ class CheckCommandTest extends TestCase
 
     public function test_a_directory_that_cannot_be_written_fails_and_the_parent_counts_only_before_install(): void
     {
+        $this->skipUnlessModeBitsBind();
         rmdir($this->layout->storage.'/logs');
         chmod($this->layout->parent(), 0o555);
 
@@ -940,6 +941,7 @@ class CheckCommandTest extends TestCase
 
     public function test_a_web_php_running_as_another_user_fails(): void
     {
+        $this->skipUnlessModeBitsBind();
         $this->installEnv();
         $this->assertNotSame(fileowner($this->layout->envFile), fileowner('/'));
         $this->fakeHost(['php' => ['wrote' => 'another user']]);
@@ -1050,6 +1052,7 @@ class CheckCommandTest extends TestCase
 
     public function test_the_parent_address_is_not_judged_without_its_proof(): void
     {
+        $this->skipUnlessModeBitsBind();
         $this->installEnv();
         $this->fakeHost(['parent' => 'deny']);
         foreach ([$this->layout->parent(), $this->layout->base] as $unwritable) {
@@ -1114,6 +1117,7 @@ class CheckCommandTest extends TestCase
 
     public function test_a_lock_file_this_account_cannot_open_is_named(): void
     {
+        $this->skipUnlessModeBitsBind();
         $this->installEnv();
         $lock = $this->layout->storage.'/framework/'.WebCheck::LOCK_FILE;
         touch($lock);

@@ -50,6 +50,10 @@ the rest. Class names leave out the leading `App\`.
     work on these pages.
   - A server or proxy that puts scripts into the pages, for statistics for example, stops working there. Leave the
     site out of it and add the script to `app.blade.php`.
+- **The admin panel loads `resources/css/app.css`**, as the Modern pages do. Colors and sizes the site changed there, or in a file it imports, now show in the panel
+  too: put the light colors under `html:root:not([data-admin]):not(.dark)` and the dark ones under `html:root:not([data-admin]).dark` to keep them out.
+- **The borders of fields are darker** (`--input` and `--field-border` in `resources/css/app.css`), so that they stand out from the page at 3:1. A site that set these
+  two itself still has its old, paler ones.
 - **Thirteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,
   `MemberPrivacySettings`, `SitePolicySettings`, `HtmlInsertionSettings`,
   `FeatureSettings`, `TimelineSettings`, `DiarySettings`, `GroupSettings`, `StickerSettings`, `ImageSettings`,
@@ -172,7 +176,7 @@ the rest. Class names leave out the leading `App\`.
   - **A model** of the site's own needs `use App\Models\Concerns\StoresTimesInUtc;`, and its table a line in
     `App\Database\InstantColumns` (below). **Do both in the same update**: one without the other shows the older times hours off. With
     neither, the page looks right, but a query that compares its times with `now()` is hours off. The
-    test `tests/Feature/Database/StoredTimesTest.php` names a model that lacks the trait. The models of Passport, Sanctum, passkeys, notifications and push are
+    test `tests/Feature/Database/StoredTimesTest.php` names a model that lacks the trait, and asks for it on one without times too. The models of Passport, Sanctum, passkeys, notifications and push are
     subclasses in `App\Models\Vendor` for the same reason: use those.
   - **A time read without a model** (`DB::table('diaries')->value('created_at')`, `toBase()`) is a string in UTC: read it with
     `App\Database\StoredTime::parse()` instead of `Carbon::parse()`. The same `value()` on a model's query gives the site's time as before. A time bound to a query as a Carbon object is right as it

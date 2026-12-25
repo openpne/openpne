@@ -251,7 +251,8 @@ on to the [steps](#steps).
    ```
 
 8. **Load the new code.** Reload PHP-FPM (or whatever serves PHP) so OPcache drops the old files, with
-   `mod_php` by `sudo systemctl reload apache2`, and start the worker again, or put its line back into
+   `mod_php` by `sudo systemctl reload apache2`. A server started inside the site's directory (`php -S`, `php artisan serve`) goes on
+   serving the old one after step 6: stop it and start it again. Then start the worker again, or put its line back into
    cron. `php artisan optimize`, before the reload, makes every page cheaper
    ([installing.md](installing.md#when-many-people-use-the-site-at-once)); a site that ran it before the update
    needs it again.

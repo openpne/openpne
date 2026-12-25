@@ -64,7 +64,11 @@ test('the untoggleable sections survive every unit being off', () => {
 
     // What's new leads the list with every unit off too: no unit owns it, and with nothing to
     // digest it still stands its welcome panel.
-    assert.deepEqual(hrefs(allOff), ['/dashboard', '/notifications', '/search', '/member/config']);
+    assert.deepEqual(
+        hrefs(allOff),
+        ['/dashboard', '/notifications', '/search', '/member/config'],
+        'The menu entries that no feature switches off changed: add yours to the list above, or give it a `feature`.',
+    );
 });
 
 test('the groups section stays while only a board is off', () => {
