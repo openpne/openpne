@@ -43,7 +43,7 @@ abstract class ActivityImageUpgrade extends UpgradeStep
     {
         return [
             'mime_type' => 'files.type carries the MIME type (FileUpgrade).',
-            'uri' => 'An image held only as a URL (no file row) has no OpenPNE 4 representation; not migrated (ActivityPreflight counts them).',
+            'uri' => 'An image held only as a URL (no file row) has no OpenPNE representation; not migrated (ActivityPreflight counts them).',
             'created_at' => 'The join row has no timestamps (the File carries them).',
             'updated_at' => 'The join row has no timestamps (the File carries them).',
         ];

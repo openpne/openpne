@@ -130,13 +130,13 @@ final class ActivityThread
     public static function recordGaps(): array
     {
         return [
-            'uri' => 'Read by the ActivityTemplateTransform post-walk pass, which turns it into the OpenPNE 4 link of a rendered template row; a hand-written row has no link.',
+            'uri' => 'Read by the ActivityTemplateTransform post-walk pass, which turns it into the OpenPNE link of a rendered template row; a hand-written row has no link.',
             'template' => 'Read by the ActivityTemplateTransform post-walk pass; the body is rendered in PHP after the walk.',
             'template_param' => 'Read by the ActivityTemplateTransform post-walk pass (PHP-serialized parameters).',
-            'is_pc' => 'Per-device display flag; OpenPNE 4 shows every row on every surface.',
+            'is_pc' => 'Per-device display flag; OpenPNE shows every row on every surface.',
             'is_mobile' => 'Per-device display flag; the feature-phone frontend is out of scope.',
-            'source' => 'The "via" caption of an API-posted activity; OpenPNE 4 has no source attribution.',
-            'source_uri' => 'The "via" link; OpenPNE 4 has no source attribution.',
+            'source' => 'The "via" caption of an API-posted activity; OpenPNE has no source attribution.',
+            'source_uri' => 'The "via" link; OpenPNE has no source attribution.',
             'activity_image' => 'Migrated by TimelinePostImageUpgrade / GroupMessageImageUpgrade (join-row steps), not the record steps.',
         ];
     }

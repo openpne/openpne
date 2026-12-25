@@ -28,13 +28,13 @@ final class MailTemplateTwigExtension extends AbstractExtension
             // non-numeric value is run through strtotime() first, and an empty/unparseable value falls to
             // the epoch (not "now"/an exception) — so a migrated template formats dates identically.
             new TwigFilter('date', [self::class, 'date']),
-            // OpenPNE 3's mobile charset filter; OpenPNE 4 is UTF-8 throughout, so it is a passthrough kept
+            // OpenPNE 3's mobile charset filter; OpenPNE is UTF-8 throughout, so it is a passthrough kept
             // only so a template that still pipes through `|encoding` renders unchanged.
             new TwigFilter('encoding', [self::class, 'encoding']),
         ];
     }
 
-    /** $application / $absolute are ignored: OpenPNE 4 URLs are always absolute and single-surface. */
+    /** $application / $absolute are ignored: OpenPNE URLs are always absolute and single-surface. */
     public static function appUrlFor(string $application, string $uri, bool $absolute = false): string
     {
         return MailUrlMapper::resolve($uri);

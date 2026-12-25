@@ -9,7 +9,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `member_profile` → OpenPNE 4 `member_profiles`, flattening the nested set: the filter
+ * OpenPNE 3 `member_profile` → OpenPNE `member_profiles`, flattening the nested set: the filter
  * copies single-value roots, checkbox children (or, with none, their root for its visibility or one choice), and
  * a custom date's root, whose value is composed from its children. visibility maps public_flag onto
  * Visibility; 0 / NULL becomes NULL, resolved to the field default at read time as in OpenPNE 3.
@@ -117,7 +117,7 @@ class MemberProfileUpgrade extends UpgradeStep
     public function gaps(): array
     {
         return [
-            'rgt' => 'OpenPNE 3 nested-set right bound; the OpenPNE 4 table is flat (one row per value).',
+            'rgt' => 'OpenPNE 3 nested-set right bound; the OpenPNE table is flat (one row per value).',
             // tree_key / lft / level are read by the row-selection filter and the custom-date
             // composition, so they are consumed rather than gapped.
         ];

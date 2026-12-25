@@ -13,7 +13,7 @@ use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
 /**
  * The group-event image steps: the join rows copy verbatim (post_id / file_id / number) and a
- * placeholder row with a null file_id is dropped (OpenPNE 4 requires the file).
+ * placeholder row with a null file_id is dropped (OpenPNE requires the file).
  */
 class GroupEventImageUpgradeSqlTest extends UpgradeSqlTestCase
 {

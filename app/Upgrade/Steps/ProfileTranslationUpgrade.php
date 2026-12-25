@@ -6,7 +6,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `profile_translation` → OpenPNE 4 `profile_translations` (localised
+ * OpenPNE 3 `profile_translation` → OpenPNE `profile_translations` (localised
  * caption/info per (id, lang); id is the profile id). No timestamps in either schema.
  */
 class ProfileTranslationUpgrade extends UpgradeStep

@@ -6,7 +6,7 @@ use App\Support\Feature;
 use App\Upgrade\Column;
 
 /**
- * OpenPNE 3 `sns_config.enable_friend_link` → the OpenPNE 4 friend flag; OpenPNE 3 kept this one
+ * OpenPNE 3 `sns_config.enable_friend_link` → the OpenPNE friend flag; OpenPNE 3 kept this one
  * feature in sns_config with the `plugin` table's semantics. A step of its own rather than a
  * SnsSettingUpgrade key: that step copies the value as stored, and only carrying the disabled row
  * keeps "absent means enabled" on both sides.

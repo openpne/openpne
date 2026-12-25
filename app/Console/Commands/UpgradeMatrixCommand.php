@@ -13,7 +13,7 @@ class UpgradeMatrixCommand extends Command
 {
     protected $signature = 'openpne:upgrade-matrix';
 
-    protected $description = 'Render the OpenPNE 3 → 4 upgrade mapping matrix as Markdown';
+    protected $description = 'Render the OpenPNE 3 upgrade mapping matrix as Markdown';
 
     public function handle(): int
     {
@@ -113,7 +113,7 @@ class UpgradeMatrixCommand extends Command
         $this->registered('community_config');
         $this->line('');
 
-        // notification_mail is stepped, but its name filter only carries the templates OpenPNE 4 sends;
+        // notification_mail is stepped, but its name filter only carries the templates OpenPNE sends;
         // list why each other name is dropped so an excluded template is not an invisible omission.
         $this->line('## `notification_mail` name coverage');
         $this->line('');

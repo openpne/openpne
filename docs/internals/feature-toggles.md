@@ -1,7 +1,7 @@
 # Feature toggles
 
 An administrator can switch a **feature unit** off site-wide. OpenPNE 3 did this by disabling a
-plugin (`plugin.is_enabled`) or, for friends, by `sns_config.enable_friend_link`; OpenPNE 4 keeps
+plugin (`plugin.is_enabled`) or, for friends, by `sns_config.enable_friend_link`; OpenPNE keeps
 the same semantics in one registry, the cases of [`App\Support\Feature`](../../app/Support/Feature.php).
 
 ## Storage
@@ -164,7 +164,7 @@ where the site's side banner held opUploadFilePlugin's `fMenu` gadget and no `pl
 the plugin off. The gadget is the operator's choice to show the box; whether the plugin was on disk
 is not in the database. It owns its key at `'1'`.
 
-`opCommunityTopicPlugin` shipped the topic board and events together; OpenPNE 4 toggles them
+`opCommunityTopicPlugin` shipped the topic board and events together; OpenPNE toggles them
 separately, so that one source row becomes two rows through two steps
 (`PluginFeatureUpgrade` + `GroupEventPluginFeatureUpgrade`). Groups themselves have no
 source: OpenPNE 3 could not switch the container off, so nothing is written and it stays enabled

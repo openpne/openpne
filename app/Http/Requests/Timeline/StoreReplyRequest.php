@@ -12,6 +12,9 @@ class StoreReplyRequest extends FormRequest
 {
     use SendsSticker;
 
+    /** Characters, as OpenPNE 3's activity_data.body is string(140). */
+    public const BODY_MAX = 140;
+
     protected function prepareForValidation(): void
     {
         if (is_string($this->input('body'))) {
@@ -25,8 +28,8 @@ class StoreReplyRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // OpenPNE 3 activity_data.body is string(140); a reply has no image or audience of its own.
-            'body' => ['required', 'string', 'max:140'],
+            // A reply has no image or audience of its own.
+            'body' => ['required', 'string', 'max:'.self::BODY_MAX],
             ...MentionRules::rules(),
             ...PollRules::rules(),
         ];

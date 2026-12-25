@@ -7,7 +7,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `notification_mail` → OpenPNE 4 `mail_templates`, for the cases MailTemplate::importable()
+ * OpenPNE 3 `notification_mail` → OpenPNE `mail_templates`, for the cases MailTemplate::importable()
  * gives an OpenPNE 3 source name (the filter and the name → key CASE derive from it). is_enabled is
  * honoured only for configurable templates; required mails are forced on so an OpenPNE 3
  * `is_enabled=0` cannot break registration or email change.
@@ -46,7 +46,7 @@ class MailTemplateUpgrade extends UpgradeStep
     public function gaps(): array
     {
         return [
-            'renderer' => 'OpenPNE 3 per-row template renderer (always "twig"). OpenPNE 4 renders every template with its own sandboxed Twig, so there is no per-row renderer to carry.',
+            'renderer' => 'OpenPNE 3 per-row template renderer (always "twig"). OpenPNE renders every template with its own sandboxed Twig, so there is no per-row renderer to carry.',
         ];
     }
 

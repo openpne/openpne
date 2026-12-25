@@ -7,7 +7,7 @@ use App\Upgrade\Audience;
 use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
-/** OpenPNE 3 `diary` (opDiaryPlugin) → OpenPNE 4 `diaries`, ids and timestamps verbatim. */
+/** OpenPNE 3 `diary` (opDiaryPlugin) → OpenPNE `diaries`, ids and timestamps verbatim. */
 class DiaryUpgrade extends UpgradeStep
 {
     protected string $source = 'diary';
@@ -49,7 +49,7 @@ class DiaryUpgrade extends UpgradeStep
     public function gaps(): array
     {
         return [
-            'has_images' => 'Denormalized flag for the diary image tables; OpenPNE 4 derives it from the relation, so this step migrates the diary record only.',
+            'has_images' => 'Denormalized flag for the diary image tables; OpenPNE derives it from the relation, so this step migrates the diary record only.',
             'diary_image' => 'Diary image attachments — migrated by DiaryImageUpgrade (its own join-row step), not this record step.',
         ];
     }

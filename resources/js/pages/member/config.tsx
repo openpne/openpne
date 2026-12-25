@@ -59,6 +59,8 @@ interface Connection {
     /** Null when the connection speaks for the member themselves. */
     actor: { id: number; name: string; isAi: boolean } | null;
     readOnly: boolean;
+    /** Granted before the tools that comment, react and edit, which it does not reach. */
+    older: boolean;
     lastRenewedAt: string | null;
 }
 
@@ -414,6 +416,7 @@ export default function MemberConfig() {
                                             </>
                                         )}
                                         {c.readOnly && ` · ${t('Read-only')}`}
+                                        {c.older && ` · ${t('Connect again to use the newer tools')}`}
                                         {c.lastRenewedAt && ` · ${t('Renewed :date', { date: absolute(c.lastRenewedAt) })}`}
                                     </>
                                 }

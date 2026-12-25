@@ -39,7 +39,7 @@ final class ActivityTemplateTransform implements Phase
 
     public function plan(RunReport $report): void
     {
-        $report->line('PLAN would render every migrated OpenPNE 3 template activity (diary / topic / event lines) into the OpenPNE 4 wording with its link.');
+        $report->line('PLAN would render every migrated OpenPNE 3 template activity (diary / topic / event lines) into the OpenPNE wording with its link.');
     }
 
     public function version(): string
@@ -173,9 +173,9 @@ final class ActivityTemplateTransform implements Phase
     public static function keptMessage(string $table, string $reason, int $rows): string
     {
         $why = match ($reason) {
-            ActivityTemplateRenderer::UNKNOWN_TEMPLATE => 'OpenPNE 4 knows no such template',
+            ActivityTemplateRenderer::UNKNOWN_TEMPLATE => 'OpenPNE knows no such template',
             ActivityTemplateRenderer::BAD_PARAMS => 'their template_param is not the parameter set OpenPNE 3 wrote',
-            ActivityTemplateRenderer::NO_LINK => 'their uri names no OpenPNE 4 page',
+            ActivityTemplateRenderer::NO_LINK => 'their uri names no OpenPNE page',
             ActivityTemplateRenderer::UNFIT => 'the link alone exceeds the body length',
             default => $reason,
         };

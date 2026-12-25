@@ -10,7 +10,7 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `member` → OpenPNE 4 `members`, activated members only (ActiveMember). The login email,
+ * OpenPNE 3 `member` → OpenPNE `members`, activated members only (ActiveMember). The login email,
  * password hash, profile-page visibility and locale live in the `member_config` KV table, so they
  * are pulled in by correlated subquery, latest row per name; the password lands as the bare MD5 for
  * PasswordWrap, since INSERT...SELECT bypasses the `hashed` cast.
@@ -41,7 +41,7 @@ class MemberUpgrade extends UpgradeStep
     public function targetDefaults(): array
     {
         // No OpenPNE 3 source: PasswordWrap sets password_scheme, a member sets up MFA after the move,
-        // and the rest are OpenPNE 4-native (no migrated member is an AI account, an administrator or mid-withdrawal).
+        // and the rest are new since OpenPNE 3 (no migrated member is an AI account, an administrator or mid-withdrawal).
         return ['email_verified_at', 'password_scheme', 'remember_token',
             'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at',
             'avatar_color', 'owner_member_id', 'admin_granted_at', 'admin_generation', 'session_generation', 'mfa_setup_version', 'withdrawal_started_at'];

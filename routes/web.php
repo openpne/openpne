@@ -333,7 +333,7 @@ Route::get('/leave', fn () => redirect()->route('member.config', ['category' => 
     ->name('member.leave_compat');
 
 // OpenPNE 3 sites carrying the notification extension served its settings at
-// member/configNotification (a global-fallback URL, no named route); OpenPNE 4 serves them as
+// member/configNotification (a global-fallback URL, no named route); OpenPNE serves them as
 // the member-config notification category.
 Route::get('/member/configNotification', fn () => redirect()->route('member.config', ['category' => 'notification']))
     ->name('member.config_notification_compat');

@@ -41,7 +41,7 @@ class CreateEventComment
         }
 
         $comment = $this->images->compensating(function (callable $store) use ($author, $event, $body, $images, $poll, $sticker): GroupEventComment {
-            $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->first();
+            $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
             return $this->persist($store, $author, $locked, $body, $images, $poll, $sticker);
         });

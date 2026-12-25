@@ -126,7 +126,7 @@ final class LoginPreflight
     public static function sharedAddressMessage(int $addresses, array $ids): string
     {
         return "source has {$addresses} email address(es) that more than one member would carry (member ids ".implode('; ', $ids)
-            .') — each member arrives with the PC address, or the mobile one where there is none, and OpenPNE 4 takes an address once, upper and lower case alike. Give all but one of them another address in OpenPNE 3, or delete its `pc_address` / `mobile_address` row in `member_config` and set one after the upgrade with `php artisan openpne:member:change-email <id> <address>`, then re-run.';
+            .') — each member arrives with the PC address, or the mobile one where there is none, and OpenPNE takes an address once, upper and lower case alike. Give all but one of them another address in OpenPNE 3, or delete its `pc_address` / `mobile_address` row in `member_config` and set one after the upgrade with `php artisan openpne:member:change-email <id> <address>`, then re-run.';
     }
 
     /** @param  array{rows: int, ids: list<int>}  $hit */
@@ -155,7 +155,7 @@ final class LoginPreflight
     {
         return match ($code) {
             self::W_MEMBER_EMAIL => "source has {$rows} member(s) whose email has whitespace at either end (e.g. member ids ".implode(', ', $ids)
-                .') — OpenPNE 4 trims what is typed, so they cannot sign in or reset their password; trim the address in the source, or give the trimmed address after the upgrade with `php artisan openpne:member:change-email <id> <address>`.',
+                .') — OpenPNE trims what is typed, so they cannot sign in or reset their password; trim the address in the source, or give the trimmed address after the upgrade with `php artisan openpne:member:change-email <id> <address>`.',
             self::W_MEMBER_EMAIL_NON_ASCII => "source has {$rows} member(s) whose email has a character outside printable ASCII (e.g. member ids ".implode(', ', $ids)
                 .') — they migrate as they are, but a browser\'s email field refuses a character outside ASCII before the @, so such a member may not sign in or reset their password from a browser, and on MySQL one may hold an ASCII address it compares equal to (`ｕｓｅｒ@` is `user@`); after the upgrade, replace it with an ASCII address the member reads, with `php artisan openpne:member:change-email <id> <address>`.',
             self::W_MEMBER_EMAIL_UNDELIVERABLE => "source has {$rows} member(s) whose email is in printable ASCII but not an address mail can be sent to, such as one with no @ or with a comma (e.g. member ids ".implode(', ', $ids)
@@ -164,7 +164,7 @@ final class LoginPreflight
                 .') — one who signed up through OpenID, say; they migrate with no email, so they cannot sign in or reset their password until, after the upgrade, an address they read is set with `php artisan openpne:member:change-email <id> <address>`.',
             self::W_MEMBER_MOBILE_ADDRESS => "source has {$rows} member(s) with a PC address and a different mobile address (e.g. member ids ".implode(', ', $ids)
                 .') — OpenPNE 3 took either at the login; only the PC address is copied, so tell them before the cutover to sign in with that one, and to correct it in OpenPNE 3 if they no longer read it.',
-            default => "source has {$rows} administrator account(s) in `admin_user`, which are not copied: an OpenPNE 4 administrator is a member holding the administrator role. After the upgrade, give the role with `php artisan openpne:admin:grant <email>`, or print a registration link with `openpne:admin:invite <email>` for someone who is not a member.",
+            default => "source has {$rows} administrator account(s) in `admin_user`, which are not copied: an OpenPNE administrator is a member holding the administrator role. After the upgrade, give the role with `php artisan openpne:admin:grant <email>`, or print a registration link with `openpne:admin:invite <email>` for someone who is not a member.",
         };
     }
 }

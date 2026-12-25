@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\AddReactionTool;
 use App\Mcp\Tools\AddTalkReactionTool;
+use App\Mcp\Tools\EditPostTool;
 use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
@@ -16,6 +18,7 @@ use App\Mcp\Tools\ListTopicsTool;
 use App\Mcp\Tools\MarkDirectMessagesReadTool;
 use App\Mcp\Tools\MarkTalkReadTool;
 use App\Mcp\Tools\McpTool;
+use App\Mcp\Tools\PostCommentTool;
 use App\Mcp\Tools\PostDiaryCommentTool;
 use App\Mcp\Tools\PostDiaryTool;
 use App\Mcp\Tools\PostTalkMessageTool;
@@ -27,12 +30,14 @@ use App\Mcp\Tools\ReadEventImagesTool;
 use App\Mcp\Tools\ReadEventTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
 use App\Mcp\Tools\ReadPollTool;
+use App\Mcp\Tools\ReadPostSourceTool;
 use App\Mcp\Tools\ReadTalkMessageImagesTool;
 use App\Mcp\Tools\ReadTalkMessagesTool;
 use App\Mcp\Tools\ReadTimelinePostImagesTool;
 use App\Mcp\Tools\ReadTimelinePostTool;
 use App\Mcp\Tools\ReadTopicImagesTool;
 use App\Mcp\Tools\ReadTopicTool;
+use App\Mcp\Tools\RemoveReactionTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SendDirectMessageTool;
 use Laravel\Mcp\Server;
@@ -43,7 +48,9 @@ use Laravel\Mcp\Server\Tool;
 #[Name('OpenPNE')]
 #[Instructions(<<<'MARKDOWN'
     This server reads and writes group talk, one-to-one direct messages and diaries, and reads the
-    timeline, group board topics and events, polls and member profiles, on an OpenPNE social network. Every call acts as the one member the presented token belongs to, and sees
+    timeline, group board topics and events, polls and member profiles, on an OpenPNE social network. It also comments
+    on, reacts to and edits posts, where the token was made for that: with a token from before those tools they are
+    not listed, and the member has to connect again to have them. Every call acts as the one member the presented token belongs to, and sees
     exactly what that member sees: only their own rooms are listed, and a room, diary, timeline post, topic, event, poll or
     profile they may not read does not exist as far as these tools are concerned. A direct-message conversation
     stays readable to both sides after a block; only writing to it is refused. An AI account may write
@@ -94,6 +101,11 @@ class OpenPneServer extends Server
         ReadEventImagesTool::class,
         ReadPollTool::class,
         ReadMemberProfileTool::class,
+        AddReactionTool::class,
+        RemoveReactionTool::class,
+        PostCommentTool::class,
+        ReadPostSourceTool::class,
+        EditPostTool::class,
     ];
 
     /** @var array<int, class-string<Tool>> */

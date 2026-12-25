@@ -17,7 +17,7 @@ class FriendRouteParity extends RouteParity
         return [
             new RouteMap('friend_list', '/friend/list', 'friend.list', 'GET', op3Action: 'list'),
             new RouteMap('friend_manage', '/friend/manage', 'friend.manage', 'GET', op3Action: 'manage'),
-            // The pending-request queues are OpenPNE 4-native: OpenPNE 3 had no such page — its
+            // The pending-request queues are new: OpenPNE 3 had no such page — its
             // requests were answered from the notification center and the home cautions.
             new RouteMap(null, null, 'friend.requests', 'GET', op3Action: 'requests'),
             // link is fallback-reached in OpenPNE 3 (no named route), one action serving the form on
@@ -36,12 +36,12 @@ class FriendRouteParity extends RouteParity
             // listSuccess.php: a roster as one photoTable parts; listError.php when it is empty.
             'list' => [
                 new ScreenElement('photoTable band, id friendList', L::One, S::Ported, "listSuccess.php op_include_parts('photoTable', 'friendList')"),
-                new ScreenElement('band title', L::Three, S::Partial, "listSuccess.php title '%friend% List'", "OpenPNE 4 prints '%Friends%' on your own roster and \":name's %friends%\" on another member's, where OpenPNE 3 printed one title for both"),
+                new ScreenElement('band title', L::Three, S::Partial, "listSuccess.php title '%friend% List'", "OpenPNE prints '%Friends%' on your own roster and \":name's %friends%\" on another member's, where OpenPNE 3 printed one title for both"),
                 new ScreenElement('5-column bands: 76×76 photo row then name row, short rows padded with empty td', L::One, S::Ported, '_partsPhotoTable.php col=5, tr.photo / tr.text', 'x-classic.photo-table'),
                 new ScreenElement('both cells link to the member profile', L::One, S::Ported, "_partsPhotoTable.php op_link_to_member(..., '@obj_member_profile') under use_op_link_to_member"),
-                new ScreenElement('name shown as "name (%friend% count)"', L::Two, S::Ported, "Member::getNameAndCount('%s (%d)')", "withCount('friendships'); OpenPNE 3 drops the count when enable_friend_link is off, where OpenPNE 4 removes the screen with the %friend% unit"),
+                new ScreenElement('name shown as "name (%friend% count)"', L::Two, S::Ported, "Member::getNameAndCount('%s (%d)')", "withCount('friendships'); OpenPNE 3 drops the count when enable_friend_link is off, where OpenPNE removes the screen with the %friend% unit"),
                 new ScreenElement('pager above and below the table', L::Two, S::Ported, '_partsPhotoTable.php op_include_pager_navigation ×2 (rendered once, echoed twice)'),
-                new ScreenElement('50 members per page', L::Two, S::Partial, 'friendActions::executeList $this->size = 50', 'OpenPNE 4 pages at 20 (ListFriends default), so the same roster spans more pages'),
+                new ScreenElement('50 members per page', L::Two, S::Partial, 'friendActions::executeList $this->size = 50', 'OpenPNE pages at 20 (ListFriends default), so the same roster spans more pages'),
                 new ScreenElement("?id= subject: another member's roster, kept on the pager links", L::Two, S::Ported, "opFriendAction::preExecute \$this->id = getRequestParameter('id', myMemberId) + link_to_pager '@friend_list?page=%d&id='", 'withQueryString keeps ?id= on page 2'),
                 new ScreenElement('empty roster swaps in the noFriend box + backLink line', L::Two, S::Ported, "listError.php op_include_box('noFriend', \"You don't have any %friend%.\") + backLink link_to_function history.back()", "x-classic.history-back with a home fallback; OpenPNE 3's line stays second-person on another member's roster"),
                 new ScreenElement('a member who blocks the viewer hides their roster', L::Two, S::Ported, "executeList redirectIf(\$this->relation->isAccessBlocked(), '@error')", 'MemberPolicy::access answers 404 rather than the OpenPNE 3 error page, and ListFriends empties the query'),
@@ -61,7 +61,7 @@ class FriendRouteParity extends RouteParity
                 new ScreenElement("box title 'Add %my_friend%'", L::Three, S::Ported, "linkInput.php 'Add %my_friend%' (my_friend pluralized)", '%my_friends%'),
                 new ScreenElement('target member rows (76×76 photo + %nickname%, linking to the profile)', L::Two, S::Ported, "linkInput.php firstRow: Photo row op_image_tag_sf_image 76x76 + %nickname% row link_to('@member_profile')"),
                 new ScreenElement('optional note field', L::One, S::Ported, "opMessagePlugin's friend_link[message] textarea added to FriendLinkForm", 'kept on the pending request and shown beside it where it is answered; no message is sent to the inbox'),
-                new ScreenElement('submit', L::One, S::Ported, 'FriendLinkForm::configure() name format friend_link[%s] + submit', 'POST friend.link with the target id in a hidden input; a Cancel link back to the roster is an OpenPNE 4 addition'),
+                new ScreenElement('submit', L::One, S::Ported, 'FriendLinkForm::configure() name format friend_link[%s] + submit', 'POST friend.link with the target id in a hidden input; a Cancel link back to the roster is an addition'),
             ],
             // unlinkInput.php: the yesNo confirm.
             'unlink' => [

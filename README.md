@@ -14,8 +14,7 @@ anyone or by invitation only.
 
 The people and posts in these pictures are made up ([docs/images](docs/images/README.md)).
 
-This repository is OpenPNE 4, a rewrite on Laravel 13 that succeeds
-[OpenPNE 3](https://github.com/openpne/OpenPNE3).
+It succeeds [OpenPNE 3](https://github.com/openpne/OpenPNE3), rewritten on Laravel 13.
 
 ## Features
 
@@ -90,7 +89,7 @@ compatibility path, and a fix is published as a new release: an earlier alpha is
 ## Upgrading from OpenPNE 3
 
 [docs/upgrading-from-openpne3.md](docs/upgrading-from-openpne3.md) migrates an OpenPNE 3 site's data
-into a fresh OpenPNE 4 install: members and their profiles, diaries, groups (OpenPNE 3's
+into a fresh install: members and their profiles, diaries, groups (OpenPNE 3's
 communities), messages, files, and the site's own settings. It is rehearsed against a dump while the
 old site keeps serving, then repeated as the cutover. The guide says what is not carried.
 

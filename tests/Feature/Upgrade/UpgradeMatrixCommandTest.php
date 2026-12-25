@@ -71,7 +71,7 @@ class UpgradeMatrixCommandTest extends TestCase
 
     public function test_renders_notification_mail_coverage(): void
     {
-        // notification_mail is stepped, but its name filter only carries the templates OpenPNE 4 sends, so
+        // notification_mail is stepped, but its name filter only carries the templates OpenPNE sends, so
         // the step + the per-name disposition (why each other name is dropped) must both be visible.
         $this->artisan('openpne:upgrade-matrix')
             ->assertSuccessful()

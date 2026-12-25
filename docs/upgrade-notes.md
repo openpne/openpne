@@ -199,6 +199,11 @@ the rest. Class names leave out the leading `App\`.
     and one that draws `CommentTools` gives that `stickers` and `held`. One that draws comments itself shows a sticker as its
     words until it draws `components/stickers/sent-sticker`.
   - A group's stickers no longer need its talk: their screen stays while `stickers` and `group` are on.
+- **MCP tools of the site's own.** `add-reaction`, `remove-reaction`, `post-comment`, `edit-post` and `read-post-source` are now
+  tools of OpenPNE: rename one of the site's that has such a name. `refuseImages()` moved from `Mcp\Tools\DiaryTool` up to
+  `McpTool`, so a class of the site's that extends `McpTool` and has a `private` method of that name stops with a fatal error:
+  delete the copy. A tool of the site's own needs no `#[AsMember]`, which would hide it from every token made before; add its name to
+  `BEFORE_MEMBER` in `ToolDeclarationTest`.
 
 ## 4.0.0-alpha.5
 

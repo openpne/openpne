@@ -32,7 +32,7 @@ class DirectMessageAccess
 
     /**
      * A block in either direction refuses the pair, and a login-rejected member cannot receive.
-     * OpenPNE 3's `is_active` has no OpenPNE 4 column; `is_login_rejected` is the carried gate.
+     * OpenPNE 3's `is_active` has no OpenPNE column; `is_login_rejected` is the carried gate.
      */
     public static function canSend(Member $sender, Member $recipient): bool
     {

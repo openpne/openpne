@@ -6,7 +6,7 @@
     <x-classic.parts id="deleteConfirmForm" name="form" :title="__('Delete the comment')">
         <form method="POST" action="{{ route('group.events.comment.delete', $comment) }}">
             @csrf
-            {{-- OpenPNE 3 passes no body option here (no .block); question + preview are OpenPNE 4 additions. --}}
+            {{-- OpenPNE 3 passes no body option here (no .block); question + preview are additions. --}}
             <p>{{ __('Do you really want to delete this comment?') }}</p>
             <blockquote class="commentPreview">@if ($comment->pictureSticker?->file)<x-classic.picture-sticker :message="$comment" />@else{{ $comment->body }}@endif</blockquote>
             <div class="operation">

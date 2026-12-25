@@ -212,7 +212,7 @@ final class ZeroDatePreflight
         $sample = $ids === [] ? '' : ' (e.g. id '.implode(', ', $ids).')';
 
         return "source {$source} holds a zero date such as 0000-00-00 on {$rows} row(s) {$step} copies into `{$targetTable}`.`{$targetColumn}`{$sample}"
-            .' — MySQL\'s strict mode, which OpenPNE 4 runs under, refuses it, so the step would fail mid-run. Set a real time in the source'
+            .' — MySQL\'s strict mode, which OpenPNE runs under, refuses it, so the step would fail mid-run. Set a real time in the source'
             .($nullable ? ' (or NULL)' : '').', then re-run.';
     }
 
@@ -222,7 +222,7 @@ final class ZeroDatePreflight
         $sample = $ids === [] ? '' : ' (e.g. id '.implode(', ', $ids).')';
 
         return "source `{$table}`.`{$column}` holds a zero date such as 0000-00-00 on {$rows} row(s){$sample}, and {$step} reads that table through a subquery"
-            .' — MySQL\'s strict mode, which OpenPNE 4 runs under, refuses it, so the step would fail mid-run. Set a real time there'
+            .' — MySQL\'s strict mode, which OpenPNE runs under, refuses it, so the step would fail mid-run. Set a real time there'
             .($nullable ? ' (or NULL)' : '').', then re-run.';
     }
 
@@ -237,7 +237,7 @@ final class ZeroDatePreflight
         $tables = implode(', ', array_map(static fn (string $t): string => "`{$t}`", $subqueryTables));
 
         return "{$step} reads a zero date (".implode(', ', $values).") through a subquery over {$tables}"
-            .' — MySQL\'s strict mode, which OpenPNE 4 runs under, refuses it, so the step would fail mid-run. Set a real time (or NULL) on the row that holds it, then re-run.';
+            .' — MySQL\'s strict mode, which OpenPNE runs under, refuses it, so the step would fail mid-run. Set a real time (or NULL) on the row that holds it, then re-run.';
     }
 
     /** @return array<string, bool> column => nullable */

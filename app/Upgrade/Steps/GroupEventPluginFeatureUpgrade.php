@@ -7,7 +7,7 @@ use App\Upgrade\Column;
 
 /**
  * The second unit OpenPNE 3's opCommunityTopicPlugin carries: disabling that one plugin took the
- * events feature down with the topic board, and OpenPNE 4 toggles the two separately, so one source
+ * events feature down with the topic board, and OpenPNE toggles the two separately, so one source
  * row becomes two `sns_settings` rows through two steps (the `member_relationship` steps do the same).
  * PluginFeatureUpgrade writes the topic row; this writes the event row.
  */

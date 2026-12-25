@@ -7,7 +7,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `community_event_comment` (opCommunityTopicPlugin) → OpenPNE 4 `group_event_comments`,
+ * OpenPNE 3 `community_event_comment` (opCommunityTopicPlugin) → OpenPNE `group_event_comments`,
  * ids and timestamps verbatim. member_id stays nullable (OpenPNE 3 sets it NULL when the author
  * withdraws), and `number` is a racy max+1 on a non-unique index, so duplicate (event, number) rows
  * import losslessly.

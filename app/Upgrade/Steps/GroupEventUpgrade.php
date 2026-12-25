@@ -7,7 +7,7 @@ use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `community_event` (opCommunityTopicPlugin) → OpenPNE 4 `group_events`, ids, scheduling
+ * OpenPNE 3 `community_event` (opCommunityTopicPlugin) → OpenPNE `group_events`, ids, scheduling
  * data and timestamps verbatim; member_id stays nullable (OpenPNE 3 sets it NULL when the author
  * withdraws). bumped_at starts at created_at and BoardBumpBackfill settles it from the comments once
  * they have landed.

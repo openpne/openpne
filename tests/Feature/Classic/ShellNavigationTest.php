@@ -51,7 +51,7 @@ class ShellNavigationTest extends TestCase
             ->assertSee('id="globalNav_diary_index"', false)
             ->getContent();
 
-        // logout is GET-unreachable in OpenPNE 4, so it renders as a POST form button.
+        // logout is GET-unreachable in OpenPNE, so it renders as a POST form button.
         $this->assertStringContainsString('<form method="POST" action="'.route('logout').'"', $html);
     }
 
