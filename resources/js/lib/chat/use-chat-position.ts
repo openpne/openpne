@@ -104,13 +104,15 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
 
         // The keyboard, and Chromium's pan over the page, move what is seen without a scroll of the window.
         // Not at the foot is believed only once they stand still: the keyboard comes before the pan to the field.
+        // A mere change of height takes nobody from the foot: they have not moved, and are brought back by what arrives.
         const viewport = window.visualViewport;
         let settling: ReturnType<typeof setTimeout> | undefined;
-        const onViewport = () => {
-            clearTimeout(settling);
+        const onViewport = ({ type }: Event) => {
             if (atFoot()) {
+                clearTimeout(settling);
                 onScroll();
-            } else {
+            } else if (type === 'scroll') {
+                clearTimeout(settling);
                 settling = setTimeout(onScroll, KEYBOARD_MS);
             }
         };

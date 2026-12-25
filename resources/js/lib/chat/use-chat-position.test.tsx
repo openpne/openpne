@@ -241,7 +241,11 @@ test('a pan of the visual viewport, which is no scroll of the window, also says 
     vi.useFakeTimers();
     writing(440 + 200);
     const { result } = position(stream());
-    const pan = () => act(() => void window.visualViewport!.dispatchEvent(new Event('scroll')));
+    const pan = (type = 'scroll') => act(() => void window.visualViewport!.dispatchEvent(new Event(type)));
+
+    pan('resize');
+    act(() => void vi.advanceTimersByTime(400));
+    expect(result.current.atBottom).toBe(true);
 
     pan();
     expect(result.current.atBottom).toBe(true);
