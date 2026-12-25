@@ -169,6 +169,7 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
             ->assertOk()
             ->assertSee($this->wire($this->thumbnail($first)))
             ->assertSee($this->wire($this->thumbnail($third)))
+            ->assertSee("(image_id {$this->attachmentId($broken)}) cannot be shown.")
             ->assertStructuredContent(fn ($json) => $json
                 ->count('images', 3)
                 ->where('images.0.number', 1)

@@ -7,9 +7,11 @@ namespace App\Mcp\Tools;
 use App\Features\Group\Queries\SearchGroups;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Mcp\Attributes\AsMember;
+use App\Mcp\Attributes\Spends;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Support\Feature;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Str;
@@ -26,6 +28,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('List groups')]
 #[Description('Every group of the site, the newest first, one page at a time. The lists of topics, events and talk rooms cover only the groups you have joined unless you name one; here you find the others. readable says whether you may read a group\'s topics, events and talk, joined or not: hand its groupId to list-topics, list-events (sort=active for past ones too) and read-talk-messages. To find a group by its name, search is quicker.')]
 #[IsReadOnly]
+#[Spends(MemberBudget::Search)]
 #[AsMember]
 class ListGroupsTool extends McpTool
 {
@@ -44,26 +47,40 @@ class ListGroupsTool extends McpTool
         return ['Groups per page' => SearchGroups::PER_PAGE, 'Characters of a description' => self::DESCRIPTION_LENGTH];
     }
 
-    public function handle(Request $request, SearchGroups $groups): ResponseFactory
+    public function handle(Request $request, SearchGroups $groups): Response|ResponseFactory
     {
         $validated = $request->validate(['page' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.self::MAX_PAGE]]);
+        $member = $this->member($request);
+
+        if (($throttled = $this->overBudget($member, MemberBudget::Search)) !== null) {
+            return $throttled;
+        }
+
         // Resolved here: a null page sends paginate() to the HTTP request's own page input.
         $page = $groups(page: (int) ($validated['page'] ?? 1));
-        $joined = GroupMember::query()->where('member_id', $this->member($request)->getKey())
+        $joined = GroupMember::query()->where('member_id', $member->getKey())
             ->whereIn('group_id', $page->getCollection()->modelKeys())->pluck('group_id')->all();
 
         return Response::structured([
             'groups' => $page->getCollection()->map(static fn (Group $group): array => [
                 'groupId' => (int) $group->getKey(),
                 'name' => $group->name,
-                'description' => Str::limit(Str::squish((string) $group->description), self::DESCRIPTION_LENGTH, '…'),
+                'description' => self::excerpt((string) $group->description),
                 'memberCount' => (int) $group->getAttribute('members_count'),
-                'joined' => $member = in_array($group->getKey(), $joined, true),
-                'readable' => $member || $group->topic_read_access === TopicReadAccess::Everyone,
+                'joined' => $isIn = in_array($group->getKey(), $joined, true),
+                'readable' => $isIn || $group->topic_read_access === TopicReadAccess::Everyone,
             ])->all(),
             'page' => $page->currentPage(),
             'hasMore' => $page->hasMorePages(),
         ]);
+    }
+
+    /** By characters: Str::limit() counts a full-width one as two. */
+    private static function excerpt(string $description): string
+    {
+        $text = Str::squish($description);
+
+        return mb_strlen($text) > self::DESCRIPTION_LENGTH ? mb_substr($text, 0, self::DESCRIPTION_LENGTH).'…' : $text;
     }
 
     /** @return array<string, Type> */

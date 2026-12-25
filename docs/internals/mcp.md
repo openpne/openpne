@@ -614,7 +614,7 @@ layer and the tools' own spending per member decide on an atomic count (`AtomicC
 the figure of the web's limiter under `openpne.throttle`. A post tells others of itself, by a notification, a mail or a push,
 wherever it is made, so what counts is the member. A tool says which one it spends with
 `#[Spends]`, and `refuseMissingWrite()` spends it right after the ability check, so a call refused later counts, as a refused
-form does. `search` spends its own once the arguments hold. The tools that move a read position spend none, as on the
+form does. `search` and `list-groups` spend theirs once the arguments hold. The tools that move a read position spend none, as on the
 screens. A test holds every other tool that writes to one.
 The screens count with Laravel's limiter, on the same keys, so requests handled in parallel there may pass the figure by a few. Over the figure the answer is a tool error that says when to
 retry, with a `throttle.hit` in the security log ([logging.md](logging.md)).

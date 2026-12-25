@@ -168,6 +168,7 @@ trait AnswersWithImages
             } catch (CanonicalUnavailableException|ImageProcessingException) {
                 // A picture the processor refused, as a canonical or as this variant, is reported in
                 // its slot; the others still answer.
+                $images[] = Response::text("Picture {$number} of {$post} (image_id {$id}) cannot be shown.");
                 $described[] = ['number' => $number, 'id' => $id, 'unavailable' => true];
 
                 continue;
@@ -176,6 +177,7 @@ trait AnswersWithImages
             } catch (StoredBytesMissingException $e) {
                 // Lost, or taken off its post since the rows were read. A line and no trace, as a post can hold many.
                 Log::warning($e->getMessage());
+                $images[] = Response::text("Picture {$number} of {$post} (image_id {$id}) cannot be shown.");
                 $described[] = ['number' => $number, 'id' => $id, 'unavailable' => true];
 
                 continue;
@@ -206,7 +208,7 @@ trait AnswersWithImages
         }
 
         // Nothing drawable is an error, not an empty success a caller could read as "no such picture".
-        if ($images === [] && $described !== []) {
+        if ($read === 0 && $described !== []) {
             return Response::error(self::ALL_REFUSED);
         }
 

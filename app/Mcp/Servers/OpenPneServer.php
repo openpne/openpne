@@ -86,6 +86,9 @@ class OpenPneServer extends Server
     /** The library pages tools/list at 15, and a client that does not follow the cursor loses the tools past it. */
     public int $defaultPaginationLength = 100;
 
+    /** The library's own is 50, and caps the default too. */
+    public int $maxPaginationLength = 100;
+
     /**
      * Every tool this version has, before a unit switched off narrows it (McpTool::shouldRegister()).
      *
