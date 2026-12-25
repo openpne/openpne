@@ -15,7 +15,7 @@ import { SiteNotice, type SiteNoticeBody } from './home/site-notice';
 import type { UpcomingEvent } from './home/types';
 import { WelcomePanel } from './home/welcome';
 import { TimelineRow } from './timeline/timeline-row';
-import type { TimelinePostEntry } from './timeline/types';
+import type { TimelinePostSummary } from './timeline/types';
 
 interface Announcements {
     friendRequests: number;
@@ -30,7 +30,7 @@ interface DashboardProps extends PageProps {
     friendDiaries: DiarySummary[];
     commentedDiaries: DiarySummary[];
     diaries: DiarySummary[];
-    timeline: TimelinePostEntry[];
+    timeline: TimelinePostSummary[];
     groupActivity: CommunityActivityEntry[];
     myDiaries: DiarySummary[];
     /** Empty where `/` serves the other home page. */

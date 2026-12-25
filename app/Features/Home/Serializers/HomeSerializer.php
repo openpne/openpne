@@ -37,7 +37,6 @@ class HomeSerializer
      * @return array{announcements: array, newcomer: bool, friendDiaries: list<array>, diaries: list<array>, commentedDiaries: list<array>, timeline: list<array>, groupActivity: list<array>, myDiaries: list<array>}
      */
     public static function dashboard(
-        Member $viewer,
         Collection $friendDiaries,
         Collection $diaries,
         Collection $commentedDiaries,
@@ -67,8 +66,7 @@ class HomeSerializer
             'friendDiaries' => $friendDiaries->map([DiarySerializer::class, 'summary'])->all(),
             'diaries' => $diaries->map([DiarySerializer::class, 'summary'])->all(),
             'commentedDiaries' => $commentedDiaries->map([DiarySerializer::class, 'commented'])->all(),
-            // A digest row draws no chips.
-            'timeline' => $timeline->map(fn (TimelinePost $post): array => TimelinePostSerializer::entry($post, $viewer, []))->all(),
+            'timeline' => $timeline->map([TimelinePostSerializer::class, 'summary'])->all(),
             'groupActivity' => $groupActivity->map([self::class, 'activityEntry'])->all(),
             'myDiaries' => $myDiaries->map([DiarySerializer::class, 'summary'])->all(),
         ];

@@ -151,10 +151,9 @@ class HomeController extends Controller
         $groupOn = Feature::Group->enabled();
         $friendOn = Feature::Friend->enabled();
 
-        $timeline = Feature::Timeline->enabled() ? (new HomeFeed)->take($viewer, self::PREVIEW) : collect();
+        $timeline = Feature::Timeline->enabled() ? (new HomeFeed)->summaries($viewer, self::PREVIEW) : collect();
 
         return Inertia::render('dashboard', [...HomeSerializer::dashboard(
-            $viewer,
             $diaryOn && $friendOn ? (new ListFriendDiaries)->take($viewer, self::PREVIEW) : collect(),
             $diaryOn ? (new ListRecentDiaries)->take($viewer, self::PREVIEW) : collect(),
             $diaryOn ? $commented->summaries($viewer, self::PREVIEW) : collect(),

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Home;
 
+use App\Features\Polls\Actions\CreatePoll;
+use App\Features\Polls\PollDraft;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DiaryImage;
@@ -13,8 +15,10 @@ use App\Models\GroupEvent;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\GroupTopic;
+use App\Models\LinkCard;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Models\TimelinePostImage;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -73,6 +77,28 @@ class DashboardTest extends TestCase
                 ->where('timeline.0.id', $post->getKey())
                 ->where('timeline.0.replyCount', 2)
             );
+    }
+
+    /** The row draws the words alone, so what hangs on a post is neither read nor sent. */
+    public function test_dashboard_timeline_digest_reads_only_what_its_row_draws(): void
+    {
+        $viewer = Member::factory()->create();
+        $post = TimelinePost::factory()->create([
+            'visibility' => Visibility::Members,
+            'body' => 'See https://example.com/a',
+            'link_card_id' => LinkCard::factory()->create(['url' => 'https://example.com/a'])->getKey(),
+        ]);
+        TimelinePostImage::factory()->create(['timeline_post_id' => $post->getKey()]);
+        CreatePoll::in($post, new PollDraft('Which day?', ['Sat', 'Sun']));
+
+        $queries = $this->applicationQueryCounts(fn () => $this->actingAs($viewer)
+            ->get('/dashboard')
+            ->assertInertia(fn ($page) => $page
+                ->where('timeline.0.author.id', $post->member_id)
+                ->where('timeline.0', fn ($row): bool => $row->keys()->all() === ['id', 'body', 'replyCount', 'author', 'createdAt'])
+            ));
+
+        $this->assertSame([], preg_grep('/from ["`](timeline_post_\w+|link_cards|polls|poll_\w+)["`]/', array_keys($queries)));
     }
 
     public function test_dashboard_community_activity_carries_event_participant_counts(): void

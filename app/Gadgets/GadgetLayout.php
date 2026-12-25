@@ -38,11 +38,6 @@ final class GadgetLayout
         return array_keys(self::CONTEXTS);
     }
 
-    public static function isSelectable(string $context): bool
-    {
-        return self::CONTEXTS[$context]['selectable'] ?? false;
-    }
-
     /** Zones a layout exposes, in render order. Unknown layout falls back to the layoutA set. */
     public static function zones(string $layout): array
     {

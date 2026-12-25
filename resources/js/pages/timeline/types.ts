@@ -16,12 +16,18 @@ export interface TimelinePostAuthor {
     isAi: boolean;
 }
 
-export interface TimelinePostEntry {
+/** What a digest row draws (TimelinePostSerializer::summary). */
+export interface TimelinePostSummary {
     id: number;
     body: string;
+    replyCount: number; // 0 on replies and single route-bound posts (see TimelinePostSerializer)
+    author: TimelinePostAuthor;
+    createdAt: string;
+}
+
+export interface TimelinePostEntry extends TimelinePostSummary {
     visibility: TimelinePostVisibility;
     hasImages: boolean;
-    replyCount: number; // 0 on replies and single route-bound posts (see TimelinePostSerializer)
     images: GridImage[];
     files: AttachmentFile[]; // the non-picture attachments, as download rows
     mentions: MentionEntity[]; // @mention ranges over the body, in body order
@@ -31,8 +37,6 @@ export interface TimelinePostEntry {
     videos: VideoData[];
     poll: PollData | null;
     linkedPoll: PollData | null;
-    author: TimelinePostAuthor;
-    createdAt: string;
     /** Set by a change to the words. */
     editedAt: string | null;
     /** The emoji on this post, in the order they first appeared. Always sent, empty for none. */

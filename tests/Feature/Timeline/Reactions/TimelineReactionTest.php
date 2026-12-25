@@ -315,7 +315,7 @@ class TimelineReactionTest extends TimelineReactionTestCase
             ->get('/dashboard')
             ->assertInertia(fn ($page) => $page
                 ->where('timeline.0.id', $post->getKey())
-                ->where('timeline.0.reactions', []));
+                ->missing('timeline.0.reactions'));
 
         $this->assertSame([], $reads);
     }
