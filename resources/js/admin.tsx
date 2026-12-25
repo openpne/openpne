@@ -37,6 +37,7 @@ import { installHttpExceptionHandling } from '@/lib/http-exception';
 import { installKeepFocus } from '@/lib/keep-focus';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { installUnsavedGuard } from '@/lib/unsaved-guard';
+import { installSubmitKey } from '@/lib/submit-key';
 import { installViewportPan } from '@/lib/viewport-pan';
 
 const pages = {
@@ -82,6 +83,7 @@ void createInertiaApp({
     setup({ el, App, props }) {
         installHttpExceptionHandling();
         installKeepFocus();
+        installSubmitKey();
         installViewportPan();
         installRevalidateOnRestore(router);
         installDocumentLocale(router);

@@ -19,6 +19,7 @@ import { useRowSheet } from '@/components/row/use-row-sheet';
 import { useRowActionsHint } from '@/lib/use-row-actions-hint';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { Button } from '@/components/ui/button';
+import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
 import { Field } from '@/components/ui/field';
 import { LoadBothWays } from '@/components/load-older';
 import { List, Panel } from '@/components/ui/surface';
@@ -169,9 +170,11 @@ export default function TimelineShow() {
                     </Field>
                     <CommentTools poll={form.data.poll} onPoll={(poll) => form.setData('poll', poll)} errors={form.errors}>
                         <BodyCounter id={counterId} body={form.data.body} />
-                        <Button type="submit" loading={form.processing} disabled={(form.data.poll === null && form.data.body.trim() === '') || overBodyLimit(form.data.body)}>
-                            {t('Reply')}
-                        </Button>
+                        <SubmitKeyTip>
+                            <Button type="submit" loading={form.processing} disabled={(form.data.poll === null && form.data.body.trim() === '') || overBodyLimit(form.data.body)}>
+                                {t('Reply')}
+                            </Button>
+                        </SubmitKeyTip>
                     </CommentTools>
                 </form>
             </Panel>

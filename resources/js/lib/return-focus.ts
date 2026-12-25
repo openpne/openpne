@@ -21,3 +21,14 @@ export function returnFocus(to: HTMLElement | null): boolean {
 
     return document.activeElement === to;
 }
+
+/**
+ * After the button that takes an item off a list has gone with it: the focus goes on to the button of the item now in
+ * its place, or of the last one, and with none left to `otherwise`. Call it as the item is taken off.
+ */
+export function focusAfterRemoval(list: () => ArrayLike<HTMLElement> | undefined, index: number, otherwise: () => HTMLElement | null | undefined): void {
+    requestAnimationFrame(() => {
+        const left = list() ?? [];
+        returnFocus(left[Math.min(index, left.length - 1)] ?? otherwise() ?? null);
+    });
+}

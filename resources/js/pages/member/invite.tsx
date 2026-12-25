@@ -9,6 +9,7 @@ import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { RegistrationPaused } from '@/components/registration-paused';
 import { useT } from '@/lib/i18n';
+import { returnFocus } from '@/lib/return-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 type Props = { paused: boolean; dayOptions: number[]; maxUsesOptions: (number | null)[]; links: InviteLink[] };
@@ -24,7 +25,15 @@ export default function MemberInvite({ paused, dayOptions, maxUsesOptions, links
 
     function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        post('/invite');
+        post('/invite', {
+            // On to the next person: the address is typed over, and the message goes to them too.
+            onSuccess: () => {
+                const email = document.getElementById('email');
+                if (email instanceof HTMLInputElement && returnFocus(email)) {
+                    email.select();
+                }
+            },
+        });
     }
 
     const title = t('Invite a new member');

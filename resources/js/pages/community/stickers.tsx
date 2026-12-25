@@ -1,5 +1,5 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { useShrunkPick } from '@/components/images-field';
 import { SingleImageInput } from '@/components/single-image-input';
@@ -10,6 +10,7 @@ import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { List, ListRow, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { returnFocus } from '@/lib/return-focus';
 import type { OfferedPicture } from '@/lib/stickers/layout';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PageProps } from '@/types';
@@ -102,14 +103,19 @@ function AddSticker({ url, nameLength }: { url: string; nameLength: number }) {
 function StickerRow({ sticker, url }: { sticker: GroupSticker; url: string }) {
     const t = useT();
     const confirm = useConfirm();
+    const renameButton = useRef<HTMLButtonElement>(null);
     const [renaming, setRenaming] = useState(false);
     const [saving, setSaving] = useState(false);
     const form = useForm({ name: sticker.name });
     const field = `sticker-${sticker.id}`;
 
+    const stopRenaming = () => {
+        setRenaming(false);
+        requestAnimationFrame(() => returnFocus(renameButton.current));
+    };
     const rename = (event: FormEvent) => {
         event.preventDefault();
-        form.post(url, { preserveScroll: true, onSuccess: () => setRenaming(false) });
+        form.post(url, { preserveScroll: true, onSuccess: stopRenaming });
     };
     const offer = (isEnabled: boolean) =>
         router.post(url, { is_enabled: isEnabled }, { preserveScroll: true, onStart: () => setSaving(true), onFinish: () => setSaving(false) });
@@ -146,7 +152,7 @@ function StickerRow({ sticker, url }: { sticker: GroupSticker; url: string }) {
                         onClick={() => {
                             form.reset();
                             form.clearErrors();
-                            setRenaming(false);
+                            stopRenaming();
                         }}
                     >
                         {t('Cancel')}
@@ -163,6 +169,7 @@ function StickerRow({ sticker, url }: { sticker: GroupSticker; url: string }) {
                     </div>
                     <div className="flex shrink-0 gap-2">
                         <Button
+                            ref={renameButton}
                             type="button"
                             size="sm"
                             variant="secondary"

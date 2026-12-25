@@ -49,15 +49,8 @@ export function Field({ label, htmlFor, help, error, required, className, labelR
 
     return (
         <div className={cn('space-y-2', className)}>
-            {labelRight ? (
-                <div className="flex items-center justify-between gap-2">
-                    {labelNode ?? <span />}
-                    {labelRight}
-                </div>
-            ) : (
-                labelNode
-            )}
-            {control}
+            {labelRight ? <LabelRow label={labelNode} right={labelRight}>{control}</LabelRow> : labelNode}
+            {!labelRight && control}
             {help && !error && (
                 <p id={helpId} className="text-xs text-muted-foreground">
                     {help}
@@ -68,6 +61,17 @@ export function Field({ label, htmlFor, help, error, required, className, labelR
                     {error}
                 </p>
             )}
+        </div>
+    );
+}
+
+/** A control under its label, with something at the end of the label's row. Tab reaches the control first, as what is written comes before how it is set. */
+export function LabelRow({ label, right, children }: { label: ReactNode; right: ReactNode; children: ReactNode }) {
+    return (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            {label || <span />}
+            <div className="col-span-2 row-start-2 min-w-0">{children}</div>
+            <div className="col-start-2 row-start-1 flex">{right}</div>
         </div>
     );
 }

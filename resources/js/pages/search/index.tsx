@@ -8,6 +8,7 @@ import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import type { SearchKind } from '@/lib/member-chrome';
 import { useReactions } from '@/lib/reactions/use-reactions';
+import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import type { PageProps } from '@/types';
 import { ActivityRow, type CommunityActivityEntry } from '../community/activity-row';
 import { CommunityRow } from '../community/community-row';
@@ -65,6 +66,7 @@ export default function SearchIndex() {
             <KeywordSearchForm
                 action={`/search/${kind}`}
                 keyword={keyword}
+                autoFocus={!hasKeyword && !hasCoarsePointer()}
                 placeholder={kind === 'group' ? t('Search by %community% name') : t('Search by keyword')}
             />
             {hasKeyword && (

@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { CommentTools } from '@/components/compose/comment-tools';
 import { ImagesField } from '@/components/images-field';
 import { Button } from '@/components/ui/button';
+import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
 import { Field } from '@/components/ui/field';
 import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
@@ -31,9 +32,11 @@ export function CommentForm({ of, title, note, held = false }: { of: CommentForm
                 </Field>
                 <ImagesField bare id={FILES_ID} label={t('Attachments')} files={images} onChange={(files) => form.setData('images', files)} errors={form.errors} onBusy={setShrinking} />
                 <CommentTools attach={{ inputId: FILES_ID, errorId: `${FILES_ID}-error`, disabled: sending || images.length >= MAX_POST_IMAGES }} poll={poll} onPoll={(next) => form.setData('poll', next)} errors={form.errors}>
-                    <Button type="submit" loading={form.processing} disabled={held || (poll === null && body.trim() === '')}>
-                        {t('Post comment')}
-                    </Button>
+                    <SubmitKeyTip>
+                        <Button type="submit" loading={form.processing} disabled={held || (poll === null && body.trim() === '')}>
+                            {t('Post comment')}
+                        </Button>
+                    </SubmitKeyTip>
                 </CommentTools>
             </form>
         </Panel>

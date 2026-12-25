@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
 import { MentionTextarea } from '@/components/compose/mention-textarea';
 import { Button } from '@/components/ui/button';
+import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Select } from '@/components/ui/select';
@@ -11,6 +12,7 @@ import { useShrunkPick } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { toPayload, type DraftMention } from '@/lib/mention-draft';
 import type { PollDraft } from '@/lib/polls/types';
@@ -72,6 +74,7 @@ export default function TimelineNew({
                     >
                         <MentionTextarea
                             id="timeline_body"
+                            autoFocus={!hasCoarsePointer()}
                             required={data.poll === null}
                             rows={4}
                             aria-describedby={counterId}
@@ -99,9 +102,11 @@ export default function TimelineNew({
                     <PollField draft={data.poll} onChange={(poll) => setData('poll', poll)} errors={errors} />
 
                     {/* The sheet header carries this action below lg (ComposeSheetAction above). */}
-                    <Button type="submit" className="max-lg:hidden" loading={processing} disabled={tooLong}>
-                        {t('%Post_activity%')}
-                    </Button>
+                    <SubmitKeyTip>
+                        <Button type="submit" className="max-lg:hidden" loading={processing} disabled={tooLong}>
+                            {t('%Post_activity%')}
+                        </Button>
+                    </SubmitKeyTip>
                 </form>
             </Panel>
         </>

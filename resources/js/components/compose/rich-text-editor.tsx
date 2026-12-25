@@ -37,6 +37,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Tip } from '@/components/ui/tooltip';
+import { useOneTabStop } from '@/lib/use-one-tab-stop';
 import { cn } from '@/lib/utils';
 import { composeEditorAttributes, createComposeEditorOptions } from '@/components/compose/editor-extensions';
 import { composeEditorRowsStyle } from '@/components/compose/editor-rows';
@@ -161,14 +162,15 @@ function ToolbarButton({
     label,
     pressed,
     disabled,
-    tabIndex,
+    fleeting,
     onClick,
     children,
 }: {
     label: string;
     pressed?: boolean;
     disabled?: boolean;
-    tabIndex?: number;
+    /** Out of the Tab order: it goes with the focus of the text, so it could not hold it. */
+    fleeting?: boolean;
     onClick: () => void;
     children: ReactNode;
 }) {
@@ -178,7 +180,8 @@ function ToolbarButton({
                 type="button"
                 aria-pressed={pressed}
                 disabled={disabled}
-                tabIndex={tabIndex}
+                tabIndex={fleeting ? -1 : undefined}
+                data-no-stop={fleeting || undefined}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={onClick}
                 className={TOOLBAR_BUTTON_CLASS}
@@ -609,9 +612,12 @@ function ToolbarGroup({ children, className }: { children: ReactNode; className?
 function FormattingToolbar({ editor, compact, attachmentsId }: { editor: Editor; compact: boolean; attachmentsId?: string }) {
     const t = useT();
     const actions = useToolbarActions(editor);
+    const toolbar = useRef<HTMLDivElement>(null);
+    useOneTabStop(toolbar);
 
     return (
         <div
+            ref={toolbar}
             role="toolbar"
             aria-label={t('Formatting')}
             data-testid="compose-toolbar"
@@ -620,7 +626,7 @@ function FormattingToolbar({ editor, compact, attachmentsId }: { editor: Editor;
             // The host Panel has to pass `overflow="visible"`, or the sticky resolves against the
             // clipped card instead of the page.
             // On the narrowest phones the targets give up some width, so that the compact set stays one row.
-            className="sticky top-below-place-0 z-10 flex flex-wrap items-center gap-x-3 border-b border-border bg-muted px-1 max-[389px]:gap-x-1 max-[389px]:[&_button]:w-9 lg:-mx-5 lg:px-5"
+            className="sticky top-below-place-0 z-10 order-first flex flex-wrap items-center gap-x-3 border-b border-border bg-muted px-1 max-[389px]:gap-x-1 max-[389px]:[&_button]:w-9 lg:-mx-5 lg:px-5"
         >
             {compact ? (
                 <ToolbarGroup>
@@ -663,8 +669,7 @@ function FormattingToolbar({ editor, compact, attachmentsId }: { editor: Editor;
             )}
             {editor.isFocused && (
                 <ToolbarGroup className="ml-auto pointer-fine:hidden">
-                    {/* Out of the Tab order: it goes with the focus of the text, so it could not hold it. */}
-                    <ToolbarButton label={t('Hide the keyboard')} tabIndex={-1} onClick={() => editor.commands.blur()}>
+                    <ToolbarButton label={t('Hide the keyboard')} fleeting onClick={() => editor.commands.blur()}>
                         <KeyboardOff className="size-4" />
                     </ToolbarButton>
                 </ToolbarGroup>
@@ -726,9 +731,10 @@ export default function RichTextEditor({
     const isCompact = useIsCompact();
 
     return (
-        <div className="space-y-2">
+        // The buttons stand over the text and come after it: Tab from the title goes to the text, and from the text to them.
+        <div className="flex flex-col gap-2">
+            {editor && <EditorContent editor={editor} className="min-w-0" />}
             {editor && <FormattingToolbar editor={editor} compact={isCompact} attachmentsId={attachmentsId} />}
-            {editor && <EditorContent editor={editor} />}
         </div>
     );
 }

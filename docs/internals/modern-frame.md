@@ -96,6 +96,23 @@ composer hides it.
 - A text link or a checkbox that stands by itself takes `touch-room-*` (`app.css`), which widens where it can
   be pressed and moves nothing. One inside a running text does not.
 
+## With a keyboard
+
+- **Tab follows the writing.** What is written comes first and what sets it after, wherever that is drawn: the
+  formatting buttons and the input method stand over the text and follow it, as a field's visibility does. A row of
+  formatting buttons is one stop, with the arrow keys inside it
+  ([`use-one-tab-stop.ts`](../../resources/js/lib/use-one-tab-stop.ts)).
+- **Ctrl+Enter (⌘Enter) sends the form that is written in**, in the admin panel too
+  ([`submit-key.ts`](../../resources/js/lib/submit-key.ts)). A new form needs nothing for it but a submit button.
+  Put a `SubmitKeyTip` on the button where members write to others.
+- **Enter in a one-line field of a post goes on to the next field**
+  ([`enter-goes-on.ts`](../../resources/js/lib/enter-goes-on.ts)), as the browser would send the post half written.
+  A login, a search and a settings form keep the browser's Enter.
+- **A page that is there to be written on opens in its first field**, with a cursor only: under a finger the soft
+  keyboard would cover the rest.
+- **A button that goes with its item hands the focus on** (`focusAfterRemoval` in
+  [`return-focus.ts`](../../resources/js/lib/return-focus.ts)).
+
 ## The menu drawer
 
 [`NavDrawer`](../../resources/js/components/nav-drawer.tsx) is the header's mirror, and its foot
