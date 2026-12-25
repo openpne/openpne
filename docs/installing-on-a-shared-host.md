@@ -183,11 +183,13 @@ For a host that is gone, or a move to another one; going back from a failed upda
 2. Upload `.env` into `~/openpne/site`, and the copy into `~/openpne`. In `.env`, change what is
    different on this host: `DB_DATABASE`, a full path for SQLite, the other `DB_` lines for MySQL or
    MariaDB, and `APP_URL` if the site gets another address.
-3. Put the copy in place. For SQLite, where `DB_DATABASE` names `openpne-data/database.sqlite`:
+3. Put the copy in place. For SQLite, with the file name at the end of `DB_DATABASE`, which is
+   `database.sqlite` unless setup gave it another:
 
    ```
-   mkdir ~/openpne/openpne-data
+   mkdir -p ~/openpne/openpne-data
    chmod 700 ~/openpne/openpne-data
+   rm -f ~/openpne/openpne-data/database.sqlite-wal ~/openpne/openpne-data/database.sqlite-shm
    mv ~/openpne/backup.sqlite ~/openpne/openpne-data/database.sqlite
    chmod 600 ~/openpne/openpne-data/database.sqlite
    ```
@@ -209,6 +211,9 @@ For a host that is gone, or a move to another one; going back from a failed upda
    php artisan migrate --force
    php artisan openpne:setup
    ```
+
+   Where `migrate` says `Creating migration table`, the site does not read the copy but an empty database:
+   look at the `DB_` lines before you run setup.
 
 ## Updating
 
@@ -339,7 +344,8 @@ Where there is no `~/openpne/site-before-4.0.0-alpha.N`, the site was not moved:
 [before step 4](#before-step-4), and move nothing.
 
 Otherwise put the release you came from back in place, and the database as it was. `site-failed-4.0.0-alpha.N`
-must not exist yet: rename one an earlier attempt left. For SQLite, the database is
+must not exist yet: rename one an earlier attempt left. Where the second `mv` of step 4 was what failed,
+there is no `site` to move: the first `mv` here says so, and the rest goes on. For SQLite, the database is
 `openpne-data/database.sqlite` unless setup gave it another name:
 
 ```

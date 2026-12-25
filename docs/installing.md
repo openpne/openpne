@@ -752,7 +752,8 @@ It takes the copy of the database and the site's own `.env`; without the `APP_KE
 encrypted cannot be read again. The release is the one the site ran, or a later one, not an earlier one.
 
 1. Follow this guide to the end of [step 1](#1-put-the-release-in-place).
-2. In place of step 2, put the settings back. The third line is for a site that had these keys:
+2. Put the files where the site user can read them; it cannot look into your own home directory. Then, in
+   place of step 2, put the settings back. The third line is for a site that had these keys:
 
    ```bash
    cp /path/to/.env .env
@@ -763,9 +764,11 @@ encrypted cannot be read again. The release is the one the site ran, or a later 
 
    Change what is different on this server, such as the `DB_` lines, and `APP_URL` if the site gets another
    address. Then install the database's packages and put the copy in place. For SQLite, at the path
-   `DB_DATABASE` names:
+   `DB_DATABASE` names, with no worker running; the first line removes what belongs to a database that was
+   there before, which would damage this one:
 
    ```bash
+   rm -f /srv/openpne/database.sqlite-wal /srv/openpne/database.sqlite-shm
    cp /path/to/copy.sqlite /srv/openpne/database.sqlite
    chmod 600 /srv/openpne/database.sqlite
    ```
@@ -785,7 +788,8 @@ encrypted cannot be read again. The release is the one the site ran, or a later 
    php artisan migrate --force
    ```
 
-   It changes nothing when the release is the one the site ran.
+   It changes nothing when the release is the one the site ran. Where it says `Creating migration table`, the
+   site does not read the copy but an empty database: look at the `DB_` lines.
 4. Go on from [step 4](#4-serve-it), leaving out the keys of step 8 and the administrator of step 9: the
    site has its own. The smaller copies of the pictures are made again as people open them.
 
@@ -797,6 +801,9 @@ MAIL_MAILER=log
 OPENPNE_VAPID_PUBLIC_KEY=
 OPENPNE_VAPID_PRIVATE_KEY=
 ```
+
+A site that uses [Redis](#redis-optional) also takes `CACHE_STORE=database` and `QUEUE_CONNECTION=database` here:
+on the same Redis, the trial would take the running site's mails and lose them.
 
 ## When many people use the site at once
 
