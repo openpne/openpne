@@ -3,7 +3,10 @@
 namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
+use App\Admin\Items\ItemRow;
+use App\Admin\Items\ItemsScreen;
 use App\Admin\Members\InviteMembers;
+use App\Admin\Operations\PanelOperationRecorder;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\AdminOperations\AdminOperationType;
@@ -23,6 +26,7 @@ use App\Models\TimelinePost;
 use App\Services\SnsSettingService;
 use App\Support\Housekeeping;
 use App\Support\SnsSettingKey;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -63,6 +67,77 @@ class AdminOperationHistoryTest extends TestCase
     private function assertByAdmin(AdminOperation $operation): void
     {
         $this->assertSame($this->admin->id, $operation->actor_id);
+    }
+
+    /** One of a site's own is no subject of OpenPNE's: its screen says what it is called. */
+    public function test_an_item_of_a_sites_own_is_recorded_by_the_names_its_screen_gives(): void
+    {
+        $screen = new class extends ItemsScreen
+        {
+            public static function getNavigationGroup(): string
+            {
+                return 'Content';
+            }
+
+            public static function getNavigationLabel(): string
+            {
+                return 'Our links';
+            }
+
+            public static function itemLabel(): string
+            {
+                return 'Shop link';
+            }
+
+            public static function model(): string
+            {
+                return GroupCategory::class;
+            }
+
+            public static function formPage(): string
+            {
+                return 'link-form';
+            }
+
+            protected function row(Model $item): ItemRow
+            {
+                return new ItemRow('Our shop');
+            }
+
+            protected function values(Model $item): array
+            {
+                return [];
+            }
+
+            public function rules(Model $item, array $values): array
+            {
+                return [];
+            }
+
+            public function attributes(): array
+            {
+                return [];
+            }
+
+            public function save(Model $item, array $values, array $changed): void {}
+        };
+        // Stands in for a model OpenPNE does not know.
+        $link = new class extends GroupCategory
+        {
+            protected $table = 'group_categories';
+        };
+        $link->forceFill(GroupCategory::factory()->create()->getAttributes())->exists = true;
+        $recorder = app(PanelOperationRecorder::class);
+
+        $recorder->saved($link, created: true, screen: $screen);
+        $recorder->reordering($link::class, fn () => $link->newQuery()->toBase()->update(['sort_order' => 77]), $screen);
+        $recorder->deleting($link, fn () => $link->delete(), screen: $screen);
+
+        $this->assertSame([
+            ['label' => 'Shop link', 'name' => 'Our shop'],
+            ['label' => 'Shop link'],
+            ['label' => 'Shop link', 'name' => 'Our shop'],
+        ], AdminOperation::query()->orderBy('id')->get()->map(fn (AdminOperation $one): array => $one->details)->all());
     }
 
     public function test_a_deleted_diary_is_recorded_without_its_title_or_text(): void

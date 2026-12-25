@@ -88,6 +88,9 @@ cd work
 git fetch https://github.com/openpne/openpne.git tag vOLD tag vNEW
 ```
 
+If `git rev-parse --is-shallow-repository` prints `true`, the merge below would say `refusing to merge unrelated histories`: fetch again
+with `--unshallow`, in the site's repository as well.
+
 **Otherwise** make a repository that starts at the release the site runs. On the server, pack the source
 without the site's keys and data. The patterns are for GNU tar:
 
@@ -142,7 +145,8 @@ The first merge, `-s ours`, changes no file: `release-NEW` holds the release as 
 one has in another form. `git merge vNEW` would then report conflicts in files the site never changed.
 
 For each conflict, read the site's reason for its change and the release's (`git log -p vOLD..vNEW --
-<file>`), and keep both. For `composer.lock` and `package-lock.json`, take the release's file, and add
+<file>`), and keep both. For `lang/ja.json`, whose sorted lines collide wherever both sides added some, take the release's file, put
+the site's own keys back and run `php artisan i18n:check --sort=lang/ja.json`. For `composer.lock` and `package-lock.json`, take the release's file, and add
 the site's own packages again with `composer require` and `npm install`. Then commit the merge: the
 commands of step 4 compare commits.
 
@@ -187,9 +191,15 @@ uses a class the release removed merges cleanly and fails when it is opened. Do 
    ```bash
    npm ci
    npm run type-check
+   npm run lint
    ```
 
-5. **Open every page the site changed.** Run the merged source as a new site with an empty database
+   Nothing reports a style that no longer fits. Where the site has colors or sizes of its own, read
+   `git diff vOLD vNEW -- resources/css`: a variable the release changed is overridden by the site's old value.
+
+5. **Run the tests** as [changing-the-source.md](changing-the-source.md#try-it) says, on `vNEW` as well if one fails that has nothing to do with
+   the site's changes.
+6. **Open every page the site changed.** Run the merged source as a new site with an empty database
    ([developing.md](developing.md#without-docker)), put a row or two in the site's own tables, and sign
    in. A new site is `modern_only`: `php artisan openpne:surface-mode classic_default` opens Classic. Go
    through each entry of `SITE-CHANGES.md` by its "How to check". Reach a page by the link members press,

@@ -121,6 +121,15 @@ class PreviousUrlTest extends TestCase
         $this->assertSame(url('/login'), $this->previousUrl());
     }
 
+    public function test_a_page_the_menu_fetched_on_the_press_is_recorded(): void
+    {
+        $this->withHeader('Sec-Fetch-Dest', 'document')->get('/login')->assertOk();
+
+        $this->withHeaders($this->inertiaVisitHeaders() + ['Sec-Fetch-Dest' => 'empty', 'Purpose' => 'prefetch'])->get('/forgot-password')->assertOk();
+
+        $this->assertSame(url('/forgot-password'), $this->previousUrl());
+    }
+
     public function test_a_validation_error_returns_to_the_page_a_client_side_visit_reached(): void
     {
         $this->withHeader('Sec-Fetch-Dest', 'document')->get('/login')->assertOk();

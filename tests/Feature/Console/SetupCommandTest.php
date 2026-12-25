@@ -680,6 +680,7 @@ class SetupCommandTest extends TestCase
 
     public function test_a_parent_directory_that_cannot_be_written_stops_before_any_question(): void
     {
+        $this->skipUnlessModeBitsBind();
         $this->sqliteState['extension'] = true;
         chmod($this->layout->parent(), 0o555);
 
@@ -1080,6 +1081,7 @@ class SetupCommandTest extends TestCase
 
     public function test_a_web_php_running_as_another_user_stops_before_the_directories_are_closed(): void
     {
+        $this->skipUnlessModeBitsBind();
         $this->withEnv();
         $this->fakeWeb(['runner' => 'other']);
         Member::factory()->create();

@@ -9,7 +9,8 @@ the two exceptions dial addresses an operator configured, never one a member typ
 site's own `APP_URL`, or the address given to `openpne:check`, for
 that command and `openpne:setup` — and
 [`OutboundEgressBoundaryTest`](../../tests/Feature/Architecture/OutboundEgressBoundaryTest.php)
-fails the build if something else does.
+fails the build if something else does. A site's own class that posts to a service its administrator chose is
+added to that test's list.
 
 The boundary is the point. SSRF defence is not a property of any one call site — it is the property
 that *every* fetch went through the guard, so a single unremarkable `Http::get($url)` added later

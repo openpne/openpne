@@ -78,7 +78,7 @@ the release's own are added. For records an administrator adds, edits, puts in o
 - The form, a React component on `useItemForm` and `ItemForm`, and a line for it in the `pages` of
   [`admin.tsx`](../../resources/js/admin.tsx) under the name `formPage()` gives.
 
-`tests/modified-site/adapt.patch` is such a screen, whole. For the others:
+`tests/modified-site/adapt.patch` is such a screen, whole; the class `App\Site\SiteLinks` is in it, not in a release. For the others:
 
 - **A form of settings that are not `SnsSettingKey`s**, kept in the site's own table: a class that extends
   [`FormScreen`](../../app/Admin/Settings/FormScreen.php), listed in `AdminApp::SETTINGS`. Its `toProps()` gives the

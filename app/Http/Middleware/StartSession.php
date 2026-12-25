@@ -62,7 +62,7 @@ class StartSession extends FrameworkStartSession
         if (! $request->isMethod('GET')
             || ! $route instanceof Route
             || $request->attributes->get(self::UNRECORDED) === true
-            || $request->prefetch()
+            || self::isIdlePrefetch($request)
             || $request->isPrecognitive()
             || ! self::isPageNavigation($request)
             || ! $response instanceof Response
@@ -136,6 +136,15 @@ class StartSession extends FrameworkStartSession
         $switches = $response->headers->get('Referrer-Policy') === 'no-referrer' ? 0 : substr_count($html, ' data-language-switch>');
 
         return substr_count($html, 'name="_token"') <= $switches;
+    }
+
+    /**
+     * A page fetched in case the visitor goes there is not one they are on. The one the Modern menu fetches when
+     * an entry is pressed is: the visit is then answered from it and sends nothing (press-prefetch.ts).
+     */
+    private static function isIdlePrefetch(Request $request): bool
+    {
+        return $request->prefetch() && ! $request->hasHeader('X-Inertia');
     }
 
     public static function isPageNavigation(Request $request): bool

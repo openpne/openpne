@@ -82,7 +82,18 @@ class ChromeContextCoverageTest extends TestCase
             }
         }
 
-        return array_keys($components);
+        // A site's own admin screens may be drawn from anywhere in app/.
+        return array_values(array_diff(array_keys($components), $this->adminComponents()));
+    }
+
+    /** @return list<string> the names in the `pages` of admin.tsx that are no member page's */
+    private function adminComponents(): array
+    {
+        $this->assertSame(1, preg_match('/^const pages = \{\n(.*?)^\};/ms', (string) file_get_contents(resource_path('js/admin.tsx')), $pages));
+        preg_match_all("/^\s+'?([\w\/-]+)'?:/m", $pages[1], $names);
+        $this->assertContains('group-form', $names[1]);
+
+        return array_values(array_filter($names[1], static fn (string $name): bool => ! is_file(resource_path("js/pages/{$name}.tsx"))));
     }
 
     /** @return list<string> */

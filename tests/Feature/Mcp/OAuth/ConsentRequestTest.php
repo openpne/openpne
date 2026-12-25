@@ -9,6 +9,7 @@ use App\Auth\Reauth\ReauthPurpose;
 use App\Features\AiAccount\Actions\BindConsentActor;
 use App\Features\AiAccount\Exceptions\AiAccountActionException;
 use App\Features\AiAccount\Exceptions\AiAccountActionFailure;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Mcp\OAuth\ConsentRequests;
 use App\Models\Member;
 use App\Models\OAuthConsentRequest;
@@ -147,6 +148,8 @@ class ConsentRequestTest extends OAuthTestCase
     #[TestWith([['Accept' => '']])]
     public function test_a_page_a_person_opens_is_answered_with_or_without_fetch_metadata(array $headers): void
     {
+        // Where the frontend is built, a visit without its version is told to load the page again.
+        $headers += isset($headers['X-Inertia']) ? ['X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())] : [];
         $this->actingAs(Member::factory()->create(), 'member')->withHeaders($headers)
             ->get(str_replace('mcp%3Ause', 'unknown', $this->url))
             ->assertRedirectContains('error=invalid_scope');

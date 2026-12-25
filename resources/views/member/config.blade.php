@@ -172,12 +172,14 @@
                                 <tr>
                                     <th>{{ $kind['caption'] }}</th>
                                     <td>
-                                        <label>
-                                            <input type="hidden" name="settings[{{ $kind['kind'] }}][web]" value="0">
-                                            <input type="checkbox" name="settings[{{ $kind['kind'] }}][web]" value="1" @checked($kind['web'])>
-                                            {{ __('In-app notifications') }}
-                                            @if ($kind['siteDefault']['web']) {{ __('(default)') }} @endif
-                                        </label>
+                                        @if (in_array('web', $kind['channels'], true))
+                                            <label>
+                                                <input type="hidden" name="settings[{{ $kind['kind'] }}][web]" value="0">
+                                                <input type="checkbox" name="settings[{{ $kind['kind'] }}][web]" value="1" @checked($kind['web'])>
+                                                {{ __('In-app notifications') }}
+                                                @if ($kind['siteDefault']['web']) {{ __('(default)') }} @endif
+                                            </label>
+                                        @endif
                                         @if (in_array('mail', $kind['channels'], true))
                                             <label>
                                                 <input type="hidden" name="settings[{{ $kind['kind'] }}][mail]" value="0">
