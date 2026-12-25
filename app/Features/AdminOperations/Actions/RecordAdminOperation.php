@@ -41,7 +41,7 @@ class RecordAdminOperation
         ]));
 
         if (! $type->hasOwnSecurityEvent()) {
-            rescue(fn () => SecurityLog::event('admin.operation', [
+            SecurityLog::event('admin.operation', [
                 'operation' => $type->value,
                 'actor' => $actor === null ? 'cli' : (int) $actor->getKey(),
                 'member_id' => $memberId,
@@ -50,7 +50,7 @@ class RecordAdminOperation
                 'screen' => $details['screen'] ?? null,
                 'items' => isset($details['items']) ? implode(' ', $details['items']) : null,
                 'count' => $details['count'] ?? null,
-            ]));
+            ]);
         }
     }
 }

@@ -69,7 +69,7 @@ class ApproveProposal
         }
 
         AiProposal::query()->whereKey($proposal->id)->update(['explanation' => null, 'posts' => json_encode(DeclineProposal::withoutQuotes($proposal))]);
-        rescue(fn () => SecurityLog::event('ai_proposal.approved', ['proposal_id' => $proposal->id, 'admin_member_id' => $actor->getKey(), 'target' => $proposal->target]));
+        SecurityLog::event('ai_proposal.approved', ['proposal_id' => $proposal->id, 'admin_member_id' => $actor->getKey(), 'target' => $proposal->target]);
 
         return DecisionResult::Done;
     }

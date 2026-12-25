@@ -19,7 +19,7 @@ class DeclineProposal
 
         // What the AI wrote and quoted about a member is of no use after the answer.
         AiProposal::query()->whereKey($proposal->id)->update(['explanation' => null, 'posts' => json_encode(self::withoutQuotes($proposal))]);
-        rescue(fn () => SecurityLog::event('ai_proposal.declined', ['proposal_id' => $proposal->id, 'admin_member_id' => $actor->getKey(), 'target' => $proposal->target]));
+        SecurityLog::event('ai_proposal.declined', ['proposal_id' => $proposal->id, 'admin_member_id' => $actor->getKey(), 'target' => $proposal->target]);
 
         return true;
     }

@@ -90,16 +90,9 @@ class AdministratorRoleTest extends TestCase
             'logging.channels.security' => ['driver' => 'single', 'path' => '/dev/null/security.log']]);
         Log::forgetChannel('security');
 
-        $failures = 0;
-        foreach ([fn () => $this->grant($other), fn () => $this->revoke($member)] as $change) {
-            try {
-                $change();
-            } catch (UnexpectedValueException) {
-                $failures++;
-            }
-        }
+        $this->assertSame(AdministratorRoleResult::Granted, $this->grant($other));
+        $this->assertSame(AdministratorRoleResult::Revoked, $this->revoke($member));
 
-        $this->assertSame(2, $failures);
         $this->assertDatabaseHas('admin_operations', ['operation' => AdminOperationType::AdministratorGranted->value, 'member_id' => $other->id]);
         $this->assertDatabaseHas('admin_operations', ['operation' => AdminOperationType::AdministratorRevoked->value, 'member_id' => $member->id]);
     }
@@ -137,7 +130,7 @@ class AdministratorRoleTest extends TestCase
             'logging.channels.security' => ['driver' => 'single', 'path' => '/dev/null/security.log']]);
         Log::forgetChannel('security');
         foreach ($operations as $operation) {
-            rescue($operation, report: false);
+            $operation();
         }
 
         $this->assertSame(array_keys($operations), AdminOperation::where('operation', '!=', AdminOperationType::AdministratorGranted)->orderBy('id')->pluck('operation')->map->value->all());
