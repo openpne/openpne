@@ -18,19 +18,25 @@ use Throwable;
 #[Singleton]
 final class AdminRows
 {
-    /** @var list<Closure(): (array{group: string, label: string|Htmlable, url: string}|null)> */
+    /** @var list<Closure(): (array{group: string|null, label: string|Htmlable, url: string, badge?: int, ahead?: bool}|null)> */
     private array $rows = [];
 
     /**
-     * @param  Closure(): (array{group: string, label: string|Htmlable, url: string}|null)  $row  read for every admin
-     *                                                                                            page; null leaves it out
+     * The closure is read for every admin page; null leaves the row out. A null group stands right under the Dashboard.
+     * `badge` is how many things wait there. `ahead` puts a group of the package's own before the panel's.
+     *
+     * @param  Closure(): (array{group: string|null, label: string|Htmlable, url: string, badge?: int, ahead?: bool}|null)  $row
      */
     public function add(Closure $row): void
     {
         $this->rows[] = $row;
     }
 
-    /** @return array<string, list<array{label: string, url: string, inApp: bool}>> by the group, as its heading reads */
+    /**
+     * By the group as its heading reads, '' for the rows of none.
+     *
+     * @return array<string, array{ahead: bool, items: non-empty-list<array{label: string, url: string, inApp: bool, badge?: int}>}>
+     */
     public function byGroup(): array
     {
         $groups = [];
@@ -38,7 +44,10 @@ final class AdminRows
             try {
                 $row = $read();
                 if ($row !== null) {
-                    $groups[$row['group']][] = self::row($row['label'], $row['url']);
+                    $group = (string) $row['group'];
+                    $item = self::row($row['label'], $row['url'], $row['badge'] ?? 0);
+                    $groups[$group]['ahead'] = ($groups[$group]['ahead'] ?? false) || ($row['ahead'] ?? false);
+                    $groups[$group]['items'][] = $item;
                 }
             } catch (Throwable $e) {
                 report($e); // a package's fault does not take the admin screens with it
@@ -51,14 +60,15 @@ final class AdminRows
     /**
      * Typed, for a label that is no text would leave every admin page blank.
      *
-     * @return array{label: string, url: string, inApp: bool}
+     * @return array{label: string, url: string, inApp: bool, badge?: int}
      */
-    private static function row(string|Stringable|Htmlable $label, string $url): array
+    private static function row(string|Stringable|Htmlable $label, string $url, int $badge): array
     {
         return [
             'label' => $label instanceof Htmlable ? html_entity_decode(strip_tags($label->toHtml())) : (string) $label,
             'url' => $url,
             'inApp' => AdminApp::serves($url),
+            ...($badge > 0 ? ['badge' => $badge] : []),
         ];
     }
 }

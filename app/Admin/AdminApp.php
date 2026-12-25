@@ -118,7 +118,7 @@ final class AdminApp
     }
 
     /**
-     * The sidebar: the way back to the site, the screens above the groups, and the groups in their order.
+     * The sidebar: the way back to the site, the screens above the groups, and the groups in their order, a package's own among them.
      *
      * @return list<array{label: string|null, items: list<array{label: string, url: string, inApp: bool, badge?: int}>}>
      */
@@ -129,12 +129,14 @@ final class AdminApp
             ->sortBy(static fn (string $screen): int => $screen::getNavigationSort())
             ->groupBy(static fn (string $screen): string => (string) $screen::getNavigationGroup());
         $added = app(AdminRows::class)->byGroup();
+        $own = array_map(__(...), self::GROUPS);
+        $ahead = array_diff(array_keys(array_filter($added, static fn (array $group): bool => $group['ahead'])), $own);
 
         $groups = [['label' => null, 'items' => [['label' => __('Back to the site'), 'url' => url('/'), 'inApp' => false]]]];
-        foreach (array_unique(['', ...array_map(__(...), self::GROUPS), ...array_keys($added)]) as $label) {
+        foreach (array_unique(['', ...$ahead, ...$own, ...array_keys($added)]) as $label) {
             $groups[] = [
                 'label' => $label === '' ? null : $label,
-                'items' => [...$screens->get($label, collect())->map(self::row(...))->values()->all(), ...($added[$label] ?? [])],
+                'items' => [...$screens->get($label, collect())->map(self::row(...))->values()->all(), ...($added[$label]['items'] ?? [])],
             ];
         }
 

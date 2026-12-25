@@ -107,9 +107,26 @@ app(AdminRows::class)->add(fn (): array => [
 ]);
 ```
 
-The group is the heading as it reads; one that is not among the five stands after them. A closure that
-returns null leaves the row out. The page's route goes under `/admin` in the `web` group, where the panel's
-gate asks for the administrator; outside either, the package has to ask itself. The sidebar opens the page with a full load.
+The group is the heading as it reads. One that is not among the five stands after them, or, with
+`'ahead' => true` on any of its rows, between the Dashboard and the five. `'group' => null` puts the row right
+under the Dashboard, with no heading. `'badge' => 3` shows how many things wait on that page, as the panel's
+own rows do; 0 shows nothing. A closure that returns null leaves the row out. It is read again for every page
+of the panel, so a count in it has to be a quick one.
+
+The page's route goes under `/admin` in the `web` group, where the panel's gate asks for the administrator;
+outside either, the package has to ask itself. The sidebar opens the page with a full load.
+
+The panel draws no frame around such a page. One that draws a header like the panel's can use the same choices:
+
+- **Log out**: a form that posts to `/admin/logout`, with the CSRF token.
+- **Language**: a post of `locale` (`ja` or `en`), with the CSRF token, to `/admin/locale/session`. It answers 204, so the page then
+  loads itself again. Under `/admin`, `app()->getLocale()` is the panel's language.
+- **Light or dark**: `light`, `dark` or `system` in `localStorage`, under `filament:theme:mode`; nothing there is `system`. The
+  name is from the time before 4.0.0-alpha.6: browsers keep an administrator's choice under it.
+
+A change to these goes into [upgrade-notes.md](../upgrade-notes.md). The rest of the panel's page is its own and changes with no such note: the
+names of the CSS variables and classes, the elements, the files of `public/build` and the props of its pages, `navigation` among them.
+Rows are added and placed with `AdminRows` alone.
 
 ## Settings order
 
