@@ -6,7 +6,7 @@ use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\GroupTalkPage;
 use App\Features\GroupTalk\GroupTalkPermissions;
 use App\Features\Member\Serializers\MemberRefSerializer;
-use App\Features\Stickers\PictureSticker;
+use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
 use App\Files\FileOwners;
 use App\Files\ImageLadder;
@@ -44,8 +44,7 @@ class GroupMessageSerializer
         return [
             'id' => $message->getKey(),
             'body' => $message->body,
-            'sticker' => $message->sticker,
-            'stickerPicture' => PictureSticker::drawn($message->pictureSticker),
+            ...SentSticker::of($message),
             'createdAt' => self::instant($message->created_at),
             'editedAt' => $message->edited_at === null ? null : self::instant($message->edited_at),
             'cursor' => (string) GroupTalkCursor::of($message),

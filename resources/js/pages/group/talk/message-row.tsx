@@ -9,8 +9,7 @@ import { EntityText } from '@/components/entity-text';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { LinkCard } from '@/components/link-card';
-import { PictureSticker } from '@/components/stickers/picture-sticker';
-import { drawsLook, Sticker } from '@/components/stickers/sticker';
+import { isSticker, SentSticker } from '@/components/stickers/sent-sticker';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Polls } from '@/components/polls/poll';
 import { Tip } from '@/components/ui/tooltip';
@@ -159,7 +158,7 @@ export function TalkMessageRow({
     const t = useT();
     const author = message.author;
     const hasBody = message.body.trim() !== '';
-    const asSticker = hasBody && (message.stickerPicture !== null || drawsLook(message.sticker));
+    const asSticker = isSticker(message);
     const row = useRef<HTMLLIElement>(null);
     // An empty vocabulary is reactions switched off: no way to add, wherever the row offers one.
     const canReact = reactions.canReact && reactions.vocabulary.length > 0;
@@ -178,15 +177,7 @@ export function TalkMessageRow({
         <>
             {/* Trimmed rather than compared to '': an upgraded body may be whitespace, and an empty
                 paragraph would leave its height behind. */}
-            {asSticker && (
-                <div className={cn(!grouped && 'mt-1')}>
-                    {message.stickerPicture !== null ? (
-                        <PictureSticker name={message.body} picture={message.stickerPicture} />
-                    ) : (
-                        <Sticker words={message.body} look={message.sticker!} className="w-50 max-w-full" />
-                    )}
-                </div>
-            )}
+            {asSticker && <SentSticker of={message} className={cn(!grouped && 'mt-1')} />}
             {hasBody && !asSticker && (
                 <p className={cn('whitespace-pre-wrap break-words', !grouped && 'mt-1')}>
                     <EntityText text={message.body} mentions={message.mentions} />

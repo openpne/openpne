@@ -9,13 +9,17 @@ use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Stickers\SentSticker;
+use App\Features\Stickers\StickerLook;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
 use App\Models\File;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\Member;
+use App\Models\Sticker;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 
 class CreateEventComment
 {
@@ -27,17 +31,19 @@ class CreateEventComment
      * claim 1. The comment lifts the event's bumped_at without a model save, so updated_at stays.
      *
      * @param  array<int, UploadedFile>  $images  attached images (slot 1..N), at most the upload cap
+     *
+     * @throws ValidationException when the picture sticker was deleted since it was picked
      */
-    public function __invoke(Member $author, GroupEvent $event, string $body, array $images = [], ?PollDraft $poll = null): GroupEventComment
+    public function __invoke(Member $author, GroupEvent $event, string $body, array $images = [], ?PollDraft $poll = null, StickerLook|Sticker|null $sticker = null): GroupEventComment
     {
         if (! GroupEventAccess::canComment($event, $author)) {
             throw new GroupEventActionException(GroupEventActionFailure::CannotComment);
         }
 
-        $comment = $this->images->compensating(function (callable $store) use ($author, $event, $body, $images, $poll): GroupEventComment {
+        $comment = $this->images->compensating(function (callable $store) use ($author, $event, $body, $images, $poll, $sticker): GroupEventComment {
             $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
-            return $this->persist($store, $author, $locked, $body, $images, $poll);
+            return $this->persist($store, $author, $locked, $body, $images, $poll, $sticker);
         });
         $event->bumped_at = $comment->created_at;
 
@@ -50,8 +56,10 @@ class CreateEventComment
      *
      * @param  callable(UploadedFile, string, int): File  $store
      * @param  array<int, UploadedFile>  $images
+     *
+     * @throws ValidationException when the picture sticker was deleted since it was picked
      */
-    public function persist(callable $store, Member $author, GroupEvent $event, string $body, array $images, ?PollDraft $poll = null): GroupEventComment
+    public function persist(callable $store, Member $author, GroupEvent $event, string $body, array $images, ?PollDraft $poll = null, StickerLook|Sticker|null $sticker = null): GroupEventComment
     {
         $number = (int) $event->comments()->max('number') + 1;
 
@@ -59,6 +67,7 @@ class CreateEventComment
             'member_id' => $author->getKey(),
             'number' => $number,
             'body' => $body,
+            ...SentSticker::columns($sticker),
         ]);
         CreatePoll::in($comment, $poll);
 

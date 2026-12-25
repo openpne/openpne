@@ -144,7 +144,7 @@ export default function GroupShow() {
                                     <Link href={`/groups/${group.id}/members/manage`} className="touch-room-2 text-link hover:underline">
                                         {t('Manage members')}
                                     </Link>
-                                    {canViewTalk && enabledFeatures.stickers && (
+                                    {enabledFeatures.stickers && (canViewTalk || recentTopics !== null || recentEvents !== null) && (
                                         <Link href={`/groups/${group.id}/stickers`} className="touch-room-2 text-link hover:underline">
                                             {t('Stickers')}
                                         </Link>

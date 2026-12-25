@@ -6,6 +6,7 @@ use App\Files\PostAttachments;
 use App\Models\Concerns\HasLinkCard;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
+use App\Models\Concerns\HasSticker;
 use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\GroupEventCommentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -14,12 +15,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['group_event_id', 'member_id', 'number', 'body'])]
+#[Fillable(['group_event_id', 'member_id', 'number', 'body', 'sticker', 'sticker_id'])]
 class GroupEventComment extends Model
 {
     use HasLinkCard;
     use HasPoll;
     use HasReactions;
+    use HasSticker;
     use StoresTimesInUtc;
 
     protected function casts(): array

@@ -8,6 +8,7 @@ import { Polls } from '@/components/polls/poll';
 import { ICON_BUTTON, ReactionAdd, RowReactionChips, type RowReactions } from '@/components/reactions/reaction-bar';
 import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
 import { rowSheetOpens } from '@/components/row/row-sheet';
+import { isSticker, SentSticker } from '@/components/stickers/sent-sticker';
 import { Timestamp } from '@/components/timestamp';
 import { yieldingName } from '@/components/ui/surface';
 import { Tip } from '@/components/ui/tooltip';
@@ -76,9 +77,13 @@ export function TimelineReplyRow({
                     <EditedMark at={reply.editedAt} />
                 </span>
             </div>
-            <p className="whitespace-pre-wrap break-words">
-                <EntityText text={reply.body} mentions={reply.mentions} tags={reply.tags} />
-            </p>
+            {isSticker(reply) ? (
+                <SentSticker of={reply} />
+            ) : (
+                <p className="whitespace-pre-wrap break-words">
+                    <EntityText text={reply.body} mentions={reply.mentions} tags={reply.tags} />
+                </p>
+            )}
             <LinkCard card={reply.linkCard} control={reply.linkCardControl} />
             <YoutubeVideos videos={reply.videos} />
             <Polls of={reply} />

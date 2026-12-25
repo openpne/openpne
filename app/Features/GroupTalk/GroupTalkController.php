@@ -147,7 +147,7 @@ class GroupTalkController extends Controller
             'talkUnreadSnapshot' => GroupMessageSerializer::unreadSnapshot($snapshot),
             // The set travels with the page so that nothing in the bundle holds a copy of it.
             'reactionVocabulary' => ReactionVocabulary::offered(),
-            'stickers' => WordSticker::offered($group, $permissions->canManage ? route('group.stickers.index', $group, absolute: false) : null),
+            'stickers' => WordSticker::offeredIn($group, $viewer),
             'openSections' => GroupPlace::openSections($group, $viewer),
             // Sent whether or not reactions are on: a late link card is reported through it too.
             'reactionsVersion' => $reactionsVersion,

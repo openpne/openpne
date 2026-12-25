@@ -407,6 +407,7 @@ export function ChatComposer({
             {panelOpen && stickers !== null && (
                 <StickerPanel
                     id={panelId}
+                    className="mb-2"
                     offered={stickers}
                     tab={tab}
                     onTab={setTab}

@@ -5,8 +5,7 @@ import { Timestamp } from '@/components/timestamp';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { Heading } from '@/components/ui/heading';
-import { PictureSticker } from '@/components/stickers/picture-sticker';
-import { drawsLook, Sticker } from '@/components/stickers/sticker';
+import { isSticker, SentSticker } from '@/components/stickers/sent-sticker';
 import { UserText } from '@/components/user-text';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { useT } from '@/lib/i18n';
@@ -30,7 +29,7 @@ export function ConversationMessageRow({
     const author = message.author;
     // Trimmed rather than compared to '': an upgraded body may be whitespace.
     const hasBody = message.body.trim() !== '';
-    const asSticker = hasBody && (message.stickerPicture !== null || drawsLook(message.sticker));
+    const asSticker = isSticker(message);
     const hasTextAbove = hasBody || Boolean(message.subject);
 
     return (
@@ -97,15 +96,7 @@ export function ConversationMessageRow({
                     )}
                     {/* A message may be nothing but pictures, and an empty paragraph would leave its
                         height behind. */}
-                    {asSticker && (
-                        <div className={cn(!grouped && 'mt-1')}>
-                            {message.stickerPicture !== null ? (
-                                <PictureSticker name={message.body} picture={message.stickerPicture} />
-                            ) : (
-                                <Sticker words={message.body} look={message.sticker!} className="w-50 max-w-full" />
-                            )}
-                        </div>
-                    )}
+                    {asSticker && <SentSticker of={message} className={cn(!grouped && 'mt-1')} />}
                     {hasBody && !asSticker && (
                         <p className={cn('whitespace-pre-wrap break-words', !grouped && 'mt-1')}>
                             <UserText text={message.body} />

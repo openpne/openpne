@@ -65,7 +65,7 @@ const event: EventDetail = {
     reactions: [{ emoji: '\u{1F44D}', count: 2, mine: false }],
 };
 
-const comment = { id: 22, number: 1, body: 'a comment', images: [], files: [], linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null, author: { id: 4, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false }, createdAt: '2026-09-19T10:05:00+09:00', deletable: false, reactions: [{ emoji: '\u{1F44D}', count: 1, mine: false }] };
+const comment = { id: 22, number: 1, body: 'a comment', images: [], files: [], sticker: null, stickerPicture: null, linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null, author: { id: 4, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false }, createdAt: '2026-09-19T10:05:00+09:00', deletable: false, reactions: [{ emoji: '\u{1F44D}', count: 1, mine: false }] };
 
 const thread: EventThread = { comments: [], total: 0, page: 1, lastPage: 1, ascending: true, hasOlder: false, hasNewer: false, olderPage: null, newerPage: null };
 
@@ -86,6 +86,7 @@ function renderShow(canComment: boolean, reactions = event.reactions, comments: 
             roster: 'open',
             isFull: false,
             ...participation,
+            stickers: null,
             reactionVocabulary: offering('\u{1F44D}'),
             renderGeneration: 'g1',
             auth: { user: { id: 3 } },

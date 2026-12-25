@@ -39,11 +39,11 @@ class FeatureRouteMiddlewarePinTest extends TestCase
         'diary.list_friend' => ['friend'],
         'timeline.friend' => ['friend'],
         'timeline.friend.rows' => ['friend'],
-        // The pictures a group's talk offers, kept from the group's pages.
-        'group.stickers.index' => ['groupTalk', 'stickers'],
-        'group.stickers.store' => ['groupTalk', 'stickers'],
-        'group.stickers.update' => ['groupTalk', 'stickers'],
-        'group.stickers.delete' => ['groupTalk', 'stickers'],
+        // The pictures a group offers, kept from the group's pages.
+        'group.stickers.index' => ['stickers'],
+        'group.stickers.store' => ['stickers'],
+        'group.stickers.update' => ['stickers'],
+        'group.stickers.delete' => ['stickers'],
         // An owner giving one of their AI accounts a group seat, from the member-config pages: the
         // screen is nobody's unit, the seat is the group unit's.
         'member.config.ai.groups.join' => ['group'],

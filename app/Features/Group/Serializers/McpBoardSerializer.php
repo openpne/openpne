@@ -6,6 +6,7 @@ namespace App\Features\Group\Serializers;
 
 use App\Features\Polls\Serializers\McpPollSerializer;
 use App\Features\Reactions\Serializers\McpReactionSerializer;
+use App\Features\Stickers\StickerKind;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupTopic;
@@ -19,7 +20,7 @@ final class McpBoardSerializer
 {
     /**
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions
-     * @return array{id: int, number: int, body: string, poll: array<string, mixed>|null, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string, reactions: list<array<string, mixed>>}
+     * @return array{id: int, number: int, body: string, sticker: string|null, poll: array<string, mixed>|null, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string, reactions: list<array<string, mixed>>}
      */
     public static function comment(GroupTopicComment|GroupEventComment $comment, Member $viewer, array $reactions): array
     {
@@ -27,6 +28,7 @@ final class McpBoardSerializer
             'id' => (int) $comment->getKey(),
             'number' => (int) $comment->number,
             'body' => $comment->body,
+            'sticker' => StickerKind::of($comment)?->value,
             'poll' => McpPollSerializer::of($comment, $viewer),
             'imageCount' => (int) $comment->pictures_count,
             'fileCount' => (int) $comment->non_pictures_count,
@@ -74,6 +76,7 @@ final class McpBoardSerializer
             'id' => $schema->integer()->required(),
             'number' => $schema->integer()->required(),
             'body' => $schema->string()->required(),
+            'sticker' => StickerKind::schema($schema)->required(),
             'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
             'imageCount' => $schema->integer()->required(),
             'fileCount' => $schema->integer()->required(),

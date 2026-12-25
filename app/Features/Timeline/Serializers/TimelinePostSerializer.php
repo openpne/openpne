@@ -3,6 +3,7 @@
 namespace App\Features\Timeline\Serializers;
 
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Stickers\SentSticker;
 use App\Features\Timeline\TimelineAccess;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
@@ -49,6 +50,7 @@ class TimelinePostSerializer
         return [
             'id' => $post->getKey(),
             'body' => $post->body,
+            ...SentSticker::of($post),
             // No display name travels with a range: the body already carries it, frozen at post time.
             'mentions' => $post->mentions->map(fn (TimelinePostMention $mention): array => [
                 'memberId' => $mention->member_id,

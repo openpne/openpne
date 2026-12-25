@@ -49,10 +49,10 @@ final class TimelineAccess
         return self::offersEdit($viewer, $post) && self::canViewThread($viewer, $post);
     }
 
-    /** {@see canEdit()} for a row already drawn to the viewer, without asking its audience again per row. */
+    /** {@see canEdit()} for a row already drawn to the viewer, without asking its audience again per row. A picture sticker's body is the picture's name, which its sender never wrote. */
     public static function offersEdit(?Member $viewer, TimelinePost $post): bool
     {
-        return $viewer !== null && $viewer->is($post->member) && TimelinePosting::enabled();
+        return $viewer !== null && $viewer->is($post->member) && $post->sticker_id === null && TimelinePosting::enabled();
     }
 
     /** An administrator deletes only what they can read, so the role opens no post its author closed to them. */

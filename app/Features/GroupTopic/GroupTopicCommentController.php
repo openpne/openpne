@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupTopic\StoreTopicCommentRequest;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
+use App\Models\Sticker;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,9 +22,10 @@ class GroupTopicCommentController extends Controller
     public function store(StoreTopicCommentRequest $request, int $topic, CreateTopicComment $action): RedirectResponse
     {
         $found = GroupTopic::findOrFail($topic);
+        $sticker = $request->sticker($found->group);
 
         try {
-            $action($this->viewer(), $found, $request->validated('body'), $request->file('images', []), $request->pollDraft());
+            $action($this->viewer(), $found, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->file('images', []), $request->pollDraft(), $sticker);
         } catch (GroupTopicActionException) {
             abort(404);
         }

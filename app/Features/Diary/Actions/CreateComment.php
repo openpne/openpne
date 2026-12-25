@@ -5,12 +5,16 @@ namespace App\Features\Diary\Actions;
 use App\Features\Diary\Events\DiaryCommentPosted;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Stickers\SentSticker;
+use App\Features\Stickers\StickerLook;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
+use App\Models\Sticker;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 
 class CreateComment
 {
@@ -21,10 +25,12 @@ class CreateComment
      * empty thread has no comment row to serialize on (docs/internals/diary.md, "Comment numbering").
      *
      * @param  array<int, UploadedFile>  $images  attached images, at most the upload cap
+     *
+     * @throws ValidationException when the picture sticker was deleted since it was picked
      */
-    public function __invoke(Member $author, Diary $diary, string $body, array $images = [], ?PollDraft $poll = null): DiaryComment
+    public function __invoke(Member $author, Diary $diary, string $body, array $images = [], ?PollDraft $poll = null, StickerLook|Sticker|null $sticker = null): DiaryComment
     {
-        return $this->images->compensating(function (callable $store) use ($author, $diary, $body, $images, $poll): DiaryComment {
+        return $this->images->compensating(function (callable $store) use ($author, $diary, $body, $images, $poll, $sticker): DiaryComment {
             Diary::whereKey($diary->getKey())->lockForUpdate()->first();
 
             $number = (int) $diary->comments()->max('number') + 1;
@@ -33,6 +39,7 @@ class CreateComment
                 'member_id' => $author->getKey(),
                 'number' => $number,
                 'body' => $body,
+                ...SentSticker::columns($sticker),
             ]);
             CreatePoll::in($comment, $poll);
 

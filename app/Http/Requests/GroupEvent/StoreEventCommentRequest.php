@@ -6,6 +6,7 @@ use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Polls\PollDraft;
 use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
+use App\Http\Requests\Concerns\SendsSticker;
 use App\Models\GroupEvent;
 use App\Models\Member;
 use App\Rules\MaxBytes;
@@ -17,6 +18,8 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class StoreEventCommentRequest extends FormRequest
 {
+    use SendsSticker;
+
     // Bytes, not characters, equal to the TEXT column MySQL enforces at insert.
     private const BODY_MAX_BYTES = 65535;
 

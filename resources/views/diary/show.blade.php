@@ -108,7 +108,7 @@
                         <div class="body">
                             @include('group-topic._images', ['images' => $comment->images])
                             @include('group-topic._files', ['images' => $comment->images])
-                            <p class="text"><x-user-text :value="$comment->body" /></p>
+                            <p class="text">@if ($comment->pictureSticker?->file)<x-classic.picture-sticker :message="$comment" />@else<x-user-text :value="$comment->body" />@endif</p>
                             <x-link-card :record="$comment" />
                         </div>
                         <x-classic.reactions :item="$comment" :chips="$commentReactions[$comment->getKey()] ?? []" :friends="$commentFriendReactors[$comment->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="diary.comment.reactions" :params="$comment" :can-react="true" :can-list="true" />

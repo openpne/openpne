@@ -6,6 +6,7 @@ use App\Files\PostAttachments;
 use App\Models\Concerns\HasLinkCard;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
+use App\Models\Concerns\HasSticker;
 use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\GroupMessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -23,6 +24,7 @@ class GroupMessage extends Model
     use HasLinkCard;
     use HasPoll;
     use HasReactions;
+    use HasSticker;
     use StoresTimesInUtc;
 
     protected function casts(): array
@@ -61,11 +63,5 @@ class GroupMessage extends Model
     public function pictures(): HasMany
     {
         return PostAttachments::pictures($this->images());
-    }
-
-    /** @return BelongsTo<Sticker, $this> The registered picture it was sent as; `sticker` is the look of one made of words. */
-    public function pictureSticker(): BelongsTo
-    {
-        return $this->belongsTo(Sticker::class, 'sticker_id');
     }
 }
