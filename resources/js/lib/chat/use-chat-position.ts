@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { arrivalsAfter, type ChatSeenMark } from './arrivals.ts';
+import { outOfSightWhileTyping } from './composer.ts';
 import type { ChatStreamRow } from './types';
 import type { useChatStream } from './use-chat-stream.ts';
 
@@ -9,9 +10,27 @@ const HIGHLIGHT_MS = 2_000;
 
 const rowOf = (attribute: string, id: number): Element | null => document.querySelector(`[${attribute}="${id}"]`);
 
-export const atFoot = (): boolean => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - NEAR_BOTTOM_PX;
+/**
+ * While the keyboard is up the foot is where the last message meets the composer. The page's own height
+ * and the window's do not tell it: the keyboard shrinks neither, so a reader as far up as the keyboard is
+ * high would still count as at the foot, and the page's end can lie below a short conversation.
+ */
+export const atFoot = (): boolean => {
+    const hidden = outOfSightWhileTyping();
 
-const toFoot = (): void => window.scrollTo({ top: document.documentElement.scrollHeight });
+    return hidden === null
+        ? window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - NEAR_BOTTOM_PX
+        : hidden <= NEAR_BOTTOM_PX;
+};
+
+const toFoot = (): void => {
+    const hidden = outOfSightWhileTyping();
+    if (hidden === null) {
+        window.scrollTo({ top: document.documentElement.scrollHeight });
+    } else if (hidden > 0) {
+        window.scrollBy({ top: hidden });
+    }
+};
 
 type Move = { target: 'unread' | 'bottom'; from: number } | { target: 'row'; id: number; from: number };
 

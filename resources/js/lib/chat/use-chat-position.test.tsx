@@ -27,6 +27,7 @@ beforeEach(() => {
 afterEach(() => {
     cleanup();
     document.body.innerHTML = '';
+    Reflect.deleteProperty(document.documentElement, 'getBoundingClientRect');
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -181,4 +182,57 @@ test('older messages that land after the reader wrote do not take them off their
     rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4)] }) });
     expect(window.scrollBy).not.toHaveBeenCalled();
     expect(window.scrollTo).toHaveBeenCalledWith({ top: 6000 });
+});
+
+/** A screen of 800 with a keyboard over its lower 300, and a conversation that ends at `end` on it above a composer at 440. */
+const writing = (end: number) => {
+    const rect = (top: number, bottom: number) => () => ({ top, bottom }) as DOMRect;
+    document.body.innerHTML += '<div data-end style="position: static"></div><form data-composer><textarea></textarea></form>';
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
+    vi.stubGlobal('innerHeight', 800);
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { scale: 1, height: 500, pageTop: 0, offsetTop: 0 }));
+    document.documentElement.getBoundingClientRect = rect(0, 1000);
+    const last = document.querySelector('[data-end]')!;
+    last.getBoundingClientRect = rect(0, end);
+    document.querySelector('form')!.getBoundingClientRect = rect(440, 500);
+    document.querySelector('textarea')!.focus();
+
+    return (to: number) => {
+        last.getBoundingClientRect = rect(0, to);
+    };
+};
+
+test('with the keyboard up, a reader less than its height above the foot is left where they are', () => {
+    const { result, rerender } = position(stream());
+    const ends = writing(440 + 200);
+    height = 850;
+    fireEvent.scroll(window);
+    vi.mocked(window.scrollTo).mockClear();
+
+    ends(440 + 240);
+    height = 890;
+    rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4)] }) });
+
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(window.scrollBy).not.toHaveBeenCalled();
+    expect([result.current.arrivals, result.current.atEnd]).toEqual([1, false]);
+});
+
+test('with the keyboard up, what arrives moves a reader at the foot only as far as the composer hides it', () => {
+    const { result, rerender } = position(stream());
+    const ends = writing(300);
+    fireEvent.scroll(window);
+    vi.mocked(window.scrollTo).mockClear();
+
+    ends(340);
+    height = 1040;
+    rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4)] }) });
+    expect(window.scrollBy).not.toHaveBeenCalled();
+
+    ends(470);
+    height = 1170;
+    rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4), message(5)] }) });
+    expect(window.scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 30 });
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(result.current.atEnd).toBe(true);
 });
