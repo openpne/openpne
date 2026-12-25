@@ -10,6 +10,7 @@ use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\MarkDirectMessagesReadTool;
 use App\Mcp\Tools\ReadDirectMessagesTool;
+use App\Mcp\Tools\ReadMemberProfileTool;
 use App\Mcp\Tools\SendDirectMessageTool;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageFile;
@@ -128,6 +129,28 @@ class DirectMessageToolsTest extends McpTestCase
         }
 
         $this->assertDatabaseCount('direct_messages', 0);
+    }
+
+    public function test_an_ai_account_does_not_answer_a_member_its_owner_blocks(): void
+    {
+        $owner = Member::factory()->create();
+        $agent = Member::factory()->aiAccount($owner)->create();
+        $blocked = Member::factory()->create();
+        // Written before the block, so only the block stands between the two.
+        $this->deliver($blocked, $agent, 'hello');
+        DB::table('member_blocks')->insert(['blocker_id' => $owner->getKey(), 'blocked_id' => $blocked->getKey(), 'created_at' => now()]);
+
+        $this->acting($agent);
+        OpenPneServer::tool(SendDirectMessageTool::class, ['member_id' => $blocked->getKey(), 'body' => 'answer'])
+            ->assertHasErrors(['No such conversation']);
+        $this->assertDatabaseCount('direct_messages', 1);
+
+        $this->acting($blocked);
+        OpenPneServer::tool(SendDirectMessageTool::class, ['member_id' => $agent->getKey(), 'body' => 'again'])
+            ->assertHasErrors(['No such conversation']);
+        OpenPneServer::tool(ReadMemberProfileTool::class, ['member_id' => $agent->getKey()])
+            ->assertHasErrors(['No such member']);
+        $this->assertDatabaseCount('direct_messages', 1);
     }
 
     public function test_sends_are_counted_per_member_before_the_recipient_is_looked_at(): void

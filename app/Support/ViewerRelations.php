@@ -99,9 +99,20 @@ final class ViewerRelations
             return;
         }
 
+        $viewerIds = BlockLookup::idsBlockedAs($viewer);
+        $viewersOwnerId = BlockLookup::ownerIdOf($viewer);
+
         $blocking = DB::table('member_blocks')
-            ->whereIn('blocked_id', BlockLookup::idsBlockedAs($viewer))
+            ->whereIn('blocked_id', $viewerIds)
             ->whereIntegerInRaw('blocker_id', $ids)
+            ->select('blocker_id')
+            // An AI account blocks whoever its owner blocks, but for the owner's own accounts.
+            ->union(DB::table('members')
+                ->join('member_blocks', 'member_blocks.blocker_id', '=', 'members.owner_member_id')
+                ->whereIn('member_blocks.blocked_id', $viewerIds)
+                ->whereIntegerInRaw('members.id', $ids)
+                ->when($viewersOwnerId, fn ($q) => $q->where('members.owner_member_id', '!=', $viewersOwnerId))
+                ->select('members.id'))
             ->pluck('blocker_id');
 
         $this->fill($this->blocks, $viewer, $ids, $this->set($blocking));
@@ -113,8 +124,18 @@ final class ViewerRelations
      */
     public function warmEveryBlockOf(Member $viewer): void
     {
+        $viewerIds = BlockLookup::idsBlockedAs($viewer);
+        $viewersOwnerId = BlockLookup::ownerIdOf($viewer);
+
         $this->blockers[$viewer->getKey()] ??= $this->set(
-            DB::table('member_blocks')->whereIn('blocked_id', BlockLookup::idsBlockedAs($viewer))->pluck('blocker_id'),
+            DB::table('member_blocks')->whereIn('blocked_id', $viewerIds)->select('blocker_id')
+                // An AI account blocks whoever its owner blocks, but for the owner's own accounts.
+                ->union(DB::table('members')
+                    ->join('member_blocks', 'member_blocks.blocker_id', '=', 'members.owner_member_id')
+                    ->whereIn('member_blocks.blocked_id', $viewerIds)
+                    ->when($viewersOwnerId, fn ($q) => $q->where('members.owner_member_id', '!=', $viewersOwnerId))
+                    ->select('members.id'))
+                ->pluck('blocker_id'),
         );
     }
 
