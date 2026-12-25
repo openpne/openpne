@@ -40,6 +40,7 @@ export interface GroupAbout {
     admin: GroupStaffRef | null;
     subAdmins: GroupStaffRef[];
     registerPolicy: string; // a translation key
+    readAccess: string | null; // a translation key; null with the talk and both boards off
 }
 
 export type CommunityRoleSlug = 'member' | 'sub_admin' | 'admin';

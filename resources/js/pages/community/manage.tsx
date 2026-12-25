@@ -36,12 +36,12 @@ export default function CommunityManage() {
         router.post(`/groups/${group.id}/members/${path}`, { member_id: memberId, page: members.meta.currentPage }, { preserveScroll: true });
 
     const appoint = async (member: CommunityMemberRow) => {
-        if (await confirm({ title: t('Appoint :name as a sub-administrator of this %community%?', { name: member.name }), confirmLabel: t('Appoint') })) {
+        if (await confirm({ title: t('Appoint :name as a sub-administrator of this %community%?', { name: member.name }), confirmLabel: t('Make sub-admin') })) {
             post('appoint', member.id);
         }
     };
     const demote = async (member: CommunityMemberRow) => {
-        if (await confirm({ title: t("Demote :name from this %community%'s sub-administrator?", { name: member.name }), confirmLabel: t('Demote') })) {
+        if (await confirm({ title: t("Demote :name from this %community%'s sub-administrator?", { name: member.name }), confirmLabel: t('Remove as sub-admin') })) {
             post('demote', member.id);
         }
     };
@@ -75,19 +75,14 @@ export default function CommunityManage() {
                                     otherwise a badge eats the name's width on narrow screens. */}
                                 <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
                                     {!isMember && <RoleBadge role={member.role} />}
-                                    {isMember && (
-                                        <Button type="button" size="sm" variant="secondary" onClick={() => drop(member)}>
-                                            {t('Drop this member')}
-                                        </Button>
-                                    )}
                                     {viewerRole === 'admin' && isMember && member.id !== pendingAdminId && (
-                                        <Button type="button" size="sm" onClick={() => appoint(member)}>
-                                            {t('Appoint')}
+                                        <Button type="button" size="sm" variant="secondary" onClick={() => appoint(member)}>
+                                            {t('Make sub-admin')}
                                         </Button>
                                     )}
                                     {viewerRole === 'admin' && member.role === 'sub_admin' && (
                                         <Button type="button" size="sm" variant="secondary" onClick={() => demote(member)}>
-                                            {t('Demote')}
+                                            {t('Remove as sub-admin')}
                                         </Button>
                                     )}
                                     {viewerRole === 'admin' && member.id === pendingAdminId && (
@@ -100,7 +95,12 @@ export default function CommunityManage() {
                                     )}
                                     {viewerRole === 'admin' && member.role !== 'admin' && member.id !== pendingAdminId && (
                                         <Button type="button" size="sm" variant="secondary" onClick={() => setNominee(member)}>
-                                            {t('Transfer')}
+                                            {t('Transfer admin role')}
+                                        </Button>
+                                    )}
+                                    {isMember && (
+                                        <Button type="button" size="sm" variant="secondary" onClick={() => drop(member)}>
+                                            {t('Drop this member')}
                                         </Button>
                                     )}
                                 </div>

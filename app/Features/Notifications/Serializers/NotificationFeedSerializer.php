@@ -146,6 +146,7 @@ class NotificationFeedSerializer
             'diary_commented', 'group_topic_commented', 'group_event_commented' => $data['commenter_id'] ?? null,
             'timeline_replied' => $data['replier_id'] ?? null,
             'group_joined' => $data['new_member_id'] ?? null,
+            'group_join_approved' => $data['approver_id'] ?? null,
             'group_admin_transfer_requested', 'group_join_requested' => $data['requester_id'] ?? null,
             'group_sub_admin_appointed' => $data['appointer_id'] ?? null,
             'diary_posted', 'group_talk_mention', 'group_talk_new_message', 'group_topic_posted', 'group_event_posted', 'timeline_mentioned', 'timeline_posted' => $data['author_id'] ?? null,

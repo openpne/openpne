@@ -52,8 +52,8 @@ const row = { imageUrl: null, avatarColor: null, isAi: false };
 
 test.each([
     ['Drop this member', 'drop', 7],
-    ['Appoint', 'appoint', 7],
-    ['Demote', 'demote', 8],
+    ['Make sub-admin', 'appoint', 7],
+    ['Remove as sub-admin', 'demote', 8],
 ])('%s sends the page the member was listed on', async (label, path, memberId) => {
     inertia.page = {
         url: '/groups/2/members/manage?page=2',
@@ -92,7 +92,7 @@ test('Transfer asks in a dialog and sends the note with the page the member was 
     };
     renderWithProviders(<CommunityManage />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Transfer admin role' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Please\nthanks' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Transfer' }));
@@ -120,11 +120,11 @@ test('a note drafted for one nominee is not carried to the next', async () => {
     };
     renderWithProviders(<CommunityManage />);
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Transfer' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Transfer admin role' })[0]!);
     fireEvent.change(within(await screen.findByRole('dialog')).getByRole('textbox'), { target: { value: 'only for Aoi' } });
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    fireEvent.click(screen.getAllByRole('button', { name: 'Transfer' })[1]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Transfer admin role' })[1]!);
 
     expect((within(await screen.findByRole('dialog')).getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
 });

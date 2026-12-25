@@ -9,7 +9,7 @@ import { CivilDate, Timestamp } from '@/components/timestamp';
 import { BoardStamp, EventBoardStamp } from '@/pages/community/board-stamp';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
-import { membersPhrase, unreadMessagesPhrase } from '@/lib/count-phrase';
+import { joinRequestsPhrase, membersPhrase, unreadMessagesPhrase } from '@/lib/count-phrase';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
 import type { PersonTile, PageProps } from '@/types';
@@ -39,6 +39,7 @@ interface GroupShowProps extends PageProps {
     canManage: boolean;
     canJoin: boolean;
     canLeave: boolean;
+    pendingRequests: number; // 0 for anyone but the admin, who alone may answer them
     members: PersonTile[];
     categoryGroups: (HomeGroup & { memberCount: number })[];
     recentTopics: TopicSummary[] | null; // null → the viewer may not read the boards
@@ -57,7 +58,7 @@ export default function GroupShow() {
     const t = useT();
     const confirm = useConfirm();
     const {
-        group, viewerRole, isPending, isTransferNominee, transferNote, canManage, canJoin, canLeave, members,
+        group, viewerRole, isPending, isTransferNominee, transferNote, canManage, canJoin, canLeave, pendingRequests, members,
         categoryGroups, recentTopics, canPostTopic, recentEvents, canPostEvent, canViewTalk,
         talkPreview, talkUnread, recentPhotos, about, enabledFeatures,
     } = usePage<GroupShowProps>().props;
@@ -150,8 +151,9 @@ export default function GroupShow() {
                                         </Link>
                                     )}
                                     {viewerRole === 'admin' && (
-                                        <Link href={`/groups/${group.id}/members/pending`} className="touch-room-2 text-link hover:underline">
+                                        <Link href={`/groups/${group.id}/members/pending`} className="touch-room-2 inline-flex items-center gap-1.5 text-link hover:underline">
                                             {t('Pending members')}
+                                            <CountPill count={pendingRequests} label={joinRequestsPhrase(t, pendingRequests)} />
                                         </Link>
                                     )}
                                 </div>

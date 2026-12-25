@@ -148,6 +148,20 @@ class GroupManageRoutesTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('canManage', false));
     }
 
+    public function test_the_group_page_counts_waiting_requests_for_the_admin_alone(): void
+    {
+        $group = Group::factory()->approval()->create();
+        $admin = $this->join($group, GroupRole::Admin);
+        $sub = $this->join($group, GroupRole::SubAdmin);
+        $applicants = Member::factory()->count(2)->create();
+        $group->applicants()->attach($applicants);
+
+        $this->actingAs($admin)->get(route('group.show', $group))->assertInertia(fn ($page) => $page->where('pendingRequests', 2));
+        foreach ([$sub, $applicants[0]] as $other) {
+            $this->actingAs($other)->get(route('group.show', $group))->assertInertia(fn ($page) => $page->where('pendingRequests', 0));
+        }
+    }
+
     public function test_transfer_confirm_redirects_to_manage_for_a_valid_target_and_404s_for_invalid(): void
     {
         $group = Group::factory()->create();

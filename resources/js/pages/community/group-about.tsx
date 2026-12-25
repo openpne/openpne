@@ -40,6 +40,12 @@ export function GroupAbout({ about }: { about: GroupAboutData }) {
             )}
             <dt className={term}>{t('Join policy')}</dt>
             <dd>{t(about.registerPolicy)}</dd>
+            {about.readAccess !== null && (
+                <>
+                    <dt className={term}>{t('Visibility')}</dt>
+                    <dd>{t(about.readAccess)}</dd>
+                </>
+            )}
             <dt className={term}>{t('Date Created')}</dt>
             <dd>
                 <CivilDate value={about.createdOn} />

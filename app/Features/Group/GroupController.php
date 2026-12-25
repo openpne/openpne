@@ -147,6 +147,7 @@ class GroupController extends Controller
                     canManage: $canManage,
                     canJoin: $canJoin,
                     canLeave: $canLeave,
+                    pendingRequests: $role === GroupRole::Admin ? $found->applicants()->count() : 0,
                     members: $sidebarMembers,
                     recentTopics: $topics,
                     canPostTopic: $canPostTopic,
@@ -331,6 +332,7 @@ class GroupController extends Controller
     public function save(GroupRequest $request, CreateGroup $create, UpdateGroup $update): RedirectResponse
     {
         $group = $this->optionalGroupFrom($request);
+        $created = $group === null;
 
         try {
             if ($group === null) {
@@ -345,7 +347,7 @@ class GroupController extends Controller
         }
 
         return $this->redirectToShow($group)
-            ->with('status', __('%Community% settings saved.'));
+            ->with('status', $created ? __('%Community% created.') : __('%Community% settings saved.'));
     }
 
     public function showJoin(Request $request): View|RedirectResponse

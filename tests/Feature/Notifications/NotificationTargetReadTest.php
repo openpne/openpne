@@ -27,6 +27,7 @@ use App\Notifications\Friend\FriendRequestedNotification;
 use App\Notifications\Group\AdminTransferRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
 use App\Notifications\Group\GroupJoinRequestedNotification;
+use App\Notifications\Group\JoinRequestApprovedNotification;
 use App\Notifications\Group\SubAdminAppointedNotification;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
@@ -185,6 +186,7 @@ class NotificationTargetReadTest extends TestCase
         return match ($class) {
             AdminTransferRequestedNotification::class => $this->groupScenario($class, $viewer, 'group_admin_transfer_requested'),
             GroupJoinedNotification::class => $this->groupScenario($class, $viewer, 'group_joined'),
+            JoinRequestApprovedNotification::class => $this->groupScenario($class, $viewer, 'group_join_approved'),
             SubAdminAppointedNotification::class => $this->groupScenario($class, $viewer, 'group_sub_admin_appointed'),
             GroupJoinRequestedNotification::class => $this->joinRequestScenario($class, $viewer),
 

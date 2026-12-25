@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Pagination } from '@/components/pagination';
 import { RequestNoteText } from '@/components/request-note-text';
 import { Button } from '@/components/ui/button';
@@ -28,10 +29,18 @@ interface PendingProps extends PageProps {
 
 export default function CommunityPending() {
     const t = useT();
+    const confirm = useConfirm();
     const { group, applicants } = usePage<PendingProps>().props;
 
     const act = (path: 'approve' | 'decline', memberId: number) =>
         router.post(`/groups/${group.id}/members/${path}`, { member_id: memberId, page: applicants.meta.currentPage }, { preserveScroll: true });
+
+    // The applicant is not told, and would have to ask again.
+    const decline = async (applicant: Applicant) => {
+        if (await confirm({ title: t("Decline :name's request to join?", { name: applicant.name }), confirmLabel: t('Decline'), danger: true })) {
+            act('decline', applicant.id);
+        }
+    };
 
     return (
         <>
@@ -59,7 +68,7 @@ export default function CommunityPending() {
                                     <Button type="button" size="sm" onClick={() => act('approve', applicant.id)}>
                                         {t('Approve')}
                                     </Button>
-                                    <Button type="button" size="sm" variant="secondary" onClick={() => act('decline', applicant.id)}>
+                                    <Button type="button" size="sm" variant="secondary" onClick={() => decline(applicant)}>
                                         {t('Decline')}
                                     </Button>
                                 </ListRow>
