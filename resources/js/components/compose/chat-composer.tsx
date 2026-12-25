@@ -343,13 +343,14 @@ export function ChatComposer({
             // Flush with the screen's foot, with the home-indicator strip taken as the last of its own
             // padding: stuck at that strip's height instead, the bar would have the conversation
             // scrolling through the band under it.
+            data-composer
             className={cn(
                 // The card's own edges, from the card: below lg both run to the screen, at lg both
                 // come back inside the frame — they are one surface split by a border, not two.
                 BLEED_EDGES,
                 // The transition is for the bottom bar leaving when someone writes: the var
                 // jumps, but the length it computes to is what animates.
-                'sticky bottom-screen z-10 border-t border-border bg-background px-3 pt-2 pb-offset-2 transition-[padding-bottom] duration-200 motion-reduce:transition-none sm:px-4',
+                'sticky bottom-keyboard z-10 border-t border-border bg-background px-3 pt-2 pb-offset-2 transition-[padding-bottom] duration-200 motion-reduce:transition-none sm:px-4',
                 dragging && 'ring-2 ring-ring ring-inset',
             )}
         >
