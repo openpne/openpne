@@ -2,9 +2,11 @@ import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 
 const TYPED_IN = 'textarea, select, input:not([type="button"], [type="submit"], [type="reset"], [type="file"], [type="checkbox"], [type="radio"], [type="range"]), [contenteditable="true"]';
 
-/** What an overlay was opened from: what holds the focus as it opens. */
-export function focusHolder(): HTMLElement | null {
-    return document.activeElement instanceof HTMLElement ? document.activeElement : null;
+/** What holds the focus; null where nothing does, as after a press on a button in Safari. */
+export function focused(): HTMLElement | null {
+    const active = document.activeElement;
+
+    return active instanceof HTMLElement && active !== document.body ? active : null;
 }
 
 /**

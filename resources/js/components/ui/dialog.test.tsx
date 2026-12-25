@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useRef, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { Dialog, DialogContent, DialogTitle } from './dialog';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './dialog';
 import { renderWithProviders } from '@/lib/test-render';
 
 afterEach(() => {
@@ -74,6 +74,55 @@ test('a field gets the focus back from a keyboard, not under a finger', async ()
 
     underFinger();
     await openFrom(body);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.activeElement).toBe(document.body);
+});
+
+test('opened by a press that took no focus, as in Safari, a trigger still gets it and an answer still moves it on', async () => {
+    const { unmount } = renderWithProviders(
+        <Dialog>
+            <DialogTrigger>Change</DialogTrigger>
+            <DialogContent aria-describedby={undefined}>
+                <DialogTitle>Change</DialogTitle>
+            </DialogContent>
+        </Dialog>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change' })));
+    unmount();
+
+    renderWithProviders(<Page />);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit' })));
+});
+
+function FieldAfter() {
+    const [open, setOpen] = useState(false);
+    const field = useRef<HTMLInputElement>(null);
+
+    return (
+        <>
+            <input ref={field} aria-label="Address" onKeyDown={() => setOpen(true)} />
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent aria-describedby={undefined} focusAfter={field}>
+                    <DialogTitle>Check</DialogTitle>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
+test('a field that is also the place to go next stays without the focus under a finger', async () => {
+    underFinger();
+    renderWithProviders(<FieldAfter />);
+    const field = screen.getByLabelText('Address');
+    field.focus();
+    fireEvent.keyDown(field);
+    await waitFor(() => expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await new Promise((resolve) => setTimeout(resolve, 20));

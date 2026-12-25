@@ -2,7 +2,7 @@ import { type ComponentProps, type RefObject, useRef } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { Tip } from '@/components/ui/tooltip';
-import { focusHolder, returnFocus } from '@/lib/return-focus';
+import { focused, returnFocus } from '@/lib/return-focus';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { cn } from '@/lib/utils';
 
@@ -54,7 +54,7 @@ export function DialogContent({
                     className,
                 )}
                 onOpenAutoFocus={(event) => {
-                    opener.current = focusHolder();
+                    opener.current = focused();
                     onOpenAutoFocus?.(event);
                 }}
                 onCloseAutoFocus={(event) => {
@@ -64,9 +64,12 @@ export function DialogContent({
                     }
                     if (returnFocus(opener.current)) {
                         event.preventDefault();
-                    } else if (focusAfter?.current) {
+                    } else if (focusAfter?.current && opener.current?.isConnected === false) {
                         event.preventDefault();
                         focusAfter.current.focus();
+                    } else if (returnFocus(focusAfter?.current ?? null)) {
+                        // The opener is unknown, disabled for now or a field: the same place, but without a phone's keyboard.
+                        event.preventDefault();
                     }
                 }}
                 {...props}

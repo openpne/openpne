@@ -7,7 +7,7 @@ import { Spinner } from '@/components/spinner';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Heading } from '@/components/ui/heading';
 import { useT } from '@/lib/i18n';
-import { focusHolder, returnFocus } from '@/lib/return-focus';
+import { focused, returnFocus } from '@/lib/return-focus';
 import { fingerDown, useReleaseSwallow } from '@/lib/use-release-swallow';
 import type { ReactorGroup } from '@/lib/reactions/types';
 
@@ -27,7 +27,7 @@ export function ReactorsDialog({
 }) {
     const t = useT();
     const [groups, setGroups] = useState<ReactorGroup[] | null>(null);
-    const [opener] = useState(() => returnFocusTo ?? focusHolder());
+    const [opener] = useState(() => returnFocusTo ?? focused());
     // A chip's long press opens this with the finger still down, and its lifting lands a click on whatever the dialog now covers.
     const [byPress] = useState(fingerDown);
     const stillReleasing = useReleaseSwallow(byPress);

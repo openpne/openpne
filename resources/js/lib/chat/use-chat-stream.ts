@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { xsrfHeader } from '@/lib/csrf';
 import { consumeHistoryRestore } from '@/lib/history-restore';
-import { focused, raiseHttpFailure, raiseUnanswered } from '@/lib/http-exception';
+import { raiseHttpFailure, raiseUnanswered } from '@/lib/http-exception';
+import { focused } from '@/lib/return-focus';
 import {
     applied,
     applyReaction,

@@ -1,5 +1,5 @@
 import { Check, Copy, Ellipsis, Lock, LockOpen, Send, Trash2 } from 'lucide-react';
-import { type CSSProperties, useContext, useState } from 'react';
+import { type CSSProperties, useContext, useRef, useState } from 'react';
 import { Avatar } from '@/components/avatar';
 import { useConfirm } from '@/components/confirm-dialog';
 import { VotersDialog } from '@/components/polls/voters-dialog';
@@ -158,6 +158,7 @@ function PollMenu({ poll, onNote, onClose, onReopen, onRemove }: { poll: PollDat
     const t = useT();
     const confirm = useConfirm();
     const postHere = useContext(PostHere);
+    const trigger = useRef<HTMLButtonElement>(null);
 
     const copy = async () => {
         try {
@@ -169,7 +170,7 @@ function PollMenu({ poll, onNote, onClose, onReopen, onRemove }: { poll: PollDat
         }
     };
     const remove = async () => {
-        if (await confirm({ title: t('Delete this poll?'), description: t('Its votes are deleted too. The post stays.'), confirmLabel: t('Delete'), danger: true })) {
+        if (await confirm({ title: t('Delete this poll?'), description: t('Its votes are deleted too. The post stays.'), confirmLabel: t('Delete'), danger: true, opener: trigger.current })) {
             await onRemove();
         }
     };
@@ -177,6 +178,7 @@ function PollMenu({ poll, onNote, onClose, onReopen, onRemove }: { poll: PollDat
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
+                ref={trigger}
                 aria-label={t('Poll actions')}
                 title={t('Poll actions')}
                 className="-mt-1.5 -mr-1.5 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
