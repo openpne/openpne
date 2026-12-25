@@ -14,5 +14,7 @@ class GroupJoined implements ShouldDispatchAfterCommit
     public function __construct(
         public readonly Group $group,
         public readonly Member $member,
+        /** The administrator who approved the request; null when the member joined without one. */
+        public readonly ?Member $approver = null,
     ) {}
 }

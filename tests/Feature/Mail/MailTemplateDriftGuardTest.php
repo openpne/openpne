@@ -27,6 +27,7 @@ use App\Notifications\Friend\FriendRequestAcceptedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
 use App\Notifications\Group\GroupJoinRequestedNotification;
+use App\Notifications\Group\JoinRequestApprovedNotification;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
@@ -120,6 +121,7 @@ class MailTemplateDriftGuardTest extends TestCase
             [new EventParticipationNotification((int) $event->getKey(), (int) $sender->getKey(), true), $recipient],
             [new GroupJoinedNotification($group, $sender), $recipient],
             [new GroupJoinRequestedNotification($group, $sender), $recipient],
+            [new JoinRequestApprovedNotification($group, $sender), $recipient],
             [new RegistrationCompletedNotification('en'), $recipient],
             [new WithdrawalCompletedNotification('Sender', 'en'), new AnonymousNotifiable],
             [new WithdrawalAdminNotification('Sender', 'sender@example.test', (int) $sender->getKey(), 'en'), new AnonymousNotifiable],

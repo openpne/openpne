@@ -92,6 +92,10 @@ final class MailTemplateDefaults
             'en' => '{{ member.name }} asked to join your {{ op_term.community }}, {{ community.name }}',
             'ja' => '{{ member.name }}さんからあなたの{{ op_term.community }}に参加申請が届きました',
         ],
+        'group-join-approved' => [
+            'en' => 'You are now a member of {{ community.name }}',
+            'ja' => '{{ community.name }}{{ op_term.community }}への参加が承認されました',
+        ],
         'registration-complete' => [
             'en' => 'Information of the completion of registration',
             'ja' => '登録完了のお知らせ',
