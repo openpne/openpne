@@ -74,6 +74,11 @@ is written in, the same file measures what the keyboard covers and `bottom-keybo
 above it. No desktop browser imitates that keyboard, so a change there is checked on a real iPhone, in
 the app added to the Home Screen.
 
+A keyboard shrinks neither the page nor, on every phone, `innerHeight`. While one is up, whether a reader is
+at the foot of a conversation is therefore asked of the last message and the composer
+([`composer.ts`](../../resources/js/lib/chat/composer.ts)), and what arrives moves them only as far as the
+composer hides it.
+
 ## The menu drawer
 
 [`NavDrawer`](../../resources/js/components/nav-drawer.tsx) is the header's mirror, and its foot

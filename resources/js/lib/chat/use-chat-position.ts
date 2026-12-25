@@ -1,17 +1,45 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { isIos } from '../ios.ts';
 import { arrivalsAfter, type ChatSeenMark } from './arrivals.ts';
+import { COMPOSER, outOfSightWhileTyping } from './composer.ts';
 import type { ChatStreamRow } from './types';
 import type { useChatStream } from './use-chat-stream.ts';
 
 const NEAR_BOTTOM_PX = 96;
 
+/** Longer than a keyboard takes to come or go, with the browser panning to the field. */
+const KEYBOARD_MS = 400;
+
 const HIGHLIGHT_MS = 2_000;
 
 const rowOf = (attribute: string, id: number): Element | null => document.querySelector(`[${attribute}="${id}"]`);
 
-export const atFoot = (): boolean => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - NEAR_BOTTOM_PX;
+/**
+ * While the keyboard is up the foot is where the last message meets the composer. The page's own height
+ * and the window's do not tell it: the keyboard shrinks neither, so a reader as far up as the keyboard is
+ * high would still count as at the foot, and the page's end can lie below a short conversation.
+ */
+export const atFoot = (): boolean => {
+    const hidden = outOfSightWhileTyping();
 
-const toFoot = (): void => window.scrollTo({ top: document.documentElement.scrollHeight });
+    return hidden === null
+        ? window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - NEAR_BOTTOM_PX
+        : hidden <= NEAR_BOTTOM_PX;
+};
+
+const toFoot = (): void => {
+    const hidden = outOfSightWhileTyping();
+    if (hidden === null) {
+        window.scrollTo({ top: document.documentElement.scrollHeight });
+    } else if (hidden > 0) {
+        window.scrollBy({ top: hidden });
+        // Chromium moves only the page, and a short one has nowhere to go: this pans what is seen of it.
+        // Not on iOS, where the scroll has panned and the composer takes its place above the keyboard only after it.
+        if (!isIos() && (outOfSightWhileTyping() ?? 0) > 1) {
+            document.activeElement?.closest(COMPOSER)?.scrollIntoView({ block: 'end' });
+        }
+    }
+};
 
 type Move = { target: 'unread' | 'bottom'; from: number } | { target: 'row'; id: number; from: number };
 
@@ -74,7 +102,29 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
         };
         window.addEventListener('scroll', onScroll, { passive: true });
 
-        return () => window.removeEventListener('scroll', onScroll);
+        // The keyboard, and Chromium's pan over the page, move what is seen without a scroll of the window.
+        // Not at the foot is believed only once they stand still: the keyboard comes before the pan to the field.
+        // A mere change of height takes nobody from the foot: they have not moved, and are brought back by what arrives.
+        const viewport = window.visualViewport;
+        let settling: ReturnType<typeof setTimeout> | undefined;
+        const onViewport = ({ type }: Event) => {
+            if (atFoot()) {
+                clearTimeout(settling);
+                onScroll();
+            } else if (type === 'scroll') {
+                clearTimeout(settling);
+                settling = setTimeout(onScroll, KEYBOARD_MS);
+            }
+        };
+        viewport?.addEventListener('scroll', onViewport);
+        viewport?.addEventListener('resize', onViewport);
+
+        return () => {
+            window.removeEventListener('scroll', onScroll);
+            viewport?.removeEventListener('scroll', onViewport);
+            viewport?.removeEventListener('resize', onViewport);
+            clearTimeout(settling);
+        };
     }, []);
 
     useLayoutEffect(() => {

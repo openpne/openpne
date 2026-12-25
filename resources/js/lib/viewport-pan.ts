@@ -1,3 +1,4 @@
+import { behindComposer, COMPOSER } from './chat/composer.ts';
 import { isIos } from './ios.ts';
 import { isPinched } from './use-swipe-deck.ts';
 
@@ -20,9 +21,6 @@ const FIELD = [
 
 /** Within this of its foot a conversation still follows what is said. */
 const NEAR_FOOT_PX = 96;
-
-/** The bar a conversation is written in (components/compose/chat-composer.tsx). */
-const COMPOSER = '[data-composer]';
 
 /**
  * iOS pans the visual viewport over the page to keep a focused field above its keyboard, and since
@@ -94,15 +92,6 @@ export function installViewportPan(): () => void {
 
         return under > ROUNDING_PX ? under : 0;
     };
-    /** How much of the conversation's end the composer hides. */
-    const behind = (composer: Element): number => {
-        let above = composer.previousElementSibling;
-        while (above !== null && getComputedStyle(above).position !== 'static') {
-            above = above.previousElementSibling;
-        }
-
-        return above === null ? 0 : above.getBoundingClientRect().bottom - composer.getBoundingClientRect().top;
-    };
     const composerInUse = (): Element | null => {
         const active = document.activeElement;
 
@@ -110,7 +99,7 @@ export function installViewportPan(): () => void {
     };
     const standing = () => {
         const composer = composerInUse();
-        nearFoot = !taken && composer !== null && behind(composer) <= NEAR_FOOT_PX;
+        nearFoot = !taken && composer !== null && behindComposer(composer) <= NEAR_FOOT_PX;
     };
     // A scroll is the browser panning to the keyboard, or the reader's own.
     const onScroll = () => {
@@ -128,7 +117,7 @@ export function installViewportPan(): () => void {
             }
             atFoot = false;
             const composer = composerInUse();
-            const hidden = composer === null || isPinched() ? 0 : behind(composer);
+            const hidden = composer === null || isPinched() ? 0 : behindComposer(composer);
             if (hidden > ROUNDING_PX) {
                 window.scrollBy({ top: hidden });
             }
