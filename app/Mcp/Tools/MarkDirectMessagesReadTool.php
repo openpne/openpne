@@ -35,7 +35,7 @@ class MarkDirectMessagesReadTool extends DirectMessageTool
             'message_id' => ['required', 'integer', 'min:1'],
         ]);
 
-        $counterpart = $this->counterpart($viewer, (int) $validated['member_id']);
+        $counterpart = self::counterpart($viewer, (int) $validated['member_id']);
         if ($counterpart === null) {
             return $this->refused();
         }

@@ -53,7 +53,7 @@ class SendDirectMessageTool extends DirectMessageTool
             ],
         )->validate();
 
-        $recipient = $this->counterpart($sender, (int) $validated['member_id']);
+        $recipient = self::counterpart($sender, (int) $validated['member_id']);
         // A block, a login-rejected recipient and someone an AI account may not write to answer as an
         // id naming nobody does, so the refusal does not say which of them it was.
         if ($recipient === null || ! DirectMessageAccess::canSend($sender, $recipient) || ! self::mayWrite($sender, $recipient)) {
