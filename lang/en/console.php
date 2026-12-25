@@ -36,7 +36,7 @@ return [
         'app_key' => 'APP_KEY is set.',
         'app_key_missing' => 'APP_KEY is empty: :php artisan key:generate',
         'app_url' => 'APP_URL is :url.',
-        'app_url_unusable' => 'APP_URL is :url: it must start with https:// and have no path after the host (https://sns.example.com).',
+        'app_url_unusable' => 'APP_URL is :url: set it in .env to an address that starts with https:// and has no path after the host (https://sns.example.com).',
         'app_url_subpath' => 'APP_URL is :url, with a path after the host name. OpenPNE runs only at the root of a host name: its Modern pages do not work under a path. Give the site a host name of its own, such as a subdomain (https://sns.example.com), and set APP_URL to it in .env.',
         'db_backup_tool' => 'The database is backed up with :path.',
         'db_backup_sqlite' => 'The database is backed up with :php artisan openpne:backup-sqlite.',

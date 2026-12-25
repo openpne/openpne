@@ -206,7 +206,7 @@ class FirstStepsTest extends TestCase
     public function test_an_app_url_that_does_not_work_is_listed_and_a_deliberate_http_one_is_not(): void
     {
         config(['app.url' => 'http://sns.site.test']);
-        $this->assertStep('APP_URL is http://sns.site.test');
+        $this->assertStep('APP_URL is http://sns.site.test: set it in .env');
 
         config(['openpne.security.force_https' => false]);
         $this->assertSame([], $this->steps());
