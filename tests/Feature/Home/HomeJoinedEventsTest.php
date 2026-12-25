@@ -41,7 +41,7 @@ class HomeJoinedEventsTest extends TestCase
         GroupMember::factory()->create(['group_id' => $this->group->getKey(), 'member_id' => $this->viewer->getKey()]);
     }
 
-    public function test_the_front_page_lists_what_the_reader_joined_soonest_first_through_the_day(): void
+    public function test_the_digest_lists_what_the_reader_joined_soonest_first_through_the_day(): void
     {
         $later = $this->joined(['open_date' => '2026-12-01']);
         $evening = $this->joined(['open_date' => '2026-08-28', 'open_time' => '19:00']);
@@ -49,17 +49,17 @@ class HomeJoinedEventsTest extends TestCase
         $this->joined(['open_date' => '2026-08-27']);
         GroupEvent::factory()->create(['group_id' => $this->group->getKey()]);
 
-        $this->assertSame([$allDay->getKey(), $evening->getKey(), $later->getKey()], $this->listed('/'));
+        $this->assertSame([$allDay->getKey(), $evening->getKey(), $later->getKey()], $this->listed('/dashboard'));
 
-        $this->actingAs($this->viewer)->get('/')->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('home/issue')
+        $this->actingAs($this->viewer)->get('/dashboard')->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('dashboard')
             ->where('joinedEvents.1.openDate', '2026-08-28')
             ->where('joinedEvents.1.openTime', '19:00')
             ->where('joinedEvents.1.participantCount', 1)
             ->where('joinedEvents.1.group.name', $this->group->name));
 
         $evening->participants()->detach($this->viewer);
-        $this->assertSame([$allDay->getKey(), $later->getKey()], $this->listed('/'));
+        $this->assertSame([$allDay->getKey(), $later->getKey()], $this->listed('/dashboard'));
     }
 
     public function test_it_is_the_readers_own_list(): void
@@ -68,7 +68,7 @@ class HomeJoinedEventsTest extends TestCase
         $other = Member::factory()->create();
         GroupMember::factory()->create(['group_id' => $this->group->getKey(), 'member_id' => $other->getKey()]);
 
-        $this->actingAs($other)->get('/')->assertInertia(fn (AssertableInertia $page) => $page->where('joinedEvents', []));
+        $this->actingAs($other)->get('/dashboard')->assertInertia(fn (AssertableInertia $page) => $page->where('joinedEvents', []));
     }
 
     public function test_an_event_the_reader_may_no_longer_read_is_left_out(): void
@@ -76,20 +76,21 @@ class HomeJoinedEventsTest extends TestCase
         $event = $this->joined([]);
         GroupMember::query()->where('member_id', $this->viewer->getKey())->delete();
 
-        $this->assertSame([], $this->listed('/'));
+        $this->assertSame([], $this->listed('/dashboard'));
 
         $this->group->update(['topic_read_access' => TopicReadAccess::Everyone]);
-        $this->assertSame([$event->getKey()], $this->listed('/'));
+        $this->assertSame([$event->getKey()], $this->listed('/dashboard'));
     }
 
-    public function test_only_the_page_that_is_home_lists_them(): void
+    /** The front page is the same for every member, whichever page is home. */
+    public function test_the_front_page_never_carries_them(): void
     {
         $event = $this->joined([]);
-        $this->assertSame([], $this->listed('/dashboard'));
+        $this->actingAs($this->viewer)->get('/')->assertInertia(fn (AssertableInertia $page) => $page->component('home/issue')->missing('joinedEvents'));
 
         $this->setSnsSetting(SnsSettingKey::ModernHome, ModernHome::WhatsNew);
         $this->assertSame([$event->getKey()], $this->listed('/'));
-        $this->assertSame([], $this->listed('/home/latest'));
+        $this->get('/home/latest')->assertInertia(fn (AssertableInertia $page) => $page->component('home/issue')->missing('joinedEvents'));
     }
 
     public function test_none_while_events_are_switched_off(): void
@@ -97,7 +98,7 @@ class HomeJoinedEventsTest extends TestCase
         $this->joined([]);
         $this->setSnsSetting(Feature::GroupEvent->settingKey(), false);
 
-        $this->assertSame([], $this->listed('/'));
+        $this->assertSame([], $this->listed('/dashboard'));
     }
 
     private function joined(array $attributes): GroupEvent

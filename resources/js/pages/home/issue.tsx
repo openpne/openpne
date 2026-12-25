@@ -7,11 +7,9 @@ import { NamedPeopleGrid } from '@/components/sections/people-grid';
 import { BirthdaysPanel } from './birthdays';
 import { Colophon } from './colophon';
 import { UpcomingEventRow } from './event-row';
-import { FirstStepsCard } from './first-steps';
 import { IssueNav } from './issue-nav';
 import { Masthead } from './masthead';
 import { HomeBlocks } from './home-blocks';
-import { JoinedEventsPanel } from './joined-events';
 import { SiteNotice } from './site-notice';
 import { LeadStory, SecondStory, StoryRow } from './story';
 import { TalkBurstCard } from './talk-burst';
@@ -86,7 +84,7 @@ function RecentPosts({ stories }: { stories: IssueStory[] }) {
 export default function HomeIssue() {
     const t = useT();
     const { component, props } = usePage<IssuePageProps>();
-    const { issue, prev, next, auth, enabledFeatures, notice, monthDays, firstSteps = [], joinedEvents = [], birthdays = null, recent = {}, blocks } = props;
+    const { issue, prev, next, auth, enabledFeatures, notice, monthDays, birthdays = null, recent = {}, blocks } = props;
 
     if (issue === null) {
         const posted = recent.stories !== undefined || recent.talkBursts !== undefined;
@@ -95,18 +93,16 @@ export default function HomeIssue() {
             <>
                 <Head title={t('What happened')} />
                 <SiteNotice notice={notice} />
-                <FirstStepsCard steps={firstSteps} />
                 <HomeBlocks
                     order={blocks}
                     band={<Masthead days={null} prev={null} next={null} />}
                     blocks={{
-                        joinedEvents: joinedEvents.length > 0 && <JoinedEventsPanel events={joinedEvents} />,
                         birthdays: birthdays && <BirthdaysPanel birthdays={birthdays} />,
                         stories: recent.stories && <RecentPosts stories={recent.stories} />,
                         talk: recent.talkBursts?.map((burst) => <TalkBurstCard key={burst.group.id} burst={burst} />),
                     }}
                 />
-                {auth.user && firstSteps.length === 0 && <WelcomePanel name={auth.user.name} enabledFeatures={enabledFeatures} />}
+                {auth.user && <WelcomePanel name={auth.user.name} enabledFeatures={enabledFeatures} />}
                 <p className="text-sm text-muted-foreground">
                     {posted
                         ? t('From the next morning, what happened is gathered here once a day.')
@@ -120,7 +116,6 @@ export default function HomeIssue() {
         <>
             <Head title={t('What happened')} />
             <SiteNotice notice={notice} />
-            <FirstStepsCard steps={firstSteps} />
             <HomeBlocks
                 order={blocks}
                 band={
@@ -133,7 +128,6 @@ export default function HomeIssue() {
                     />
                 }
                 blocks={{
-                    joinedEvents: joinedEvents.length > 0 && <JoinedEventsPanel events={joinedEvents} />,
                     birthdays: birthdays && <BirthdaysPanel birthdays={birthdays} />,
                     stories: issue.stories && <Stories stories={issue.stories} />,
                     talk: issue.talkBursts?.map((burst) => <TalkBurstCard key={burst.group.id} burst={burst} />),

@@ -5,6 +5,10 @@ It is built by the publisher — run by the schedule at 06:00 (later by the host
 or by the first read of the front page after 06:00 ([below](#publish-on-read)) — stored as a numbered row plus a ledger of what it featured, and
 re-resolved from its sources every time it is read.
 
+Its purpose is that **every member meets the same page**, as with the front page of a newspaper: what everybody has
+seen is something to talk about. A block that differs from reader to reader belongs on the "What's new" digest, which is
+each member's own, and not here.
+
 ## An issue is a ledger, never a copy
 
 [`home_issue_items`](../../database/migrations/2026_08_27_000002_create_home_issue_items_table.php)
@@ -236,7 +240,7 @@ further. The payload is still one ranked list in one shape — the placement is 
 Every story and talk card opens on its kind's mark ([modern-frame.md](modern-frame.md), "Content
 kinds"), which carries a board entry's group as well, so the byline does not repeat it.
 
-**The page opens on a band**: the days' name, the neighbouring days either side of it, and, on the
+**The issue opens on a band**: the days' name, the neighbouring days either side of it, and, on the
 newest issue, when the next one comes (06:00) where the step forward would be. On the front page the
 name is a phrase and the `h1`, and calls a day "yesterday" by the site's calendar, not by the 06:00
 day: before 06:00 the latest issue is two calendar days back. A past day's page is a page of the
@@ -278,7 +282,7 @@ be untrue of a list that changes with every post.
 
 ## First steps
 
-For 30 days after joining, the page `/` serves opens with what a member has yet to do: a profile
+For 30 days after joining, the "What's new" digest opens with what a member has yet to do: a profile
 image, a self-introduction, a group to join
 ([`FirstSteps`](../../app/Features/Home/Queries/FirstSteps.php)). A line goes once it is done, whichever
 way it was done, and the × puts the whole card away for good. A line is left out where there is nothing to do it
@@ -290,8 +294,7 @@ one greeting.
 
 ## The reader's events
 
-Above the birthdays the page `/` serves, the front page or the digest, lists the events the reader
-is taking part in, soonest first, from today on
+The "What's new" digest lists the events the reader is taking part in, soonest first, from today on
 ([`JoinedEventsAhead`](../../app/Features/GroupEvent/Queries/JoinedEventsAhead.php)). **It is read live
 and is no part of the issue**, which is one page for everybody and could not hold an event of a
 members-only group. An issue's own calendar may list the same event: that one tells everyone what is
@@ -304,8 +307,8 @@ the organizer included.
 
 ## Today's birthdays
 
-Under the band the front page names the members whose birthday is today. **They are read live and are
-no part of the issue.** The ledger would lose most of them on a small site, where a quiet day
+The front page names the members whose birthday is today, above the band: the band names a day that is
+over. **They are read live and are no part of the issue.** The ledger would lose most of them on a small site, where a quiet day
 publishes nothing, and an archive would keep a list of birthdays under each past day. So a past day's
 page has none, a front page with no issue yet still has them, and the day is the calendar's, from
 midnight, not the 06:00 day.

@@ -4,7 +4,6 @@ import type { PersonTile, PageProps } from '@/types';
 import type { CommunityActivityEntry } from '../community/activity-row';
 import type { MemberRef } from '../community/types';
 import type { HomeGroup } from '@/components/sections/group-grid';
-import type { FirstStep } from './first-steps';
 import type { HomeBlock } from './home-blocks';
 import type { IssueMonth } from './issue-months';
 import type { SiteNoticeBody } from './site-notice';
@@ -113,10 +112,6 @@ export interface IssuePageProps extends PageProps {
     next: IssueRef | null;
     /** The order the site chose. */
     blocks?: HomeBlock[];
-    /** The front page's alone, when `/` serves it. */
-    firstSteps?: FirstStep[];
-    /** The front page's alone, when `/` serves it: those the reader is taking part in, soonest first. */
-    joinedEvents?: UpcomingEvent[];
     /** The front page's alone, and null there on a day with none; not part of the issue. */
     birthdays?: TodaysBirthdays | null;
     /** Null unless this page is the one `/` serves; a past day's page sends null too. */

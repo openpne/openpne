@@ -8,8 +8,8 @@ export interface HomeBlock {
 
 const previewing = (): boolean => document.documentElement.hasAttribute('data-look-preview');
 
-/** Read live and about today or later, so no part of the day the band names. */
-const LIVE = ['joinedEvents', 'birthdays'];
+/** About today, so no part of the day the band names. */
+const TODAY = ['birthdays'];
 
 /**
  * The blocks of a home page in the site's order. Only the look editor's preview gets a box around each, to be pointed at.
@@ -27,7 +27,7 @@ export function HomeBlocks({ order, blocks, greeting, band }: { order?: HomeBloc
             <Fragment key={id}>{blocks[id]}</Fragment>
         ),
     );
-    const firstOfDay = shown.findIndex(({ id }) => !LIVE.includes(id) && Boolean(blocks[id]));
+    const firstOfDay = shown.findIndex(({ id }) => !TODAY.includes(id) && Boolean(blocks[id]));
     const lead = band ? (firstOfDay === -1 ? shown.length : firstOfDay) : order?.[0]?.id === 'joinedEvents' && order[0].shown ? 1 : 0;
 
     return (

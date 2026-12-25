@@ -106,17 +106,18 @@ class HomeFirstStepsTest extends TestCase
         $this->assertCount(3, $this->steps());
     }
 
-    public function test_only_the_page_that_is_home_carries_them(): void
+    /** The front page is the same for every member, whichever page is home. */
+    public function test_the_front_page_never_carries_them(): void
     {
-        $this->assertSame([], $this->steps('/dashboard'));
+        $this->assertArrayNotHasKey('firstSteps', $this->actingAs($this->member)->get('/')->assertOk()->inertiaProps());
 
         $this->setSnsSetting(SnsSettingKey::ModernHome, ModernHome::WhatsNew);
-        $this->assertCount(3, $this->steps());
-        $this->assertSame([], $this->steps('/home/latest'));
+        $this->assertCount(3, $this->steps('/'));
+        $this->assertArrayNotHasKey('firstSteps', $this->get('/home/latest')->assertOk()->inertiaProps());
     }
 
     /** @return list<string> */
-    private function steps(string $url = '/'): array
+    private function steps(string $url = '/dashboard'): array
     {
         $props = $this->actingAs($this->member->fresh())->get($url)->assertOk()->inertiaProps();
         $this->assertArrayHasKey('firstSteps', $props);
