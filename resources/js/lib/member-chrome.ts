@@ -166,6 +166,8 @@ const SEARCH_SECTION: NavSection = {
     label: SEARCH,
 };
 
+const CALENDAR = t('Calendar');
+
 // No unit owns either: with every unit switched off each still renders.
 const WHATS_NEW_SECTION: NavSection = { href: '/dashboard', match: ['/dashboard'], icon: Rss, label: WHATS_NEW };
 const HAPPENINGS_SECTION: NavSection = { href: '/home/latest', match: ['/home/'], icon: CONTENT_KINDS.issue.icon, label: HAPPENINGS };
@@ -176,6 +178,7 @@ const navSections = (home: ModernHomeId): NavSection[] => [home === 'whats_new' 
 const UNIT_SECTIONS: NavSection[] = [
     { href: '/diary/list', match: ['/diary'], icon: CONTENT_KINDS.diary.icon, label: DIARIES, feature: 'diary' },
     GROUPS_SECTION,
+    { href: '/calendar', match: ['/calendar'], icon: CONTENT_KINDS.calendar.icon, label: CALENDAR, feature: 'groupCalendar' },
     { href: '/timeline', match: ['/timeline'], icon: CONTENT_KINDS.timeline.icon, label: ACTIVITY, feature: 'timeline' },
     {
         href: '/friend/list',
@@ -346,7 +349,7 @@ const communityContext = (group: CommunityRef): Chrome['context'] => [
     { href: `/groups/${group.id}`, label: group.name },
 ];
 
-const CLOSED_BOARDS: GroupOpenSections = { talk: false, topic: false, event: false };
+const CLOSED_BOARDS: GroupOpenSections = { talk: false, calendar: false, topic: false, event: false };
 
 /** A page that does not say which boards are open offers none of them. */
 const groupScope = (props: Record<string, unknown>, section: GroupSection): ChromeScope => {
@@ -492,6 +495,11 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
                 : undefined,
         };
     },
+    // One screen, of a group or of every group the member is in.
+    'group/calendar/index': (props) =>
+        props.group === null
+            ? { mode: 'section', title: CALENDAR }
+            : { mode: 'contextual', title: CALENDAR, scope: groupScope(props, 'calendar') },
     'group/event/index': (props) => {
         const { group, canPost } = props as unknown as { group: CommunityRef; canPost: boolean };
         return {

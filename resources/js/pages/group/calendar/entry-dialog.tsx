@@ -1,0 +1,180 @@
+import { router, useForm } from '@inertiajs/react';
+import { MapPin } from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
+import { useConfirm } from '@/components/confirm-dialog';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
+import { Heading } from '@/components/ui/heading';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { useT } from '@/lib/i18n';
+import { markedName } from '@/lib/identity-mark';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
+import type { Entry, EntryDraft } from './types';
+import { useWhen } from './when';
+
+export type Shown = { kind: 'entry'; entry: Entry } | { kind: 'new'; draft: EntryDraft; groupId: number; onAdded: () => void };
+
+interface Props {
+    shown: Shown | null;
+    groupName: (id: number) => string;
+    canWrite: (groupId: number) => boolean;
+    onClose: () => void;
+}
+
+export function EntryDialog({ shown, groupName, canWrite, onClose }: Props) {
+    const t = useT();
+    const [editing, setEditing] = useState<number | null>(null);
+    const [unsaved, setUnsaved] = useState(false);
+    const close = () => {
+        setEditing(null);
+        onClose();
+    };
+
+    return (
+        <Dialog open={shown !== null} onOpenChange={(open) => !open && close()}>
+            <DialogContent
+                closeLabel={t('Close')}
+                aria-describedby={undefined}
+                onOpenAutoFocus={focusDialogOnTouch}
+                // A stray press beside the dialog must not cost what was written; the close button says it on purpose.
+                onInteractOutside={(event) => unsaved && event.preventDefault()}
+                onEscapeKeyDown={(event) => unsaved && event.preventDefault()}
+            >
+                {shown !== null &&
+                    (shown.kind === 'new' || editing === shown.entry.id ? (
+                        <EntryForm shown={shown} onUnsaved={setUnsaved} onDone={close} />
+                    ) : (
+                        <EntryFacts entry={shown.entry} groupName={groupName(shown.entry.groupId)} canWrite={canWrite(shown.entry.groupId)} onEdit={() => setEditing(shown.entry.id)} onDone={close} />
+                    ))}
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function EntryFacts({ entry, groupName, canWrite, onEdit, onDone }: { entry: Entry; groupName: string; canWrite: boolean; onEdit: () => void; onDone: () => void }) {
+    const t = useT();
+    const when = useWhen();
+    const confirm = useConfirm();
+    const name = (member: Entry['author']) => (member === null ? t('%Withdrawn_member%') : markedName(member.name, member.isAi, t));
+
+    const destroy = async () => {
+        if (await confirm({ title: t('Delete this entry?'), description: entry.title, confirmLabel: t('Delete'), danger: true })) {
+            router.post(`/groups/${entry.groupId}/calendar/${entry.id}/delete`, {}, { preserveScroll: true, preserveState: true, onSuccess: onDone });
+        }
+    };
+
+    return (
+        <div className="space-y-4">
+            <div className="space-y-1 pr-8">
+                <DialogTitle asChild>
+                    <Heading as="h2" variant="group">
+                        {entry.title}
+                    </Heading>
+                </DialogTitle>
+                <p>{when.whole(entry)}</p>
+            </div>
+            {entry.place !== null && (
+                <p className="flex gap-2 text-sm">
+                    <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label={t('Place')} role="img" />
+                    <span className="min-w-0 wrap-anywhere">{entry.place}</span>
+                </p>
+            )}
+            {entry.note !== null && <p className="text-sm whitespace-pre-wrap wrap-anywhere">{entry.note}</p>}
+            <div className="text-xs text-muted-foreground wrap-anywhere">
+                <p>{groupName}</p>
+                <p>{t('Added by :name', { name: name(entry.author) })}</p>
+                {entry.editor !== null && <p>{t('Last changed by :name', { name: name(entry.editor) })}</p>}
+            </div>
+            {canWrite && (
+                <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+                    <Button variant="outline" size="sm" onClick={onEdit}>
+                        {t('Edit')}
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={destroy}>
+                        {t('Delete')}
+                    </Button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (unsaved: boolean) => void; onDone: () => void }) {
+    const t = useT();
+    const from: EntryDraft = shown.kind === 'entry' ? shown.entry : shown.draft;
+    const groupId = shown.kind === 'entry' ? shown.entry.groupId : shown.groupId;
+    const form = useForm({
+        title: from.title,
+        start: from.start,
+        end: from.end,
+        time: from.time ?? '',
+        endTime: from.endTime ?? '',
+        place: from.place ?? '',
+        note: from.note ?? '',
+    });
+
+    const { isDirty } = form;
+    useUnsavedGuard(isDirty);
+    useEffect(() => {
+        onUnsaved(isDirty);
+
+        return () => onUnsaved(false);
+    }, [isDirty, onUnsaved]);
+
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        form.post(shown.kind === 'entry' ? `/groups/${groupId}/calendar/${shown.entry.id}/edit` : `/groups/${groupId}/calendar`, {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => {
+                if (shown.kind === 'new') {
+                    shown.onAdded();
+                }
+                onDone();
+            },
+        });
+    };
+
+    return (
+        <form onSubmit={submit} className="space-y-4">
+            <DialogTitle asChild>
+                <Heading as="h2" variant="group" className="mr-8">
+                    {shown.kind === 'entry' ? t('Edit the entry') : t('Add an entry')}
+                </Heading>
+            </DialogTitle>
+            <Field label={t('What is planned')} required error={form.errors.title}>
+                <Input value={form.data.title} maxLength={200} onChange={(e) => form.setData('title', e.target.value)} />
+            </Field>
+            <div className="grid grid-cols-2 items-start gap-3">
+                <Field label={t('Date')} required error={form.errors.start} className="min-w-0">
+                    <Input
+                        type="date"
+                        value={form.data.start}
+                        // The last day goes along, so that one day stays one day.
+                        onChange={(e) => form.setData((now) => ({ ...now, start: e.target.value, end: now.end === now.start || now.end < e.target.value ? e.target.value : now.end }))}
+                    />
+                </Field>
+                <Field label={t('Last day')} required error={form.errors.end} className="min-w-0">
+                    <Input type="date" value={form.data.end} min={form.data.start} onChange={(e) => form.setData('end', e.target.value)} />
+                </Field>
+                <Field label={t('Start time (optional)')} error={form.errors.time} className="min-w-0">
+                    <Input type="time" value={form.data.time} onChange={(e) => form.setData((now) => ({ ...now, time: e.target.value, endTime: e.target.value === '' ? '' : now.endTime }))} />
+                </Field>
+                <Field label={t('End time (optional)')} error={form.errors.endTime} className="min-w-0">
+                    <Input type="time" value={form.data.endTime} disabled={form.data.time === ''} onChange={(e) => form.setData('endTime', e.target.value)} />
+                </Field>
+            </div>
+            <Field label={t('Place (optional)')} error={form.errors.place}>
+                <Input value={form.data.place} maxLength={200} onChange={(e) => form.setData('place', e.target.value)} />
+            </Field>
+            <Field label={t('Note (optional)')} error={form.errors.note}>
+                <Textarea rows={3} value={form.data.note} maxLength={2000} onChange={(e) => form.setData('note', e.target.value)} />
+            </Field>
+            <Button type="submit" loading={form.processing}>
+                {shown.kind === 'entry' ? t('Save') : t('Add')}
+            </Button>
+        </form>
+    );
+}

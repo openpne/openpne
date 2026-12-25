@@ -18,9 +18,9 @@ class GroupPlaceTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ALL_OPEN = ['talk' => true, 'topic' => true, 'event' => true];
+    private const ALL_OPEN = ['talk' => true, 'calendar' => true, 'topic' => true, 'event' => true];
 
-    private const ALL_CLOSED = ['talk' => false, 'topic' => false, 'event' => false];
+    private const ALL_CLOSED = ['talk' => false, 'calendar' => false, 'topic' => false, 'event' => false];
 
     protected function setUp(): void
     {
@@ -42,6 +42,7 @@ class GroupPlaceTest extends TestCase
     {
         return [
             'talk' => ['group/talk/index', '/groups/{group}/talk', 'event'],
+            'calendar' => ['group/calendar/index', '/groups/{group}/calendar', 'topic'],
             'topic list' => ['group/topic/index', '/groups/{group}/topics', 'talk'],
             'topic' => ['group/topic/show', '/topics/{topic}', 'talk'],
             'event list' => ['group/event/index', '/groups/{group}/events', 'talk'],

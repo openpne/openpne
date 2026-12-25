@@ -131,7 +131,7 @@ A page holding writing that is not saved asks before it is left. The form calls
 sign-out, back and forward, and the document's own unload, where the browser asks in its own words.
 A form where a member writes text of their own calls it: the compose sheets, the comment and reply
 boxes, the composers of talk and direct messages, the profile, an AI account's profile, a group's
-settings, an invitation and the friend request page. A settings form of choices alone does not.
+settings, an invitation, the friend request page and a group's calendar. A settings form of choices alone does not.
 
 - A new form counts what was written, not a picker moved. Choosing the input method is a saved
   preference, so on a blank page it is nothing to lose.

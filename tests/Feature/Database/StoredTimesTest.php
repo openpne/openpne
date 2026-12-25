@@ -32,6 +32,7 @@ class StoredTimesTest extends TestCase
 
     /** Columns that name a day, by table. */
     private const DAYS = [
+        'group_calendar_entries' => ['start_date', 'end_date'],
         'group_events' => ['open_date', 'application_deadline'],
         'home_issues' => ['issue_date'],
         'member_profiles' => ['value_datetime'],

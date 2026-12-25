@@ -21,6 +21,8 @@ use App\Features\Group\Actions\CreateGroup;
 use App\Features\Group\Actions\JoinGroup;
 use App\Features\Group\Data\GroupFormData;
 use App\Features\Group\JoinPolicy;
+use App\Features\GroupCalendar\Actions\CreateCalendarEntry;
+use App\Features\GroupCalendar\Data\CalendarEntryData;
 use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupEvent\Data\GroupEventFormData;
@@ -149,6 +151,10 @@ foreach ([$reader, ...$friends] as $n => $author) {
     }
 }
 Date::setTestNow();
+// Days on the site's own clock, as the member's page asks for them.
+$siteDay = static fn (int $ahead): string => now()->addDays($ahead)->format('Y-m-d');
+$run(CreateCalendarEntry::class, $friends[0], $groups[0], new CalendarEntryData('山の上のロッジに泊まって星と朝焼けの写真を撮る週末の合宿', $siteDay(0), $siteDay(3), null, null, '高尾山口駅の改札を出てすぐ右の広場', "寝袋を持ってきてください。\n{$url}"));
+$run(CreateCalendarEntry::class, $friends[1], $groups[1], new CalendarEntryData('International_Photography_and_Travel_Enthusiasts_Meeting', $siteDay(0), $siteDay(0), '19:00', '21:30', $url));
 // More than a phone shows at once, for what floats over the end of a conversation to have something to hide.
 for ($n = 0; $n < 9; $n++) {
     $run(CreateGroupMessage::class, $friends[$n % 3], $groups[0], "次の写真です。{$url}");

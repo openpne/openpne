@@ -24,7 +24,7 @@ const allOn: Record<FeatureKey, boolean> = {
     group: true,
     groupTopic: true,
     groupEvent: true,
-    groupTalk: true,
+    groupTalk: true, groupCalendar: true,
     friend: true,
     mcp: true,
     reactions: true,
@@ -277,7 +277,7 @@ test('a month of issues and a past day are titled as a hub alike', () => {
 
 test('a community-scoped page is scoped to the group, in the section it stands in', () => {
     const group = { id: 7, name: 'Cyclists', imageUrl: '/f/7' };
-    const openSections = { talk: true, topic: true, event: false };
+    const openSections = { talk: true, calendar: true, topic: true, event: false };
 
     assert.deepEqual(chrome('group/topic/index', { group, canPost: true, openSections }).scope, {
         kind: 'group',
@@ -295,7 +295,7 @@ test('a page that does not say which boards are open offers none of them', () =>
     const scope = chrome('community/members', { group: cyclists }).scope;
 
     assert.equal(scope?.kind, 'group');
-    assert.deepEqual(scope?.kind === 'group' ? scope.open : null, { talk: false, topic: false, event: false });
+    assert.deepEqual(scope?.kind === 'group' ? scope.open : null, { talk: false, calendar: false, topic: false, event: false });
 });
 
 test("another member's list is scoped to that member", () => {

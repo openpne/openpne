@@ -130,6 +130,8 @@ enum SnsSettingKey: string
 
     case FeatureGroupTalkEnabled = 'feature_group_talk_enabled';
 
+    case FeatureGroupCalendarEnabled = 'feature_group_calendar_enabled';
+
     /** Upgrades from sns_config `enable_friend_link` through its own step, which writes only a disabled row. */
     case FeatureFriendEnabled = 'feature_friend_enabled';
 
@@ -262,7 +264,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
             self::StickerWords, self::StickerLooks => SettingGroup::Stickers,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled => SettingGroup::LinkCard,
             self::AiAccountsEnabled, self::AiAccountLimit => SettingGroup::Ai,
@@ -334,7 +336,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureUploadFileEnabled => null,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled => null,
             self::StickerWords, self::StickerLooks => null,
             self::AiAccountsEnabled, self::AiAccountLimit => null,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
@@ -481,7 +483,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled => true,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled => true,
             self::FeatureUploadFileEnabled => false,
             self::StickerWords => WordSticker::shippedWords(),
             self::StickerLooks => StickerLook::values(),
@@ -524,7 +526,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => (bool) $value,
@@ -553,7 +555,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => $value ? '1' : '0',
@@ -610,7 +612,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled => $value !== '0',
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled => $value !== '0',
             // The same direction: the shrink is on unless an operator turned it off.
             self::ImageUploadBrowserShrink => $value !== '0',
             self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault => $value !== '0',
@@ -679,6 +681,7 @@ enum SnsSettingKey: string
             self::FeatureBlockEnabled => __('Access block'),
             self::FeatureStickersEnabled => __('Stickers'),
             self::FeaturePollsEnabled => __('Polls'),
+            self::FeatureGroupCalendarEnabled => __('Calendar'),
             self::StickerWords => __('Words offered for a sticker'),
             self::StickerLooks => __('Looks offered for a sticker'),
             self::FeatureUploadFileEnabled => __('File upload'),
@@ -725,7 +728,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
             self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice, self::HomeBlocks,

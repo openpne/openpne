@@ -67,7 +67,7 @@ final readonly class ProposableSetting
             SnsSettingKey::LinkCardEnabled, SnsSettingKey::YoutubeEmbedEnabled => LinkCardSettings::class,
             SnsSettingKey::FeatureDiaryEnabled, SnsSettingKey::FeatureDirectMessageEnabled, SnsSettingKey::FeatureTimelineEnabled,
             SnsSettingKey::FeatureGroupEnabled, SnsSettingKey::FeatureGroupTopicEnabled, SnsSettingKey::FeatureGroupEventEnabled,
-            SnsSettingKey::FeatureGroupTalkEnabled, SnsSettingKey::FeatureFriendEnabled, SnsSettingKey::FeatureReactionsEnabled,
+            SnsSettingKey::FeatureGroupTalkEnabled, SnsSettingKey::FeatureGroupCalendarEnabled, SnsSettingKey::FeatureFriendEnabled, SnsSettingKey::FeatureReactionsEnabled,
             SnsSettingKey::FeatureBlockEnabled, SnsSettingKey::FeatureStickersEnabled, SnsSettingKey::FeaturePollsEnabled,
             SnsSettingKey::FeatureUploadFileEnabled => FeatureSettings::class,
             SnsSettingKey::UserAgreement, SnsSettingKey::PrivacyPolicy => SitePolicySettings::class,

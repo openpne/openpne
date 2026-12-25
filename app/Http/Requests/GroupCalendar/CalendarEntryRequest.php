@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests\GroupCalendar;
+
+use App\Features\GroupCalendar\CalendarWindow;
+use App\Features\GroupCalendar\Data\CalendarEntryData;
+use App\Features\GroupCalendar\GroupCalendarAccess;
+use App\Models\Group;
+use App\Models\GroupCalendarEntry;
+use App\Models\Member;
+use App\Rules\FourDigitYear;
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
+
+/** One entry of a group's calendar, new or changed. */
+class CalendarEntryRequest extends FormRequest
+{
+    /** Before validation, whose answer would tell someone who may not write here that they reached a form. */
+    public function authorize(): bool
+    {
+        $group = $this->route('group');
+        $viewer = $this->user();
+        abort_unless($group instanceof Group && $viewer instanceof Member && GroupCalendarAccess::canWrite($group, $viewer), 404);
+
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return [
+            'title' => ['required', 'string', 'max:200'],
+            'start' => ['bail', 'required', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:'.CalendarWindow::FIRST_DAY],
+            'end' => ['bail', 'required', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:start', 'before_or_equal:'.CalendarWindow::LAST_DAY],
+            'time' => ['nullable', 'date_format:H:i'],
+            'endTime' => ['nullable', 'date_format:H:i'],
+            'place' => ['nullable', 'string', 'max:200'],
+            'note' => ['nullable', 'string', 'max:2000'],
+        ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+            $start = Carbon::parse($this->input('start'));
+            $end = Carbon::parse($this->input('end'));
+            if ($start->diffInDays($end) >= GroupCalendarEntry::MAX_DAYS) {
+                $validator->errors()->add('end', __('An entry can run for a year at most.'));
+            }
+            if ($this->filled('endTime') && ! $this->filled('time')) {
+                $validator->errors()->add('endTime', __('Enter a start time as well.'));
+            } elseif ($this->filled('endTime') && $start->equalTo($end) && $this->input('endTime') <= $this->input('time')) {
+                $validator->errors()->add('endTime', __('The end has to come after the start.'));
+            }
+        });
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'title.required' => __('Enter what is planned.'),
+            'end.after_or_equal' => __('The end has to come after the start.'),
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return [
+            'title' => __('What is planned'),
+            'start' => __('Date'),
+            'end' => __('Last day'),
+            'time' => __('Start time (optional)'),
+            'endTime' => __('End time (optional)'),
+            'place' => __('Place (optional)'),
+            'note' => __('Note (optional)'),
+        ];
+    }
+
+    public function entry(): CalendarEntryData
+    {
+        $sent = $this->validated();
+
+        return new CalendarEntryData(
+            title: $sent['title'],
+            startDate: $sent['start'],
+            endDate: $sent['end'],
+            startTime: $sent['time'] ?? null,
+            endTime: $sent['endTime'] ?? null,
+            place: $sent['place'] ?? null,
+            note: $sent['note'] ?? null,
+        );
+    }
+}

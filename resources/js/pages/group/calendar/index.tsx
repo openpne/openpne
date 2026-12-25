@@ -1,0 +1,139 @@
+import { Head, router, usePage } from '@inertiajs/react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { PageTabs } from '@/components/page-tabs';
+import { Button } from '@/components/ui/button';
+import { Heading } from '@/components/ui/heading';
+import { Panel } from '@/components/ui/surface';
+import { Tip } from '@/components/ui/tooltip';
+import { useT } from '@/lib/i18n';
+import { useDateFormat } from '@/lib/use-date-format';
+import { useSiteDay } from '@/lib/use-site-day';
+import type { PageProps } from '@/types';
+import { addMonths, itemsOf, onDay, weeksBetween } from './days';
+import { EntryDialog, type Shown } from './entry-dialog';
+import { ItemRow } from './item-row';
+import { QuickAdd } from './quick-add';
+import type { CalendarEvent, CalendarGroup, CalendarWindow, Entry, Item } from './types';
+import { WeekTable } from './week-table';
+import { useWhen } from './when';
+
+interface Props extends PageProps {
+    /** null on the calendar of every group the member is in. */
+    group: { id: number; name: string } | null;
+    groups: CalendarGroup[];
+    window: CalendarWindow;
+    entries: Entry[];
+    events: CalendarEvent[];
+    /** There are more in these weeks than the page was handed. */
+    cut: boolean;
+    /** The entry the member just added. */
+    added: Entry | null;
+}
+
+/** See docs/internals/group-calendar.md. */
+export default function GroupCalendar() {
+    const t = useT();
+    const date = useDateFormat();
+    const when = useWhen();
+    const { group, groups, window: shownWeeks, entries, events, cut, added, timezone } = usePage<Props>().props;
+    useSiteDay(timezone);
+    const today = date.siteDay(new Date().toISOString())!;
+    const { from, to, month } = shownWeeks;
+    const [picked, setPicked] = useState(today);
+    const [shown, setShown] = useState<Shown | null>(null);
+
+    const items = itemsOf(entries, events);
+    const selected = picked >= from && picked <= to ? picked : (month === null ? today : `${month}-01`);
+    const here = onDay(items, selected);
+    const groupName = (id: number) => groups.find((one) => one.id === id)?.name ?? '';
+    const writable = groups.filter((one) => one.canWrite);
+    const span = date.civilDaySpan(from, to);
+    const label = month === null ? t(':from to :to', span) : date.civilMonth(Number(month.slice(0, 4)), Number(month.slice(5)));
+    const path = group === null ? '/calendar' : `/groups/${group.id}/calendar`;
+
+    const show = (next: string | null, day: string) =>
+        router.get(path, next === null ? {} : { month: next }, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            only: ['window', 'entries', 'events', 'cut', 'added'],
+            onSuccess: () => setPicked(day),
+        });
+    const turn = (n: number) => {
+        // From the weeks ahead, back is this month whole and on is the next one.
+        const next = month === null ? addMonths(today.slice(0, 7), Math.max(n, 0)) : addMonths(month, n);
+        show(next, next === today.slice(0, 7) ? today : `${next}-01`);
+    };
+    const open = (item: Item) => item.entry !== null && setShown({ kind: 'entry', entry: item.entry });
+
+    return (
+        <>
+            <Head title={group === null ? t('Calendar') : `${t('Calendar')} - ${group.name}`} />
+            {group !== null && (
+                <PageTabs
+                    ariaLabel={t('Calendar')}
+                    items={[
+                        { href: path, label: group.name, active: true },
+                        { href: '/calendar', label: t('All joined %communities%'), active: false },
+                    ]}
+                />
+            )}
+            <Panel flush>
+                <div className="flex flex-wrap items-center gap-1 px-2 py-2">
+                    <div className="flex min-w-0 items-center gap-1">
+                        <Tip label={t('Previous month')}>
+                            <Button variant="ghost" size="icon" onClick={() => turn(-1)}>
+                                <ChevronLeft className="size-5" aria-hidden />
+                            </Button>
+                        </Tip>
+                        <Heading as="h2" variant="minor" className="mx-1 break-keep text-center" aria-live="polite">
+                            {label}
+                        </Heading>
+                        <Tip label={t('Next month')}>
+                            <Button variant="ghost" size="icon" onClick={() => turn(1)}>
+                                <ChevronRight className="size-5" aria-hidden />
+                            </Button>
+                        </Tip>
+                    </div>
+                    <Button variant="outline" size="sm" className="mr-2 ml-auto shrink-0" onClick={() => show(null, today)}>
+                        {t('Today')}
+                    </Button>
+                </div>
+                <WeekTable weeks={weeksBetween(from, to)} month={month} label={label} items={items} selected={selected} today={today} onSelect={setPicked} />
+                {cut && <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground sm:px-5">{t('There is more here than fits. Later days may be missing some.')}</p>}
+                <section aria-labelledby="calendar-day" className="space-y-2 border-t border-border px-4 pt-3 pb-4 sm:px-5">
+                    <Heading as="h2" variant="minor" id="calendar-day">
+                        {when.day(selected)}
+                        {selected === today && <span className="ml-2 text-sm font-normal text-muted-foreground">{t('Today')}</span>}
+                    </Heading>
+                    {here.length > 0 ? (
+                        <ul className="-mx-2">
+                            {here.map((item) => (
+                                <li key={item.key}>
+                                    <ItemRow item={item} day={selected} groupName={group === null ? groupName(item.groupId) : undefined} onOpen={open} />
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        writable.length === 0 && <p className="text-sm text-muted-foreground">{t('Nothing planned')}</p>
+                    )}
+                    {writable.length > 0 && <QuickAdd groups={writable} day={selected} today={today} onDetails={(draft, groupId, onAdded) => setShown({ kind: 'new', draft, groupId, onAdded })} />}
+                    {added !== null && (
+                        <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
+                            <span className="min-w-0 wrap-anywhere">{t('Added ":title" on :when.', { title: added.title, when: when.whole(added) })}</span>
+                            <button
+                                type="button"
+                                className="min-h-9 text-link hover:underline"
+                                onClick={() => router.post(`/groups/${added.groupId}/calendar/${added.id}/delete`, {}, { preserveScroll: true, preserveState: true })}
+                            >
+                                {t('Undo')}
+                            </button>
+                        </p>
+                    )}
+                </section>
+            </Panel>
+            <EntryDialog shown={shown} groupName={groupName} canWrite={(id) => groups.some((one) => one.id === id && one.canWrite)} onClose={() => setShown(null)} />
+        </>
+    );
+}
