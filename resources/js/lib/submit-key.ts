@@ -4,9 +4,12 @@
 
 const WRITTEN_IN = 'textarea, select, [contenteditable="true"], input:not([type="button"], [type="submit"], [type="reset"], [type="file"])';
 
-/** What the form would be sent with. A compose sheet's button stands outside the form it names. */
+/**
+ * What the form would be sent with. A compose sheet's button stands outside the form it names; one that sends by its
+ * own press, in a form with several ways to be sent, is marked `data-submit-key`.
+ */
 function submitters(form: HTMLFormElement): HTMLButtonElement[] {
-    return [...form.elements].filter((control): control is HTMLButtonElement => control instanceof HTMLButtonElement && control.type === 'submit');
+    return [...form.elements].filter((control): control is HTMLButtonElement => control instanceof HTMLButtonElement && (control.type === 'submit' || control.hasAttribute('data-submit-key')));
 }
 
 function submitByKey(event: KeyboardEvent): void {
@@ -15,6 +18,10 @@ function submitByKey(event: KeyboardEvent): void {
         return;
     }
     const field = event.target instanceof Element ? event.target.closest(WRITTEN_IN) : null;
+    // An open list of names answers the key as it does Enter: sent now, the name would mention nobody.
+    if (field?.hasAttribute('aria-activedescendant')) {
+        return;
+    }
     const form = field?.closest('form');
     const buttons = form ? submitters(form) : [];
     if (!form || buttons.length === 0) {
@@ -25,8 +32,13 @@ function submitByKey(event: KeyboardEvent): void {
     event.stopPropagation();
     // The buttons know when there is nothing to send, and when it is already on its way.
     const button = buttons.find((one) => !one.disabled);
-    if (button && !event.repeat) {
+    if (!button || event.repeat) {
+        return;
+    }
+    if (button.type === 'submit') {
         form.requestSubmit(button);
+    } else {
+        button.click();
     }
 }
 

@@ -35,9 +35,9 @@ import { installDocumentLocale } from '@/lib/document-locale';
 import { installFocusFirstError } from '@/lib/focus-first-error';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
 import { installKeepFocus } from '@/lib/keep-focus';
+import { installSubmitKey } from '@/lib/submit-key';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { installUnsavedGuard } from '@/lib/unsaved-guard';
-import { installSubmitKey } from '@/lib/submit-key';
 import { installViewportPan } from '@/lib/viewport-pan';
 
 const pages = {

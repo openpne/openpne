@@ -1,4 +1,4 @@
-import { type CSSProperties, lazy, Suspense, useState } from 'react';
+import { type CSSProperties, lazy, Suspense, useRef, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { MarkdownPreview } from '@/components/markdown-preview';
 import { Field } from '@/components/ui/field';
@@ -76,6 +76,9 @@ export function BodyField({
     // member choice; only an explicit pick persists.
     const [mode, setMode] = useState<EditorMode>(() => initialEditorMode(editorPreference, recordFormat));
 
+    // Set while the place of an editor still loading has the focus, which the editor then takes over.
+    const awaited = useRef(false);
+
     const errorId = error ? `${id}-error` : undefined;
 
     // `format === undefined` is the op3 signal: the page omitted the field, so the server preserves
@@ -150,10 +153,20 @@ export function BodyField({
                         fallback={
                             // Same height the editable will open at, off the same line-height, so the lazy
                             // chunk lands without the field jumping.
+                            // Takes the focus as the field will, or Enter and Tab from the title would pass it by and
+                            // what is typed next would fall on the visibility.
                             <div
+                                tabIndex={0}
+                                data-field-to-come
+                                onFocus={() => {
+                                    awaited.current = true;
+                                }}
+                                onBlur={() => {
+                                    awaited.current = false;
+                                }}
                                 style={rows ? ({ '--rows-min-h': composeEditorRowsMinHeight(rows) } as CSSProperties) : undefined}
                                 className={cn(
-                                    'flex w-full items-center rounded-field border border-field-border bg-field px-3 py-2 text-base text-muted-foreground md:text-sm',
+                                    'flex w-full items-center rounded-field border border-field-border bg-field px-3 py-2 text-base text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm',
                                     rows ? 'min-h-(--rows-min-h)' : 'min-h-24',
                                 )}
                             >
@@ -170,6 +183,7 @@ export function BodyField({
                             id={id}
                             rows={rows}
                             attachmentsId={attachmentsId}
+                            awaited={awaited}
                             aria-required={required ? 'true' : undefined}
                             aria-invalid={error ? 'true' : undefined}
                             aria-describedby={errorId}

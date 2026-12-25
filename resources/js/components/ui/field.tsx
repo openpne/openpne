@@ -69,7 +69,7 @@ export function Field({ label, htmlFor, help, error, required, className, labelR
 export function LabelRow({ label, right, children }: { label: ReactNode; right: ReactNode; children: ReactNode }) {
     return (
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-            {label || <span />}
+            <div className="min-w-0 wrap-anywhere">{label}</div>
             <div className="col-span-2 row-start-2 min-w-0">{children}</div>
             <div className="col-start-2 row-start-1 flex">{right}</div>
         </div>

@@ -22,7 +22,7 @@ import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap
 import type { PollDraft } from '@/lib/polls/types';
 import { pollErrorIn } from '@/lib/polls/votes';
 import { submitKeyName } from '@/lib/submit-key';
-import { focusAfterRemoval } from '@/lib/return-focus';
+import { focusAfterRemoval, pressOnce } from '@/lib/return-focus';
 import { safeUrl } from '@/lib/safe-url';
 import { fitsSticker, type OfferedPicture, type OfferedStickers, pictureToken } from '@/lib/stickers/layout';
 import { useDropTarget } from '@/lib/use-drop-target';
@@ -391,6 +391,7 @@ export function ChatComposer({
                                     <Tip label={t('Remove attachment :number', { number: index + 1 })}>
                                         <button
                                             type="button"
+                                            onKeyDown={pressOnce}
                                             onClick={() => remove(index)}
                                             disabled={sending}
                                             className="absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"

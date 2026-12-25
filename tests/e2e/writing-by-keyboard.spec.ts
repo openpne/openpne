@@ -48,10 +48,64 @@ test('attachments are taken off one after the other from the keyboard', async ({
     await page.getByLabel('Attachments').setInputFiles(files);
     await page.getByRole('button', { name: 'Remove one.txt' }).press('Enter');
     await expect(page.getByRole('button', { name: 'Remove two.txt' })).toBeFocused();
-    await page.keyboard.press('Enter');
+    // Held down, it takes off no more than one.
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(page.getByRole('button', { name: 'Remove three.txt' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
     await expect(page.getByLabel('Attachments')).toBeFocused();
+});
+
+test('Enter in the title waits for an editor that is still loading, and never reaches the visibility', async ({ newMember }) => {
+    const { page } = await newMember('Moe');
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route(/\/rich-text-editor-[^/]*\.js/, async (route) => {
+        await arrived;
+        await route.continue();
+    });
+    await page.goto('/diary/new');
+    await expect(page.getByLabel('Title')).toBeFocused();
+    const visibility = await page.getByLabel('Visibility').inputValue();
+    await page.keyboard.type('Low tide');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Loading editor…')).toBeFocused();
+    await page.keyboard.type('We went');
+    arrive();
+    await expect(page.getByRole('textbox', { name: 'Body' })).toBeFocused();
+    await expect(page.getByLabel('Visibility')).toHaveValue(visibility);
+});
+
+test('the buttons that change a table are reached from inside it', async ({ newMember }) => {
+    const { page } = await newMember('Sho');
+    await page.goto('/diary/new');
+    const body = page.getByRole('textbox', { name: 'Body' });
+    await body.click();
+    await page.getByRole('button', { name: 'Table' }).click();
+    await page.getByRole('menuitem', { name: 'Insert table' }).click();
+    await expect(body.locator('tr')).toHaveCount(3);
+    await body.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.getByRole('toolbar').getByRole('button', { name: 'Table' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.getByRole('menuitem', { name: 'Add row' }).press('Enter');
+    await expect(body.locator('tr')).toHaveCount(4);
+});
+
+test('Ctrl+Enter with names on offer takes the name, and sends the next time', async ({ newMember }) => {
+    await newMember('Wakana');
+    const { page } = await newMember('Taro');
+    await page.goto('/timeline/new');
+    const body = page.getByLabel('Body');
+    await body.pressSequentially('thanks @Waka');
+    await expect(page.getByRole('option').first()).toBeVisible();
+    await page.keyboard.press('Control+Enter');
+    await expect(body).toHaveValue(/^thanks @Wakana.* $/);
+    await page.keyboard.press('Control+Enter');
+    await expect(page).not.toHaveURL(/\/timeline\/new$/);
 });
 
 test.describe('on a phone', () => {

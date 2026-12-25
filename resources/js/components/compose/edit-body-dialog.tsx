@@ -1,7 +1,6 @@
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { MentionTextarea } from '@/components/compose/mention-textarea';
 import { Button } from '@/components/ui/button';
-import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -124,11 +123,9 @@ export function EditBodyDialog({
                         <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
                             {t('Cancel')}
                         </Button>
-                        <SubmitKeyTip>
-                            <Button type="submit" loading={saving} disabled={(!canBeEmpty && draft.trim() === '') || isTooLong?.(draft) === true}>
-                                {t('Save')}
-                            </Button>
-                        </SubmitKeyTip>
+                        <Button type="submit" loading={saving} disabled={(!canBeEmpty && draft.trim() === '') || isTooLong?.(draft) === true}>
+                            {t('Save')}
+                        </Button>
                     </div>
                 </form>
             </DialogContent>

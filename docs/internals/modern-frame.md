@@ -101,12 +101,14 @@ composer hides it.
 - **Tab follows the writing.** What is written comes first and what sets it after, wherever that is drawn: the
   formatting buttons and the input method stand over the text and follow it, as a field's visibility does. A row of
   formatting buttons is one stop, with the arrow keys inside it
-  ([`use-one-tab-stop.ts`](../../resources/js/lib/use-one-tab-stop.ts)).
+  ([`use-one-tab-stop.ts`](../../resources/js/lib/use-one-tab-stop.ts)). Alt+F10 goes there from the text, and so
+  does Shift+Tab from the first cell of a table, which Tab does not leave.
 - **Ctrl+Enter (⌘Enter) sends the form that is written in**, in the admin panel too
   ([`submit-key.ts`](../../resources/js/lib/submit-key.ts)). A new form needs nothing for it but a submit button.
   Put a `SubmitKeyTip` on the button where members write to others.
 - **Enter in a one-line field of a post goes on to the next field**
   ([`enter-goes-on.ts`](../../resources/js/lib/enter-goes-on.ts)), as the browser would send the post half written.
+  The place of an editor that is still loading counts as one, or what is typed next would choose a visibility.
   A login, a search and a settings form keep the browser's Enter.
 - **A page that is there to be written on opens in its first field**, with a cursor only: under a finger the soft
   keyboard would cover the rest.

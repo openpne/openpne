@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react';
 
 const ONE_LINE = 'input:not([type="button"], [type="submit"], [type="reset"], [type="file"], [type="checkbox"], [type="radio"])';
-const FIELD = 'input, select, textarea, [contenteditable="true"]';
+const FIELD = 'input, select, textarea, [contenteditable="true"], [data-field-to-come]';
 
 /**
  * The `onKeyDown` of a form that writes something to post: Enter in a one-line field goes on to the next field,
