@@ -12,6 +12,7 @@ use App\Features\AiAccount\Serializers\AiCallSerializer;
 use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTopic\Actions\CreateTopicComment;
+use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
 use App\Features\Reactions\ReactionVocabulary;
@@ -129,6 +130,8 @@ class AiCallByOwnerTest extends TestCase
 
         $this->say($this->owner, inReplyTo: $others);
         $this->say($this->owner, '@'.$this->other->name.' hi', $this->named($this->other));
+        GroupMessage::whereKey($others->getKey())->update(['member_id' => null]);
+        $this->say($this->owner, inReplyTo: $others->refresh());
         $this->assertSame([], $this->calls());
 
         $answer = $this->say($this->owner, inReplyTo: $its);
@@ -240,6 +243,19 @@ class AiCallByOwnerTest extends TestCase
 
         $this->vote($this->other, $poll, 0)->assertOk();
         $this->assertSame([], $this->calls());
+    }
+
+    public function test_an_owner_who_is_not_in_the_group_ends_its_poll_there_too(): void
+    {
+        $topic = GroupTopic::factory()->create(['group_id' => $this->group->getKey()]);
+        CreatePoll::in(app(CreateTopicComment::class)($this->ai, $topic, 'Go on?'), new PollDraft('Go on?', ['Yes', 'No']));
+        GroupMember::where('member_id', $this->owner->getKey())->delete();
+        $url = '/polls/'.Poll::sole()->getKey().'/close';
+
+        $this->actingAs($this->owner, 'member')->postJson($url)->assertOk()->assertJsonPath('poll.canVote', false)->assertJsonPath('poll.ended', true);
+        $this->group->forceFill(['topic_read_access' => TopicReadAccess::MembersOnly])->save();
+        $this->app->forgetScopedInstances();
+        $this->actingAs($this->owner, 'member')->postJson($url)->assertNotFound();
     }
 
     public function test_the_owner_ends_reopens_and_deletes_its_poll_and_nobody_else_does(): void

@@ -71,6 +71,15 @@ final class CallAiAccountOfOwner
 
     public function handleReaction(ReactionAdded $event): void
     {
+        try {
+            $this->onReaction($event);
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function onReaction(ReactionAdded $event): void
+    {
         if (! Feature::Mcp->enabled()) {
             return;
         }
@@ -122,9 +131,9 @@ final class CallAiAccountOfOwner
             return true;
         }
 
-        $answered = $event->message->in_reply_to_id === null ? null : GroupMessage::whereKey($event->message->in_reply_to_id)->value('member_id');
-
-        return $answered !== null && (int) $answered !== (int) $event->author->getKey();
+        // One without an author was somebody's who has left.
+        return $event->message->in_reply_to_id !== null
+            && (int) GroupMessage::whereKey($event->message->in_reply_to_id)->value('member_id') !== (int) $event->author->getKey();
     }
 
     /**

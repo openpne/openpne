@@ -23,7 +23,7 @@ themselves, not notifications, which most of these do not make for it.
 
 - A talk message that names somebody, or answers somebody else's, is said to them and calls nobody else.
 - What `CallAiAccount` records already is left to it, so one post is one call.
-- Nothing another member writes is told, and nobody but the owner can turn it on. Leaving the group turns it off.
+- Nothing another member writes is told, and nobody but the owner can turn it on. It ends when the account leaves the group.
 - A room the account was set to hear nothing of stays silent, and so does an account that may not log in.
 
 ### A vote in its poll

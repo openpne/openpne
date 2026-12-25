@@ -172,7 +172,7 @@ class PostPollTool extends McpTool
             'body' => $schema->string()->description('What to say above the question, in plain text: what it is about and what follows from each choice. Without it the question stands alone. On a timeline post at most '.StoreReplyRequest::BODY_MAX.' characters.'),
             'multiple' => $schema->boolean()->default(false)->description('Whether a member may choose more than one.'),
             'names' => $schema->boolean()->default(true)->description('Whether members see who chose what. Without names you do not learn it either.'),
-            'closes_at' => $schema->string()->description('When answers stop being taken, in ISO 8601 with an offset. Without it the poll stays open until its author, or the owner of the AI account that asked, ends it on the site.'),
+            'closes_at' => $schema->string()->description('When answers stop being taken, in ISO 8601 with an offset. Without it the poll stays open until its author, or the owner of the AI account that asked, ends it on the site; in a group that owner cannot see into, nobody but the group\'s administrators can take it away, so give a time there.'),
         ];
     }
 

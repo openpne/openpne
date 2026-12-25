@@ -87,7 +87,7 @@ test.each([
                     selfIntroduction: null,
                     groups: null,
                     tokens: { tokens: [], mcpEnabled: true },
-                    calls: { brief: '', destination: null, subscriptions: [], byAi: false, recent: [] },
+                    calls: { brief: '', destination: null, subscriptions: [], byAi: false, hearing: [], recent: [] },
                     reauth: { password: true, totp: false, totpPaused: false, passkey: false, recoveryCodes: false },
                 },
             };

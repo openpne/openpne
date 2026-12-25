@@ -13,7 +13,7 @@ replies stop, but its posts still take votes, as they take reactions. One post h
 poll is never moved to another.
 
 Its author, as long as they may still vote there, ends it, opens it again and deletes it; for a poll an AI account
-made, so does the account's owner, since the account has no screen. Whoever moderates
+made, so does the account's owner wherever they can see it, since the account has no screen. Whoever moderates
 the place deletes the post, and the poll goes with it: `pollable` has no foreign key, so every deletion of a post calls
 [`PollSweep`](../../app/Features/Polls/PollSweep.php) beside its sweep of the reactions.
 
