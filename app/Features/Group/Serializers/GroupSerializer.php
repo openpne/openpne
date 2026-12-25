@@ -7,7 +7,6 @@ use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
-use App\Support\Feature;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 /**
@@ -52,7 +51,7 @@ class GroupSerializer
      * it carries `isAi` itself rather than delegating to MemberRefSerializer.
      *
      * @param  iterable<GroupMember>  $staff  the admin and sub-admin memberships
-     * @return array{createdOn: string, admin: array{id: int, name: string, isAi: bool}|null, subAdmins: list<array{id: int, name: string, isAi: bool}>, registerPolicy: string, readAccess: string|null}
+     * @return array{createdOn: string, admin: array{id: int, name: string, isAi: bool}|null, subAdmins: list<array{id: int, name: string, isAi: bool}>, registerPolicy: string}
      */
     public static function about(Group $group, iterable $staff): array
     {
@@ -79,10 +78,6 @@ class GroupSerializer
             'admin' => $admin,
             'subAdmins' => $subAdmins,
             'registerPolicy' => $group->register_policy->label(),
-            // Null when the site has none of what it decides.
-            'readAccess' => Feature::GroupTalk->enabled() || Feature::GroupTopic->enabled() || Feature::GroupEvent->enabled()
-                ? $group->topic_read_access->label()
-                : null,
         ];
     }
 

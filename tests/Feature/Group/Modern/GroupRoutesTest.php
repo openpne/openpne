@@ -2,14 +2,12 @@
 
 namespace Tests\Feature\Group\Modern;
 
-use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\MemberImage;
 use App\Support\AvatarColor;
-use App\Support\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -94,22 +92,7 @@ class GroupRoutesTest extends TestCase
                 ->where('about.admin', ['id' => $admin->getKey(), 'name' => 'Ada Admin', 'isAi' => false])
                 ->where('about.subAdmins', [['id' => $sub->getKey(), 'name' => 'Sam Sub', 'isAi' => true]])
                 ->where('about.registerPolicy', 'Anyone can join')
-                ->where('about.readAccess', 'Everyone can read')
             );
-    }
-
-    public function test_modern_show_says_who_can_read_only_while_there_is_something_to_read(): void
-    {
-        $group = Group::factory()->create(['topic_read_access' => TopicReadAccess::MembersOnly]);
-        $this->actingAs(Member::factory()->create());
-
-        $this->get("/groups/{$group->getKey()}")
-            ->assertInertia(fn ($page) => $page->where('about.readAccess', "Only %community%'s members can read"));
-
-        foreach ([Feature::GroupTalk, Feature::GroupTopic, Feature::GroupEvent] as $feature) {
-            $this->setSnsSetting($feature->settingKey(), false);
-        }
-        $this->get("/groups/{$group->getKey()}")->assertInertia(fn ($page) => $page->where('about.readAccess', null));
     }
 
     public function test_modern_show_recent_topics_carry_the_author_byline(): void

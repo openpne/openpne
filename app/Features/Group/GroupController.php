@@ -147,7 +147,6 @@ class GroupController extends Controller
                     canManage: $canManage,
                     canJoin: $canJoin,
                     canLeave: $canLeave,
-                    pendingRequests: $role === GroupRole::Admin ? $found->applicants()->count() : 0,
                     members: $sidebarMembers,
                     recentTopics: $topics,
                     canPostTopic: $canPostTopic,

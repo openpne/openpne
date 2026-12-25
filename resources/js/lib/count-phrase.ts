@@ -26,10 +26,6 @@ export function membersPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 member') : t(':count members', { count });
 }
 
-export function joinRequestsPhrase(t: Translate, count: number): string {
-    return count === 1 ? t('1 pending request') : t(':count pending requests', { count });
-}
-
 export function commentsPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 comment') : t(':count comments', { count });
 }

@@ -75,6 +75,11 @@ export default function CommunityManage() {
                                     otherwise a badge eats the name's width on narrow screens. */}
                                 <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
                                     {!isMember && <RoleBadge role={member.role} />}
+                                    {isMember && (
+                                        <Button type="button" size="sm" variant="secondary" onClick={() => drop(member)}>
+                                            {t('Drop this member')}
+                                        </Button>
+                                    )}
                                     {viewerRole === 'admin' && isMember && member.id !== pendingAdminId && (
                                         <Button type="button" size="sm" variant="secondary" onClick={() => appoint(member)}>
                                             {t('Make sub-admin')}
@@ -96,11 +101,6 @@ export default function CommunityManage() {
                                     {viewerRole === 'admin' && member.role !== 'admin' && member.id !== pendingAdminId && (
                                         <Button type="button" size="sm" variant="secondary" onClick={() => setNominee(member)}>
                                             {t('Transfer admin role')}
-                                        </Button>
-                                    )}
-                                    {isMember && (
-                                        <Button type="button" size="sm" variant="secondary" onClick={() => drop(member)}>
-                                            {t('Drop this member')}
                                         </Button>
                                     )}
                                 </div>

@@ -28,7 +28,7 @@ final class GroupPageSerializer
      * @param  Collection<int, GroupTopic>|null  $recentTopics  null = the viewer may not read the boards
      * @param  Collection<int, GroupEvent>|null  $recentEvents
      * @param  array{body: string, authorName: string|null, createdAt: string}|null  $talkPreview
-     * @return array{group: array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, bioVideos: list<array{id: string, start: int|null, url: string, source: string, card: null}>, memberCount: int, categoryName: string|null, registerPolicy: string}, viewerRole: string|null, isPending: bool, isTransferNominee: bool, transferNote: string|null, canManage: bool, canJoin: bool, canLeave: bool, pendingRequests: int, members: list<array>, categoryGroups: list<array>, recentTopics: list<array>|null, canPostTopic: bool, recentEvents: list<array>|null, canPostEvent: bool, canViewTalk: bool, talkPreview: array|null, talkUnread: int, about: array, recentPhotos: list<array>}
+     * @return array{group: array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, bioVideos: list<array{id: string, start: int|null, url: string, source: string, card: null}>, memberCount: int, categoryName: string|null, registerPolicy: string}, viewerRole: string|null, isPending: bool, isTransferNominee: bool, transferNote: string|null, canManage: bool, canJoin: bool, canLeave: bool, members: list<array>, categoryGroups: list<array>, recentTopics: list<array>|null, canPostTopic: bool, recentEvents: list<array>|null, canPostEvent: bool, canViewTalk: bool, talkPreview: array|null, talkUnread: int, about: array, recentPhotos: list<array>}
      */
     public static function page(
         Member $viewer,
@@ -40,7 +40,6 @@ final class GroupPageSerializer
         bool $canManage,
         bool $canJoin,
         bool $canLeave,
-        int $pendingRequests,
         Collection $members,
         ?Collection $recentTopics,
         bool $canPostTopic,
@@ -60,7 +59,6 @@ final class GroupPageSerializer
             'canManage' => $canManage,
             'canJoin' => $canJoin,
             'canLeave' => $canLeave,
-            'pendingRequests' => $pendingRequests,
             'members' => PageSections::people($members->pluck('member')),
             'categoryGroups' => self::categoryGroups($group),
             'recentTopics' => $recentTopics === null ? null : GroupTopicSerializer::summaries($recentTopics),
