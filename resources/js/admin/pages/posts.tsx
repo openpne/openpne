@@ -214,8 +214,8 @@ function ReadDialog({
         const controller = new AbortController();
         fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: controller.signal })
             .then(async (response) => {
-                if (response.status === 403) {
-                    // The panel's entry has expired: the page itself leads to the password, as any press in the panel does.
+                if (response.status === 401 || response.status === 403) {
+                    // The sign-in or the panel's entry has expired: the page itself leads to the password, as any press in the panel does.
                     window.location.reload();
                 } else if (response.status === 404) {
                     setPost('gone');

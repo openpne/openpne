@@ -194,12 +194,12 @@ function StatisticCard({ label, value, note, tone, screen }: Statistic) {
     const className = cn('block h-full rounded-card border border-border bg-card p-4', tone && toneClass[tone].rest);
     const content = (
         <>
-            <span className={cn('block text-xs', muted)}>
+            <span className={cn('block text-xs wrap-anywhere', muted)}>
                 {tone && <TriangleAlert className="mr-1 inline size-3.5 align-text-bottom" aria-hidden />}
                 {label}
             </span>
             <span className="mt-1 block text-xl break-words sm:text-2xl">{value}</span>
-            {note && <span className={cn('mt-1 block text-xs', muted)}>{note}</span>}
+            {note && <span className={cn('mt-1 block text-xs wrap-anywhere', muted)}>{note}</span>}
         </>
     );
 
