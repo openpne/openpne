@@ -21,10 +21,10 @@ class StoreCallDestinationRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        $task = $this->input('kind') === DestinationKind::ClaudeTask->value;
+        $url = $this->input('url');
+        $task = is_string($url) && CallSender::kindOf($url) === DestinationKind::ClaudeTask;
 
         return [
-            'kind' => ['required', Rule::in(array_column(DestinationKind::ownersOwn(), 'value'))],
             'url' => ['required', 'string', 'max:2048', 'starts_with:https://', function (string $name, mixed $value, Closure $fail) use ($task): void {
                 if ($task && ! CallSender::isClaudeTask((string) $value)) {
                     $fail(__('This is not the address of a Claude task. Copy the one shown with its API trigger.'));

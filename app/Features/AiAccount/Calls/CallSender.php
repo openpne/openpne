@@ -29,6 +29,12 @@ class CallSender
         return preg_match(self::CLAUDE_TASK, $url) === 1;
     }
 
+    /** The address says it: that host takes no webhook. */
+    public static function kindOf(string $url): DestinationKind
+    {
+        return strtolower((string) parse_url($url, PHP_URL_HOST)) === 'api.anthropic.com' ? DestinationKind::ClaudeTask : DestinationKind::Webhook;
+    }
+
     /** In the form of Standard Webhooks, as MCP Events asks for. */
     public static function newSecret(): string
     {

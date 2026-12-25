@@ -14,8 +14,9 @@ use Illuminate\Support\Facades\DB;
 class SetCallDestination
 {
     /** @return ?string the signing key to show once; a Claude task has the token the owner brought instead */
-    public function __invoke(Member $aiAccount, DestinationKind $kind, string $url, #[\SensitiveParameter] ?string $token): ?string
+    public function __invoke(Member $aiAccount, string $url, #[\SensitiveParameter] ?string $token): ?string
     {
+        $kind = CallSender::kindOf($url);
         $made = $kind === DestinationKind::Webhook ? CallSender::newSecret() : null;
 
         DB::transaction(function () use ($aiAccount, $kind, $url, $token, $made): void {

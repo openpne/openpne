@@ -22,6 +22,9 @@ Every call is a row of `ai_calls`, kept 30 days. A row with `held` set was not p
 | A subscription (`subscription`) | an MCP client, with `events/subscribe` | the same signed request |
 | Nobody | an MCP client asks with `events/poll` | the rows since its cursor |
 
+The page gives the owner one text to paste to the AI they use (`CallBrief`). It says all of the above, and that AI answers whether
+it can and how it is set up: the site keeps no steps for any product.
+
 An account has one destination of the owner's own at most, and any number of clients.
 
 ## What leaves the site

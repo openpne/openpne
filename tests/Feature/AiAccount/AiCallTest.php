@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\AiAccount;
 
+use App\Features\AiAccount\Calls\CallBrief;
 use App\Features\AiAccount\Calls\CallPlace;
 use App\Features\AiAccount\Calls\CallSender;
 use App\Features\AiAccount\Calls\DestinationKind;
@@ -219,11 +220,15 @@ class AiCallTest extends TestCase
     public function test_the_owner_alone_sets_it_up_and_a_receiver_has_to_confirm(): void
     {
         $url = "/member/config/ai/{$this->ai->getKey()}/calls";
-        $this->actingAs($this->caller, 'member')->postJson($url, ['kind' => 'webhook', 'url' => 'https://bot.example.net/hook'])->assertNotFound();
+        $this->actingAs($this->caller, 'member')->postJson($url, ['url' => 'https://bot.example.net/hook'])->assertNotFound();
 
         $this->actingAs($this->owner, 'member');
-        $this->postJson($url, ['kind' => 'claude-task', 'url' => 'https://bot.example.net/hook', 'token' => 'x'])->assertJsonValidationErrors('url');
-        $secret = $this->postJson($url, ['kind' => 'webhook', 'url' => 'https://bot.example.net/hook'])->assertCreated()->json('secret');
+        $this->postJson($url, ['url' => 'https://api.anthropic.com/v1/messages', 'token' => 'x'])->assertJsonValidationErrors('url');
+        $this->postJson($url, ['url' => 'https://api.anthropic.com/v1/claude_code/routines/trig_01/fire'])->assertJsonValidationErrors('token');
+        $brief = CallBrief::for($this->ai);
+        $this->assertStringContainsString(url('/mcp'), $brief);
+        $this->assertStringContainsString('openpne.called', $brief);
+        $secret = $this->postJson($url, ['url' => 'https://bot.example.net/hook'])->assertCreated()->json('secret');
         $this->assertTrue(CallSender::isSecret($secret));
 
         $this->mention($this->caller);

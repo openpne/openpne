@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\AiAccount\Serializers;
 
+use App\Features\AiAccount\Calls\CallBrief;
 use App\Features\AiAccount\Calls\CallCredential;
 use App\Features\AiAccount\Calls\DestinationKind;
 use App\Models\AiCall;
@@ -21,6 +22,7 @@ class AiCallSerializer
         $own = AiCallDestination::where('member_id', $aiAccount->getKey())->ownersOwn()->first();
 
         return [
+            'brief' => CallBrief::for($aiAccount),
             'destination' => $own === null ? null : [
                 'kind' => $own->kind->value,
                 'host' => (string) parse_url($own->url, PHP_URL_HOST),

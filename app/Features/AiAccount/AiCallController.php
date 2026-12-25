@@ -28,7 +28,7 @@ class AiCallController extends Controller
      */
     public function store(StoreCallDestinationRequest $request, Member $member, SetCallDestination $set): JsonResponse
     {
-        $secret = $set($member, DestinationKind::from($request->validated('kind')), $request->validated('url'), $request->validated('token'));
+        $secret = $set($member, $request->validated('url'), $request->validated('token'));
 
         return response()->json(['secret' => $secret], 201);
     }
