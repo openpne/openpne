@@ -7,7 +7,7 @@ import { useComposerEngaged } from '@/components/compose/compose-sheet-action';
 import { useImageUpload } from '@/components/images-field';
 import { shrink } from '@/lib/image-shrink';
 import { StickerPanel, type StickerTab } from '@/components/stickers/sticker-panel';
-import { AttachedPoll, PollDialog } from '@/components/polls/poll-field';
+import { usePollWriting } from '@/components/polls/poll-field';
 import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
@@ -95,13 +95,12 @@ export function ChatComposer({
     const [images, setImages] = useState<File[]>([]);
     const [previews, setPreviews] = useState<string[]>([]);
     const [poll, setPoll] = useState<PollDraft | null>(null);
-    const [writingPoll, setWritingPoll] = useState(false);
-    const editPoll = useRef<HTMLButtonElement>(null);
     const [shrinking, setShrinking] = useState(false);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [capNote, setCapNote] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+    const pollWriting = usePollWriting({ draft: poll, onChange: setPoll, errors: fieldErrors, disabled: sending });
     const [panelOpen, setPanelOpen] = useState(false);
     const [tab, setTab] = useState<StickerTab>('words');
     // Stands until the field is written in: whichever was touched last, a word or the field, is what the looks show.
@@ -373,11 +372,7 @@ export function ChatComposer({
                 </p>
             )}
             {above}
-            {poll !== null && (
-                <div className="pb-2">
-                    <AttachedPoll editButton={editPoll} draft={poll} error={pollErrorIn(fieldErrors)} disabled={sending} onEdit={() => setWritingPoll(true)} onRemove={() => setPoll(null)} />
-                </div>
-            )}
+            {pollWriting.row !== null && <div className="pb-2">{pollWriting.row}</div>}
             {(images.length > 0 || attachmentNote !== null) && (
                 <div className="pb-2">
                     {images.length > 0 && (
@@ -489,7 +484,7 @@ export function ChatComposer({
                     )}
                     {takesPoll && (
                         <Tip label={t('Attach a poll')}>
-                            <Button variant="ghost" size="icon" tone="muted" onClick={() => setWritingPoll(true)} disabled={sending} className="shrink-0">
+                            <Button ref={pollWriting.start} variant="ghost" size="icon" tone="muted" onClick={pollWriting.write} disabled={sending} className="shrink-0">
                                 <ChartColumn className="size-5" aria-hidden />
                             </Button>
                         </Tip>
@@ -521,7 +516,7 @@ export function ChatComposer({
                     </Tip>
                 </span>
             </div>
-            {writingPoll && <PollDialog draft={poll} focusAfter={editPoll} onDone={setPoll} onClose={() => setWritingPoll(false)} />}
+            {pollWriting.dialog}
         </form>
     );
 }

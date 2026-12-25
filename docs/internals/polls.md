@@ -75,6 +75,12 @@ The answer to a vote is the whole poll, and every copy of it on the page takes i
 ([`use-poll.ts`](../../resources/js/lib/polls/use-poll.ts)): a poll and its link may stand side by side. Presses are
 sent one after another and drawn at once.
 
+The dialog that writes a poll covers the page the choices may have to be copied from, so closing it keeps what was
+written: the form shows a row for the unfinished poll until it is attached or discarded, and only Cancel drops it
+(`usePollWriting` in [`poll-field.tsx`](../../resources/js/components/polls/poll-field.tsx)). A post sent meanwhile goes
+without it. The choices can be written as one text, a line each. More of them, or longer ones, than a poll takes are
+refused with a message and never cut.
+
 ## Classic
 
 [`poll.blade.php`](../../resources/views/components/classic/poll.blade.php) draws a poll with a form for

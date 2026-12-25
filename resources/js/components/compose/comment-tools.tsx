@@ -1,13 +1,12 @@
 import { usePage } from '@inertiajs/react';
 import { ChartColumn, Paperclip, Sticker as StickerIcon } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { AttachedPoll, PollDialog } from '@/components/polls/poll-field';
+import { usePollWriting } from '@/components/polls/poll-field';
 import { StickerPanel, type StickerTab } from '@/components/stickers/sticker-panel';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import type { PollDraft } from '@/lib/polls/types';
-import { pollErrorIn } from '@/lib/polls/votes';
 import type { CommentStickers } from '@/lib/stickers/use-comment-stickers';
 import type { PageProps } from '@/types';
 
@@ -32,8 +31,7 @@ interface CommentToolsProps {
 export function CommentTools({ attach, poll, onPoll, errors, stickers, held, children }: CommentToolsProps) {
     const t = useT();
     const { enabledFeatures } = usePage<PageProps>().props;
-    const [writingPoll, setWritingPoll] = useState(false);
-    const editPoll = useRef<HTMLButtonElement>(null);
+    const writing = usePollWriting({ draft: poll, onChange: onPoll, errors });
     const [panelOpen, setPanelOpen] = useState(false);
     const [tab, setTab] = useState<StickerTab>('words');
     const panelId = useId();
@@ -62,7 +60,7 @@ export function CommentTools({ attach, poll, onPoll, errors, stickers, held, chi
     return (
         <>
             {/* Switched off meanwhile, a poll already written still has to be seen, to be taken off. */}
-            {poll !== null && <AttachedPoll editButton={editPoll} draft={poll} error={pollErrorIn(errors)} onEdit={() => setWritingPoll(true)} onRemove={() => onPoll(null)} />}
+            {writing.row}
             <div className="flex flex-wrap items-center gap-2">
                 <div className="-ml-2 flex">
                     {attach !== undefined && (
@@ -79,9 +77,9 @@ export function CommentTools({ attach, poll, onPoll, errors, stickers, held, chi
                             </Button>
                         </Tip>
                     )}
-                    {enabledFeatures.polls && poll === null && (
+                    {enabledFeatures.polls && writing.row === null && (
                         <Tip label={t('Attach a poll')}>
-                            <Button variant="ghost" size="icon" tone="muted" onClick={() => setWritingPoll(true)}>
+                            <Button ref={writing.start} variant="ghost" size="icon" tone="muted" onClick={writing.write}>
                                 <ChartColumn className="size-5" aria-hidden />
                             </Button>
                         </Tip>
@@ -110,7 +108,7 @@ export function CommentTools({ attach, poll, onPoll, errors, stickers, held, chi
                     />
                 </div>
             )}
-            {writingPoll && <PollDialog draft={poll} focusAfter={editPoll} onDone={onPoll} onClose={() => setWritingPoll(false)} />}
+            {writing.dialog}
         </>
     );
 }
