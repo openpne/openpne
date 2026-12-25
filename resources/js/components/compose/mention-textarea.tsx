@@ -16,6 +16,7 @@ import {
     type MentionResults,
     type MentionTrigger,
 } from '@/lib/mention-draft';
+import { useSendInSight } from '@/lib/send-in-sight';
 import { cn } from '@/lib/utils';
 
 /**
@@ -51,12 +52,15 @@ type Props = Omit<ComponentProps<typeof Textarea>, 'value' | 'onChange'> & {
      */
     candidatesUrl?: string;
     autoGrow?: boolean;
+    /** The send button stands under the field and is kept in sight while it is written in. */
+    keepSend?: boolean;
     /**
      * Which side the candidate list opens on. The call site owns it the way it owns candidatesUrl:
      * a bar sitting at the viewport's foot has room above and none below, and the field cannot
-     * know where the page put it.
+     * know where the page put it. `roomier` asks as the list opens, for a field in the running page,
+     * where a phone's keyboard may stand right under it.
      */
-    popup?: 'below' | 'above';
+    popup?: 'below' | 'above' | 'roomier';
 };
 
 export function MentionTextarea({
@@ -66,6 +70,7 @@ export function MentionTextarea({
     onMentionsChange,
     candidatesUrl = '/timeline/mention-candidates',
     autoGrow = false,
+    keepSend = false,
     popup = 'below',
     ...props
 }: Props) {
@@ -136,7 +141,22 @@ export function MentionTextarea({
         field.current?.setSelectionRange(at, at);
     });
 
+    const [above, setAbove] = useState(popup === 'above');
+    useLayoutEffect(() => {
+        const seen = window.visualViewport;
+        if (popup !== 'roomier' || !open || field.current === null || !seen) {
+            return;
+        }
+        const { top, bottom } = field.current.getBoundingClientRect();
+        const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(field.current);
+        // The margins are what the page's bars cover; a keyboard covers the lower one itself.
+        const head = seen.offsetTop + (parseFloat(scrollMarginTop) || 0);
+        const foot = Math.min(seen.offsetTop + seen.height, document.documentElement.clientHeight - (parseFloat(scrollMarginBottom) || 0));
+        setAbove(top - head > foot - bottom);
+    }, [popup, open]);
+
     useAutoGrow(field, value, autoGrow);
+    useSendInSight(field, value, keepSend);
 
     const close = useCallback(() => {
         setTrigger(null);
@@ -235,7 +255,7 @@ export function MentionTextarea({
                 hidden={!open}
                 className={cn(
                     'absolute inset-x-0 z-20 rounded-xl border border-border bg-card py-1 shadow-lg',
-                    popup === 'above' ? 'bottom-full mb-1' : 'top-full mt-1',
+                    above ? 'bottom-full mb-1' : 'top-full mt-1',
                 )}
             >
                 {candidates.map((candidate, index) => (

@@ -1,13 +1,13 @@
 import { PostByline } from '@/components/post-byline';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
-import { PollField } from '@/components/polls/poll-field';
 import { Polls } from '@/components/polls/poll';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useId, useRef, type FormEvent } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
+import { CommentTools } from '@/components/compose/comment-tools';
 import { MentionTextarea } from '@/components/compose/mention-textarea';
 import { Heading } from '@/components/ui/heading';
 import { EntityText } from '@/components/entity-text';
@@ -150,16 +150,16 @@ export default function TimelineShow() {
             {canPost && (
             <Panel overflow="visible">
                 <form onSubmit={submitReply} className="space-y-2">
-                    <Field
-                        label={t('Reply')}
-                        htmlFor="reply_body"
-                        error={form.errors.body}
-                        labelRight={<BodyCounter id={counterId} body={form.data.body} />}
-                    >
+                    <Field htmlFor="reply_body" error={form.errors.body}>
                         <MentionTextarea
-                            id="reply_body"
+                            aria-label={t('Reply')}
+                            placeholder={t('Reply')}
                             required={form.data.poll === null}
                             rows={3}
+                            autoGrow
+                            keepSend
+                            popup="roomier"
+                            variant="growing"
                             aria-describedby={counterId}
                             value={form.data.body}
                             onChange={(body) => form.setData('body', body)}
@@ -167,10 +167,12 @@ export default function TimelineShow() {
                             onMentionsChange={(mentions) => form.setData('mentions', mentions)}
                         />
                     </Field>
-                    <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />
-                    <Button type="submit" loading={form.processing} disabled={(form.data.poll === null && form.data.body.trim() === '') || overBodyLimit(form.data.body)}>
-                        {t('Reply')}
-                    </Button>
+                    <CommentTools poll={form.data.poll} onPoll={(poll) => form.setData('poll', poll)} errors={form.errors}>
+                        <BodyCounter id={counterId} body={form.data.body} />
+                        <Button type="submit" loading={form.processing} disabled={(form.data.poll === null && form.data.body.trim() === '') || overBodyLimit(form.data.body)}>
+                            {t('Reply')}
+                        </Button>
+                    </CommentTools>
                 </form>
             </Panel>
             )}

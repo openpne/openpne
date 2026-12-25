@@ -4,17 +4,13 @@ import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { Head, router, usePage } from '@inertiajs/react';
 import { Pencil, Trash2 } from 'lucide-react';
-import { ImagesField } from '@/components/images-field';
-import { PollField } from '@/components/polls/poll-field';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
+import { CommentForm } from '@/components/compose/comment-form';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Heading } from '@/components/ui/heading';
-import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
 import { Panel } from '@/components/ui/surface';
-import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { rowReactions } from '@/lib/reactions/row';
@@ -48,7 +44,8 @@ export default function GroupTopicShow() {
     const bodyReactions = rowReactions(topic.id, topic.reactions, reactionVocabulary, canComment ? topicReactions : null);
 
     const commentUrl = `/topics/${topic.id}/comments`;
-    const { form, rows, sending: commentSending, setShrinking, submit: submitComment } = useCommentForm(commentUrl);
+    const commentForm = useCommentForm(commentUrl);
+    const { rows, sending: commentSending } = commentForm;
 
     const deleteTopic = async () => {
         if (await confirm({ title: t('Delete this %topic%?'), description: topic.name, confirmLabel: t('Delete'), danger: true })) {
@@ -74,18 +71,7 @@ export default function GroupTopicShow() {
 
             <BoardComments board="/topics" postId={topic.id} thread={thread} canComment={canComment} sending={commentSending} rows={rows} reactionEndpoints={topicCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
                 {canComment ? (
-                    <Panel title={t('Post a comment')}>
-                        <form onSubmit={submitComment} className="space-y-3">
-                            <Field label={t('Comment')} htmlFor="comment_body" error={form.errors.body}>
-                                <Textarea id="comment_body" required={form.data.poll === null} rows={5} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
-                            </Field>
-                            <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} onBusy={setShrinking} />
-                            <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />
-                            <Button type="submit" loading={form.processing} disabled={form.data.poll === null && form.data.body.trim() === ''}>
-                                {t('Post comment')}
-                            </Button>
-                        </form>
-                    </Panel>
+                    <CommentForm of={commentForm} title={t('Post a comment')} />
                 ) : (
                     <Panel>
                         <MembersOnlyNotice groupId={group.id} joinPending={joinPending} message={t('To comment, join this %community% first.')} />

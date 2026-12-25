@@ -84,6 +84,8 @@ interface ImagesFieldProps {
     max?: number;
     /** Told while the picks are shrunk, for a form sent another way than by a submit, which waits on its own. */
     onBusy?: (busy: boolean) => void;
+    /** Draws only what was picked: the form has a button of its own that opens the input. */
+    bare?: boolean;
 }
 
 /**
@@ -92,7 +94,7 @@ interface ImagesFieldProps {
  * value is cleared on every pick (nothing stale survives a reset after posting), oversized photos
  * are shrunk client-side with a submit waiting for it, and server errors keyed `images` and `images.N` are both surfaced.
  */
-export function ImagesField({ id, label, files, onChange, errors, name = 'images', max = MAX_POST_IMAGES, onBusy }: ImagesFieldProps) {
+export function ImagesField({ id, label, files, onChange, errors, name = 'images', max = MAX_POST_IMAGES, onBusy, bare = false }: ImagesFieldProps) {
     const t = useT();
     const upload = useImageUpload();
     const [busy, setBusy] = useState(false);
@@ -168,9 +170,12 @@ export function ImagesField({ id, label, files, onChange, errors, name = 'images
         onChange(files.filter((_, i) => i !== index));
     }
 
+    const atLimit = !busy && !error && files.length >= max;
+    const empty = files.length === 0 && !dragging && !busy && !error;
+
     return (
-        <div ref={root} className={cn('space-y-2 rounded-md', dragging && 'ring-2 ring-ring ring-offset-2 ring-offset-background')}>
-            <Label htmlFor={id}>{label}</Label>
+        <div ref={root} hidden={bare && empty} className={cn('space-y-2 rounded-md', dragging && 'ring-2 ring-ring ring-offset-2 ring-offset-background')}>
+            {!bare && <Label htmlFor={id}>{label}</Label>}
             {dragging && <p className="text-xs text-muted-foreground">{t('Drop a file here')}</p>}
             {files.length > 0 && (
                 <ul className="space-y-1">
@@ -200,13 +205,16 @@ export function ImagesField({ id, label, files, onChange, errors, name = 'images
                 type="file"
                 multiple={max > 1}
                 disabled={busy || files.length >= max}
-                aria-invalid={error ? true : undefined}
+                hidden={bare}
+                aria-label={bare ? label : undefined}
+                // Hidden, it cannot take the focus an error calls for; the error's own line is brought into view.
+                aria-invalid={error && !bare ? true : undefined}
                 aria-describedby={errorId}
                 onChange={pick}
                 className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-sm file:text-secondary-foreground hover:file:bg-secondary/80 disabled:opacity-50"
             />
             {busy && <p className="text-xs text-muted-foreground">{t('Processing attachments…')}</p>}
-            {!busy && !error && files.length >= max && <p className="text-xs text-muted-foreground">{t('You can attach up to :max files.', { max })}</p>}
+            {atLimit && <p className="text-xs text-muted-foreground">{t('You can attach up to :max files.', { max })}</p>}
             {error && (
                 <p id={errorId} role="alert" className="text-xs text-destructive">
                     {error}
