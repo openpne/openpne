@@ -204,10 +204,9 @@ function Card({ proposal, url }: { proposal: Proposal; url: string }) {
                 ))}
             </div>
             <section aria-label={t('What the AI says')} className="space-y-1.5 rounded-md bg-muted px-4 py-3">
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <Bot className="size-4 shrink-0" aria-hidden />
-                    <span>{t('What the AI says')}</span>
-                    <span className="text-muted-foreground">{t('(not checked by the site)')}</span>
+                <p className="flex items-start gap-2">
+                    <Bot className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <span className="min-w-0 flex-1">{t('The AI wrote this. It can be wrong, so look at the post and decide.')}</span>
                 </p>
                 <p>{t('Reason: :category', { category: proposal.category })}</p>
                 <p className="[overflow-wrap:anywhere]">

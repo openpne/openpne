@@ -32,7 +32,7 @@ return new class extends Migration
             $table->dateTime('expires_at')->index();
             $table->foreignId('decided_by')->nullable()->index()->constrained('members')->nullOnDelete();
             $table->dateTime('decided_at')->nullable();
-            $table->timestamps();
+            $table->datetimes();
         });
     }
 
