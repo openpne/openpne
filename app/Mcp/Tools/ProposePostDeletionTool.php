@@ -46,7 +46,7 @@ class ProposePostDeletionTool extends ProposalTool
     {
         return [
             ...parent::arguments($schema, $kinds),
-            'quote' => $schema->string()->max(MakeProposal::MAX_QUOTE)->description('The passage at issue, copied from the post character for character. It is marked there for the administrator.'),
+            'quote' => $schema->string()->max(MakeProposal::MAX_QUOTE)->description('The passage at issue, copied character for character from the title or the text. It is marked there for the administrator. Leave it out when the matter is in a picture, and say so in the explanation: the administrator sees the pictures too.'),
             ...self::reasonsSchema($schema),
         ];
     }

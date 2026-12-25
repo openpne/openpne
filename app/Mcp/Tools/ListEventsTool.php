@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-events')]
 #[Title('List events')]
-#[Description('Group events, with when and where each is held, its deadline and how many take part. Without group_id, the events of every group you have joined; with it, that one group\'s, if you may read them. sort=upcoming, the default, gives the events that are not over yet, the soonest first. sort=active gives past ones too, the most recently active first, as the site lists them: bumpedAt is the time of the latest comment, or of the event itself while it has none. One page at a time.')]
+#[Description('Group events, with when and where each is held, its deadline and how many take part. Without group_id, the events of every group you have joined and of no other; with it, that one group\'s, joined or not, if you may read them (list-groups says which). sort=upcoming, the default, gives the events that are not over yet, the soonest first. sort=active gives past ones too, the most recently active first, as the site lists them: bumpedAt is the time of the latest comment, or of the event itself while it has none. One page at a time.')]
 #[IsReadOnly]
 class ListEventsTool extends GroupEventTool
 {

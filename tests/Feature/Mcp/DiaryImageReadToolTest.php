@@ -40,6 +40,7 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
             ->assertOk()
             ->assertSee($this->wire($this->thumbnail($first)))
             ->assertSee($this->wire($this->thumbnail($second)))
+            ->assertSee("Picture 2 of diary_id {$diary->getKey()} (image_id {$this->attachmentId($second)})")
             // Fitted into the 640 box, so the reported size is the thumbnail's and not the source's.
             ->assertStructuredContent(['images' => [
                 ['number' => 1, 'id' => $this->attachmentId($first), 'width' => 640, 'height' => 320, 'mimeType' => 'image/png', 'byteSize' => strlen($this->thumbnail($first))],

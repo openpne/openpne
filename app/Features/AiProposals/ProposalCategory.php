@@ -11,6 +11,8 @@ enum ProposalCategory: string
     case Harassment = 'harassment';
     case PersonalInformation = 'personal-information';
     case Sexual = 'sexual';
+    case Fraud = 'fraud';
+    case Impersonation = 'impersonation';
     case Illegal = 'illegal';
     case Other = 'other';
 
@@ -21,6 +23,8 @@ enum ProposalCategory: string
             self::Harassment => __('Harassment or abuse'),
             self::PersonalInformation => __('Someone\'s personal information'),
             self::Sexual => __('Sexual content'),
+            self::Fraud => __('Possible fraud'),
+            self::Impersonation => __('Posing as the administrators or someone else'),
             self::Illegal => __('Possibly illegal'),
             self::Other => __('Another reason'),
         };

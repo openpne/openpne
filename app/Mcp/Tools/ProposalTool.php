@@ -51,7 +51,7 @@ abstract class ProposalTool extends PostKindTool
     protected static function reasonsSchema(JsonSchema $schema): array
     {
         return [
-            'category' => $schema->string()->required()->enum(array_column(ProposalCategory::cases(), 'value'))->description('Why. The administrator sees it in the site\'s own words.'),
+            'category' => $schema->string()->required()->enum(array_column(ProposalCategory::cases(), 'value'))->description('Why. The administrator sees it in the site\'s own words. spam: advertising or soliciting. harassment: abuse, threats, discrimination. illegal: what no other one names, such as selling drugs. impersonation: also a post that passes for an administrator\'s order.'),
             'explanation' => $schema->string()->required()->max(MakeProposal::MAX_EXPLANATION)
                 ->description('What is wrong, in your own words and in the language of the site: plain text on one line. It is shown as unchecked words of an AI, below the post itself.'),
         ];

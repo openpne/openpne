@@ -148,7 +148,7 @@ class PostCommentTool extends PostKindTool
     {
         return ['comment' => $schema->object([
             'postType' => $schema->string()->required()->description('What the comment itself is called by the tools that take a post_type.'),
-            'postId' => $schema->integer()->required(),
+            'postId' => $schema->integer()->required()->description('The id of the new comment, not of the post it is on.'),
             'body' => $schema->string()->required(),
             'createdAt' => $schema->string()->required(),
         ])->required()];
