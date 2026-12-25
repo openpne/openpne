@@ -15,6 +15,7 @@
 @php($message = match (true) {
     $status === 419 => __('CSRF attack detected.'),
     $gone ?? false => __('This has already been deleted.'),
+    ($refusal ?? null) !== null => $refusal,
     default => __("You can't access this page."),
 })
 

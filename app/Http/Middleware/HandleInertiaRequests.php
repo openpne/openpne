@@ -113,6 +113,7 @@ class HandleInertiaRequests extends Middleware
             return [
                 ...parent::share($request),
                 'name' => fn () => sns_name(),
+                'pageMember' => $request->user('member')?->id,
                 'panelName' => fn () => sns_name().' '.__('Admin panel'),
                 'navigation' => fn () => AdminApp::navigation(),
                 'flash' => [
@@ -133,6 +134,8 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => fn () => sns_name(),
+            // Who the page is drawn for, which the client names in what it writes (RefusePageOfAnotherMember).
+            'pageMember' => $user?->id,
             'auth' => fn () => [
                 'user' => $user ? [
                     'id' => $user->id,

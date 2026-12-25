@@ -117,6 +117,8 @@ export interface SiteMenu {
 
 export interface PageProps {
     name: string;
+    /** Who the page was drawn for; null for a guest (lib/page-member.ts). */
+    pageMember: number | null;
     auth: {
         user: AuthUser | null;
     };

@@ -484,7 +484,7 @@ a shared browser cannot keep delivering the previous member's pushes whichever s
 member signs in on, once a re-POST succeeds. They re-POST only on an ownership transition: a
 per-browser marker skips a binding already confirmed for the same member and sign-in, since a POST on every load
 would trip the store route's `throttle:30,1`. A re-POST that fails sheds a subscription the marker
-shows is another member's on any non-2xx or a dropped request; our own or an ownership-unknown one is shed only on a
+shows is another member's on any non-2xx but 409 (another member signed in since the page was drawn; theirs rebinds it) or a dropped request; our own or an ownership-unknown one is shed only on a
 definitive refusal, so a 408/425/429/5xx or a dropped request keeps it until the next navigation
 retries (not a timer), which extends the window the payload paragraph accepts.
 

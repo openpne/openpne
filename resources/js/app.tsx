@@ -1,4 +1,4 @@
-import { createInertiaApp, type ResolvedComponent, router } from '@inertiajs/react';
+import { createInertiaApp, http, type ResolvedComponent, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import { FileHandOver } from '@/components/file-hand-over';
@@ -22,6 +22,7 @@ import { installKeepFocus } from '@/lib/keep-focus';
 import { installLinkPreview } from '@/lib/link-preview';
 import { installNotificationOpen } from '@/lib/notification-open';
 import { trackPageLanding } from '@/lib/page-landing';
+import { installPageMember } from '@/lib/page-member';
 import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
 import { preloadPlaces } from '@/lib/preload-places';
 import { installPlaceReturn } from '@/lib/page-box';
@@ -90,6 +91,7 @@ void createInertiaApp({
         // Before the app mounts, so the first `navigate` (the initial load) is counted as the
         // session's floor rather than as a step the detail bar could offer to go back from.
         installBackNav(router);
+        installPageMember(router, http, props.initialPage);
         installHttpExceptionHandling();
         installFileHandOver();
         installDragSelect();

@@ -1,4 +1,4 @@
-import { createInertiaApp, router } from '@inertiajs/react';
+import { createInertiaApp, http, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import { AdminLayout, type AdminPageProps } from '@/admin/admin-layout';
 import { installIconRaster } from '@/admin/draw-icon-raster';
@@ -38,6 +38,7 @@ import { installDocumentLocale } from '@/lib/document-locale';
 import { installFocusFirstError } from '@/lib/focus-first-error';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
 import { installKeepFocus } from '@/lib/keep-focus';
+import { installPageMember } from '@/lib/page-member';
 import { installSubmitKey } from '@/lib/submit-key';
 import { installRetryImages } from '@/lib/retry-images';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
@@ -88,6 +89,7 @@ void createInertiaApp({
     // The look editor fills the window with its preview.
     layout: (name: string) => (name === 'look' ? undefined : AdminLayout),
     setup({ el, App, props }) {
+        installPageMember(router, http, props.initialPage);
         installHttpExceptionHandling();
         installKeepFocus();
         installRetryImages();

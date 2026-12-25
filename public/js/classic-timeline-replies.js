@@ -79,6 +79,13 @@
         return meta ? meta.getAttribute('content') : '';
     }
 
+    /** Who the page was drawn for: a reply is refused when someone else has signed in since. */
+    function pageMember() {
+        var meta = document.querySelector('meta[name="page-member"]');
+
+        return meta ? meta.getAttribute('content') : '';
+    }
+
     /** $selector within $root, plus $root itself when it matches (an inserted node can be one). */
     function within(root, selector) {
         var found = root.matches && root.matches(selector) ? [root] : [];
@@ -200,6 +207,7 @@
             credentials: 'same-origin',
             headers: {
                 'X-CSRF-TOKEN': csrfToken(),
+                'X-Page-Member': pageMember(),
                 'X-Requested-With': 'XMLHttpRequest',
                 Accept: 'application/json',
                 'Content-Type': 'application/x-www-form-urlencoded',
