@@ -47,6 +47,8 @@ class I18nCountPhraseTest extends TestCase
         ':count messages while you were away' => null,
         // Never one: the count stopped at TimelineController::NEWER_COUNT_CAP.
         ':count+ new posts' => null,
+        // Never one: said only above the most a poll takes.
+        'A poll can have up to :max choices. There are :count now.' => null,
         // Classic keeps its OpenPNE 3 wording.
         'View :count per page' => null,
         'There are new :count messages!' => null,

@@ -48,7 +48,7 @@ back only from the variable. A typo does not announce itself the same way: depen
 either leaves the previous mode in place or fails every connection outright. Confirm it took.
 
 ```console
-$ php artisan tinker --execute="echo DB::selectOne('pragma journal_mode')->journal_mode;"
+$ php -r 'require "vendor/autoload.php"; (require "bootstrap/app.php")->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo DB::scalar("pragma journal_mode"), "\n";'
 wal
 ```
 
@@ -80,7 +80,7 @@ by making the database less durable than the default it replaced. It still means
 default rather than what you asked for, so confirm this one too:
 
 ```console
-$ php artisan tinker --execute="echo DB::selectOne('pragma synchronous')->synchronous;"
+$ php -r 'require "vendor/autoload.php"; (require "bootstrap/app.php")->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo DB::scalar("pragma synchronous"), "\n";'
 1
 ```
 
@@ -94,7 +94,24 @@ which SQLite reads as literal characters, and `--hex-blob` writes `0x…` blob l
 moves rows through PDO, which leaves escaping and BLOB binding to the driver.
 
 Run it with nothing writing to the site: the copy is one snapshot per table, not a single instant
-across all of them.
+across all of them. Take the site down, stop its worker and cron, and send what still waits in the queue first,
+since a waiting notification names the connection it was written on and fails on the other one:
+
+```console
+$ php artisan down
+$ php artisan queue:work database --stop-when-empty --force --tries=3 \
+    --queue=default,deferred-1-single,deferred-2-push,deferred-3-mail,deferred-link-card
+```
+
+The names after `default` hold what a site without a worker (`QUEUE_CONNECTION=deferred`) still has to send. Without
+`--force` the command does nothing while the site is down. A job that failed once waits a minute for its next try:
+run the command again until this shows `[0]` for each name.
+
+```console
+$ php artisan queue:monitor database:default,database:deferred-1-single,database:deferred-2-push,database:deferred-3-mail,database:deferred-link-card
+```
+
+Then copy:
 
 ```console
 $ touch /path/to/database.sqlite
@@ -118,6 +135,9 @@ DB_CONNECTION=sqlite
 DB_DATABASE=/path/to/database.sqlite
 ```
 
+Run `php artisan config:clear`, in case the settings are cached, then `php artisan up`, and start the worker and
+cron again.
+
 Swapping the options runs it the other way, which is how a site that outgrows SQLite goes back. Both
 overrides are needed there, for the same reason: on a site serving from SQLite, `DB_DATABASE` holds
 the SQLite path, and without `--to-database` the MySQL connection would take that path for a database
@@ -140,7 +160,7 @@ server and run it again.
 The `mysql` and `mariadb` connections read the same `DB_HOST`, `DB_PORT` and login, so one run cannot
 reach two servers. Go through an SQLite file, which loses nothing on the way:
 
-1. With `.env` still on the old server, copy to an empty SQLite file as above (`--to=sqlite`).
+1. With `.env` still on the old server, empty the queue and copy to an empty SQLite file as above (`--to=sqlite`).
 2. Create the empty database on the new server, and change `DB_CONNECTION` (`mysql` or `mariadb`),
    `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` to it. If `.env` has
    `DB_SOCKET` or `DB_URL`, which win over those, change it too or take it out. Take out `DB_COLLATION`:
