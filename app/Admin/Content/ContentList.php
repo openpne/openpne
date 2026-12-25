@@ -71,13 +71,26 @@ final class ContentList extends AdminList
     protected function searches(): array
     {
         return [IdSearch::exact(), CollatedSearch::on('member.name'), ...match ($this->kind) {
-            ContentKind::Diaries => [CollatedSearch::onEither('title', 'body')],
+            ContentKind::Diaries => [CollatedSearch::on('title'), self::whereReadable('id', CollatedSearch::on('body'))],
             ContentKind::Topics, ContentKind::Events => [CollatedSearch::onEither('name', 'body'), CollatedSearch::on('group.name')],
-            ContentKind::DiaryComments => [CollatedSearch::on('body'), CollatedSearch::onEither('diary.title', 'diary.body')],
+            ContentKind::DiaryComments => [CollatedSearch::on('diary.title'), self::whereReadable('diary_id', CollatedSearch::onEither('body', 'diary.body'))],
             ContentKind::TopicComments => [CollatedSearch::on('body'), CollatedSearch::on('topic.name'), CollatedSearch::on('topic.group.name')],
             ContentKind::EventComments => [CollatedSearch::on('body'), CollatedSearch::on('event.name'), CollatedSearch::on('event.group.name')],
             ContentKind::Participants => [CollatedSearch::on('event.name'), CollatedSearch::on('event.group.name')],
         }];
+    }
+
+    /**
+     * As PostReading::allows() has it: a search must not tell what is in a post that cannot be read here.
+     *
+     * @param  Closure(Builder<*>, string): Builder<*>  $matches
+     * @return Closure(Builder<*>, string): Builder<*>
+     */
+    private static function whereReadable(string $diaryKey, Closure $matches): Closure
+    {
+        return static fn (Builder $query, string $search): Builder => $query
+            ->whereNotIn($query->qualifyColumn($diaryKey), Diary::query()->select('id')->where('visibility', Visibility::Private))
+            ->where(static fn (Builder $either) => $matches($either, $search));
     }
 
     protected function sorts(): array

@@ -187,6 +187,28 @@ class ContentScreenTest extends TestCase
         $this->getJson("/admin/posts/diaries/{$friends->id}")->assertOk();
     }
 
+    public function test_the_search_does_not_tell_what_is_in_a_diary_only_its_author_can_open(): void
+    {
+        $made = [];
+        foreach ([Visibility::Private, Visibility::Friends] as $visibility) {
+            $diary = Diary::factory()->create(['title' => 'Holiday', 'body' => 'the Needle', 'visibility' => $visibility]);
+            $comment = DiaryComment::factory()->create(['diary_id' => $diary, 'body' => 'a Thread', 'member_id' => Member::factory()->create(['name' => 'Writer'.$visibility->name])]);
+            $made[$visibility->value] = [$diary->id, $comment->id];
+        }
+        $found = fn (ContentKind $kind, string $q): array => collect($this->rows($kind, ['q' => $q]))->pluck('id')->sort()->values()->all();
+        [[$hiddenDiary, $hiddenComment], [$diary, $comment]] = array_values($made);
+
+        $this->assertSame([$diary], $found(ContentKind::Diaries, 'needle'));
+        $this->assertSame([$diary], $found(ContentKind::Diaries, 'holiday needle'));
+        $this->assertSame([$comment], $found(ContentKind::DiaryComments, 'needle'));
+        $this->assertSame([$comment], $found(ContentKind::DiaryComments, 'thread'));
+
+        // The title is in the list, and so is the writer.
+        $this->assertSame([$hiddenDiary, $diary], $found(ContentKind::Diaries, 'holiday'));
+        $this->assertSame([$hiddenComment, $comment], $found(ContentKind::DiaryComments, 'holiday'));
+        $this->assertSame([$hiddenComment], $found(ContentKind::DiaryComments, 'WriterPrivate'));
+    }
+
     public function test_a_member_without_the_role_reads_nothing_through_the_panel(): void
     {
         $diary = Diary::factory()->create();
