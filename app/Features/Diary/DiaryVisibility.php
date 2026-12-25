@@ -42,6 +42,19 @@ final class DiaryVisibility
         return in_array($preferred, self::options(), true) ? $preferred : Visibility::Members;
     }
 
+    /**
+     * The audience of an entry written where nobody reads a select, such as an AI tool. A stored
+     * default the site no longer offers must not become a wider one there: Friends while friends are
+     * off is written for the owner alone. Open while web-public is off narrows to Members as on the form.
+     */
+    public static function defaultUnseenFor(Member $member): Visibility
+    {
+        $preferred = $member->preference(PreferenceKey::DiaryDefaultVisibility);
+        $clamped = self::defaultFor($member);
+
+        return $clamped->value < $preferred->value ? Visibility::Private : $clamped;
+    }
+
     public static function rule(?Visibility $current = null): Enum
     {
         return VisibilityChoices::rule(self::options($current));
