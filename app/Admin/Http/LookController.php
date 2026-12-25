@@ -177,6 +177,9 @@ final class LookController extends Controller
     /** @return array{body: string, bodyHtml: string}|null */
     private static function printed(SnsSettingKey $key, string $body): ?array
     {
+        if (Str::trim($body) === '') {
+            return null;
+        }
         $html = ($key === SnsSettingKey::HomeNotice ? MarkdownText::renderOperator($body) : MarkdownText::render($body))->toHtml();
 
         return Str::trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];

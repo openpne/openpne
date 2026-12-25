@@ -54,16 +54,23 @@ class InterruptedMigrationTest extends TestCase
 
         $failures = [];
         foreach ($migrations as $name => $migration) {
-            $this->migrateOnce($migration, null);
+            try {
+                $this->migrateOnce($migration, null);
+            } catch (Throwable $e) {
+                // Its down() leaves what up() makes.
+                $failures[] = "{$name}, run again over itself: {$e->getMessage()}";
+                break;
+            }
             if ($name === self::CUT_OFF_ELSEWHERE) {
                 continue;
             }
             $statements = $this->statements;
             $whole = $this->schema();
 
-            for ($cutAfter = 1; $cutAfter < $statements; $cutAfter++) {
+            for ($cutAfter = 1; $cutAfter <= $statements; $cutAfter++) {
                 $migration->down();
-                $this->migrateOnce($migration, $cutAfter);
+                // The cut after the last one comes before the migration is recorded. SQLite would take that statement back.
+                $this->migrateOnce($migration, $cutAfter === $statements ? null : $cutAfter);
                 try {
                     $this->migrateOnce($migration, null);
                     $failure = $this->schema() === $whole ? null : 'it ends with another schema';

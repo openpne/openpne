@@ -21,12 +21,13 @@ needs, runs with the site in maintenance mode (`php artisan down`): neither vers
 run against the other's table ([group-boards.md](group-boards.md#the-board-key-is-bumped_at) is
 one).
 
-A migration can be run again after it was cut off at any point, by a shared host's time limit for one. MySQL
-and MariaDB commit each statement by itself, and until the migration is through every request answers 503. So
+A migration can be run again after it was cut off at any point, by a shared host's time limit for one: until it is
+through, every request answers 503. MySQL and MariaDB commit each statement by itself, and finish a long
+`ALTER TABLE` after the client is gone, so a run started again at once can fail until that is over. So
 each step looks first whether it is done: `Schema::hasColumn()` before a column, `Schema::hasIndex()` before an
 index, each in a `Schema::table()` of its own, and `Schema::dropIfExists()` before a new table.
-`InterruptedMigrationTest` cuts each migration that is not released yet after each of its statements and runs
-it again. What a migration does to rows needs a test of its own.
+`InterruptedMigrationTest` cuts each migration that is not released yet after each of its statements, the last
+included, and runs it again. What a migration does to rows needs a test of its own.
 
 On SQLite a Blueprint outside a transaction is one transaction (`App\Database\SQLiteSchemaBuilder`), so a
 rebuild that is cut off leaves the table as it was.

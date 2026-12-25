@@ -41,7 +41,7 @@ class MembersTextTrimTest extends TestCase
 
     public function test_it_tells_the_two_apart(): void
     {
-        $this->assertSame([2, 3, 4], $this->bareTrims("<?php\ntrim(\$a);\ntrim(implode(', ', \$a));\narray_map(trim(...), \$a);\ntrim(\$a, '/');\nStr::trim(\$a);\n\$a->trim();\n// trim(\$a)\n"));
+        $this->assertSame([2, 3, 4, 9], $this->bareTrims("<?php\ntrim(\$a);\ntrim(implode(', ', \$a));\narray_map(trim(...), \$a);\ntrim(\$a, '/');\nStr::trim(\$a);\n\$a->trim();\n// trim(\$a)\narray_map('trim', \$a);\n"));
     }
 
     /** @return list<int> the lines that call trim() with the text alone */
@@ -50,6 +50,11 @@ class MembersTextTrimTest extends TestCase
         $tokens = array_values(array_filter(PhpToken::tokenize($code), static fn (PhpToken $token): bool => ! $token->isIgnorable()));
         $lines = [];
         foreach ($tokens as $i => $token) {
+            if ($token->is(["'trim'", '"trim"']) && in_array($tokens[$i - 1]->text ?? '', ['(', ','], true)) {
+                $lines[] = $token->line; // as a callable
+
+                continue;
+            }
             if (! $token->is(['trim', '\trim']) || ($tokens[$i + 1]->text ?? '') !== '(' || ($tokens[$i - 1] ?? null)?->is([T_DOUBLE_COLON, T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_FUNCTION]) === true) {
                 continue;
             }

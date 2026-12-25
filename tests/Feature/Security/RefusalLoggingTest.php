@@ -8,8 +8,10 @@ use App\Captcha\Captcha;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Models\Member;
 use App\Services\SnsSettingService;
+use App\Support\SecurityLog;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\RateLimiter;
 use RuntimeException;
 use Tests\Concerns\CapturesSecurityLog;
@@ -135,5 +137,10 @@ class RefusalLoggingTest extends TestCase
 
         $this->actingAs(Member::factory()->create())->get('/admin/members')->assertForbidden();
         $this->assertFalse(app(Captcha::class)->verify(null));
+
+        // Anyone can be refused, so a report each time would fill the application's log where that one can be written.
+        $handler = Exceptions::fake();
+        SecurityLog::refusal('admin.refused');
+        $handler->assertNothingReported();
     }
 }

@@ -10,6 +10,7 @@
         'file' => $friend->avatarFile(),
         'name' => $friend->name,
         'count' => $friend->friendships_count,
+        'isAi' => $friend->isAiAccount(),
     ])->all();
 @endphp
 

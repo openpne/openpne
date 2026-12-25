@@ -13,7 +13,7 @@ use Illuminate\View\Component;
  */
 class FriendListBox extends Component
 {
-    /** @var list<array{url: string, imageUrl: ?string, name: string, count: int}> */
+    /** @var list<array{url: string, imageUrl: ?string, name: string, count: int, isAi: bool}> */
     public array $items;
 
     public int $rows;
@@ -47,6 +47,7 @@ class FriendListBox extends Component
             'imageUrl' => $member->avatarFile()?->thumbnailUrl(76, 76, square: true),
             'name' => $member->name,
             'count' => $member->friendships_count,
+            'isAi' => $member->isAiAccount(),
         ])->all();
 
         if ($subject !== null && $this->items !== []) {
