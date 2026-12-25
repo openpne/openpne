@@ -48,7 +48,7 @@ back only from the variable. A typo does not announce itself the same way: depen
 either leaves the previous mode in place or fails every connection outright. Confirm it took.
 
 ```console
-$ php artisan tinker --execute="echo DB::selectOne('pragma journal_mode')->journal_mode;"
+$ php -r 'require "vendor/autoload.php"; (require "bootstrap/app.php")->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo DB::scalar("pragma journal_mode"), "\n";'
 wal
 ```
 
@@ -80,7 +80,7 @@ by making the database less durable than the default it replaced. It still means
 default rather than what you asked for, so confirm this one too:
 
 ```console
-$ php artisan tinker --execute="echo DB::selectOne('pragma synchronous')->synchronous;"
+$ php -r 'require "vendor/autoload.php"; (require "bootstrap/app.php")->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo DB::scalar("pragma synchronous"), "\n";'
 1
 ```
 
@@ -99,10 +99,19 @@ since a waiting notification names the connection it was written on and fails on
 
 ```console
 $ php artisan down
-$ php artisan queue:work --stop-when-empty --force
+$ php artisan queue:work database --stop-when-empty --force --tries=3 \
+    --queue=default,deferred-1-single,deferred-2-push,deferred-3-mail,deferred-link-card
 ```
 
-`--force` is needed there: without it the command does nothing while the site is down. Then copy:
+The names after `default` hold what a site without a worker (`QUEUE_CONNECTION=deferred`) still has to send. Without
+`--force` the command does nothing while the site is down. A job that failed once waits a minute for its next try:
+run the command again until this shows `[0]` for each name.
+
+```console
+$ php artisan queue:monitor database:default,database:deferred-1-single,database:deferred-2-push,database:deferred-3-mail,database:deferred-link-card
+```
+
+Then copy:
 
 ```console
 $ touch /path/to/database.sqlite
