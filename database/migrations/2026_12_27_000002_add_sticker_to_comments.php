@@ -17,27 +17,50 @@ return new class extends Migration
     public function up(): void
     {
         foreach (self::TABLES as $name) {
-            // MySQL keeps the tables of a run that was cut off.
+            // Neither engine takes back what a run that was cut off had done.
             if (! Schema::hasColumn($name, 'sticker')) {
                 Schema::table($name, function (Blueprint $table): void {
                     $table->string('sticker', 16)->nullable();
                 });
             }
-            if (! Schema::hasColumn($name, 'sticker_id')) {
-                Schema::table($name, function (Blueprint $table): void {
-                    $table->unsignedBigInteger('sticker_id')->nullable();
-                });
-            }
-            if (! $this->pointsAtStickers($name)) {
-                Schema::table($name, function (Blueprint $table): void {
-                    $table->foreign('sticker_id')->references('id')->on('stickers')->nullOnDelete();
-                });
-            }
-            if (DB::connection()->getDriverName() === 'sqlite') {
-                Schema::table($name, function (Blueprint $table): void {
-                    $table->index('sticker_id');
-                });
-            }
+            DB::connection()->getDriverName() === 'sqlite' ? $this->pointOnSqlite($name) : $this->pointOnMysql($name);
+        }
+    }
+
+    /** A column that is added empty may bring its foreign key along, where Laravel would copy the whole table to add one. */
+    private function pointOnSqlite(string $name): void
+    {
+        if (! Schema::hasColumn($name, 'sticker_id')) {
+            DB::statement("alter table \"{$name}\" add column \"sticker_id\" integer references \"stickers\" (\"id\") on delete set null");
+        }
+        if (! Schema::hasIndex($name, ['sticker_id'])) {
+            Schema::table($name, function (Blueprint $table): void {
+                $table->index('sticker_id');
+            });
+        }
+    }
+
+    private function pointOnMysql(string $name): void
+    {
+        if (! Schema::hasColumn($name, 'sticker_id')) {
+            Schema::table($name, function (Blueprint $table): void {
+                $table->unsignedBigInteger('sticker_id')->nullable();
+            });
+        }
+        if ($this->pointsAtStickers($name)) {
+            return;
+        }
+
+        // With the checks on, InnoDB copies the whole table to add the key: minutes for millions of comments. No row
+        // names a sticker yet, so there is nothing to check.
+        $checks = (int) DB::scalar('select @@session.foreign_key_checks');
+        DB::statement('set session foreign_key_checks = 0');
+        try {
+            Schema::table($name, function (Blueprint $table): void {
+                $table->foreign('sticker_id')->references('id')->on('stickers')->nullOnDelete();
+            });
+        } finally {
+            DB::statement("set session foreign_key_checks = {$checks}");
         }
     }
 
