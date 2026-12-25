@@ -95,10 +95,10 @@ export default function HomeIssue() {
             <>
                 <Head title={t('What happened')} />
                 <SiteNotice notice={notice} />
-                <Masthead days={null} prev={null} next={null} />
                 <FirstStepsCard steps={firstSteps} />
                 <HomeBlocks
                     order={blocks}
+                    band={<Masthead days={null} prev={null} next={null} />}
                     blocks={{
                         joinedEvents: joinedEvents.length > 0 && <JoinedEventsPanel events={joinedEvents} />,
                         birthdays: birthdays && <BirthdaysPanel birthdays={birthdays} />,
@@ -120,17 +120,18 @@ export default function HomeIssue() {
         <>
             <Head title={t('What happened')} />
             <SiteNotice notice={notice} />
-            <Masthead
-                days={issue.bornDays}
-                prev={prev}
-                next={next}
-                // The signal the frame's h1 is chosen by, so the page has one h1 either way.
-                calendar={component === 'home/archive' ? { date: issue.date, monthHref: issue.monthHref, days: monthDays ?? [] } : undefined}
-            />
-
             <FirstStepsCard steps={firstSteps} />
             <HomeBlocks
                 order={blocks}
+                band={
+                    <Masthead
+                        days={issue.bornDays}
+                        prev={prev}
+                        next={next}
+                        // The signal the frame's h1 is chosen by, so the page has one h1 either way.
+                        calendar={component === 'home/archive' ? { date: issue.date, monthHref: issue.monthHref, days: monthDays ?? [] } : undefined}
+                    />
+                }
                 blocks={{
                     joinedEvents: joinedEvents.length > 0 && <JoinedEventsPanel events={joinedEvents} />,
                     birthdays: birthdays && <BirthdaysPanel birthdays={birthdays} />,
