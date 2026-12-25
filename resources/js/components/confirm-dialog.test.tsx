@@ -102,3 +102,28 @@ test('the second click of a double click on the answer does not press what stood
     fireEvent.click(under, { detail: 1 });
     expect(pressed).toHaveBeenCalledOnce();
 });
+
+test('the second click of the double click that asked does not answer', async () => {
+    const onAnswer = vi.fn();
+    function Asker() {
+        const confirm = useConfirm();
+
+        return <button onClick={() => void confirm({ title: 'Delete this?' }).then(onAnswer)}>ask</button>;
+    }
+    renderWithProviders(
+        <>
+            <Asker />
+            <ConfirmDialogHost />
+        </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'ask' }));
+    const ok = await screen.findByRole('button', { name: 'OK' });
+    fireEvent.click(ok, { detail: 2 });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(onAnswer).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).not.toBeNull();
+
+    fireEvent.click(ok, { detail: 1 });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(onAnswer).toHaveBeenCalledWith(true);
+});

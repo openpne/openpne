@@ -55,3 +55,25 @@ test('an administrator finds a member, rejects their login and lets them back, a
     await expect(page).toHaveURL(/q=Quentin/);
     await expect(page.getByRole('checkbox', { name: 'Select Quentin' }).filter({ visible: true })).not.toBeChecked();
 });
+
+test('on a phone the filters are folded away, and one in use still shows and can be cleared', async ({ newAdministrator }) => {
+    const { page } = await newAdministrator('Mona');
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto('/admin/members');
+    const fold = page.getByRole('button', { name: 'Filter and order' });
+    const state = page.getByRole('combobox', { name: 'Login rejected' });
+    await expect(state).toBeHidden();
+    await fold.click();
+    await state.selectOption({ index: 1 });
+    await expect(page).toHaveURL(/\?.*=/);
+    // More than one can be set in a row.
+    await expect(state).toBeFocused();
+    await fold.click();
+    await expect(state).toBeHidden();
+
+    await page.reload();
+    await page.getByRole('button', { name: /^Clear Login rejected: / }).click();
+    await expect(page).toHaveURL(/\/admin\/members$/);
+    await expect(page.getByRole('button', { name: /^Clear / })).toHaveCount(0);
+    await expect(fold).toBeFocused();
+});

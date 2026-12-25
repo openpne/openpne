@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, Columns3 } from 'lucide-react';
-import { useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, Columns3, SlidersHorizontal, X } from 'lucide-react';
+import { useEffect, useId, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { Pagination, type PaginationMeta } from '@/components/pagination';
 import { SearchSubmitButton } from '@/components/search-submit-button';
 import { Button } from '@/components/ui/button';
@@ -60,9 +60,14 @@ interface Props<Row> {
 
 /** What is chosen outlives the page of the list it was chosen on, but not the list. */
 let kept: { list: string; path: string; ids: ReadonlySet<number> } | null = null;
+/** The screen whose filters were unfolded on a phone: they stay so while the list is drawn anew under them. */
+let unfolded: string | null = null;
 router.on('navigate', () => {
     if (kept?.path !== window.location.pathname) {
         kept = null;
+    }
+    if (unfolded !== window.location.pathname) {
+        unfolded = null;
     }
 });
 
@@ -307,6 +312,25 @@ function Controls<Row>({
     const [search, setSearch] = useState(state.q);
     // With the words in the box, also when Enter was not pressed on them.
     const go = (by: string, changes: Record<string, string> = {}) => visit({ q: search.trim(), ...changes }, by);
+    const [open, setOpen] = useState(() => unfolded === window.location.pathname);
+    const folds = useId();
+    const orders = columns
+        .filter((column) => column.sortable)
+        .flatMap((column) => [
+            { value: column.key, label: `${column.label} ↑` },
+            { value: `-${column.key}`, label: `${column.label} ↓` },
+        ]);
+    const foldable = orders.length > 0 || filters.some(({ options }) => options !== null);
+    const folded = foldable && !open;
+    const order = orders.find(({ value }) => value === state.sort);
+    const applied = [
+        ...filters.flatMap(({ name, label, options }) => {
+            const value = state.filters[name] ?? '';
+
+            return value === '' ? [] : [{ name, label: `${label}: ${options?.find((option) => option.value === value)?.label ?? value}` }];
+        }),
+        ...(order === undefined ? [] : [{ name: 'sort', label: `${t('Order')}: ${order.label}` }]),
+    ];
 
     return (
         <div className="flex flex-wrap items-center gap-2">
@@ -332,50 +356,67 @@ function Controls<Row>({
                     <SearchSubmitButton />
                 </form>
             )}
-            {filters.map(({ name, label, options }) => {
-                const value = state.filters[name] ?? '';
-                if (options === null) {
-                    return value === '' ? null : (
-                        <Button key={name} variant="secondary" size="sm" onClick={() => go(name, { [name]: '' })} title={t('Show all')}>
-                            {label}: {value} ×
-                        </Button>
-                    );
-                }
+            {foldable && (
+                <Button
+                    variant="outline"
+                    className="md:hidden"
+                    data-again="folds"
+                    aria-expanded={open}
+                    aria-controls={folds}
+                    onClick={() => {
+                        unfolded = open ? null : window.location.pathname;
+                        setOpen(!open);
+                    }}
+                >
+                    <SlidersHorizontal className="size-4" aria-hidden />
+                    {t('Filter and order')}
+                </Button>
+            )}
+            <div id={folds} className={cn('contents', folded && 'max-md:hidden')}>
+                {filters.map(({ name, label, options }) => {
+                    const value = state.filters[name] ?? '';
+                    if (options === null) {
+                        return value === '' ? null : (
+                            <Button key={name} variant="secondary" size="sm" onClick={() => go(name, { [name]: '' })} title={t('Show all')}>
+                                {label}: {value} ×
+                            </Button>
+                        );
+                    }
 
-                return (
+                    return (
+                        <Select
+                            key={name}
+                            data-again={name}
+                            aria-label={label}
+                            className="w-auto max-w-full"
+                            value={value}
+                            onChange={(event) => go(name, { [name]: event.target.value })}
+                        >
+                            <option value="">{`${label}: ${t('All')}`}</option>
+                            {options.map((option) => (
+                                <option key={option.value} value={option.value}>{`${label}: ${option.label}`}</option>
+                            ))}
+                        </Select>
+                    );
+                })}
+                {/* The table's headings do this where there is a table. */}
+                {orders.length > 0 && (
                     <Select
-                        key={name}
-                        data-again={name}
-                        aria-label={label}
-                        className="w-auto"
-                        value={value}
-                        onChange={(event) => go(name, { [name]: event.target.value })}
+                        data-again="order"
+                        aria-label={t('Order')}
+                        className="w-auto max-w-full md:hidden"
+                        value={state.sort}
+                        onChange={(event) => go('order', { sort: event.target.value })}
                     >
-                        <option value="">{`${label}: ${t('All')}`}</option>
-                        {options.map((option) => (
-                            <option key={option.value} value={option.value}>{`${label}: ${option.label}`}</option>
+                        <option value="">{t('Order')}</option>
+                        {orders.map(({ value, label }) => (
+                            <option key={value} value={value}>
+                                {label}
+                            </option>
                         ))}
                     </Select>
-                );
-            })}
-            {/* The table's headings do this where there is a table. */}
-            {columns.some((column) => column.sortable) && (
-                <Select
-                    data-again="order"
-                    aria-label={t('Order')}
-                    className="w-auto md:hidden"
-                    value={state.sort}
-                    onChange={(event) => go('order', { sort: event.target.value })}
-                >
-                    <option value="">{t('Order')}</option>
-                    {columns
-                        .filter((column) => column.sortable)
-                        .flatMap((column) => [
-                            <option key={column.key} value={column.key}>{`${column.label} ↑`}</option>,
-                            <option key={`-${column.key}`} value={`-${column.key}`}>{`${column.label} ↓`}</option>,
-                        ])}
-                </Select>
-            )}
+                )}
+            </div>
             <Popover>
                 <PopoverTrigger asChild>
                     <Button variant="outline" className="sm:ml-auto">
@@ -399,6 +440,25 @@ function Controls<Row>({
                         ))}
                 </PopoverContent>
             </Popover>
+            {/* What is folded away must not narrow the list unseen. */}
+            {folded && applied.length > 0 && (
+                <ul className="flex w-full flex-wrap gap-2 md:hidden">
+                    {applied.map(({ name, label }) => (
+                        <li key={name} className="max-w-full">
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                className="max-w-full"
+                                aria-label={t('Clear :name', { name: label })}
+                                onClick={() => go('folds', { [name]: '' })}
+                            >
+                                <span className="truncate">{label}</span>
+                                <X className="size-4" aria-hidden />
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            )}
         </div>
     );
 }

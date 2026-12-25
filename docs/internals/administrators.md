@@ -25,7 +25,9 @@ redirects to `/admin`.
 - **Logging out of the panel** logs the member out and lands on the member login. So it does for a member
   whose role was taken while the panel was open; every other address of the panel gives them 403.
 - **Authorization is the gate.** No screen of the panel asks the member policies, which would judge the
-  administrator as the content's reader or author; no code names an `admin` guard, which an
+  administrator as the content's reader or author. One thing is kept back: the body of a diary whose
+  visibility is the author only, and the comments on it, cannot be read there (`PostReading`), while its row can be
+  found and deleted. No code names an `admin` guard, which an
   architecture test holds.
 - **The panel's language** is a session toggle (`/admin/locale/session`) under a key of its own,
   as OpenPNE 3 kept the admin culture apart from the member's in either direction

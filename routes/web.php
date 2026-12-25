@@ -198,6 +198,7 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
     });
     Route::prefix('/admin/posts')->name('admin.posts')->group(function () {
         Route::get('/', [ContentController::class, 'index']);
+        Route::get('/{kind}/{id}', [ContentController::class, 'read'])->where('id', '[0-9]{1,18}')->name('.read');
         Route::delete('/{kind}/{id}', [ContentController::class, 'destroy'])->where('id', '[0-9]{1,18}')->name('.destroy');
     });
     Route::prefix('/admin/files')->name('admin.files')->group(function () {

@@ -23,6 +23,8 @@ use App\Models\GroupTopicComment;
 use App\Models\GroupTopicCommentImage;
 use App\Models\GroupTopicImage;
 use App\Models\Member;
+use App\Models\Poll;
+use App\Support\BodyFormat;
 use App\Support\Visibility;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -112,6 +114,84 @@ class ContentScreenTest extends TestCase
             $this->assertSame([$made->getKey()], array_column($rows, 'id'));
             $this->assertStringNotContainsString('Needle', json_encode($rows));
         }
+    }
+
+    /** @return array<string, array{ContentKind, class-string<Model>, string}> a picture of each kind, and its key to the post */
+    public static function read(): array
+    {
+        return [
+            'diary' => [ContentKind::Diaries, DiaryImage::class, 'diary_id'],
+            'diary comment' => [ContentKind::DiaryComments, DiaryCommentImage::class, 'diary_comment_id'],
+            'topic' => [ContentKind::Topics, GroupTopicImage::class, 'post_id'],
+            'topic comment' => [ContentKind::TopicComments, GroupTopicCommentImage::class, 'post_id'],
+            'event' => [ContentKind::Events, GroupEventImage::class, 'post_id'],
+            'event comment' => [ContentKind::EventComments, GroupEventCommentImage::class, 'post_id'],
+        ];
+    }
+
+    /** @param  class-string<Model>  $picture */
+    #[DataProvider('read')]
+    public function test_a_post_is_read_whole_with_its_pictures(ContentKind $kind, string $picture, string $key): void
+    {
+        $body = "First line\n\nhttps://example.com/x <b>as typed</b> ".str_repeat('long ', 100).'end';
+        $record = $this->make($kind, ['body' => $body]);
+        $image = $picture::factory()->create([$key => $record]);
+        [$row] = $this->rows($kind);
+
+        $this->getJson($row['readUrl'])->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, no-transform, private')
+            ->assertJsonPath('body', $body)
+            ->assertJsonPath('title', str_ends_with($kind->value, 'comments') ? null : ($record->title ?? $record->name))
+            ->assertJsonPath('pictures', [route('admin.file.raw', ['file' => $image->file_id])]);
+    }
+
+    public function test_a_markdown_body_is_read_as_text_that_shows_where_its_links_lead(): void
+    {
+        $diary = Diary::factory()->create(['body' => '**Bold** [here](https://example.com/bait)', 'format' => BodyFormat::Markdown]);
+
+        $this->getJson("/admin/posts/diaries/{$diary->id}")->assertOk()->assertJsonPath('body', 'Bold here (https://example.com/bait)');
+    }
+
+    public function test_what_was_written_beside_the_body_is_read_too(): void
+    {
+        $event = GroupEvent::factory()->create(['open_date' => '2026-08-14', 'open_time' => '19:30', 'open_date_comment' => 'after work', 'area' => 'The old mill']);
+        $poll = Poll::query()->create(['pollable_type' => $event->getMorphClass(), 'pollable_id' => $event->id, 'question' => 'Which way?', 'is_multiple' => false, 'shows_names' => false]);
+        $poll->options()->createMany([['number' => 1, 'label' => 'Train'], ['number' => 2, 'label' => 'Bus']]);
+
+        $this->getJson("/admin/posts/events/{$event->id}")->assertOk()->assertJsonPath('details', [
+            ['label' => 'Event Date', 'text' => '2026-08-14 19:30 (after work)'],
+            ['label' => 'Area', 'text' => 'The old mill'],
+            ['label' => 'Poll', 'text' => "Which way?\n- Train\n- Bus"],
+        ]);
+    }
+
+    public function test_what_only_its_author_can_open_is_not_read(): void
+    {
+        $private = Diary::factory()->create(['title' => '', 'body' => 'Dear me', 'visibility' => Visibility::Private]);
+        $comment = DiaryComment::factory()->create(['diary_id' => $private, 'body' => 'Note to self']);
+        $friends = Diary::factory()->create(['visibility' => Visibility::Friends]);
+
+        $rows = array_column($this->rows(ContentKind::Diaries), null, 'id');
+        $this->assertNull($rows[$private->id]['readUrl']);
+        $this->assertSame('Untitled', $rows[$private->id]['text']);
+        $this->assertNotNull($rows[$friends->id]['readUrl']);
+        [$row] = $this->rows(ContentKind::DiaryComments);
+        $this->assertSame(['Comment', null], [$row['text'], $row['readUrl']]);
+        GroupEventMember::factory()->create();
+        $this->assertNull($this->rows(ContentKind::Participants)[0]['readUrl']);
+
+        $this->getJson("/admin/posts/diaries/{$private->id}")->assertNotFound();
+        $this->getJson("/admin/posts/diary-comments/{$comment->id}")->assertNotFound();
+        $this->getJson('/admin/posts/participants/'.GroupEventMember::query()->value('id'))->assertNotFound();
+        $this->getJson('/admin/posts/diaries/999999')->assertNotFound();
+        $this->getJson("/admin/posts/diaries/{$friends->id}")->assertOk();
+    }
+
+    public function test_a_member_without_the_role_reads_nothing_through_the_panel(): void
+    {
+        $diary = Diary::factory()->create();
+
+        $this->actingAs($diary->member, 'member')->getJson("/admin/posts/diaries/{$diary->id}")->assertForbidden();
     }
 
     public function test_it_reaches_a_private_diary_and_filters_by_visibility(): void
