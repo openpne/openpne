@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp;
 
+use App\Features\Group\GroupRole;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
@@ -219,7 +220,13 @@ class PostToolsTest extends McpTestCase
         $this->assertSame(0, $event->participants()->count());
     }
 
-    #[DataProvider('commentable')]
+    /** @return array<string, array{string}> */
+    public static function commentedOn(): array
+    {
+        return array_map(static fn (array $case): array => [$case[0]], self::commentable());
+    }
+
+    #[DataProvider('commentedOn')]
     public function test_no_comment_is_left_where_the_member_could_not_leave_one(string $on): void
     {
         $post = $this->make($on, $this->author);
@@ -268,7 +275,7 @@ class PostToolsTest extends McpTestCase
     public function test_another_members_post_is_not_one_to_edit_even_for_the_groups_administrator(string $type): void
     {
         $post = $this->make($type, $this->author);
-        GroupMember::query()->where('member_id', $this->me->getKey())->update(['role' => 'admin']);
+        GroupMember::query()->where('member_id', $this->me->getKey())->update(['role' => GroupRole::Admin]);
 
         foreach ([$post, 999999] as $id) {
             $this->on(EditPostTool::class, $type, $id, ['body' => 'x'])->assertHasErrors([self::NOT_EDITABLE]);
