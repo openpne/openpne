@@ -42,7 +42,7 @@ interface Proposal {
     proposedAt: string | null;
     expiresAt: string | null;
     member: { id: number; name: string; url: string; registeredAt: string | null; lastLoginAt: string | null; isAi: boolean } | null;
-    posts: { state: 'same' | 'changed' | 'gone'; quote: string | null; post: Post | null }[];
+    posts: { state: 'same' | 'changed' | 'deleted' | 'gone'; quote: string | null; post: Post | null }[];
     category: string;
     explanation: string | null;
     /** Why it cannot be approved any more. */
@@ -271,9 +271,20 @@ function PostView({ state, quote, post }: Proposal['posts'][number]) {
 
     if (post === null) {
         return (
-            <p className="rounded-md border border-border px-4 py-3 text-muted-foreground">
-                {state === 'gone' ? t('This post is gone.') : t('This post can no longer be read here.')}
-            </p>
+            <div className="space-y-1 rounded-md border border-border px-4 py-3 text-muted-foreground">
+                <p>
+                    {state === 'deleted'
+                        ? t('An administrator deleted this post by approving a proposal of an AI.')
+                        : state === 'gone'
+                          ? t('This post is gone.')
+                          : t('This post can no longer be read here.')}
+                </p>
+                {state === 'deleted' && quote !== null && (
+                    <p className="[overflow-wrap:anywhere]">
+                        {t('What it said, in part:')} <bdi className="text-foreground">{quote}</bdi>
+                    </p>
+                )}
+            </div>
         );
     }
 
