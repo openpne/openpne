@@ -48,6 +48,7 @@ test('nothing that floats over a phone screen hides what the keyboard stands on'
     }
 
     await page.reload();
+    await expect(page.getByText('Lamps lit')).toBeVisible();
     expect(await coveredStops(page, 40)).toEqual([]);
 });
 

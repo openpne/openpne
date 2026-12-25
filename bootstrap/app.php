@@ -84,18 +84,22 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->convertEmptyStringsToNull(except: [AdminApp::savesSettings(...)]);
 
         $middleware->prepend(PrefixSessionCookie::class);
+        // Outermost, so every answer carries them, one refused before a route is found included.
+        $middleware->prepend(SecurityHeaders::class);
         $middleware->append(LoadAdminRealmInFull::class);
         $middleware->append(ScrubMalformedInput::class);
 
         // Global: the daily tick needs the signed-in request whatever the route group.
         $middleware->append(TickHousekeeping::class);
 
-        // An abort unwinds only through middleware already entered, so SecurityHeaders and SetLocale
-        // must sit ahead of the first middleware that can abort (docs/internals/security.md).
+        // An abort unwinds only through middleware already entered, so SetLocale must
+        // sit ahead of the first middleware that can abort (docs/internals/security.md).
         $middleware->web(prepend: [
             // Outermost, so it sees the response after EncryptCookies and
             // AddQueuedCookiesToResponse have attached the session cookies.
             RemoveCookiesFromPublicFileResponses::class,
+            // Again here: laravel/mcp's global middleware adds a policy of its own to the consent
+            // screen, which the outer pass would take for the screen's.
             SecurityHeaders::class,
         ], append: [
             SetLocale::class,

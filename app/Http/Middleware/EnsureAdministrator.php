@@ -8,6 +8,7 @@ use App\Admin\Look\LookScreen;
 use App\Auth\AdminEntry;
 use App\Models\Member;
 use App\Support\AdminRealm;
+use App\Support\SecurityLog;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
@@ -54,7 +55,15 @@ final class EnsureAdministrator
         // The admin realm's only auth.session: a session whose password hash is stale is signed out
         // before the role is read.
         return $this->session->handle($request, function (Request $request) use ($member, $next): Response {
-            abort_unless($member instanceof Member && $member->canAccessAdmin(), 403);
+            if (! $member instanceof Member || ! $member->canAccessAdmin()) {
+                SecurityLog::refusal('admin.refused', [
+                    'guard' => 'member',
+                    'member_id' => $member->getAuthIdentifier(),
+                    'method' => $request->method(),
+                    'path' => $request->path(),
+                ]);
+                abort(403);
+            }
 
             if (! AdminEntry::admit($request->session(), $member)) {
                 return $this->toEntry($request);

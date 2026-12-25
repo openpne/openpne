@@ -106,16 +106,17 @@ Why this matters, not just hardening:
 ## Static asset delivery
 
 The JavaScript and CSS under `public/build/assets/` are most of what a first visit downloads, and
-how the web server sends them decides how long that visit takes. Two things are expected of it:
+how the web server sends them decides how long that visit takes. Three things are expected of it:
 
 - **Compress static text files** (`.js`, `.css`, `.svg`).
+- **Send `X-Content-Type-Options: nosniff`**, as the application does on its own answers.
 - **Mark `public/build/assets/*` as `Cache-Control: public, max-age=31536000, immutable`.** Every
   file there has a content hash in its name, so a new build is a new URL. Only a file that exists
   may carry the header: a 404 for an asset that a deploy has not placed yet must stay uncached.
 
-[`public/.htaccess`](../../public/.htaccess) does both on Apache where `mod_deflate`, `mod_headers`
+[`public/.htaccess`](../../public/.htaccess) does them on Apache where `mod_deflate`, `mod_headers`
 and `mod_setenvif` are loaded, and nothing where they are not. Any other server (nginx, Caddy) needs
-the same two rules in its own configuration.
+the same three rules in its own configuration.
 
 The scripts and stylesheets the Classic screens load from elsewhere under `public/` keep their paths
 and are linked with a `?v=` digest of the file's bytes keyed with the application key

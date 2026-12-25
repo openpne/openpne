@@ -20,6 +20,28 @@ The trail is `storage/logs/security-YYYY-MM-DD.log`, kept off the app stack
 ([`config/logging.php`](../../config/logging.php)), so ship those files on their own. The `daily`
 driver rotates in-process (each write checks the date), so rotation does not depend on cron.
 
+A line's time is the site's local time ([runtime.md](runtime.md#site-timezone)) with its UTC offset, in
+both streams, so lines can be ordered across a change of the timezone and against another server's.
+
+### Refusals
+
+What a visitor was refused is logged where it says something about an attack:
+
+- `admin.refused`: a signed-in member without the role at an address of the admin panel.
+- `csrf.refused`: a form post the CSRF check refused. A current browser on the site's own pages passes
+  that check by its `Sec-Fetch-Site`, so what is left is another site's form, a program, or an old
+  browser with a stale page; `origin` and `fetch_site` tell them apart.
+- `captcha.failed`: a login or registration whose CAPTCHA was wrong or missing. `answered` is `false`
+  when none was sent, as from a login form drawn before the CAPTCHA was asked for.
+- `throttle.hit`, `login.failed` and the `passkey.*` and `mfa.*` failures.
+
+The first three write at most 30 lines a minute for one client address, so that nobody buries the
+other lines; the thirtieth carries `more_left_out`.
+
+A 404 or 403 on a member page is not logged. A deleted post, one whose audience was narrowed and a
+link shared outside its group all answer so in ordinary use, and the web server's access log has the
+address and the status.
+
 ## PII / injection contract
 
 - **Identifiers.** The attempted identifier is logged for `login.failed` / `login.lockout` (no actor
