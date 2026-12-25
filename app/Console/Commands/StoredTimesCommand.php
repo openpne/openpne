@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Database\InstantColumns;
 use App\Database\TimesToUtc;
 use Illuminate\Console\Command;
+use Illuminate\Database\SQLiteDatabaseDoesNotExistException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -21,6 +22,16 @@ class StoredTimesCommand extends Command
     {
         $times = new TimesToUtc(DB::connection(), InstantColumns::TABLES);
         $this->line('The site\'s time zone (APP_TIMEZONE): '.config('app.timezone'));
+
+        try {
+            DB::connection()->getPdo();
+        } catch (SQLiteDatabaseDoesNotExistException $e) {
+            $this->error("There is no database at {$e->path}.");
+            $this->line('A release that is not in place yet does not hold the site\'s SQLite database. Name the one the site uses:');
+            $this->line('DB_DATABASE=/path/to/site/database/database.sqlite php artisan openpne:stored-times');
+
+            return self::FAILURE;
+        }
 
         if (! Schema::hasTable('migrations')) {
             $this->line('The database has no tables yet. The times will be stored in UTC from the start.');
