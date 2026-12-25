@@ -73,7 +73,7 @@
     "%Topic% read access": "%topic%の閲覧権限",
     "%Topic% updated.": "%Topic%を更新しました。",
     "%Topics% and events": "%Topics%とイベント",
-    "%Topics%, events, or comments in the last 30 days": "過去30日に%topics%・イベント・コメントの投稿あり",
+    "%Topics%, events, comments, or talk in the last 30 days": "過去30日に%topics%・イベント・コメント・トークの投稿あり",
     "%Withdrawn_member% (ID: :id)": "%Withdrawn_member%（ID: :id）",
     "(and :count more error)": "(その他、:countエラーあり)",
     "(and :count more errors)": "(その他、:countエラーあり)",
