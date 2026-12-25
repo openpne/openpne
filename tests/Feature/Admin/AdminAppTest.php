@@ -197,7 +197,7 @@ class AdminAppTest extends TestCase
         $rows->add(fn (): array => $row('News', 'unread', ['badge' => 3, 'ahead' => true]));
         $rows->add(fn (): array => $row(null, 'alone', ['badge' => 1]));
         $rows->add(fn (): array => $row(__('System'), 'system', ['ahead' => true]));
-        $rows->add(fn (): array => $row('Broken', 'broken', ['badge' => 'many']));
+        $rows->add(fn (): array => $row('Last', 'cached', ['badge' => '2']));
         $rows->add(fn (): array => ['label' => 'nowhere', 'url' => url('/admin/nowhere')]);
         Exceptions::fake();
 
@@ -212,8 +212,9 @@ class AdminAppTest extends TestCase
             ['label' => 'plain', 'url' => url('/admin/plain'), 'inApp' => false],
             ['label' => 'unread', 'url' => url('/admin/unread'), 'inApp' => false, 'badge' => 3],
         ], $groups[2]['items']);
-        Exceptions::assertReported(TypeError::class);
+        $this->assertSame(['label' => 'cached', 'url' => url('/admin/cached'), 'inApp' => false, 'badge' => 2], array_last($groups)['items'][1]);
         Exceptions::assertReported(ErrorException::class);
+        Exceptions::assertReportedCount(1);
     }
 
     public function test_the_page_is_titled_with_the_site_and_the_panel(): void

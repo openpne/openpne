@@ -18,14 +18,14 @@ use Throwable;
 #[Singleton]
 final class AdminRows
 {
-    /** @var list<Closure(): (array{group: string|null, label: string|Htmlable, url: string, badge?: int, ahead?: bool}|null)> */
+    /** @var list<Closure(): (array{group: string|null, label: string|Htmlable, url: string, badge?: int|numeric-string, ahead?: bool}|null)> */
     private array $rows = [];
 
     /**
      * The closure is read for every admin page; null leaves the row out. A null group stands right under the Dashboard.
-     * `badge` is how many things wait there. `ahead` puts a group of the package's own before the panel's.
+     * `badge` is how many things wait there, a string too, as Redis hands a cached one back. `ahead` puts a group of the package's own before the panel's.
      *
-     * @param  Closure(): (array{group: string|null, label: string|Htmlable, url: string, badge?: int, ahead?: bool}|null)  $row
+     * @param  Closure(): (array{group: string|null, label: string|Htmlable, url: string, badge?: int|numeric-string, ahead?: bool}|null)  $row
      */
     public function add(Closure $row): void
     {
@@ -45,7 +45,7 @@ final class AdminRows
                 $row = $read();
                 if ($row !== null) {
                     $group = (string) $row['group'];
-                    $item = self::row($row['label'], $row['url'], $row['badge'] ?? 0);
+                    $item = self::row($row['label'], $row['url'], (int) ($row['badge'] ?? 0));
                     $groups[$group]['ahead'] = ($groups[$group]['ahead'] ?? false) || ($row['ahead'] ?? false);
                     $groups[$group]['items'][] = $item;
                 }
