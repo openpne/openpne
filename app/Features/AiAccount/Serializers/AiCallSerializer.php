@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Features\AiAccount\Serializers;
 
+use App\Features\AiAccount\Calls\CallAct;
 use App\Features\AiAccount\Calls\CallBrief;
 use App\Features\AiAccount\Calls\CallCredential;
 use App\Features\AiAccount\Calls\DestinationKind;
 use App\Jobs\DeliverAiCall;
 use App\Models\AiCall;
 use App\Models\AiCallDestination;
+use App\Models\GroupMember;
 use App\Models\Member;
+use App\Support\Feature;
 
 /** The page's panel on calls. The address and the key stay out: whoever holds them can post there. */
 class AiCallSerializer
@@ -41,15 +44,34 @@ class AiCallSerializer
                 ->with('member')->get()->filter(fn (AiCallDestination $one): bool => $one->isReadable() && CallCredential::isLive($one))
                 ->map(fn (AiCallDestination $one): string => (string) parse_url($one->url, PHP_URL_HOST))->unique()->values()->all(),
             'byAi' => (bool) $aiAccount->is_callable_by_ai,
+            'hearing' => self::hearing($aiAccount),
             'recent' => AiCall::where('member_id', $aiAccount->getKey())->with(['caller', 'deliveries'])->orderByDesc('id')->limit(self::SHOWN)->get()
                 ->map(fn (AiCall $call): array => [
                     'id' => $call->id,
-                    'place' => $call->place->label(),
+                    'place' => match ($call->act) {
+                        CallAct::Wrote => $call->place->label(),
+                        CallAct::Reacted => __('Reaction to what it wrote'),
+                        CallAct::Voted => __('Answer to its poll'),
+                    },
                     'caller' => $call->caller?->name,
                     'at' => $call->created_at->toIso8601String(),
                     'outcome' => self::outcome($call),
                 ])->all(),
         ];
+    }
+
+    /** @return list<array{id: int, name: string, on: bool}> the groups its owner is in too: nowhere else is there an owner to hear */
+    private static function hearing(Member $aiAccount): array
+    {
+        if (! Feature::Group->enabled()) {
+            return [];
+        }
+
+        return GroupMember::where('member_id', $aiAccount->getKey())
+            ->whereIn('group_id', GroupMember::where('member_id', $aiAccount->owner_member_id)->select('group_id'))
+            ->with('group')->orderBy('group_id')->get()
+            ->map(fn (GroupMember $seat): array => ['id' => (int) $seat->group_id, 'name' => $seat->group->name, 'on' => $seat->hears_owner])
+            ->values()->all();
     }
 
     private static function outcome(AiCall $call): string

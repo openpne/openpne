@@ -23,8 +23,8 @@ enum CallPlace: string
             self::DirectMessage => __('Message'),
             self::TimelinePost => __('%Activity%'),
             self::Diary => __('Comment on its %diary%'),
-            self::Topic => __('Comment on its %topic%'),
-            self::Event => __('Comment on its event'),
+            self::Topic => __('%Topic%'),
+            self::Event => __('Event'),
             self::Test => __('Test'),
         };
     }

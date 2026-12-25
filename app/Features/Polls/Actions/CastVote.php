@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Polls\Actions;
 
+use App\Features\Polls\Events\PollVoted;
 use App\Features\Polls\Exceptions\PollRefused;
 use App\Models\Member;
 use App\Models\Poll;
@@ -37,7 +38,7 @@ class CastVote
             $votes = DB::table('poll_votes')->where('poll_id', $locked->getKey())->where('member_id', $member->getKey());
 
             if (! $chosen) {
-                return $votes->where('poll_option_id', $optionId)->delete() > 0;
+                return self::changed($votes->where('poll_option_id', $optionId)->delete() > 0, $member, $locked);
             }
 
             // Read first: an empty range deleted would lock the gap where another poll's votes go in.
@@ -50,9 +51,19 @@ class CastVote
                 'created_at' => now(),
             ]);
 
-            return $moved + $added > 0;
+            return self::changed($moved + $added > 0, $member, $locked);
         });
 
         return $open;
+    }
+
+    /** A press repeated changes nothing and is told to nobody. */
+    private static function changed(bool $changed, Member $member, Poll $poll): bool
+    {
+        if ($changed) {
+            PollVoted::dispatch((int) $poll->getKey(), (int) $member->getKey());
+        }
+
+        return $changed;
     }
 }

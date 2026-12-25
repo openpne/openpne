@@ -109,7 +109,7 @@ beforeEach(() => {
             selfIntroduction: null,
             groups: null,
             tokens: { tokens: [token], mcpEnabled: true, connections: 0 },
-            calls: { brief: 'For the AI', destination: null, subscriptions: [], byAi: false, recent: [] },
+            calls: { brief: 'For the AI', destination: null, subscriptions: [], byAi: false, hearing: [], recent: [] },
             reauth: { password: true, totp: false, totpPaused: false, passkey: true, recoveryCodes: true },
         },
     };
@@ -278,4 +278,18 @@ test('a send that never reached the server raises the shared error dialog', asyn
 
     expect(http.raised).toEqual([0]);
     expect(screen.queryByText('Your new access token')).toBeNull();
+});
+
+test('a group is chosen for calls without a name by its own box', async () => {
+    (inertia.page.props as unknown as { calls: { hearing: unknown[] } }).calls.hearing = [
+        { id: 3, name: 'Home', on: false },
+        { id: 4, name: 'Office', on: true },
+    ];
+    renderWithProviders(<AiAccountShow />);
+
+    expect((screen.getByRole('checkbox', { name: 'Office' }) as HTMLInputElement).checked).toBe(true);
+    await act(async () => {
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Home' }));
+    });
+    expect(inertia.routed).toEqual(['/member/config/ai/7/calls/groups/3']);
 });

@@ -32,6 +32,7 @@ use App\Mcp\Tools\PostCommentTool;
 use App\Mcp\Tools\PostDiaryCommentTool;
 use App\Mcp\Tools\PostDiaryTool;
 use App\Mcp\Tools\PostEventTool;
+use App\Mcp\Tools\PostPollTool;
 use App\Mcp\Tools\PostTalkMessageTool;
 use App\Mcp\Tools\PostTimelinePostTool;
 use App\Mcp\Tools\PostTopicTool;
@@ -345,6 +346,7 @@ class ToolDeclarationTest extends McpTestCase
             PostEventTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Title', 'body' => 'Body', 'date' => today()->addWeek()->format('Y-m-d'), 'place' => 'Hall'],
             EditEventTool::class => fn (array $f): array => ['event_id' => $f['mine']->getKey(), 'place' => 'Hall'],
             SetEventParticipationTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey(), 'participating' => true],
+            PostPollTool::class => fn (array $f): array => ['to' => 'talk-room', 'to_id' => $f['group']->getKey(), 'question' => 'Go on?', 'options' => ['Yes', 'No']],
             VoteInPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey(), 'option_id' => $f['poll']->options->first()->getKey()],
             SearchTool::class => fn (array $f): array => ['kind' => 'timeline', 'keyword' => 'e'],
             ListNotificationsTool::class => fn (array $f): array => [],

@@ -34,6 +34,7 @@ use App\Mcp\Tools\PostCommentTool;
 use App\Mcp\Tools\PostDiaryCommentTool;
 use App\Mcp\Tools\PostDiaryTool;
 use App\Mcp\Tools\PostEventTool;
+use App\Mcp\Tools\PostPollTool;
 use App\Mcp\Tools\PostTalkMessageTool;
 use App\Mcp\Tools\PostTimelinePostTool;
 use App\Mcp\Tools\PostTopicTool;
@@ -146,6 +147,7 @@ class OpenPneServer extends Server
         EditEventTool::class,
         SetEventParticipationTool::class,
         VoteInPollTool::class,
+        PostPollTool::class,
         SearchTool::class,
         ListNotificationsTool::class,
         MarkNotificationsReadTool::class,

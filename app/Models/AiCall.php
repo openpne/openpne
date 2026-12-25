@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Features\AiAccount\Calls\CallAct;
 use App\Features\AiAccount\Calls\CallPlace;
 use App\Features\AiAccount\Calls\HeldCall;
 use App\Models\Concerns\StoresTimesInUtc;
@@ -20,10 +21,12 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $member_id the AI account
  * @property int|null $caller_id
+ * @property CallAct $act
  * @property CallPlace $place
  * @property int $place_id
  * @property int|null $group_id
  * @property int|null $comment_id
+ * @property int|null $poll_id
  * @property HeldCall|null $held
  * @property Carbon $created_at
  */
@@ -36,13 +39,15 @@ class AiCall extends Model
 
     public const KEPT_DAYS = 30;
 
-    protected $fillable = ['member_id', 'caller_id', 'place', 'place_id', 'group_id', 'comment_id', 'held'];
+    protected $fillable = ['member_id', 'caller_id', 'act', 'place', 'place_id', 'group_id', 'comment_id', 'poll_id', 'held'];
+
+    protected $attributes = ['act' => 'wrote'];
 
     protected function casts(): array
     {
         return [
-            'member_id' => 'integer', 'caller_id' => 'integer', 'place_id' => 'integer', 'group_id' => 'integer', 'comment_id' => 'integer',
-            'place' => CallPlace::class, 'held' => HeldCall::class,
+            'member_id' => 'integer', 'caller_id' => 'integer', 'place_id' => 'integer', 'group_id' => 'integer', 'comment_id' => 'integer', 'poll_id' => 'integer',
+            'act' => CallAct::class, 'place' => CallPlace::class, 'held' => HeldCall::class,
         ];
     }
 

@@ -33,6 +33,8 @@ class ViewerRelationsFlushTest extends TestCase
         // the role, and both are written on the render path a memo is warmed for.
         'Features/GroupTalk/TalkReadCursor.php',
         'Features/GroupTalk/Actions/SetTalkNotifyLevel.php',
+        // Whether an AI account hears its owner: a column on group_members too.
+        'Features/AiAccount/Actions/SetHearsOwner.php',
         // Reads group_members to decide who a mention may name; writes mention rows.
         'Features/Timeline/Actions/ResolveMentions.php',
         // The relation definitions themselves.

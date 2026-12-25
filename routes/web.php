@@ -875,6 +875,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
                 Route::post('/member/config/ai/{member}/calls/test', 'test')->whereNumber('member')->name('member.config.ai.calls.test');
                 Route::post('/member/config/ai/{member}/calls/delete', 'destroy')->whereNumber('member')->name('member.config.ai.calls.destroy');
                 Route::post('/member/config/ai/{member}/calls/by-ai', 'byAi')->whereNumber('member')->name('member.config.ai.calls.by-ai');
+                Route::post('/member/config/ai/{member}/calls/groups/{group}', 'hearOwner')->whereNumber(['member', 'group'])
+                    ->middleware(EnsureFeatureEnabled::class.':group')->name('member.config.ai.calls.hear-owner');
             });
             // The token pair spends the same budget and carries no `mcp` feature gate on purpose: the
             // unit is the endpoint's kill switch, and revoking a token has to keep working while it
