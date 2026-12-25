@@ -35,7 +35,7 @@ class ReadDirectMessageImagesTool extends DirectMessageTool
         ]);
 
         $viewer = $this->member($request);
-        $counterpart = $this->counterpart($viewer, (int) $validated['member_id']);
+        $counterpart = self::counterpart($viewer, (int) $validated['member_id']);
 
         // The conversation read-direct-messages pages through: a message trashed on the caller's side,
         // a draft and one of another conversation refuse as an id that names nothing does.

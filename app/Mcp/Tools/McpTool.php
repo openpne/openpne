@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Tools;
 
 use App\Http\Middleware\ScrubMalformedInput;
+use App\Http\Middleware\SetLocale;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\OnlyAsThePerson;
 use App\Mcp\Attributes\Spends;
@@ -14,11 +15,13 @@ use App\Models\Member;
 use App\Support\Feature;
 use App\Support\MemberBudget;
 use App\Support\SecurityLog;
+use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Support\Traits\Localizable;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -32,6 +35,8 @@ use ReflectionClass;
  */
 abstract class McpTool extends Tool
 {
+    use Localizable;
+
     protected const REFUSED = 'No such record — or it is not yours to read.';
 
     /** Missing ability is NOT hidden: the caller can act on it, and it says nothing about what exists. */
@@ -195,6 +200,19 @@ abstract class McpTool extends Tool
             MemberBudget::Reaction => 'reactions and votes',
             MemberBudget::Search => 'searches',
         }.'. Try again in '.$retryAfter.' seconds.');
+    }
+
+    /**
+     * For what is worded by the site: the endpoint runs in the site's language, not the member's.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $answer
+     * @return T
+     */
+    protected function inLanguageOf(Member $member, Closure $answer): mixed
+    {
+        return $this->withLocale(in_array($member->locale, SetLocale::SUPPORTED_LOCALES, true) ? $member->locale : app()->getLocale(), $answer);
     }
 
     /** The endpoint authenticated before any tool ran (routes/ai.php). */

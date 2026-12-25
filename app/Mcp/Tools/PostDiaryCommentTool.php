@@ -12,6 +12,7 @@ use App\Mcp\Attributes\Writes;
 use App\Rules\MaxBytes;
 use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Mcp\Request;
@@ -57,7 +58,12 @@ class PostDiaryCommentTool extends DiaryTool
             return $this->refused();
         }
 
-        $comment = $create($member, $diary, $validated['body']);
+        try {
+            $comment = $create($member, $diary, $validated['body']);
+        } catch (ModelNotFoundException) {
+            // Gone between the read above and the write's own lock.
+            return $this->refused();
+        }
         $comment->setRelation('member', $member);
 
         return Response::structured(['comment' => McpDiarySerializer::comment($comment, $member, [])]);

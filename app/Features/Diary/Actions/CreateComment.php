@@ -31,7 +31,7 @@ class CreateComment
     public function __invoke(Member $author, Diary $diary, string $body, array $images = [], ?PollDraft $poll = null, StickerLook|Sticker|null $sticker = null): DiaryComment
     {
         return $this->images->compensating(function (callable $store) use ($author, $diary, $body, $images, $poll, $sticker): DiaryComment {
-            Diary::whereKey($diary->getKey())->lockForUpdate()->first();
+            Diary::whereKey($diary->getKey())->lockForUpdate()->firstOrFail();
 
             $number = (int) $diary->comments()->max('number') + 1;
 
