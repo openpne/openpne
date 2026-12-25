@@ -44,12 +44,13 @@
     </IfModule>
 </IfModule>
 
-# Brotli copies: the type comes from the name before .br. Vary, as a cache in front may hold both forms.
+# Brotli copies: the type comes from the name before .br, whatever the server takes .br for. Vary, as a cache in front may hold both forms.
 <IfModule mod_mime.c>
     <IfModule mod_headers.c>
         <FilesMatch "\.(?:js|css)\.br$">
             AddEncoding br .br
             RemoveLanguage .br
+            RemoveType .br
         </FilesMatch>
         <FilesMatch "\.(?:js|css)(?:\.br)?$">
             Header merge Vary Accept-Encoding

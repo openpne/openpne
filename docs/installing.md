@@ -359,6 +359,7 @@ server {
     gzip on;
     gzip_types text/css application/javascript text/javascript image/svg+xml;
     gzip_comp_level 6;
+    gzip_vary on;
 
     location /build/assets/ {
         try_files $uri =404;
