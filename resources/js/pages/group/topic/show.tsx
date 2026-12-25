@@ -15,6 +15,7 @@ import { useT } from '@/lib/i18n';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
+import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { PageProps } from '@/types';
 import { BoardComments } from '@/pages/group/board-comments';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
@@ -31,6 +32,8 @@ interface ShowProps extends PageProps {
     canEdit: boolean;
     canDelete: boolean;
     joinPending: boolean;
+    /** What a comment may be sent as; null while the site has stickers switched off, and for who cannot comment. */
+    stickers: OfferedStickers | null;
     reactionVocabulary: ReactionOption[];
     /** Fresh per render: a comment posted or deleted re-renders the page under the same URL. */
     renderGeneration: string;
@@ -39,12 +42,12 @@ interface ShowProps extends PageProps {
 export default function GroupTopicShow() {
     const t = useT();
     const confirm = useConfirm();
-    const { group, topic, thread, canComment, canEdit, canDelete, joinPending, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { group, topic, thread, canComment, canEdit, canDelete, joinPending, stickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const topicReactions = useReactions(topicReactionEndpoints, renderGeneration);
     const bodyReactions = rowReactions(topic.id, topic.reactions, reactionVocabulary, canComment ? topicReactions : null);
 
     const commentUrl = `/topics/${topic.id}/comments`;
-    const commentForm = useCommentForm(commentUrl);
+    const commentForm = useCommentForm(commentUrl, stickers);
     const { rows, sending: commentSending } = commentForm;
 
     const deleteTopic = async () => {

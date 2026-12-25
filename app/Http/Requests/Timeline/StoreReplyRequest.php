@@ -5,10 +5,13 @@ namespace App\Http\Requests\Timeline;
 use App\Features\Polls\PollDraft;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\Concerns\PollRules;
+use App\Http\Requests\Concerns\SendsSticker;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreReplyRequest extends FormRequest
 {
+    use SendsSticker;
+
     /** Characters, as OpenPNE 3's activity_data.body is string(140). */
     public const BODY_MAX = 140;
 

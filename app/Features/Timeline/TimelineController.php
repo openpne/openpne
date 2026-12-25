@@ -10,6 +10,7 @@ use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
+use App\Features\Stickers\WordSticker;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
@@ -31,6 +32,7 @@ use App\Http\Requests\Timeline\StoreTimelinePostRequest;
 use App\Http\Requests\Timeline\UpdateTimelinePostRequest;
 use App\LinkCard\LinkCardSync;
 use App\Models\Member;
+use App\Models\Sticker;
 use App\Models\TimelinePost;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
@@ -239,6 +241,7 @@ class TimelineController extends Controller
                     'landedOn' => ReplyWindow::requested($request),
                     'viewerId' => $viewer->getKey(),
                     'canPost' => TimelinePosting::enabled(),
+                    'stickers' => TimelinePosting::enabled() ? WordSticker::offered() : null,
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                 ]);
@@ -300,7 +303,8 @@ class TimelineController extends Controller
         // the same clearance/block gate, so a reply always attaches to a viewable top-level post.
         $root = $query($viewer, $timelinePost);
         abort_if($root === null, 404);
-        $reply = $action($viewer, $root, $request->validated('body'), $request->toMentions(), $request->pollDraft());
+        $sticker = $request->sticker();
+        $reply = $action($viewer, $root, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->toMentions(), $request->pollDraft(), $sticker);
 
         // The Classic row's inline form: the answer is the row to put where the form is, so the
         // page never has to guess what the server made of what was typed.

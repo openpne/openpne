@@ -1,6 +1,7 @@
 import type { PollData } from '@/lib/polls/types';
 import type { GridImage } from '@/components/image-grid';
 import type { LinkCardControl, LinkCardData } from '@/components/link-card';
+import type { MaybeSticker } from '@/components/stickers/sent-sticker';
 import type { VideoData } from '@/components/youtube-videos';
 import type { MentionEntity, TagEntity } from '@/lib/entity-split';
 import type { ReactionChip } from '@/lib/reactions/types';
@@ -25,7 +26,7 @@ export interface TimelinePostSummary {
     createdAt: string;
 }
 
-export interface TimelinePostEntry extends TimelinePostSummary {
+export interface TimelinePostEntry extends TimelinePostSummary, MaybeSticker {
     visibility: TimelinePostVisibility;
     hasImages: boolean;
     images: GridImage[];

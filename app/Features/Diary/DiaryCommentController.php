@@ -12,6 +12,7 @@ use App\Features\Diary\Serializers\DiarySerializer;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Diary\StoreCommentRequest;
 use App\Models\DiaryComment;
+use App\Models\Sticker;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,8 @@ class DiaryCommentController extends Controller
         $found = $query($viewer, $diary);
         abort_if($found === null, 404);
 
-        $action($viewer, $found, $request->validated('body'), $request->file('images', []), $request->pollDraft());
+        $sticker = $request->sticker();
+        $action($viewer, $found, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->file('images', []), $request->pollDraft(), $sticker);
 
         return redirect()
             ->route('diary.show', $found)

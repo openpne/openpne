@@ -64,7 +64,7 @@ final class FeatureSettings extends SettingsScreen
             $parent !== null => __('Part of :parent. This switch has no effect while :parent is off.', ['parent' => $parent->label()]),
             $feature === Feature::Block => __('Switching it off stops new blocks. Blocks already made stay in effect, and members can still lift their own.'),
             $feature === Feature::UploadFile => __('Off until switched on. Switching it off hides the Files page; URLs already pasted into posts keep working.'),
-            $feature === Feature::Stickers => __('Switching it off takes stickers away from the message box. Stickers already sent stay as they are.'),
+            $feature === Feature::Stickers => __('Switching it off takes the stickers button away. Stickers already sent stay as they are.'),
             $feature === Feature::Polls => __('Switching it off hides the polls in posts as well. They come back with their votes when it is switched on again.'),
             default => null,
         };

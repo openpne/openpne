@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupEvent\StoreEventCommentRequest;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
+use App\Models\Sticker;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,14 +26,15 @@ class GroupEventCommentController extends Controller
     public function store(StoreEventCommentRequest $request, int $event, SubmitEventComment $submit): RedirectResponse
     {
         $found = GroupEvent::findOrFail($event);
-        $body = $request->validated('body');
+        $sticker = $request->sticker($found->group);
+        $body = $sticker instanceof Sticker ? $sticker->name : $request->validated('body');
         $images = $request->file('images', []);
 
         // OpenPNE 3 toggles the roster unless the "comment only" button (name=comment) was pressed.
         $toggleRoster = ! $request->filled('comment');
 
         try {
-            $joined = $submit($this->viewer(), $found, $body, $images, $toggleRoster, $request->pollDraft());
+            $joined = $submit($this->viewer(), $found, $body, $images, $toggleRoster, $request->pollDraft(), $sticker);
         } catch (GroupEventActionException $e) {
             // Without a roster message it is the membership gate (defensive; the request already enforces it).
             return $this->redirectToEvent($request, $found)->with('error', $e->reason->rosterMessage() ?? abort(404));

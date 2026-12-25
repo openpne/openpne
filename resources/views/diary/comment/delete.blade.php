@@ -6,7 +6,7 @@
     <x-classic.parts id="diary_comment_delete" name="box" :hand-written="true" :title="__('Delete the comment')">
         <div class="block">
             <p>{{ __('Do you really want to delete this comment?') }}</p>
-            <blockquote class="commentPreview">{{ $comment->body }}</blockquote>
+            <blockquote class="commentPreview">@if ($comment->pictureSticker?->file)<x-classic.picture-sticker :message="$comment" />@else{{ $comment->body }}@endif</blockquote>
             <form method="POST" action="{{ route('diary.comment.delete', $comment) }}">
                 @csrf
                 <div class="operation">

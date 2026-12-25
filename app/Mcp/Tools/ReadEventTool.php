@@ -41,7 +41,7 @@ class ReadEventTool extends GroupEventTool
 
         $after = isset($validated['after_event_comment_id']) ? (int) $validated['after_event_comment_id'] : null;
         $rows = $event->comments()
-            ->with('member')
+            ->with(['member', 'pictureSticker.file'])
             ->withCount(['pictures', 'nonPictures'])
             ->when($after !== null, fn ($query) => $query->where('id', '>', $after))
             ->orderBy('id')

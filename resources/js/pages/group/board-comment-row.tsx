@@ -10,6 +10,7 @@ import { Polls } from '@/components/polls/poll';
 import { ICON_BUTTON, ReactionAdd, RowReactionChips, type RowReactions } from '@/components/reactions/reaction-bar';
 import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
 import { rowSheetOpens } from '@/components/row/row-sheet';
+import { isSticker, SentSticker } from '@/components/stickers/sent-sticker';
 import { Timestamp } from '@/components/timestamp';
 import { yieldingName } from '@/components/ui/surface';
 import { Tip } from '@/components/ui/tooltip';
@@ -77,9 +78,13 @@ export function BoardCommentRow({
                     </span>
                 </div>
             </div>
-            <p className="mt-1 whitespace-pre-wrap break-words">
-                <UserText text={comment.body} />
-            </p>
+            {isSticker(comment) ? (
+                <SentSticker of={comment} className="mt-1" />
+            ) : (
+                <p className="mt-1 whitespace-pre-wrap break-words">
+                    <UserText text={comment.body} />
+                </p>
+            )}
             <LinkCard card={comment.linkCard} control={comment.linkCardControl} className="mt-2" />
             <YoutubeVideos videos={comment.videos} className="mt-2" />
             <Polls of={comment} className="mt-2" />

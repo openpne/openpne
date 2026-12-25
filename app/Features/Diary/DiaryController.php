@@ -21,6 +21,7 @@ use App\Features\Notifications\NotificationTarget;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
+use App\Features\Stickers\WordSticker;
 use App\Files\ImageEdit;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
@@ -314,6 +315,7 @@ class DiaryController extends Controller
                     'thread' => DiarySerializer::thread($thread, $viewer, $reactions($viewer, DiaryComment::class, $thread->comments->modelKeys())),
                     'older' => DiarySerializer::neighbor($older),
                     'newer' => DiarySerializer::neighbor($newer),
+                    'stickers' => $viewer === null ? null : WordSticker::offered(),
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                     // Asked for a guest whoever is reading: the tag it fills leaves the site with the link.

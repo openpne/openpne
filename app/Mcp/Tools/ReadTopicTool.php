@@ -41,7 +41,7 @@ class ReadTopicTool extends GroupTopicTool
 
         $after = isset($validated['after_topic_comment_id']) ? (int) $validated['after_topic_comment_id'] : null;
         $rows = $topic->comments()
-            ->with('member')
+            ->with(['member', 'pictureSticker.file'])
             ->withCount(['pictures', 'nonPictures'])
             ->when($after !== null, fn ($query) => $query->where('id', '>', $after))
             ->orderBy('id')

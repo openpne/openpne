@@ -19,6 +19,7 @@ import { useT } from '@/lib/i18n';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
+import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { PageProps } from '@/types';
 import { AddToCalendar } from '@/pages/group/event/add-to-calendar';
 import { Participation, type RosterState } from '@/pages/group/event/participation';
@@ -41,6 +42,8 @@ interface ShowProps extends PageProps {
     isParticipant: boolean;
     roster: RosterState;
     isFull: boolean;
+    /** What a comment may be sent as; null while the site has stickers switched off, and for who cannot comment. */
+    stickers: OfferedStickers | null;
     reactionVocabulary: ReactionOption[];
     /** Fresh per render: a comment posted or deleted re-renders the page under the same URL. */
     renderGeneration: string;
@@ -49,14 +52,14 @@ interface ShowProps extends PageProps {
 export default function GroupEventShow() {
     const t = useT();
     const confirm = useConfirm();
-    const { group, event, thread, canComment, canEdit, canCopy, canDelete, joinPending, isParticipant, roster, isFull, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { group, event, thread, canComment, canEdit, canCopy, canDelete, joinPending, isParticipant, roster, isFull, stickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const eventReactions = useReactions(eventReactionEndpoints, renderGeneration);
     const bodyReactions = rowReactions(event.id, event.reactions, reactionVocabulary, canComment ? eventReactions : null);
 
     const commentUrl = `/events/${event.id}/comments`;
     // Without it the endpoint takes the post for Classic's participate button (GroupEventCommentController).
     const commentExtra = { comment: '1' };
-    const commentForm = useCommentForm(commentUrl, commentExtra);
+    const commentForm = useCommentForm(commentUrl, stickers, commentExtra);
     const { rows, sending: commentSending } = commentForm;
     const [rsvpSending, setRsvpSending] = useState(false);
 

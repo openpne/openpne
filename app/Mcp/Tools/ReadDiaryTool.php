@@ -36,7 +36,7 @@ class ReadDiaryTool extends DiaryTool
         }
 
         // Deliberately unpaged: a page of a diary's comments would leave a reader asking for the rest.
-        $comments = $diary->comments()->with('member')->withCount(['pictures', 'nonPictures'])->orderBy('number')->orderBy('id')->get();
+        $comments = $diary->comments()->with(['member', 'pictureSticker.file'])->withCount(['pictures', 'nonPictures'])->orderBy('number')->orderBy('id')->get();
         $polls->readAll($comments, $member);
 
         return Response::structured(['diary' => McpDiarySerializer::detail(

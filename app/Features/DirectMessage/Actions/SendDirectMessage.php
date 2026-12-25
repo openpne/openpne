@@ -6,12 +6,10 @@ use App\Features\DirectMessage\DirectMessageAccess;
 use App\Features\DirectMessage\DirectMessageComposeData;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionException;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionFailure;
-use App\Features\Stickers\PictureSticker;
-use App\Features\Stickers\StickerLook;
+use App\Features\Stickers\SentSticker;
 use App\Files\PostImages;
 use App\Models\DirectMessage;
 use App\Models\Member;
-use App\Models\Sticker;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use Illuminate\Http\UploadedFile;
 
@@ -41,17 +39,12 @@ class SendDirectMessage
             'directMessage',
             $images,
             persist: function () use ($sender, $recipient, $data, $asDraft): DirectMessage {
-                if ($data->sticker instanceof Sticker) {
-                    PictureSticker::hold($data->sticker);
-                }
-
                 $message = DirectMessage::create([
                     'sender_id' => $sender->getKey(),
                     'draft_recipient_id' => $asDraft ? $recipient->getKey() : null,
                     'subject' => $data->subject,
                     'body' => $data->body,
-                    'sticker' => $data->sticker instanceof StickerLook ? $data->sticker->value : null,
-                    'sticker_id' => $data->sticker instanceof Sticker ? $data->sticker->getKey() : null,
+                    ...SentSticker::columns($data->sticker),
                     'is_draft' => $asDraft,
                     'parent_id' => $data->parentId,
                     'thread_id' => $data->threadId,
