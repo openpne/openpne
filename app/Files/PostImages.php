@@ -121,7 +121,7 @@ class PostImages
     /**
      * The shared picker surfaces both `images` and `images.N`, so a multi-image form keys
      * `images.{slot}` where a single-image form keys `image`. A related type with no member-facing
-     * field keeps the raw exception, which its own Filament caller converts.
+     * field keeps the raw exception, which its own caller converts.
      */
     private function processingFailed(string $relatedType, int $slot, ImageProcessingException|ImageProcessorUnavailableException $e, ?string $field): Throwable
     {

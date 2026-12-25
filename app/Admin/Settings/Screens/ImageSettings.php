@@ -10,13 +10,10 @@ use App\Admin\Settings\SettingsScreen;
 use App\Files\ImageUploadPolicy;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
-use Filament\Support\Icons\Heroicon;
 
 final class ImageSettings extends SettingsScreen
 {
     protected static int $navigationSort = 20;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedPhoto;
 
     public static function getNavigationLabel(): string
     {

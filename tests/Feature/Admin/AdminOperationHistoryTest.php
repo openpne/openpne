@@ -1,7 +1,8 @@
 <?php
 
-namespace Tests\Feature\Filament;
+namespace Tests\Feature\Admin;
 
+use App\Admin\AdminApp;
 use App\Admin\Members\InviteMembers;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationText;
@@ -22,11 +23,11 @@ use App\Models\TimelinePost;
 use App\Services\SnsSettingService;
 use App\Support\Housekeeping;
 use App\Support\SnsSettingKey;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
+use ReflectionMethod;
 use Tests\Concerns\ActsAsAdmin;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\TestCase;
@@ -45,7 +46,6 @@ class AdminOperationHistoryTest extends TestCase
         parent::setUp();
 
         app()->setLocale('en');
-        Filament::setCurrentPanel('admin');
         $this->admin = $this->createAdmin();
         $this->actingAsAdmin($this->admin);
         AdminOperation::query()->delete();
@@ -193,18 +193,16 @@ class AdminOperationHistoryTest extends TestCase
         $this->assertStringContainsString('Mail template settings', AdminOperationText::headline($operation));
     }
 
-    /** Every settings page with a form has to record its save. */
     public function test_every_settings_page_records_its_save(): void
     {
-        $unrecorded = [];
-        foreach (glob(app_path('Filament/Pages/*.php')) as $file) {
-            $source = file_get_contents($file);
-            if (str_contains($source, 'function save(') && preg_match('/\$before->record\((self|static)::class, PanelActor::current\(\)\);/', $source) !== 1) {
-                $unrecorded[] = basename($file);
-            }
-        }
+        $unrecorded = array_filter(AdminApp::settings(), function (string $screen): bool {
+            $save = new ReflectionMethod($screen, 'save');
+            $source = implode(array_slice(file($save->getFileName()), $save->getStartLine() - 1, $save->getEndLine() - $save->getStartLine() + 1));
 
-        $this->assertSame([], $unrecorded);
+            return preg_match('/\$before->record\((self|static)::class, \$actor\);/', $source) !== 1;
+        });
+
+        $this->assertSame([], array_values($unrecorded));
     }
 
     public function test_member_operations(): void

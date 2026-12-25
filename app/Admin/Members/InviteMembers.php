@@ -10,7 +10,6 @@ use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationMode;
 use App\Models\InviteLink;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Http\Request;
 
 /** OpenPNE 3 pc_backend member/invite. */
@@ -20,8 +19,6 @@ final class InviteMembers extends Screen
     public const int MAX_SELECTED = 100;
 
     protected static int $navigationSort = 2;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedEnvelope;
 
     public static function getNavigationLabel(): string
     {

@@ -13,14 +13,11 @@ use App\Support\ModernGroupList;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
-use Filament\Support\Icons\Heroicon;
 
 /** The talk default is a default, not a policy: a member's own choice overrides it (docs/internals/notifications.md). */
 final class GroupSettings extends SettingsScreen
 {
     protected static int $navigationSort = 15;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedChatBubbleLeftRight;
 
     public static function getNavigationLabel(): string
     {

@@ -25,12 +25,11 @@
                 @endif
             </li>
         @endforeach
-        @php($adminPanel = \Filament\Facades\Filament::getPanel('admin'))
-        @php($canAccessPanel = auth()->user()->canAccessPanel($adminPanel))
+        @php($canAccessAdmin = auth()->user()->canAccessAdmin())
         {{-- GET only: showing the bar returns to the page the form is on, which for a page drawn in reply to a POST is another page. --}}
-        @php($barHidden = $canAccessPanel && request()->isMethod('GET') && auth()->user()->classicAdminBar() === \App\Support\ClassicAdminBar::Hidden)
-        @if ($canAccessPanel)
-            <li id="pageNav_admin"><a href="{{ $adminPanel->getUrl() }}">{{ __('Admin panel') }}</a></li>
+        @php($barHidden = $canAccessAdmin && request()->isMethod('GET') && auth()->user()->classicAdminBar() === \App\Support\ClassicAdminBar::Hidden)
+        @if ($canAccessAdmin)
+            <li id="pageNav_admin"><a href="{{ url('/admin') }}">{{ __('Admin panel') }}</a></li>
             @if ($barHidden)
                 <li id="pageNav_adminBar"><button type="submit" form="pageNav_adminBarForm">{{ __('Show the admin bar') }}</button></li>
             @endif

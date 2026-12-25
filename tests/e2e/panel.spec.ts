@@ -14,10 +14,6 @@ test('the admin screens hold to what a program can judge, and hide nothing the k
     let screens = 0;
     for (const address of new Set(addresses)) {
         await page.goto(address);
-        // The rest is still Filament's own.
-        if ((await page.locator('#app[data-page], script[data-page=app]').count()) === 0) {
-            continue;
-        }
         screens++;
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         for (const width of [1280, 390]) {
@@ -25,7 +21,7 @@ test('the admin screens hold to what a program can judge, and hide nothing the k
             expect.soft(await inaccessible(page, { inTheDark: width < 768 }), `${address} at ${width}px`).toEqual([]);
         }
     }
-    expect(screens).toBeGreaterThan(10);
+    expect(screens).toBeGreaterThan(30);
 
     // Rows enough to pass under the bar that stays at the top.
     await page.setViewportSize({ width: 1280, height: 300 });

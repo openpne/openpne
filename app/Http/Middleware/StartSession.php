@@ -28,8 +28,8 @@ class StartSession extends FrameworkStartSession
 
     private const UNSAVED = 'app.start_session.unsaved';
 
-    /** What a request that stored nothing leaves: the token, and the address Filament gives a session's notifications. */
-    private const IN_EVERY_SESSION = ['_token', '_flash.old', '_flash.new', 'filament.notifications.mailbox'];
+    /** What a request that stored nothing leaves: the token. */
+    private const IN_EVERY_SESSION = ['_token', '_flash.old', '_flash.new'];
 
     private ?Request $request = null;
 
@@ -145,7 +145,7 @@ class StartSession extends FrameworkStartSession
             'document' => true,          // ordinary navigation
             // A client-side visit swaps the page itself, so its URL is where the visitor now is —
             // even though it is an XHR (Inertia's client sends X-Requested-With with X-Inertia).
-            'empty' => $request->hasHeader('X-Inertia') || $request->hasHeader('X-Livewire-Navigate'),
+            'empty' => $request->hasHeader('X-Inertia'),
             default => false,            // image, style, script, font, manifest, iframe, …
         };
     }

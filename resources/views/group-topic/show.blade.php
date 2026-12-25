@@ -9,7 +9,7 @@
          who may delete but not edit (a sub-admin) gets a Delete button in its place. --}}
     <x-classic.parts id="communityTopic_show" name="topicDetailBox" :hand-written="true" :title="'['.$topic->group->name.'] '.__('%Topic%')">
         <dl>
-            <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($topic->created_at) as $line){{ $line }}@if (! $loop->last)<br />@endif@endforeach</dt>
+            <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($topic->created_at) as $line)@if (! $loop->first)<br />@endif{{ $line }}@endforeach</dt>
             <dd>
                 <div class="title">
                     <p>{{ $topic->name }}</p>
@@ -66,7 +66,7 @@
 
             @foreach ($thread->comments as $comment)
                 <dl id="comment-{{ $comment->getKey() }}">
-                    <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($comment->created_at) as $line){{ $line }}@if (! $loop->last)<br />@endif@endforeach</dt>
+                    <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($comment->created_at) as $line)@if (! $loop->first)<br />@endif{{ $line }}@endforeach</dt>
                     <dd>
                         <div class="title">
                             <p class="heading">

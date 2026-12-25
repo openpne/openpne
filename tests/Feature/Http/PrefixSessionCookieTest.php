@@ -6,14 +6,10 @@ namespace Tests\Feature\Http;
 
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Models\Member;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Route;
-use Livewire\Mechanisms\HandleRequests\EndpointResolver;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -34,26 +30,13 @@ class PrefixSessionCookieTest extends TestCase
         config(['session.secure' => true]);
         $prefixed = '__Host-'.config('session.cookie');
 
-        foreach (['/admin', '/admin/members', EndpointResolver::updatePath(), '/filament/exports/1/download', '/dashboard', '/locale'] as $path) {
+        foreach (['/admin', '/admin/members', '/dashboard', '/locale'] as $path) {
             $this->handle($path);
 
             $this->assertSame($prefixed, config('session.cookie'), $path);
             $this->assertSame('sessions', config('session.table'), $path);
             $this->assertSame('member', config('auth.defaults.guard'), $path);
         }
-    }
-
-    public function test_the_predicate_matches_the_real_panel_and_package_routes(): void
-    {
-        $this->assertSame('admin', Filament::getPanel('admin')->getPath());
-
-        $livewireUpdate = Route::getRoutes()->getByName('default-livewire.update');
-        $this->assertNotNull($livewireUpdate);
-        $this->assertStringStartsWith(ltrim(EndpointResolver::prefix(), '/').'/', $livewireUpdate->uri());
-
-        $export = Route::getRoutes()->getByName('filament.exports.download');
-        $this->assertNotNull($export);
-        $this->assertStringStartsWith(config('filament.system_route_prefix', 'filament').'/', $export->uri());
     }
 
     public function test_secure_prefixes_the_session_cookie(): void
@@ -192,33 +175,5 @@ class PrefixSessionCookieTest extends TestCase
             $this->freshRequestState();
             $this->withCookie($cookie, $sid)->get($path)->assertRedirect(route('member.admin_entry'));
         }
-    }
-
-    public function test_no_livewire_renders_outside_the_admin_realm(): void
-    {
-        $offenders = [];
-
-        foreach (File::allFiles(app_path()) as $file) {
-            if (str_starts_with($file->getPathname(), app_path('Filament'))) {
-                continue;
-            }
-            if (str_contains($file->getContents(), 'Livewire\\Component')) {
-                $offenders[] = $file->getPathname();
-            }
-        }
-
-        foreach (File::allFiles(resource_path('views')) as $file) {
-            if (str_starts_with($file->getPathname(), resource_path('views/filament'))) {
-                continue;
-            }
-            $contents = $file->getContents();
-            if (str_contains($contents, '@livewire') || str_contains($contents, '<livewire:')) {
-                $offenders[] = $file->getPathname();
-            }
-        }
-
-        $this->assertSame([], $offenders,
-            'Livewire belongs to the admin realm: EnsureAdministrator gates every Livewire endpoint, '
-            .'so a member-realm Livewire component would answer only administrators.');
     }
 }

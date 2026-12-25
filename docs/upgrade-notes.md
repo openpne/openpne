@@ -13,13 +13,41 @@ the rest. Class names leave out the leading `App\`.
 
 - **Coming from 4.0.0-alpha.4**, the merge reports a conflict in `tests/Feature/Design/CustomizingCssEndpointTest.php` also where the
   site did not touch it. Take the release's file.
+- **The admin panel no longer uses Filament.** `app/Filament`, `AdminPanelProvider`, the views in `resources/views/filament`
+  and the packages `filament/filament` and `livewire/livewire` are gone, and the panel is React: a class in `app/Admin` for
+  what a screen holds and a page in `resources/js/admin/pages`. The addresses of OpenPNE's own screens stay. The items below
+  say where each one went.
+  - **A Filament page or resource of the site's own** has to be made again. A merge keeps its files, which nothing opens any
+    more: delete them, and make the screen as [admin-navigation.md](internals/admin-navigation.md#a-screen-of-the-sites-own)
+    says. For a list of records to add, edit, put in order and delete, that is one class, one form and two lines.
+  - **A composer package that adds screens to the panel** (`Panel::configureUsing()`, a plugin of Filament's) needs a version
+    made for this release ([admin-navigation.md](internals/admin-navigation.md#a-page-of-a-package-or-of-the-sites-own) says how).
+    Remove it until there is one.
+  - **Names a site's code may use**: `Member::canAccessPanel()` is `canAccessAdmin()`; `Filament::getPanel('admin')->getUrl()` is
+    `url('/admin')`; every route named `filament.admin.*` is gone, and logging out is `admin.logout`;
+    `Filament\Support\` `CollatedSearch` and `IdSearch` are in `Admin\Lists`, `PanelActor` and `PanelOperationRecorder` in
+    `Admin\Operations`.
+  - **A Blade view of the site's own with a directive right after `@endif`, `@endforeach` or another one without brackets**:
+    Blade takes an `@` right after a letter as text, and it was Livewire that set the two apart. `@endif@if` stops with a syntax
+    error, but `@endif@csrf` prints `@csrf` on the page and the form loses its token. Search the views for
+    `@[a-z]+@[a-z]` and put a space or a line break between the two.
+  - **What else the packages gave a view of the site's own** is gone with them: the icons (`<x-heroicon-…>`, `@svg`, `svg()`),
+    `@capture`, `sanitizeHtml()` and `layouts::`. `@svg(…)` is then printed on the page as it stands. A view that refuses with
+    `Gate::authorize()` answers 500 instead of 403: ask before the view is drawn, or call `abort(403)`.
+  - **A site that would rather keep Filament for its own screens** can require it in its own `composer.json` and give them a panel of
+    its own at another address, outside `/admin`. OpenPNE does not test this. As of Filament 5.12:
+    - Composer refuses it for an advisory on `openspout/openspout`, which only its table exports use: leave that out with
+      `"openspout/openspout": "4.*"` in the `replace` of `composer.json`.
+    - `Member` has to implement `Filament\Models\Contracts\FilamentUser`, with a `canAccessPanel()` that returns `canAccessAdmin()`.
+      Without it every member gets in where `APP_ENV` is `local`, and nobody elsewhere.
+    - Such a panel does not ask for the password again, as `/admin` does.
+    - `php artisan filament:assets` writes its scripts to `public/`, after each `composer install`.
+    - It asks ui-avatars.com for a picture of the member's initials, unless it is given an avatar provider of the site's own.
 - **Thirteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,
   `MemberPrivacySettings`, `SitePolicySettings`, `HtmlInsertionSettings`,
   `FeatureSettings`, `TimelineSettings`, `DiarySettings`, `GroupSettings`, `StickerSettings`, `ImageSettings`,
   `LinkCardSettings` and `AiSettings` are now classes of the same names in `Admin\Settings\Screens`,
-  at the same addresses. A field the site added to one goes in its `sections()` as a `SettingField`. Their parent
-  `Filament\Support\SettingGroupPage` and the trait `Filament\Concerns\HiddenWhenClassicOnly` are gone. Pages and resources of the site's own in `app/Filament` work as
-  before and stand in the sidebar of these screens too.
+  at the same addresses. A field the site added to one goes in its `sections()` as a `SettingField`.
 - **A broadcast** (a new post, diary, topic, event, comment on a board or talk message, an event's changed
   date or place, and what the members who had commented hear of a new comment on a diary, topic, event or timeline post) writes its notification rows itself, through `Notifications\BroadcastFanout`. For these rows
   the framework's `NotificationSending` and `NotificationSent` events no longer fire, and `shouldSend()` and
@@ -65,8 +93,8 @@ the rest. Class names leave out the leading `App\`.
   form. The options of a profile item are saved with its form.
 - **The dashboard and the member invites are no longer Filament pages**: `Filament\Widgets` is gone, and
   what its widgets showed comes from `Admin\Dashboard` (`FirstSteps`, `Statistics`, `Dashboard`) with
-  `resources/js/admin/pages/dashboard.tsx`. A Filament widget of the site's own or of a package has no dashboard to stand on
-  any more: show its figure as a line of `Statistics::toProps()`, or give it a Filament page of its own.
+  `resources/js/admin/pages/dashboard.tsx`. A widget of the site's own or of a package has no dashboard to stand on
+  any more: show its figure as a line of `Statistics::toProps()`, or on a screen of its own.
   `Filament\Pages\InviteMembers` is `Admin\Members\InviteMembers` with `Admin\Http\InvitesController` and
   `resources/js/admin/pages/invite-members.tsx`. The route `filament.admin.pages.dashboard` is `admin.dashboard`.
 - **Mail templates are no longer a Filament page**: `Filament\Pages\MailTemplateSettings` is `Admin\Mail\MailTemplateSettings`, with
@@ -79,10 +107,8 @@ the rest. Class names leave out the leading `App\`.
 - **The blocks of the Modern home** (`resources/js/pages/home/issue.tsx` and `pages/dashboard.tsx`) are drawn through
   `HomeBlocks`, in the order the site chose. A block the site added is listed in `Features\Home\HomeBlocks::SHIPPED` and
   named in `look.tsx`, or stands outside `HomeBlocks` and keeps its place.
-- **A package or a page of the site's own that links to a moved screen by its old name** (that route, or
-  `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
-  is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on
-  the moved screens.
+- **A link to an admin screen by its old route name** (`filament.admin.pages.diary-settings` and the like) stops the page it is
+  on with "Route not defined". Link to the address, `/admin/diary-settings`, or to the class's `getUrl()`.
 - **`Files\FileResponse::inline()` and `attachment()`** are private: `send()` takes the same arguments and picks one by the
   file's type, so that no route sends a picture as it was uploaded.
 - **`phpseclib/phpseclib`** is no longer installed: `replace` in `composer.json` leaves it out. OpenPNE used it only

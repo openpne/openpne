@@ -23,9 +23,6 @@ const newer = sources.filter((source) => newestIn(source) > built);
 if (newer.length > 0) {
     throw new Error(`public/build is missing or older than ${newer.join(', ')}: run \`npm run build\` first.`);
 }
-if (['filament', 'blade-icons.php'].some((cache) => fs.existsSync(path.join(ROOT, 'bootstrap/cache', cache)))) {
-    throw new Error('bootstrap/cache holds a list of admin screens or icons that may be out of date: run `php artisan optimize:clear` first.');
-}
 if (fs.existsSync(path.join(ROOT, 'public/hot'))) {
     throw new Error('public/hot points the pages at the Vite dev server: stop it first, so that the built files are what is tested.');
 }

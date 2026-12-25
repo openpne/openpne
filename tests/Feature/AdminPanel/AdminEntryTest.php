@@ -9,6 +9,7 @@ use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthCodeBudget;
 use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Http\Middleware\LoadAdminRealmInFull;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -20,7 +21,6 @@ use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Support\WebAuthn;
-use Livewire\Mechanisms\HandleRequests\EndpointResolver;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\CapturesSecurityLog;
@@ -104,19 +104,18 @@ class AdminEntryTest extends TestCase
         $this->get('/admin')->assertRedirect(route('member.admin_entry'));
     }
 
-    public function test_a_livewire_update_after_the_lapse_moves_the_window_to_the_entry_and_back_to_the_last_page(): void
+    public function test_a_save_after_the_lapse_moves_the_window_to_the_entry_and_back_to_the_last_page(): void
     {
         $this->signedIn();
+        $save = fn (string $from) => $this->withSession(['_previous' => ['url' => url($from)]])
+            ->put('/admin/diary-settings', [], self::FETCH + ['X-Inertia' => 'true', LoadAdminRealmInFull::ADMIN_APP => '1'])
+            ->assertHeader('X-Inertia-Location', route('member.admin_entry'));
 
-        $this->withSession(['_previous' => ['url' => url('/admin/members')]])
-            ->post(EndpointResolver::updatePath(), ['components' => []], self::FETCH + ['X-Livewire' => '1'])
-            ->assertRedirect(route('member.admin_entry'));
+        $save('/admin/members');
         $this->assertSame(url('/admin/members'), session('url.intended'));
 
         // The last page was a member one, so the way back is the panel's front.
-        $this->withSession(['_previous' => ['url' => url('/diary')]])
-            ->post(EndpointResolver::updatePath(), ['components' => []], self::FETCH + ['X-Livewire' => '1'])
-            ->assertRedirect(route('member.admin_entry'));
+        $save('/diary');
         $this->assertSame(url('/admin'), session('url.intended'));
     }
 
@@ -124,14 +123,11 @@ class AdminEntryTest extends TestCase
     public static function backgroundRequests(): array
     {
         return [
-            'a livewire upload' => ['POST', 'upload', self::FETCH],
-            'a livewire preview' => ['GET', 'preview', ['Sec-Fetch-Dest' => 'image']],
             'an uploaded file' => ['GET', '/admin/file/1/raw', ['Sec-Fetch-Dest' => 'image']],
             'the panel language' => ['POST', '/admin/locale/session', self::FETCH],
             'the site icon' => ['POST', '/admin/site-icon/raster', self::FETCH],
             // Such a browser's upload XHR would otherwise pass for a page visit.
-            'an upload without Fetch Metadata' => ['POST', 'upload', []],
-            'an export download' => ['GET', '/filament/exports/1/download', self::FETCH],
+            'an upload without Fetch Metadata' => ['POST', '/admin/files/upload', []],
         ];
     }
 
@@ -139,24 +135,10 @@ class AdminEntryTest extends TestCase
     #[DataProvider('backgroundRequests')]
     public function test_a_request_that_is_no_page_visit_is_refused_after_the_lapse(string $method, string $uri, array $headers): void
     {
-        // The Livewire paths derive from the app key, which a data provider runs before.
-        $uri = match ($uri) {
-            'upload' => EndpointResolver::uploadPath(),
-            'preview' => str_replace('{filename}', 'x.png', EndpointResolver::previewPath()),
-            default => $uri,
-        };
         $this->signedIn();
 
         $this->call($method, $uri, [], [], [], $this->transformHeadersToServerVars($headers))->assertForbidden();
         $this->assertNull(session('url.intended'));
-    }
-
-    public function test_an_export_download_opened_as_a_page_comes_back_to_the_download(): void
-    {
-        $this->signedIn();
-
-        $this->get('/filament/exports/1/download', self::DOCUMENT)->assertRedirect(route('member.admin_entry'));
-        $this->assertSame(url('/filament/exports/1/download'), session('url.intended'));
     }
 
     public function test_the_entry_stands_only_for_the_member_generation_and_password_it_was_proven_with(): void

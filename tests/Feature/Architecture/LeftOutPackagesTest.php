@@ -15,22 +15,6 @@ use Tests\TestCase;
  */
 class LeftOutPackagesTest extends TestCase
 {
-    /** Filament's Excel export is the only code that calls it. */
-    public function test_openspout_is_left_out_and_only_the_export_of_filament_names_it(): void
-    {
-        $this->assertSame(['filament/actions'], $this->packagesRequiring('openspout/openspout'));
-
-        $actions = InstalledVersions::getInstallPath('filament/actions').'/src';
-        $naming = [];
-        foreach (Finder::create()->files()->in($actions)->name('*.php')->contains('OpenSpout\\') as $file) {
-            $naming[] = strtok($file->getRelativePathname(), '/');
-        }
-        $this->assertSame(['Exports'], array_values(array_unique($naming)));
-
-        $exporting = Finder::create()->files()->in(app_path())->name('*.php')->contains('/\bExport(Bulk)?Action\b|Actions\\\\Exports\b|\bOpenSpout\b/');
-        $this->assertSame([], array_keys(iterator_to_array($exporting)));
-    }
-
     /** Passport's own `passport:keys` is the only code that calls it, and App\Console\Commands\PassportKeysCommand stands in its place. */
     public function test_phpseclib_is_left_out_and_only_the_key_command_of_passport_names_it(): void
     {
@@ -46,7 +30,7 @@ class LeftOutPackagesTest extends TestCase
 
     public function test_every_package_left_out_has_a_test_here(): void
     {
-        $this->assertSame(['openspout/openspout', 'phpseclib/phpseclib'], array_keys($this->composerFile('composer.json')['replace']));
+        $this->assertSame(['phpseclib/phpseclib'], array_keys($this->composerFile('composer.json')['replace']));
     }
 
     /** @return list<string> */

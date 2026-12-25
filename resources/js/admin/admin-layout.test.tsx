@@ -19,8 +19,9 @@ vi.mock('@inertiajs/react', () => ({
             navigation: [
                 {
                     label: null,
-                    items: [{ label: 'Dashboard', url: 'http://localhost:3000/admin', inApp: true, newTab: false, badge: null, children: [] }],
+                    items: [{ label: 'Dashboard', url: 'http://localhost:3000/admin', inApp: true }],
                 },
+                { label: 'Package', items: [{ label: 'Broken', url: 'http://', inApp: false }] },
             ],
         },
     }),
@@ -43,4 +44,13 @@ it('leaves the menu in a browser whose scrollIntoView returns a promise', () => 
     unmount();
 
     expect(error).not.toHaveBeenCalled();
+});
+
+it('stands beside a row of a package whose address is none', () => {
+    window.history.replaceState({}, '', '/admin');
+
+    const { getByRole } = render(<AdminLayout>page</AdminLayout>);
+
+    expect(getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBe('page');
+    expect(getByRole('link', { name: 'Broken' }).getAttribute('aria-current')).toBeNull();
 });

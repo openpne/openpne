@@ -15,7 +15,6 @@ use App\Models\BannerImage;
 use App\Rules\MaxBytes;
 use App\Support\OperatorLink;
 use App\Support\SurfaceResolver;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -31,8 +30,6 @@ final class BannerImages extends ItemsScreen
     public const bool ORDERED = false;
 
     protected static int $navigationSort = 5;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedPhoto;
 
     public static function getNavigationLabel(): string
     {

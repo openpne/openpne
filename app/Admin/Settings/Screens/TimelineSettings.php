@@ -9,13 +9,10 @@ use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
-use Filament\Support\Icons\Heroicon;
 
 final class TimelineSettings extends SettingsScreen
 {
     protected static int $navigationSort = 13;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedQueueList;
 
     public static function getNavigationLabel(): string
     {

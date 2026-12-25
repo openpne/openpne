@@ -50,7 +50,7 @@ React shell draws:
 | `ModernAuthStart` | before the brand block ([`auth-layout.tsx`](../../resources/js/layouts/auth-layout.tsx)), as an `<aside>` | the login, registration and recovery screens |
 | `ModernAuthEnd` | after the language switcher, as an `<aside>` | the same screens |
 
-The admin panel is not hooked (Filament has its own render hooks), nor is the 5xx layout, which reads nothing.
+The admin panel is not hooked, nor is the 5xx layout, which reads nothing.
 
 ## Modern
 

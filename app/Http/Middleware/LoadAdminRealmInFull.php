@@ -32,7 +32,7 @@ final class LoadAdminRealmInFull
             return self::inFull($request->fullUrl());
         }
 
-        // The admin app has none of the pages outside it: the login, the panel's entry, a Filament screen.
+        // The admin app has none of the pages outside it: the login, the panel's entry, a package's page.
         $response = $next($request);
 
         $target = (string) $response->headers->get('Location');

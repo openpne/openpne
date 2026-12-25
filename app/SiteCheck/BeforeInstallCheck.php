@@ -13,7 +13,7 @@ final class BeforeInstallCheck
     /** docs/installing.md, "What the server needs", less the database's own. */
     public const EXTENSIONS = [
         'ctype', 'curl', 'dom', 'exif', 'fileinfo', 'filter', 'gd', 'hash', 'iconv', 'intl', 'libxml',
-        'mbstring', 'openssl', 'pcre', 'session', 'tokenizer', 'xml', 'xmlreader', 'zip', 'zlib',
+        'mbstring', 'openssl', 'pcre', 'session', 'tokenizer', 'xml', 'zlib',
     ];
 
     /** PHP's own default, the floor where no GD decode runs inside memory_limit. */

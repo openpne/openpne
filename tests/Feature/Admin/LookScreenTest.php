@@ -23,7 +23,6 @@ use App\Support\FaviconFallback;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Closure;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -245,14 +244,13 @@ class LookScreenTest extends TestCase
 
     public function test_the_admin_panel_shows_the_site_icon(): void
     {
-        Filament::setCurrentPanel('admin');
-        $this->assertSame(route('favicon.svg', ['v' => app(GeneratedIcon::class)->version()]), Filament::getCurrentPanel()->getFavicon());
+        $this->actingAsAdmin()->get('/admin/look')->assertSee(route('favicon.svg', ['v' => app(GeneratedIcon::class)->version()]));
 
         $this->setSnsSetting(SnsSettingKey::BrandFaviconFallback, FaviconFallback::None);
-        $this->assertNull(Filament::getCurrentPanel()->getFavicon());
+        $this->get('/admin/look')->assertDontSee('<link rel="icon"', false);
 
         [, $icon] = $this->storePictures();
-        $this->assertSame(route('file.public', ['file' => $icon->name]), Filament::getCurrentPanel()->getFavicon());
+        $this->get('/admin/look')->assertSee('<link rel="icon" type="image/png" href="'.route('file.public', ['file' => $icon->name]), false);
     }
 
     public function test_a_classic_only_site_sets_the_color_and_the_icon_alone(): void

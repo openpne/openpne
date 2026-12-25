@@ -100,7 +100,6 @@ $app = Application::configure(basePath: dirname(__DIR__))
         ], append: [
             SetLocale::class,
             HandleInertiaRequests::class,
-            // The admin realm's Livewire and Filament system routes are served by this group.
             EnsureAdministrator::class,
             RefuseOversizedIds::class,
         ], replace: [

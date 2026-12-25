@@ -7,8 +7,7 @@ use App\Models\Member;
 
 /**
  * The one way a test that is not about the administrator role itself becomes an administrator. Signed
- * in on the member guard and through the panel's entry, as the panel reads them; a Livewire::test call
- * skips the panel's gate, which the HTTP tests pin.
+ * in on the member guard and through the panel's entry, as the panel reads them.
  */
 trait ActsAsAdmin
 {

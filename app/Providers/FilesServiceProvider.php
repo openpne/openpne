@@ -10,7 +10,6 @@ use App\Files\ImageFastPath;
 use App\Files\ImageProcessor;
 use App\Files\Imgproxy\ImgproxyImageProcessor;
 use App\Files\Imgproxy\ImgproxyUrl;
-use App\Files\UploadLimit;
 use App\Files\VariantUrlSigner;
 use App\Models\File;
 use App\Observers\FileObserver;
@@ -32,10 +31,6 @@ class FilesServiceProvider extends ServiceProvider
         if (config('openpne.images.processor') === 'imgproxy') {
             ImgproxyUrl::fromConfig((array) config('openpne.images.imgproxy'));
         }
-
-        // Livewire's own temporary-upload rule (12288 KB) would otherwise cap the admin forms above
-        // it, and setting it after the package's shallow mergeConfigFrom keeps the sibling keys.
-        config(['livewire.temporary_file_upload.rules' => ['required', 'file', 'max:'.UploadLimit::kilobytes()]]);
 
         // Scoped: one per request, so the raster's existence is read once however many URLs a page builds.
         $this->app->scoped(GeneratedIconRaster::class);

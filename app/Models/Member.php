@@ -21,8 +21,6 @@ use App\Support\Surface;
 use App\Support\ViewerRelations;
 use App\Support\Visibility;
 use Database\Factories\MemberFactory;
-use Filament\Models\Contracts\FilamentUser;
-use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -47,7 +45,7 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'password_scheme', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'last_login_at', 'tokens', 'inviter_id'])]
-class Member extends Authenticatable implements FilamentUser, PasskeyUser
+class Member extends Authenticatable implements PasskeyUser
 {
     /** From this many on, a list of friends' posts is first looked for among the site's newest (docs/internals/ordering.md, "A window of the axis"). */
     public const MANY_FRIENDS = 200;
@@ -529,8 +527,8 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
         return $this->admin_granted_at !== null;
     }
 
-    /** Asked on every admin-realm request, not only the panel's (docs/internals/administrators.md, "The admin panel"). */
-    public function canAccessPanel(Panel $panel): bool
+    /** Asked on every admin-realm request (docs/internals/administrators.md, "The admin panel"). */
+    public function canAccessAdmin(): bool
     {
         return $this->isAdministrator() && ! $this->is_login_rejected && ! $this->isAiAccount();
     }

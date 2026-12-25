@@ -10,7 +10,6 @@ use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
-use Filament\Support\Icons\Heroicon;
 
 final class RegistrationSettings extends SettingsScreen
 {
@@ -18,8 +17,6 @@ final class RegistrationSettings extends SettingsScreen
     protected const int SAVE_ATTEMPTS = 3;
 
     protected static int $navigationSort = 2;
-
-    protected static Heroicon $navigationIcon = Heroicon::OutlinedLockClosed;
 
     public static function getNavigationLabel(): string
     {

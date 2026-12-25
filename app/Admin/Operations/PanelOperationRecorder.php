@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Filament\Support;
+namespace App\Admin\Operations;
 
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationSubject;
@@ -20,75 +20,19 @@ use App\Models\Navigation;
 use App\Models\Profile;
 use App\Models\ProfileOption;
 use Closure;
-use Filament\Actions\Action;
-use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
-use Filament\Actions\Enums\ActionStatus;
-use Filament\Resources\RelationManagers\RelationManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
-use WeakMap;
 
 /**
- * Records every create, edit and delete made through Filament's own pages and actions, so a new
- * resource is covered without a line of its own. What does not go through them is recorded where it
- * is done (docs/internals/administrators.md, "Operation history").
+ * Records the creates, edits, deletes and reorders of an administrator with what each was about. What
+ * is none of these is recorded where it is done (docs/internals/administrators.md, "Operation history").
  */
 final class PanelOperationRecorder
 {
-    /** @var WeakMap<Action, array<string, mixed>> what a delete is about to remove, read while it is still there */
-    private WeakMap $deleting;
-
     /** @var array<string, string> what a record held before an edit, by class and id */
     private array $editing = [];
 
-    public function __construct(private readonly RecordAdminOperation $record)
-    {
-        $this->deleting = new WeakMap;
-    }
-
-    public function calling(Action $action): void
-    {
-        if ($action instanceof DeleteAction && ($record = $action->getRecord()) instanceof Model && ! $record instanceof Member) {
-            // Gone already when another administrator deleted it since the list was drawn: then it is their record.
-            if ($record->newQuery()->whereKey($record->getKey())->exists()) {
-                $this->deleting[$action] = $this->describe($record);
-            }
-        }
-
-        if ($action instanceof EditAction && ($record = $action->getRecord()) instanceof Model) {
-            $this->editing($record);
-        }
-
-        if ($action instanceof DeleteBulkAction) {
-            $ids = $action->getSelectedRecords()->map(fn (Model $record): int => (int) $record->getKey())->all();
-            $this->deleting[$action] = ['ids' => $this->present($action->getModel(), $ids)];
-        }
-    }
-
-    public function called(Action $action): void
-    {
-        if ($action instanceof DeleteBulkAction && isset($this->deleting[$action])) {
-            $this->recordDeletedTogether($action->getModel(), $this->deleting[$action]['ids']);
-
-            return;
-        }
-
-        if ($action instanceof DeleteAction && isset($this->deleting[$action])) {
-            if ($action->getStatus() === ActionStatus::Success) {
-                $this->recordDelete($action->getRecord(), $this->deleting[$action]);
-            }
-
-            return;
-        }
-
-        // On a resource's own page the page's event says it (saved()).
-        if (($action instanceof CreateAction || $action instanceof EditAction) && $action->getLivewire() instanceof RelationManager && ($record = $action->getRecord()) instanceof Model) {
-            $this->saved($record, $action instanceof CreateAction);
-        }
-    }
+    public function __construct(private readonly RecordAdminOperation $record) {}
 
     /** Called before a save; saved() then records the edit only if it changed something. */
     public function editing(Model $record): void
@@ -140,8 +84,6 @@ final class PanelOperationRecorder
     }
 
     /**
-     * For a delete made outside Filament's actions.
-     *
      * @param  Closure(): mixed  $delete
      */
     public function deleting(Model $record, Closure $delete): void
