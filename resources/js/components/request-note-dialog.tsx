@@ -1,7 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Textarea } from '@/components/ui/textarea';
@@ -54,7 +54,7 @@ export function RequestNoteDialog({ open, onOpenChange, title, description, subm
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent closeLabel={t('Close')}>
+            <DialogContent closeLabel={t('Close')} onOpenAutoFocus={focusDialogOnTouch}>
                 <form onSubmit={submit} className="space-y-4">
                     <div className="space-y-2 pr-8">
                         <DialogTitle asChild>

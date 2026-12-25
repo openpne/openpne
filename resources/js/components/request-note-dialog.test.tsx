@@ -117,3 +117,16 @@ test('a sent note closes the dialog', () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
 });
+
+test.each([
+    ['a finger', true],
+    ['a mouse', false],
+])('opened with %s, the note is focused only where no soft keyboard would cover the buttons', (_, coarse) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: coarse && query === '(pointer: coarse)', addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+        renderWithProviders(<RequestNoteDialog open onOpenChange={() => {}} title="Ask" submitLabel="Send" url="/x" />);
+        expect(document.activeElement).toBe(screen.getByRole(coarse ? 'dialog' : 'textbox'));
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});

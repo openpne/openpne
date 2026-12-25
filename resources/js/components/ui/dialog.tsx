@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { Tip } from '@/components/ui/tooltip';
+import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { cn } from '@/lib/utils';
 
 export const Dialog = DialogPrimitive.Root;
@@ -9,6 +10,18 @@ export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 export const DialogTitle = DialogPrimitive.Title;
 export const DialogDescription = DialogPrimitive.Description;
+
+/**
+ * An `onOpenAutoFocus` for a dialog with more to read than its first field: under a finger, focus in that
+ * field brings the soft keyboard up over the rest, so the dialog itself takes it. The next Tab goes to the
+ * field, and a screen reader still starts inside the dialog.
+ */
+export function focusDialogOnTouch(event: Event) {
+    if (hasCoarsePointer() && event.currentTarget instanceof HTMLElement) {
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+    }
+}
 
 /**
  * Below sm it anchors near the top rather than the vertical center: the soft keyboard shrinks the

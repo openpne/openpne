@@ -2,7 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { ChartColumn, X } from 'lucide-react';
 import { type FormEvent, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
 import { CheckboxField, Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
@@ -107,6 +107,7 @@ export function PollDialog({ draft, onDone, onClose }: { draft: PollDraft | null
                 closeLabel={t('Close')}
                 aria-describedby={undefined}
                 className="top-[calc(1rem+var(--viewport-pan,0px))] max-h-[calc(100dvh-2rem)] overflow-y-auto"
+                onOpenAutoFocus={focusDialogOnTouch}
                 // A stray press must not cost what was written; Cancel and the close button say it on purpose.
                 onInteractOutside={(event) => written && event.preventDefault()}
                 onEscapeKeyDown={(event) => written && event.preventDefault()}
