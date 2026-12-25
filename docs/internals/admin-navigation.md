@@ -85,6 +85,7 @@ the release's own are added. For records an administrator adds, edits, puts in o
   `sections` that `settings.tsx` draws, as [`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) does, so it needs no page.
 - **A long list to search, sort and filter**: the query, searches, orders, filters and row in a class that extends
   [`AdminList`](../../app/Admin/Lists/AdminList.php), drawn by `DataList`, with `ItemForm` where a row is edited.
+  On a phone the filters and the order fold behind one button; those in use stay listed under it, each with a way to clear it.
   [`GroupListScreen`](../../app/Admin/Groups/GroupListScreen.php), `GroupsController`, `groups.tsx` and `group-form.tsx` are one, whole.
 - **Anything else** extends [`Screen`](../../app/Admin/Screen.php).
 

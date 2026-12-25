@@ -20,6 +20,8 @@ test('a poll goes out with a diary entry, a reader votes and votes again, and it
     await lea.page.goto('/diary/new');
     await lea.page.getByLabel('Title').fill('Our next walk');
     await writePoll(lea.page, question, ['Saturday', 'Sunday']);
+    // The focus comes back a moment after the dialog is gone: a space typed before that would press Edit.
+    await expect(lea.page.getByRole('button', { name: 'Edit', exact: true })).toBeFocused();
     // The dialog has a form of its own inside this one, which it must not send.
     await expect(lea.page.getByLabel('Title')).toHaveValue('Our next walk');
     await lea.page.getByRole('textbox', { name: 'Body' }).pressSequentially('Tell me below.');

@@ -120,7 +120,14 @@ export function ConfirmDialogHost() {
                                     {opts.cancelLabel ?? t('Cancel')}
                                 </AlertDialog.Cancel>
                                 <AlertDialog.Action
-                                    onClick={() => settle(true)}
+                                    onClick={(event) => {
+                                        // The second click of the double click that asked: nobody has read the question yet.
+                                        if (event.detail > 1) {
+                                            event.preventDefault();
+                                            return;
+                                        }
+                                        settle(true);
+                                    }}
                                     className={`inline-flex min-h-11 items-center justify-center rounded-md px-5 text-sm transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                                         opts.danger
                                             ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'

@@ -24,7 +24,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * One tab of the posts. A title or the opening of a comment stands for what was written; the body is searched, not shown.
+ * One tab of the posts. A title or the opening of a comment stands for what was written; the body is searched, and
+ * read one post at a time (PostReading).
  *
  * @extends AdminList<Model>
  */
@@ -142,6 +143,7 @@ final class ContentList extends AdminList
         return [
             'id' => (int) $record->getKey(),
             'text' => self::name($record),
+            'readUrl' => PostReading::allows($record) ? route('admin.posts.read', [$this->kind->value, $record->getKey()]) : null,
             'member' => $record->member === null ? null : [ // null once the author has withdrawn
                 'name' => $record->member->name,
                 'url' => MemberListScreen::urlFor($record->member),
@@ -184,9 +186,11 @@ final class ContentList extends AdminList
     private static function name(Model $record): string
     {
         $name = Str::trim(match (true) {
-            $record instanceof Diary => DiaryTitle::label($record),
+            // The label of one without a title is the opening of its body.
+            $record instanceof Diary => PostReading::allows($record) ? DiaryTitle::label($record) : DiaryTitle::own($record),
             $record instanceof GroupTopic, $record instanceof GroupEvent => (string) $record->name,
             $record instanceof GroupEventMember => (string) $record->member?->name,
+            ! PostReading::allows($record) => __('Comment'),
             default => BodyText::excerpt(Str::trim((string) $record->getAttribute('body')), self::NAME_WIDTH),
         });
 
