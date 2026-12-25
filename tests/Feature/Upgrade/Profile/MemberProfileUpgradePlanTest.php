@@ -21,7 +21,8 @@ class MemberProfileUpgradePlanTest extends UpgradeSqlTestCase
         $this->seedSource($members);
         DB::statement('ANALYZE TABLE `member`, `profile`, `profile_option`, `profile_option_translation`, `member_profile`');
 
-        $plan = collect(DB::select('EXPLAIN '.(new InsertSelectCompiler)->compileSelect(new MemberProfileUpgrade)))
+        // Named, as MySQL 9.7 answers a bare EXPLAIN with a tree.
+        $plan = collect(DB::select('EXPLAIN FORMAT=TRADITIONAL '.(new InsertSelectCompiler)->compileSelect(new MemberProfileUpgrade)))
             ->map(fn (object $row): array => array_change_key_case((array) $row));
         $wide = $plan
             ->filter(fn (array $row): bool => $row['select_type'] !== 'PRIMARY'

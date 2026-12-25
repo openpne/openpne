@@ -71,6 +71,7 @@ class FirstStepsTest extends TestCase
         $this->assertStringContainsString('The site still has its initial name, OpenPNE', $steps[1]['text']);
         $this->assertSame(SnsBaseSettings::getUrl(), $steps[1]['screen']['url']);
         $this->assertStringContainsString('Mail has no sender address of the site', $steps[2]['text']);
+        $this->assertSame([true, false, false], array_column($steps, 'onServer'));
 
         $this->session([SetLocale::ADMIN_SESSION_KEY => 'ja']);
         $this->assertStringContainsString('サイトの名前が、最初の OpenPNE のままです。', $this->steps()[1]['text']);
@@ -93,7 +94,7 @@ class FirstStepsTest extends TestCase
         $this->assertSame([], $this->steps());
 
         DB::table('jobs')->insert(['queue' => 'default', 'payload' => '{}', 'attempts' => 0, 'created_at' => 0, 'available_at' => 0]);
-        $this->assertStep('waited in the queue longer than ten minutes: 1.');
+        $this->assertTrue($this->assertStep('waited in the queue longer than ten minutes: 1.')['onServer']);
     }
 
     public function test_a_lone_administrator_is_sent_to_invite_or_to_the_mode_that_forbids_it(): void
@@ -121,6 +122,7 @@ class FirstStepsTest extends TestCase
         $this->assertStringContainsString(self::EVERYONE, $everyone['text']);
         $this->assertTrue($everyone['createsGroup']);
         $this->assertStringContainsString(self::ALONE, $alone['text']);
+        $this->assertSame([false, false], [$everyone['onServer'], $alone['onServer']]);
 
         $this->create('Harbor square')->assertRedirect(Dashboard::getUrl())->assertSessionHas('status');
 
@@ -204,7 +206,7 @@ class FirstStepsTest extends TestCase
     public function test_an_app_url_that_does_not_work_is_listed_and_a_deliberate_http_one_is_not(): void
     {
         config(['app.url' => 'http://sns.site.test']);
-        $this->assertStep('APP_URL is http://sns.site.test');
+        $this->assertStep('APP_URL is http://sns.site.test: set it in .env');
 
         config(['openpne.security.force_https' => false]);
         $this->assertSame([], $this->steps());
@@ -216,13 +218,13 @@ class FirstStepsTest extends TestCase
         $this->assertStep('APP_URL is http://sns.site.test/sub');
     }
 
-    /** @return list<array{text: string, screen: array{url: string}|null, createsGroup: bool}> */
+    /** @return list<array{text: string, screen: array{url: string}|null, createsGroup: bool, onServer: bool}> */
     private function steps(string $url = '/admin'): array
     {
         return $this->get($url)->assertOk()->inertiaProps('steps');
     }
 
-    /** @return array{text: string, screen: array{url: string}|null, createsGroup: bool} */
+    /** @return array{text: string, screen: array{url: string}|null, createsGroup: bool, onServer: bool} */
     private function assertStep(string $text, string $url = '/admin'): array
     {
         $steps = $this->steps($url);
