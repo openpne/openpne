@@ -551,3 +551,36 @@ test('a lone attach button does not fold', () => {
     fireEvent.change(field, { target: { value: 'Hi' } });
     expect(screen.queryByRole('button', { name: 'Show the buttons' })).toBeNull();
 });
+
+test('a press on Send leaves the focus, and a phone its keyboard, in the field', async () => {
+    const onSend = vi.fn(() => Promise.resolve());
+    mount({ onSend });
+    act(() => field().focus());
+    fireEvent.change(field(), { target: { value: 'One' } });
+    const send = screen.getByRole('button', { name: 'Send' });
+
+    // False when the press was kept from doing what it does by itself, which is to take the focus.
+    expect(fireEvent.mouseDown(send)).toBe(false);
+    fireEvent.click(send);
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(document.activeElement).toBe(field());
+
+    // Disabled now, with nothing to send, it lets a press through to what is around it.
+    expect(fireEvent.mouseDown(send.parentElement!)).toBe(false);
+});
+
+test('a press on Send ends the conversion under way, and stays in the field', () => {
+    mount();
+    act(() => field().focus());
+    fireEvent.compositionStart(field());
+    fireEvent.change(field(), { target: { value: 'はれ' } });
+    const left = vi.fn(() => fireEvent.compositionEnd(field()));
+    field().addEventListener('blur', left);
+
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Send' }));
+    expect(left).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(field());
+
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Send' }));
+    expect(left).toHaveBeenCalledTimes(1);
+});

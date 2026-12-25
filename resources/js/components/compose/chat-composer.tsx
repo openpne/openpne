@@ -1,5 +1,5 @@
 import { ChartColumn, ChevronRight, Paperclip, SendHorizontal, Sticker as StickerIcon } from 'lucide-react';
-import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ChangeEvent, type FormEvent, type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { BLEED_EDGES } from '@/components/card';
 import { AttachmentPreview } from '@/components/compose/attachment-preview';
@@ -309,6 +309,17 @@ export function ChatComposer({
         }
     };
 
+    // A press takes the focus from the field, and the phone's keyboard with it, between one message and the next.
+    const stayInField = (event: MouseEvent) => {
+        event.preventDefault();
+        const field = form.current?.querySelector('textarea');
+        // Leaving the field is also what ended a conversion, and the text must not be sent from under one.
+        if (converting.current && document.activeElement === field) {
+            field?.blur();
+            field?.focus({ preventScroll: true });
+        }
+    };
+
     const touchField = () => {
         if (body === '') {
             setWriting(true);
@@ -500,11 +511,14 @@ export function ChatComposer({
                         setWriting(true);
                     })}
                 </div>
-                <Tip label={t('Send')}>
-                    <Button type="submit" size="icon" disabled={sending || nothingToSend} aria-busy={sending} className="shrink-0">
-                        {sending ? <Spinner size={5} /> : <SendHorizontal className="size-5" aria-hidden />}
-                    </Button>
-                </Tip>
+                {/* A disabled button hears no press, so what stands around it does. */}
+                <span onMouseDown={stayInField} className="flex shrink-0">
+                    <Tip label={t('Send')}>
+                        <Button type="submit" size="icon" disabled={sending || nothingToSend} aria-busy={sending} className="shrink-0">
+                            {sending ? <Spinner size={5} /> : <SendHorizontal className="size-5" aria-hidden />}
+                        </Button>
+                    </Tip>
+                </span>
             </div>
             {writingPoll && <PollDialog draft={poll} focusAfter={editPoll} onDone={setPoll} onClose={() => setWritingPoll(false)} />}
         </form>

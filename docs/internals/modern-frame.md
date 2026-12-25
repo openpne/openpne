@@ -61,6 +61,8 @@ Both change the composer's height, and the list ends behind it, so a reader at t
 to it (`useFootKept`): without that, the message just sent would lie under the composer. It waits until
 the bar and the pointer are at rest, because the press that leaves the field also brings the tabs back,
 and a list moving under that press would take its click.
+Sending leaves the focus in the field, so the keyboard stays for the next message and the tabs stay away
+until the reader leaves the field.
 
 iOS may leave the page panned after its keyboard is gone, on the pages visited next too, and what is
 fixed or sticky then stands in the middle of the screen.
