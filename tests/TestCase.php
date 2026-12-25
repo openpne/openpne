@@ -180,7 +180,8 @@ abstract class TestCase extends BaseTestCase
 
     /**
      * The site day's one housekeeping tick (TickHousekeeping) lands on whichever request is first;
-     * it is not the page's cost, so its statements are left out with the cache store's.
+     * it is not the page's cost, so its statements are left out with the cache store's, and so is the
+     * one question of whether the stored times have moved.
      *
      * @return list<array{query: string, bindings: array<int, mixed>, time: float}>
      */
@@ -201,7 +202,9 @@ abstract class TestCase extends BaseTestCase
                     && preg_match('/^delete from ["`]known_browsers["`] where ["`]last_used_at["`] <= \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]oauth_(auth_codes|refresh_tokens|access_tokens)["`] where \(["`]revoked["`] = \? or ["`]expires_at["`] < \?\)/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]oauth_clients["`] where ["`]used_at["`] is null/', $query['query']) !== 1
-                    && preg_match('/^select ["`]id["`], ["`]read_at["`], ["`]created_at["`] from ["`]notifications["`] where ["`]id["`] > \?/', $query['query']) !== 1,
+                    && preg_match('/^select ["`]id["`], ["`]read_at["`], ["`]created_at["`] from ["`]notifications["`] where ["`]id["`] > \?/', $query['query']) !== 1
+                    // WaitForTimesInUtc asks once, in the first request of a checkout.
+                    && preg_match('/^select exists\(select \* from ["`]migrations["`] where ["`]migration["`] = \?\)/', $query['query']) !== 1,
             ));
         } finally {
             DB::disableQueryLog();
