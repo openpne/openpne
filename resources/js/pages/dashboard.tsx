@@ -123,7 +123,7 @@ function DigestSection({ title, viewAllHref, children }: { title: string; viewAl
             flush
             title={title}
             right={
-                <Link href={viewAllHref} className="shrink-0 text-xs text-link hover:underline">
+                <Link href={viewAllHref} className="touch-room-3 shrink-0 text-xs text-link hover:underline">
                     {t('View all')}
                 </Link>
             }

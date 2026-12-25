@@ -239,6 +239,18 @@
 @utility bottom-keyboard {
     bottom: calc(max(0px, var(--viewport-keyboard, 0px) - env(safe-area-inset-bottom)) - var(--viewport-pan, 0px));
 }
+/* Room for a finger around a small link or label, outside its box: nothing moves and nothing is drawn. `touch-room-3` adds
+   12px above and below, and 8px at the sides whatever the number; two of them one above the other must not overlap. */
+@utility touch-room-* {
+    @media (pointer: coarse) {
+        position: relative;
+        &::after {
+            content: '';
+            position: absolute;
+            inset: calc(--spacing(--value(number)) * -1) -0.5rem;
+        }
+    }
+}
 /* The strip a bar reserves on its edge (--modern-top-offset / --modern-bottom-offset) plus spacing. */
 @utility top-offset-* {
     top: calc(--spacing(--value(number)) + var(--modern-top-offset) + var(--viewport-pan, 0px));

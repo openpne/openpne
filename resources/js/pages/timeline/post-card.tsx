@@ -4,7 +4,7 @@ import { YoutubeVideos } from '@/components/youtube-videos';
 import { Polls } from '@/components/polls/poll';
 import { Link, progress, router } from '@inertiajs/react';
 import { MessageCircle, Pencil, Trash2 } from 'lucide-react';
-import { useRef } from 'react';
+import { type MouseEvent, useRef } from 'react';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { Avatar } from '@/components/avatar';
@@ -22,6 +22,8 @@ import { rowSheetOpens } from '@/components/row/row-sheet';
 import { Tip } from '@/components/ui/tooltip';
 import { repliesPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { tapPutsAway } from '@/lib/tap-puts-away';
+import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useLongPress } from '@/lib/use-long-press';
 import { cn } from '@/lib/utils';
 import type { TimelinePostEntry } from './types';
@@ -34,6 +36,9 @@ interface TimelinePostCardProps {
     /** Absent where the page raises no sheet; given, a press hands over the row for focus to return to. */
     onOpenActions?: (row: HTMLElement) => void;
 }
+
+/** What answers a press inside a row; a poll does as a whole, so that missing a choice by a little does not leave the page. */
+const ACTS_ON_ITS_OWN = 'a, button, input, label, video, audio, iframe, [role="group"]';
 
 /**
  * Takes a reply off the page it is on, which may hold more of the thread than the server would draw again.
@@ -86,6 +91,7 @@ export function useDeleteTimelinePost(viewerId: number) {
 export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActions }: TimelinePostCardProps) {
     const t = useT();
     const row = useRef<HTMLLIElement>(null);
+    const detail = useRef<HTMLAnchorElement>(null);
     const press = useLongPress(() => onOpenActions?.(row.current!), {
         enabled:
             onOpenActions !== undefined &&
@@ -93,8 +99,16 @@ export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActi
     });
     const deletePost = useDeleteTimelinePost(viewerId);
 
+    // Under a finger the row itself opens the post, whose own link is one small line of it. Not with a cursor, which selects text here.
+    const openPost = ({ target, currentTarget }: MouseEvent<HTMLElement>) => {
+        // React also hands up what is pressed in a dialog or a picture viewer drawn elsewhere.
+        if (hasCoarsePointer() && !tapPutsAway() && target instanceof Element && currentTarget.contains(target) && target.closest(ACTS_ON_ITS_OWN) === null) {
+            detail.current?.click();
+        }
+    };
+
     return (
-        <li ref={row} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'space-y-2 px-4 py-4 text-foreground outline-none sm:px-5')}>
+        <li ref={row} tabIndex={-1} {...press} onClick={openPost} className={cn(REVEAL_ROW, PRESS_ROW, 'space-y-2 px-4 py-4 text-foreground outline-none sm:px-5')}>
             {((reactions.onToggle !== undefined && reactions.chips.length === 0) || post.canDelete) && (
                 <RevealBar>
                     {/* With chips the add button stands at their end; two of the same name on one row would be one too many. */}
@@ -115,7 +129,7 @@ export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActi
                     )}
                 </RevealBar>
             )}
-            <div className="flex flex-wrap items-center gap-x-3 text-sm">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
                 <div className="flex min-w-0 max-w-max grow basis-34 items-center gap-2">
                     <Link href={`/member/${post.author.id}/timeline`} className="flex min-w-0 items-center gap-2 text-link hover:underline">
                         <Avatar id={post.author.id} name={post.author.name} src={post.author.imageUrl} color={post.author.avatarColor} isAi={post.author.isAi} size="md" decorative />
@@ -124,8 +138,8 @@ export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActi
                     <AiChip isAi={post.author.isAi} />
                 </div>
                 <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-x-2 text-muted-foreground">
-                    <CountBadge icon={MessageCircle} count={post.replyCount} srLabel={repliesPhrase(t, post.replyCount)} />
-                    <Link href={`/timeline/${post.id}`} className="hover:text-foreground hover:underline">
+                    <Link ref={detail} href={`/timeline/${post.id}`} className="touch-room-2 flex items-center gap-x-2 hover:text-foreground hover:underline">
+                        <CountBadge icon={MessageCircle} count={post.replyCount} srLabel={repliesPhrase(t, post.replyCount)} />
                         <Timestamp at={post.createdAt} preset="relative" />
                     </Link>
                     <EditedMark at={post.editedAt} />

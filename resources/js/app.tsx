@@ -24,9 +24,11 @@ import { installNotificationOpen } from '@/lib/notification-open';
 import { trackPageLanding } from '@/lib/page-landing';
 import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
 import { preloadPlaces } from '@/lib/preload-places';
+import { installPutKeyboardAway } from '@/lib/put-keyboard-away';
 import { installRefreshOnReturn } from '@/lib/refresh-on-return';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { withUnreadPrefix } from '@/lib/unread-title';
+import { installTapPutsAway } from '@/lib/tap-puts-away';
 import { holdsUnsavedWriting, installUnsavedGuard } from '@/lib/unsaved-guard';
 import { installViewportPan } from '@/lib/viewport-pan';
 import type { PageProps } from '@/types';
@@ -85,6 +87,8 @@ void createInertiaApp({
         installFileHandOver();
         installDragSelect();
         installKeepFocus();
+        installPutKeyboardAway();
+        installTapPutsAway();
         installFocusFirstError(router);
         installViewportPan();
         // Before the app mounts likewise: a page that revalidates on a restore has to find the

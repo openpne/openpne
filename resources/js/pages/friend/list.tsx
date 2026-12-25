@@ -49,7 +49,7 @@ export default function FriendList() {
                                         <AiChip isAi={friend.isAi} />
                                     </div>
                                     {isOwner && (
-                                        <button type="button" onClick={() => unlinkFriend(friend.id, friend.name)} className={cn(dangerActionClass, 'ml-auto shrink-0 text-sm')}>
+                                        <button type="button" onClick={() => unlinkFriend(friend.id, friend.name)} className={cn(dangerActionClass, 'touch-room-3 ml-auto shrink-0 text-sm')}>
                                             {t('Remove %friend%')}
                                         </button>
                                     )}
