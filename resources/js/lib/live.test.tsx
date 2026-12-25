@@ -138,11 +138,11 @@ test('a ticket is renewed before it ends, and the old line stays until the new o
     expect(net.init(0).signal?.aborted).toBe(true);
     expect(live.isOpen()).toBe(true);
     await pass(GAP_MS);
-    expect(told).not.toHaveBeenCalled();
+    expect(told).toHaveBeenCalledTimes(1);
 
     await second.say('data: room/5\n\n');
     await pass(0);
-    expect(told).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledTimes(2);
     expect(net.fetch).toHaveBeenCalledTimes(2);
 });
 

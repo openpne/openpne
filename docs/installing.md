@@ -674,7 +674,7 @@ php artisan openpne:check --only=web     # as the site user: says whether both w
 - **Behind a CDN or a proxy**, that one has to pass the answer on as it comes, and leave the connection open for a minute without
   a word.
 - While the process is stopped, pages go back to asking every 8 seconds. Restart it after an update.
-- **More than 950 open pages**: `--workers=4` holds four times as many. It needs PHP's `pcntl`, which `php -n` has on Debian
+- **More than 950 open pages**: `--workers=4` holds four times as many, and 16 is the most. It needs PHP's `pcntl`, which `php -n` has on Debian
   and Ubuntu.
 
 **Several sites on one server** can share one process. Give each a secret of its own and the same `OPENPNE_LIVE_URL`, and

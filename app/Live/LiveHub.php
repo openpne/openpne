@@ -7,6 +7,7 @@ namespace App\Live;
 use App\Models\Member;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -75,7 +76,10 @@ final class LiveHub
     {
         $status = self::publish($topic);
 
-        // One that does not answer is not logged, or a hub that is down would fill the log. The interval finds the change.
+        // The pages may hear a hub that PHP cannot reach, and then wait a minute for each message, so it is said, but not each time.
+        if ($status === null && Cache::add('live-hub-unreachable', true, 3600)) {
+            Log::warning('The live hub does not answer. Said once an hour.', ['url' => config('openpne.live.url')]);
+        }
         if ($status !== null && $status >= 300) {
             Log::warning('The live hub refused a change.', ['status' => $status]);
         }

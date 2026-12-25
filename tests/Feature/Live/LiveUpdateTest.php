@@ -133,11 +133,13 @@ class LiveUpdateTest extends TestCase
     {
         [$group, $author] = $this->room();
         Http::swap(new Factory);
-        Http::fakeSequence()->pushFailedConnection()->push('', 401);
+        Http::fakeSequence()->pushFailedConnection()->pushFailedConnection()->push('', 401);
+        Log::shouldReceive('warning')->once()->with('The live hub does not answer. Said once an hour.', ['url' => 'http://127.0.0.1:7070']);
         Log::shouldReceive('warning')->once()->with('The live hub refused a change.', ['status' => 401]);
 
         $this->actingAs($author)->postJson("/groups/{$group->getKey()}/talk", ['body' => 'one'])->assertCreated();
         $this->postJson("/groups/{$group->getKey()}/talk", ['body' => 'two'])->assertCreated();
+        $this->postJson("/groups/{$group->getKey()}/talk", ['body' => 'three'])->assertCreated();
     }
 
     public function test_the_talk_page_and_a_poll_that_asks_carry_a_ticket_for_this_room_alone(): void

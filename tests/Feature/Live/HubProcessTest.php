@@ -111,7 +111,7 @@ class HubProcessTest extends TestCase
 
     public function test_a_change_reaches_the_pages_of_that_conversation_and_no_other(): void
     {
-        file_put_contents($this->directory.'/.env', "APP_NAME=x\nAPP_URL=\"https://a.example.com\"\nOPENPNE_LIVE_SECRET=".self::SECRETS['https://a.example.com']."\n");
+        file_put_contents($this->directory.'/.env', "APP_URL=http://old.example.com\nAPP_NAME=x\nAPP_URL=\"https://a.example.com\"\nOPENPNE_LIVE_SECRET=".self::SECRETS['https://a.example.com']."\n");
         $this->start();
         [$here, $there] = [$this->page('room/1'), $this->page('room/2')];
         $this->assertSame(2, $this->up());
@@ -154,6 +154,21 @@ class HubProcessTest extends TestCase
         $this->page('room/1', "{$none}.{$claims}.", 401);
         $past = [...json_decode((string) base64_decode(strtr($claims, '-_', '+/')), true), 'exp' => time() - 1];
         $this->page('room/1', JWT::encode($past, self::SECRETS['https://a.example.com'], 'HS256', head: ['typ' => 'at+jwt']), 401);
+    }
+
+    public function test_a_signed_token_of_the_wrong_shape_is_refused_and_the_hub_goes_on(): void
+    {
+        $this->start('--sites='.$this->writeSites(...array_keys(self::SECRETS)));
+        $a = $this->page('room/1');
+        $site = 'https://b.example.com';
+        $detail = ['type' => 'https://mercure.rocks/authorization-detail', 'actions' => ['subscribe'], 'topics' => [['match' => 'room/1']]];
+        foreach ([[[...$detail, 'actions' => 'subscribe']], [[...$detail, 'topics' => 'room/1']], [[...$detail, 'topics' => [['match' => ['x']]]]], 'text', null, [7]] as $details) {
+            $claims = ['iss' => $site, 'aud' => $site.LiveHub::PATH, 'sub' => '1', 'exp' => time() + 60, 'authorization_details' => $details];
+            $this->page('room/1', JWT::encode($claims, self::SECRETS[$site], 'HS256', head: ['typ' => 'at+jwt']), 401);
+        }
+
+        LiveHub::publish('room/1');
+        $this->assertSame(1, $this->hears($a));
     }
 
     public function test_sites_are_added_and_removed_while_it_runs_and_an_empty_file_removes_none(): void
@@ -244,6 +259,7 @@ class HubProcessTest extends TestCase
 
         $this->assertStringContainsString('OPENPNE_LIVE_SECRET of at least 32 characters', $run()->getErrorOutput());
         $this->assertStringContainsString('Usage:', $run('--worker=3')->getErrorOutput());
+        $this->assertStringContainsString('Usage:', $run('--workers=17')->getErrorOutput());
         file_put_contents($this->directory.'/sites', "https://a.example.com short\n");
         $process = $run("--sites={$this->directory}/sites");
         $this->assertStringContainsString('Left out, as it needs an address and a secret of at least 32 characters: https://a.example.com', $process->getErrorOutput());

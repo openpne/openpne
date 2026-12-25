@@ -19,8 +19,8 @@ final class LiveHub
 
     private const DETAIL = 'https://mercure.rocks/authorization-detail';
 
-    /** stream_select() counts file descriptors up to 1024, so more pages than this take more workers. */
-    private const MOST_SOCKETS = 1000;
+    /** stream_select() takes file descriptors up to 1024, the way to each other worker and a few more among them. */
+    private const MOST_SOCKETS = 980;
 
     private const MOST_PAGES = 950;
 
@@ -126,6 +126,9 @@ final class LiveHub
                 if ($pid === 0) {
                     fclose($held);
                     $this->me = $i;
+                    foreach ($this->boxes as $n => $box) {
+                        fclose($box[$n === $i ? 1 : 0]);
+                    }
 
                     return;
                 }
@@ -152,9 +155,12 @@ final class LiveHub
             $read = $this->sockets + ($full ? [] : [-1 => $server])
                 + ($this->boxes === [] ? [] : [-2 => $this->boxes[$this->me][0], -3 => $this->parent]);
             $write = $except = null;
-            if ((int) @stream_select($read, $write, $except, (int) $wait, (int) (fmod($wait, 1) * 1_000_000)) === 0) {
-                $read = [];
+            $some = @stream_select($read, $write, $except, (int) $wait, (int) (fmod($wait, 1) * 1_000_000));
+            if ($some === false) {
+                // Not to run hot, whatever the reason.
+                usleep(100_000);
             }
+            $read = $some > 0 ? $read : [];
             if ($full) {
                 $read[-1] = $server;
             }
@@ -306,19 +312,24 @@ final class LiveHub
             return null;
         }
 
-        $topics = [];
-        foreach ($claims['authorization_details'] ?? [] as $detail) {
-            if (($detail['type'] ?? '') === self::DETAIL && in_array($action, $detail['actions'] ?? [], true)) {
-                array_push($topics, ...array_column($detail['topics'] ?? [], 'match'));
+        try {
+            $topics = [];
+            foreach ($claims['authorization_details'] as $detail) {
+                if ($detail['type'] === self::DETAIL && in_array($action, $detail['actions'], true)) {
+                    array_push($topics, ...array_column($detail['topics'], 'match'));
+                }
             }
-        }
 
-        return $topics === [] ? null : [
-            'topics' => array_map(static fn (string $topic): string => "{$site} {$topic}", $topics),
-            'until' => (int) $claims['exp'],
-            'site' => $site,
-            'member' => "{$site} ".($claims['sub'] ?? ''),
-        ];
+            return $topics === [] ? null : [
+                'topics' => array_map(static fn (string $topic): string => "{$site} {$topic}", $topics),
+                'until' => (int) $claims['exp'],
+                'site' => $site,
+                'member' => "{$site} {$claims['sub']}",
+            ];
+        } catch (Throwable) {
+            // Signed by its site, but not of the shape: a site that shares the hub must not stop it for the others.
+            return null;
+        }
     }
 
     /** @param resource $box */
@@ -420,13 +431,14 @@ final class LiveHub
         if ($stamp === $this->stamp) {
             return;
         }
+        $this->stamp = $stamp;
         $sites = $this->readSites();
-        // An empty file is one being written, or gone: the sites stay until it can be read again.
+        // A file that names none is one being written, or gone: the sites stay until it changes again.
         if ($sites === []) {
             return;
         }
         $before = $this->sites;
-        [$this->sites, $this->stamp] = [$sites, $stamp];
+        $this->sites = $sites;
         foreach ($this->pages as $id => $page) {
             if (($sites[$page['site']] ?? null) !== $before[$page['site']]) {
                 $this->close($id);
@@ -468,7 +480,8 @@ final class LiveHub
         if (is_string($set) && $set !== '') {
             return $set;
         }
-        $value = preg_match("/^[ \\t]*(?:export[ \\t]+)?{$name}[ \\t]*=[ \\t]*(\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s#]*)/m", (string) @file_get_contents($this->envFile), $m) === 1 ? $m[1] : '';
+        // Of a name written twice the last counts.
+        $value = preg_match_all("/^[ \\t]*(?:export[ \\t]+)?{$name}[ \\t]*=[ \\t]*(\"[^\"\\n]*\"|'[^'\\n]*'|[^\\s#]*)/m", (string) @file_get_contents($this->envFile), $m) > 0 ? end($m[1]) : '';
 
         return trim($value, "\"'");
     }
@@ -481,8 +494,8 @@ final class LiveHub
 
 $options = ['listen' => '127.0.0.1:7070', 'workers' => '1', 'sites' => null];
 foreach (array_slice($argv, 1) as $argument) {
-    if (preg_match('/^--(?:(listen|sites)=(.+)|(workers)=([1-9]\d?))$/', $argument, $m) !== 1) {
-        fwrite(STDERR, "Usage: php live-hub.php [--listen=127.0.0.1:7070] [--workers=1] [--sites=/path/to/file]\n");
+    if (preg_match('/^--(?:(listen|sites)=(.+)|(workers)=([1-9]|1[0-6]))$/', $argument, $m) !== 1) {
+        fwrite(STDERR, "Usage: php live-hub.php [--listen=127.0.0.1:7070] [--workers=1 to 16] [--sites=/path/to/file]\n");
         exit(1);
     }
     $options[$m[3] ?? $m[1]] = $m[4] ?? $m[2];

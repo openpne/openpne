@@ -93,10 +93,9 @@ export function startLive(first: LiveTicket, told: () => void): Live {
                 const before = current;
                 current = mine;
                 before?.abort();
-                if (before === null) {
-                    // What was said before anyone listened.
-                    tell();
-                }
+                // What was said before this line was open. Also on a renewal: the hub may be several processes, and one of
+                // them may have been holding a word back for the line just closed.
+                tell();
                 const reader = response.body.getReader();
                 const decoder = new TextDecoder();
                 let rest = '';

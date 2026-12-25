@@ -169,6 +169,10 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
     useEffect(() => {
         let polledAt = Date.now();
+        let running = false;
+        // Whether the last poll brought everything there was: one that failed, or filled its page, is followed as soon as without a hub.
+        let complete = true;
+        let toldMeanwhile = false;
         const poll = () => {
             // Only the window that ends at the newest message has anything to poll for; in the
             // history window what arrives does not follow the last row on screen.
@@ -177,6 +181,8 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             }
 
             polledAt = Date.now();
+            running = true;
+            complete = toldMeanwhile = false;
             polling.current?.abort();
             const controller = new AbortController();
             polling.current = controller;
@@ -205,6 +211,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                     if (arrived === null) {
                         return;
                     }
+                    complete = !arrived.hasNewer;
                     setCaughtUp(true);
                     live.current?.renew(arrived.live);
                     // The touched rows and the watermark ride the same fold, so a discarded response
@@ -219,17 +226,36 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                 .catch(() => {
                     // Keep what is on screen: a dropped refresh is not news to the reader, and the
                     // next tick or a real navigation answers an expired session.
+                })
+                .finally(() => {
+                    if (polling.current !== controller) {
+                        return;
+                    }
+                    running = false;
+                    if (toldMeanwhile) {
+                        poll();
+                    }
                 });
         };
 
         pollNow.current = poll;
+        // A poll cuts off the one before it. On a slow line, being told every 2 seconds would then let none finish.
+        const underWay = () => running && Date.now() - polledAt < POLL_MS;
         const timer = setInterval(() => {
             // Half an interval early, as a timer is never on the dot.
-            if (!live.current?.isOpen() || Date.now() - polledAt >= LIVE_POLL_MS - POLL_MS / 2) {
+            const due = !complete || Date.now() - polledAt >= LIVE_POLL_MS - POLL_MS / 2;
+            if (!live.current?.isOpen() || (due && !underWay())) {
                 poll();
             }
         }, POLL_MS);
-        live.current = firstTicket.current ? startLive(firstTicket.current, poll) : null;
+        const told = () => {
+            if (underWay()) {
+                toldMeanwhile = true;
+            } else {
+                poll();
+            }
+        };
+        live.current = firstTicket.current ? startLive(firstTicket.current, told) : null;
         const visibility = () => {
             live.current?.visibility();
             poll();
@@ -251,6 +277,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             live.current = null;
             document.removeEventListener('visibilitychange', visibility);
             polling.current?.abort();
+            polling.current = null;
         };
     }, [fetchPage, fold]);
 

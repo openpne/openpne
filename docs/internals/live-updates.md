@@ -20,13 +20,16 @@ of the page, and later in the answer of a poll that asks with `live=1`, so it is
 and needs no route or judgement of its own. It lasts ten minutes: a member removed from a group can learn for that long
 *that* something was said there, never what.
 
-The page asks for a new one after three quarters of that, opens the new connection before it lets go of the old, and a poll in between
-is not needed ([`live.ts`](../../resources/js/lib/live.ts)). It holds a connection only while the tab is visible, reads it with
+The page asks for a new one after three quarters of that, opens the new connection before it lets go of the old, and asks once whenever a connection opens, for what was
+written before it did ([`live.ts`](../../resources/js/lib/live.ts)). It holds a connection only while the tab is visible, reads it with
 `fetch()` and not `EventSource` (which cannot send the token, and hides a refusal and the heartbeat), and takes 75 seconds without
 a heartbeat for a hub that hangs. A page that cannot connect tries again later each time, up to every 5 to 10 minutes.
 
 Badges and the list of rooms are not told: that would hold a connection for every open page of the site rather than for the
 open conversations.
+
+Being told does not cut off a poll that is still running: on a slow line, in a lively room, none would ever finish. The poll runs once more
+after it instead. One that failed or filled its page is followed after the ordinary 8 seconds, not a minute.
 
 ## Telling
 
@@ -61,7 +64,7 @@ server in front keeps.
 - **It speaks the part of the [Mercure](https://mercure.rocks/spec) protocol used here**: `GET` with `match`, `POST` with `topic`, and the
   `at+jwt` tokens with `authorization_details`. A server of that protocol can stand in its place.
 - **`stream_select()` counts to 1024**, hence 950 pages for a process. Workers share the listening socket and pass each word on to one another.
-  They read a socket whose other end the first process holds, and so end with it even when it is killed.
+  At most 16, as each holds a way to every other. They read a socket whose other end the first process holds, and so end with it even when it is killed.
 - `GET /up` answers the number of pages (one worker's), on the hub's own port only.
 
 Its tests ([`HubProcessTest`](../../tests/Feature/Live/HubProcessTest.php)) run the file as a process, with the tokens the application makes.
