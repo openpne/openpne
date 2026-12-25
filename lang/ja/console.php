@@ -36,7 +36,7 @@ return [
         'app_key' => 'APP_KEY があります。',
         'app_key_missing' => 'APP_KEY が空です: :php artisan key:generate',
         'app_url' => 'APP_URL は :url です。',
-        'app_url_unusable' => 'APP_URL が :url です。https:// で始まり、ホスト名の後ろにパスの無い URL にしてください(例 https://sns.example.com)。',
+        'app_url_unusable' => 'APP_URL が :url です。.env で、https:// で始まり、ホスト名の後ろにパスの無い URL にしてください(例 https://sns.example.com)。',
         'app_url_subpath' => 'APP_URL が :url で、ホスト名の後ろにパスがあります。OpenPNE はホスト名の直下でだけ動きます。パスの下では Modern の画面が動きません。サイト専用のホスト名(サブドメインなど。例 https://sns.example.com)を用意して、.env の APP_URL をその URL にしてください。',
         'db_backup_tool' => 'データベースのバックアップには :path を使います。',
         'db_backup_sqlite' => 'データベースのバックアップには :php artisan openpne:backup-sqlite を使います。',
