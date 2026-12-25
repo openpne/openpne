@@ -248,8 +248,16 @@ the content of `.env`, the time or size of a file in `config/`, `routes/`, `boot
 `app/Listeners/`, the list of admin screens in `AdminApp`, the packages, the OAuth keys, the release or the site's path changed since. The site then runs without them, a little
 slower, until `optimize` is run again.
 
-- What to compare with is in `bootstrap/cache/openpne-stamp`, written by `optimize`, `config:cache`, `route:cache` and
+- What to compare with is in `openpne-stamp` beside the settings, in `bootstrap/cache` unless moved, written by `optimize`, `config:cache`, `route:cache` and
   `event:cache`. Caches without one are left alone, as they are where there is no `.env` to read.
+- **Several sites that share one checkout** need files of their own: give every site its own `APP_CONFIG_CACHE`,
+  `APP_ROUTES_CACHE` and `APP_EVENTS_CACHE` in the environment of the process, for the web server and for `artisan` alike. In
+  `.env` they come too late to be watched. The stamp is written beside the settings and covers the three, so a change to one
+  site drops that site's files and no other's.
+- **Such sites may read one file of routes and one of listeners** instead, which saves OPcache about 1 MB a site, where these
+  come with a release that is replaced whole. Nothing then watches them: make them with the release, by a site with the same
+  `APP_ENV`, in a folder no site's account can write to. A site with OAuth keys has more routes and needs a file made with keys. Each site
+  runs `config:cache` rather than `optimize`, which would try to write all three.
 - A setting that comes from the environment of the web server and not from `.env` is not noticed, and a command line with
   another environment caches its own.
 - Where PHP runs as an account that cannot write to `bootstrap/cache`, or OPcache never looks at the files again

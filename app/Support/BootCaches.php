@@ -103,8 +103,12 @@ final class BootCaches
         return $app->environmentPath().'/.env';
     }
 
+    /** Beside the settings, wherever APP_CONFIG_CACHE puts them, so that sites that share this code keep one each. */
     private static function stampPath(Application $app): string
     {
-        return $app->bootstrapPath('cache/openpne-stamp');
+        $config = $app->getCachedConfigPath();
+        $name = basename($config, '.php');
+
+        return dirname($config).'/openpne-stamp'.($name === 'config' ? '' : '-'.$name);
     }
 }
