@@ -18,7 +18,11 @@ These are the defaults; a site can change each one.
 
 - 60 HTTP requests to `/mcp` a minute per token, counting `initialize`, `tools/list` and notifications as well as tool calls (`OPENPNE_THROTTLE_MCP`).
 - 60 HTTP requests to `/mcp` a minute per IP address, counted before the token is read and shared by everyone calling from that address, such as every user of a hosted client (`OPENPNE_THROTTLE_MCP_IP`).
-- `send-direct-message` also allows 10 calls a minute per member, counting from the ability check on, so a call refused for its arguments or recipient counts too: the same setting as direct messages on the web (`OPENPNE_THROTTLE_DIRECT_MESSAGE`), counted separately from them.
+- 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_POSTING`): `edit-event`, `edit-post`, `post-comment`, `post-diary-comment`, `post-diary`, `post-event`, `post-talk-message`, `post-timeline-post`, `post-topic`, `set-event-participation`.
+- 10 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_DIRECT_MESSAGE`): `send-direct-message`.
+- 60 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_REACTION`): `add-reaction`, `add-talk-reaction`, `remove-reaction`, `remove-talk-reaction`, `vote-in-poll`.
+- 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_SEARCH`): `search`.
+- A call of a tool that writes counts too when it is refused for its arguments or for what it names.
 
 ## Tools
 

@@ -12,10 +12,11 @@ use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
 use App\Files\ImageEdit;
 use App\Http\Requests\GroupEvent\UpdateEventRequest;
 use App\Mcp\Attributes\AsMember;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
-use App\Mcp\Tools\Concerns\SpendsMemberBudget;
 use App\Mcp\Tools\Concerns\TakesArrangements;
 use App\Models\GroupEvent;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\JsonSchema\Types\Type;
@@ -32,10 +33,11 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[Description('Change the date, the time, the place, the deadline or the capacity of an event you announced. Send only what changes; the rest stays. Those taking part are told of a new date, time or place. The title and the text are changed with edit-post.')]
 #[IsIdempotent]
 #[Writes]
+#[Spends(MemberBudget::Posting)]
 #[AsMember]
 class EditEventTool extends GroupEventTool
 {
-    use SpendsMemberBudget, TakesArrangements;
+    use TakesArrangements;
 
     public function handle(Request $request, UpdateEvent $update): Response|ResponseFactory
     {
@@ -43,9 +45,6 @@ class EditEventTool extends GroupEventTool
 
         if (($refused = $this->refuseMissingWrite($member)) !== null) {
             return $refused;
-        }
-        if (($throttled = $this->overBudget($member, 'posting', 'mcp-posting', 'posts and changes')) !== null) {
-            return $throttled;
         }
 
         $id = (int) $request->validate(['event_id' => ['required', 'integer', 'min:1']])['event_id'];

@@ -8,9 +8,10 @@ use App\Features\GroupEvent\Actions\SetParticipation;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\OnlyAsThePerson;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
-use App\Mcp\Tools\Concerns\SpendsMemberBudget;
 use App\Models\GroupEvent;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\JsonSchema\Types\Type;
@@ -29,21 +30,17 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[IsIdempotent]
 #[IsDestructive(false)]
 #[Writes]
+#[Spends(MemberBudget::Posting)]
 #[AsMember]
 #[OnlyAsThePerson]
 class SetEventParticipationTool extends GroupEventTool
 {
-    use SpendsMemberBudget;
-
     public function handle(Request $request, SetParticipation $set): Response|ResponseFactory
     {
         $member = $this->member($request);
 
         if (($refused = $this->refuseMissingWrite($member)) !== null) {
             return $refused;
-        }
-        if (($throttled = $this->overBudget($member, 'posting', 'mcp-posting', 'posts and changes')) !== null) {
-            return $throttled;
         }
 
         $validated = $request->validate(['event_id' => ['required', 'integer', 'min:1'], 'participating' => ['required', 'boolean']]);

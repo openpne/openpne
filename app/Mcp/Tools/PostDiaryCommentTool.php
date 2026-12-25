@@ -7,8 +7,10 @@ namespace App\Mcp\Tools;
 use App\Features\Diary\Actions\CreateComment;
 use App\Features\Diary\Queries\ShowDiary;
 use App\Features\Diary\Serializers\McpDiarySerializer;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Rules\MaxBytes;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
@@ -23,6 +25,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Comment on a diary')]
 #[Description('Add a comment to a diary you can read, as yourself. The entry\'s author is notified, as is everyone who has already commented on it. Comments cannot be edited afterwards.')]
 #[Writes]
+#[Spends(MemberBudget::Posting)]
 class PostDiaryCommentTool extends DiaryTool
 {
     public function handle(Request $request, ShowDiary $show, CreateComment $create): Response|ResponseFactory

@@ -8,11 +8,12 @@ use App\Features\GroupTopic\Actions\CreateTopic;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Mcp\Attributes\AsMember;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
-use App\Mcp\Tools\Concerns\SpendsMemberBudget;
 use App\Models\Group;
 use App\Rules\MaxBytes;
 use App\Support\BodyFormat;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\QueryException;
 use Illuminate\JsonSchema\Types\Type;
@@ -29,20 +30,16 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Start a topic')]
 #[Description('Start a topic on the board of a group you belong to, as you. The group\'s members are notified. Some groups let only their administrator start one.')]
 #[Writes]
+#[Spends(MemberBudget::Posting)]
 #[AsMember]
 class PostTopicTool extends GroupTopicTool
 {
-    use SpendsMemberBudget;
-
     public function handle(Request $request, CreateTopic $create): Response|ResponseFactory
     {
         $member = $this->member($request);
 
         if (($refused = $this->refuseMissingWrite($member)) !== null) {
             return $refused;
-        }
-        if (($throttled = $this->overBudget($member, 'posting', 'mcp-posting', 'posts and changes')) !== null) {
-            return $throttled;
         }
 
         self::refuseImages($request);

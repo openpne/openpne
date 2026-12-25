@@ -14,5 +14,11 @@ final class ThrottleDefaults
 
     public const MCP_IP = 60;
 
+    public const POSTING = 30;
+
+    public const REACTION = 60;
+
+    public const SEARCH = 30;
+
     public const DIRECT_MESSAGE = 10;
 }

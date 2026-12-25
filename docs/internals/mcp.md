@@ -594,17 +594,17 @@ Two layers, because they answer different questions:
   client cannot spend another's budget.
 
 Both are configured under `openpne.throttle` and the resolved order is pinned by a test. The per-IP
-layer and the figures per member below decide on an atomic count (`AtomicCounter`).
+layer and the tools' own spending per member decide on an atomic count (`AtomicCounter`).
 
-`send-direct-message` has a third, **per member**: the web send's own figure
-(`openpne.throttle.direct_message`) in a bucket of its own, because it is the write here that
-names its recipient and mails them, and a per-token budget grows with every token a member issues. It
-answers as a tool error that says when to retry, with
-a `throttle.hit` in the security log ([logging.md](logging.md)).
-
-`post-timeline-post`, `post-topic`, `post-event`, `edit-event` and `set-event-participation` share a bucket per member in the
-same way, at the web's figure for posting (`openpne.throttle.posting`), since each can tell others of itself, and
-`search` spends one at the figure of the search screen (`openpne.throttle.search`), since it reads as many rows.
+**Per member there is one count for the screens and the tools together**
+([`MemberBudget`](../../app/Support/MemberBudget.php)): posting, direct messages, reactions with votes, and searches, each at
+the figure of the web's limiter under `openpne.throttle`. A post tells others of itself, by a notification, a mail or a push,
+wherever it is made, so what counts is the member. A tool says which one it spends with
+`#[Spends]`, and `refuseMissingWrite()` spends it right after the ability check, so a call refused later counts, as a refused
+form does. `search` spends its own once the arguments hold. The tools that move a read position spend none, as on the
+screens. A test holds every other tool that writes to one.
+The screens count with Laravel's limiter, on the same keys, so requests handled in parallel there may pass the figure by a few. Over the figure the answer is a tool error that says when to
+retry, with a `throttle.hit` in the security log ([logging.md](logging.md)).
 
 ## Running a bot member
 

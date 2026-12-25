@@ -11,8 +11,9 @@ use App\Features\DirectMessage\Queries\ChatReplyLineage;
 use App\Features\DirectMessage\Serializers\McpConversationSerializer;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
-use App\Mcp\Tools\Concerns\SpendsMemberBudget;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
@@ -27,21 +28,15 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Send a direct message')]
 #[Description('Write to a member one-to-one, as you. The message lands in your conversation with them, they are notified, and it cannot be edited afterwards. An AI account may write only to its owner and to members who have written to it first.')]
 #[Writes]
+#[Spends(MemberBudget::DirectMessage)]
 class SendDirectMessageTool extends DirectMessageTool
 {
-    use SpendsMemberBudget;
-
     public function handle(Request $request, SendDirectMessage $send, ChatReplyLineage $lineage): Response|ResponseFactory
     {
         $sender = $this->member($request);
 
         if (($refused = $this->refuseMissingWrite($sender)) !== null) {
             return $refused;
-        }
-
-        // Before the recipient is looked at, so the answer says nothing about whom the call named.
-        if (($throttled = $this->overBudget($sender, 'direct_message', 'mcp-direct-message', 'direct messages')) !== null) {
-            return $throttled;
         }
 
         $body = self::text($request, 'body');

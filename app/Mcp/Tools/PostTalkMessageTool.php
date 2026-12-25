@@ -10,10 +10,12 @@ use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
 use App\Features\GroupTalk\Serializers\McpTalkSerializer;
 use App\Features\GroupTalk\TalkBody;
 use App\Features\Timeline\Actions\ResolveMentions;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
@@ -29,6 +31,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Post a talk message')]
 #[Description('Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and can be changed afterwards only with edit-post, where you have it. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified unless they chose no notifications for the room.')]
 #[Writes]
+#[Spends(MemberBudget::Posting)]
 class PostTalkMessageTool extends TalkTool
 {
     public function handle(Request $request, CreateGroupMessage $create, ResolveMentions $mentions): Response|ResponseFactory

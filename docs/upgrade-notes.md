@@ -207,6 +207,12 @@ the rest. Class names leave out the leading `App\`.
   `BEFORE_MEMBER` in `ToolDeclarationTest`. One that reads direct messages and does not extend `DirectMessageTool` has to return
   `true` from `readsMessages()`, or it reads them for a person who chose, on connecting, that they are not to be read.
 
+- **Posts through the MCP tools and on the screens are counted together**, per member, at the figures of the screens
+  (`OPENPNE_THROTTLE_POSTING`, `_DIRECT_MESSAGE`, `_REACTION`, `_SEARCH`). A bot of the site's that posts more often than that
+  needs a higher figure. A tool of the site's own that posts says so with `#[Spends(MemberBudget::Posting)]`.
+  A site that defines the limiter `posting`, `direct-message-send`, `reaction` or `search` anew gives it a key of its own, or
+  the tools count against that window with the figure of `openpne.throttle`.
+
 - **`AiAccount\Actions\IssueMcpToken`** and **`Notifications\Queries\CountUnreadNotifications`** take one more optional argument,
   which a class of the site's own that extends one needs too.
 

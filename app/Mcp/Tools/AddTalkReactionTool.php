@@ -7,8 +7,10 @@ namespace App\Mcp\Tools;
 use App\Features\GroupTalk\Actions\AddMessageReaction;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Http\Requests\Reactions\StoreReactionRequest;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\Tools\Concerns\OffersEmoji;
+use App\Support\MemberBudget;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -24,6 +26,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[IsIdempotent]
 #[IsDestructive(false)]
 #[Writes]
+#[Spends(MemberBudget::Reaction)]
 class AddTalkReactionTool extends TalkReactionTool
 {
     use OffersEmoji;
