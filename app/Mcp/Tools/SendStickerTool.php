@@ -4,40 +4,28 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\Diary\Actions\CreateComment;
-use App\Features\Diary\Queries\ShowDiary;
 use App\Features\DirectMessage\Actions\SendDirectMessage;
 use App\Features\DirectMessage\DirectMessageAccess;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionException;
 use App\Features\DirectMessage\Queries\ChatReplyLineage;
-use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
-use App\Features\GroupEvent\GroupEventAccess;
-use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
-use App\Features\GroupTalk\GroupTalkAccess;
-use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Stickers\PictureSticker;
 use App\Features\Stickers\StickerKind;
 use App\Features\Stickers\StickerLook;
 use App\Features\Stickers\WordSticker;
-use App\Features\Timeline\Actions\CreateReply;
-use App\Features\Timeline\Queries\ShowTimelinePost;
-use App\Features\Timeline\TimelinePosting;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Writes;
-use App\Mcp\StickerPlace;
 use App\Mcp\Tools\Concerns\ChecksWhoMayBeWrittenTo;
+use App\Mcp\Tools\Concerns\WritesInAPlace;
+use App\Mcp\WritingPlace;
 use App\Models\DiaryComment;
 use App\Models\DirectMessage;
 use App\Models\Group;
-use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupMessage;
-use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\Sticker;
@@ -67,6 +55,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 class SendStickerTool extends McpTool
 {
     use ChecksWhoMayBeWrittenTo;
+    use WritesInAPlace;
 
     protected const REFUSED = 'No such place — or it is not yours to write in.';
 
@@ -77,7 +66,7 @@ class SendStickerTool extends McpTool
 
     public function anyOfFeatures(): array
     {
-        return array_map(fn (StickerPlace $place): Feature => $place->feature(), StickerPlace::cases());
+        return array_map(fn (WritingPlace $place): Feature => $place->feature(), WritingPlace::cases());
     }
 
     /** Which of the two is known only once the place is. */
@@ -113,9 +102,9 @@ class SendStickerTool extends McpTool
             'look' => ['required_with:words', 'string'],
         ])->validate();
 
-        $place = StickerPlace::from($validated['to']);
+        $place = WritingPlace::from($validated['to']);
 
-        $budget = $place === StickerPlace::DirectMessage ? MemberBudget::DirectMessage : MemberBudget::Posting;
+        $budget = $place === WritingPlace::DirectMessage ? MemberBudget::DirectMessage : MemberBudget::Posting;
         if (($throttled = $this->overBudget($member, $budget)) !== null) {
             return $throttled;
         }
@@ -147,63 +136,23 @@ class SendStickerTool extends McpTool
      * @param  Closure(StickerLook|Sticker): string  $body
      * @return Sent|null null where the member may not write
      */
-    private static function send(Member $member, StickerPlace $place, int $id, Closure $sticker, Closure $body): DiaryComment|TimelinePost|GroupTopicComment|GroupEventComment|GroupMessage|DirectMessage|null
+    private static function send(Member $member, WritingPlace $place, int $id, Closure $sticker, Closure $body): DiaryComment|TimelinePost|GroupTopicComment|GroupEventComment|GroupMessage|DirectMessage|null
     {
-        switch ($place) {
-            case StickerPlace::Diary:
-                $diary = app(ShowDiary::class)($member, $id);
-                if ($diary === null) {
-                    return null;
-                }
-                $picked = $sticker(null);
-
-                return app(CreateComment::class)($member, $diary, $body($picked), sticker: $picked);
-
-            case StickerPlace::TimelinePost:
-                $root = app(ShowTimelinePost::class)($member, $id);
-                if ($root === null) {
-                    return null;
-                }
-                $picked = $sticker(null);
-
-                return app(CreateReply::class)($member, $root, $body($picked), sticker: $picked);
-
-            case StickerPlace::Topic:
-                $topic = GroupTopic::find($id);
-                if ($topic?->group === null || ! GroupTopicAccess::canComment($topic, $member)) {
-                    return null;
-                }
-                $picked = $sticker($topic->group);
-
-                return app(CreateTopicComment::class)($member, $topic, $body($picked), sticker: $picked);
-
-            case StickerPlace::Event:
-                $event = GroupEvent::find($id);
-                if ($event?->group === null || ! GroupEventAccess::canComment($event, $member)) {
-                    return null;
-                }
-                $picked = $sticker($event->group);
-
-                return app(CreateEventComment::class)($member, $event, $body($picked), sticker: $picked);
-
-            case StickerPlace::TalkRoom:
-                $group = Group::find($id);
-                if ($group === null || ! GroupTalkAccess::canPost($group, $member)) {
-                    return null;
-                }
+        if ($place !== WritingPlace::DirectMessage) {
+            return self::writeIn($member, $place, $id, function (?Group $group) use ($sticker, $body): array {
                 $picked = $sticker($group);
 
-                return app(CreateGroupMessage::class)($member, $group, $body($picked), sticker: $picked);
-
-            case StickerPlace::DirectMessage:
-                $recipient = self::counterpart($member, $id);
-                if ($recipient === null || ! DirectMessageAccess::canSend($member, $recipient) || ! self::mayWrite($member, $recipient)) {
-                    return null;
-                }
-                $picked = $sticker(null);
-
-                return app(SendDirectMessage::class)($member, app(ChatReplyLineage::class)($member, $recipient, $body($picked), $picked), asDraft: false);
+                return ['body' => $body($picked), 'sticker' => $picked];
+            });
         }
+
+        $recipient = self::counterpart($member, $id);
+        if ($recipient === null || ! DirectMessageAccess::canSend($member, $recipient) || ! self::mayWrite($member, $recipient)) {
+            return null;
+        }
+        $picked = $sticker(null);
+
+        return app(SendDirectMessage::class)($member, app(ChatReplyLineage::class)($member, $recipient, $body($picked), $picked), asDraft: false);
     }
 
     /**
@@ -241,23 +190,11 @@ class SendStickerTool extends McpTool
         return ValidationException::withMessages([$argument => ['This is not one that list-stickers gives for that place.']]);
     }
 
-    /** @return list<StickerPlace> */
+    /** @return list<WritingPlace> */
     private static function offered(): array
     {
-        return array_values(array_filter(StickerPlace::cases(), fn (StickerPlace $place): bool => $place->feature()->enabled() && match ($place) {
-            StickerPlace::TimelinePost => TimelinePosting::enabled(),
-            StickerPlace::DirectMessage => self::tokenReachesMessages(),
-            default => true,
-        }));
-    }
-
-    /**
-     * @param  list<StickerPlace>  $places
-     * @return list<string>
-     */
-    private static function values(array $places): array
-    {
-        return array_map(fn (StickerPlace $place): string => $place->value, $places);
+        return array_values(array_filter(WritingPlace::cases(), fn (WritingPlace $place): bool => self::isOpen($place)
+            && ($place !== WritingPlace::DirectMessage || self::tokenReachesMessages())));
     }
 
     /** @return array<string, int> */
@@ -279,21 +216,20 @@ class SendStickerTool extends McpTool
      */
     public function referenceSchema(JsonSchema $schema): array
     {
-        return self::arguments($schema, StickerPlace::cases());
+        return self::arguments($schema, WritingPlace::cases());
     }
 
     /**
-     * @param  list<StickerPlace>  $places
+     * @param  list<WritingPlace>  $places
      * @return array<string, Type>
      */
     private static function arguments(JsonSchema $schema, array $places): array
     {
         $to = $schema->string()->required()->description('Where to send it: under a post, in a group\'s talk, or to a member.');
-        $sources = array_map(fn (StickerPlace $place): string => $place->value.': '.$place->idSource(), $places);
 
         return [
             'to' => $places === [] ? $to : $to->enum(self::values($places)),
-            'to_id' => $schema->integer()->min(1)->required()->description('Which one, by the id the reading tools give. '.implode('; ', $sources).'.'),
+            'to_id' => $schema->integer()->min(1)->required()->description(self::idDescription($places)),
             'picture_id' => $schema->integer()->min(1)->description('A picture from list-stickers. Not together with words.'),
             'words' => $schema->string()->max(WordSticker::MAX_LENGTH)->description('Without picture_id: the words, one line of at most '.WordSticker::MAX_LENGTH.' characters.'),
             'look' => $schema->string()->description('Goes with words: one of the looks list-stickers gives.'),

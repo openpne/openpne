@@ -79,10 +79,17 @@ final class PollHost
         };
     }
 
-    /** Its author's alone; someone who moderates the place deletes the post. */
+    /** Its author's alone, or the owner's of the AI account that made it, which has no screen; someone who moderates the place deletes the post. */
     public static function canManage(Poll $poll, ?Member $viewer): bool
     {
-        return $viewer !== null && $poll->pollable?->member_id === $viewer->getKey() && self::canVote($poll, $viewer);
+        if ($viewer === null || $poll->pollable === null) {
+            return false;
+        }
+
+        return $poll->pollable->member_id === $viewer->getKey()
+            ? self::canVote($poll, $viewer)
+            // Not asked to be in the group themselves, where they have only the account take part.
+            : self::author($poll)?->owner_member_id === $viewer->getKey() && self::canView($poll, $viewer);
     }
 
     public static function author(Poll $poll): ?Member

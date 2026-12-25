@@ -28,7 +28,8 @@ class RecordCall
 
     public const BY_AI_AN_HOUR = 10;
 
-    public function __invoke(Member $aiAccount, ?Member $caller, CallPlace $place, int $placeId, ?int $groupId = null, ?int $commentId = null): ?AiCall
+    /** @param  bool  $namesCaller  false where nobody may learn who it was; the counts still go by them */
+    public function __invoke(Member $aiAccount, ?Member $caller, CallPlace $place, int $placeId, ?int $groupId = null, ?int $commentId = null, CallAct $act = CallAct::Wrote, ?int $pollId = null, bool $namesCaller = true): ?AiCall
     {
         if (! Feature::Mcp->enabled()) {
             return null;
@@ -36,11 +37,13 @@ class RecordCall
 
         $call = AiCall::create([
             'member_id' => $aiAccount->getKey(),
-            'caller_id' => $caller?->getKey(),
+            'caller_id' => $namesCaller ? $caller?->getKey() : null,
+            'act' => $act,
             'place' => $place,
             'place_id' => $placeId,
             'group_id' => $groupId,
             'comment_id' => $commentId,
+            'poll_id' => $pollId,
             'held' => $this->held($aiAccount, $caller, $place, $groupId),
         ]);
 
@@ -67,7 +70,8 @@ class RecordCall
 
         $key = 'ai-call:'.$aiAccount->getKey();
         $over = ($byAi && AtomicCounter::spend($key.':ai', self::BY_AI_AN_HOUR, 3600) > 0)
-            || ($caller !== null && AtomicCounter::spend($key.':'.$caller->getKey(), self::PER_CALLER_AN_HOUR, 3600) > 0)
+            // An owner may talk with their own as much as the account takes at all.
+            || ($caller !== null && $caller->getKey() !== $aiAccount->owner_member_id && AtomicCounter::spend($key.':'.$caller->getKey(), self::PER_CALLER_AN_HOUR, 3600) > 0)
             || AtomicCounter::spend($key, self::PER_HOUR, 3600) > 0;
 
         return $over ? HeldCall::TooMany : null;

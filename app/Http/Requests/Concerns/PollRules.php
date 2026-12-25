@@ -26,11 +26,7 @@ final class PollRules
             return;
         }
 
-        $trim = static fn (mixed $value): mixed => is_string($value) ? mb_trim($value) : $value;
-        $poll['question'] = $trim($poll['question'] ?? null);
-        if (is_array($poll['options'] ?? null)) {
-            $poll['options'] = array_values(array_filter(array_map($trim, $poll['options']), static fn (mixed $label): bool => $label !== '' && $label !== null));
-        }
+        $poll = self::trimmed($poll);
         $request->merge(['poll' => $poll]);
 
         $body = $request->input('body');
@@ -38,6 +34,21 @@ final class PollRules
             // As it was typed: read as Markdown, a question may lose its asterisks.
             $request->merge(['body' => $poll['question'], ...($request->has('format') ? ['format' => BodyFormat::Plain->value] : [])]);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $poll
+     * @return array<string, mixed>
+     */
+    public static function trimmed(array $poll): array
+    {
+        $trim = static fn (mixed $value): mixed => is_string($value) ? mb_trim($value) : $value;
+        $poll['question'] = $trim($poll['question'] ?? null);
+        if (is_array($poll['options'] ?? null)) {
+            $poll['options'] = array_values(array_filter(array_map($trim, $poll['options']), static fn (mixed $label): bool => $label !== '' && $label !== null));
+        }
+
+        return $poll;
     }
 
     /** @return array<string, mixed> */

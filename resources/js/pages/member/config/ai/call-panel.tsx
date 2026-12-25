@@ -26,6 +26,8 @@ export interface Calls {
     /** Hosts of the apps that asked to be told by themselves. */
     subscriptions: string[];
     byAi: boolean;
+    /** The groups the owner is in too, and whether all they write there calls the account. */
+    hearing: { id: number; name: string; on: boolean }[];
     recent: { id: number; place: string; caller: string | null; at: string; outcome: string }[];
 }
 
@@ -217,6 +219,30 @@ export function CallPanel({ accountId, calls }: { accountId: number; calls: Call
                             </Button>
                         </FormActions>
                     </form>
+                )}
+
+                {calls.hearing.length > 0 && (
+                    <fieldset aria-describedby="ai_hearing_help" className="border-t border-border pt-5">
+                        <legend className="contents">
+                            <Heading as="h3" variant="section">
+                                {t('Without being named')}
+                            </Heading>
+                        </legend>
+                        <p id="ai_hearing_help" className="mt-1 text-sm text-muted-foreground">
+                            {t('In the %communities% you choose, everything you write calls this account, and so does your reaction to what it wrote. Not what you write to someone else, and nothing changes for other members.')}
+                        </p>
+                        <div className="mt-3 space-y-2">
+                            {calls.hearing.map((group) => (
+                                <CheckboxField
+                                    key={group.id}
+                                    label={<span className="min-w-0 wrap-anywhere">{group.name}</span>}
+                                    checked={group.on}
+                                    disabled={busy === `groups/${group.id}`}
+                                    onChange={(e) => post(`groups/${group.id}`, { on: e.target.checked })}
+                                />
+                            ))}
+                        </div>
+                    </fieldset>
                 )}
 
                 <div className="space-y-1 border-t border-border pt-5">

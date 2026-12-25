@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\AiAccount;
 
 use App\Features\AiAccount\Actions\SetCallDestination;
+use App\Features\AiAccount\Actions\SetHearsOwner;
 use App\Features\AiAccount\Calls\CallPlace;
 use App\Features\AiAccount\Calls\CallSender;
 use App\Features\AiAccount\Calls\DestinationKind;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AiAccount\StoreCallDestinationRequest;
 use App\Models\AiCall;
 use App\Models\AiCallDestination;
+use App\Models\Group;
 use App\Models\Member;
 use App\Outbound\OutboundException;
 use App\Support\Feature;
@@ -89,6 +91,13 @@ class AiCallController extends Controller
     public function byAi(Request $request, Member $member): RedirectResponse
     {
         $member->forceFill(['is_callable_by_ai' => $request->boolean('on')])->save();
+
+        return redirect(route('member.config.ai.show', $member))->with('status', __('Settings saved.'));
+    }
+
+    public function hearOwner(Request $request, Member $member, Group $group, SetHearsOwner $set): RedirectResponse
+    {
+        $set($member, $group, $request->boolean('on'));
 
         return redirect(route('member.config.ai.show', $member))->with('status', __('Settings saved.'));
     }

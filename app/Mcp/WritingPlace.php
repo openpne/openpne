@@ -6,8 +6,8 @@ namespace App\Mcp;
 
 use App\Support\Feature;
 
-/** Where send-sticker sends to: the comments of a post, or a conversation. */
-enum StickerPlace: string
+/** Where send-sticker and post-poll write: the comments of a post, or a conversation. */
+enum WritingPlace: string
 {
     case Diary = 'diary';
     case TimelinePost = 'timeline-post';
@@ -41,7 +41,7 @@ enum StickerPlace: string
         };
     }
 
-    /** What the sticker itself is called by the tools that take a post_type; a direct message has no such name. */
+    /** What is written there is called by the tools that take a post_type; a direct message has no such name. */
     public function sentAs(): ?PostKind
     {
         return match ($this) {

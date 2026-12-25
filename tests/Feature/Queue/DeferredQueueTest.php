@@ -409,6 +409,8 @@ class DeferredQueueTest extends TestCase
 
     public function test_the_mail_templates_are_read_once_for_a_whole_broadcast(): void
     {
+        // The jobs of a post are told by the second they were stored in, and a broadcast over two of them reads twice.
+        $this->freezeSecond();
         config(['cache.default' => 'database']);
         [$author] = Member::factory()->count(4)->create()->all();
         app(MailTemplateService::class)->isEnabled(MailTemplate::TimelinePostingNotified);
