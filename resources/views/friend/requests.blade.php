@@ -16,7 +16,7 @@
             <div class="item"><table><tbody>
                 @foreach ($received as $requester)
                     <tr>
-                        <td class="photo"><a href="{{ route('member.profile.show', $requester) }}"><x-classic.image :file="$requester->avatarFile()" :size="76" :alt="$requester->name" /></a><br /><a href="{{ route('member.profile.show', $requester) }}">{{ $requester->name }}</a></td>
+                        <td class="photo"><a href="{{ route('member.profile.show', $requester) }}"><x-classic.image :file="$requester->avatarFile()" :size="76" :alt="$requester->name" /></a><br /><a href="{{ route('member.profile.show', $requester) }}">{{ $requester->name }}</a><x-classic.ai-mark :is-ai="$requester->isAiAccount()" /></td>
                         <td>@include('partials.request-note-text', ['note' => $requester->pivot->note])</td>
                         <td>
                             <form method="POST" action="{{ route('friend.accept') }}">
