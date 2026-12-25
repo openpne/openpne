@@ -50,7 +50,7 @@ Changes that meet the fewest conflicts later:
   Anywhere else `env()` answers nothing once `php artisan optimize` has run.
 - **Edit the text files in `lang/` by adding keys only**, and run `php artisan i18n:check --sort=lang/ja.json` after it:
   the file is sorted, and a check of OpenPNE asks that it stays so.
-- **Never edit `vendor/` or `public/build/`.** They are made again for every release. For a changed dependency, name your own copy of it in `composer.json` or `package.json`.
+- **Never edit `vendor/` or `public/build/`.** They are made again for every release, and a browser is sent the compressed copy beside a built file, not the file. For a changed dependency, name your own copy of it in `composer.json` or `package.json`.
 
 ## Where each kind of change goes
 

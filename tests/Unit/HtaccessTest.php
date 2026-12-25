@@ -14,7 +14,7 @@ final class HtaccessTest extends TestCase
      */
     private const FILE_INFO = [
         'RewriteEngine', 'RewriteCond', 'RewriteRule', 'IfModule', 'FilesMatch',
-        'SetOutputFilter', 'RequestHeader', 'SetEnvIf', 'Header',
+        'SetOutputFilter', 'RequestHeader', 'SetEnvIf', 'Header', 'AddEncoding', 'RemoveLanguage', 'RemoveType',
     ];
 
     /** @return array<string, array{string}> */
