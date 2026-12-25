@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Heading } from '@/components/ui/heading';
 import { lookUp } from '@/lib/dictionary';
 import { dismissHttpFailure, raiseHttpFailure, useHttpFailure } from '@/lib/http-exception';
+import { returnFocus } from '@/lib/return-focus';
 import { useCloseWatcher } from '@/lib/use-close-watcher';
 
 type Action = 'close' | 'reload' | 'sign-in';
@@ -80,9 +81,8 @@ export function HttpErrorDialog() {
                     returnTo.current = failure?.returnTo ?? null;
                 }}
                 onCloseAutoFocus={(event) => {
-                    if (returnTo.current?.isConnected) {
+                    if (returnFocus(returnTo.current)) {
                         event.preventDefault();
-                        returnTo.current.focus({ preventScroll: true });
                     }
                 }}
             >

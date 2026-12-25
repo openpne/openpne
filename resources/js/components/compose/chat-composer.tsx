@@ -96,6 +96,7 @@ export function ChatComposer({
     const [previews, setPreviews] = useState<string[]>([]);
     const [poll, setPoll] = useState<PollDraft | null>(null);
     const [writingPoll, setWritingPoll] = useState(false);
+    const editPoll = useRef<HTMLButtonElement>(null);
     const [shrinking, setShrinking] = useState(false);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -363,7 +364,7 @@ export function ChatComposer({
             {above}
             {poll !== null && (
                 <div className="pb-2">
-                    <AttachedPoll draft={poll} error={pollErrorIn(fieldErrors)} disabled={sending} onEdit={() => setWritingPoll(true)} onRemove={() => setPoll(null)} />
+                    <AttachedPoll editButton={editPoll} draft={poll} error={pollErrorIn(fieldErrors)} disabled={sending} onEdit={() => setWritingPoll(true)} onRemove={() => setPoll(null)} />
                 </div>
             )}
             {(images.length > 0 || attachmentNote !== null) && (
@@ -505,7 +506,7 @@ export function ChatComposer({
                     </Button>
                 </Tip>
             </div>
-            {writingPoll && <PollDialog draft={poll} onDone={setPoll} onClose={() => setWritingPoll(false)} />}
+            {writingPoll && <PollDialog draft={poll} focusAfter={editPoll} onDone={setPoll} onClose={() => setWritingPoll(false)} />}
         </form>
     );
 }

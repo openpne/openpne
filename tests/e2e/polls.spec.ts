@@ -78,11 +78,15 @@ test('a poll is sent to the talk of a group and voted on there', async ({ newMem
     await expect(poll.getByRole('button', { name: /^Go/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the poll dialog opens ready to type in', async ({ newMember }) => {
+test('the poll dialog opens ready to type in, and closed gives the focus back', async ({ newMember }) => {
     const { page } = await newMember('Mia');
     await page.goto('/diary/new');
     await page.getByRole('button', { name: 'Attach a poll' }).click();
     await expect(page.getByRole('dialog', { name: 'Attach a poll' }).getByLabel('Question')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Attach a poll' })).toBeFocused();
+    await writePoll(page, 'Which day?', ['Saturday', 'Sunday']);
+    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeFocused();
 });
 
 test.describe('on a phone', () => {

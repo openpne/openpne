@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { RequestNoteDialog } from '@/components/request-note-dialog';
@@ -63,6 +63,7 @@ export default function GroupShow() {
     } = usePage<GroupShowProps>().props;
 
     const [asking, setAsking] = useState(false);
+    const awaiting = useRef<HTMLParagraphElement>(null);
     const join = () => (group.registerPolicy === 'approval' ? setAsking(true) : router.post(`/groups/${group.id}/join`));
     const leave = async () => {
         if (await confirm({ title: t('Leave this %community%?'), confirmLabel: t('Leave this %community%'), danger: true })) {
@@ -113,7 +114,7 @@ export default function GroupShow() {
                         <div className="mt-3 space-y-3">
                             {isPending && (
                                 <div className="flex flex-col items-start gap-2">
-                                    <p className="text-sm text-muted-foreground">{t('Your join request is awaiting approval.')}</p>
+                                    <p ref={awaiting} tabIndex={-1} className="text-sm text-muted-foreground outline-none">{t('Your join request is awaiting approval.')}</p>
                                     <Button type="button" size="sm" variant="secondary" onClick={() => router.post(`/groups/${group.id}/join/cancel`)}>
                                         {t('Cancel request')}
                                     </Button>
@@ -293,6 +294,7 @@ export default function GroupShow() {
                 description={t('This %community% requires admin approval. Send a join request to :name?', { name: group.name })}
                 submitLabel={t('Request to join')}
                 url={`/groups/${group.id}/join`}
+                focusAfter={awaiting}
             />
         </>
     );

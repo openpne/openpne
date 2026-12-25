@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { Heading } from '@/components/ui/heading';
 import { setConfirmedFrom } from '@/lib/http-exception';
+import { focused, returnFocus } from '@/lib/return-focus';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -34,7 +35,7 @@ export function useConfirm() {
     return (options: ConfirmOptions): Promise<boolean> =>
         new Promise<boolean>((resolve) => {
             // Asked without a trigger of its own, so the question names its own way back: what holds focus as it is asked.
-            const opener = options.opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+            const opener = options.opener ?? focused();
             window.dispatchEvent(new CustomEvent<ResolvedOptions>(EVENT_NAME, { detail: { ...options, resolve, opener } }));
         });
 }
@@ -84,7 +85,7 @@ export function ConfirmDialogHost() {
                     onCloseAutoFocus={(event) => {
                         event.preventDefault();
                         setConfirmedFrom(null);
-                        opener.current?.focus({ preventScroll: true });
+                        returnFocus(opener.current);
                     }}
                     className="fixed left-1/2 top-[calc(50%+var(--viewport-pan,0px))] z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card text-card-foreground shadow-xl"
                 >

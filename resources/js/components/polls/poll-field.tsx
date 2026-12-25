@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { ChartColumn, X } from 'lucide-react';
-import { type FormEvent, useId, useRef, useState } from 'react';
+import { type FormEvent, type RefObject, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
 import { CheckboxField, Field } from '@/components/ui/field';
@@ -18,6 +18,7 @@ export function PollField({ draft, onChange, errors }: { draft: PollDraft | null
     const t = useT();
     const { enabledFeatures } = usePage<PageProps>().props;
     const [editing, setEditing] = useState(false);
+    const edit = useRef<HTMLButtonElement>(null);
 
     // Switched off meanwhile, a poll already written still has to be seen, to be taken off.
     if (!enabledFeatures.polls && draft === null) {
@@ -32,14 +33,14 @@ export function PollField({ draft, onChange, errors }: { draft: PollDraft | null
                     {t('Attach a poll')}
                 </Button>
             ) : (
-                <AttachedPoll draft={draft} error={pollErrorIn(errors)} onEdit={() => setEditing(true)} onRemove={() => onChange(null)} />
+                <AttachedPoll editButton={edit} draft={draft} error={pollErrorIn(errors)} onEdit={() => setEditing(true)} onRemove={() => onChange(null)} />
             )}
-            {editing && <PollDialog draft={draft} onDone={onChange} onClose={() => setEditing(false)} />}
+            {editing && <PollDialog draft={draft} onDone={onChange} focusAfter={edit} onClose={() => setEditing(false)} />}
         </div>
     );
 }
 
-export function AttachedPoll({ draft, error, disabled = false, onEdit, onRemove }: { draft: PollDraft; error: string | null; disabled?: boolean; onEdit: () => void; onRemove: () => void }) {
+export function AttachedPoll({ editButton, draft, error, disabled = false, onEdit, onRemove }: { editButton: RefObject<HTMLButtonElement | null>; draft: PollDraft; error: string | null; disabled?: boolean; onEdit: () => void; onRemove: () => void }) {
     const t = useT();
 
     return (
@@ -47,7 +48,7 @@ export function AttachedPoll({ draft, error, disabled = false, onEdit, onRemove 
             <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 py-1 pr-1 pl-3 text-sm">
                 <ChartColumn className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="min-w-0 flex-1 truncate">{draft.question}</span>
-                <Button variant="link" size="sm" disabled={disabled} onClick={onEdit}>
+                <Button ref={editButton} variant="link" size="sm" disabled={disabled} onClick={onEdit}>
                     {t('Edit')}
                 </Button>
                 <Tip label={t('Take the poll off')}>
@@ -65,7 +66,7 @@ export function AttachedPoll({ draft, error, disabled = false, onEdit, onRemove 
     );
 }
 
-export function PollDialog({ draft, onDone, onClose }: { draft: PollDraft | null; onDone: (draft: PollDraft) => void; onClose: () => void }) {
+export function PollDialog({ draft, focusAfter, onDone, onClose }: { draft: PollDraft | null; focusAfter: RefObject<HTMLElement | null>; onDone: (draft: PollDraft) => void; onClose: () => void }) {
     const t = useT();
     const [question, setQuestion] = useState(draft?.question ?? '');
     // Keyed by its own number, so taking a line out leaves the others' fields as they are.
@@ -108,6 +109,7 @@ export function PollDialog({ draft, onDone, onClose }: { draft: PollDraft | null
                 aria-describedby={undefined}
                 className="top-[calc(1rem+var(--viewport-pan,0px))] max-h-[calc(100dvh-2rem)] overflow-y-auto"
                 onOpenAutoFocus={focusDialogOnTouch}
+                focusAfter={focusAfter}
                 // A stray press must not cost what was written; Cancel and the close button say it on purpose.
                 onInteractOutside={(event) => written && event.preventDefault()}
                 onEscapeKeyDown={(event) => written && event.preventDefault()}

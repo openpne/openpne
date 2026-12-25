@@ -1,6 +1,7 @@
 import type { GlobalEvent, PendingVisit, VisitCallbacks } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { useSyncExternalStore } from 'react';
+import { focused } from '@/lib/return-focus';
 
 export interface HttpFailure {
     /** 0 when no answer came at all. */
@@ -37,12 +38,6 @@ function isAwaited(visit: PendingVisit): boolean {
     }
 
     return pressed !== null && !pressed.defaultPrevented && address(pressed.detail.visit.url) === address(visit.url);
-}
-
-export function focused(): HTMLElement | null {
-    const active = document.activeElement;
-
-    return active instanceof HTMLElement && active !== document.body ? active : null;
 }
 
 let current: HttpFailure | null = null;

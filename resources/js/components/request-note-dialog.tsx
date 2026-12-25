@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type RefObject, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
@@ -15,10 +15,12 @@ interface Props {
     submitLabel: string;
     url: string;
     data?: Record<string, number>;
+    /** Where the focus goes once the request is sent and what asked is gone. */
+    focusAfter?: RefObject<HTMLElement | null>;
 }
 
 /** Sends a request with its optional note; a refused request keeps the dialog open with what was written. */
-export function RequestNoteDialog({ open, onOpenChange, title, description, submitLabel, url, data = {} }: Props) {
+export function RequestNoteDialog({ open, onOpenChange, title, description, submitLabel, url, data = {}, focusAfter }: Props) {
     const t = useT();
     const form = useForm({ note: '' });
     const [refusal, setRefusal] = useState<string | null>(null);
@@ -54,7 +56,7 @@ export function RequestNoteDialog({ open, onOpenChange, title, description, subm
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent closeLabel={t('Close')} onOpenAutoFocus={focusDialogOnTouch}>
+            <DialogContent closeLabel={t('Close')} onOpenAutoFocus={focusDialogOnTouch} focusAfter={focusAfter}>
                 <form onSubmit={submit} className="space-y-4">
                     <div className="space-y-2 pr-8">
                         <DialogTitle asChild>

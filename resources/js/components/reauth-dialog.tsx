@@ -502,8 +502,6 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
 
 export function ReauthDialog({ open, onOpenChange, lead, notice, goneHref, focusAfter, onStale, ...panel }: Props) {
     const t = useT();
-    // Opened by a press rather than a Radix trigger, which is the only place Radix returns focus to on close.
-    const opener = useRef<HTMLElement | null>(null);
     // Moved on by every close, opening and unmount here (and by the panel's own invalidate), so a check still on its way sends no operation.
     const opening = useRef(0);
     const gone = useRef(false);
@@ -541,21 +539,7 @@ export function ReauthDialog({ open, onOpenChange, lead, notice, goneHref, focus
 
     return (
         <Dialog open={open} onOpenChange={changeOpen}>
-            <DialogContent
-                closeLabel={t('Close')}
-                onOpenAutoFocus={() => {
-                    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-                }}
-                onCloseAutoFocus={(event) => {
-                    if (opener.current?.isConnected) {
-                        event.preventDefault();
-                        opener.current.focus({ preventScroll: true });
-                    } else if (focusAfter?.current) {
-                        event.preventDefault();
-                        focusAfter.current.focus();
-                    }
-                }}
-            >
+            <DialogContent closeLabel={t('Close')} focusAfter={focusAfter}>
                 <div className="space-y-4">
                     <div className="space-y-1 pr-8">
                         <DialogTitle asChild>
