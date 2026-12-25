@@ -93,7 +93,7 @@ function InviteForm({ url, full, unsent }: { url: string; full: boolean; unsent:
                 {(!full || form.data.emails !== '') && (
                     <Field
                         label={t('Email addresses')}
-                        help={t('Enter one email address per line. Each receives a registration link.')}
+                        help={t('Enter one email address per line, or paste a list from a mail program. Each address receives a registration link.')}
                         error={form.errors.emails}
                         required
                     >

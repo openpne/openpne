@@ -123,18 +123,46 @@ final class InvitesController extends Controller
         $valid = [];
         $invalid = [];
         foreach (preg_split('/\r\n|\r|\n/', $input) ?: [] as $line) {
-            $line = Str::trim($line);
-            if ($line === '') {
-                continue;
-            }
-            if (Validator::make(['email' => $line], ['email' => NewEmailAddress::rules()])->fails()) {
-                $invalid[$line] = true;
-            } else {
-                $valid[Str::lower($line)] = true;
+            foreach (self::isNewAddress(Str::trim($line)) ? [$line] : self::pieces($line) as $piece) {
+                $piece = Str::trim($piece);
+                $address = self::namedAddress($piece) ?? $piece;
+                if ($piece === '') {
+                    continue;
+                }
+                if (self::isNewAddress($address)) {
+                    $valid[Str::lower($address)] = true;
+                } else {
+                    $invalid[$piece] = true;
+                }
             }
         }
 
         return [array_map(strval(...), array_keys($valid)), array_map(strval(...), array_keys($invalid))];
+    }
+
+    private static function isNewAddress(string $address): bool
+    {
+        return ! Validator::make(['email' => $address], ['email' => ['required', ...NewEmailAddress::rules()]])->fails();
+    }
+
+    /**
+     * The address of an entry as a mail program copies it: Hanako <hanako@example.com>. Null when what stands before
+     * it may be more than a name, such as another entry with no comma between, which must not be lost.
+     */
+    private static function namedAddress(string $piece): ?string
+    {
+        if (preg_match('/^("[^"]*"\s*|[^"<>]*)<([^<>]+)>$/u', $piece, $entry) !== 1) {
+            return null;
+        }
+        [, $name, $address] = array_map(fn (string $part): string => Str::trim($part, " \t\"'"), $entry);
+
+        return str_contains($name, '@') && Str::lower($name) !== Str::lower($address) ? null : $address;
+    }
+
+    /** @return list<string> a line at its commas and semicolons, except those within a quoted name */
+    private static function pieces(string $line): array
+    {
+        return preg_split('/[,;、，；](?=(?:[^"]*"[^"]*")*[^"]*$)/u', $line) ?: [$line];
     }
 
     /** @param  non-empty-list<string>  $lines */
