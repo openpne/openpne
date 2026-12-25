@@ -62,6 +62,14 @@ the moment it was written on the new clock. A poll's deadline is an instant: it 
 `App\Database\InstantColumns` lists the columns that hold an instant, and a test asks that each `DATETIME` is
 in it or named as something else.
 
+**A site that came from before the move waits for it.** One migration moves every stored instant from the
+site's clock to UTC (`App\Database\TimesToUtc`), with the site in maintenance mode. Files of this version
+over a database that has not been migrated yet would write UTC beside the old times, and the migration
+would then move those rows too, a second time. So every request answers 503 until that migration is
+recorded (`App\Http\Middleware\WaitForTimesInUtc`), whether or not the operator took the site down: `/up`
+too, which maintenance mode alone leaves open. It costs one small query a request. A command run from the
+console in that state is not held, so run none but `migrate` there.
+
 1. **The application stamps its own timestamps.** No connection timezone is configured, so the
    database clock is UTC on SQLite and the server's zone on MySQL — a row the app did not stamp
    would put a second clock in one column. Write paths pass `now()` explicitly, and the `created_at`
