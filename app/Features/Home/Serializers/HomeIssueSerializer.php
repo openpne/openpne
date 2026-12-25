@@ -33,6 +33,7 @@ use App\Support\ChatPreview;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * The issue page's payload: a story travels as a headline, a dek and a picture — never a body, no
@@ -388,7 +389,7 @@ final class HomeIssueSerializer
      */
     private static function postLines(TimelinePost $post): array
     {
-        $lead = trim(self::firstLine($post->body));
+        $lead = Str::trim(self::firstLine($post->body));
         $rest = self::dek(self::afterFirstLine($post->body), BodyFormat::Plain);
 
         return $lead === '' ? [$rest, ''] : [$lead, $rest];

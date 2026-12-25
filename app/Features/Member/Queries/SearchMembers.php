@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** See docs/internals/member-profile.md, "Member search". */
 class SearchMembers
@@ -75,7 +76,7 @@ class SearchMembers
     {
         $query = Member::query()->with('avatar.file');
 
-        $name = trim($name);
+        $name = Str::trim($name);
         SearchInput::ensureLength($name);
         SearchInput::ensureVaried([$name, ...$this->profileTerms($profileFilters)]);
         if ($name !== '') {
@@ -111,7 +112,7 @@ class SearchMembers
         foreach ($this->searchableProfiles() as $profile) {
             $value = $profileFilters[$profile->getKey()] ?? null;
             if (is_string($value) && in_array($profile->form_type, ['input', 'textarea'], true)) {
-                $text = trim($value);
+                $text = Str::trim($value);
                 SearchInput::ensureLength($text);
                 $terms[] = $text;
             }
@@ -142,7 +143,7 @@ class SearchMembers
         switch ($profile->form_type) {
             case 'input':
             case 'textarea':
-                $text = is_string($value) ? trim($value) : '';
+                $text = is_string($value) ? Str::trim($value) : '';
                 SearchInput::ensureLength($text);
 
                 return $text === '' ? null : fn ($q) => SearchCollation::whereContains($q, 'member_profiles.value', $text);

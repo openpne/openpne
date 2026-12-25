@@ -33,6 +33,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -181,12 +182,12 @@ class HomeController extends Controller
         }
 
         $body = (string) $settings->get(SnsSettingKey::HomeNotice);
-        if (trim($body) === '') {
+        if (Str::trim($body) === '') {
             return null;
         }
         $html = MarkdownText::renderOperator($body)->toHtml();
 
-        return trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
+        return Str::trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
     }
 
     /** Rows shown on the community activity page — the dashboard digest's full "View all" target. */

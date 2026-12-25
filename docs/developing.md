@@ -56,6 +56,26 @@ npm run e2e
 A failed test leaves a screenshot and a trace in `tests/e2e/.results/8123`, and the site's own log is
 under `tests/e2e/.site/8123/storage/logs`. A new main screen goes in the list in `layout.spec.ts`.
 
+## Mistakes a check finds
+
+A mistake made twice gets a check, at the first of these that can hold it: a design in which it cannot be made, a
+type, the linter, a test. Break the rule once on purpose, or put back an old mistake, to see the check fail. An exception
+stands in the check with its reason. A rule only a reader can keep is the last resort.
+
+| Rule | What holds it |
+| --- | --- |
+| A log line about a change never undoes or stops it | `SecurityLog::event()` does not throw |
+| A migration cut off midway can be run again | `SQLiteSchemaBuilder` runs a Blueprint whole or not at all; `InterruptedMigrationTest` |
+| An AI account's name is marked | the `isAi` prop of `Avatar` on Modern; `ClassicAiMarkTest` |
+| What people wrote is trimmed with `Str::trim()` | `MembersTextTrimTest` |
+| Rows in order of a time have a second key | `TimeOrderTiebreakTest` |
+| A unique row is written in one statement, not with `updateOrInsert()` | `UpdateOrInsertTest` |
+| No redirect to an unchecked `Referer` | `RefererRedirectTest` |
+| A time is stored as `DATETIME`, never `TIMESTAMP` | `DateTimeColumnTypeTest` |
+| Nothing the last release had is gone unannounced | `ReleasedNamesTest` |
+
+The other tests in `tests/Feature/Architecture` hold a rule each, and say why at the top.
+
 ## Notes
 
 - Containers that write to the source tree run as `OPENPNE_UID:OPENPNE_GID`
