@@ -30,6 +30,9 @@ class Housekeeping
     /** This runs in a member's request, after its answer: what is left waits for the next hour. */
     private const NOTIFICATION_SECONDS = 5.0;
 
+    /** As above; what is left waits for the next day. */
+    private const CACHE_SECONDS = 5.0;
+
     private const NOTIFICATIONS_DONE = 'housekeeping:notifications';
 
     /** @return int rows pruned */
@@ -41,7 +44,7 @@ class Housekeeping
             $pruned += (new $model)->prunable()->delete();
         }
 
-        return $pruned + PruneOAuth::run();
+        return $pruned + PruneOAuth::run() + PruneExpiredCache::run(self::CACHE_SECONDS);
     }
 
     /**
