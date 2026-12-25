@@ -32,7 +32,7 @@ class McpTokenActionsTest extends TestCase
         $token = ($this->issue())($member);
 
         $this->assertSame(McpAbilities::TOKEN_NAME, $token->accessToken->name);
-        $this->assertSame([McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER], $token->accessToken->abilities);
+        $this->assertSame([McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER, McpAbilities::MESSAGES], $token->accessToken->abilities);
         $this->assertTrue($token->accessToken->tokenable->is($member));
     }
 
@@ -40,7 +40,7 @@ class McpTokenActionsTest extends TestCase
     {
         $token = ($this->issue())(Member::factory()->create(), readOnly: true);
 
-        $this->assertSame([McpAbilities::READ, McpAbilities::MEMBER], $token->accessToken->abilities);
+        $this->assertSame([McpAbilities::READ, McpAbilities::MEMBER, McpAbilities::MESSAGES], $token->accessToken->abilities);
     }
 
     public function test_an_ai_account_gets_a_token_of_its_own(): void

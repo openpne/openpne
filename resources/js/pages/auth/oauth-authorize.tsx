@@ -23,7 +23,9 @@ type Props = {
     grant: { id: string; expiresIn: number } | null;
     reauth: ReauthState;
     /** What the person chose before a refusal drew the screen again. */
-    choice: { actor: string | null; name: string; readOnly: boolean };
+    choice: { actor: string | null; name: string; readOnly: boolean; messages: boolean };
+    /** Whether the site has direct messages to ask about. */
+    offersMessages: boolean;
     csrfToken: string;
 };
 
@@ -31,7 +33,7 @@ const NEW = 'new';
 
 // Two native forms rather than useForm: both answers are a redirect to the client's own origin,
 // which the page must follow as a navigation.
-export default function OAuthAuthorize({ client, actors, authToken, consentRequest, grant: passed, reauth, choice, csrfToken }: Props) {
+export default function OAuthAuthorize({ client, actors, authToken, consentRequest, grant: passed, reauth, choice, offersMessages, csrfToken }: Props) {
     const t = useT();
     const { flash, errors } = usePage<PageProps>().props;
     const hasAccounts = actors.aiAccounts.length > 0;
@@ -46,6 +48,7 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
     const refusal = passed === null ? (errors.reauth ?? null) : null;
     const [dialog, setDialog] = useState<{ open: boolean; notice: string | null }>({ open: refusal !== null, notice: refusal });
     const [readOnly, setReadOnly] = useState(choice.readOnly);
+    const [messages, setMessages] = useState(choice.messages);
     const [submitting, setSubmitting] = useState(false);
     const firstField = useRef<HTMLInputElement>(null);
     const approve = useRef<HTMLFormElement>(null);
@@ -163,6 +166,15 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
                         label={t('Read-only: it can read but not post')}
                         ref={offersAi ? undefined : firstField}
                     />
+                    {kind === 'self' && offersMessages && (
+                        <CheckboxField
+                            name="messages"
+                            value="1"
+                            checked={messages}
+                            onChange={(e) => setMessages(e.target.checked)}
+                            label={t('Direct messages too: the AI also reads what others wrote to you')}
+                        />
+                    )}
 
                     <FormActions className="justify-end">
                         <Button type="submit" form="consent-deny" variant="outline" disabled={submitting}>

@@ -57,7 +57,11 @@
                     @endif
                     <tr>
                         <th>{{ __('Permissions') }}</th>
-                        <td><label><input type="checkbox" name="read_only" value="1" @checked(old('read_only'))> {{ __('Read-only: it can read but not post') }}</label></td>
+                        <td><label><input type="checkbox" name="read_only" value="1" @checked(old('read_only'))> {{ __('Read-only: it can read but not post') }}</label>
+                            @if ($offersMessages)
+                                <br><label><input type="checkbox" name="messages" value="1" @checked(old('messages'))> {{ __('Direct messages too: the AI also reads what others wrote to you') }}</label>@if ($offersAi) {{ __('(when connecting as yourself)') }}@endif
+                            @endif
+                        </td>
                     </tr>
                 </table>
                 <div class="operation">

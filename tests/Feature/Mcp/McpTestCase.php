@@ -67,7 +67,7 @@ abstract class McpTestCase extends TestCase
         ]);
     }
 
-    protected function token(Member $member, array $abilities = [McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER]): string
+    protected function token(Member $member, array $abilities = [McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER, McpAbilities::MESSAGES]): string
     {
         return $member->createToken(McpAbilities::TOKEN_NAME, $abilities)->plainTextToken;
     }

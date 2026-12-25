@@ -12,6 +12,7 @@ use App\Features\AiAccount\AiAccountSettings;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Models\Member;
 use App\Models\OAuthConsentRequest;
+use App\Support\Feature;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -117,7 +118,9 @@ final class ConsentPage
                 'actor' => is_string($actor = $request->old('actor')) ? $actor : null,
                 'name' => is_string($name = $request->old('name')) ? $name : '',
                 'readOnly' => (bool) $request->old('read_only'),
+                'messages' => (bool) $request->old('messages'),
             ],
+            'offersMessages' => Feature::DirectMessage->enabled(),
             // A plain form, not an Inertia visit: the approval answers with a redirect to the client,
             // which an XHR could not follow.
             'csrfToken' => csrf_token(),

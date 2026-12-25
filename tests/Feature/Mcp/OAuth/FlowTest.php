@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Concerns\CapturesSecurityLog;
 
 class FlowTest extends OAuthTestCase
@@ -183,7 +184,7 @@ class FlowTest extends OAuthTestCase
 
         $this->rpc($tokens['access_token'], 'tools/list')->assertOk()->assertSee('list-talk-rooms');
         $row = Passport::token()->newQuery()->where('user_id', $aiAccount->getKey())->sole();
-        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER], $row->scopes);
+        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER, McpAbilities::MESSAGES], $row->scopes);
         // Past the ability gate: the refusal is the room's, not the token's.
         $this->callTool($tokens['access_token'], 'mark-talk-read', ['group_id' => 999999, 'message_id' => 1])
             ->assertOk()->assertDontSee(self::MISSING_WRITE);
@@ -209,6 +210,28 @@ class FlowTest extends OAuthTestCase
 
         $this->assertSame((string) $viewer->getKey(), (string) Passport::token()->newQuery()->sole()->user_id);
         $this->rpc($tokens['access_token'], 'tools/list')->assertOk();
+    }
+
+    #[TestWith([[], []])]
+    #[TestWith([['messages' => '0'], []])]
+    #[TestWith([['messages' => '1'], ['list-conversations', 'mark-direct-messages-read', 'read-direct-message-images', 'read-direct-messages', 'send-direct-message']])]
+    public function test_the_persons_messages_are_reached_only_when_they_say_so(array $choice, array $tools): void
+    {
+        $tokens = $this->connect(Member::factory()->create(), ['actor' => 'self', ...$choice]);
+
+        $offered = collect($this->rpc($tokens['access_token'], 'tools/list')->json('result.tools'))->pluck('name');
+        $this->assertContains('list-talk-rooms', $offered);
+        $this->assertEqualsCanonicalizing($tools, $offered->filter(fn (string $name): bool => str_contains($name, 'direct-message') || str_contains($name, 'conversation'))->values()->all());
+    }
+
+    public function test_an_ai_account_has_its_own_messages_without_being_asked(): void
+    {
+        $viewer = Member::factory()->create();
+        $aiAccount = Member::factory()->aiAccount($viewer)->create();
+
+        $this->connect($viewer, ['actor' => 'ai:'.$aiAccount->getKey()]);
+
+        $this->assertContains(McpAbilities::MESSAGES, Passport::token()->newQuery()->sole()->scopes);
     }
 
     public function test_read_only_drops_the_write_scope_whatever_the_client_asked_for(): void

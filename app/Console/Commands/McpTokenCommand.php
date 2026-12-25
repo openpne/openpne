@@ -24,6 +24,7 @@ class McpTokenCommand extends Command
         {email? : The member email address}
         {--id= : The member id, for an account that has no email address}
         {--read-only : Issue a token that may read but not write}
+        {--without-messages : Issue a token that does not reach the direct messages}
         {--revoke : Delete the member MCP tokens instead of issuing one}';
 
     protected $description = 'Issue or revoke a member MCP access token';
@@ -44,7 +45,7 @@ class McpTokenCommand extends Command
         $member = $selector->member();
 
         try {
-            $token = $issue($selector, (bool) $this->option('read-only'));
+            $token = $issue($selector, (bool) $this->option('read-only'), messages: ! $this->option('without-messages'));
         } catch (AiAccountActionException $e) {
             $this->error($this->failureMessage($member, $e->reason));
 

@@ -336,6 +336,7 @@ class AppServiceProvider extends ServiceProvider
             McpAbilities::READ => 'Read as this member',
             McpAbilities::WRITE => 'Write as this member',
             McpAbilities::MEMBER => 'Take part as this member does on the screens',
+            McpAbilities::MESSAGES => 'Read and write this member\'s direct messages',
         ]);
         // Intervals: Passport makes one of a time by its wall clock, an hour off where the clocks are set back.
         Passport::tokensExpireIn(new DateInterval('PT1H'));

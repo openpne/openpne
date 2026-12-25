@@ -48,7 +48,7 @@ password is still the owner's ([`SessionCredential`](../../app/Auth/SessionCrede
 person's own account gets a token a third way, by signing in from the client itself ("Signing in
 from a client" below): by their consent on a screen, never by a pasted credential.
 
-Three abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)):
+Four abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)):
 
 - **`mcp:read` gates the endpoint.** A token minted for some other purpose cannot list the tools, so
   it learns nothing about what is here.
@@ -65,6 +65,12 @@ Three abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)):
   tool of OpenPNE's needs the mark, and `ToolDeclarationTest` holds the list of those that do without it. The
   settings pages say beside an older connection, and beside an older token of an AI account, that it has to
   be made again; a personal token the operator issued is listed on no page.
+- **`mcp:messages` reaches the direct messages.** What a member receives there was written to them alone, and an AI
+  client hands what it reads to the company that runs it, so the consent screen asks about it by itself, unticked, when
+  the person connects as themselves. An AI account always has it: what is written to it is written to an AI. Without it
+  the direct-message tools are left out (`McpTool::readsMessages()`), `search` does not offer the kind, and the
+  notifications of a message, which quote it, are neither listed, counted nor marked. A token without `mcp:member` is
+  from before the choice and keeps what it had. `openpne:mcp:token --without-messages` mints one without.
 
 A **wildcard (`['*']`) token passes the ability gate** — Sanctum answers every `can()` with true for
 one. Neither mint path can produce one (the abilities are not an argument to either), nor can a
@@ -114,7 +120,7 @@ offers the AI accounts they own — or creating one there, under the site's usua
 and, as the other choice, themselves; approving spends an identity check made for this screen
 ([security.md](security.md), "AI account access tokens"). A token so minted names that member as
 its subject and is, from the endpoint's side, indistinguishable from a personal one: it carries
-`mcp:read`, `mcp:member` and, unless *read-only* was ticked, `mcp:write`, which is why the gate reads both kinds
+`mcp:read`, `mcp:member`, `mcp:write` unless *read-only* was ticked, and `mcp:messages` as chosen, which is why the gate reads both kinds
 alike ([`ApproveController`](../../app/Mcp/OAuth/ApproveController.php)). `mcp:use` is the one scope
 the client asks for; the abilities are granted by the screen, so a client naming `mcp:write` in
 its request gains nothing by it. The screen is never skipped for a client the person connected
@@ -383,6 +389,25 @@ connects a client as themselves has them. Both tools say where the member shall 
 call changes nothing. The reason an event takes nobody (over, past its deadline, full) is told, since the event's page
 tells it to the same reader.
 
+## Search
+
+`search` is the search screen's [`SearchEntries`](../../app/Features/Search/Queries/SearchEntries.php), one kind per call, so
+what is found, the refused keywords and the window of rows are those of [search.md](search.md). Every kind answers in one
+shape, quoted around the term ([`McpSearchSerializer`](../../app/Features/Search/Serializers/McpSearchSerializer.php)): the id
+leads to the kind's own reading tool. `searchedTo` is told in words in the schema, since a client that took an empty page
+of a large site for "nothing there" would say so to its person. The cursor is sealed as the screen's is.
+
+## Notifications
+
+`list-notifications` is the feed the member opens ([notifications.md](notifications.md)), with its sentences and its
+excerpts, which are decided again at each reading: what the caller may no longer read is not quoted. `about` names what a
+row leads to in the words of the other tools' arguments, from the table that also decides the link of a row
+([`NotificationTarget`](../../app/Features/Notifications/NotificationTarget.php)).
+
+Listing marks nothing, as opening the feed does not. `mark-notifications-read` takes ids or `all: true`, never nothing for
+all, so a client that lost its list does not clear the member's. It is a write: the badge is what tells the person that
+something is new.
+
 ## Timeline
 
 `list-timeline-posts` is the timeline a member opens ([`HomeFeed`](../../app/Features/Timeline/Queries/HomeFeed.php)), so
@@ -576,7 +601,8 @@ answers as a tool error that says when to retry, with
 a `throttle.hit` in the security log ([logging.md](logging.md)).
 
 `post-timeline-post`, `post-topic`, `post-event`, `edit-event` and `set-event-participation` share a bucket per member in the
-same way, at the web's figure for posting (`openpne.throttle.posting`), since each can tell others of itself.
+same way, at the web's figure for posting (`openpne.throttle.posting`), since each can tell others of itself, and
+`search` spends one at the figure of the search screen (`openpne.throttle.search`), since it reads as many rows.
 
 ## Running a bot member
 
