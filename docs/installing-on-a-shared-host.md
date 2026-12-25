@@ -146,7 +146,8 @@ site's first member and its administrator, and land on the admin panel.
   or `backup.sql` for MySQL, in place of the last copy. Where the host has cron, run it from there
   once a day as well: `0 4 * * *` in front of the line is 04:00 by the host's clock. A copy on the
   host goes with the host: from time to time, download it and `site/.env`, which holds the key the
-  site encrypts with, to a machine of your own.
+  site encrypts with, to a machine of your own. [Restoring a backup](#restoring-a-backup) says how to put
+  them back.
 - **Cron** is optional: setup's line, registered as it printed it, runs the scheduler every five
   minutes, and [installing.md](installing.md#the-scheduler) says what a site without it does
   differently. Where the control panel takes a cron job's time and its command in separate fields,
@@ -170,6 +171,44 @@ site's first member and its administrator, and land on the admin panel.
 Lost the two lines? `php artisan openpne:setup` on an installed site prints them again once its
 check from the web passes. Until someone has registered, it also asks for the address again and
 prints a new link.
+
+## Restoring a backup
+
+For a host that is gone, or a move to another one; going back from a failed update is
+[If a step fails](#if-a-step-fails). It takes the last copy and the site's own `.env`: without the
+`APP_KEY` in it, what the site encrypted cannot be read again.
+
+1. Do steps [1](#1-check-the-php-of-the-command-line) and [2](#2-put-the-release-in-place), with the
+   release the site ran or a later one, not an earlier one.
+2. Upload `.env` into `~/openpne/site`, and the copy into `~/openpne`. In `.env`, change what is
+   different on this host: `DB_DATABASE`, a full path for SQLite, the other `DB_` lines for MySQL or
+   MariaDB, and `APP_URL` if the site gets another address.
+3. Put the copy in place. For SQLite, where `DB_DATABASE` names `openpne-data/database.sqlite`:
+
+   ```
+   mkdir ~/openpne/openpne-data
+   chmod 700 ~/openpne/openpne-data
+   mv ~/openpne/backup.sqlite ~/openpne/openpne-data/database.sqlite
+   chmod 600 ~/openpne/openpne-data/database.sqlite
+   ```
+
+   For MySQL or MariaDB, into an empty database made in the control panel, with the values of the `DB_`
+   lines (`mariadb` for `mysql` on MariaDB):
+
+   ```
+   mysql -h SERVER -u USER -p DATABASE < ~/openpne/backup.sql
+   rm ~/openpne/backup.sql
+   ```
+
+4. Bring it up to the release, which changes nothing when it is the one the site ran, and run setup. It
+   finds the site there, keeps its settings and goes on to the check from the web:
+
+   ```
+   cd ~/openpne/site
+   chmod 600 .env
+   php artisan migrate --force
+   php artisan openpne:setup
+   ```
 
 ## Updating
 
@@ -258,7 +297,10 @@ archive that has it, before step 1.
 
 ### 4. Put it in place and open the site
 
+`site-before-4.0.0-alpha.N` must not exist beforehand: `mv` would put the site inside it.
+
 ```
+cd ~/openpne
 mv site site-before-4.0.0-alpha.N
 mv openpne-4.0.0-alpha.N site
 cd site
@@ -293,7 +335,10 @@ php artisan up
 
 #### From step 4 on
 
-Put the release you came from back in place, and the database as it was. `site-failed-4.0.0-alpha.N`
+Where there is no `~/openpne/site-before-4.0.0-alpha.N`, the site was not moved: open it as
+[before step 4](#before-step-4), and move nothing.
+
+Otherwise put the release you came from back in place, and the database as it was. `site-failed-4.0.0-alpha.N`
 must not exist yet: rename one an earlier attempt left. For SQLite, the database is
 `openpne-data/database.sqlite` unless setup gave it another name:
 

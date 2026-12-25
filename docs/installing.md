@@ -743,6 +743,61 @@ Go through [Keep the site safe](#keep-the-site-safe) before the first members co
 - `storage/` and `.env` can live outside the release's directory as well
   ([runtime.md](internals/runtime.md)); an update then carries neither.
 
+## Restoring a backup
+
+For a server or a site that is gone, and for seeing that a backup works before you need it. Going back
+from a failed update is shorter: [updating.md](updating.md#if-a-step-fails).
+
+It takes the copy of the database and the site's own `.env`; without the `APP_KEY` in it, what the site
+encrypted cannot be read again. The release is the one the site ran, or a later one, not an earlier one.
+
+1. Follow this guide to the end of [step 1](#1-put-the-release-in-place).
+2. In place of step 2, put the settings back. The third line is for a site that had these keys:
+
+   ```bash
+   cp /path/to/.env .env
+   chmod 600 .env
+   cp /path/to/oauth-private.key /path/to/oauth-public.key storage/ && chmod 600 storage/oauth-*.key
+   chmod o-rwx storage bootstrap/cache
+   ```
+
+   Change what is different on this server, such as the `DB_` lines, and `APP_URL` if the site gets another
+   address. Then install the database's packages and put the copy in place. For SQLite, at the path
+   `DB_DATABASE` names:
+
+   ```bash
+   cp /path/to/copy.sqlite /srv/openpne/database.sqlite
+   chmod 600 /srv/openpne/database.sqlite
+   ```
+
+   For MySQL (`mariadb` for MariaDB), into an empty database and for a user made as
+   [step 2](#or-mysql-or-mariadb) says:
+
+   ```bash
+   mysql -h 127.0.0.1 -u openpne -p openpne < /path/to/copy.sql
+   ```
+
+   A copy goes back into the kind of database it came from; to change it as well, see
+   [changing-database-engine.md](changing-database-engine.md) afterwards.
+3. In place of step 3, which would make a new key and a new site:
+
+   ```bash
+   php artisan migrate --force
+   ```
+
+   It changes nothing when the release is the one the site ran.
+4. Go on from [step 4](#4-serve-it), leaving out the keys of step 8 and the administrator of step 9: the
+   site has its own. The smaller copies of the pictures are made again as people open them.
+
+**To try a backup while the site runs**, do this on another machine, and set these in its `.env` before step 3.
+The copy holds mails that were waiting and the members' addresses and devices, and would send to them:
+
+```ini
+MAIL_MAILER=log
+OPENPNE_VAPID_PUBLIC_KEY=
+OPENPNE_VAPID_PRIVATE_KEY=
+```
+
 ## When many people use the site at once
 
 What runs out first is the CPU, then the PHP processes. Measured on 2 CPU cores with 5 PHP processes, 2,000 members and
@@ -810,9 +865,9 @@ update and after a change to the server.
   earlier ones are not patched ([SECURITY.md](../SECURITY.md)). To hear of one, watch the repository on
   GitHub (*Watch → Custom → Releases*), or follow <https://github.com/openpne/openpne/releases.atom> in a
   feed reader.
-- **Keep backups somewhere else too**, and see once that one can be restored. A copy on the server goes
-  with the server. It holds what the database does, so keep it as closely ([After the
-  install](#after-the-install)).
+- **Keep backups somewhere else too**, and see once that one can be
+  [restored](#restoring-a-backup). A copy on the server goes with the server. It holds what the database
+  does, so keep it as closely ([After the install](#after-the-install)).
 - **Know where to look.** `storage/logs/security-<date>.log` holds sign-ins, failed ones included, and
   changes to accounts, for 90 days (`LOG_SECURITY_DAYS`). *System → Operation history* in the admin panel
   holds what administrators did.
