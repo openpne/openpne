@@ -9,6 +9,7 @@ use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
 use App\Files\GeneratedIcon;
 use App\Files\ImageUploadPolicy;
+use App\Live\LiveHub;
 use App\Models\Member;
 use App\Notifications\Push\WebPushConfig;
 use App\Services\SnsSettingService;
@@ -148,6 +149,7 @@ class HandleInertiaRequests extends Middleware
             'talkNavRooms' => fn () => $user !== null && Feature::GroupTalk->enabled()
                 ? app(NavTalkRooms::class)($user)
                 : null,
+            'live' => fn () => $user !== null && LiveHub::configured(),
             // Null for a guest or a site without a VAPID keypair; the UI hides push on null, so nothing
             // else re-derives availability.
             'push' => fn () => $user !== null && WebPushConfig::configured()

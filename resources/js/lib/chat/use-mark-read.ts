@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { xsrfHeader } from '@/lib/csrf';
+import { isLive } from '@/lib/live';
 import { requestUnreadRefresh } from '@/lib/unread-refresh';
 import { nextReport, type ReportOutcome, settleReport } from './mark-read';
 
 /** A poll burst merges several messages at once; one call covers them all. */
 const DEBOUNCE_MS = 700;
+/** The most often a reader reports, which is how often the poll brought something: told at once, a lively room would have each reader report every message. */
+const REPORT_GAP_MS = 8_000;
 
 /**
  * How a response settles (mark-read.ts owns what each outcome means). 5xx and the two transient
@@ -27,10 +30,37 @@ const RETRY_MS = 5_000;
  * not patched here — the shell's own refresh owns them — and an accepted report only asks it to
  * re-read now (lib/unread-refresh.ts).
  */
-export function useMarkRead(readUrl: string, newestRenderedId: number | undefined, active: boolean) {
+export function useMarkRead(readUrl: string, newestRenderedId: number | undefined, active: boolean, topic?: string) {
     const acked = useRef(0);
     const pending = useRef<number | null>(null);
     const inFlight = useRef(false);
+    const reportedAt = useRef(-Infinity);
+    // Set while a report waits for the gap, which only a page told by the hub has.
+    const heldBack = useRef(false);
+
+    // What was held back goes out as the reader leaves, by the page or the tab.
+    useEffect(() => {
+        const last = () => {
+            const id = pending.current;
+            if (id !== null && heldBack.current) {
+                pending.current = null;
+                void fetch(readUrl, {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: { ...xsrfHeader(), 'Content-Type': 'application/json', Accept: 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ messageId: id }),
+                }).catch(() => {});
+            }
+        };
+        const hidden = () => document.visibilityState === 'hidden' && last();
+        document.addEventListener('visibilitychange', hidden);
+
+        return () => {
+            document.removeEventListener('visibilitychange', hidden);
+            last();
+        };
+    }, [readUrl]);
 
     useEffect(() => {
         pending.current = active ? nextReport(newestRenderedId, acked.current) : null;
@@ -61,6 +91,8 @@ export function useMarkRead(readUrl: string, newestRenderedId: number | undefine
             }
 
             inFlight.current = true;
+            reportedAt.current = Date.now();
+            heldBack.current = false;
             let outcome: ReportOutcome;
             try {
                 const response = await fetch(readUrl, {
@@ -91,7 +123,9 @@ export function useMarkRead(readUrl: string, newestRenderedId: number | undefine
         };
 
         if (pending.current !== null) {
-            arm(DEBOUNCE_MS);
+            const gap = topic !== undefined && isLive(topic) ? reportedAt.current + REPORT_GAP_MS - Date.now() : 0;
+            heldBack.current = gap > DEBOUNCE_MS;
+            arm(Math.max(DEBOUNCE_MS, gap));
         }
         document.addEventListener('visibilitychange', flush);
 
@@ -102,5 +136,5 @@ export function useMarkRead(readUrl: string, newestRenderedId: number | undefine
             }
             document.removeEventListener('visibilitychange', flush);
         };
-    }, [active, readUrl, newestRenderedId]);
+    }, [active, readUrl, newestRenderedId, topic]);
 }

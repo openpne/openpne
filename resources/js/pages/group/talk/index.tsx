@@ -161,7 +161,7 @@ export default function GroupTalkIndex() {
         }),
         [group.id, reactionsVersion],
     );
-    const stream = useChatStream(endpoints, page, reactionEndpoints);
+    const stream = useChatStream(endpoints, page, reactionEndpoints, `room/${group.id}`);
     const messages = stream.messages;
     const streamSend = stream.send;
     const generation = stream.generation;
@@ -170,7 +170,7 @@ export default function GroupTalkIndex() {
 
     // Reported only from the foot of the live window (docs/internals/group-talk.md, "Mark-read is
     // client-named, server-resolved, and monotonic").
-    useMarkRead(`/groups/${group.id}/talk/read`, messages[messages.length - 1]?.id, isMember && position.atEnd);
+    useMarkRead(`/groups/${group.id}/talk/read`, messages[messages.length - 1]?.id, isMember && position.atEnd, `room/${group.id}`);
 
     // The line and the banner below come off the render-time snapshot, which only the reload after a
     // history restore rewrites (docs/internals/group-talk.md, "The divider is a snapshot, and the

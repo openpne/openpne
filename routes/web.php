@@ -115,6 +115,7 @@ use App\Http\Middleware\NoStore;
 use App\Http\Middleware\RedirectOpenpne2Urls;
 use App\Http\Middleware\RequireReauthLogin;
 use App\Http\Middleware\SetLocale;
+use App\Live\LiveTicketController;
 use App\Mcp\OAuth\ApproveController;
 use App\Mcp\OAuth\AuthorizeController;
 use App\Mcp\OAuth\ConsentPage;
@@ -602,6 +603,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     // Shell-wide, not notification-owned, so it carries no unit gate (docs/internals/notifications.md).
     Route::get('/unread-counts', [UnreadCountsController::class, 'show'])->name('unread.counts');
+
+    Route::get('/live/ticket', LiveTicketController::class)->name('live.ticket');
 
     // No unit owns the issues: each band inside one is gated by its own unit as it renders
     // (docs/internals/home-issues.md).

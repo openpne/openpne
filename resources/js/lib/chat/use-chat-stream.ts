@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { xsrfHeader } from '@/lib/csrf';
 import { consumeHistoryRestore } from '@/lib/history-restore';
+import { isLive, onLive } from '@/lib/live';
 import { raiseHttpFailure, raiseUnanswered } from '@/lib/http-exception';
 import { focused } from '@/lib/return-focus';
 import {
@@ -29,6 +30,8 @@ import type { ReactionOp } from '../reactions/overlay.ts';
 import type { ChatPage, ChatStreamRow } from './types';
 
 const POLL_MS = 8_000;
+/** While the hub tells of what is new, the poll is only there for what it missed. */
+const LIVE_POLL_MS = 60_000;
 
 /**
  * `messages` is handed the keyset query, empty for the newest page. The write endpoints are
@@ -69,7 +72,7 @@ export class SendFailed extends Error {
  * not refresh on return — the moment a stale chat is seen. This hook owns the network and nothing
  * else: what arrives is folded in by the pure merges in stream-state.ts.
  */
-export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndpoints, page: ChatPage<M>, reactions?: ChatReactions) {
+export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndpoints, page: ChatPage<M>, reactions?: ChatReactions, topic?: string) {
     const [state, setState] = useState<ChatStreamState<M>>(() => initial(page, reactions?.initialVersion));
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [loadingNewer, setLoadingNewer] = useState(false);
@@ -211,7 +214,18 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         };
 
         pollNow.current = poll;
-        const timer = setInterval(poll, POLL_MS);
+        let polledAt = Date.now();
+        const tick = () => {
+            if (topic === undefined || !isLive(topic) || Date.now() - polledAt >= LIVE_POLL_MS - 1_000) {
+                polledAt = Date.now();
+                poll();
+            }
+        };
+        const timer = setInterval(tick, POLL_MS);
+        const unlisten = topic === undefined ? undefined : onLive(topic, () => {
+            polledAt = Date.now();
+            poll();
+        });
         // Returning to the tab is when a stale conversation is seen, so refresh then too; a bfcache
         // return remounts nothing, so this listener is also what answers it.
         document.addEventListener('visibilitychange', poll);
@@ -225,10 +239,11 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         return () => {
             pollNow.current = () => {};
             clearInterval(timer);
+            unlisten?.();
             document.removeEventListener('visibilitychange', poll);
             polling.current?.abort();
         };
-    }, [fetchPage, fold]);
+    }, [fetchPage, fold, topic]);
 
     const loadOlder = useCallback(async () => {
         const boundary = oldestBoundary(stateRef.current);

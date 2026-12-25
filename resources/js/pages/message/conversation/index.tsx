@@ -42,7 +42,7 @@ interface ConversationProps extends PageProps {
 export default function MessageConversation() {
     const t = useT();
     const date = useDateFormat();
-    const { counterpart, page, anchor, unreadSnapshot, canSend, stickers } = usePage<ConversationProps>().props;
+    const { counterpart, page, anchor, unreadSnapshot, canSend, stickers, auth } = usePage<ConversationProps>().props;
     // A departed member leaves no id to key a conversation by, so every one of them is addressed by
     // the bucket's own literal.
     const path = `/messages/${counterpart?.id ?? 'withdrawn'}`;
@@ -52,7 +52,7 @@ export default function MessageConversation() {
         () => ({ messages: (query: string) => `${path}/messages${query}`, send: canSend ? path : undefined }),
         [path, canSend],
     );
-    const stream = useChatStream(endpoints, page);
+    const stream = useChatStream(endpoints, page, undefined, auth.user ? `member/${auth.user.id}` : undefined);
     const messages = stream.messages;
     const streamSend = stream.send;
     const generation = stream.generation;
@@ -60,7 +60,7 @@ export default function MessageConversation() {
     const { atLatest, atBottom, arrivals, highlightId } = position;
 
     // Reported only from the foot of the live window (docs/internals/direct-messages.md, "Mark-read").
-    useMarkRead(`${path}/read`, messages[messages.length - 1]?.id, position.atEnd);
+    useMarkRead(`${path}/read`, messages[messages.length - 1]?.id, position.atEnd, auth.user ? `member/${auth.user.id}` : undefined);
 
     // The line and the banner below come off the render-time snapshot, which only the reload after a
     // history restore rewrites (docs/internals/direct-messages.md, "Unread").
