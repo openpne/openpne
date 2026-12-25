@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Files\ImageSpec;
 use App\Files\ImageTransform;
 use App\Files\VariantUrlSigner;
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\FileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,6 +19,8 @@ class File extends Model
 {
     /** @use HasFactory<FileFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     /** The one `explicit_visibility` value that makes a file web-readable regardless of owner. */
     public const VISIBILITY_PUBLIC = 'public';

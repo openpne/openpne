@@ -79,6 +79,26 @@ export function formatClockTime(iso: string, { locale, timeZone }: DateFormatCon
     return render(new Date(iso), iso, locale, { ...HOUR_MINUTE, timeZone });
 }
 
+/**
+ * The site's zone by name ("Japan Standard Time"), or null where the reader's device keeps the same clock at that
+ * moment (docs/internals/datetime.md, "Naming the zone"). `at` is an instant, or a wall-clock time without
+ * an offset, which the engine reads on the device's clock: the two clocks agree on it just when the site's
+ * clock then shows the same.
+ */
+export function siteZoneName(at: string, { locale, timeZone }: DateFormatContext, deviceZone?: string): string | null {
+    const date = new Date(at);
+    if (Number.isNaN(date.getTime())) {
+        return null;
+    }
+
+    const wall = { year: 'numeric', month: 'numeric', day: 'numeric', ...HOUR_MINUTE } as const;
+    if (formatter('en', { ...wall, timeZone }).format(date) === formatter('en', { ...wall, timeZone: deviceZone }).format(date)) {
+        return null;
+    }
+
+    return formatter(locale, { timeZone, timeZoneName: 'longGeneric' }).formatToParts(date).find((part) => part.type === 'timeZoneName')?.value ?? timeZone;
+}
+
 /** A calendar day with no instant attached, as the day it was stored — in every browser timezone. */
 export function formatCivilDate(value: string, { locale }: DateFormatContext, weekday = false): string {
     return render(civilToUtcInstant(value), value, locale, {

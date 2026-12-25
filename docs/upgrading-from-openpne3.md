@@ -71,9 +71,8 @@ APP_TIMEZONE=Asia/Tokyo
 - `APP_URL` is the address the site will have after the cutover, in the rehearsal too: the upgrade
   stores links that start with it.
 - `APP_TIMEZONE` is the time zone OpenPNE 3 ran in. OpenPNE 3 stored its times in that zone and the
-  upgrade copies them as they are, so under another value (`.env.example` has `UTC`) new posts are
-  stamped hours away from the migrated ones, and a later change does not correct what is already
-  stored. The dry run shows the value as `Site timezone`.
+  upgrade reads them in this one to store them in UTC, so under another value (`.env.example` has `UTC`)
+  the migrated posts are hours off, and a later change does not correct them. The dry run shows the value as `Site timezone`.
 
 Set the `MAIL_*` lines too. With `MAIL_FROM_ADDRESS` set, OpenPNE 4 sends every mail
 from that address and puts the administrator's address in Reply-To; left at the placeholder, it sends

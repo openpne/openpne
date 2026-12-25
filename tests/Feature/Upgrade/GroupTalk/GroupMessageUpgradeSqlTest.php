@@ -5,6 +5,7 @@ namespace Tests\Feature\Upgrade\GroupTalk;
 use App\Models\Group;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Steps\GroupMessageUpgrade;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsSourceActivities;
 use Tests\Concerns\SeedsSourceMembers;
@@ -39,7 +40,7 @@ class GroupMessageUpgradeSqlTest extends UpgradeSqlTestCase
 
         // 2..5 are one to four hops from the root; 6 is five and stays behind (ActivityThread::MAX_DEPTH).
         $this->assertSame([1, 2, 3, 4, 5], DB::table('group_messages')->orderBy('id')->pluck('id')->all());
-        $this->assertDatabaseHas('group_messages', ['id' => 1, 'group_id' => 5, 'member_id' => $author->id, 'in_reply_to_id' => null, 'body' => 'root', 'created_at' => '2015-05-06 07:08:09']);
+        $this->assertDatabaseHas('group_messages', ['id' => 1, 'group_id' => 5, 'member_id' => $author->id, 'in_reply_to_id' => null, 'body' => 'root', 'created_at' => Carbon::parse('2015-05-06 07:08:09')]);
         foreach ([2, 3, 4, 5] as $id) {
             $this->assertDatabaseHas('group_messages', ['id' => $id, 'group_id' => 5, 'member_id' => $other->id, 'in_reply_to_id' => 1]);
         }

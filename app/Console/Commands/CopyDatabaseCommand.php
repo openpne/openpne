@@ -3,7 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Database\DatabaseServerProbe;
+use App\Database\InstantColumns;
 use App\Database\SQLiteSchemaBuilder;
+use App\Database\TimesToUtc;
 use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Database\Connection;
@@ -34,7 +36,7 @@ class CopyDatabaseCommand extends Command
     private const DRIVERS = ['sqlite', 'mysql', 'mariadb'];
 
     /** Filled by their migration, so a new target holds rows here before anyone used it: the source's replace them. */
-    private const SEEDED = ['site_reactions'];
+    private const SEEDED = ['site_reactions', 'stored_time_conversions'];
 
     protected $signature = 'openpne:copy-database
         {--from= : Source connection (default: the app\'s own)}
@@ -105,6 +107,12 @@ class CopyDatabaseCommand extends Command
 
         if (! Schema::connection($from)->hasTable('migrations')) {
             $this->error("[{$from}] has no migrations table — it is not an OpenPNE 4 database.");
+
+            return self::FAILURE;
+        }
+
+        if (new TimesToUtc(DB::connection($from), InstantColumns::TABLES)->isUnderWay()) {
+            $this->error("The times in [{$from}] are part of the way to UTC. Finish `php artisan migrate` there first.");
 
             return self::FAILURE;
         }

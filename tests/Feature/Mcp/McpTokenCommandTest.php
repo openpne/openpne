@@ -6,11 +6,11 @@ namespace Tests\Feature\Mcp;
 
 use App\Mcp\McpAbilities;
 use App\Models\Member;
+use App\Models\Vendor\PersonalAccessToken;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Laravel\Sanctum\PersonalAccessToken;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\TestCase;
 

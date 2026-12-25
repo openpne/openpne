@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Upgrade\Member;
 
+use App\Database\StoredTime;
 use App\Models\Member;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Steps\MemberUpgrade;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
@@ -223,14 +225,14 @@ class MemberUpgradeSqlTest extends UpgradeSqlTestCase
         DB::table('sns_config')->insert(['name' => $name, 'value' => $value]);
     }
 
-    public function test_carries_last_login_from_the_typed_value_datetime_unconverted(): void
+    public function test_carries_last_login_from_the_typed_value_datetime(): void
     {
         $this->seedMember(30, 'Ivy');
         $this->seedConfig(30, 'lastLogin', '2024-05-06 07:08:09', '2024-05-06 07:08:09');
 
         $this->runUpgrade();
 
-        $this->assertSame('2024-05-06 07:08:09', DB::table('members')->where('id', 30)->value('last_login_at'));
+        $this->assertSame(StoredTime::format(Carbon::parse('2024-05-06 07:08:09')), DB::table('members')->where('id', 30)->value('last_login_at'));
     }
 
     public function test_a_last_login_with_only_the_text_copy_lands_as_null(): void
@@ -254,7 +256,7 @@ class MemberUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->runUpgrade();
 
-        $this->assertSame('2024-01-01 00:00:00', DB::table('members')->where('id', 33)->value('last_login_at'));
+        $this->assertSame(StoredTime::format(Carbon::parse('2024-01-01 00:00:00')), DB::table('members')->where('id', 33)->value('last_login_at'));
     }
 
     public function test_carries_who_invited_a_member(): void

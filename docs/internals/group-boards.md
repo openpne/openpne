@@ -118,7 +118,9 @@ code writing: the old comment path bumped `updated_at` only, and the new one nee
 ## When an event starts
 
 `open_date` is a day, and `open_time` is the optional time of day beside it, on the site's clock
-([runtime.md](runtime.md#site-timezone)). They are two columns because the day decides more than the
+([runtime.md](runtime.md#site-timezone)), kept as written and never as an instant in UTC: "19:00 on the 5th"
+is what the members agreed on, and it stays that if the site's timezone or its daylight-saving rule
+changes. They are two columns because the day decides more than the
 display: the join window and the deadline each run to the end of a day
 ([`GroupEvent`](../../app/Models/GroupEvent.php)), and a time inside `open_date` would move them. The
 time is stored as `H:i` text and not as a TIME, which MySQL answers with seconds and SQLite as written.

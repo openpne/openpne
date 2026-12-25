@@ -34,8 +34,8 @@ final class UpcomingEventCandidates
             // From the publish day's own midnight, not from the publishing instant: `open_date` is a
             // date (StoreEventRequest) and an event today is still ahead of the reader — the join
             // window runs to the day after it (GroupEvent::isClosed).
-            ->where('group_events.open_date', '>=', $now->startOfDay())
-            ->where('group_events.open_date', '<=', $now->addDays($days))
+            ->where('group_events.open_date', '>=', $now->startOfDay()->toDateTimeString())
+            ->where('group_events.open_date', '<=', $now->addDays($days)->toDateTimeString())
             ->withCount(['comments', 'participants'])
             ->orderBy('group_events.open_date')
             // An event without a time leads its day: null sorts first on every engine served.

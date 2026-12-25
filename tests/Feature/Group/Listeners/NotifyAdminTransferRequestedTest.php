@@ -8,9 +8,9 @@ use App\Features\Group\Events\AdminTransferRequested;
 use App\Listeners\Group\NotifyAdminTransferRequested;
 use App\Models\Group;
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\Group\AdminTransferRequestedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 

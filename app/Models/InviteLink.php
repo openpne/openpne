@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
@@ -25,6 +26,7 @@ use Illuminate\Support\Carbon;
 class InviteLink extends Model
 {
     use MassPrunable;
+    use StoresTimesInUtc;
 
     /** Days a link may be made to last, the default first. */
     public const DAYS = [7, 1, 30];

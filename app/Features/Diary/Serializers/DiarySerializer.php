@@ -2,6 +2,7 @@
 
 namespace App\Features\Diary\Serializers;
 
+use App\Database\StoredTime;
 use App\Features\Diary\DiaryCommentThread;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Member\Serializers\MemberRefSerializer;
@@ -17,7 +18,6 @@ use App\Models\Member;
 use App\Support\BodyFormat;
 use App\Support\BodyRenderer;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -60,7 +60,7 @@ class DiarySerializer
      */
     public static function commented(Diary $diary): array
     {
-        return [...self::summary($diary), 'createdAt' => Carbon::parse($diary->last_comment_time)->toIso8601String()];
+        return [...self::summary($diary), 'createdAt' => StoredTime::parse($diary->last_comment_time)->toIso8601String()];
     }
 
     /**

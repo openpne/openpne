@@ -6,10 +6,10 @@ namespace App\Features\Member;
 
 use App\Models\Member;
 use App\Models\SecondFactorUndo;
+use App\Models\Vendor\Passkey;
 use App\Support\UserAgentLabel;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
-use Laravel\Passkeys\Passkey;
 use SensitiveParameter;
 
 /** See docs/internals/security.md, "Taking back a registration". */

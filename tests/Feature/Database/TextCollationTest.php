@@ -72,6 +72,7 @@ class TextCollationTest extends TestCase
         'second_factor_undos(token_hash)' => 'machine',
         'sessions(id)' => 'machine',
         'sns_settings(key)' => 'constant',
+        'stored_time_conversions(table_name,column_name)' => 'constant',
         'term_overrides(name,locale)' => 'constant',
     ];
 

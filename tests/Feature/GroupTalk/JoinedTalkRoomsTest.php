@@ -316,7 +316,7 @@ class JoinedTalkRoomsTest extends TalkTestCase
         $this->assertSame($small, $this->queryCount($many), 'the page grew a query per room');
         $this->assertSame(5, $small, 'count, page, group images, message bodies, their authors');
 
-        DB::table('group_members')->update(['talk_read_at' => '2026-08-14 09:00:00']);
+        DB::table('group_members')->update(['talk_read_at' => Carbon::parse('2026-08-14 09:00:00')]);
         $this->assertSame(6, $this->queryCount($one), 'the unread counts');
         $this->assertSame(6, $this->queryCount($many), 'the unread counts cost a query per room');
     }

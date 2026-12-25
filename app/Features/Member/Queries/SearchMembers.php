@@ -313,9 +313,9 @@ class SearchMembers
                 ->from('member_profiles')
                 ->whereColumn('member_profiles.member_id', 'members.id')
                 ->where('member_profiles.profile_id', $birthday->getKey())
-                ->where('member_profiles.value_datetime', '<=', $upper);
+                ->where('member_profiles.value_datetime', '<=', $upper->toDateTimeString());
             if ($lower !== null) {
-                $sub->where('member_profiles.value_datetime', '>=', $lower);
+                $sub->where('member_profiles.value_datetime', '>=', $lower->toDateTimeString());
             }
         });
 

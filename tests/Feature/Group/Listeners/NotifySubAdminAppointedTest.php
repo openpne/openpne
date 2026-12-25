@@ -8,9 +8,9 @@ use App\Features\Group\Events\SubAdminAppointed;
 use App\Listeners\Group\NotifySubAdminAppointed;
 use App\Models\Group;
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\Group\SubAdminAppointedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 

@@ -413,7 +413,8 @@ same way. Three things are an event's own:
 - **The list starts from what is ahead** ([`UpcomingGroupEvents`](../../app/Features/GroupEvent/Queries/UpcomingGroupEvents.php)),
   the soonest first, since that is what an agent is asked. The screens' order, by activity, is `sort=active`.
 - **The day and the time stay apart**, as they are stored ([group-boards.md](group-boards.md#when-an-event-starts)):
-  `date` is a day and never an instant, and `startTime` null beside a `dateNote` is an event whose time was
+  `date` is a day and never an instant, `timezone` names the zone it and `startTime` are in (the offset of
+  `createdAt` may be another in a zone with summer time), and `startTime` null beside a `dateNote` is an event whose time was
   written in words. `ended` and `deadlinePassed` are the event page's own answers.
 - **Who takes part is shown to whoever may read the event**, as its member list is, up to
   `MAX_PARTICIPANTS` names beside the exact count.
@@ -455,9 +456,8 @@ for good: a save that failed, a comment deleted. It is a stop, not a filter, so 
 after `FORGET_SECONDS`; at the shorter age it would let a younger comment out past a slow save. The seconds are a margin over
 measured save times, not a bound: a commit
 slower than the wait, or a stamp from a server whose clock lags, can still be stepped over, and a
-clock set back (the end of daylight saving in the site timezone, [runtime.md](runtime.md#site-timezone))
-lengthens the wait by the repeated hour, for the cut-off is
-compared with `created_at` as stored wall-clock text, read from PHP's clock rather than the database's.
+server's clock set back lengthens the wait, for the cut-off is compared with the stored `created_at`,
+read from PHP's clock rather than the database's. Both are in UTC, so the end of daylight saving does nothing.
 A database that hands ids out in steps, as a cluster with several writers does, has a gap below every
 row, so there each comment waits the full time.
 

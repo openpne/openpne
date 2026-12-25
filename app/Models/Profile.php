@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use App\Services\PresetProfileService;
 use App\Support\Visibility;
 use App\Support\VisibilityChoices;
@@ -20,6 +21,8 @@ class Profile extends Model
 {
     /** @use HasFactory<ProfileFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     /** The lang codes OpenPNE 3's Doctrine I18n tables use. */
     private const TRANSLATION_LANG = ['ja' => 'ja_JP', 'en' => 'en'];

@@ -6,6 +6,7 @@ use App\Files\PostAttachments;
 use App\Models\Concerns\HasLinkCard;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\GroupMessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -22,6 +23,7 @@ class GroupMessage extends Model
     use HasLinkCard;
     use HasPoll;
     use HasReactions;
+    use StoresTimesInUtc;
 
     protected function casts(): array
     {

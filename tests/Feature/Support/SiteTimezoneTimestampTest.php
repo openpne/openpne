@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Support;
 
+use App\Database\StoredTime;
 use App\Features\Auth\Actions\CompleteRegistration;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Features\Block\Actions\BlockMember;
@@ -108,7 +109,7 @@ class SiteTimezoneTimestampTest extends TestCase
 
         $this->assertCount($expectedRows, $stamps);
         foreach ($stamps as $stamp) {
-            $this->assertSame(self::FROZEN, Carbon::parse($stamp)->format('Y-m-d H:i:s'));
+            $this->assertSame(self::FROZEN, StoredTime::parse($stamp)->toDateTimeString());
         }
     }
 }

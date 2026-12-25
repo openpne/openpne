@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Features\Home\HomeIssueSection;
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\HomeIssueItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,6 +21,8 @@ class HomeIssueItem extends Model
 {
     /** @use HasFactory<HomeIssueItemFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     protected function casts(): array
     {

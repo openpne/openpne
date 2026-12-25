@@ -239,7 +239,8 @@ Group events, with when and where each is held, its deadline and how many take p
   - `title` (string)
   - `excerpt` (string)
   - `date` (string): The day it is held, as YYYY-MM-DD.
-  - `startTime` (string or null): HH:MM on the site's clock, whose offset createdAt carries; null when none was set, and then dateNote may say it.
+  - `startTime` (string or null): HH:MM on the clock of timezone; null when none was set, and then dateNote may say it.
+  - `timezone` (string): The site's zone as an IANA name, which date, startTime and applicationDeadline are in.
   - `dateNote` (string or null): What was written beside the date; list-events shortens a long one, and a long place.
   - `place` (string or null)
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
@@ -884,7 +885,8 @@ One group event — when and where it is held, its deadline and capacity, its wh
       - `count` (integer)
       - `mine` (boolean): Whether you chose it.
   - `date` (string): The day it is held, as YYYY-MM-DD.
-  - `startTime` (string or null): HH:MM on the site's clock, whose offset createdAt carries; null when none was set, and then dateNote may say it.
+  - `startTime` (string or null): HH:MM on the clock of timezone; null when none was set, and then dateNote may say it.
+  - `timezone` (string): The site's zone as an IANA name, which date, startTime and applicationDeadline are in.
   - `dateNote` (string or null): What was written beside the date; list-events shortens a long one, and a long place.
   - `place` (string or null)
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.

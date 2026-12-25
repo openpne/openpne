@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications\Queries;
 
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\FeatureNotificationMap;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Notifications\DatabaseNotification;
 
 /**
  * The rows themselves are never touched: mark-all-read runs through this too, so a hidden row is still

@@ -12,9 +12,9 @@ use App\Features\Friend\FriendActionMessage;
 use App\Features\Notifications\Queries\ListNotificationCenterRows;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 
 /**

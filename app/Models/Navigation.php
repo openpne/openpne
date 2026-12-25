@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\DB;
  */
 class Navigation extends Model
 {
+    use StoresTimesInUtc;
+
     /** Mobile, smartphone and backend types are out of Classic's scope. */
     public const TYPES = ['insecure_global', 'secure_global', 'default', 'friend', 'group'];
 

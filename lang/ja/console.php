@@ -234,7 +234,7 @@ return [
         'name' => 'サイトの名前',
         'name_hint' => '管理画面で名前を設定するまで、これを表示します',
         'timezone' => 'タイムゾーン',
-        'timezone_hint' => 'あとから変えると、保存済みのすべての時刻がずれます',
+        'timezone_hint' => 'サイトに表示する時刻の基準です',
         'timezone_unknown' => 'タイムゾーンの名前ではありません(Asia/Tokyo、UTC など)。',
         'db' => 'データベース',
         'db_sqlite' => 'SQLite(openpne-data/ の中のファイル)',

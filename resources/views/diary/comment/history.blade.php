@@ -16,7 +16,7 @@
             <x-classic.pager :paginator="$diaries" />
             @foreach ($diaries as $diary)
                 <dl>
-                    <dt>{{ \App\Support\LocalizedDate::dateTime(\Illuminate\Support\Carbon::parse($diary->last_comment_time)) }}</dt>
+                    <dt>{{ \App\Support\LocalizedDate::dateTime(\App\Database\StoredTime::parse($diary->last_comment_time)) }}</dt>
                     <dd><a href="{{ \App\Features\Diary\DiaryTitle::showUrl($diary) }}">{{ \App\Features\Diary\DiaryTitle::withCount($diary) }}</a> ({{ $diary->member->name }}<x-classic.ai-mark :is-ai="$diary->member->isAiAccount()" />)</dd>
                 </dl>
             @endforeach

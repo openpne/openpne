@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Casts\CivilDate;
 use App\Files\PostAttachments;
 use App\Models\Concerns\CarriesLinkCards;
 use App\Models\Concerns\HasLinkCards;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
+use App\Models\Concerns\StoresTimesInUtc;
 use App\Support\BodyFormat;
 use Database\Factories\GroupEventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -25,6 +27,7 @@ class GroupEvent extends Model implements CarriesLinkCards
     use HasLinkCards;
     use HasPoll;
     use HasReactions;
+    use StoresTimesInUtc;
 
     protected function casts(): array
     {
@@ -32,8 +35,8 @@ class GroupEvent extends Model implements CarriesLinkCards
             'link_card_synced_at' => 'datetime',
             'bumped_at' => 'datetime',
             'edited_at' => 'datetime',
-            'open_date' => 'datetime',
-            'application_deadline' => 'datetime',
+            'open_date' => CivilDate::class,
+            'application_deadline' => CivilDate::class,
             'capacity' => 'integer',
             'format' => BodyFormat::class,
         ];

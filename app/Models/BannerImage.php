@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\BannerImageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,8 @@ class BannerImage extends Model
 {
     /** @use HasFactory<BannerImageFactory> */
     use HasFactory;
+
+    use StoresTimesInUtc;
 
     /** @return BelongsTo<File, $this> */
     public function file(): BelongsTo

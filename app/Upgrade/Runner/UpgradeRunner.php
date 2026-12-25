@@ -626,7 +626,7 @@ final class UpgradeRunner
         if ($difference !== null) {
             return new ResumeVerdict(
                 ResumeVerdict::BLOCKED,
-                "the upgrade state was written under a different set of steps: {$difference}, so it cannot be resumed — ".self::RESTART_ADVICE,
+                "the upgrade state was written under a different set of steps: {$difference}, so it cannot be resumed — ".self::RESTART_ADVICE.self::zoneAdvice($metadata),
                 trim(explode(' ', $difference)[0], '`'),
             );
         }
@@ -684,6 +684,19 @@ final class UpgradeRunner
         return [new PasswordWrap, new ActivityTemplateTransform, new EmojiTransform, new SitePolicyMarkdownTransform, new OperatorMarkdownTransform, new TalkReadCursorBackfill, new BoardBumpBackfill, new IdSequenceCarryover, new ClassicThemeSelection, new RegistrationModeSelection, new FileBinMigration];
     }
 
+    /**
+     * The steps read OpenPNE 3's times in the site's zone, so another zone makes other steps of them.
+     *
+     * @param  array<string, mixed>  $metadata  what a run left
+     */
+    public static function zoneAdvice(array $metadata): string
+    {
+        $ranIn = $metadata['timezone'] ?? null;
+        $now = config('app.timezone');
+
+        return $ranIn === null || $ranIn === $now ? '' : ". It ran with APP_TIMEZONE={$ranIn}, and .env has {$now} now: put {$ranIn} back first";
+    }
+
     /** Creates the epoch row with this run's manifest when the state is fresh; an existing row is this build's (the verdict said so). */
     private function stampRun(): void
     {
@@ -694,7 +707,7 @@ final class UpgradeRunner
         UpgradeState::create([
             'step_key' => self::EPOCH_KEY,
             'status' => UpgradeState::STATUS_COMPLETED,
-            'metadata' => ['epoch' => self::NAMING_EPOCH, 'manifest' => $this->manifest(), 'release' => ReleaseMarker::sha(), 'stamped_at' => now()->toIso8601String()],
+            'metadata' => ['epoch' => self::NAMING_EPOCH, 'manifest' => $this->manifest(), 'release' => ReleaseMarker::sha(), 'timezone' => config('app.timezone'), 'stamped_at' => now()->toIso8601String()],
             'finished_at' => now(),
         ]);
     }
@@ -717,6 +730,7 @@ final class UpgradeRunner
                 'verified' => $verified,
                 'manifest_hash' => $verified ? $stored->hash() : null,
                 'release' => $verified ? ($marker->metadata['release'] ?? null) : null,
+                'timezone' => $verified ? ($marker->metadata['timezone'] ?? null) : null,
                 'completed_at' => now()->toIso8601String(),
             ],
         ]);

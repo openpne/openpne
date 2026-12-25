@@ -7,6 +7,7 @@ use App\Models\Concerns\CarriesLinkCards;
 use App\Models\Concerns\HasLinkCards;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
+use App\Models\Concerns\StoresTimesInUtc;
 use App\Support\BodyFormat;
 use Database\Factories\GroupTopicFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -24,6 +25,7 @@ class GroupTopic extends Model implements CarriesLinkCards
     use HasLinkCards;
     use HasPoll;
     use HasReactions;
+    use StoresTimesInUtc;
 
     protected function casts(): array
     {

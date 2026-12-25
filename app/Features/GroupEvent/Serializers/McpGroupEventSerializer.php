@@ -93,13 +93,14 @@ class McpGroupEventSerializer
         ];
     }
 
-    /** @return array{date: string, startTime: string|null, dateNote: string|null, place: string|null, applicationDeadline: string|null, deadlinePassed: bool, capacity: int|null, ended: bool} */
+    /** @return array{date: string, startTime: string|null, timezone: string, dateNote: string|null, place: string|null, applicationDeadline: string|null, deadlinePassed: bool, capacity: int|null, ended: bool} */
     private static function arrangements(GroupEvent $event): array
     {
         return [
             // Days and a time of day on the site's clock, never instants: an ISO midnight could name another day elsewhere.
             'date' => $event->open_date->format('Y-m-d'),
             'startTime' => $event->open_time,
+            'timezone' => config('app.timezone'),
             'dateNote' => self::written($event->open_date_comment),
             'place' => self::written($event->area),
             'applicationDeadline' => $event->application_deadline?->format('Y-m-d'),
@@ -173,7 +174,8 @@ class McpGroupEventSerializer
     {
         return [
             'date' => $schema->string()->required()->description('The day it is held, as YYYY-MM-DD.'),
-            'startTime' => $schema->string()->nullable()->required()->description('HH:MM on the site\'s clock, whose offset createdAt carries; null when none was set, and then dateNote may say it.'),
+            'startTime' => $schema->string()->nullable()->required()->description('HH:MM on the clock of timezone; null when none was set, and then dateNote may say it.'),
+            'timezone' => $schema->string()->required()->description('The site\'s zone as an IANA name, which date, startTime and applicationDeadline are in.'),
             'dateNote' => $schema->string()->nullable()->required()->description('What was written beside the date; list-events shortens a long one, and a long place.'),
             'place' => $schema->string()->nullable()->required(),
             'applicationDeadline' => $schema->string()->nullable()->required()->description('The last day to join, as YYYY-MM-DD.'),

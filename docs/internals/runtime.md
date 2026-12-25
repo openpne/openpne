@@ -35,17 +35,32 @@ access token at once; clients recover by refreshing.
 
 ## Site timezone
 
-`APP_TIMEZONE` is the site's single clock. There is no per-member timezone: stored wall-clock time
-and displayed wall-clock time are the same value read in the same zone, on both surfaces. An
-administrator invite's expiry holds Unix seconds instead: it is an elapsed time that a
-daylight-saving change must not stretch or shrink
-([administrators.md](administrators.md#inviting-an-administrator)). The value must be a canonical
+`APP_TIMEZONE` is the site's single clock: every time is shown and typed in it, on both surfaces, and it
+decides whose midnight "today" ends at. There is no per-member timezone. The value must be a canonical
 IANA name and is validated at boot (`App\Support\SiteTimezone`), because `date_default_timezone_set`
 only warns on a name it cannot use, leaving the previous zone silently in effect.
 
-That makes it a **deployment-time setting, not a runtime one**. Changing it on a live site does not
-re-render existing rows into the new zone — it reinterprets them, so every timestamp already stored
-silently shifts meaning. Set it before the first write and treat a later change as a data migration.
+**The database holds instants in UTC.** A wall clock is no place to keep one: at the end of daylight
+saving an hour comes twice, and the zone would have to be known to read a row at all. PHP's default zone
+stays the site's, so the code reads and prints site time with plain Carbon, and the turn to UTC and back
+happens at the two edges:
+
+- **To the database**: the connection turns every `DateTimeInterface` bound to a query into UTC
+  (`App\Database\BindsTimesInUtc`), and so does a model's `fromDateTime()`. Bind the object, never a string
+  formatted from it.
+- **From it**: a model's date attributes come out on the site's clock (`App\Models\Concerns\StoresTimesInUtc`,
+  which every model uses, the packages' ones through `App\Models\Vendor`). A query that reads the column
+  without a model gets a string, which `App\Database\StoredTime::parse()` reads. `php artisan queue:failed`
+  is Laravel's own and prints that string: its times are UTC.
+- **In SQL**, a day or a month of an instant is the site's only after `App\Database\ZoneShift` has moved it
+  (`MemberDiaryMonthlyCounts`). It writes the offsets into the statement, since a MySQL server need not
+  have its timezone tables loaded.
+
+Not instants, and so kept as written: birthdays, an event's day, start time and deadline, an issue's day
+(`App\Casts\CivilDate`). An event at 19:00 stays at 19:00 if the site's timezone is changed, while a post shows
+the moment it was written on the new clock. A poll's deadline is an instant: it has to pass at one moment.
+`App\Database\InstantColumns` lists the columns that hold an instant, and a test asks that each `DATETIME` is
+in it or named as something else.
 
 1. **The application stamps its own timestamps.** No connection timezone is configured, so the
    database clock is UTC on SQLite and the server's zone on MySQL — a row the app did not stamp
@@ -67,24 +82,44 @@ silently shifts meaning. Set it before the first write and treat a later change 
    convenience and must stay non-essential**: `title` on a non-interactive element reaches neither
    the keyboard nor assistive technology, so anything a reader needs in order to act belongs in the
    visible text or `dateTime`.
-3. **Instants and civil dates are different types.** An event's open date is a `Y-m-d` calendar day
+3. **Instants and civil dates are different types on the client too.** An event's open date is a `Y-m-d` calendar day
    with no instant attached; reading one as an instant shifts it a day for viewers west of UTC. The
    client has separate formatters and will render a misrouted value verbatim rather than shift it.
 4. **Times are stored as `DATETIME`, never `TIMESTAMP`.** MySQL converts a `TIMESTAMP` through the
    connection's `time_zone` on every read and write and refuses a value outside 1970 to 2038-01-19
-   UTC; a `DATETIME` keeps the wall-clock value as written. A schema test on the MySQL lane
+   UTC; a `DATETIME` keeps the value as written. A schema test on the MySQL lane
    (`DateTimeColumnTypeTest`) fails on any `TIMESTAMP` column.
+
+### The move to UTC
+
+Up to 4.0.0-alpha.5 the database held the site's wall clock. One migration
+(`2026_12_27_000001_store_times_in_utc`) moved it, and its parts are kept for sites that come from there:
+
+- **It can be cut off and run again.** `App\Database\StoredTimeConversion` moves 20,000 rows to a transaction
+  and writes how far each column got into `stored_time_conversions` in the same one, so nothing moves twice.
+  The site is in maintenance mode meanwhile, and stays there after a run that was cut off.
+- **The zone the times are read in** is `APP_TIMEZONE`, or `OPENPNE_STORED_TIMEZONE` where the two differ.
+  It is written down when the move begins, and one begun goes on in that zone whatever `.env` says by then. A
+  database whose newest time lies ahead of now is refused before anything changes. Times that read as too
+  old cannot be told from a quiet site, so `openpne:stored-times` shows the newest one beforehand.
+- **The migrations before it** wrote the site's clock, and still have to on a site that runs them now:
+  `StoredTime` reads and writes the old way during `migrate` until this one has run.
+- **An hour that came twice** is read as its first pass, since nothing says which it was: those rows can be an
+  hour off in a zone with daylight saving. One that the clocks skipped is read as PHP reads it.
+- **`file_bin` is not moved.** Nothing reads its times, and rewriting its rows would write every uploaded
+  file into the binary log.
+- **Back**: `migrate:rollback` moves every column that was moved back to the zone it was read in, and says so
+  when that is not `APP_TIMEZONE` any more.
+
+A table that a later release adds holds UTC from the start. It is added to `InstantColumns` with its columns,
+and nothing is taken out of there: a site that updates across the move needs the whole list.
 
 ### Upgrading from OpenPNE 3
 
-OpenPNE 3 stores `DATETIME` as its server's wall clock, and the upgrade copies those values through
-unchanged. So `APP_TIMEZONE` must already name the zone that OpenPNE 3 ran in **before** the upgrade
-runs — otherwise every migrated timestamp is off by the difference.
-
-There is deliberately no migration that shifts existing rows. Once a database holds both migrated
-OpenPNE 3 wall-clock values and rows OpenPNE 4 wrote under a different zone, the values alone cannot
-say which is which, and a blanket shift would corrupt one of the two sets. Set the zone first; a
-database that already mixed them needs a re-import, not a conversion.
+OpenPNE 3 stores `DATETIME` as its server's wall clock. The upgrade reads those values in `APP_TIMEZONE` and
+stores them in UTC (`App\Upgrade\InsertSelectCompiler`), so `APP_TIMEZONE` must already name the zone that
+OpenPNE 3 ran in **before** the upgrade runs: otherwise every migrated timestamp is off by the difference. A
+wrong one is corrected by running the upgrade again from the source, not by changing the value.
 
 ## Reverse proxy & HTTPS
 

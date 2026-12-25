@@ -9,11 +9,15 @@ use App\Support\Visibility;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Steps\DiaryUpgrade;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SetsSiteTimezone;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
 class DiaryUpgradeSqlTest extends UpgradeSqlTestCase
 {
+    use SetsSiteTimezone;
+
     protected function sourceTables(): array
     {
         return ['diary'];
@@ -30,9 +34,24 @@ class DiaryUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertDatabaseHas('diaries', [
             'id' => 4321,
             'member_id' => $owner->getKey(),
-            'created_at' => '2018-03-04 12:34:56',
-            'updated_at' => '2019-06-07 01:02:03',
+            'created_at' => Carbon::parse('2018-03-04 12:34:56'),
+            'updated_at' => Carbon::parse('2019-06-07 01:02:03'),
         ]);
+    }
+
+    /** Raw strings on both sides: what OpenPNE 3's clock showed, and what the database holds. */
+    public function test_a_time_on_the_old_servers_clock_lands_in_utc(): void
+    {
+        $this->siteIn('America/New_York');
+        $owner = Member::factory()->create();
+        $this->seedSourceDiary(1, $owner->getKey(), ['created_at' => '2018-03-04 12:34:56', 'updated_at' => '2018-07-04 12:34:56']);
+
+        $this->runUpgrade();
+
+        $this->assertEquals(
+            (object) ['created_at' => '2018-03-04 17:34:56', 'updated_at' => '2018-07-04 16:34:56'],
+            DB::table('diaries')->where('id', 1)->first(['created_at', 'updated_at']),
+        );
     }
 
     /** Both values are outside what a TIMESTAMP column accepts. */
@@ -45,8 +64,8 @@ class DiaryUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->assertDatabaseHas('diaries', [
             'id' => 1,
-            'created_at' => '1960-01-01 00:00:00',
-            'updated_at' => '2040-01-01 00:00:00',
+            'created_at' => Carbon::parse('1960-01-01 00:00:00'),
+            'updated_at' => Carbon::parse('2040-01-01 00:00:00'),
         ]);
     }
 

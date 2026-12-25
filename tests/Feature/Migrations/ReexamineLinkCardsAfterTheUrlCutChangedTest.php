@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Migrations;
 
+use App\Database\StoredTime;
 use App\Models\Concerns\HasLinkCard;
 use App\Models\Diary;
 use App\Models\GroupMessage;
@@ -67,7 +68,7 @@ class ReexamineLinkCardsAfterTheUrlCutChangedTest extends TestCase
         $this->assertSame($card->id, (int) $row($withCard)->link_card_id);
         $this->assertSame($card->id, (int) $row($post)->link_card_id);
         foreach ([$withCard, $withoutCard, $noUrl, $unexamined, $post, $message] as $record) {
-            $this->assertSame($updated->toDateTimeString(), (string) $row($record)->updated_at);
+            $this->assertSame(StoredTime::format($updated), (string) $row($record)->updated_at);
         }
     }
 

@@ -6,6 +6,7 @@ use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Runner\UploadFileOwnerPreflight;
 use App\Upgrade\Runner\Warning;
 use App\Upgrade\Steps\FileUpgrade;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsSourceMembers;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
@@ -69,8 +70,8 @@ class FileUpgradeSqlTest extends UpgradeSqlTestCase
             'explicit_visibility' => null,
             'related_entity_type' => null,
             'related_entity_id' => null,
-            'created_at' => '2017-01-02 03:04:05',
-            'updated_at' => '2018-02-03 04:05:06',
+            'created_at' => Carbon::parse('2017-01-02 03:04:05'),
+            'updated_at' => Carbon::parse('2018-02-03 04:05:06'),
         ]);
     }
 

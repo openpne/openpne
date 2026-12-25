@@ -8,6 +8,7 @@ use App\Upgrade\Steps\FriendRequestUpgrade;
 use App\Upgrade\Steps\FriendshipUpgrade;
 use App\Upgrade\Steps\MemberBlockUpgrade;
 use App\Upgrade\UpgradeStep;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsSourceMembers;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
@@ -61,7 +62,7 @@ class RelationGraphUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertDatabaseHas('friendships', [
             'member_id' => $a->id,
             'friend_id' => $b->id,
-            'created_at' => '2017-08-09 10:11:12',
+            'created_at' => Carbon::parse('2017-08-09 10:11:12'),
         ]);
     }
 

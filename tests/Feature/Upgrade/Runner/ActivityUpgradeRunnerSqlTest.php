@@ -15,6 +15,7 @@ use App\Upgrade\Steps\TimelinePostUpgrade;
 use App\Upgrade\Steps\TimelineReplyUpgrade;
 use App\Upgrade\UpgradeStep;
 use App\Upgrade\Verify\UpgradeVerifier;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Tests\Concerns\SeedsSourceActivities;
@@ -70,7 +71,7 @@ class ActivityUpgradeRunnerSqlTest extends UpgradeSqlTestCase
         // The template row is the group's latest message and is dated after the run: without the
         // backfill the reader's default cursor would leave it unread.
         $this->assertSame(0, app(TalkUnreadSnapshot::class)(Group::findOrFail(5), $reader)['count']);
-        $this->assertDatabaseHas('group_members', ['group_id' => 5, 'member_id' => $reader->id, 'talk_read_at' => $tomorrow, 'talk_read_message_id' => 1]);
+        $this->assertDatabaseHas('group_members', ['group_id' => 5, 'member_id' => $reader->id, 'talk_read_at' => Carbon::parse($tomorrow), 'talk_read_message_id' => 1]);
 
         $this->assertStringContainsString("PASS talk_read_cursor: every membership is read up to its group's migrated talk", $this->verify());
 

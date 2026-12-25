@@ -11,8 +11,8 @@ use App\Mcp\McpAbilities;
 use App\Mcp\OAuth\Connections;
 use App\Models\Member;
 use App\Models\Profile;
+use App\Models\Vendor\PersonalAccessToken;
 use App\Support\Feature;
-use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * The identity half is MemberRefSerializer's, so an account's avatar and AI mark read the same here

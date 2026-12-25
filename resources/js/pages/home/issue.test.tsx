@@ -546,7 +546,7 @@ test("the reader's events are headed by their day, with or without an issue", ()
         const panel = screen.getByRole('link', { name: 'event 61' }).closest('ul') as HTMLElement;
         expect(screen.getByRole('heading', { name: 'Your upcoming events' })).toBeTruthy();
 
-        expect(Array.from(panel.querySelectorAll('time')).map((time) => time.textContent)).toEqual(['Today 19:00', 'Tomorrow', 'Sat, Sep 5']);
+        expect(Array.from(panel.querySelectorAll('time')).map((time) => time.textContent)).toEqual(['Today 19:00 (Japan Standard Time)', 'Tomorrow', 'Sat, Sep 5']);
         expect(linksIn(panel).map((link) => link.split(' -> ')[1])).toEqual(['/events/61', '/events/62', '/events/63']);
         cleanup();
     }

@@ -6,10 +6,10 @@ namespace App\Listeners\Notifications;
 
 use App\Features\Notifications\Serializers\NotificationFeedSerializer;
 use App\Models\Member;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\Push\WebPushConfig;
 use App\Notifications\Push\WebPushNudge;
 use App\Support\PushDelivery;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Events\NotificationSent;
 use Throwable;
 

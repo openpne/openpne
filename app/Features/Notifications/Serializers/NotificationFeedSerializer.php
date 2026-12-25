@@ -33,12 +33,12 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 use Inertia\ScrollProp;
 

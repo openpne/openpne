@@ -8,11 +8,13 @@ use App\Models\Member;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SetsSiteTimezone;
 use Tests\TestCase;
 
 class MemberDiaryMonthlyCountsTest extends TestCase
 {
     use RefreshDatabase;
+    use SetsSiteTimezone;
 
     public function test_counts_visible_diaries_per_month_newest_first(): void
     {
@@ -27,6 +29,26 @@ class MemberDiaryMonthlyCountsTest extends TestCase
                 ['year' => 2026, 'month' => 3, 'count' => 2],
                 ['year' => 2026, 'month' => 1, 'count' => 1],
                 ['year' => 2025, 'month' => 12, 'count' => 1],
+            ],
+            (new MemberDiaryMonthlyCounts)($owner, $owner),
+        );
+    }
+
+    public function test_a_month_turns_at_the_sites_midnight_whatever_the_clock_changes(): void
+    {
+        $this->siteIn('America/New_York');
+        $owner = Member::factory()->create();
+        $this->diaryOn($owner, '2026-06-30 23:59:59'); // already July in UTC, four hours off
+        $this->diaryOn($owner, '2026-07-01 00:00:00');
+        $this->diaryOn($owner, '2026-12-31 23:30:00'); // five hours off
+        $this->diaryOn($owner, '2027-01-01 00:00:00');
+
+        $this->assertSame(
+            [
+                ['year' => 2027, 'month' => 1, 'count' => 1],
+                ['year' => 2026, 'month' => 12, 'count' => 1],
+                ['year' => 2026, 'month' => 7, 'count' => 1],
+                ['year' => 2026, 'month' => 6, 'count' => 1],
             ],
             (new MemberDiaryMonthlyCounts)($owner, $owner),
         );

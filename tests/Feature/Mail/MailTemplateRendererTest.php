@@ -43,11 +43,11 @@ class MailTemplateRendererTest extends TestCase
     public function test_date_filter_matches_openpne3_semantics(): void
     {
         $r = $this->renderer();
-        $this->assertSame('2023-11-14', $r->render('{{ ts|date("Y-m-d") }}', ['ts' => '1700000000']));
+        $this->assertSame('2023-11-14', $r->render('{{ ts|date("Y-m-d") }}', ['ts' => '1699963200']));
         $this->assertSame('2024/05/15', $r->render('{{ d|date("Y/m/d") }}', ['d' => '2024-05-15']));
         // OpenPNE 3 falls back to the epoch (not "now"/an exception) for empty/unparseable input.
-        $this->assertSame('1970-01-01', $r->render('{{ e|date("Y-m-d") }}', ['e' => '']));
-        $this->assertSame('1970-01-01', $r->render('{{ x|date("Y-m-d") }}', ['x' => 'not-a-date']));
+        $this->assertSame(date('Y-m-d', 0), $r->render('{{ e|date("Y-m-d") }}', ['e' => '']));
+        $this->assertSame(date('Y-m-d', 0), $r->render('{{ x|date("Y-m-d") }}', ['x' => 'not-a-date']));
     }
 
     public function test_constant_function_and_constant_test_are_both_denied(): void

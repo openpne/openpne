@@ -2,6 +2,9 @@ import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 
+// A time is written differently where the device keeps another clock than the site, so the device is fixed.
+process.env.TZ = 'UTC';
+
 /**
  * The Vite-transformed lane. `npm test` keeps two runners on purpose, split by extension:
  *

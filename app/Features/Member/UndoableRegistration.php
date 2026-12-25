@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Member;
 
 use App\Models\SecondFactorUndo;
-use Laravel\Passkeys\Passkey;
+use App\Models\Vendor\Passkey;
 
 /** A second factor the member still holds, with the record of its registration. */
 final readonly class UndoableRegistration

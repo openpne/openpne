@@ -6,6 +6,7 @@ use App\Files\PostAttachments;
 use App\Models\Concerns\HasLinkCard;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
+use App\Models\Concerns\StoresTimesInUtc;
 use App\Support\Visibility;
 use Database\Factories\TimelinePostFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['member_id', 'in_reply_to_id', 'body', 'visibility'])]
 class TimelinePost extends Model
 {
+    use StoresTimesInUtc;
+
     /**
      * The site-wide time axis. A feed read along it names it, because MariaDB otherwise walks from the
      * newest post down to a cursor (docs/internals/ordering.md, "A window of the axis").

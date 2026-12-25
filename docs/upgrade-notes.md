@@ -164,6 +164,27 @@ the rest. Class names leave out the leading `App\`.
   again after such a change needs a `DROP TRIGGER IF EXISTS` before it.
 - **`group_categories.parent_id`** and `GroupCategory::parent()` are gone. Categories are a flat list, and OpenPNE never wrote or
   read a parent. A site that wrote one itself copies the column elsewhere before it updates.
+- **The database holds times in UTC** instead of the site's clock ([runtime.md](internals/runtime.md#site-timezone)). A
+  migration moves what is stored; screens show what they showed. Code of the site's own:
+  - **A model** of the site's own needs `use App\Models\Concerns\StoresTimesInUtc;`, or its times come out hours off. The
+    test `tests/Feature/Database/StoredTimesTest.php` names a model that lacks it. The models of Passport, Sanctum, passkeys, notifications and push are
+    subclasses in `App\Models\Vendor` for the same reason: use those.
+  - **A time read without a model** (`DB::table('diaries')->value('created_at')`, `toBase()`) is a string in UTC: read it with
+    `App\Database\StoredTime::parse()` instead of `Carbon::parse()`. The same `value()` on a model's query gives the site's time as before. A time bound to a query as a Carbon object is right as it
+    was; one formatted to a string first is not: bind the object.
+  - **A day** (`open_date`, `application_deadline`, `issue_date`, a birthday) is compared with the string
+    `App\Casts\CivilDate::format($day)`, since an object bound is taken as an instant. It is also the cast of such a column.
+  - **SQL that takes the day or the month out of a time** has to move it to the site's clock first
+    (`App\Database\ZoneShift::toWall()`, as `MemberDiaryMonthlyCounts` does), and SQL with `NOW()` gets the database server's
+    clock, which may not be UTC: bind `now()`.
+  - **A table or a column of the site's own** that holds times is moved only if it is listed in `App\Database\InstantColumns`: add
+    it there **before the first `migrate` of this release**, and run the test above, which names the ones it finds. For
+    one noticed later, a migration of the site's own moves it, with
+    `new TimesToUtc(DB::connection(), ['our_table' => ['created_at']])->convert()`, but what was written there in between is in
+    UTC already. It needs no `down()`: rolling OpenPNE's migration back returns every column that was moved.
+  - **`cursorPaginate()` ordered by a time** compares with the site's clock and skips or repeats rows: order by the id, or page with
+    `App\Support\Stream\StreamCursor` as the lists of OpenPNE do.
+  - **Another program that reads the database** (a statistics tool, a script) gets UTC from now on.
 
 ## 4.0.0-alpha.5
 
