@@ -1394,7 +1394,7 @@
     "None": "なし",
     "None (gray)": "なし（グレー）",
     "None now.": "いまはありません。",
-    "None of the posts it is based on is left as it was then, so this proposal cannot be approved.": "根拠の投稿がどれも、提案のときのまま残っていないため、この提案は承認できません。",
+    "None of the posts it is based on is left as it was then, so this proposal cannot be approved. To stop the login all the same, use the member list.": "根拠の投稿がどれも、提案のときのまま残っていないため、この提案は承認できません。それでもログインを止めたいときは、メンバー一覧から操作してください。",
     "None yet": "まだありません",
     "Not Acceptable": "受付不可",
     "Not an email address, so not sent: :lines": "メールアドレスとして使えないので送っていません: :lines",

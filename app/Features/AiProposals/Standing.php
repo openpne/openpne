@@ -6,7 +6,9 @@ namespace App\Features\AiProposals;
 
 use App\Admin\Content\PostReading;
 use App\Admin\Members\MemberOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Mcp\PostKind;
+use App\Models\AdminOperation;
 use App\Models\AiProposal;
 use App\Models\Member;
 
@@ -46,22 +48,29 @@ final readonly class Standing
                 default => null,
             },
             $proposal->member === null || ! MemberOperation::RejectLogin->isOfferedOn($proposal->member, $actor) => __('The login of this member cannot be stopped, or is stopped already.'),
-            array_intersect(['same', 'deleted'], $states) === [] => __('None of the posts it is based on is left as it was then, so this proposal cannot be approved.'),
+            array_intersect(['same', 'deleted'], $states) === [] => __('None of the posts it is based on is left as it was then, so this proposal cannot be approved. To stop the login all the same, use the member list.'),
             default => null,
         }, $proposal->action === ProposalAction::DeletePost ? $posts[0]['post']?->answers() ?? 0 : 0);
     }
 
     /**
-     * Whether an administrator deleted the post by approving a proposal about it as it is named here: what they found against
-     * it still speaks against its author, though nothing is left to show.
+     * Whether an administrator deleted the post by approving a proposal about it as it is named here. It then still speaks
+     * against its author, by the passage quoted, which was found in it; without one there is nothing left to judge by. The
+     * operation history says that the approval did delete it: the state is written before, and stays when nothing was.
      *
      * @param  array{type: string, id: int, version: string, quote: string|null}  $named
      */
     private static function deletedAsNamed(array $named): bool
     {
-        return AiProposal::query()->where('target', ProposalAction::DeletePost->value.':'.$named['type'].':'.$named['id'])
+        if ($named['quote'] === null) {
+            return false;
+        }
+        $approved = AiProposal::query()->where('target', ProposalAction::DeletePost->value.':'.$named['type'].':'.$named['id'])
             ->where('state', ProposalState::Approved)->get(['id', 'posts'])
-            ->contains(static fn (AiProposal $approved): bool => $approved->posts[0]['version'] === $named['version']);
+            ->filter(static fn (AiProposal $approved): bool => $approved->posts[0]['version'] === $named['version'])->modelKeys();
+
+        return $approved !== [] && AdminOperation::query()->where('operation', AdminOperationType::ContentDeleted)->where('subject_id', $named['id'])->get(['id', 'details'])
+            ->contains(static fn (AdminOperation $deletion): bool => in_array($deletion->details['proposal'] ?? null, $approved, true));
     }
 
     /** Sent back with the approval, which then holds only for what the page showed. */

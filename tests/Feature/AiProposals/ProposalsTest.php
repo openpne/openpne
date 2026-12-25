@@ -157,7 +157,7 @@ class ProposalsTest extends TestCase
     public function test_a_post_deleted_otherwise_or_after_a_change_is_no_ground_to_stop_a_login(): void
     {
         $changed = $this->diary();
-        $stop = $this->propose($changed, memberId: $changed->member_id);
+        $stop = $this->propose($changed, memberId: $changed->member_id, quote: 'Buy pills');
         $changed->update(['body' => 'Sorry, taken back']);
         $this->approve($this->propose($changed))->assertSessionHas('status');
         $this->approve($stop)->assertSessionHas('error');
@@ -165,10 +165,24 @@ class ProposalsTest extends TestCase
 
         $withdrawn = $this->diary();
         $this->propose($withdrawn);
-        $stop = $this->propose($withdrawn, memberId: $withdrawn->member_id);
+        $stop = $this->propose($withdrawn, memberId: $withdrawn->member_id, quote: 'Buy pills');
         app(DeleteDiary::class)($withdrawn->member, $withdrawn);
         $this->approve($stop)->assertSessionHas('error');
         $this->assertFalse($withdrawn->member->fresh()->is_login_rejected);
+
+        // Without a passage nothing is left to judge by.
+        $silent = $this->diary();
+        $stop = $this->propose($silent, memberId: $silent->member_id);
+        $this->approve($this->propose($silent))->assertSessionHas('status');
+        $this->approve($stop)->assertSessionHas('error');
+
+        // An approval that died before it deleted anything, and then the author's own deletion.
+        $undone = $this->diary();
+        $this->propose($undone)->update(['state' => ProposalState::Approved, 'waiting_target' => null]);
+        $stop = $this->propose($undone, memberId: $undone->member_id, quote: 'Buy pills');
+        app(DeleteDiary::class)($undone->member, $undone);
+        $this->approve($stop)->assertSessionHas('error');
+        $this->assertFalse($undone->member->fresh()->is_login_rejected);
     }
 
     public function test_a_declined_proposal_changes_nothing_and_is_not_taken_again_while_the_post_stays_the_same(): void

@@ -41,7 +41,8 @@ identity from the last 15 minutes ([administrators.md](administrators.md), "The 
 the administrator approves:
 
 - A post changed or gone since the proposal can no longer be deleted by it. A login can still be stopped while at least one of the
-  posts is unchanged, or was deleted, unchanged, by the approval of another proposal: the screen then shows the passage quoted from it.
+  posts is unchanged, or was deleted by the approval of another proposal made of it as it was then. The screen then shows
+  the passage quoted from it, and without one the post does not count.
 - The page sends back a digest of what it showed, the number of comments a deletion takes along included, and an approval holds only for that. Otherwise nothing is done
   and the page is drawn again.
 - One statement claims the row, so of two administrators one carries it out. It then runs the Actions of the panel's
