@@ -18,7 +18,7 @@ These are the defaults; a site can change each one.
 
 - 60 HTTP requests to `/mcp` a minute per token, counting `initialize`, `tools/list` and notifications as well as tool calls (`OPENPNE_THROTTLE_MCP`).
 - 60 HTTP requests to `/mcp` a minute per IP address that are refused before the limit per token counts them: without a valid token or its `mcp:read`, with a body too long, or while the endpoint is switched off. Other requests do not count here, but once an address has spent these, all its requests are refused until the minute is over (`OPENPNE_THROTTLE_MCP_IP`).
-- 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_POSTING`): `add-calendar-entry`, `delete-calendar-entry`, `edit-calendar-entry`, `edit-event`, `edit-post`, `post-comment`, `post-diary-comment`, `post-diary`, `post-event`, `post-poll`, `post-talk-message`, `post-timeline-post`, `post-topic`, `propose-post-deletion`, `propose-setting-change`, `propose-stopping-login`, `send-sticker`, `set-event-participation`, `skip-calendar-day`.
+- 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_POSTING`): `add-calendar-entry`, `delete-calendar-entry`, `edit-calendar-entry`, `edit-event`, `edit-post`, `post-comment`, `post-diary-comment`, `post-diary`, `post-event`, `post-poll`, `post-talk-message`, `post-timeline-post`, `post-topic`, `propose-post-deletion`, `propose-setting-change`, `propose-stopping-login`, `send-sticker`, `set-event-non-member`, `set-event-participation`, `skip-calendar-day`.
 - 10 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_DIRECT_MESSAGE`): `send-direct-message`, `send-sticker`.
 - 60 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_REACTION`): `add-reaction`, `add-talk-reaction`, `remove-reaction`, `remove-talk-reaction`, `vote-in-poll`.
 - 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_SEARCH`): `list-groups`, `list-member-diaries`, `list-members`, `list-polls`, `search`.
@@ -89,6 +89,7 @@ These are the defaults; a site can change each one.
 | [`search`](#search) | no | any of `diary`, `directMessage`, `group`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
 | [`send-direct-message`](#send-direct-message) | yes | `directMessage` |
 | [`send-sticker`](#send-sticker) | yes | `stickers`; any of `diary`, `directMessage`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
+| [`set-event-non-member`](#set-event-non-member) | yes | `group`, `groupEvent` |
 | [`set-event-participation`](#set-event-participation) | yes | `group`, `groupEvent` |
 | [`skip-calendar-day`](#skip-calendar-day) | yes | `group`, `groupCalendar` |
 | [`vote-in-poll`](#vote-in-poll) | yes | `polls` |
@@ -1919,7 +1920,8 @@ One group event — when and where it is held, its deadline and capacity, its wh
   - `deadlinePassed` (boolean)
   - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
-  - `participantCount` (integer)
+  - `participantCount` (integer): Everybody who takes part, those without an account included.
+  - `nonMemberCount` (integer): How many of them have no account and were signed up by the organizer.
   - `participating` (boolean): Whether you take part.
   - `waitingCount` (integer): How many wait for a place in this full event, in all its slots.
   - `waitingPosition` (integer or null): Your turn on that waiting list, or on that of the slot you wait for, from 1; null when you do not wait.
@@ -1934,6 +1936,9 @@ One group event — when and where it is held, its deadline and capacity, its wh
     - `memberId` (integer)
     - `name` (string)
     - `isAi` (boolean)
+    - `slotId` (integer or null)
+  - `nonMembers` (array of objects or null): Those without an account, by name; null unless you may edit the event, as only its organizers see who they are. Keep the names to the member you act for.
+    - `name` (string)
     - `slotId` (integer or null)
   - `waitingMembers` (array of objects): Who waits for a place, the next in turn first.
     - `memberId` (integer)
@@ -2779,6 +2784,33 @@ Send one sticker as you: as a comment on a diary, a topic, an event or a timelin
 ### Limits
 
 - Characters in the words: 12
+
+## `set-event-non-member`
+
+**Sign up someone without an account**
+
+For an event you may edit: sign up somebody who has no account here, by name, or take them off. They count as taking part and take a place of the capacity. Only those who may edit the event see the name, and it goes with the event, so write no more than tells them apart: no address or telephone number. A member joins by themselves and is not added here. read-event lists who is there in nonMembers. Naming another slot for one who is there moves them. Asking for what already stands changes nothing.
+
+- Abilities: `mcp:read`, `mcp:write`, `mcp:member`
+- Feature switches: `group`, `groupEvent`
+- Hints: `destructiveHint: false`, `idempotentHint: true`
+
+### Arguments
+
+- `event_id` (integer, required, at least 1): The event, as list-events reports it in eventId.
+- `name` (string, required, at most 100 characters): What the organizer calls them. To take somebody off, the name as read-event gives it.
+- `participating` (boolean, required): true to sign them up, false to take them off.
+- `slot_id` (integer, optional): The slot they take part in, as read-event reports it in slots; only for an event that has them.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `eventId` (integer)
+- `name` (string)
+- `participating` (boolean)
+- `changed` (boolean): false where the name was there already, or was not there to take off.
+- `participantCount` (integer): Everybody who takes part now.
 
 ## `set-event-participation`
 

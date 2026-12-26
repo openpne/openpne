@@ -222,6 +222,25 @@ without slots is as before.
 - Classic shows the slots with a button for each, and does not edit them. Its button that joins with a comment is not drawn there, as it names
   no slot.
 
+### People without an account
+
+Whoever may edit an event can sign up somebody who has no account, by name (`group_event_non_members`): a neighbour who
+telephoned, a member's child. They are counted like a member, against the capacity and in every number of participants
+(`GroupEvent::participantCount()`, and `headcount()` from the counts of `GroupEvent::HEADS` in a list).
+
+- **The name is somebody else's personal data, and they are not here to see it.** So it is the only thing asked for, and only those who may edit the
+  event read it ([`EventNonMembers::shownTo()`](../../app/Features/GroupEvent/EventNonMembers.php)). Everybody else is told how many. It goes when
+  it is taken off or the event is deleted, a copy of the event leaves it behind, and there is no list of such people beyond an event.
+  The admin panel shows none of them, and its number of participants, which
+  opens the list of members, is of members alone. A home issue shows them in the number and does not rank an event by them.
+- A full event or slot refuses them as it refuses a member, and who waits comes first. Taking one off gives the place to the waiting list.
+- They can be added and taken off after the deadline and the event too, by who could move the deadline anyway. No waiting member is given a
+  place then, so none is kept for them.
+- The same name is not taken twice, so that a press repeated changes nothing. With another slot it moves there, which is also how one who was
+  there before the event was split gets a slot.
+- Nobody is told of them.
+- Classic shows them on the list of participants, and the form is Modern's.
+
 ## Photos
 
 `/groups/{group}/photos` lists the pictures of a group's talk, its topics and events and the comments

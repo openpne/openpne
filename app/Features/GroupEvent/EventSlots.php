@@ -9,6 +9,8 @@ use App\Models\GroupEvent;
 use App\Models\GroupEventSlot;
 use App\Models\GroupEventWait;
 use App\Models\Member;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /** The jobs or times an event is split into (docs/internals/group-boards.md, "Slots of an event"). */
@@ -49,8 +51,8 @@ final class EventSlots
         $before = $event->slots()->get()->keyBy('id');
         $gone = $before->except(array_filter(array_column($slots, 'id')));
         foreach ($gone as $slot) {
-            if ($slot->eventMembers()->exists()) {
-                throw ValidationException::withMessages(['slots' => __('Members take part in “:slot”, so it cannot be removed.', ['slot' => $slot->name])]);
+            if ($slot->participantCount() > 0) {
+                throw ValidationException::withMessages(['slots' => __('Somebody takes part in “:slot”, so it cannot be removed.', ['slot' => $slot->name])]);
             }
         }
         GroupEventSlot::query()->whereKey($gone->modelKeys())->delete();
@@ -72,15 +74,15 @@ final class EventSlots
      */
     public static function overview(GroupEvent $event): array
     {
-        $counts = $event->eventMembers()->toBase()->whereNotNull('group_event_slot_id')->groupBy('group_event_slot_id')->selectRaw('group_event_slot_id, count(*) as n')->pluck('n', 'group_event_slot_id');
-
+        $counts = static fn (HasMany $people): Collection => $people->toBase()->whereNotNull('group_event_slot_id')->groupBy('group_event_slot_id')->selectRaw('group_event_slot_id, count(*) as n')->pluck('n', 'group_event_slot_id');
+        [$members, $nonMembers] = $event->slots->isEmpty() ? [[], []] : [$counts($event->eventMembers()), $counts($event->nonMembers())];
         $waiting = EventWaitingList::countsBySlot($event);
 
         return $event->slots->map(static fn (GroupEventSlot $slot): array => [
             'id' => (int) $slot->getKey(),
             'name' => $slot->name,
             'capacity' => $slot->capacity,
-            'participantCount' => (int) ($counts[$slot->getKey()] ?? 0),
+            'participantCount' => (int) ($members[$slot->getKey()] ?? 0) + (int) ($nonMembers[$slot->getKey()] ?? 0),
             'waitingCount' => $slot->capacity === null ? 0 : $waiting[$slot->getKey()] ?? 0,
         ])->values()->all();
     }

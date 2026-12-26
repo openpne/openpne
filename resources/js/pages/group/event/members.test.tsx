@@ -17,6 +17,7 @@ vi.mock('@inertiajs/react', () => ({
             waiting: [],
             waitingCount: 0,
             slots: [],
+            nonMembers: { count: 0, people: null },
         },
     }),
     Link: ({ href, children, ...rest }: { href: string; children?: ReactNode }) => (

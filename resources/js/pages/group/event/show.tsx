@@ -114,6 +114,11 @@ export default function GroupEventShow() {
                         <Link href={`/events/${event.id}/members`} className="text-link hover:underline">
                             {t('See Member List')}
                         </Link>
+                        {canEdit && (
+                            <Link href={`/events/${event.id}/members#add-non-member`} className="block text-link hover:underline">
+                                {t('Add someone without an account')}
+                            </Link>
+                        )}
                     </dd>
                     {waitingCount > 0 && (
                         <>

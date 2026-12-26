@@ -22,6 +22,7 @@ class I18nCountPhraseTest extends TestCase
         ':names and :count more' => null,
         'Invitations sent: :count' => null,
         ':count in use' => null,
+        'People without an account (:count)' => null,
         'Connected apps: :count' => null,
         ':count selected' => null,
         'Digit :number of :count' => null,

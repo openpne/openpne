@@ -29,6 +29,9 @@ class GroupEvent extends Model implements CarriesLinkCards
     use HasReactions;
     use StoresTimesInUtc;
 
+    /** The counts that make up headcount(), for withCount(). */
+    public const HEADS = ['participants', 'nonMembers'];
+
     protected function casts(): array
     {
         return [
@@ -90,6 +93,12 @@ class GroupEvent extends Model implements CarriesLinkCards
         return $this->hasMany(GroupEventMember::class);
     }
 
+    /** @return HasMany<GroupEventNonMember, $this> those the organizer signed up, who have no account */
+    public function nonMembers(): HasMany
+    {
+        return $this->hasMany(GroupEventNonMember::class);
+    }
+
     /** @return HasMany<GroupEventSlot, $this> in the order of the form; an event with any has no capacity of its own */
     public function slots(): HasMany
     {
@@ -120,8 +129,19 @@ class GroupEvent extends Model implements CarriesLinkCards
         return $this->participants()->whereKey($member->getKey())->exists();
     }
 
+    /** Everybody who takes part, with an account or without. */
     public function participantCount(): int
     {
-        return $this->participants()->count();
+        return $this->participants()->count() + $this->nonMembers()->count();
+    }
+
+    /** The same from what withCount(self::HEADS) read, for a row of a list. */
+    public function headcount(): int
+    {
+        if (! isset($this->attributes['participants_count'], $this->attributes['non_members_count'])) {
+            $this->loadCount(self::HEADS);
+        }
+
+        return (int) $this->getAttribute('participants_count') + (int) $this->getAttribute('non_members_count');
     }
 }

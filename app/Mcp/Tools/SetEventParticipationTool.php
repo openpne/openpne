@@ -86,7 +86,7 @@ class SetEventParticipationTool extends GroupEventTool
             'participating' => $event->isParticipant($member),
             'slotId' => $event->slots->isEmpty() ? null : EventSlots::of($event, $member)?->getKey(),
             'waitingPosition' => EventWaitingList::positionOf($event, $member),
-            'participantCount' => $event->participants()->count(),
+            'participantCount' => $event->participantCount(),
         ]);
     }
 

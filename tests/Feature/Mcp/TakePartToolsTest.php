@@ -17,6 +17,7 @@ use App\Mcp\Tools\PostEventTool;
 use App\Mcp\Tools\PostTimelinePostTool;
 use App\Mcp\Tools\PostTopicTool;
 use App\Mcp\Tools\ReadEventTool;
+use App\Mcp\Tools\SetEventNonMemberTool;
 use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\VoteInPollTool;
 use App\Models\Group;
@@ -418,5 +419,27 @@ class TakePartToolsTest extends McpTestCase
 
         OpenPneServer::tool(EditEventTool::class, ['event_id' => $event->getKey(), 'slots' => [['name' => 'Desk', 'capacity' => '']]])->assertOk()
             ->assertStructuredContent(fn ($json) => $json->where('event.capacity', null)->where('event.slots.0.name', 'Desk')->where('event.slots.0.capacity', null)->etc());
+    }
+
+    public function test_an_organizer_signs_up_somebody_without_an_account(): void
+    {
+        $mine = GroupEvent::factory()->create(['group_id' => $this->group->getKey(), 'member_id' => $this->me->getKey(), 'open_date' => today()->addWeek(), 'application_deadline' => null, 'capacity' => 1]);
+        $set = fn (GroupEvent $event, string $name, bool $in = true): TestResponse => OpenPneServer::tool(SetEventNonMemberTool::class, ['event_id' => $event->getKey(), 'name' => $name, 'participating' => $in]);
+
+        $set($mine, " Toshi\u{3000}")->assertOk()->assertStructuredContent(fn ($json) => $json->where('name', 'Toshi')->where('changed', true)->where('participantCount', 1)->etc());
+        $set($mine, 'Toshi')->assertOk()->assertStructuredContent(fn ($json) => $json->where('changed', false)->where('participantCount', 1)->etc());
+        $set($mine, 'Ume')->assertHasErrors([__('This event is full.')]);
+        OpenPneServer::tool(ReadEventTool::class, ['event_id' => $mine->getKey()])->assertStructuredContent(fn ($json) => $json
+            ->where('event.participantCount', 1)->where('event.nonMemberCount', 1)->where('event.nonMembers', [['name' => 'Toshi', 'slotId' => null]])->etc());
+
+        Sanctum::actingAs($this->other, McpAbilities::granted(readOnly: false));
+        $set($mine, 'Ume')->assertHasErrors([self::NO_EVENT]);
+        OpenPneServer::tool(ReadEventTool::class, ['event_id' => $mine->getKey()])->assertStructuredContent(fn ($json) => $json
+            ->where('event.nonMemberCount', 1)->where('event.nonMembers', null)->etc())->assertDontSee('Toshi');
+
+        Sanctum::actingAs($this->me, McpAbilities::granted(readOnly: false));
+        $mine->update(['capacity' => null]);
+        OpenPneServer::tool(SetEventParticipationTool::class, ['event_id' => $mine->getKey(), 'participating' => true])->assertStructuredContent(fn ($json) => $json->where('participantCount', 2)->etc());
+        $set($mine, 'Toshi', false)->assertOk()->assertStructuredContent(fn ($json) => $json->where('changed', true)->where('participantCount', 1)->etc());
     }
 }

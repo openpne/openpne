@@ -45,7 +45,7 @@ class SearchGroupBoards
 
         return $page->setCollection($model::query()
             ->whereIn('id', $page->getCollection()->modelKeys())
-            ->withCount($model === GroupEvent::class ? ['comments', 'participants'] : ['comments'])
+            ->withCount($model === GroupEvent::class ? ['comments', ...GroupEvent::HEADS] : ['comments'])
             ->with(['group.image', 'member.avatar.file'])
             ->orderByDesc('bumped_at')
             ->orderByDesc('id')

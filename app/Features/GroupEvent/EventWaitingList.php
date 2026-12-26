@@ -80,9 +80,18 @@ final class EventWaitingList
             && self::taken($event, $slot) + self::of($event, $slot)->where('member_id', '!=', $member->getKey())->count() >= $capacity;
     }
 
+    /** The same for somebody without an account. Once no place is given any more, who still waits holds none back. */
+    public static function isFullForNonMember(GroupEvent $event, ?GroupEventSlot $slot): bool
+    {
+        $capacity = ($slot ?? $event)->capacity;
+        $inTurn = $event->isClosed() || $event->isExpired() ? 0 : self::of($event, $slot)->count();
+
+        return $capacity !== null && self::taken($event, $slot) + $inTurn >= $capacity;
+    }
+
     private static function taken(GroupEvent $event, ?GroupEventSlot $slot): int
     {
-        return $slot === null ? $event->participantCount() : $slot->eventMembers()->count();
+        return ($slot ?? $event)->participantCount();
     }
 
     /**

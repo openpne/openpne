@@ -32,4 +32,16 @@ class GroupEventSlot extends Model
     {
         return $this->hasMany(GroupEventMember::class);
     }
+
+    /** @return HasMany<GroupEventNonMember, $this> */
+    public function nonMembers(): HasMany
+    {
+        return $this->hasMany(GroupEventNonMember::class);
+    }
+
+    /** Everybody who takes part in it, with an account or without. */
+    public function participantCount(): int
+    {
+        return $this->eventMembers()->count() + $this->nonMembers()->count();
+    }
 }

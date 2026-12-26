@@ -71,6 +71,7 @@ use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SearchTool;
 use App\Mcp\Tools\SendDirectMessageTool;
 use App\Mcp\Tools\SendStickerTool;
+use App\Mcp\Tools\SetEventNonMemberTool;
 use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\SkipCalendarDayTool;
 use App\Mcp\Tools\VoteInPollTool;
@@ -167,6 +168,7 @@ class OpenPneServer extends Server
         PostEventTool::class,
         EditEventTool::class,
         SetEventParticipationTool::class,
+        SetEventNonMemberTool::class,
         ListCalendarEntriesTool::class,
         ReadCalendarEntryTool::class,
         AddCalendarEntryTool::class,

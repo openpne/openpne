@@ -30,7 +30,7 @@ class RecentJoinedGroupEvents
 
         return GroupEvent::query()
             ->whereIn('id', $ids)
-            ->withCount(['comments', 'participants'])
+            ->withCount(['comments', ...GroupEvent::HEADS])
             ->with('group.image')
             ->orderByDesc('bumped_at')
             ->orderByDesc('id')

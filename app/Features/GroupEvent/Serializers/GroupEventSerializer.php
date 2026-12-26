@@ -28,7 +28,7 @@ use Illuminate\Support\Collection;
 class GroupEventSerializer
 {
     /**
-     * Callers eager-load comments_count, participants_count and member. openDate is date-only
+     * Callers eager-load comments_count, the counts of GroupEvent::HEADS and member. openDate is date-only
      * Y-m-d, not an ISO datetime: an ISO midnight rendered in the browser's timezone would shift
      * the date a day west of UTC.
      *
@@ -40,7 +40,7 @@ class GroupEventSerializer
             'id' => $event->getKey(),
             'name' => $event->name,
             'commentCount' => $event->comments_count ?? $event->loadCount('comments')->comments_count,
-            'participantCount' => $event->participants_count ?? $event->loadCount('participants')->participants_count,
+            'participantCount' => $event->headcount(),
             'author' => self::author($event->member),
             'bumpedAt' => $event->bumped_at->toIso8601String(),
             'openDate' => $event->open_date->format('Y-m-d'),

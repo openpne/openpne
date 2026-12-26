@@ -68,7 +68,7 @@ class GroupEventController extends Controller
             SurfaceResolver::CLASSIC => fn () => view('group-event.recent', ['events' => $events]),
             SurfaceResolver::MODERN => function () use ($events) {
                 // Loaded here, not in the shared query: the Classic list draws neither.
-                CountAfterCut::load($events->getCollection()->load('group.image'), 'participants');
+                CountAfterCut::load($events->getCollection()->load('group.image'), ...GroupEvent::HEADS);
 
                 return Inertia::render('group/event/recent', ['events' => HomeSerializer::activityPaginator($events)]);
             },
@@ -291,6 +291,7 @@ class GroupEventController extends Controller
                     'waiting' => $this->waiting($event),
                     'waitingCount' => EventWaitingList::countOf($event),
                     'slots' => EventSlots::overview($event),
+                    'nonMembers' => EventNonMembers::shownTo($event, $this->viewer()),
                 ]);
             },
             SurfaceResolver::MODERN => function () use ($event, $participants, $viewer) {
@@ -303,6 +304,7 @@ class GroupEventController extends Controller
                     'waiting' => $this->waiting($event)->map(static fn (GroupEventWait $wait): array => [...GroupEventSerializer::participant($wait->member), 'slotId' => $wait->group_event_slot_id])->values()->all(),
                     'waitingCount' => EventWaitingList::countOf($event),
                     'slots' => EventSlots::overview($event),
+                    'nonMembers' => EventNonMembers::shownTo($event, $viewer),
                     'openSections' => GroupPlace::openSections($event->group, $viewer),
                 ]);
             },

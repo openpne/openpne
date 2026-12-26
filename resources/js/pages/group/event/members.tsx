@@ -2,9 +2,10 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { MemberTile } from '@/components/member-tile';
 import { Pagination } from '@/components/pagination';
 import { Panel } from '@/components/ui/surface';
+import { NonMembersPanel } from '@/pages/group/event/non-members';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
-import type { EventDetail, EventSlot, EventParticipant, PaginatedEventParticipants } from '@/pages/community/types';
+import type { EventDetail, EventSlot, EventParticipant, NonMembers, PaginatedEventParticipants } from '@/pages/community/types';
 
 interface MembersProps extends PageProps {
     event: EventDetail;
@@ -13,11 +14,12 @@ interface MembersProps extends PageProps {
     waiting: EventParticipant[];
     waitingCount: number;
     slots: EventSlot[];
+    nonMembers: NonMembers;
 }
 
 export default function GroupEventMembers() {
     const t = useT();
-    const { event, participants, waiting, waitingCount, slots } = usePage<MembersProps>().props;
+    const { event, participants, waiting, waitingCount, slots, nonMembers } = usePage<MembersProps>().props;
 
     return (
         <>
@@ -29,7 +31,7 @@ export default function GroupEventMembers() {
                 </Link>
             </p>
 
-            {participants.data.length === 0 ? (
+            {participants.data.length === 0 ? nonMembers.count === 0 && (
                 <Panel>
                     <p className="text-sm text-muted-foreground">{t('No participants yet.')}</p>
                 </Panel>
@@ -53,6 +55,8 @@ export default function GroupEventMembers() {
                     <Pagination meta={participants.meta} />
                 </>
             )}
+
+            <NonMembersPanel eventId={event.id} slots={slots} of={nonMembers} />
 
             {(slots.length === 0 ? [{ id: null, name: null, waitingCount }] : slots).map((list) => {
                 const inTurn = waiting.filter(({ slotId }) => slotId === list.id);
