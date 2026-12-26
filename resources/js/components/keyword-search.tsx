@@ -92,7 +92,7 @@ export function KeywordResults({
                     ? children
                     : searchedTo === null && (
                           <Panel>
-                              <p className="text-sm text-muted-foreground">
+                              <p className="text-sm wrap-anywhere text-muted-foreground">
                                   {headUrl ? t('No older results.') : (nothing ?? t('Nothing matched ":keyword".', { keyword }))}
                               </p>
                           </Panel>

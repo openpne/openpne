@@ -452,7 +452,7 @@ export default function GroupTalkIndex() {
                 </Panel>
             </PostHere>
 
-            {!atBottom && <ChatJumpToLatest arrivals={arrivals} onJump={position.jumpToLatest} className="bottom-offset-17" />}
+            {!atBottom && <ChatJumpToLatest arrivals={arrivals} onJump={position.jumpToLatest} className="bottom-composer-2" />}
 
             {reactorsFor !== null && (
                 <ReactorsDialog url={`/groups/${group.id}/talk/messages/${reactorsFor.id}/reactions`} emoji={reactorsFor.emoji} returnFocusTo={reactorsFor.opener} onClose={closeReactors} />

@@ -14,6 +14,7 @@ import { Tip } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { BAR_CONTROL } from '@/components/nav-drawer';
 import { xsrfHeader } from '@/lib/csrf';
+import { DESK_QUERY } from '@/lib/desk-query';
 import { raiseHttpFailure, raiseUnanswered } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { requestUnreadRefresh } from '@/lib/unread-refresh';
@@ -79,6 +80,19 @@ export function TalkNotifyMenu({ groupId, name, level: pageLevel, newMessagesNot
             window.clearTimeout(spokenTimer.current);
         }
     }, []);
+
+    const [open, setOpen] = useState(false);
+    // The phone's bar and the desk's each hold one, and only one of them is there to hang from.
+    useEffect(() => {
+        if (!open || look === 'line' || typeof window.matchMedia !== 'function') {
+            return;
+        }
+        const query = window.matchMedia(DESK_QUERY);
+        const close = () => setOpen(false);
+        query.addEventListener('change', close);
+
+        return () => query.removeEventListener('change', close);
+    }, [open, look]);
 
     const speak = (line: string) => {
         if (spokenTimer.current !== null) {
@@ -148,18 +162,19 @@ export function TalkNotifyMenu({ groupId, name, level: pageLevel, newMessagesNot
                 {spoken}
             </p>
             {/* Non-modal, as InputMethodMenu: it closes on the pick. */}
-            <DropdownMenu modal={false}>
+            <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
                 {look === 'phone' ? (
-                    <Tip label={label}>
+                    // Its panel would stand on the line that says it is saved.
+                    <Tip label={label} silent={spoken !== null}>
                         <DropdownMenuTrigger asChild>
-                            <button ref={trigger} type="button" aria-busy={saving || undefined} className={BAR_CONTROL}>
+                            <button ref={trigger} type="button" data-talk-notify aria-busy={saving || undefined} className={BAR_CONTROL}>
                                 <Icon className="size-6" aria-hidden />
                             </button>
                         </DropdownMenuTrigger>
                     </Tip>
                 ) : look === 'desk' ? (
                     <DropdownMenuTrigger asChild>
-                        <Button ref={trigger} variant="ghost" tone="muted" size="sm" className="min-h-8" aria-busy={saving || undefined}>
+                        <Button ref={trigger} data-talk-notify variant="ghost" tone="muted" size="sm" className="min-h-8" aria-busy={saving || undefined}>
                             <Icon className="size-4" aria-hidden />
                             {label}
                         </Button>
@@ -178,7 +193,18 @@ export function TalkNotifyMenu({ groupId, name, level: pageLevel, newMessagesNot
                         </button>
                     </DropdownMenuTrigger>
                 )}
-                <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-2rem)]">
+                <DropdownMenuContent
+                    align="end"
+                    collisionPadding={12}
+                    onCloseAutoFocus={(event) => {
+                        // Hidden across `lg`, the button hands the focus to its other copy.
+                        if (trigger.current?.offsetParent === null) {
+                            event.preventDefault();
+                            [...document.querySelectorAll<HTMLElement>('[data-talk-notify]')].find((other) => other.offsetParent !== null)?.focus();
+                        }
+                    }}
+                    className="w-80 max-w-[calc(100vw-2rem)]"
+                >
                     <DropdownMenuLabel>{t('Notifications of this %community%')}</DropdownMenuLabel>
                     <DropdownMenuRadioGroup value={chosen} onValueChange={(next) => void choose(next as TalkNotifyLevel | typeof FOLLOW)}>
                         {options.map((option) => (

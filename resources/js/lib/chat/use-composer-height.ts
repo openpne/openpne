@@ -2,7 +2,8 @@ import { type RefObject, useLayoutEffect } from 'react';
 
 /**
  * Publishes the composer's height on `<main>` as `--modern-composer`, which the scroll margin of a
- * focused control reads: the bar grows with its draft, and a control must not come to rest behind it.
+ * focused control and the way back to the newest message read: the bar grows with its draft and its sticker panel,
+ * and neither may come to stand on it or behind it.
  */
 export function useComposerHeight(composer: RefObject<HTMLElement | null>): void {
     useLayoutEffect(() => {

@@ -428,7 +428,7 @@
     "Application deadline": "申し込み締め切り",
     "Application deadline (optional)": "申し込み締め切り（任意）",
     "Applies to %diaries% you write from now on. Existing %diaries% keep their audience.": "今後書く%diaries%に適用されます。過去の%diaries%の公開範囲は変わりません。",
-    "Applies to every %community% you belong to. A %community%'s talk screen has a choice for that %community% alone.": "参加しているすべての%community%に適用されます。特定の%community%だけ変えたいときは、そのトーク画面の上にあるベル（通知）で選べます。",
+    "Applies to every %community% you belong to. The bell at the top of a %community%'s talk is for that %community% alone.": "参加しているすべての%community%に適用されます。特定の%community%だけ変えたいときは、そのトーク画面の上にあるベル（通知）で選べます。",
     "Applies to the age calculated from your birthday, separately from the birthday visibility.": "誕生日から自動計算される年齢に適用されます。誕生日（月日）の公開範囲とは別に適用されます。",
     "Apply": "申し込む",
     "Apply link": "リンクを適用",

@@ -165,7 +165,7 @@ export default function MessageConversation() {
                 )}
             </Panel>
 
-            {!atBottom && <ChatJumpToLatest arrivals={arrivals} onJump={position.jumpToLatest} className={composer === null ? 'bottom-offset-4' : 'bottom-offset-17'} />}
+            {!atBottom && <ChatJumpToLatest arrivals={arrivals} onJump={position.jumpToLatest} className={composer === null ? 'bottom-offset-4' : 'bottom-composer-2'} />}
 
             {composer}
         </>
