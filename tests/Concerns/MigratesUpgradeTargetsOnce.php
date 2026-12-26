@@ -2,7 +2,6 @@
 
 namespace Tests\Concerns;
 
-use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -32,11 +31,7 @@ trait MigratesUpgradeTargetsOnce
 
         // The shared flag, not a private one: a co-resident DatabaseMigrations test clears it on
         // teardown, and so does a RefreshDatabase test whose transaction a DDL statement ended.
-        if (! RefreshDatabaseState::$migrated) {
-            $this->artisan('migrate:fresh', $this->migrateFreshUsing());
-            $this->app[Kernel::class]->setArtisan(null);
-            RefreshDatabaseState::$migrated = true;
-        }
+        $this->migrateServerOnce();
 
         // Cache the table list now, while only the migrated app tables exist: the subclass
         // setUp creates its OpenPNE 3 source tables *after* this runs, so they never enter

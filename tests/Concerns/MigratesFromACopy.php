@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Tests\Concerns;
 
 use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MigratedDatabase;
 
 /**
- * DatabaseMigrations, a second quicker on SQLite: the migrations run once in a process, and each test gets a
- * file of its own copied from the one they made. The other engines migrate for every test as before.
+ * DatabaseMigrations, but the migrations run once in a process: on SQLite each test gets a file of its own copied
+ * from the one they made, and on the other engines what a test changed is put back (MigratedSchema).
  */
 trait MigratesFromACopy
 {
@@ -21,7 +22,16 @@ trait MigratesFromACopy
     public function runDatabaseMigrations(): void
     {
         $connection = DB::connection();
-        if ($connection->getDriverName() !== 'sqlite' || $connection->getDatabaseName() !== ':memory:') {
+        if ($connection->getDriverName() !== 'sqlite') {
+            $this->beforeRefreshingDatabase();
+            // Another test may have left rows, or a schema of its own.
+            RefreshDatabaseState::$migrated = false;
+            $this->migrateServerOnce();
+            $this->beforeApplicationDestroyed(static fn () => RefreshDatabaseState::$migrated = false);
+
+            return;
+        }
+        if ($connection->getDatabaseName() !== ':memory:') {
             $this->migrateForThisTest();
 
             return;

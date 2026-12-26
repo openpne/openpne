@@ -121,7 +121,7 @@ class UpgradeGuideCommandsTest extends TestCase
 
     private function dropSource(): void
     {
-        // file_bin goes with the app's tables: DatabaseMigrations starts the next test from migrate:fresh.
+        // file_bin goes with the app's tables: the next test has them put back.
         $this->withoutForeignKeyChecks(function (): void {
             foreach (array_diff(SourceSchema::default()->tables(), ['file_bin']) as $table) {
                 DB::statement("DROP TABLE IF EXISTS `{$table}`");
