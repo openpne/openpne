@@ -80,6 +80,8 @@ interface Answered {
 /** App\Admin\AiProposals\ProposalsScreen::toProps() */
 interface Props extends ScreenProps {
     accounts: Account[];
+    /** What to say to an AI that may propose, by what it may. */
+    examples: string[];
     proposals: Proposal[];
     more: number;
     recent: Answered[];
@@ -88,7 +90,7 @@ interface Props extends ScreenProps {
 /** Characters of a long body shown at first. */
 const FOLD = 600;
 
-export default function ProposalsPage({ title, note, links, url, accounts, proposals, more, recent }: Props) {
+export default function ProposalsPage({ title, note, links, url, accounts, examples, proposals, more, recent }: Props) {
     const t = useT();
     const confirm = useConfirm();
     const declineAll = useRef<HTMLButtonElement>(null);
@@ -116,8 +118,18 @@ export default function ProposalsPage({ title, note, links, url, accounts, propo
                 )}
             </ScreenHead>
             {proposals.length === 0 ? (
-                <Panel>
+                <Panel bodyClassName="space-y-3">
                     <p>{t('No proposal is waiting.')}</p>
+                    {examples.length > 0 && (
+                        <>
+                            <p>{t('An AI proposes when it is asked to. Whoever has it connected says to it, for example:')}</p>
+                            <ul className="list-disc space-y-1 pl-5">
+                                {examples.map((example) => (
+                                    <li key={example}>{t('“:text”', { text: example })}</li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
                 </Panel>
             ) : (
                 <>

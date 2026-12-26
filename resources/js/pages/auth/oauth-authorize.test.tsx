@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import OAuthAuthorize from './oauth-authorize';
@@ -100,12 +100,11 @@ test('closing the dialog that asked again sends nothing, and the choice waits fo
     connect();
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    connect();
-    await confirmWithPasskey();
     expect(sent).toHaveLength(0);
     expect(screen.getByLabelText<HTMLInputElement>(READ_ONLY).checked).toBe(true);
 
     connect();
+    await confirmWithPasskey();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ reauth_grant: 'g1', read_only: '1' });
 });
@@ -131,14 +130,27 @@ test('the settings alone are for an AI account, in place of read-only', () => {
     expect(sent[1]).not.toHaveProperty('settings_only');
 });
 
-test('with no AI account on offer, the first check leaves focus on the read-only choice', async () => {
+test('the choices stand on the screen before the check, and one press of Connect sends them once it passed', async () => {
     renderPage(null);
-    screen.getByRole('button', { name: 'Connect' }).focus();
+    fireEvent.click(screen.getByLabelText(READ_ONLY));
 
     connect();
+    expect(sent).toHaveLength(0);
     await confirmWithPasskey();
 
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(READ_ONLY)));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ reauth_grant: 'g1', read_only: '1', actor: 'self' });
+});
+
+test('closing the first check sends nothing and keeps the choices', () => {
+    renderPage(null);
+    fireEvent.click(screen.getByLabelText(READ_ONLY));
+    connect();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(sent).toHaveLength(0);
+    expect(screen.getByLabelText<HTMLInputElement>(READ_ONLY).checked).toBe(true);
 });
 
 test('a check the server refused at Connect is asked for again on the redrawn screen, then sends once', async () => {

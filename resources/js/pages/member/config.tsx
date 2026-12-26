@@ -161,9 +161,9 @@ export default function MemberConfig() {
     const endConnection = async (c: Connection) => {
         if (
             await confirm({
-                title: t('End this connection?'),
+                title: t('Disconnect this app?'),
                 description: t('The app stops reaching this site at once.'),
-                confirmLabel: t('End'),
+                confirmLabel: t('Disconnect'),
                 danger: true,
             })
         ) {
@@ -427,7 +427,7 @@ export default function MemberConfig() {
                                 title={c.host || c.clientName}
                                 value={
                                     <>
-                                        {`“${c.clientName}” · `}
+                                        {`${t('“:name”', { name: c.clientName })} · `}
                                         {c.actor ? t('As :name', { name: c.actor.name }) : t('As yourself')}
                                         {c.actor?.isAi && (
                                             <>
@@ -439,12 +439,12 @@ export default function MemberConfig() {
                                         {c.readOnly && ` · ${t('Read-only')}`}
                                         {c.withoutMessages && ` · ${t('Without direct messages')}`}
                                         {c.older && ` · ${t('Connect again to use the newer tools')}`}
-                                        {c.lastRenewedAt && ` · ${t('Renewed :date', { date: absolute(c.lastRenewedAt) })}`}
+                                        {c.lastRenewedAt && ` · ${t('Last connected :date', { date: absolute(c.lastRenewedAt) })}`}
                                     </>
                                 }
                                 action={
                                     <Button type="button" variant="outline" size="sm" loading={ending === `${c.client}:${c.subject}`} onClick={() => endConnection(c)}>
-                                        {t('End')}
+                                        {t('Disconnect')}
                                     </Button>
                                 }
                             />

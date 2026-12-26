@@ -108,7 +108,7 @@ class SettingProposalsTest extends McpTestCase
         $this->ai->forceFill(['proposes_settings_since' => null, 'proposes_since' => now()])->save();
         $this->assertArrayHasKey('refused', $this->ask('list-settings'));
         $this->assertArrayHasKey('refused', $this->propose(SnsSettingKey::SnsTitle, 'New'));
-        $this->assertSame(['proposals' => []], $this->ask('list-proposals'));
+        $this->assertSame([], $this->ask('list-proposals')['proposals']);
 
         $this->actingAsAdmin($this->admin)->post("/admin/members/{$this->ai->id}/let-propose-settings")->assertSessionHas('status');
         $this->assertTrue($this->ai->fresh()->mayPropose(ProposalLeave::Settings));
@@ -241,5 +241,23 @@ class SettingProposalsTest extends McpTestCase
         $this->assertStringContainsString('declined', $this->propose(SnsSettingKey::SnsTitle, 'Mine')['refused'] ?? '');
         $this->assertArrayHasKey('proposalId', $this->propose(SnsSettingKey::SnsTitle, 'Other'));
         $this->assertSame(['change-setting', 'change-setting'], array_column($this->ask('list-proposals')['proposals'], 'action'));
+    }
+
+    public function test_the_ai_is_told_where_and_until_when_its_proposals_wait(): void
+    {
+        $made = $this->propose(SnsSettingKey::SnsName, 'Hill club');
+
+        $listed = $this->ask('list-proposals');
+
+        $this->assertSame(ProposalsScreen::getUrl(), $listed['reviewUrl']);
+        $this->assertSame($made['expiresAt'], $listed['proposals'][0]['expiresAt']);
+    }
+
+    public function test_the_empty_screen_gives_words_to_ask_with_for_what_an_ai_may_propose(): void
+    {
+        $this->assertSame(['Look over the settings of the site, and propose the changes you think are better.'], $this->page()['examples']);
+
+        $this->ai->forceFill(['proposes_settings_since' => null, 'proposes_since' => now()])->save();
+        $this->assertSame(['Look through the recent posts. If any is an advertisement or a nuisance, propose deleting it.'], $this->page()['examples']);
     }
 }

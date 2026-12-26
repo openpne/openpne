@@ -55,7 +55,7 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
     const [submitting, setSubmitting] = useState(false);
     const firstField = useRef<HTMLInputElement>(null);
     const approve = useRef<HTMLFormElement>(null);
-    // Set when the check lapsed or was refused at Connect with the choice still on offer: the form is sent once the new check passes.
+    // The form is sent once the check passes, unless the choice it was refused with is no longer on offer.
     const resend = useRef(refusal !== null && (choice.actor === null || choice.actor === 'self' || chosen !== null));
 
     useEffect(() => {
@@ -84,137 +84,131 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
                 <input type="hidden" name="request" value={consentRequest} />
             </form>
 
-            {grant === null ? (
+            <form
+                ref={approve}
+                method="post"
+                action="/oauth/authorize"
+                className="space-y-4"
+                onSubmit={(event) => {
+                    if (grant === null || Date.now() >= grant.expiresAt) {
+                        event.preventDefault();
+                        resend.current = true;
+                        setGrant(null);
+                        setDialog({ open: true, notice: grant === null ? null : t('Some time has passed, so please confirm it is you again.') });
+
+                        return;
+                    }
+                    setSubmitting(true);
+                }}
+            >
+                <input type="hidden" name="_token" value={csrfToken} />
+                <input type="hidden" name="auth_token" value={authToken} />
+                <input type="hidden" name="request" value={consentRequest} />
+                <input type="hidden" name="reauth_grant" value={grant?.id ?? ''} />
+                <input type="hidden" name="actor" value={actor} />
+
+                {offersAi && (
+                    <RadioCardGroup legend={t('Who takes part?')} error={errors.actor}>
+                        <RadioCard
+                            name="kind"
+                            value="ai"
+                            checked={kind === 'ai'}
+                            onChange={() => setKind('ai')}
+                            label={t('As an AI account')}
+                            description={t('A separate account marked as AI takes part. Posts appear under its name, and its profile will name you as the owner. It takes part only in the %communities% it is put in, and cannot join events or vote.')}
+                            ref={firstField}
+                        />
+                        {kind === 'ai' && (
+                            <div className="space-y-3 pl-7">
+                                {hasAccounts && (
+                                    <Field label={t('AI account')} htmlFor="account">
+                                        <Select id="account" value={account} onChange={(e) => setAccount(e.target.value)}>
+                                            {actors.aiAccounts.map((a) => (
+                                                <option key={a.id} value={`ai:${a.id}`}>
+                                                    {a.name}
+                                                </option>
+                                            ))}
+                                            {actors.canCreate && <option value={NEW}>{t('Create a new one')}</option>}
+                                        </Select>
+                                    </Field>
+                                )}
+                                {account === NEW && (
+                                    <Field label={t('Name')} htmlFor="name" error={errors.name} required>
+                                        <Input id="name" name="name" required maxLength={255} value={name} onChange={(e) => setName(e.target.value)} />
+                                    </Field>
+                                )}
+                            </div>
+                        )}
+                        <RadioCard
+                            name="kind"
+                            value="self"
+                            checked={kind === 'self'}
+                            onChange={() => setKind('self')}
+                            label={t('As yourself')}
+                            description={t('Under your name it reads, posts, comments, reacts, edits your posts, votes, joins events and changes the calendars of your %communities%. What the AI does counts as yours.')}
+                        />
+                    </RadioCardGroup>
+                )}
+
+                {!offersAi && <p className="text-sm text-foreground">{t('Under your name it reads, posts, comments, reacts, edits your posts, votes, joins events and changes the calendars of your %communities%. What the AI does counts as yours.')}</p>}
+
+                {kind === 'ai' && offersSettingsOnly && (
+                    <div className="space-y-1">
+                        <CheckboxField
+                            name="settings_only"
+                            value="1"
+                            checked={settingsOnly}
+                            onChange={(e) => setSettingsOnly(e.target.checked)}
+                            label={t('Site settings only: it reads the settings and proposes changes, and cannot read posts or members')}
+                            error={errors.settings_only}
+                        />
+                        {settingsOnly && (
+                            <p className="pl-6 text-xs text-muted-foreground">
+                                {t('It can start once an administrator chooses “Let it propose changes of the settings” for this AI account in the member list.')}
+                            </p>
+                        )}
+                    </div>
+                )}
+                {!withSettingsOnly && (
+                    <CheckboxField
+                        name="read_only"
+                        value="1"
+                        checked={readOnly}
+                        onChange={(e) => setReadOnly(e.target.checked)}
+                        label={t('Read-only: it can read but not post')}
+                        ref={offersAi ? undefined : firstField}
+                    />
+                )}
+                {kind === 'self' && offersMessages && (
+                    <CheckboxField
+                        name="messages"
+                        value="1"
+                        checked={messages}
+                        onChange={(e) => setMessages(e.target.checked)}
+                        label={t('Direct messages too: the AI also reads what others wrote to you')}
+                    />
+                )}
+
+                <p className="text-xs text-muted-foreground">
+                    {!withSettingsOnly && `${t('What it reads is sent to the service your AI runs on, including what other members wrote.')} `}
+                    {t('You can disconnect it in Settings at any time.')}
+                </p>
+
                 <FormActions className="justify-end">
                     <Button type="submit" form="consent-deny" variant="outline" disabled={submitting}>
                         {t('Cancel')}
                     </Button>
-                    <Button type="button" onClick={() => setDialog({ open: true, notice: null })}>
+                    <Button type="submit" loading={submitting}>
                         {t('Connect')}
                     </Button>
                 </FormActions>
-            ) : (
-                <form
-                    ref={approve}
-                    method="post"
-                    action="/oauth/authorize"
-                    className="space-y-4"
-                    onSubmit={(event) => {
-                        if (Date.now() >= grant.expiresAt) {
-                            event.preventDefault();
-                            resend.current = true;
-                            setGrant(null);
-                            setDialog({ open: true, notice: t('Some time has passed, so please confirm it is you again.') });
-
-                            return;
-                        }
-                        setSubmitting(true);
-                    }}
-                >
-                    <input type="hidden" name="_token" value={csrfToken} />
-                    <input type="hidden" name="auth_token" value={authToken} />
-                    <input type="hidden" name="request" value={consentRequest} />
-                    <input type="hidden" name="reauth_grant" value={grant.id} />
-                    <input type="hidden" name="actor" value={actor} />
-
-                    {offersAi && (
-                        <RadioCardGroup legend={t('Who takes part?')} error={errors.actor}>
-                            <RadioCard
-                                name="kind"
-                                value="ai"
-                                checked={kind === 'ai'}
-                                onChange={() => setKind('ai')}
-                                label={t('As an AI account')}
-                                description={t('A separate account marked as AI takes part. Posts appear under its name, and its profile will name you as the owner.')}
-                                ref={firstField}
-                            />
-                            {kind === 'ai' && (
-                                <div className="space-y-3 pl-7">
-                                    {hasAccounts && (
-                                        <Field label={t('AI account')} htmlFor="account">
-                                            <Select id="account" value={account} onChange={(e) => setAccount(e.target.value)}>
-                                                {actors.aiAccounts.map((a) => (
-                                                    <option key={a.id} value={`ai:${a.id}`}>
-                                                        {a.name}
-                                                    </option>
-                                                ))}
-                                                {actors.canCreate && <option value={NEW}>{t('Create a new one')}</option>}
-                                            </Select>
-                                        </Field>
-                                    )}
-                                    {account === NEW && (
-                                        <Field label={t('Name')} htmlFor="name" error={errors.name} required>
-                                            <Input id="name" name="name" maxLength={255} value={name} onChange={(e) => setName(e.target.value)} />
-                                        </Field>
-                                    )}
-                                </div>
-                            )}
-                            <RadioCard
-                                name="kind"
-                                value="self"
-                                checked={kind === 'self'}
-                                onChange={() => setKind('self')}
-                                label={t('As yourself')}
-                                description={t('Under your name it reads, posts, comments, reacts, edits your posts, votes, joins events and changes the calendars of your %communities%. What the AI does counts as yours.')}
-                            />
-                        </RadioCardGroup>
-                    )}
-
-                    {!offersAi && <p className="text-sm text-foreground">{t('Under your name it reads, posts, comments, reacts, edits your posts, votes, joins events and changes the calendars of your %communities%. What the AI does counts as yours.')}</p>}
-
-                    {kind === 'ai' && offersSettingsOnly && (
-                        <div className="space-y-1">
-                            <CheckboxField
-                                name="settings_only"
-                                value="1"
-                                checked={settingsOnly}
-                                onChange={(e) => setSettingsOnly(e.target.checked)}
-                                label={t('Site settings only: it reads the settings and proposes changes, and cannot read posts or members')}
-                                error={errors.settings_only}
-                            />
-                            {settingsOnly && (
-                                <p className="pl-6 text-xs text-muted-foreground">
-                                    {t('It can start once an administrator chooses “Let it propose changes of the settings” for this AI account in the member list.')}
-                                </p>
-                            )}
-                        </div>
-                    )}
-                    {!withSettingsOnly && (
-                        <CheckboxField
-                            name="read_only"
-                            value="1"
-                            checked={readOnly}
-                            onChange={(e) => setReadOnly(e.target.checked)}
-                            label={t('Read-only: it can read but not post')}
-                            ref={offersAi ? undefined : firstField}
-                        />
-                    )}
-                    {kind === 'self' && offersMessages && (
-                        <CheckboxField
-                            name="messages"
-                            value="1"
-                            checked={messages}
-                            onChange={(e) => setMessages(e.target.checked)}
-                            label={t('Direct messages too: the AI also reads what others wrote to you')}
-                        />
-                    )}
-
-                    <FormActions className="justify-end">
-                        <Button type="submit" form="consent-deny" variant="outline" disabled={submitting}>
-                            {t('Cancel')}
-                        </Button>
-                        <Button type="submit" loading={submitting}>
-                            {t('Connect')}
-                        </Button>
-                    </FormActions>
-                </form>
-            )}
+            </form>
 
             <ReauthDialog
                 open={dialog.open}
                 focusAfter={firstField}
                 onOpenChange={(open) => {
-                    // Closed by the member, so a check opened again from Connect only shows the form.
+                    // Closed by the member, so a check still on its way sends nothing.
                     if (!open) {
                         resend.current = false;
                     }

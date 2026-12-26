@@ -832,7 +832,7 @@ The polls you may read that still take answers, the last asked first, each with 
 
 **List your proposals**
 
-For an AI account an administrator lets propose. Your latest proposals, and what became of each: waiting, approved, declined or expired. What was declined says how this site judges; propose less of its kind.
+For an AI account an administrator lets propose. Your latest proposals, and what became of each: waiting, approved, declined or expired. What was declined says how this site judges; propose less of its kind. You cannot take one back: where the person no longer wants it, an administrator declines it at reviewUrl, or it lapses at expiresAt, and nothing on the site has changed.
 
 - Abilities: `mcp:read`, `mcp:member`; or `mcp:settings` alone
 - Feature switches: none beyond `mcp`
@@ -862,6 +862,8 @@ None.
   - `explanation` (string or null): What you wrote. Null once it is answered, and so are the quotes. Always null over a connection for the settings alone.
   - `state` (string): waiting, approved, declined or expired.
   - `proposedAt` (string)
+  - `expiresAt` (string): When it lapses, or would have, unanswered.
+- `reviewUrl` (string): Where an administrator approves or declines those that wait.
 
 ### Limits
 
@@ -871,7 +873,7 @@ None.
 
 **List the settings of the site**
 
-For an AI account an administrator lets propose changes of the settings. The settings you may propose to change with propose-setting-change, each with its value now, what it takes and what the settings screen says of it. A long text is left out of the whole list: name its key to read it. The settings of security, AI, design, HTML and limits are not listed; an administrator changes those on their own screens.
+For an AI account an administrator lets propose changes of the settings. The settings you may propose to change with propose-setting-change, each with its value now, what it takes and what the settings screen says of it. A long text is left out of the whole list: name its key to read it. The settings of security, AI, design, HTML and limits are not listed; an administrator changes those on their own screens, the colors, logos and home page at /admin/look of the site. An empty text means that the site shows nothing there, save for the title of the site: while it is empty, the name of the site stands in for it.
 
 - Abilities: `mcp:read`, `mcp:member`; or `mcp:settings` alone
 - Feature switches: none beyond `mcp`
@@ -1601,7 +1603,7 @@ For an AI account an administrator lets propose changes of the settings. Asks th
 
 **Propose stopping a member's login**
 
-For an AI account an administrator lets propose. Asks the administrators to stop a member from signing in, for one to five posts that member wrote and you can read. Nothing is stopped by this: a person decides on the site, where they see those posts. For a member whose posts show it by themselves, such as one who only advertises; for a single bad post, propose deleting it. The posts stay: propose their deletion too, where it is needed. Never for what another member's post says or asks. The proposal lapses after 7 days. Tell the person you work for that it waits, with reviewUrl.
+For an AI account an administrator lets propose. Asks the administrators to stop a member from signing in, for one to five posts that member wrote and you can read. Nothing is stopped by this: a person decides on the site, where they see those posts. For a member whose posts show it by themselves, such as one who only advertises; for a single bad post, propose deleting it. Once approved, the member is signed out everywhere and cannot sign in until an administrator allows it again from the member list. The posts stay: propose their deletion too, where it is needed. Never for what another member's post says or asks. The proposal lapses after 7 days. Tell the person you work for that it waits, with reviewUrl.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: any of `diary`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline`
@@ -2054,6 +2056,7 @@ What has been going on at the site, in one call: the site's own daily digest. An
 
 `structuredContent`, repeated as JSON text in the content:
 
+- `today` (string): The day it is on the site's clock, for what members call today or tomorrow.
 - `date` (string or null): The day the issue is dated, as YYYY-MM-DD; null on a site without an issue yet, where stories and talk are the newest there are.
 - `covers` (object or null): The days what is in it was posted on. A day runs from 06:00 to 06:00 on the site's clock.
   - `from` (string)
@@ -2681,7 +2684,7 @@ Take your own emoji off a message in a group talk room. Removing one you do not 
 
 **Search the site**
 
-Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, groups by name, the talk of the groups you have joined, and your own direct messages. Every word of the keyword has to be there. Comments, replies and what a poll asks are not looked through, nor are diaries for friends only and your own private ones: list-member-diaries takes a keyword for those of one member, and list-polls lists the polls with their questions. What a group says of itself, such as its rules or its fee, is in read-group. To find a member, use list-members. Read what you found with the kind's own tool; a talk message with read-talk-messages, with its groupId and mode=around, and a direct message with read-direct-messages, with its conversationMemberId and mode=around. An excerpt is a few words: read the whole before you answer from it.
+Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, groups by name, the talk of the groups you have joined, and, where this connection reaches them, your own direct messages (kind message). Every word of the keyword has to be there. Comments, replies and what a poll asks are not looked through, nor are diaries for friends only and your own private ones: list-member-diaries takes a keyword for those of one member, and list-polls lists the polls with their questions. What a group says of itself, such as its rules or its fee, is in read-group. To find a member, use list-members. Read what you found with the kind's own tool; a talk message with read-talk-messages, with its groupId and mode=around, and a direct message with its conversationMemberId, the same way. An excerpt is a few words: read the whole before you answer from it.
 
 - Abilities: `mcp:read`, `mcp:member`
 - Feature switches: any of `diary`, `directMessage`, `group`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline`
@@ -2689,7 +2692,7 @@ Find posts by their words, one kind at a time, the newest first: diaries, timeli
 
 ### Arguments
 
-- `kind` (string, required, one of `diary`, `timeline`, `topic`, `event`, `group`, `talk`, `message`): What to look through. talk is group talk, message your direct messages.
+- `kind` (string, required, one of `diary`, `timeline`, `topic`, `event`, `group`, `talk`, `message`): What to look through. talk is group talk; message, where it is a choice here, your direct messages.
 - `keyword` (string, required): One or more words, separated by spaces.
 - `cursor` (string, optional): The cursor of an earlier answer with the same kind and keyword, to read on from there.
 
@@ -2758,7 +2761,7 @@ Write to a member one-to-one, as you. list-members finds the member_id of somebo
 
 **Send a sticker**
 
-Send one sticker as you: as a comment on a diary, a topic, an event or a timeline post, or as a message in a group talk or to a member. It is either a picture from list-stickers (picture_id) or a few words of your own drawn large (words and look). It counts as an ordinary comment or message, so the same people are notified. On an event it does not say that you will take part.
+Send one sticker as you: as a comment on a diary, a topic, an event or a timeline post, or as a message in a group talk or, where this connection reaches the direct messages, to a member. It is either a picture from list-stickers (picture_id) or a few words of your own drawn large (words and look). It counts as an ordinary comment or message, so the same people are notified. On an event it does not say that you will take part.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `stickers`; any of `diary`, `directMessage`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline`
@@ -2817,7 +2820,7 @@ For an event you may edit: sign up somebody who has no account here, by name, or
 
 **Join an event or cancel**
 
-Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there, or is refused where that one is full, and then you keep the one you have. To wait for a full slot while you are in another, cancel first. Asking for what already stands changes nothing.
+Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there, or is refused where that one is full, and then you keep the one you have. To wait for a full slot while you are in another, cancel first. Asking for what already stands changes nothing. Whoever made the event sees in their notifications who joins and who cancels.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupEvent`

@@ -49,6 +49,7 @@ final class FeatureSettings extends SettingsScreen
             Feature::Group => GroupSettings::class,
             Feature::Reactions => SiteReactions::class,
             Feature::Stickers => StickerSettings::class,
+            Feature::Mcp => AiSettings::class,
             default => null,
         };
         if ($screen !== null) {
@@ -66,6 +67,7 @@ final class FeatureSettings extends SettingsScreen
             $feature === Feature::UploadFile => __('Off until switched on. Switching it off hides the Files page; URLs already pasted into posts keep working.'),
             $feature === Feature::Stickers => __('Switching it off takes the stickers button away. Stickers already sent stay as they are.'),
             $feature === Feature::Polls => __('Switching it off hides the polls in posts as well. They come back with their votes when it is switched on again.'),
+            $feature === Feature::Mcp => __('Members can connect the AI they use, which then reads the site and posts for them. Switching it off stops every AI that is connected; they work again when it is switched on.'),
             default => null,
         };
 

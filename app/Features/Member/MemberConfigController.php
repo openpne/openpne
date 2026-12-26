@@ -438,7 +438,7 @@ class MemberConfigController extends Controller
             'via' => 'connections',
         ]);
 
-        return $this->savedRedirect($request, MemberConfigCategory::Ai)->with('status', __('Connection ended.'));
+        return $this->savedRedirect($request, MemberConfigCategory::Ai)->with('status', __('Disconnected.'));
     }
 
     /**
