@@ -8,6 +8,8 @@ use App\Features\GroupCalendar\Actions\UpdateCalendarEntry;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
 use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupCalendar\Repeat;
+use App\Features\GroupEvent\EventWaitingList;
+use App\Features\GroupEvent\OwnEventParts;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTopic\TopicPostAuthority;
@@ -501,15 +503,44 @@ class GroupCalendarTest extends TestCase
         $this->assertEquals($expected, $parts('/events', 'events'));
         $this->assertEquals($expected, $parts($home, 'recentEvents'));
         $this->assertSame('in', $parts($home, 'upcoming.events')[$in->getKey()]);
+
+        // A list of waits costs as many queries as one, and says what the page of each event says.
+        $events = GroupEvent::factory()->count(6)->create(['group_id' => $this->group->getKey(), 'open_date' => '2027-01-20', 'capacity' => 1]);
+        $slotted = $events->last();
+        $slotted->update(['capacity' => null]);
+        $slots = [$slotted->slots()->create(['name' => 'Desk', 'capacity' => 1, 'position' => 1]), $slotted->slots()->create(['name' => 'Kitchen', 'capacity' => null, 'position' => 2])];
+        foreach ($events as $one) {
+            GroupEventWait::query()->forceCreate(['group_event_id' => $one->getKey(), 'member_id' => $this->member->getKey(), 'group_event_slot_id' => $one->is($slotted) ? $slots[0]->getKey() : null]);
+        }
+        $says = fn (): array => $events->mapWithKeys(fn (GroupEvent $one): array => [$one->getKey() => EventWaitingList::positionOf($one->fresh(), $this->member) === null ? null : 'waiting'])->filter()->all();
+        DB::enableQueryLog();
+        $this->assertEquals($says(), OwnEventParts::of($this->member, $events));
+        DB::flushQueryLog();
+        $this->assertCount(6, OwnEventParts::of($this->member, $events));
+        $this->assertCount(2, DB::getQueryLog());
+        // A place without a limit has nobody waiting, and who has left the group waits for none.
+        GroupEventWait::query()->where('group_event_id', $slotted->getKey())->update(['group_event_slot_id' => $slots[1]->getKey()]);
+        $this->assertEquals($says(), OwnEventParts::of($this->member, $events));
+        $this->assertCount(5, OwnEventParts::of($this->member, $events));
+        GroupMember::query()->where('member_id', $this->member->getKey())->delete();
+        $this->assertSame([[], []], [$says(), OwnEventParts::of($this->member, $events)]);
     }
 
-    public function test_moving_an_entry_drops_a_day_skipped_since_it_was_read(): void
+    public function test_a_day_taken_out_stays_out_where_the_changed_entry_still_comes_to_it(): void
     {
         $entry = $this->entry(['start_date' => '2027-01-06', 'end_date' => '2027-01-06', 'repeats' => 'week']);
-        GroupCalendarEntry::query()->whereKey($entry->getKey())->update(['skipped_days' => '["2027-01-20"]']);
-        app(UpdateCalendarEntry::class)($this->member, $entry, new CalendarEntryData(title: 'x', startDate: '2027-01-13', endDate: '2027-01-13', repeats: Repeat::Week));
+        $move = function (string $day, Repeat $repeats) use ($entry): ?array {
+            // Taken out by somebody else since the entry was read.
+            GroupCalendarEntry::query()->whereKey($entry->getKey())->update(['start_date' => '2027-01-06', 'repeats' => 'week', 'skipped_days' => '["2027-01-20","2027-01-27"]']);
+            app(UpdateCalendarEntry::class)($this->member, $entry, new CalendarEntryData(title: 'x', startDate: $day, endDate: $day, repeats: $repeats));
 
-        $this->assertNull($entry->refresh()->skipped_days);
+            return $entry->refresh()->skipped_days;
+        };
+
+        $this->assertSame(['2027-01-20', '2027-01-27'], $move('2027-01-13', Repeat::Week));
+        $this->assertSame(['2027-01-20'], $move('2027-01-06', Repeat::TwoWeeks));
+        $this->assertSame(['2027-01-27'], $move('2027-01-20', Repeat::Week), 'The first day is where it was put.');
+        $this->assertNull($move('2027-01-07', Repeat::Week));
     }
 
     public function test_repeats_that_have_ended_take_no_place_of_those_that_go_on(): void

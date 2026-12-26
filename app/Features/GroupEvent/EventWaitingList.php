@@ -13,6 +13,8 @@ use App\Models\Member;
 use App\Support\Feature;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -95,14 +97,29 @@ final class EventWaitingList
     }
 
     /**
+     * By the rules of positionOf(), for a whole list in one query.
+     *
      * @param  Collection<int, GroupEvent>  $events
-     * @return list<int> the events of these that $member waits for
+     * @return list<int> the events of these that $member waits for; none that is over, as no place opens there any more
      */
     public static function waitedForBy(Member $member, Collection $events): array
     {
-        $ids = GroupEventWait::query()->where('member_id', $member->getKey())->whereIntegerInRaw('group_event_id', $events->modelKeys())->pluck('group_event_id')->all();
+        $ids = $events->reject(static fn (GroupEvent $event): bool => $event->isClosed())->modelKeys();
+        if ($ids === [] || $member->is_login_rejected || $member->withdrawal_started_at !== null) {
+            return [];
+        }
 
-        return $events->only($ids)->filter(static fn (GroupEvent $event): bool => self::positionOf($event, $member) !== null)->modelKeys();
+        return DB::table('group_event_waits as waits')
+            ->join('group_events as events', 'events.id', '=', 'waits.group_event_id')
+            ->join('group_members as members', static fn (JoinClause $join) => $join->on('members.group_id', '=', 'events.group_id')->on('members.member_id', '=', 'waits.member_id'))
+            ->leftJoin('group_event_members as taken', static fn (JoinClause $join) => $join->on('taken.group_event_id', '=', 'waits.group_event_id')->on('taken.member_id', '=', 'waits.member_id'))
+            ->leftJoin('group_event_slots as slots', 'slots.id', '=', 'waits.group_event_slot_id')
+            ->where('waits.member_id', $member->getKey())
+            ->whereIntegerInRaw('waits.group_event_id', $ids)
+            ->whereNull('taken.member_id')
+            ->where(static fn (QueryBuilder $capacity) => $capacity->whereNotNull('slots.capacity')
+                ->orWhere(static fn (QueryBuilder $whole) => $whole->whereNull('slots.id')->whereNotNull('events.capacity')))
+            ->pluck('waits.group_event_id')->map(intval(...))->all();
     }
 
     /**

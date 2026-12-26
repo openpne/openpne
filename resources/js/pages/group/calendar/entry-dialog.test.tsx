@@ -44,9 +44,21 @@ test('one day of a repeat is changed by its own form, which starts from that day
     expect(screen.getByLabelText<HTMLInputElement>(/^Last day/).value).toBe('2027-01-13');
     expect(screen.queryByLabelText('Repeats')).toBeNull();
     const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+    fireEvent.change(screen.getByLabelText(/^What is planned/), { target: { value: 'Day trip' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(post.mock.calls[0]![0]).toBe('/groups/3/calendar/7/change-day');
     expect(post.mock.calls[0]![1]).toMatchObject({ day: '2027-01-12', start: '2027-01-12', end: '2027-01-13', repeats: '' });
+});
+
+test('one day of a repeat that was not changed is not sent', () => {
+    const post = vi.spyOn(router, 'post').mockClear().mockImplementation(() => {});
+    const onClose = vi.fn();
+    renderWithProviders(<EntryDialog shown={{ kind: 'entry', entry: weekly, day: '2027-01-12' }} groupName={() => 'Home'} canWrite={() => true} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change this day' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(post).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
 });
 
 test('every day of a repeat is changed by the form of its first time', () => {

@@ -37,6 +37,6 @@ class SkipCalendarDay
             $now->firstDay() === null ? $now->delete() : $now->save();
 
             return $now;
-        });
+        }, attempts: 3);
     }
 }

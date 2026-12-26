@@ -208,6 +208,12 @@ function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Show
             return;
         }
         if (onlyDay !== null) {
+            // Sent, it would put back what somebody has changed on every day since this form was opened.
+            if (!isDirty) {
+                onDone();
+
+                return;
+            }
             form.transform((data) => ({ ...data, day: onlyDay }));
         }
         form.post(shown.kind === 'entry' ? `/groups/${shown.entry.groupId}/calendar/${shown.entry.id}/${onlyDay === null ? 'edit' : 'change-day'}` : `/groups/${shown.groupId}/calendar`, {

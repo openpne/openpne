@@ -69,8 +69,8 @@ Feb 28. One time has to be over before the next begins. It is one row: the serve
 **A single day can be taken out or changed.** `skipped_days` holds the days it leaves out. A practice that moves for once is
 a day skipped and an entry of its own in its place, made in one go ([`ChangeCalendarDay`](../../app/Features/GroupCalendar/Actions/ChangeCalendarDay.php)); nothing ties the two
 together afterwards, which the form says. A day already taken out is refused, or a second press would put it there twice. Any other change is made to all its days, the past ones too, which the form says; to go on otherwise
-from some day, the old one is given an end (`repeats_until`) and a new one is begun. Moving the first day or changing the
-rhythm brings skipped days back, as they were days of the old one. With its last day skipped the entry is deleted, and an end that would leave it no day is refused. The table shows at most 500 repeating entries beside the
+from some day, the old one is given an end (`repeats_until`) and a new one is begun. Where the first day or
+the rhythm changes, a skipped day stays out as long as the entry still comes to it, for another may stand in its place. With its last day skipped the entry is deleted, and an end that would leave it no day is refused. The table shows at most 500 repeating entries beside the
 500 others.
 
 ## From a talk message

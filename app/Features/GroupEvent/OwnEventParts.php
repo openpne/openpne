@@ -13,8 +13,6 @@ use Illuminate\Database\Eloquent\Collection;
 final class OwnEventParts
 {
     /**
-     * Callers' events carry open_date, group_id and capacity.
-     *
      * @param  iterable<GroupEvent>  $events
      * @return array<int, 'in'|'waiting'> by the event's id; one the viewer has no part in is left out
      */
@@ -25,8 +23,7 @@ final class OwnEventParts
             return [];
         }
         $in = GroupEventMember::query()->where('member_id', $viewer->getKey())->whereIntegerInRaw('group_event_id', $events->modelKeys())->pluck('group_event_id')->all();
-        // Once an event is over, no place opens in it any more.
-        $waiting = EventWaitingList::waitedForBy($viewer, $events->reject(static fn (GroupEvent $event): bool => $event->isClosed()));
+        $waiting = EventWaitingList::waitedForBy($viewer, $events);
 
         return array_fill_keys($in, 'in') + array_fill_keys($waiting, 'waiting');
     }

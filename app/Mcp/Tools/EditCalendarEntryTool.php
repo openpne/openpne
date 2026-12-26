@@ -29,7 +29,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('edit-calendar-entry')]
 #[Title('Change a calendar entry')]
-#[Description('Change an entry of a group\'s calendar, whoever added it: the calendar is the group\'s. Send only what changes; the rest stays. Nobody is notified. Of an entry that repeats, all its days change, the past ones too, and a new date or rhythm brings back the days taken out. To change or move a single one of them, send only_day; to go on otherwise from some day, give this one a repeats_until and add another.')]
+#[Description('Change an entry of a group\'s calendar, whoever added it: the calendar is the group\'s. Send only what changes; the rest stays. Nobody is notified. Of an entry that repeats, all its days change, the past ones too, and a day taken out stays out where the new date or rhythm still comes to it. To change or move a single one of them, send only_day; to go on otherwise from some day, give this one a repeats_until and add another.')]
 #[IsIdempotent]
 #[Writes]
 #[Spends(MemberBudget::Posting)]

@@ -52,6 +52,6 @@ class ChangeCalendarDay
             $own->fill(['editor_id' => $actor->getKey(), 'group_message_id' => $left?->exists ? null : $now->group_message_id])->save();
 
             return $own;
-        });
+        }, attempts: 3);
     }
 }

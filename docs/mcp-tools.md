@@ -247,7 +247,7 @@ Delete an entry of a group's calendar for everyone, whoever added it; one that r
 
 **Change a calendar entry**
 
-Change an entry of a group's calendar, whoever added it: the calendar is the group's. Send only what changes; the rest stays. Nobody is notified. Of an entry that repeats, all its days change, the past ones too, and a new date or rhythm brings back the days taken out. To change or move a single one of them, send only_day; to go on otherwise from some day, give this one a repeats_until and add another.
+Change an entry of a group's calendar, whoever added it: the calendar is the group's. Send only what changes; the rest stays. Nobody is notified. Of an entry that repeats, all its days change, the past ones too, and a day taken out stays out where the new date or rhythm still comes to it. To change or move a single one of them, send only_day; to go on otherwise from some day, give this one a repeats_until and add another.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupCalendar`
