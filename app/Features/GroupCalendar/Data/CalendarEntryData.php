@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\GroupCalendar\Data;
 
+use App\Features\GroupCalendar\Repeat;
+
 /** Days are Y-m-d and times H:i, on the site's clock. No start time is a whole day. */
 final readonly class CalendarEntryData
 {
@@ -15,9 +17,11 @@ final readonly class CalendarEntryData
         public ?string $endTime = null,
         public ?string $place = null,
         public ?string $note = null,
+        public ?Repeat $repeats = null,
+        public ?string $repeatsUntil = null,
     ) {}
 
-    /** @return array<string, string|null> */
+    /** @return array<string, string|Repeat|null> */
     public function columns(): array
     {
         return [
@@ -28,6 +32,8 @@ final readonly class CalendarEntryData
             'end_time' => $this->endTime,
             'place' => $this->place,
             'note' => $this->note,
+            'repeats' => $this->repeats,
+            'repeats_until' => $this->repeatsUntil,
         ];
     }
 }

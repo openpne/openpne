@@ -32,7 +32,7 @@ export function QuickAdd({ groups, day, today, onDetails }: Props) {
     const into = groups.some((group) => group.id === chosen) ? chosen : groups[0]!.id;
     const read = readLine(line, today);
     const start = read.start ?? day;
-    const draft: EntryDraft = { title: read.title, start, end: read.end ?? (read.overnight ? addDays(start, 1) : start), time: read.time, endTime: read.endTime, place: null, note: null };
+    const draft: EntryDraft = { title: read.title, start, end: read.end ?? (read.overnight ? addDays(start, 1) : start), time: read.time, endTime: read.endTime, place: null, note: null, repeats: read.repeats, until: null };
     // The next line may be under way by the time the answer comes.
     const sent = () => setLine((now) => (now === line ? '' : now));
     useUnsavedGuard(line.trim() !== '');
@@ -90,7 +90,7 @@ export function QuickAdd({ groups, day, today, onDetails }: Props) {
             <div id={`${id}-read`} aria-live="polite" className="text-sm empty:hidden">
                 {line.trim() !== '' && (
                     <span>
-                        {when.whole(draft)} <span className="wrap-anywhere">{named ? read.title : <span className="text-muted-foreground">{t('Enter what is planned.')}</span>}</span>
+                        {[when.whole(draft), draft.repeats !== null && when.rhythm(draft.repeats, start)].filter(Boolean).join(' ')} <span className="wrap-anywhere">{named ? read.title : <span className="text-muted-foreground">{t('Enter what is planned.')}</span>}</span>
                     </span>
                 )}
             </div>
@@ -106,7 +106,7 @@ export function QuickAdd({ groups, day, today, onDetails }: Props) {
                     onDetails(draft, into, sent);
                 }}
             >
-                {t('Add a place, a note or more days')}
+                {t('Add a place, a note, more days or repeats')}
             </button>
         </form>
     );

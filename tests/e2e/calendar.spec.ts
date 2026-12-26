@@ -53,3 +53,23 @@ test('a day agreed on in talk is put in the calendar from the message, and the o
     await theirs.getByRole('link', { name: 'In the calendar: First outing' }).click();
     await expect(theirs.getByRole('listitem').getByRole('button', { name: /First outing/ })).toBeVisible();
 });
+
+test('an entry comes back every week, and one of its days is taken out', async ({ newMember }) => {
+    const { page, ...ada } = await newMember('Ada');
+    const group = newGroup('Bell ringers', ada);
+
+    await page.goto(`/groups/${group}/calendar?day=2027-06-02`);
+    await page.getByRole('button', { name: 'Add a place, a note, more days or repeats' }).click();
+    const form = page.getByRole('dialog');
+    await form.getByLabel('What is planned').fill('Ringing');
+    await form.getByLabel('Repeats', { exact: true }).selectOption({ label: 'Every week on Wednesday' });
+    await form.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.locator('[data-day="2027-06-30"]')).toHaveAccessibleName(/Ringing/);
+
+    await page.locator('[data-day="2027-06-09"]').click();
+    await page.getByRole('listitem').getByRole('button', { name: /Ringing/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Skip this day' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Skip this day' }).click();
+    await expect(page.locator('[data-day="2027-06-09"]')).toHaveAccessibleName(/Nothing planned/);
+    await expect(page.locator('[data-day="2027-06-16"]')).toHaveAccessibleName(/Ringing/);
+});

@@ -20,26 +20,84 @@ class CalendarItems
 
     /**
      * @param  list<int>  $groupIds
-     * @return array{entries: Collection<int, GroupCalendarEntry>, events: Collection<int, GroupEvent>, cut: bool}
+     * @return array{entries: Collection<int, GroupCalendarEntry>, days: array<int, list<string>>, events: Collection<int, GroupEvent>, cut: bool}
      */
     public function __invoke(array $groupIds, CalendarWindow $window): array
     {
-        return $this->answer($this->entries($groupIds, $window)->limit(self::MOST + 1)->get(), $this->events($groupIds, $window, self::MOST + 1));
+        $once = $this->once($groupIds, $window)->limit(self::MOST + 1)->get();
+        $repeating = $this->repeating($groupIds, $window)->limit(self::MOST + 1)->get();
+        $events = $this->events($groupIds, $window, self::MOST + 1);
+        $days = [];
+        $entries = $once->take(self::MOST)->concat($repeating->take(self::MOST))->filter(function (GroupCalendarEntry $entry) use ($window, &$days): bool {
+            // One that began before the window may still reach into it.
+            return ($days[$entry->getKey()] = $entry->daysWithin($window->from->copy()->subDays($entry->daysMore()), $window->to)) !== [];
+        });
+
+        return [
+            'entries' => $entries,
+            'days' => $days,
+            'events' => $events->take(self::MOST),
+            'cut' => $once->count() > self::MOST || $repeating->count() > self::MOST || $events->count() > self::MOST,
+        ];
     }
 
     /**
      * The next few: one that is under way takes a single place, as long ones would keep tomorrow off the list for
      * as long as they run.
      *
-     * @return array{entries: Collection<int, GroupCalendarEntry>, events: Collection<int, GroupEvent>, cut: bool}
+     * @return array{entries: Collection<int, GroupCalendarEntry>, days: array<int, list<string>>, events: Collection<int, GroupEvent>, cut: bool}
      */
     public function next(int $groupId, CalendarWindow $window, int $count): array
     {
         $from = CivilDate::format($window->from);
-        $underWay = $this->entries([$groupId], $window)->where('start_date', '<', $from)->reorder('end_date')->orderBy('id')->limit(1)->get();
-        $coming = $this->entries([$groupId], $window)->where('start_date', '>=', $from)->limit($count)->get();
+        $entries = $this->once([$groupId], $window)->where('start_date', '<', $from)->reorder('end_date')->orderBy('id')->limit(1)->get()
+            ->concat($this->once([$groupId], $window)->where('start_date', '>=', $from)->limit($count)->get())
+            ->concat($this->repeating([$groupId], $window)->limit(self::MOST)->get())
+            ->keyBy(fn (GroupCalendarEntry $entry): int => (int) $entry->getKey());
 
-        return $this->answer($underWay->concat($coming), $this->events([$groupId], $window, $count));
+        $times = $entries->toBase()->flatMap(fn (GroupCalendarEntry $entry) => array_map(
+            fn (string $day): array => ['id' => (int) $entry->getKey(), 'day' => $day, 'time' => $entry->start_time ?? '', 'more' => $entry->daysMore()],
+            $entry->daysWithin($window->from->copy()->subDays($entry->daysMore()), $window->to),
+        ));
+        [$underWay, $coming] = $times->partition(fn (array $time): bool => $time['day'] < $window->from->format('Y-m-d'));
+        $ends = fn (array $time): string => date('Y-m-d', (int) strtotime("{$time['day']} +{$time['more']} days"));
+        $days = $underWay->sortBy($ends)->take(1)
+            ->concat($coming->sortBy([['day', 'asc'], ['time', 'asc'], ['id', 'asc']])->take($count))
+            ->groupBy('id')->map(fn ($times): array => $times->pluck('day')->all())->all();
+
+        return [
+            'entries' => $entries->only(array_keys($days)),
+            'days' => $days,
+            'events' => $this->events([$groupId], $window, $count),
+            'cut' => false,
+        ];
+    }
+
+    /**
+     * @param  list<int>  $groupIds
+     * @return Builder<GroupCalendarEntry>
+     */
+    private function once(array $groupIds, CalendarWindow $window): Builder
+    {
+        return $this->entries($groupIds, $window)
+            ->whereNull('repeats')
+            // The lower bound says nothing the next line does not; it is what the index can begin at.
+            ->where('start_date', '>=', CivilDate::format($window->from->copy()->subDays(GroupCalendarEntry::MAX_DAYS)))
+            ->where('end_date', '>=', CivilDate::format($window->from));
+    }
+
+    /**
+     * Those that may have a time in the window; which days, {@see GroupCalendarEntry::daysWithin()} says.
+     *
+     * @param  list<int>  $groupIds
+     * @return Builder<GroupCalendarEntry>
+     */
+    private function repeating(array $groupIds, CalendarWindow $window): Builder
+    {
+        return $this->entries($groupIds, $window)
+            ->whereNotNull('repeats')
+            ->where(fn (Builder $until) => $until->whereNull('repeats_until')
+                ->orWhere('repeats_until', '>=', CivilDate::format($window->from->copy()->subDays(GroupCalendarEntry::MAX_DAYS))));
     }
 
     /**
@@ -50,10 +108,7 @@ class CalendarItems
     {
         return GroupCalendarEntry::query()
             ->whereIntegerInRaw('group_id', $groupIds)
-            // The lower bound says nothing the next line does not; it is what the index can begin at.
-            ->where('start_date', '>=', CivilDate::format($window->from->copy()->subDays(GroupCalendarEntry::MAX_DAYS)))
             ->where('start_date', '<=', CivilDate::format($window->to))
-            ->where('end_date', '>=', CivilDate::format($window->from))
             ->with(['member.avatar.file', 'editor.avatar.file'])
             ->orderBy('start_date')->orderBy('start_time')->orderBy('id');
     }
@@ -73,19 +128,5 @@ class CalendarItems
                 ->limit($limit)
                 ->get()
             : new Collection;
-    }
-
-    /**
-     * @param  Collection<int, GroupCalendarEntry>  $entries
-     * @param  Collection<int, GroupEvent>  $events
-     * @return array{entries: Collection<int, GroupCalendarEntry>, events: Collection<int, GroupEvent>, cut: bool}
-     */
-    private function answer(Collection $entries, Collection $events): array
-    {
-        return [
-            'entries' => $entries->take(self::MOST),
-            'events' => $events->take(self::MOST),
-            'cut' => $entries->count() > self::MOST || $events->count() > self::MOST,
-        ];
     }
 }

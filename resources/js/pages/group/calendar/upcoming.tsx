@@ -29,7 +29,7 @@ export function Upcoming({ group, today, canWrite, entries, events }: { group: {
                         {(at === 0 || dayOf(at) !== dayOf(at - 1)) && (
                             <p className="px-2 pt-1 text-xs text-muted-foreground">{[when.day(dayOf(at)), dayOf(at) === today && t('Today')].filter(Boolean).join(' ')}</p>
                         )}
-                        <ItemRow item={item} day={dayOf(at)} onOpen={() => item.entry !== null && setShown({ kind: 'entry', entry: item.entry })} />
+                        <ItemRow item={item} day={dayOf(at)} onOpen={() => item.entry !== null && setShown({ kind: 'entry', entry: item.entry, day: item.start })} />
                     </li>
                 ))}
             </ul>

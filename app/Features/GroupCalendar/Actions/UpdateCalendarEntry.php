@@ -18,8 +18,13 @@ class UpdateCalendarEntry
             throw new AuthorizationException;
         }
 
+        $entry->fill($data->columns());
+        // The days left out were days of the old rhythm.
+        if ($entry->isDirty(['start_date', 'repeats'])) {
+            $entry->skipped_days = null;
+        }
         // Saved unchanged, it goes on naming who really changed it.
-        if ($entry->fill($data->columns())->isDirty()) {
+        if ($entry->isDirty()) {
             $entry->fill(['editor_id' => $actor->getKey()])->save();
         }
     }

@@ -5,7 +5,7 @@ import type { Entry, Item } from './types.ts';
 
 const WEEK = weeksBetween('2026-12-27', '2027-01-02')[0]!;
 
-const entry = (id: number, start: string, end = start, time: string | null = null): Entry => ({ id, groupId: 1, title: `e${id}`, start, end, time, endTime: null, place: null, note: null, author: null, editor: null });
+const entry = (id: number, start: string, end = start, time: string | null = null): Entry => ({ id, groupId: 1, title: `e${id}`, start, end, time, endTime: null, place: null, note: null, repeats: null, until: null, days: [start], author: null, editor: null });
 const drawn = (items: Item[]) => lanes(WEEK, items).map((row) => row.map((item) => item?.title ?? '-').join(' '));
 
 test('weeks run on over the end of a month and of a year', () => {

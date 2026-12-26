@@ -48,9 +48,23 @@ with no outside service, and what was read is shown before it is sent. The serve
 a day in it, the line goes to the day that is open. An end before its start (22:00-6:00) is of the next day.
 
 **It would rather read too little than wrongly.** What it does not know stays in the title, where the member sees
-it. Words for a repeat ("every Wednesday") are left there too, as reading only the Wednesday would quietly make
-one entry out of many. Japanese dates and times are read in the forms people write in chat, and numbers such
-as `1/20` always as month and day.
+it. Japanese dates and times are read in the forms people write in chat, and numbers such as `1/20` always as month and
+day. "毎週水曜" and its like are read as a repeat; a rhythm of two days ("毎週火曜・木曜") is left in the title, as one entry
+cannot stand for both.
+
+## Repeats
+
+An entry may come back every week or other week, every month by its date or its weekday, or every year
+([`Repeat`](../../app/Features/GroupCalendar/Repeat.php)). Its days are those of the first time, and the rhythm is read off
+them, so a third Wednesday needs no field of its own. The 31st falls on the last day of a shorter month, and Feb 29 on
+Feb 28. One time has to be over before the next begins. It is one row: the server works out the days for the weeks shown
+(`GroupCalendarEntry::daysWithin()`), and an entry reaches the page once, with the list of `days` it begins on.
+
+**A single day can be taken out, not changed.** `skipped_days` holds the days it leaves out; a practice that moves for once is
+a day skipped and an entry added. A change is made to all its days, the past ones too, which the form says; to go on otherwise
+from some day, the old one is given an end (`repeats_until`) and a new one is begun. Moving the first day or changing the
+rhythm brings skipped days back, as they were days of the old one. The table shows at most 500 repeating entries beside the
+500 others.
 
 ## From a talk message
 
@@ -61,11 +75,11 @@ people say, nor is a message with two days or two times, or one that calls somet
 
 **A message makes one entry** (`group_message_id`, unique), under talk's write lock, so two members pressing at once
 make one and both see it. The message then says that it is in the calendar, and open screens hear of it as of an edit
-([group-talk.md](group-talk.md#the-version-is-the-second-watermark)). The link opens the calendar on that day (`?day=`). A later change or deletion of the entry shows there on the
-next load. An edit of the message does not move the entry, and the entry stays when the message is deleted.
+([group-talk.md](group-talk.md#the-version-is-the-second-watermark)). The link opens the calendar on that day (`?day=`).
+A later change or deletion of the entry shows there on the next load. An edit of the message does not move the entry, and the entry stays when the message is deleted.
 
 ## On the group's page
 
 "Coming up" names the next three in 60 days, entries and events. Of the entries under way it names only the one that
-ends first, or long ones would keep tomorrow off the list. With nothing planned the section is not there. The list of
+ends first, or long ones would keep tomorrow off the list. One that repeats may stand there more than once. With nothing planned the section is not there. The list of
 recent events stays beside it: that one is ordered by what was last written, which is where a talk about an event is found.

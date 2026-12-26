@@ -26,19 +26,22 @@ final class CalendarSerializer
     }
 
     /**
-     * @param  array{entries: Collection<int, GroupCalendarEntry>, events: Collection<int, GroupEvent>, cut: bool}  $items
+     * @param  array{entries: Collection<int, GroupCalendarEntry>, days: array<int, list<string>>, events: Collection<int, GroupEvent>, cut: bool}  $items
      * @return array{entries: list<array<string, mixed>>, events: list<array<string, mixed>>}
      */
     public static function items(array $items): array
     {
         return [
-            'entries' => $items['entries']->map(self::entry(...))->values()->all(),
+            'entries' => $items['entries']->map(fn (GroupCalendarEntry $entry): array => self::entry($entry, $items['days'][$entry->getKey()]))->values()->all(),
             'events' => $items['events']->map(self::event(...))->values()->all(),
         ];
     }
 
-    /** @return array<string, mixed> */
-    public static function entry(GroupCalendarEntry $entry): array
+    /**
+     * @param  list<string>  $days  those of the days shown that it begins on
+     * @return array<string, mixed>
+     */
+    public static function entry(GroupCalendarEntry $entry, array $days): array
     {
         return [
             'id' => $entry->getKey(),
@@ -50,6 +53,9 @@ final class CalendarSerializer
             'endTime' => $entry->end_time,
             'place' => $entry->place,
             'note' => $entry->note,
+            'repeats' => $entry->repeats?->value,
+            'until' => $entry->repeats_until?->format('Y-m-d'),
+            'days' => $days,
             'author' => $entry->member === null ? null : MemberRefSerializer::ref($entry->member),
             'editor' => $entry->editor === null ? null : MemberRefSerializer::ref($entry->editor),
         ];

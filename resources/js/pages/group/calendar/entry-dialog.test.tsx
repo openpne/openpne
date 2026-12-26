@@ -5,12 +5,13 @@ import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
+vi.mock('./when', () => ({ useWhen: () => ({ rhythm: (repeats: string) => repeats }) }));
 
 afterEach(cleanup);
 
 const from = (quote: string, onSave: () => Promise<void>): Shown => ({
     kind: 'message',
-    draft: { title: '', start: '2027-01-20', end: '2027-01-20', time: null, endTime: null, place: null, note: null },
+    draft: { title: '', start: '2027-01-20', end: '2027-01-20', time: null, endTime: null, place: null, note: null, repeats: null, until: null },
     quote,
     onSave,
 });

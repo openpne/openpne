@@ -7,16 +7,18 @@ import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/compon
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
 import { raiseHttpFailure } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { markedName } from '@/lib/identity-mark';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
-import type { Entry, EntryDraft } from './types';
+import { addDays, daysBetween } from './days';
+import type { Entry, EntryDraft, Repeat } from './types';
 import { useWhen } from './when';
 
-export type Shown = { kind: 'entry'; entry: Entry } | { kind: 'new'; draft: EntryDraft; groupId: number; onAdded: () => void } | FromMessage;
+export type Shown = { kind: 'entry'; entry: Entry; day: string } | { kind: 'new'; draft: EntryDraft; groupId: number; onAdded: () => void } | FromMessage;
 
 /** A talk message being put in the calendar: `onSave` rejects with SendFailed when the server refuses. */
 interface FromMessage {
@@ -56,22 +58,27 @@ export function EntryDialog({ shown, groupName, canWrite, onClose }: Props) {
                     (shown.kind !== 'entry' || editing === shown.entry.id ? (
                         <EntryForm shown={shown} onUnsaved={setUnsaved} onDone={close} />
                     ) : (
-                        <EntryFacts entry={shown.entry} groupName={groupName(shown.entry.groupId)} canWrite={canWrite(shown.entry.groupId)} onEdit={() => setEditing(shown.entry.id)} onDone={close} />
+                        <EntryFacts entry={shown.entry} day={shown.day} groupName={groupName(shown.entry.groupId)} canWrite={canWrite(shown.entry.groupId)} onEdit={() => setEditing(shown.entry.id)} onDone={close} />
                     ))}
             </DialogContent>
         </Dialog>
     );
 }
 
-function EntryFacts({ entry, groupName, canWrite, onEdit, onDone }: { entry: Entry; groupName: string; canWrite: boolean; onEdit: () => void; onDone: () => void }) {
+function EntryFacts({ entry, day, groupName, canWrite, onEdit, onDone }: { entry: Entry; day: string; groupName: string; canWrite: boolean; onEdit: () => void; onDone: () => void }) {
     const t = useT();
     const when = useWhen();
     const confirm = useConfirm();
     const name = (member: Entry['author']) => (member === null ? t('%Withdrawn_member%') : markedName(member.name, member.isAi, t));
 
     const destroy = async () => {
-        if (await confirm({ title: t('Delete this entry?'), description: entry.title, confirmLabel: t('Delete'), danger: true })) {
+        if (await confirm({ title: entry.repeats === null ? t('Delete this entry?') : t('Delete this entry on every day it repeats on?'), description: entry.title, confirmLabel: t('Delete'), danger: true })) {
             router.post(`/groups/${entry.groupId}/calendar/${entry.id}/delete`, {}, { preserveScroll: true, preserveState: true, onSuccess: onDone });
+        }
+    };
+    const skip = async () => {
+        if (await confirm({ title: t('Take :day out of the repeats?', { day: when.day(day) }), description: entry.title, confirmLabel: t('Skip this day'), danger: true })) {
+            router.post(`/groups/${entry.groupId}/calendar/${entry.id}/skip`, { day }, { preserveScroll: true, preserveState: true, onSuccess: onDone });
         }
     };
 
@@ -83,7 +90,12 @@ function EntryFacts({ entry, groupName, canWrite, onEdit, onDone }: { entry: Ent
                         {entry.title}
                     </Heading>
                 </DialogTitle>
-                <p>{when.whole(entry)}</p>
+                <p>{when.whole({ ...entry, start: day, end: addDays(day, daysBetween(entry.start, entry.end)) })}</p>
+                {entry.repeats !== null && (
+                    <p className="text-sm text-muted-foreground">
+                        {entry.until === null ? when.rhythm(entry.repeats, entry.start) : t(':rhythm, until :day', { rhythm: when.rhythm(entry.repeats, entry.start), day: when.day(entry.until) })}
+                    </p>
+                )}
             </div>
             {entry.place !== null && (
                 <p className="flex gap-2 text-sm">
@@ -102,6 +114,11 @@ function EntryFacts({ entry, groupName, canWrite, onEdit, onDone }: { entry: Ent
                     <Button variant="outline" size="sm" onClick={onEdit}>
                         {t('Edit')}
                     </Button>
+                    {entry.repeats !== null && (
+                        <Button variant="outline" size="sm" onClick={skip}>
+                            {t('Skip this day')}
+                        </Button>
+                    )}
                     <Button variant="outline" size="sm" onClick={destroy}>
                         {t('Delete')}
                     </Button>
@@ -111,8 +128,11 @@ function EntryFacts({ entry, groupName, canWrite, onEdit, onDone }: { entry: Ent
     );
 }
 
+const RHYTHMS: Repeat[] = ['week', 'two_weeks', 'month_day', 'month_weekday', 'year'];
+
 function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (unsaved: boolean) => void; onDone: () => void }) {
     const t = useT();
+    const when = useWhen();
     const from: EntryDraft = shown.kind === 'entry' ? shown.entry : shown.draft;
     const form = useForm({
         title: from.title,
@@ -122,6 +142,8 @@ function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (uns
         endTime: from.endTime ?? '',
         place: from.place ?? '',
         note: from.note ?? '',
+        repeats: from.repeats ?? (''),
+        until: from.until ?? '',
     });
 
     const { isDirty } = form;
@@ -212,6 +234,26 @@ function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (uns
                 <Field label={t('End time (optional)')} error={form.errors.endTime} className="min-w-0">
                     <Input type="time" value={form.data.endTime} disabled={form.data.time === ''} onChange={(e) => form.setData('endTime', e.target.value)} />
                 </Field>
+            </div>
+            <div className="space-y-3">
+                <Field label={t('Repeats')} error={form.errors.repeats}>
+                    <Select value={form.data.repeats} onChange={(e) => form.setData('repeats', e.target.value as Repeat | '')}>
+                        <option value="">{t('Does not repeat')}</option>
+                        {/* Without a day there is nothing to name them by. */}
+                        {form.data.start !== '' &&
+                            RHYTHMS.map((one) => (
+                                <option key={one} value={one}>
+                                    {when.rhythm(one, form.data.start)}
+                                </option>
+                            ))}
+                    </Select>
+                </Field>
+                {form.data.repeats !== '' && (
+                    <Field label={t('Repeats until (optional)')} error={form.errors.until}>
+                        <Input type="date" value={form.data.until} min={form.data.start} onChange={(e) => form.setData('until', e.target.value)} />
+                    </Field>
+                )}
+                {shown.kind === 'entry' && shown.entry.repeats !== null && <p className="text-sm text-muted-foreground">{t('What you change here changes on every day it repeats on, past ones too.')}</p>}
             </div>
             <Field label={t('Place (optional)')} error={form.errors.place}>
                 <Input value={form.data.place} maxLength={200} onChange={(e) => form.setData('place', e.target.value)} />

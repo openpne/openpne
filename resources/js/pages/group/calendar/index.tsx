@@ -65,7 +65,7 @@ export default function GroupCalendar() {
         const next = month === null ? addMonths(today.slice(0, 7), Math.max(n, 0)) : addMonths(month, n);
         show(next, next === today.slice(0, 7) ? today : `${next}-01`);
     };
-    const open = (item: Item) => item.entry !== null && setShown({ kind: 'entry', entry: item.entry });
+    const open = (item: Item) => item.entry !== null && setShown({ kind: 'entry', entry: item.entry, day: item.start });
 
     return (
         <>
@@ -121,7 +121,7 @@ export default function GroupCalendar() {
                     {writable.length > 0 && <QuickAdd groups={writable} day={selected} today={today} onDetails={(draft, groupId, onAdded) => setShown({ kind: 'new', draft, groupId, onAdded })} />}
                     {added !== null && (
                         <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
-                            <span className="min-w-0 wrap-anywhere">{t('Added ":title" on :when.', { title: added.title, when: when.whole(added) })}</span>
+                            <span className="min-w-0 wrap-anywhere">{t('Added ":title" on :when.', { title: added.title, when: [when.whole(added), added.repeats !== null && when.rhythm(added.repeats, added.start)].filter(Boolean).join(' ') })}</span>
                             <button
                                 type="button"
                                 className="min-h-9 text-link hover:underline"

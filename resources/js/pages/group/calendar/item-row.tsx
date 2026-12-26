@@ -18,6 +18,7 @@ export function ItemRow({ item, day, groupName, onOpen }: { item: Item; day: str
     const facts = [
         item.end !== item.start && t('Day :n of :count', { n: daysBetween(item.start, day) + 1, count: daysBetween(item.start, item.end) + 1 }),
         item.endTime !== null && when.time(item),
+        item.entry !== null && item.entry.repeats !== null && when.rhythm(item.entry.repeats, item.entry.start),
         groupName,
     ].filter(Boolean);
 
