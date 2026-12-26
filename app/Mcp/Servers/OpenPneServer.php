@@ -78,7 +78,10 @@ use App\Mcp\Tools\VoteInPollTool;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\ServerContext;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Transport\JsonRpcRequest;
+use Laravel\Mcp\Transport\JsonRpcResponse;
 
 #[Name('OpenPNE')]
 #[Instructions(<<<'MARKDOWN'
@@ -197,6 +200,30 @@ class OpenPneServer extends Server
         $this->addMethod('events/poll', PollEvents::class);
         $this->addMethod('events/subscribe', SubscribeToEvents::class);
         $this->addMethod('events/unsubscribe', UnsubscribeFromEvents::class);
+    }
+
+    /**
+     * A call asks the one tool it names whether it is offered. The library asks every tool and then looks for the
+     * name, which was almost half the time of a short call.
+     */
+    protected function runMethodHandle(JsonRpcRequest $request, ServerContext $context): iterable|JsonRpcResponse
+    {
+        $name = $request->method === 'tools/call' ? $request->get('name') : null;
+
+        return parent::runMethodHandle($request, is_string($name) ? $this->contextOfTool($name) : $context);
+    }
+
+    private function contextOfTool(string $name): ServerContext
+    {
+        $all = $this->tools;
+        // A site may also have added a tool that is made already, or a group for the library's ToolSearch, which is kept whole.
+        $this->tools = array_filter($all, fn (mixed $tool): bool => is_array($tool) || (is_string($tool) ? app($tool) : $tool)->name() === $name);
+
+        try {
+            return $this->createContext();
+        } finally {
+            $this->tools = $all;
+        }
     }
 
     protected function resolvedCapabilities(): array

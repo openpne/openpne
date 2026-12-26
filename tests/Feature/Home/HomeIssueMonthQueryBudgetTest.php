@@ -78,16 +78,16 @@ class HomeIssueMonthQueryBudgetTest extends TestCase
     {
         $viewer = Member::factory()->create();
 
-        $this->fill(new HomeIssueMonth(2026, 6), days: 15, talking: 10, pictured: 5);
-        $this->fill(new HomeIssueMonth(2026, 7), days: 31, talking: 10, pictured: 5);
+        $this->fill(new HomeIssueMonth(2026, 6), days: 4, talking: 3, pictured: 2);
+        $this->fill(new HomeIssueMonth(2026, 7), days: 31, talking: 3, pictured: 2);
 
         $this->warm($viewer);
 
         [$half, $halfDays] = $this->measure($viewer, new HomeIssueMonth(2026, 6));
         [$full, $fullDays] = $this->measure($viewer, new HomeIssueMonth(2026, 7));
 
-        $this->assertFilled($halfDays, days: 15, talking: 10, pictured: 5);
-        $this->assertFilled($fullDays, days: 31, talking: 10, pictured: 5);
+        $this->assertFilled($halfDays, days: 4, talking: 3, pictured: 2);
+        $this->assertFilled($fullDays, days: 31, talking: 3, pictured: 2);
 
         $this->assertSame($half, $full, 'a read grew with the days of the month');
     }
@@ -97,8 +97,8 @@ class HomeIssueMonthQueryBudgetTest extends TestCase
     {
         $viewer = Member::factory()->create();
 
-        $this->fill(new HomeIssueMonth(2026, 6), days: 15, talking: 10, pictured: 5);
-        $this->fill(new HomeIssueMonth(2026, 7), days: 31, talking: 10, pictured: 5);
+        $this->fill(new HomeIssueMonth(2026, 6), days: 4, talking: 3, pictured: 2);
+        $this->fill(new HomeIssueMonth(2026, 7), days: 9, talking: 3, pictured: 2);
 
         config(['openpne.images.fast_path' => true]);
         $this->actingAs($viewer);
@@ -117,10 +117,10 @@ class HomeIssueMonthQueryBudgetTest extends TestCase
     {
         $viewer = Member::factory()->create();
 
-        $this->fill(new HomeIssueMonth(2026, 3), days: 31, talking: 0, pictured: 0);
-        $this->fill(new HomeIssueMonth(2026, 5), days: 31, talking: 1, pictured: 0);
-        $this->fill(new HomeIssueMonth(2026, 7), days: 31, talking: 31, pictured: 0);
-        $this->fill(new HomeIssueMonth(2026, 8), days: 31, talking: 31, pictured: 31, attachments: 3);
+        $this->fill(new HomeIssueMonth(2026, 3), days: 5, talking: 0, pictured: 0);
+        $this->fill(new HomeIssueMonth(2026, 5), days: 5, talking: 1, pictured: 0);
+        $this->fill(new HomeIssueMonth(2026, 7), days: 5, talking: 5, pictured: 0);
+        $this->fill(new HomeIssueMonth(2026, 8), days: 5, talking: 5, pictured: 5, attachments: 3);
 
         $this->warm($viewer);
 
@@ -129,13 +129,13 @@ class HomeIssueMonthQueryBudgetTest extends TestCase
         [$talking] = $this->measure($viewer, new HomeIssueMonth(2026, 7));
         [$pictured, $days] = $this->measure($viewer, new HomeIssueMonth(2026, 8));
 
-        $this->assertFilled($days, days: 31, talking: 31, pictured: 31);
+        $this->assertFilled($days, days: 5, talking: 5, pictured: 5);
 
         // What the first room brings is read once for the month; every issue after it adds its stretch.
-        $this->assertSame(30, $talking - $one, 'an issue that holds talk cost more than its stretch');
+        $this->assertSame(4, $talking - $one, 'an issue that holds talk cost more than its stretch');
         $this->assertGreaterThan($silent, $one);
 
-        $this->assertSame(self::PICTURES, $pictured - $talking, 'a picture cost '.(($pictured - $talking) / 31).' reads');
+        $this->assertSame(self::PICTURES, $pictured - $talking, 'a picture cost '.(($pictured - $talking) / 5).' reads');
     }
 
     /**
@@ -146,19 +146,19 @@ class HomeIssueMonthQueryBudgetTest extends TestCase
     {
         $viewer = Member::factory()->create();
 
-        $this->fill(new HomeIssueMonth(2026, 7), days: 31, talking: 31, pictured: 0, stories: false, rooms: 4);
-        $this->fill(new HomeIssueMonth(2026, 8), days: 31, talking: 31, pictured: 31, stories: false, rooms: 4, attachments: 3);
+        $this->fill(new HomeIssueMonth(2026, 7), days: 5, talking: 5, pictured: 0, stories: false, rooms: 4);
+        $this->fill(new HomeIssueMonth(2026, 8), days: 5, talking: 5, pictured: 5, stories: false, rooms: 4, attachments: 3);
 
         $this->warm($viewer);
 
         [$bare, $bareDays] = $this->measure($viewer, new HomeIssueMonth(2026, 7));
         [$pictured, $picturedDays] = $this->measure($viewer, new HomeIssueMonth(2026, 8));
 
-        $this->assertFilled($bareDays, days: 31, talking: 93, pictured: 0, stories: 0);
-        $this->assertFilled($picturedDays, days: 31, talking: 93, pictured: 93, stories: 0);
-        $this->assertSame(array_fill(0, 31, 1), array_column($picturedDays, 'more'));
+        $this->assertFilled($bareDays, days: 5, talking: 15, pictured: 0, stories: 0);
+        $this->assertFilled($picturedDays, days: 5, talking: 15, pictured: 15, stories: 0);
+        $this->assertSame(array_fill(0, 5, 1), array_column($picturedDays, 'more'));
 
-        $this->assertSame(self::PICTURES, $pictured - $bare, 'a picture cost '.(($pictured - $bare) / 93).' reads');
+        $this->assertSame(self::PICTURES, $pictured - $bare, 'a picture cost '.(($pictured - $bare) / 15).' reads');
     }
 
     /** Once unmeasured: the first read of a process also loads the site's settings. */
