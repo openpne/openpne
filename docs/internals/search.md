@@ -90,7 +90,8 @@ left. Both ends do a part of it:
   still reads one window alone.
 - The page asks again by itself while a request brings no row (`found` of
   [`LoadOlder`](../../resources/js/components/load-older.tsx)), and shows how far back it has come. Stop ends it
-  after the request under way.
+  after the request under way. An answer that leaves the cursor where it was brought no page: the site was
+  updated since the page was opened, and the page reloads.
 
 The second is there for the budget: a member has 30 search requests a minute, and one window a request
 would spend them on a single old entry. The MCP tool reads on within a call in the same way, and leaves the
@@ -145,4 +146,6 @@ Seconds for five matches among 1M diaries, with a 128 MB buffer pool:
 | MariaDB 10.11 | 19 | 7 |
 | SQLite 3.45 | 3 to 4 | 1.5 |
 
-A term with no match or with many takes as long as before.
+A term with no match, or found in up to a fifth of the diaries, takes as long as before. One found in
+nearly all of them takes longer, since the derived table then holds every row: 7.0 s against 4.4 s on
+MySQL 8.4 for a million matches, 1.0 s against 0.4 s on SQLite. A page past the last is counted a second time.

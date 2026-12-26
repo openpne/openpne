@@ -35,7 +35,8 @@ final class ReadOn
             && (hrtime(true) - $start) / 1e9 < $seconds
         ) {
             $older = $window($page->next, $perPage - $page->rows->count());
-            $page = new SearchPage($page->rows->concat($older->rows), $older->next, $older->searchedTo);
+            // A topic whose newest comment is deleted between two windows moves back and is read again.
+            $page = new SearchPage($page->rows->except($older->rows->modelKeys())->values()->concat($older->rows), $older->next, $older->searchedTo);
         }
 
         return $page;

@@ -92,6 +92,21 @@ class ReadOnTest extends TestCase
         $this->assertTrue($page->next->at->lessThan($first->next->at));
     }
 
+    public function test_a_row_that_moves_back_between_two_windows_is_listed_once(): void
+    {
+        $ids = $this->diaries(['tea', 'milk', 'milk', 'milk', 'tea', 'milk', 'milk', 'milk']);
+        $first = $this->read(null);
+
+        $page = ReadOn::from($first->next, 20, function (?StreamCursor $from, int $rows) use ($ids): SearchPage {
+            $found = app(SearchEntries::class)($this->viewer, SearchKind::Diary, ['tea'], $from, window: 3, perPage: $rows);
+            Diary::query()->whereKey($ids[4])->update(['created_at' => now()->subYear()]);
+
+            return $found;
+        }, 60.0);
+
+        $this->assertSame([$ids[0], $ids[4]], $page->rows->modelKeys());
+    }
+
     /** @return SearchPage<Diary> */
     private function read(?StreamCursor $before, int $perPage = 20, float $seconds = 60.0): SearchPage
     {

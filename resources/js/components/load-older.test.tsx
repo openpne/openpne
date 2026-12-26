@@ -187,10 +187,10 @@ test('either end of a list read both ways says that its page did not come', () =
     expect(container.textContent).toBe('EarlierCould not load. Try again.rowsLaterCould not load. Try again.');
 });
 
-const seek = (slot: Partial<Slot>, found: number, view?: ReturnType<typeof render>) => {
+const seek = (slot: Partial<Slot>, found: number, view?: ReturnType<typeof render>, cursor: unknown = {}) => {
     scroll.slot = { fetch: () => {}, loading: false, hasMore: true, ...slot };
     const list = (
-        <LoadOlder data="entries" generation="g1" found={found}>
+        <LoadOlder data="entries" generation="g1" seek={{ found, cursor }}>
             rows
         </LoadOlder>
     );
@@ -241,6 +241,30 @@ test.each([
 
     expect(fetch).toHaveBeenCalledOnce();
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+});
+
+test('Stop hands its focus on when the search ends by itself', () => {
+    const view = seek({}, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    seek({ loading: true }, 0, view);
+    screen.getByRole('button', { name: 'Stop' }).focus();
+    seek({}, 1, view);
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Load more' }));
+});
+
+test('an answer that brought no page, as after an update of the site, reloads instead of asking again', () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    const fetch = vi.fn();
+    const view = seek({ fetch }, 0, undefined, 'a');
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    seek({ fetch, loading: true }, 0, view, 'a');
+    seek({ fetch }, 0, view, 'a');
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
 });
 
 test('a stream whose load always brings rows asks once a press', () => {
