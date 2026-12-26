@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addMonths, itemsOf, lanes, onDay, realDay, weeksBetween } from './days.ts';
+import { addMonths, comingUp, itemsOf, lanes, onDay, realDay, weeksBetween } from './days.ts';
 import type { Entry, Item } from './types.ts';
 
 const WEEK = weeksBetween('2026-12-27', '2027-01-02')[0]!;
@@ -39,4 +39,20 @@ test('a run of days keeps one line of its week, and what does not meet it shares
 
 test('a run from the week before to the one after fills its line', () => {
     assert.deepEqual(drawn(itemsOf([entry(1, '2026-12-01', '2027-02-01'), entry(2, '2027-01-03')], [])), ['e1 e1 e1 e1 e1 e1 e1']);
+});
+
+test('what happens once soon is named beside the next three, whatever repeats before it', () => {
+    const weekly = (id: number, ...days: string[]): Entry => ({ ...entry(id, '2026-01-01'), repeats: 'week', days });
+    const party = { id: 9, groupId: 1, title: 'party', start: '2027-01-05', time: null, place: null, part: null };
+    const names = (entries: Entry[]) => comingUp(itemsOf(entries, [party]), '2026-12-27').map((item) => item.title);
+
+    const busy = [weekly(1, '2026-12-28', '2027-01-04'), weekly(2, '2026-12-29', '2027-01-05'), weekly(3, '2026-12-30')];
+    assert.deepEqual(names(busy), ['e1', 'e2', 'e3', 'party']);
+    // Fourteen days on and no further, and three of them at most.
+    assert.deepEqual(names([...busy, entry(4, '2027-01-10'), entry(5, '2027-01-11')]), ['e1', 'e2', 'e3', 'party', 'e4']);
+    assert.deepEqual(names([...busy, entry(4, '2027-01-08'), entry(5, '2027-01-09'), entry(6, '2027-01-10')]), ['e1', 'e2', 'e3', 'party', 'e4', 'e5']);
+    // Nothing repeats: three, as many as there are places.
+    assert.deepEqual(names([entry(1, '2026-12-28'), entry(2, '2026-12-29'), entry(3, '2026-12-30')]), ['e1', 'e2', 'e3']);
+    // One under way is no appointment to come.
+    assert.deepEqual(names([entry(1, '2026-12-20', '2027-01-20'), weekly(2, '2026-12-28', '2027-01-04')]), ['e1', 'e2', 'e2', 'party']);
 });

@@ -42,8 +42,8 @@ class CalendarItems
     }
 
     /**
-     * The next few: one that is under way takes a single place, as long ones would keep tomorrow off the list for
-     * as long as they run.
+     * What the list of the next few is made of, of each kind the soonest: one that is under way takes a single place, as
+     * long ones would keep tomorrow off the list for as long as they run, and those that do not repeat are there whatever repeats before them.
      *
      * @return array{entries: Collection<int, GroupCalendarEntry>, days: array<int, list<string>>, events: Collection<int, GroupEvent>, cut: bool}
      */
@@ -56,13 +56,16 @@ class CalendarItems
             ->keyBy(fn (GroupCalendarEntry $entry): int => (int) $entry->getKey());
 
         $times = $entries->toBase()->flatMap(fn (GroupCalendarEntry $entry) => array_map(
-            fn (string $day): array => ['id' => (int) $entry->getKey(), 'day' => $day, 'time' => $entry->start_time ?? '', 'more' => $entry->daysMore()],
+            fn (string $day): array => ['id' => (int) $entry->getKey(), 'day' => $day, 'time' => $entry->start_time ?? '', 'more' => $entry->daysMore(), 'repeats' => $entry->repeats !== null],
             $entry->daysWithin($window->from->copy()->subDays($entry->daysMore()), $window->to),
         ));
         [$underWay, $coming] = $times->partition(fn (array $time): bool => $time['day'] < $window->from->format('Y-m-d'));
         $ends = fn (array $time): string => date('Y-m-d', (int) strtotime("{$time['day']} +{$time['more']} days"));
+        $coming = $coming->sortBy([['day', 'asc'], ['time', 'asc'], ['id', 'asc']]);
         $days = $underWay->sortBy($ends)->take(1)
-            ->concat($coming->sortBy([['day', 'asc'], ['time', 'asc'], ['id', 'asc']])->take($count))
+            ->concat($coming->take($count))
+            ->concat($coming->where('repeats', false)->take($count))
+            ->unique(fn (array $time): string => "{$time['id']} {$time['day']}")
             ->groupBy('id')->map(fn ($times): array => $times->pluck('day')->all())->all();
 
         return [

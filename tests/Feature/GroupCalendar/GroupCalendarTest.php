@@ -577,6 +577,22 @@ class GroupCalendarTest extends TestCase
                 === ['bins' => ['2026-12-29', '2027-01-05'], 'camp' => ['2026-12-25'], 'once' => ['2026-12-30']]));
     }
 
+    public function test_the_group_page_is_handed_what_happens_once_whatever_repeats_before_it(): void
+    {
+        foreach (['2026-12-28', '2026-12-29', '2026-12-30'] as $day) {
+            $this->entry(['title' => $day, 'start_date' => $day, 'end_date' => $day, 'repeats' => 'week']);
+        }
+        foreach (['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'] as $day) {
+            $this->entry(['title' => "once {$day}", 'start_date' => $day, 'end_date' => $day]);
+        }
+
+        $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}")->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('upcoming.entries', fn ($entries) => $entries->mapWithKeys(fn ($entry) => [$entry['title'] => $entry['days']])->sortKeys()->all() === [
+                '2026-12-28' => ['2026-12-28'], '2026-12-29' => ['2026-12-29'], '2026-12-30' => ['2026-12-30'],
+                'once 2027-01-04' => ['2027-01-04'], 'once 2027-01-05' => ['2027-01-05'], 'once 2027-01-06' => ['2027-01-06'],
+            ]));
+    }
+
     private function addFromMessage(GroupMessage $message, string $title = 'Dentist'): TestResponse
     {
         return $this->actingAs($this->member)->postJson("/groups/{$this->group->getKey()}/talk/messages/{$message->getKey()}/calendar", ['title' => $title, 'start' => '2026-12-30', 'end' => '2026-12-30', 'time' => '18:00']);

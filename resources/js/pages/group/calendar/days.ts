@@ -39,6 +39,17 @@ export function itemsOf(entries: Entry[], events: CalendarEvent[]): Item[] {
     ].sort((a, b) => a.start.localeCompare(b.start) || (a.time ?? '').localeCompare(b.time ?? '') || a.key.localeCompare(b.key));
 }
 
+const MOST = 3;
+const SOON_DAYS = 14;
+
+/** The next few of `items`, and of those that happen once the next few soon: what comes back every week is known, and would leave no place for them. */
+export function comingUp(items: Item[], today: string): Item[] {
+    const next = items.slice(0, MOST);
+    const once = items.filter((item) => item.start >= today && item.start <= addDays(today, SOON_DAYS) && !item.entry?.repeats).slice(0, MOST);
+
+    return items.filter((item) => next.includes(item) || once.includes(item));
+}
+
 export const onDay = (items: Item[], day: string): Item[] => items.filter((item) => item.start <= day && item.end >= day);
 
 /** The lines of a week, each holding for every day what stands there: a run of several days keeps one line. */
