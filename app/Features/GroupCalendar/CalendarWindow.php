@@ -6,7 +6,7 @@ namespace App\Features\GroupCalendar;
 
 use Illuminate\Support\Carbon;
 
-/** The whole weeks, from a Sunday to a Saturday, that one screen of the calendar shows. */
+/** The days that are asked for: on the screens whole weeks, from a Sunday to a Saturday. */
 final readonly class CalendarWindow
 {
     /** About the height of a month's table. */
@@ -50,6 +50,11 @@ final readonly class CalendarWindow
         $today = Carbon::now()->startOfDay();
 
         return new self($today, $today->copy()->addDays($days), null);
+    }
+
+    public static function between(Carbon $from, Carbon $to): self
+    {
+        return new self($from, $to, null);
     }
 
     private static function fromThisWeek(): self

@@ -63,7 +63,7 @@ Feb 28. One time has to be over before the next begins. It is one row: the serve
 **A single day can be taken out, not changed.** `skipped_days` holds the days it leaves out; a practice that moves for once is
 a day skipped and an entry added. A change is made to all its days, the past ones too, which the form says; to go on otherwise
 from some day, the old one is given an end (`repeats_until`) and a new one is begun. Moving the first day or changing the
-rhythm brings skipped days back, as they were days of the old one. With its last day skipped the entry is deleted. The table shows at most 500 repeating entries beside the
+rhythm brings skipped days back, as they were days of the old one. With its last day skipped the entry is deleted, and an end that would leave it no day is refused. The table shows at most 500 repeating entries beside the
 500 others.
 
 ## From a talk message
@@ -77,6 +77,10 @@ people say, nor is a message with two days or two times, or one that calls somet
 make one and both see it. The message then says that it is in the calendar, and open screens hear of it as of an edit
 ([group-talk.md](group-talk.md#the-version-is-the-second-watermark)). The link opens the calendar on that day (`?day=`).
 A later change or deletion of the entry shows there on the next load. An edit of the message does not move the entry, and the entry stays when the message is deleted.
+
+## From an AI client
+
+The MCP tools read and write the calendar as the member does ([mcp.md](mcp.md#the-group-calendar)).
 
 ## On the group's page
 

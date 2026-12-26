@@ -8,15 +8,22 @@ use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Models\GroupCalendarEntry;
 use App\Models\Member;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 
 class DeleteCalendarEntry
 {
-    public function __invoke(Member $actor, GroupCalendarEntry $entry): void
+    /** @return GroupCalendarEntry|null as it was when it went, or null where it was gone before */
+    public function __invoke(Member $actor, GroupCalendarEntry $entry): ?GroupCalendarEntry
     {
         if (! GroupCalendarAccess::canWrite($entry->group, $actor)) {
             throw new AuthorizationException;
         }
 
-        $entry->delete();
+        return DB::transaction(function () use ($entry): ?GroupCalendarEntry {
+            $now = GroupCalendarEntry::query()->lockForUpdate()->find($entry->getKey());
+            $now?->delete();
+
+            return $now;
+        });
     }
 }
