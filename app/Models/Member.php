@@ -18,6 +18,7 @@ use App\Support\AvatarColor;
 use App\Support\ClassicAdminBar;
 use App\Support\ComposeEditor;
 use App\Support\FirstStepsCard;
+use App\Support\OnThisDayPosts;
 use App\Support\PreferenceKey;
 use App\Support\PushDelivery;
 use App\Support\RowActionsHint;
@@ -371,6 +372,19 @@ class Member extends Authenticatable implements PasskeyUser
         $this->writePreference(PreferenceKey::AutoplayAnimations, $autoplay);
     }
 
+    public function onThisDayPosts(): OnThisDayPosts
+    {
+        $value = PreferenceKey::OnThisDay->decode($this->storedPreference(PreferenceKey::OnThisDay));
+        assert($value instanceof OnThisDayPosts);
+
+        return $value;
+    }
+
+    public function setOnThisDayPosts(OnThisDayPosts $posts): void
+    {
+        $this->writePreference(PreferenceKey::OnThisDay, $posts);
+    }
+
     public function rowActionsHint(): RowActionsHint
     {
         $value = PreferenceKey::RowActionsHint->decode($this->storedPreference(PreferenceKey::RowActionsHint));
@@ -415,7 +429,7 @@ class Member extends Authenticatable implements PasskeyUser
         return $this->preferences->firstWhere('key', $key->value)?->value;
     }
 
-    private function writePreference(PreferenceKey $key, Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|ClassicAdminBar $value): void
+    private function writePreference(PreferenceKey $key, Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|OnThisDayPosts|ClassicAdminBar $value): void
     {
         $this->preferences()->updateOrCreate(
             ['key' => $key->value],

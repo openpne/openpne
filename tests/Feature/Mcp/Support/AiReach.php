@@ -167,6 +167,8 @@ final class AiReach
             // The member's own page and settings.
             'member.profile.edit', 'member.profile.update', 'member.avatar.*', 'member.cover.*', 'member.config*', 'compose.editor', 'locale.switch',
             'group.talk.notify', 'push.subscriptions.*', 'linkCard.visibility',
+            // Taking one's old post off the front page.
+            'home.on_this_day.*',
             // A member's own box of files, handed out by address.
             'upload_file.*',
         ]],

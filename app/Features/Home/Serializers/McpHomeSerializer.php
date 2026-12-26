@@ -21,9 +21,10 @@ class McpHomeSerializer
     /**
      * @param  array{issue: array<string, mixed>|null, prev: array{date: string}|null, next: array{date: string}|null}  $page
      * @param  array<string, mixed>|null  $recent  the posts a site shows before its first issue
+     * @param  array{day: string, years: int, story: array<string, mixed>}|null  $onThisDay
      * @return array<string, mixed>
      */
-    public static function page(array $page, ?array $recent, ?BirthdayMembers $birthdays, ?string $notice): array
+    public static function page(array $page, ?array $recent, ?BirthdayMembers $birthdays, ?string $notice, ?array $onThisDay = null): array
     {
         $issue = $page['issue'];
         $shown = array_column(HomeBlocks::of(ModernHome::Issue), 'shown', 'id');
@@ -39,6 +40,11 @@ class McpHomeSerializer
             'notice' => $notice,
             'birthdays' => $birthdays === null || ! ($shown['birthdays'] ?? true) ? [] : $birthdays->members->map(self::member(...))->values()->all(),
             'moreBirthdays' => $birthdays === null || ! ($shown['birthdays'] ?? true) ? 0 : $birthdays->more,
+            'onThisDay' => $onThisDay === null || ! ($shown['onThisDay'] ?? true) ? null : [
+                'date' => $onThisDay['day'],
+                'yearsAgo' => $onThisDay['years'],
+                'post' => self::story($onThisDay['story']),
+            ],
             'stories' => array_map(self::story(...), $rows('stories', 'stories')),
             'talk' => array_map(self::talk(...), $rows('talk', 'talkBursts')),
             'upcomingEvents' => array_map(self::event(...), $rows('upcomingEvents', 'upcomingEvents')),
@@ -134,6 +140,16 @@ class McpHomeSerializer
         ]);
         $group = fn (): ObjectType => $schema->object(['groupId' => $schema->integer()->required(), 'name' => $schema->string()->required()]);
         $day = fn (): Type => $schema->string();
+        $story = fn (): ObjectType => $schema->object([
+            'kind' => $schema->string()->enum(['diary', 'timeline', 'topic', 'event'])->required(),
+            'id' => $schema->integer()->required()->description('What read-diary, read-timeline-post, read-topic or read-event takes, by its kind.'),
+            'headline' => $schema->string()->required(),
+            'excerpt' => $schema->string()->required(),
+            'author' => $person()->nullable()->required(),
+            'group' => $group()->nullable()->required(),
+            'commentCount' => $schema->integer()->required(),
+            'createdAt' => $schema->string()->required(),
+        ]);
 
         return [
             'today' => $day()->required()->description('The day it is on the site\'s clock, for what members call today or tomorrow.'),
@@ -145,16 +161,12 @@ class McpHomeSerializer
             'notice' => $schema->string()->nullable()->required()->description('What the administrators have put at the top of the site; with the newest issue alone.'),
             'birthdays' => $schema->array()->items($person())->required()->description('Whose birthday is today, of those who show it to everyone; with the newest issue alone.'),
             'moreBirthdays' => $schema->integer()->required()->description('How many more have their birthday today than are named.'),
-            'stories' => $schema->array()->items($schema->object([
-                'kind' => $schema->string()->enum(['diary', 'timeline', 'topic', 'event'])->required(),
-                'id' => $schema->integer()->required()->description('What read-diary, read-timeline-post, read-topic or read-event takes, by its kind.'),
-                'headline' => $schema->string()->required(),
-                'excerpt' => $schema->string()->required(),
-                'author' => $person()->nullable()->required(),
-                'group' => $group()->nullable()->required(),
-                'commentCount' => $schema->integer()->required(),
-                'createdAt' => $schema->string()->required(),
-            ]))->required(),
+            'onThisDay' => $schema->object([
+                'date' => $day()->required()->description('The day it was written, or an event was held.'),
+                'yearsAgo' => $schema->integer()->required(),
+                'post' => $story()->required(),
+            ])->nullable()->required()->description('One post of the same day, or of the week before it, some years ago; with the newest issue alone. It is old: do not tell it as news.'),
+            'stories' => $schema->array()->items($story())->required(),
             'talk' => $schema->array()->items($schema->object([
                 'groupId' => $schema->integer()->required(),
                 'name' => $schema->string()->required(),

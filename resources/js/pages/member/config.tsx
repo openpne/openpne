@@ -49,6 +49,7 @@ interface ConfigForm {
     connections?: { items: Connection[] };
     // Absent under modern_only and classic_only — the picker is only served while both surfaces are.
     surface?: { value: string; description: string; options: Option[] };
+    onThisDay: { value: string; options: Option[] };
     // Absent while the image processor drops frames (GD): nothing animates for the switch to stop.
     autoplayAnimations?: { value: string; options: Option[] };
 }
@@ -155,6 +156,7 @@ export default function MemberConfig() {
     const locale = useForm({ locale: form.locale.value });
     const surface = useForm({ preferred_surface: form.surface?.value ?? '' });
     const autoplay = useSavedChoice('autoplay_animations', form.autoplayAnimations?.value ?? '', '/member/config/autoplay');
+    const onThisDay = useSavedChoice('on_this_day', form.onThisDay.value, '/member/config/on-this-day');
     const confirm = useConfirm();
     const { absolute } = useDateFormat();
     const [ending, setEnding] = useState<string | null>(null);
@@ -220,63 +222,79 @@ export default function MemberConfig() {
                 </SettingsGroup>
             )}
 
-            {(diaryField || profileField || form.blockList) && (
-                <SettingsGroup title={t('Privacy')}>
-                    {diaryField && (
-                        <GroupItem>
-                            <FormSection
-                                title={t('Default audience for new %diaries%')}
-                                headingLevel="h3"
-                                description={t('Applies to %diaries% you write from now on. Existing %diaries% keep their audience.')}
-                            >
-                                <InstantRadioGroup
-                                    legend={t('Default audience for new %diaries%')}
-                                    name="diary_default_visibility"
-                                    options={diaryField.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
-                                    value={diary.value}
-                                    onChoose={diary.choose}
-                                    disabled={diary.saving}
-                                    error={diary.error}
-                                />
-                                <SavedIndicator show={diary.justSaved} />
-                            </FormSection>
-                        </GroupItem>
-                    )}
-                    {profileField && (
-                        <GroupItem>
-                            <FormSection
-                                title={t('Who can see your profile page')}
-                                headingLevel="h3"
-                                description={t('Each field on it still keeps its own audience.')}
-                            >
-                                <InstantRadioGroup
-                                    legend={t('Who can see your profile page')}
-                                    name="profile_visibility"
-                                    options={profileField.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
-                                    value={profile.value}
-                                    onChoose={profile.choose}
-                                    disabled={profile.saving}
-                                    error={profile.error}
-                                />
-                                <SavedIndicator show={profile.justSaved} />
-                            </FormSection>
-                        </GroupItem>
-                    )}
-                    {/* Age visibility is edited next to the birthday it derives from, on the profile-edit page. */}
-                    {form.blockList && (
-                        <GroupItem>
-                            <DetailRow
-                                title={t('Blocked members')}
-                                action={
-                                    <ActionLink href="/block/list" variant="outline" size="sm">
-                                        {t('Manage')}
-                                    </ActionLink>
-                                }
+            <SettingsGroup title={t('Privacy')}>
+                {diaryField && (
+                    <GroupItem>
+                        <FormSection
+                            title={t('Default audience for new %diaries%')}
+                            headingLevel="h3"
+                            description={t('Applies to %diaries% you write from now on. Existing %diaries% keep their audience.')}
+                        >
+                            <InstantRadioGroup
+                                legend={t('Default audience for new %diaries%')}
+                                name="diary_default_visibility"
+                                options={diaryField.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+                                value={diary.value}
+                                onChoose={diary.choose}
+                                disabled={diary.saving}
+                                error={diary.error}
                             />
-                        </GroupItem>
-                    )}
-                </SettingsGroup>
-            )}
+                            <SavedIndicator show={diary.justSaved} />
+                        </FormSection>
+                    </GroupItem>
+                )}
+                    {profileField && (
+                    <GroupItem>
+                        <FormSection
+                            title={t('Who can see your profile page')}
+                            headingLevel="h3"
+                            description={t('Each field on it still keeps its own audience.')}
+                        >
+                            <InstantRadioGroup
+                                legend={t('Who can see your profile page')}
+                                name="profile_visibility"
+                                options={profileField.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+                                value={profile.value}
+                                onChoose={profile.choose}
+                                disabled={profile.saving}
+                                error={profile.error}
+                            />
+                            <SavedIndicator show={profile.justSaved} />
+                        </FormSection>
+                    </GroupItem>
+                )}
+                <GroupItem>
+                    <FormSection
+                        title={t('Your old posts on the front page')}
+                        headingLevel="h3"
+                        description={t('The front page shows one post from the same day years ago. Only posts every member can already see are used.')}
+                    >
+                        <InstantRadioGroup
+                            legend={t('Your old posts on the front page')}
+                            name="on_this_day"
+                            options={form.onThisDay.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+                            value={onThisDay.value}
+                            onChoose={onThisDay.choose}
+                            disabled={onThisDay.saving}
+                            error={onThisDay.error}
+                        />
+                        <SavedIndicator show={onThisDay.justSaved} />
+                    </FormSection>
+                </GroupItem>
+                {/* Age visibility is edited next to the birthday it derives from, on the profile-edit page. */}
+                {form.blockList && (
+                    <GroupItem>
+                        <DetailRow
+                            title={t('Blocked members')}
+                            action={
+                                <ActionLink href="/block/list" variant="outline" size="sm">
+                                    {t('Manage')}
+                                </ActionLink>
+                            }
+                        />
+                    </GroupItem>
+                )}
+            </SettingsGroup>
 
             <SettingsGroup title={t('Display & language')}>
                 <GroupItem>

@@ -13,6 +13,7 @@ use App\Features\Home\Actions\PublishDueHomeIssue;
 use App\Features\Home\Queries\AdjacentHomeIssues;
 use App\Features\Home\Queries\FirstSteps;
 use App\Features\Home\Queries\JoinedGroupActivity;
+use App\Features\Home\Queries\OnThisDay;
 use App\Features\Home\Queries\RecentPosts;
 use App\Features\Home\Queries\ShowHomeIssue;
 use App\Features\Home\Serializers\HomeIssueSerializer;
@@ -129,6 +130,7 @@ class HomeController extends Controller
         return Inertia::render('home/issue', [
             ...$page,
             'birthdays' => HomeSerializer::birthdays($birthdays($viewer, $now), $now),
+            'onThisDay' => HomeIssueSerializer::onThisDay(app(OnThisDay::class)($viewer, $now), $now),
             'notice' => $notice,
             'blocks' => HomeBlocks::of(ModernHome::Issue),
         ]);

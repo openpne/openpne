@@ -33,6 +33,7 @@ use App\Http\Requests\Member\RequestEmailChangeRequest;
 use App\Http\Requests\Member\UpdateAgeVisibilityRequest;
 use App\Http\Requests\Member\UpdateAutoplayAnimationsRequest;
 use App\Http\Requests\Member\UpdateDiaryDefaultRequest;
+use App\Http\Requests\Member\UpdateOnThisDayRequest;
 use App\Http\Requests\Member\UpdatePasswordRequest;
 use App\Http\Requests\Member\UpdatePreferredSurfaceRequest;
 use App\Http\Requests\Member\UpdateProfileVisibilityRequest;
@@ -266,6 +267,13 @@ class MemberConfigController extends Controller
     public function updateAutoplayAnimations(UpdateAutoplayAnimationsRequest $request): RedirectResponse
     {
         $this->viewer()->setAutoplayAnimations($request->autoplay());
+
+        return $this->savedRedirect($request, MemberConfigCategory::General, flashOnModern: false);
+    }
+
+    public function updateOnThisDay(UpdateOnThisDayRequest $request): RedirectResponse
+    {
+        $this->viewer()->setOnThisDayPosts($request->posts());
 
         return $this->savedRedirect($request, MemberConfigCategory::General, flashOnModern: false);
     }

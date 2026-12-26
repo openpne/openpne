@@ -52,7 +52,7 @@ function Dot() {
  * Plain text throughout, names included: the block around it is one link, and an anchor inside an
  * anchor resolves for neither a browser nor a screen reader.
  */
-function Byline({ story }: { story: IssueStory }) {
+function Byline({ story, undated = false }: { story: IssueStory; undated?: boolean }) {
     const t = useT();
     const author = story.author;
     const name = author?.name ?? t('%Withdrawn_member%');
@@ -70,10 +70,12 @@ function Byline({ story }: { story: IssueStory }) {
             />
             <span className="min-w-0 truncate text-foreground">{name}</span>
             <AiChip isAi={author?.isAi ?? false} />
-            <span className="flex items-center gap-x-1.5 whitespace-nowrap">
-                <Dot />
-                <Timestamp at={story.createdAt} preset="listStamp" />
-            </span>
+            {!undated && (
+                <span className="flex items-center gap-x-1.5 whitespace-nowrap">
+                    <Dot />
+                    <Timestamp at={story.createdAt} preset="listStamp" />
+                </span>
+            )}
             {/* The icon separates the count, so a narrow column that wraps it leaves no dot behind. */}
             {story.commentCount > 0 && (
                 <CountBadge
@@ -140,8 +142,9 @@ export function SecondStory({ story, alone }: { story: IssueStory; alone: boolea
 /**
  * The headline is the row's content line and not a heading rank: size and color say which of the two
  * lines identifies it (docs/internals/typography.md, "Heading roles").
+ * `undated` where the time it was written is not the day it is shown for.
  */
-export function StoryRow({ story }: { story: IssueStory }) {
+export function StoryRow({ story, undated }: { story: IssueStory; undated?: boolean }) {
     return (
         <ListRow rowLink className="items-start">
             <div className="min-w-0 flex-1 space-y-0.5">
@@ -152,7 +155,7 @@ export function StoryRow({ story }: { story: IssueStory }) {
                     </Link>
                 </p>
                 {story.dek !== '' && <p className="line-clamp-1 text-sm text-muted-foreground">{story.dek}</p>}
-                <Byline story={story} />
+                <Byline story={story} undated={undated} />
             </div>
             {story.image && <StoryPicture image={story.image} shape="size-24 shrink-0 rounded-lg" sizes={THUMB_SIZES} />}
         </ListRow>

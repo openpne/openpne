@@ -44,6 +44,8 @@ class I18nCountPhraseTest extends TestCase
         ':count days ago' => 'A day ago',
         ':count months ago' => 'A month ago',
         ':count years ago' => 'A year ago',
+        ':count years ago today' => 'A year ago today',
+        ':count years ago, :date' => 'A year ago, :date',
         // A possessive the singular rule cannot read through.
         ":count days' worth" => "1 day's worth",
         // Never one: the card exists from TalkAbsenceDigest::THRESHOLD messages up.

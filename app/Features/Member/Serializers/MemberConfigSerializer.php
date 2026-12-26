@@ -12,6 +12,7 @@ use App\Mcp\OAuth\Connections;
 use App\Models\Member;
 use App\Support\Autoplay;
 use App\Support\Feature;
+use App\Support\OnThisDayPosts;
 use App\Support\Surface;
 use App\Support\SurfaceResolver;
 use App\Support\Visibility;
@@ -67,6 +68,14 @@ class MemberConfigSerializer
                 ),
             ];
         }
+
+        $form['onThisDay'] = [
+            'value' => $member->onThisDayPosts()->value,
+            'options' => array_map(
+                static fn (OnThisDayPosts $choice): array => ['value' => $choice->value, 'label' => $choice->label()],
+                OnThisDayPosts::cases(),
+            ),
+        ];
 
         // A member with no second factor has no codes to keep, so the row is absent rather than empty.
         if ($member->holdsSecondFactor()) {

@@ -18,7 +18,7 @@ use App\Support\SnsSettingKey;
 final class HomeBlocks
 {
     public const SHIPPED = [
-        'issue' => ['birthdays', 'stories', 'talk', 'upcomingEvents', 'newcomers', 'newGroups'],
+        'issue' => ['birthdays', 'onThisDay', 'stories', 'talk', 'upcomingEvents', 'newcomers', 'newGroups'],
         'whats_new' => ['friendDiaries', 'diaries', 'commentedDiaries', 'myDiaries', 'groupActivity', 'timeline'],
     ];
 

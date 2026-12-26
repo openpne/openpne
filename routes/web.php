@@ -58,6 +58,7 @@ use App\Features\GroupTopic\GroupTopicReactionController;
 use App\Features\Home\FirstStepsController;
 use App\Features\Home\HomeController;
 use App\Features\Home\HomeIssueController;
+use App\Features\Home\OnThisDayController;
 use App\Features\Home\UnreadCountsController;
 use App\Features\Member\ClassicAdminBarController;
 use App\Features\Member\EmailChangeLinkController;
@@ -612,6 +613,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // (docs/internals/home-issues.md).
     Route::get('/home/issues', [HomeIssueController::class, 'index'])->name('home.issues');
     Route::get('/home/latest', [HomeController::class, 'latest'])->name('home.latest');
+    Route::post('/home/on-this-day/{type}/{id}/omit', [OnThisDayController::class, 'omit'])->whereNumber('id')->name('home.on_this_day.omit');
+    Route::post('/home/on-this-day/{type}/{id}/restore', [OnThisDayController::class, 'restore'])->whereNumber('id')->name('home.on_this_day.restore');
     Route::get('/home/{year}/{month}', [HomeIssueController::class, 'month'])
         ->where(['year' => '[12][0-9]{3}', 'month' => '0?[1-9]|1[0-2]'])
         ->name('home.month');
@@ -826,6 +829,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/member/config/profile-visibility', [MemberConfigController::class, 'updateProfileVisibility'])->name('member.config.profile_visibility');
     Route::post('/member/config/surface', [MemberConfigController::class, 'updateSurface'])->name('member.config.surface');
     Route::post('/member/config/autoplay', [MemberConfigController::class, 'updateAutoplayAnimations'])->name('member.config.autoplay');
+    Route::post('/member/config/on-this-day', [MemberConfigController::class, 'updateOnThisDay'])->name('member.config.on_this_day');
     Route::post('/member/config/admin-bar/hide', [ClassicAdminBarController::class, 'hide'])->name('member.config.admin_bar.hide');
     Route::post('/member/config/admin-bar/show', [ClassicAdminBarController::class, 'show'])->name('member.config.admin_bar.show');
     // Unthrottled and bodyless, like /compose/editor: the first-use hint, dismissed once per member.

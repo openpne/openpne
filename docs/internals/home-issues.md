@@ -325,6 +325,29 @@ imported with its year withheld ([member-profile.md](member-profile.md#storage-m
 profile and is not listed. Every member's birthday is looked at on each visit, in an index that holds
 all the date and the visibility need; the member's own row is read only for those born that day.
 
+## On this day
+
+Above the band, under the birthdays, the front page brings back **one post of the same day some years ago**
+([`OnThisDay`](../../app/Features/Home/Queries/OnThisDay.php)): a diary, a topic, a timeline post with a picture or
+an answer, or an event on the day it was held. It is read live and is no part of an issue, for the reasons
+[birthdays](#todays-birthdays) are not, and most of all because it is for the days that publish none.
+
+**One, and the same for everybody.** The choice is made at the first reading of a calendar day and its reference kept
+in the cache until midnight, so that answers written meanwhile do not swap it. A post with a picture goes first, then
+the most answered: answers alone would favour the saddest news a community has had.
+
+**A day with nothing falls back on the nearest of the six before it**, headed by its date instead of "today". A small
+site seldom has a post on the very day, and is seldom read every day, so a post stays up to a week unless a newer day
+has one.
+
+**What may come back is less than what may be read.** It is open to every member, as a story of an issue is, and its
+author is still a member, is no AI account, may sign in, and has not turned it off in the settings. It is left out for a reader when either of the two blocks the other, on a
+board too, where a block otherwise hides nothing. All of this is asked at every reading; the cache holds only which
+row it is.
+
+The author and an administrator can take a post off for good, for everyone, from the frame itself
+(`on_this_day_omissions`); the post is untouched. Talk is not brought back: it was said in passing.
+
 ## The month page
 
 `/home/{y}/{m}` draws one month of issues, newest first: each day as its date and the first few
