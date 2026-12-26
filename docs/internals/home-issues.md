@@ -281,6 +281,16 @@ talked in are read over the days the first issue reaches back, up to now.
 The posts are rows with no lead, above the welcome. The band leaves out the 06:00 update, which would
 be untrue of a list that changes with every post.
 
+## Waiting for your answer
+
+The "What's new" digest opens with what waits for the member alone: a group's administration offered to them, requests to
+join their groups, friend requests, and the unanswered polls of their groups. A poll is there only when it has a deadline,
+as one without would stay at the top for good for a member who leaves it, and never to who asked it. The first five to end
+are listed and the rest counted; a diary's or the timeline's are addressed to nobody in particular and are left out. The
+frame is absent when nothing waits. Unread messages stand below in a frame of their own, since they ask for no answer.
+
+None of this is on the front page, which is the same for every member. Classic keeps OpenPNE 3's cautions and has no line for polls.
+
 ## First steps
 
 For 30 days after joining, the "What's new" digest opens with what a member has yet to do: a profile

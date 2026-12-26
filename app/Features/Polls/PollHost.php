@@ -20,6 +20,7 @@ use App\Features\Timeline\TimelineReactionSurface;
 use App\LinkCard\CardContext;
 use App\Models\Diary;
 use App\Models\DiaryComment;
+use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupMessage;
@@ -119,6 +120,17 @@ final class PollHost
             Diary::class => DiaryTitle::label($host),
             DiaryComment::class => DiaryTitle::label($host->diary),
             default => __('%Activity%'),
+        };
+    }
+
+    /** The group a post of a group is in; null for a diary, the timeline and their comments. */
+    public static function group(Model $host): ?Group
+    {
+        return match ($host::class) {
+            GroupMessage::class, GroupTopic::class, GroupEvent::class => $host->group,
+            GroupTopicComment::class => $host->topic->group,
+            GroupEventComment::class => $host->event->group,
+            default => null,
         };
     }
 

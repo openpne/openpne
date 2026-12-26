@@ -1,9 +1,11 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Mail, UserPlus, Users } from 'lucide-react';
+import { ChartColumn, Mail, UserPlus, Users } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { List, ListRow, Panel, stretchedLink } from '@/components/ui/surface';
+import { inZone } from '@/components/timestamp';
 import { useT } from '@/lib/i18n';
 import { isHomeComponent } from '@/lib/member-chrome';
+import { useDateFormat } from '@/lib/use-date-format';
 import type { PageProps } from '@/types';
 import { ActivityRow, type CommunityActivityEntry } from './community/activity-row';
 import { DiaryRow } from './diary/diary-row';
@@ -20,6 +22,9 @@ interface Announcements {
     unreadMessages: number;
     groupApprovals: { groupId: number; groupName: string; count: number }[];
     adminTransfers: { groupId: number; groupName: string }[];
+    /** By deadline, the first to end first; `morePolls` counts those left out. */
+    polls: { id: number; question: string; groupName: string; closesAt: string; url: string }[];
+    morePolls: number;
 }
 
 interface DashboardProps extends PageProps {
@@ -38,77 +43,103 @@ interface DashboardProps extends PageProps {
 }
 
 /**
- * "Needs action" counts only: the unread-notification count stays with the bell
+ * What waits for the member's answer under a heading of its own, then their unread messages. The unread-notification count stays with the bell
  * (docs/internals/notifications.md, "The three layers").
  */
 function AnnouncementsPanel({ announcements }: { announcements: Announcements }) {
     const t = useT();
     const titleId = useId();
+    const date = useDateFormat();
     const features = usePage<PageProps>().props.enabledFeatures;
     // Each notice links into the unit it belongs to (the server already reports it as nothing).
     const friendRequests = features.friend ? announcements.friendRequests : 0;
     const unreadMessages = features.directMessage ? announcements.unreadMessages : 0;
     const groupApprovals = features.group ? announcements.groupApprovals : [];
     const adminTransfers = features.group ? announcements.adminTransfers : [];
+    const { polls, morePolls } = features.group && features.polls ? announcements : { polls: [], morePolls: 0 };
 
-    if (friendRequests === 0 && unreadMessages === 0 && groupApprovals.length === 0 && adminTransfers.length === 0) {
-        return null;
-    }
+    const awaiting = friendRequests + groupApprovals.length + adminTransfers.length + polls.length > 0;
 
     return (
-        <section aria-labelledby={titleId}>
-            <h2 id={titleId} className="sr-only">
-                {t('Notices')}
-            </h2>
-            <Panel flush>
-                <List>
-                    {adminTransfers.map((transfer) => (
-                        <ListRow key={transfer.groupId} rowLink chevron>
-                            <Users className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-                            <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
-                                <Link href={`/groups/${transfer.groupId}`} className={stretchedLink}>
-                                    {t('The administrator of :name asks you to take over the administration.', { name: transfer.groupName })}
-                                </Link>
-                            </span>
-                        </ListRow>
-                    ))}
-                    {groupApprovals.map((approval) => (
-                        <ListRow key={approval.groupId} rowLink chevron>
-                            <Users className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-                            <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
-                                <Link href={`/groups/${approval.groupId}/members/pending`} className={stretchedLink}>
-                                    {approval.count === 1
-                                        ? t('1 join request for :community', { community: approval.groupName })
-                                        : t(':count join requests for :community', { count: approval.count, community: approval.groupName })}
-                                </Link>
-                            </span>
-                        </ListRow>
-                    ))}
-                    {friendRequests > 0 && (
-                        <ListRow rowLink chevron>
-                            <UserPlus className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-                            <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
-                                <Link href="/friend/requests" className={stretchedLink}>
-                                    {friendRequests === 1 ? t('1 pending %friend% request') : t(':count pending %friend% requests', { count: friendRequests })}
-                                </Link>
-                            </span>
-                        </ListRow>
-                    )}
-                    {unreadMessages > 0 && (
-                        <ListRow rowLink chevron>
-                            <Mail className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-                            <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
-                                <Link href="/messages" className={stretchedLink}>
-                                    {unreadMessages === 1
-                                        ? t('1 conversation with new messages')
-                                        : t(':count conversations with new messages', { count: unreadMessages })}
-                                </Link>
-                            </span>
-                        </ListRow>
-                    )}
-                </List>
-            </Panel>
-        </section>
+        <>
+            {awaiting && (
+                <Panel flush title={t('Waiting for your answer')}>
+                    <List>
+                        {adminTransfers.map((transfer) => (
+                            <ListRow key={transfer.groupId} rowLink chevron>
+                                <Users className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                                <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
+                                    <Link href={`/groups/${transfer.groupId}`} className={stretchedLink}>
+                                        {t('The administrator of :name asks you to take over the administration.', { name: transfer.groupName })}
+                                    </Link>
+                                </span>
+                            </ListRow>
+                        ))}
+                        {groupApprovals.map((approval) => (
+                            <ListRow key={approval.groupId} rowLink chevron>
+                                <Users className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                                <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
+                                    <Link href={`/groups/${approval.groupId}/members/pending`} className={stretchedLink}>
+                                        {approval.count === 1
+                                            ? t('1 join request for :community', { community: approval.groupName })
+                                            : t(':count join requests for :community', { count: approval.count, community: approval.groupName })}
+                                    </Link>
+                                </span>
+                            </ListRow>
+                        ))}
+                        {friendRequests > 0 && (
+                            <ListRow rowLink chevron>
+                                <UserPlus className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                                <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
+                                    <Link href="/friend/requests" className={stretchedLink}>
+                                        {friendRequests === 1 ? t('1 pending %friend% request') : t(':count pending %friend% requests', { count: friendRequests })}
+                                    </Link>
+                                </span>
+                            </ListRow>
+                        )}
+                        {polls.map((poll) => (
+                            <ListRow key={poll.id} rowLink chevron>
+                                <ChartColumn className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                                <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
+                                    <Link href={poll.url} className={stretchedLink}>
+                                        {poll.question}
+                                    </Link>
+                                    <span className="block text-xs text-muted-foreground">
+                                        {t('Poll in :community, until :time', { community: poll.groupName, time: `${date.dayHeading(poll.closesAt)} ${date.clockTime(poll.closesAt)}${inZone(date.zoneName(poll.closesAt))}` })}
+                                    </span>
+                                </span>
+                            </ListRow>
+                        ))}
+                        {morePolls > 0 && (
+                            <ListRow>
+                                <span className="text-sm text-muted-foreground">{morePolls === 1 ? t('1 more poll to answer') : t(':count more polls to answer', { count: morePolls })}</span>
+                            </ListRow>
+                        )}
+                    </List>
+                </Panel>
+            )}
+            {unreadMessages > 0 && (
+                <section aria-labelledby={titleId}>
+                    <h2 id={titleId} className="sr-only">
+                        {t('Notices')}
+                    </h2>
+                    <Panel flush>
+                        <List>
+                            <ListRow rowLink chevron>
+                                <Mail className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                                <span className="min-w-0 flex-1 wrap-anywhere text-sm text-foreground">
+                                    <Link href="/messages" className={stretchedLink}>
+                                        {unreadMessages === 1
+                                            ? t('1 conversation with new messages')
+                                            : t(':count conversations with new messages', { count: unreadMessages })}
+                                    </Link>
+                                </span>
+                            </ListRow>
+                        </List>
+                    </Panel>
+                </section>
+            )}
+        </>
     );
 }
 

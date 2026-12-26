@@ -16,7 +16,7 @@ document covers the delivery model around it.
    No notification table, no seen state: acting on the item (accept / reject / read) is what
    makes the count drop. [`App\Features\Home\UnreadCounts`](../../app/Features/Home/UnreadCounts.php).
 2. **Display surfaces over layer 1** — Modern's nav badges, its dashboard notice panel, and the
-   Classic home cautions. The notice panel reads layer 1 alone: "needs action" items only, so the
+   Classic home cautions. The notice panel reads layer 1 alone, and the polls that wait for the member (home-issues.md): "needs action" items only, so the
    layer-3 unread-row count stays with the bell — a panel row would restate that badge without
    adding anything. The Classic header's notification center reads
    layer 3 alone (below).
