@@ -16,5 +16,7 @@ class EventArrangementsChanged implements ShouldDispatchAfterCommit
         public readonly GroupEvent $event,
         public readonly Member $editor,
         public readonly EventArrangements $previous,
+        /** @var list<int> the members the same edit gave a place to, whose own notice says when and where */
+        public readonly array $seated = [],
     ) {}
 }

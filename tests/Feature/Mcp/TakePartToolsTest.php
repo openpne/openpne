@@ -11,10 +11,12 @@ use App\Features\Polls\PollDraft;
 use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\EditEventTool;
+use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\PostDiaryTool;
 use App\Mcp\Tools\PostEventTool;
 use App\Mcp\Tools\PostTimelinePostTool;
 use App\Mcp\Tools\PostTopicTool;
+use App\Mcp\Tools\ReadEventTool;
 use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\VoteInPollTool;
 use App\Models\Group;
@@ -300,7 +302,7 @@ class TakePartToolsTest extends McpTestCase
         $say = fn (bool $participating): TestResponse => OpenPneServer::tool(SetEventParticipationTool::class, ['event_id' => $event->getKey(), 'participating' => $participating]);
 
         foreach ([[true, 1], [true, 1], [false, 0], [false, 0]] as [$participating, $count]) {
-            $say($participating)->assertOk()->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => $participating, 'participantCount' => $count]);
+            $say($participating)->assertOk()->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => $participating, 'waitingPosition' => null, 'participantCount' => $count]);
         }
     }
 
@@ -310,11 +312,31 @@ class TakePartToolsTest extends McpTestCase
         $full = $this->announced(['capacity' => 1]);
         $full->participants()->attach($this->other);
 
-        $join($full)->assertHasErrors([__('This event is full.')]);
+        $join($full)->assertHasErrors([__('This event is full.').' wait_if_full puts you on its waiting list.']);
         $join($this->announced(['application_deadline' => '2026-06-01']))->assertHasErrors([__('The application deadline has passed.')]);
         $join($this->announced(['open_date' => '2026-06-01', 'application_deadline' => null]))->assertHasErrors([__('This event has closed.')]);
         $join($this->announced(['group_id' => $this->group()->getKey()]))->assertHasErrors([self::NO_EVENT]);
         $this->assertDatabaseMissing('group_event_members', ['member_id' => $this->me->getKey()]);
+    }
+
+    public function test_a_full_event_takes_the_member_on_its_waiting_list_when_asked_to(): void
+    {
+        $event = $this->announced(['capacity' => 1]);
+        $event->participants()->attach($this->other);
+        $say = fn (array $arguments): TestResponse => OpenPneServer::tool(SetEventParticipationTool::class, ['event_id' => $event->getKey(), ...$arguments])->assertOk();
+        $read = fn (): TestResponse => OpenPneServer::tool(ReadEventTool::class, ['event_id' => $event->getKey()])->assertOk();
+        $listed = fn (bool $waiting): TestResponse => OpenPneServer::tool(ListEventsTool::class, [])->assertStructuredContent(fn ($json) => $json->where('events.0.waiting', $waiting)->etc());
+
+        $say(['participating' => true, 'wait_if_full' => true])->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => false, 'waitingPosition' => 1, 'participantCount' => 1]);
+        $read()->assertStructuredContent(fn ($json) => $json->where('event.waitingPosition', 1)->where('event.waitingCount', 1)->has('event.waitingMembers', 1)->etc());
+        $listed(true);
+
+        $say(['participating' => false])->assertStructuredContent(fn ($json) => $json->where('waitingPosition', null)->etc());
+        $read()->assertStructuredContent(fn ($json) => $json->where('event.waitingCount', 0)->etc());
+        $listed(false);
+
+        $event->update(['capacity' => 2]);
+        $say(['participating' => true, 'wait_if_full' => true])->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => true, 'waitingPosition' => null, 'participantCount' => 2]);
     }
 
     private function poll(?GroupTopic $topic = null, bool $multiple = false): Poll

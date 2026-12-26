@@ -179,6 +179,30 @@ Without a comment the event does not rise on the board, which follows comments, 
 notified ([notifications.md](notifications.md#event-participation-rows)). A reader outside the group is told that only members can join or comment, with a
 link to the group's page.
 
+### The waiting list of a full event
+
+Where an event with a capacity is full, a member goes on its waiting list (`group_event_waits`, in the order of the
+ids) instead of being turned away. There is no switch for it: an event without a capacity never has one, and nobody is on
+it without a press. A row there is not participation, so everything that reads the roster stays as it was.
+
+[`EventWaitingList::fill()`](../../app/Features/GroupEvent/EventWaitingList.php) gives a place that comes free to the
+first in turn, who takes part from then on and is told so
+([`EventPlaceGivenNotification`](../../app/Notifications/GroupEvent/EventPlaceGivenNotification.php), on every channel by
+default). To ask each one first would need a time limit, and a site without cron has nothing to end it with. Whoever cannot
+come cancels, and the place goes on.
+
+- It runs once what made the place free is committed: a cancellation, an administrator's removal, a withdrawal, an edit (a higher
+  capacity or none, a later deadline). It has a transaction of its own under the event's row lock. In one with the
+  cancellation, InnoDB's gap locks on the roster's index made two events canceled at the same moment deadlock.
+- Between the two a place is free and spoken for: joining counts those in turn as if they were in (`isFullFor()`).
+- After the deadline, or once the event is over, no place is given: the roster takes no change either way then, so whoever got one could not
+  cancel.
+- Who has left the group or may not log in is passed over and keeps the row. Back again while a place is still free, they get it by
+  their own press or by the next one of anybody, which fills first. A press to wait where a place is free joins.
+- With events switched off no place is given, as nobody could be told.
+- The author is told of the one who joins as of any other. That members wait is on the event's page and not a notice.
+- An edit that moves the date is not told to those who wait. The notice of the place says when and where.
+
 ## Photos
 
 `/groups/{group}/photos` lists the pictures of a group's talk, its topics and events and the comments

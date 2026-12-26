@@ -18,11 +18,15 @@ use Illuminate\Support\Facades\DB;
  */
 class EventArrangementRecipients
 {
-    /** @return Builder<Member> */
-    public function query(GroupEvent $event, int $editorId, CarbonInterface $changedAt): Builder
+    /**
+     * @param  list<int>  $seated  who got a place from the waiting list by the same edit
+     * @return Builder<Member>
+     */
+    public function query(GroupEvent $event, int $editorId, CarbonInterface $changedAt, array $seated = []): Builder
     {
         return Member::query()
             ->whereKeyNot($editorId)
+            ->whereIntegerNotInRaw('id', $seated)
             ->where('is_login_rejected', false)
             ->whereIn('id', DB::table('group_event_members')
                 ->where('group_event_id', $event->getKey())

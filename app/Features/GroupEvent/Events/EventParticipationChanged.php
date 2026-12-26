@@ -16,5 +16,7 @@ class EventParticipationChanged implements ShouldDispatchAfterCommit
         public readonly bool $joined,
         /** The feed row of the event's author, when this change started one. */
         public readonly ?DatabaseNotification $startedRow,
+        /** The member had waited for the place and is told of it. */
+        public readonly bool $fromWaitingList = false,
     ) {}
 }

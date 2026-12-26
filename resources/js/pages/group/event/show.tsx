@@ -42,6 +42,8 @@ interface ShowProps extends PageProps {
     isParticipant: boolean;
     roster: RosterState;
     isFull: boolean;
+    waitingCount: number;
+    waitingPosition: number | null;
     /** What a comment may be sent as; null while the site has stickers switched off, and for who cannot comment. */
     stickers: OfferedStickers | null;
     reactionVocabulary: ReactionOption[];
@@ -52,7 +54,7 @@ interface ShowProps extends PageProps {
 export default function GroupEventShow() {
     const t = useT();
     const confirm = useConfirm();
-    const { group, event, thread, canComment, canEdit, canCopy, canDelete, joinPending, isParticipant, roster, isFull, stickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { group, event, thread, canComment, canEdit, canCopy, canDelete, joinPending, isParticipant, roster, isFull, waitingCount, waitingPosition, stickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const eventReactions = useReactions(eventReactionEndpoints, renderGeneration);
     const bodyReactions = rowReactions(event.id, event.reactions, reactionVocabulary, canComment ? eventReactions : null);
 
@@ -112,9 +114,15 @@ export default function GroupEventShow() {
                             {t('See Member List')}
                         </Link>
                     </dd>
+                    {waitingCount > 0 && (
+                        <>
+                            <dt className="text-muted-foreground">{t('Waiting list')}</dt>
+                            <dd>{waitingCount}</dd>
+                        </>
+                    )}
                 </dl>
 
-                <Participation eventId={event.id} groupId={group.id} isMember={canComment} joinPending={joinPending} isParticipant={isParticipant} roster={roster} isFull={isFull} sending={rsvpSending} onSending={setRsvpSending} commentSending={commentSending} />
+                <Participation eventId={event.id} groupId={group.id} isMember={canComment} joinPending={joinPending} isParticipant={isParticipant} roster={roster} isFull={isFull} waitingCount={waitingCount} waitingPosition={waitingPosition} sending={rsvpSending} onSending={setRsvpSending} commentSending={commentSending} />
 
                 {roster !== 'closed' && <AddToCalendar eventId={event.id} unsaved={commentForm.form.isDirty} />}
 

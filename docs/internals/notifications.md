@@ -374,7 +374,7 @@ kinds that gap is harmless: the recipient already holds the thing being announce
 where the mail carries content the recipient's access to can lapse — a ban, a new block, a revoked
 friendship on a Friends thread, a member who has left the group, a message the recipient has purged —
 so every timeline notification, every topic, event and board-comment notice, the event date-or-place
-notice, the event participation notice, both group talk notifications (the mention and the per-message
+notice, the event participation notice, the notice of a place from a waiting list, both group talk notifications (the mention and the per-message
 broadcast, which additionally re-checks whether the room was quieted and whether the message has since been read), the direct
 message, the new-diary broadcast and the diary comment (the author may since have narrowed the diary)
 re-run their eligibility in `shouldSend()`, the one hook `NotificationSender` consults

@@ -35,6 +35,8 @@ class ViewerRelationsFlushTest extends TestCase
         'Features/GroupTalk/Actions/SetTalkNotifyLevel.php',
         // Whether an AI account hears its owner: a column on group_members too.
         'Features/AiAccount/Actions/SetHearsOwner.php',
+        // Reads group_members to pass over who left; writes the roster and the waiting list of an event.
+        'Features/GroupEvent/EventWaitingList.php',
         // Reads group_members to decide who a mention may name; writes mention rows.
         'Features/Timeline/Actions/ResolveMentions.php',
         // The relation definitions themselves.

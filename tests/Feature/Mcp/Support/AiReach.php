@@ -78,6 +78,8 @@ final class AiReach
         'group.events.update' => ['edit-event', 'edit-post'],
         'group.events.participation.store' => ['set-event-participation'],
         'group.events.participation.delete' => ['set-event-participation'],
+        'group.events.waiting.store' => ['set-event-participation'],
+        'group.events.waiting.delete' => ['set-event-participation'],
         'group.events.comment.store' => ['post-comment', 'send-sticker', 'post-poll'],
         'group.events.reactions.store' => ['add-reaction'],
         'group.events.reactions.delete' => ['remove-reaction'],

@@ -5,6 +5,7 @@ namespace App\Listeners\GroupEvent;
 use App\Features\GroupEvent\Events\EventParticipationChanged;
 use App\Listeners\Notifications\SendWebPushNudge;
 use App\Notifications\GroupEvent\EventParticipationNotification;
+use App\Notifications\GroupEvent\EventPlaceGivenNotification;
 
 class NotifyEventParticipationChanged
 {
@@ -12,6 +13,10 @@ class NotifyEventParticipationChanged
 
     public function handle(EventParticipationChanged $changed): void
     {
+        if ($changed->fromWaitingList) {
+            $changed->member->notify((new EventPlaceGivenNotification((int) $changed->event->getKey()))->locale($changed->member->locale ?? app()->getLocale()));
+        }
+
         $organizer = $changed->event->member;
         if ($organizer === null) {
             return;

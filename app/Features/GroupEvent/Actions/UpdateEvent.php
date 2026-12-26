@@ -5,6 +5,7 @@ namespace App\Features\GroupEvent\Actions;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupEvent\EventArrangements;
 use App\Features\GroupEvent\Events\EventArrangementsChanged;
+use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
@@ -20,7 +21,7 @@ use Closure;
 
 class UpdateEvent
 {
-    public function __construct(private readonly PostImages $images) {}
+    public function __construct(private readonly PostImages $images, private readonly EventWaitingList $waiting) {}
 
     /**
      * Image bytes are rollback-safe: new uploads are compensated if the transaction fails, and
@@ -99,10 +100,12 @@ class UpdateEvent
         }
 
         SyncLinkCard::for($event);
+        // A higher capacity or a later deadline.
+        $seated = $this->waiting->fill((int) $event->getKey());
 
         // Last: on the sync queue a mail server that is down throws from here, with the edit already saved.
         if ($previous !== null) {
-            EventArrangementsChanged::dispatch($event, $actor, $previous);
+            EventArrangementsChanged::dispatch($event, $actor, $previous, $seated);
         }
 
         return $event;

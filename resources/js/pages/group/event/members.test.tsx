@@ -14,6 +14,8 @@ vi.mock('@inertiajs/react', () => ({
         props: {
             event: { id: 12, name: 'Ridge walk' },
             participants: { data: [], meta: { currentPage: 1, lastPage: 1, perPage: 50, total: 0 } },
+            waiting: [],
+            waitingCount: 0,
         },
     }),
     Link: ({ href, children, ...rest }: { href: string; children?: ReactNode }) => (
