@@ -97,7 +97,10 @@ class CalendarItems
         return $this->entries($groupIds, $window)
             ->whereNotNull('repeats')
             ->where(fn (Builder $until) => $until->whereNull('repeats_until')
-                ->orWhere('repeats_until', '>=', CivilDate::format($window->from->copy()->subDays(GroupCalendarEntry::MAX_DAYS))));
+                ->orWhere('repeats_until', '>=', CivilDate::format($window->from))
+                // Of several days, the last time may still reach in.
+                ->orWhere(fn (Builder $long) => $long->whereColumn('end_date', '>', 'start_date')
+                    ->where('repeats_until', '>=', CivilDate::format($window->from->copy()->subDays(GroupCalendarEntry::MAX_DAYS)))));
     }
 
     /**

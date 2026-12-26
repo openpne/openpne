@@ -42,7 +42,8 @@ class CalendarEntryRequest extends FormRequest
             'place' => ['nullable', 'string', 'max:200'],
             'note' => ['nullable', 'string', 'max:2000'],
             'repeats' => ['nullable', Rule::enum(Repeat::class)],
-            'until' => ['bail', 'nullable', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:start', 'before_or_equal:'.CalendarWindow::LAST_DAY],
+            // The form keeps a last day it no longer shows.
+            'until' => ['exclude_without:repeats', 'bail', 'nullable', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:start', 'before_or_equal:'.CalendarWindow::LAST_DAY],
         ];
     }
 
@@ -109,7 +110,8 @@ class CalendarEntryRequest extends FormRequest
             place: $sent['place'] ?? null,
             note: $sent['note'] ?? null,
             repeats: $repeats,
-            repeatsUntil: $repeats === null ? null : ($sent['until'] ?? null),
+            repeatsUntil: $sent['until'] ?? null,
+            keepsRepeats: ! $this->has('repeats'),
         );
     }
 }

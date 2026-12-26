@@ -31,6 +31,7 @@ class RepeatTest extends TestCase
         return [
             'every week, from its first day on' => [Repeat::Week, '2027-01-06', '2026-12-20', '2027-01-23', ['2027-01-06', '2027-01-13', '2027-01-20']],
             'every week, over a change of the clock' => [Repeat::Week, '2027-03-03', '2027-03-14', '2027-03-31', ['2027-03-17', '2027-03-24', '2027-03-31']],
+            'from a day that begins at 01:00 in Santiago' => [Repeat::Week, '2026-09-06', '2026-09-06', '2026-09-20', ['2026-09-06', '2026-09-13', '2026-09-20']],
             'every other week, years on' => [Repeat::TwoWeeks, '2020-01-01', '2027-01-01', '2027-01-31', ['2027-01-06', '2027-01-20']],
             'the 31st' => [Repeat::MonthDay, '2027-01-31', '2027-02-01', '2027-05-01', ['2027-02-28', '2027-03-31', '2027-04-30']],
             'the 5th, from after it' => [Repeat::MonthDay, '2026-11-05', '2027-01-06', '2027-02-05', ['2027-02-05']],

@@ -50,7 +50,7 @@ a day in it, the line goes to the day that is open. An end before its start (22:
 **It would rather read too little than wrongly.** What it does not know stays in the title, where the member sees
 it. Japanese dates and times are read in the forms people write in chat, and numbers such as `1/20` always as month and
 day. "毎週水曜" and its like are read as a repeat; a rhythm of two days ("毎週火曜・木曜") is left in the title, as one entry
-cannot stand for both.
+cannot stand for both, and so is one with a date beside it ("1/13から毎週水曜").
 
 ## Repeats
 
@@ -63,7 +63,7 @@ Feb 28. One time has to be over before the next begins. It is one row: the serve
 **A single day can be taken out, not changed.** `skipped_days` holds the days it leaves out; a practice that moves for once is
 a day skipped and an entry added. A change is made to all its days, the past ones too, which the form says; to go on otherwise
 from some day, the old one is given an end (`repeats_until`) and a new one is begun. Moving the first day or changing the
-rhythm brings skipped days back, as they were days of the old one. The table shows at most 500 repeating entries beside the
+rhythm brings skipped days back, as they were days of the old one. With its last day skipped the entry is deleted. The table shows at most 500 repeating entries beside the
 500 others.
 
 ## From a talk message

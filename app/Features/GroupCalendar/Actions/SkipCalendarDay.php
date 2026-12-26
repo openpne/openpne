@@ -27,7 +27,9 @@ class SkipCalendarDay
             if ($now === null || $now->daysWithin($day, $day) === []) {
                 return;
             }
-            $now->fill(['skipped_days' => [...$now->skipped_days ?? [], $day->format('Y-m-d')], 'editor_id' => $actor->getKey()])->save();
+            $now->fill(['skipped_days' => [...$now->skipped_days ?? [], $day->format('Y-m-d')], 'editor_id' => $actor->getKey()]);
+            // With no day left nobody could reach it to delete it.
+            $now->firstDay() === null ? $now->delete() : $now->save();
         });
     }
 }

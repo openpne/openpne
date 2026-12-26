@@ -19,6 +19,8 @@ final readonly class CalendarEntryData
         public ?string $note = null,
         public ?Repeat $repeats = null,
         public ?string $repeatsUntil = null,
+        /** Sent by a form that knows nothing of repeats, as one open since before an update: what is there stands. */
+        public bool $keepsRepeats = false,
     ) {}
 
     /** @return array<string, string|Repeat|null> */
@@ -32,8 +34,7 @@ final readonly class CalendarEntryData
             'end_time' => $this->endTime,
             'place' => $this->place,
             'note' => $this->note,
-            'repeats' => $this->repeats,
-            'repeats_until' => $this->repeatsUntil,
+            ...($this->keepsRepeats ? [] : ['repeats' => $this->repeats, 'repeats_until' => $this->repeatsUntil]),
         ];
     }
 }

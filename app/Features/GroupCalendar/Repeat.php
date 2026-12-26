@@ -36,6 +36,8 @@ enum Repeat: string
      */
     public function days(Carbon $first, Carbon $from, Carbon $to): array
     {
+        // Counted in UTC, where every day begins at midnight: a clock that is put forward then has a day of 01:00.
+        [$first, $from, $to] = array_map(fn (Carbon $day): Carbon => Carbon::parse($day->format('Y-m-d'), 'UTC'), [$first, $from, $to]);
         $from = $from->greaterThan($first) ? $from : $first;
         $days = [];
         for ($n = $this->stepsBefore($first, $from); ($day = $this->nth($first, $n))->lessThanOrEqualTo($to); $n++) {

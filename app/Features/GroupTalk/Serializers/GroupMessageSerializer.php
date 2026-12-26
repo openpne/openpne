@@ -67,7 +67,7 @@ class GroupMessageSerializer
     /** @return array{title: string, day: string}|null */
     private static function calendarEntry(?GroupCalendarEntry $entry): ?array
     {
-        return $entry === null || ! Feature::GroupCalendar->enabled() ? null : ['title' => $entry->title, 'day' => $entry->start_date->format('Y-m-d')];
+        return $entry === null || ! Feature::GroupCalendar->enabled() ? null : ['title' => $entry->title, 'day' => $entry->firstDay() ?? $entry->start_date->format('Y-m-d')];
     }
 
     /**

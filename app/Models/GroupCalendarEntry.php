@@ -53,7 +53,9 @@ class GroupCalendarEntry extends Model
     public function daysWithin(Carbon $from, Carbon $to): array
     {
         if ($this->repeats === null) {
-            return $this->start_date->betweenIncluded($from, $to) ? [$this->start_date->format('Y-m-d')] : [];
+            $day = $this->start_date->format('Y-m-d');
+
+            return $day >= $from->format('Y-m-d') && $day <= $to->format('Y-m-d') ? [$day] : [];
         }
         $last = $this->repeats_until !== null && $this->repeats_until->lessThan($to) ? $this->repeats_until : $to;
 
@@ -63,7 +65,17 @@ class GroupCalendarEntry extends Model
     /** How many days after its first its last one is. */
     public function daysMore(): int
     {
-        return (int) $this->start_date->diffInDays($this->end_date);
+        // Rounded: a day on which the clock is put forward at midnight begins at 01:00.
+        return (int) round($this->start_date->diffInDays($this->end_date));
+    }
+
+    /** The first day it stands on that is not skipped, or null where none is left. */
+    public function firstDay(): ?string
+    {
+        $skipped = count($this->skipped_days ?? []);
+
+        // One day more than were skipped, a year apart at most.
+        return $skipped === 0 ? $this->start_date->format('Y-m-d') : ($this->daysWithin($this->start_date, $this->start_date->copy()->addYears($skipped))[0] ?? null);
     }
 
     /** @return BelongsTo<Group, $this> */

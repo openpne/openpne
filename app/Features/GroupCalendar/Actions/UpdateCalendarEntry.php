@@ -9,6 +9,7 @@ use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Models\GroupCalendarEntry;
 use App\Models\Member;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 
 class UpdateCalendarEntry
 {
@@ -18,14 +19,21 @@ class UpdateCalendarEntry
             throw new AuthorizationException;
         }
 
-        $entry->fill($data->columns());
-        // The days left out were days of the old rhythm.
-        if ($entry->isDirty(['start_date', 'repeats'])) {
-            $entry->skipped_days = null;
-        }
-        // Saved unchanged, it goes on naming who really changed it.
-        if ($entry->isDirty()) {
-            $entry->fill(['editor_id' => $actor->getKey()])->save();
-        }
+        DB::transaction(function () use ($actor, $entry, $data): void {
+            // A day that somebody skips at this moment would otherwise outlive the rhythm it was a day of.
+            $now = GroupCalendarEntry::query()->lockForUpdate()->find($entry->getKey());
+            if ($now === null) {
+                return;
+            }
+            $now->fill($data->columns());
+            // The days left out were days of the old rhythm.
+            if ($now->isDirty(['start_date', 'repeats'])) {
+                $now->skipped_days = null;
+            }
+            // Saved unchanged, it goes on naming who really changed it.
+            if ($now->isDirty()) {
+                $now->fill(['editor_id' => $actor->getKey()])->save();
+            }
+        });
     }
 }
