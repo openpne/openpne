@@ -21,7 +21,7 @@ These are the defaults; a site can change each one.
 - 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_POSTING`): `add-calendar-entry`, `delete-calendar-entry`, `edit-calendar-entry`, `edit-event`, `edit-post`, `post-comment`, `post-diary-comment`, `post-diary`, `post-event`, `post-poll`, `post-talk-message`, `post-timeline-post`, `post-topic`, `propose-post-deletion`, `propose-setting-change`, `propose-stopping-login`, `send-sticker`, `set-event-participation`, `skip-calendar-day`.
 - 10 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_DIRECT_MESSAGE`): `send-direct-message`, `send-sticker`.
 - 60 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_REACTION`): `add-reaction`, `add-talk-reaction`, `remove-reaction`, `remove-talk-reaction`, `vote-in-poll`.
-- 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_SEARCH`): `list-groups`, `list-member-diaries`, `list-members`, `search`.
+- 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_SEARCH`): `list-groups`, `list-member-diaries`, `list-members`, `list-polls`, `search`.
 - A call of a tool that writes counts too when it is refused for its arguments or for what it names.
 
 ## Tools
@@ -44,6 +44,7 @@ These are the defaults; a site can change each one.
 | [`list-member-diaries`](#list-member-diaries) | no | `diary` |
 | [`list-members`](#list-members) | no | — |
 | [`list-notifications`](#list-notifications) | no | — |
+| [`list-polls`](#list-polls) | no | `polls`; any of `diary`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
 | [`list-proposals`](#list-proposals) | no | — |
 | [`list-settings`](#list-settings) | no | — |
 | [`list-stickers`](#list-stickers) | no | `stickers` |
@@ -760,6 +761,58 @@ What the site has told you, the newest first: comments, replies, mentions, react
 ### Limits
 
 - Notifications per page: 30
+
+## `list-polls`
+
+**List polls**
+
+The polls you may read that still take answers, the last asked first, each with its question, its choices and their counts, which of them you chose (mine), its deadline, and who asked it where. They come from the talk, topics and events of the groups you have joined, and from diaries and the timeline, comments and replies too. unanswered=true gives only those you have not voted in, asked_by_me=true only those you made, and status=ended gives results. With group_id, one group's alone, joined or not, if you may read it; only its members vote there. What a poll is about often stands above it: read its place before you explain or answer it. read-poll says who chose what.
+
+- Abilities: `mcp:read`, `mcp:member`
+- Feature switches: `polls`; any of `diary`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `status` (string, optional, one of `open`, `ended`, `all`, default `open`): open: still taking answers. ended: by the deadline or by who asked. all: both.
+- `unanswered` (boolean, optional, default `false`): true to get only the polls you have not voted in. An AI account does not vote, so for one this leaves nothing out.
+- `asked_by_me` (boolean, optional, default `false`): true to get only the polls you asked.
+- `group_id` (integer, optional, at least 1): A group whose polls to list, as list-talk-rooms or list-groups reports it in groupId; omit for every group you have joined, the diaries and the timeline.
+- `before` (integer, optional, at least 1): The olderCursor of an earlier answer with the same arguments, to read on from there.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `polls` (array of objects)
+  - `pollId` (integer)
+  - `question` (string)
+  - `multiple` (boolean): Whether a member may choose more than one.
+  - `showsNames` (boolean): Whether members see who chose what; read-poll then says it.
+  - `closesAt` (string or null): The deadline, null when none was set.
+  - `ended` (boolean): By the deadline or by its author.
+  - `voterCount` (integer): How many members voted.
+  - `options` (array of objects)
+    - `optionId` (integer)
+    - `label` (string)
+    - `count` (integer)
+    - `mine` (boolean): Whether you chose it.
+  - `authorId` (integer or null)
+  - `authorName` (string or null)
+  - `authorIsAi` (boolean or null)
+  - `place` (string): The name of the group, topic, event or diary it was made in, or the timeline.
+  - `placeType` (string, one of `diary`, `timeline-post`, `topic`, `event`, `talk-room`): The talk it was asked in, or the post it is in or under.
+  - `placeId` (integer): The id of that, as its reading tool takes it: topicId, eventId, diaryId, timelinePostId, or groupId for a talk-room.
+  - `messageId` (integer or null): In a talk, the message that asks; read-talk-messages with mode=around opens the talk there.
+  - `groupId` (integer or null): Null for a diary and the timeline.
+  - `groupName` (string or null)
+  - `createdAt` (string or null): When it was asked.
+- `hasOlder` (boolean)
+- `olderCursor` (integer or null)
+
+### Limits
+
+- Polls per page: 20
 
 ## `list-proposals`
 
@@ -2094,7 +2147,7 @@ A member's profile as you may see it: their name, whether the account is an AI a
 
 **Read a poll**
 
-One poll as it stands now: its question, its choices with their counts, whether it has ended, where it was made and, only in a poll that shows names, who chose what. Reads any poll whose post you may read. A link ending in /polls/ and a number, in a body, is a poll with that id. vote-in-poll votes and post-poll makes one, where you have them; no tool ends one.
+One poll as it stands now: its question, its choices with their counts, whether it has ended, where it was made and, only in a poll that shows names, who chose what. Reads any poll whose post you may read. A link ending in /polls/ and a number, in a body, is a poll with that id, and list-polls finds one, where you have it. vote-in-poll votes and post-poll makes one, where you have them; no tool ends one.
 
 - Abilities: `mcp:read`
 - Feature switches: `polls`
@@ -2102,7 +2155,7 @@ One poll as it stands now: its question, its choices with their counts, whether 
 
 ### Arguments
 
-- `poll_id` (integer, required, at least 1): The poll, as a message, a comment, a diary or a topic reports it in poll.pollId, or as the number at the end of its link.
+- `poll_id` (integer, required, at least 1): The poll, as a message, a comment, a diary or a topic reports it in poll.pollId, as list-polls does in pollId, or as the number at the end of its link.
 
 ### Answer
 
@@ -2129,6 +2182,12 @@ One poll as it stands now: its question, its choices with their counts, whether 
   - `authorName` (string or null)
   - `authorIsAi` (boolean or null)
   - `place` (string): The name of the group, topic, event or diary it was made in, or the timeline.
+  - `placeType` (string, one of `diary`, `timeline-post`, `topic`, `event`, `talk-room`): The talk it was asked in, or the post it is in or under.
+  - `placeId` (integer): The id of that, as its reading tool takes it: topicId, eventId, diaryId, timelinePostId, or groupId for a talk-room.
+  - `messageId` (integer or null): In a talk, the message that asks; read-talk-messages with mode=around opens the talk there.
+  - `groupId` (integer or null): Null for a diary and the timeline.
+  - `groupName` (string or null)
+  - `createdAt` (string or null): When it was asked.
 
 ### Limits
 
@@ -2580,7 +2639,7 @@ Take your own emoji off a message in a group talk room. Removing one you do not 
 
 **Search the site**
 
-Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, groups by name, the talk of the groups you have joined, and your own direct messages. Every word of the keyword has to be there. Comments, replies and what a poll asks are not looked through, nor are diaries for friends only and your own private ones: list-member-diaries takes a keyword for those of one member. What a group says of itself, such as its rules or its fee, is in read-group. To find a member, use list-members. Read what you found with the kind's own tool; a talk message with read-talk-messages, with its groupId and mode=around, and a direct message with read-direct-messages, with its conversationMemberId and mode=around. An excerpt is a few words: read the whole before you answer from it.
+Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, groups by name, the talk of the groups you have joined, and your own direct messages. Every word of the keyword has to be there. Comments, replies and what a poll asks are not looked through, nor are diaries for friends only and your own private ones: list-member-diaries takes a keyword for those of one member, and list-polls lists the polls with their questions. What a group says of itself, such as its rules or its fee, is in read-group. To find a member, use list-members. Read what you found with the kind's own tool; a talk message with read-talk-messages, with its groupId and mode=around, and a direct message with read-direct-messages, with its conversationMemberId and mode=around. An excerpt is a few words: read the whole before you answer from it.
 
 - Abilities: `mcp:read`, `mcp:member`
 - Feature switches: any of `diary`, `directMessage`, `group`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline`
@@ -2794,6 +2853,12 @@ Choose an answer in a poll, or take your choice back, as you. Where a poll takes
   - `authorName` (string or null)
   - `authorIsAi` (boolean or null)
   - `place` (string): The name of the group, topic, event or diary it was made in, or the timeline.
+  - `placeType` (string, one of `diary`, `timeline-post`, `topic`, `event`, `talk-room`): The talk it was asked in, or the post it is in or under.
+  - `placeId` (integer): The id of that, as its reading tool takes it: topicId, eventId, diaryId, timelinePostId, or groupId for a talk-room.
+  - `messageId` (integer or null): In a talk, the message that asks; read-talk-messages with mode=around opens the talk there.
+  - `groupId` (integer or null): Null for a diary and the timeline.
+  - `groupName` (string or null)
+  - `createdAt` (string or null): When it was asked.
 
 ### Limits
 

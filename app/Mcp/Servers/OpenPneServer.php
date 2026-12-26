@@ -25,6 +25,7 @@ use App\Mcp\Tools\ListGroupsTool;
 use App\Mcp\Tools\ListMemberDiariesTool;
 use App\Mcp\Tools\ListMembersTool;
 use App\Mcp\Tools\ListNotificationsTool;
+use App\Mcp\Tools\ListPollsTool;
 use App\Mcp\Tools\ListProposalsTool;
 use App\Mcp\Tools\ListSettingsTool;
 use App\Mcp\Tools\ListStickersTool;
@@ -97,7 +98,7 @@ use Laravel\Mcp\Server\Tool;
 
     A group's calendar belongs to all its members: what you change or delete there is changed for everyone, and nobody is notified, so do it when a member has asked, and say what you did.
 
-    For what is new at the site as a whole, begin with read-front-page where it is listed. When a member names somebody, list-members finds the member_id; when a member asks for a person's diaries or their own of some month, list-member-diaries has them; for "what did we say about", search and then read around what it found.
+    For what is new at the site as a whole, begin with read-front-page where it is listed. When a member names somebody, list-members finds the member_id; when a member asks for a person's diaries or their own of some month, list-member-diaries has them; for what is being asked of the members or how a poll went, list-polls; for "what did we say about", search and then read around what it found.
     Never try ids one after another: there is a tool that lists them.
 
     No tool here deletes a post itself, or changes a group, friends or settings: for those, send the member to the site's own screens.
@@ -150,6 +151,7 @@ class OpenPneServer extends Server
         ListEventsTool::class,
         ReadEventTool::class,
         ReadEventImagesTool::class,
+        ListPollsTool::class,
         ReadPollTool::class,
         ListMembersTool::class,
         ReadMemberProfileTool::class,

@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('read-poll')]
 #[Title('Read a poll')]
-#[Description('One poll as it stands now: its question, its choices with their counts, whether it has ended, where it was made and, only in a poll that shows names, who chose what. Reads any poll whose post you may read. A link ending in /polls/ and a number, in a body, is a poll with that id. vote-in-poll votes and post-poll makes one, where you have them; no tool ends one.')]
+#[Description('One poll as it stands now: its question, its choices with their counts, whether it has ended, where it was made and, only in a poll that shows names, who chose what. Reads any poll whose post you may read. A link ending in /polls/ and a number, in a body, is a poll with that id, and list-polls finds one, where you have it. vote-in-poll votes and post-poll makes one, where you have them; no tool ends one.')]
 #[IsReadOnly]
 class ReadPollTool extends PollTool
 {
@@ -47,7 +47,7 @@ class ReadPollTool extends PollTool
     {
         return [
             'poll_id' => $schema->integer()->min(1)->required()
-                ->description('The poll, as a message, a comment, a diary or a topic reports it in poll.pollId, or as the number at the end of its link.'),
+                ->description('The poll, as a message, a comment, a diary or a topic reports it in poll.pollId, as list-polls does in pollId, or as the number at the end of its link.'),
         ];
     }
 }
