@@ -41,6 +41,35 @@ included, and runs it again. What a migration does to rows needs a test of its o
 On SQLite a Blueprint outside a transaction is one transaction (`App\Database\SQLiteSchemaBuilder`), so a
 rebuild that is cut off leaves the table as it was.
 
+### Updating an open site
+
+`docs/updating.md` takes the site down for every update. `php artisan openpne:migrate-before-switch`, run from the
+new release's directory while the last release still serves the site, is the first half of an update that does not:
+
+1. `openpne:migrate-before-switch` runs every migration without a mark: most add a table, a column or an index.
+   `--check` only says whether the update can be made this way. Where the SQLite database is inside the site's
+   directory, the new release's has none, so `DB_DATABASE` names the live file for the command.
+2. The new release takes the old one's place, and the last requests and queue workers of the old one end.
+3. `migrate --force` runs the rest.
+
+A site that runs only `migrate` gets every migration at once, in the order of their names. Two marks on the
+migration's class say what cannot run in step 1:
+
+- `App\Database\RunsAfterTheSwitch`: for step 3. The new release has to run while it is still to come.
+  - It takes away what the last release uses. A migration that moves values and then drops their column becomes two:
+    one that adds and copies, and a marked one that copies again what the old code wrote meanwhile, then drops. What
+    the old code took back in between cannot be told from what the new code chose. Where that matters, use the
+    other mark.
+  - It has the code do stored work again, as one that clears `link_card_synced_at` does
+    ([link-cards.md](link-cards.md)). Before the switch the old code would do that work its own way and record it as done.
+- `App\Database\NeedsTheSiteDown`: neither release can run across it, as with the move to UTC. The command then
+  names it and changes nothing.
+
+A missing mark of the first kind shows in the last release's own tests, run with the new migrations but the marked ones,
+and a new release that cannot wait for step 3 shows in its own, run without the marked ones. The second kind shows in no
+test. A site that skips releases runs the unmarked migrations of all of them first, so a marked one can come after a
+later one without a mark: `MigrationOrderTest` holds that both orders end in the same schema.
+
 ## OAuth signing keys
 
 An AI client that signs in rather than pasting a token ([mcp.md](mcp.md), "Signing in from a
