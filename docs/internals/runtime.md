@@ -14,6 +14,15 @@ streams through the app, so an install never needs `storage:link` and the storag
 anywhere `LARAVEL_STORAGE_PATH` points, and the image fast path, which `public/index.php` answers
 before the autoloader, finds its files under the same `LARAVEL_STORAGE_PATH`.
 
+**A `storage/` that outlives a release keeps the views that release compiled**, in `framework/views`. The name of
+most of them comes from the path of their source, so a release at another path makes its own. That of a
+dynamic component comes from its content alone, and the next release then runs what the last one compiled: where
+that names a class of a package that is gone, the page answers 500. So the update empties the directory with
+`view:clear` and reloads PHP-FPM, since OPcache goes on running the old file until it looks at its time again
+(`opcache.revalidate_freq`). Or `VIEW_COMPILED_PATH` names another directory for each release, within the site's own
+storage, in the environment of the web server and of `artisan` alike. The views then need no reload, and the old
+directory is removed with the old release.
+
 ## Migrations and maintenance mode
 
 A migration that drops a column the old code still writes, or adds a NOT NULL column the new code
