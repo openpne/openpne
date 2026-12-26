@@ -1,6 +1,6 @@
 # OpenPNE
 
-[日本語](README.ja.md)
+[日本語](docs/README.ja.md)
 
 OpenPNE is open-source software for running your own social networking site: a place for one
 community — a neighbourhood, a club, a company, a fan base — on a server you control, open to

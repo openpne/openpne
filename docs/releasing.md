@@ -1,7 +1,7 @@
 # Releasing
 
 A release is a tag `v<version>` (`v4.0.0-alpha.3`) with a GitHub prerelease. Sites run releases,
-not `main`, and move from one to the next ([docs/updating.md](docs/updating.md)), so a release has
+not `main`, and move from one to the next ([updating.md](updating.md)), so a release has
 to be an update of the one before it. The checks below hold it to that.
 
 The tag name matters: the checks count a tag as a release only when it starts with `v` and a
@@ -9,7 +9,7 @@ digit. A release tagged any other way is invisible to them.
 
 ## The release branch
 
-1. **Bring [docs/upgrade-notes.md](docs/upgrade-notes.md) up to the release** on `main`: a section for
+1. **Bring [upgrade-notes.md](upgrade-notes.md) up to the release** on `main`: a section for
    the version, with what a site's own code may use and this release removed, renamed or replaced.
    `git diff -M --name-status --diff-filter=DR <last tag> main -- app config lang resources routes`
    lists the files; a public method that went or changed its arguments counts too. The paths of
@@ -43,7 +43,7 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
    It also builds the release's archives (`openpne-<version>.tar.gz`, `.zip` and `SHA256SUMS`:
    the tree with its dependencies and the built frontend), installs each where Composer and Node
    fail when called, and updates a site to them from the archives of the last five releases and of
-   the first, as downloaded ([docs/updating.md](docs/updating.md), "From a release archive").
+   the first, as downloaded ([updating.md](updating.md), "From a release archive").
    The draft carries the three files.
    If a copy differs from its original — the fix did not apply as it was — name it in `differs`;
    the run fails until the list matches. `allow_advisories` accepts advisories for one release,
@@ -72,7 +72,7 @@ same twice), remove every file from that release and change `sums=<hash>` in its
 `sums=none`. It is then read as a release without archives: the runs skip the update from
 them, so the update that a site which took that release from its archive makes goes unrehearsed,
 and that site can no longer download the archive it runs, which
-[docs/updating.md](docs/updating.md) uses to carry its edits to the release's files.
+[updating.md](updating.md) uses to carry its edits to the release's files.
 
 ## By hand
 

@@ -1,9 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
-import { RESULTS_DIR, SITE_URL } from './tests/e2e/site/env';
+import { RESULTS_DIR, ROOT, SITE_URL } from './site/env';
 
 /** The screens in a real browser, against a throwaway site (docs/developing.md, "Browser tests"). */
 export default defineConfig({
-    testDir: 'tests/e2e',
+    testDir: '.',
     outputDir: RESULTS_DIR,
     timeout: 60_000,
     fullyParallel: true,
@@ -24,6 +24,7 @@ export default defineConfig({
     },
     webServer: {
         command: 'node tests/e2e/site/serve.ts',
+        cwd: ROOT,
         url: `${SITE_URL}/login`,
         env: { OPENPNE_E2E_RUNNER: String(process.pid) },
         reuseExistingServer: false,

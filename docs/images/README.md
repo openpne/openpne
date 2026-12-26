@@ -1,7 +1,7 @@
 # Pictures in the README
 
 `en/` and `ja/` hold the three screenshots [README.md](../../README.md) and
-[README.ja.md](../../README.ja.md) show: the home page, a group's talk room and a diary entry, at
+[README.ja.md](../README.ja.md) show: the home page, a group's talk room and a diary entry, at
 phone width.
 
 They were taken from a freshly installed site filled with made-up content. No member, name, post

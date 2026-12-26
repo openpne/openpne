@@ -162,7 +162,7 @@ reload either. A screen must not need one of them:
 
 At `lg` and up no header stands. The site-color line runs full width over the sidebar
 ([`LeftNav`](../../resources/js/components/left-nav.tsx)). A page under `pages/` takes no `lg:` or
-`max-lg:` class of its own, apart from the few listed in `eslint.config.js` that held one already:
+`max-lg:` class of its own, apart from the few listed in `tests/js/eslint.config.js` that held one already:
 the frame and the shared components answer to the width.
 
 Wherever `headerOf` names something other than the site, a compose sheet included, that name stands

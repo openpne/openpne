@@ -1,3 +1,4 @@
+import path from 'node:path';
 import js from '@eslint/js';
 import { plugin as shadcn } from '@shadcn/lint';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -117,7 +118,7 @@ export default tseslint.config(
     ...tseslint.configs.recommendedTypeCheckedOnly.map((config) => ({ ...config, files: SHIPPED_TS, ignores: TEST_TS })),
     {
         files: [...SHIPPED_TS, ...TEST_TS],
-        languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+        languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: path.resolve(import.meta.dirname, '../..') } },
     },
     {
         files: SHIPPED_TS,

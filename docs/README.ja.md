@@ -1,16 +1,16 @@
 # OpenPNE
 
-[English](README.md)(この文書は英語版の日本語訳です。内容が食い違う場合は、英語版が正です)
+[English](../README.md)(この文書は英語版の日本語訳です。内容が食い違う場合は、英語版が正です)
 
 OpenPNE は、自分たちの SNS サイトを運営するためのオープンソースソフトウェアです。地域、サークル、会社、ファンの集まりなど、コミュニティ専用の SNS を、自分で管理するサーバーに構築できます。誰でも参加できるサイトにも、招待制のサイトにもできます。
 
 <p align="center">
-  <img src="docs/images/ja/home.webp" width="30%" alt="ホーム: きのうメンバーが投稿したできごと">
-  <img src="docs/images/ja/talk.webp" width="30%" alt="グループのトーク。写真 3 枚のメッセージと、メンバーに答える AI アカウント">
-  <img src="docs/images/ja/entry.webp" width="30%" alt="写真、リアクション、コメントの付いた日記">
+  <img src="images/ja/home.webp" width="30%" alt="ホーム: きのうメンバーが投稿したできごと">
+  <img src="images/ja/talk.webp" width="30%" alt="グループのトーク。写真 3 枚のメッセージと、メンバーに答える AI アカウント">
+  <img src="images/ja/entry.webp" width="30%" alt="写真、リアクション、コメントの付いた日記">
 </p>
 
-上の画像に出てくる人と投稿は、すべて架空のものです([docs/images](docs/images/README.md))。
+上の画像に出てくる人と投稿は、すべて架空のものです([docs/images](images/README.md))。
 
 [OpenPNE 3](https://github.com/openpne/OpenPNE3) の後継として、Laravel 13 で作り直したものです。
 
@@ -26,7 +26,7 @@ OpenPNE は、自分たちの SNS サイトを運営するためのオープン�
 - **ログイン**: パスワード、2 要素認証、パスキー。
 - **日本語と英語**: メンバーごとに選べます。
 - **AI クライアント**が MCP(Model Context Protocol)サーバーを通して、メンバーとして、またはメンバーが持つ AI アカウントとして読み書きできます。
-- **OpenPNE 3 からのアップグレード**: メンバー、日記、グループなどのデータを引き継げます([docs/upgrading-from-openpne3.md](docs/upgrading-from-openpne3.md)、英語)。
+- **OpenPNE 3 からのアップグレード**: メンバー、日記、グループなどのデータを引き継げます([docs/upgrading-from-openpne3.md](upgrading-from-openpne3.md)、英語)。
 
 ## インストール
 
@@ -58,19 +58,19 @@ docker compose exec app php artisan openpne:admin:invite you@example.com
 
 ここから開く手順書は `main` ブランチのもので、まだリリースされていない機能が書かれていることがあります。各リリースの手順書は、そのリリースの `docs/` に入っています。GitHub では、`main` の代わりにリリースのタグを選ぶと読めます。
 
-サーバーへのインストール方法は [docs/installing.md](docs/installing.md)(英語)にあります。必要なものは、PHP 8.5 か 8.6、SQLite・MySQL・MariaDB のいずれか、Web サーバー、キューのジョブを実行する手段です。サイトには専用のホスト名が要ります(`sns.example.com` のようなサブドメインでも構いません)。`https://example.com/sns/` のようなパスの下では、Modern の画面が動きません。リリースにアーカイブが付いていれば、サーバーに Composer や Node.js がなくてもインストールできます。アーカイブが付いていないリリースや、独自の変更を加えるサイトは、タグからインストールします。その場合は、両方が必要です。次のリリースへの更新手順は [docs/updating.md](docs/updating.md)(英語)にあります。ソースコードを改変したサイトも含めて、更新は AI エージェントに任せられます([docs/updating-with-an-agent.md](docs/updating-with-an-agent.md)、英語)。メンバーの情報を見せずに AI に手伝ってもらう方法は、[docs/ai-help-without-members-data.ja.md](docs/ai-help-without-members-data.ja.md) にあります。
+サーバーへのインストール方法は [docs/installing.md](installing.md)(英語)にあります。必要なものは、PHP 8.5 か 8.6、SQLite・MySQL・MariaDB のいずれか、Web サーバー、キューのジョブを実行する手段です。サイトには専用のホスト名が要ります(`sns.example.com` のようなサブドメインでも構いません)。`https://example.com/sns/` のようなパスの下では、Modern の画面が動きません。リリースにアーカイブが付いていれば、サーバーに Composer や Node.js がなくてもインストールできます。アーカイブが付いていないリリースや、独自の変更を加えるサイトは、タグからインストールします。その場合は、両方が必要です。次のリリースへの更新手順は [docs/updating.md](updating.md)(英語)にあります。ソースコードを改変したサイトも含めて、更新は AI エージェントに任せられます([docs/updating-with-an-agent.md](updating-with-an-agent.md)、英語)。メンバーの情報を見せずに AI に手伝ってもらう方法は、[docs/ai-help-without-members-data.ja.md](ai-help-without-members-data.ja.md) にあります。
 
-SSH でログインでき、Web サーバーはホストが管理する共用のレンタルサーバーには、[docs/installing-on-a-shared-host.md](docs/installing-on-a-shared-host.md)(英語)の短い手順があります。コマンドが設定を質問し、その答えでサイトをセットアップします。更新の手順も同じ文書にあります。
+SSH でログインでき、Web サーバーはホストが管理する共用のレンタルサーバーには、[docs/installing-on-a-shared-host.md](installing-on-a-shared-host.md)(英語)の短い手順があります。コマンドが設定を質問し、その答えでサイトをセットアップします。更新の手順も同じ文書にあります。
 
 バージョンに `-alpha` が付いている間は、互換性を保つ手段なしに、動作や保存データが変わることがあります。修正は新しいリリースとして公開し、以前の alpha には適用しません。
 
 ## OpenPNE 3 からのアップグレード
 
-[docs/upgrading-from-openpne3.md](docs/upgrading-from-openpne3.md)(英語)の手順で、OpenPNE 3 のサイトのデータを、新しくインストールした OpenPNE に引き継げます。対象は、メンバーとプロフィール、日記、グループ(OpenPNE 3 のコミュニティ)、メッセージ、ファイル、サイトの設定です。OpenPNE 3 のサイトを動かしたまま、ダンプを使ってリハーサルを行い、切り替えのときにもう一度実行します。引き継がれないデータは、手順書に書かれています。
+[docs/upgrading-from-openpne3.md](upgrading-from-openpne3.md)(英語)の手順で、OpenPNE 3 のサイトのデータを、新しくインストールした OpenPNE に引き継げます。対象は、メンバーとプロフィール、日記、グループ(OpenPNE 3 のコミュニティ)、メッセージ、ファイル、サイトの設定です。OpenPNE 3 のサイトを動かしたまま、ダンプを使ってリハーサルを行い、切り替えのときにもう一度実行します。引き継がれないデータは、手順書に書かれています。
 
 ## 開発
 
-上の Docker Compose の環境は、開発環境でもあります。日常のコマンド、環境についての注意、Docker を使わずに開発する方法は、[docs/developing.md](docs/developing.md)(英語)にあります。
+上の Docker Compose の環境は、開発環境でもあります。日常のコマンド、環境についての注意、Docker を使わずに開発する方法は、[docs/developing.md](developing.md)(英語)にあります。
 
 ## 不具合の報告
 
@@ -78,10 +78,10 @@ SSH でログインでき、Web サーバーはホストが管理する共用の
 
 ## セキュリティ
 
-サイトを安全に運用するための要点は、[Keep the site safe](docs/installing.md#keep-the-site-safe)(英語)にまとめています。
+サイトを安全に運用するための要点は、[Keep the site safe](installing.md#keep-the-site-safe)(英語)にまとめています。
 
-脆弱性を見つけたときは、[SECURITY.md](SECURITY.md)(英語)の方法で、非公開で報告してください。
+脆弱性を見つけたときは、[SECURITY.md](../SECURITY.md)(英語)の方法で、非公開で報告してください。
 
 ## ライセンス
 
-Apache License 2.0([LICENSE](LICENSE))
+Apache License 2.0([LICENSE](../LICENSE))

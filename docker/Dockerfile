@@ -37,11 +37,11 @@ RUN rm -f /usr/local/etc/php-fpm.d/www.conf \
 
 WORKDIR /var/www/html
 
-COPY docker/php-fpm.conf /usr/local/etc/php-fpm.conf
-COPY docker/php-fpm-pool.conf /usr/local/etc/php-fpm.d/app.conf
-COPY docker/php-upload.ini /usr/local/etc/php/conf.d/openpne-upload.ini
+COPY php-fpm.conf /usr/local/etc/php-fpm.conf
+COPY php-fpm-pool.conf /usr/local/etc/php-fpm.d/app.conf
+COPY php-upload.ini /usr/local/etc/php/conf.d/openpne-upload.ini
 
-COPY docker/entrypoint.sh /usr/local/bin/openpne-entrypoint
+COPY entrypoint.sh /usr/local/bin/openpne-entrypoint
 RUN chmod 0755 /usr/local/bin/openpne-entrypoint
 
 EXPOSE 9000

@@ -19,9 +19,10 @@ process.env.TZ = 'UTC';
  * and an entry HTML that a test run has no use for.
  */
 export default defineConfig({
+    root: path.resolve(import.meta.dirname, '../..'),
     plugins: [react()],
     resolve: {
-        alias: { '@': path.resolve(import.meta.dirname, 'resources/js') },
+        alias: { '@': path.resolve(import.meta.dirname, '../../resources/js') },
     },
     test: {
         include: ['resources/js/**/*.test.tsx'],

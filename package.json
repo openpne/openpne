@@ -7,9 +7,9 @@
         "build": "vite build",
         "dev": "vite",
         "type-check": "tsc --noEmit",
-        "test": "node --test --experimental-strip-types 'resources/js/**/*.test.ts' 'tests/js/**/*.test.js' && vitest run",
-        "e2e": "playwright test",
-        "lint": "eslint resources/js public/js public/sw.js tests/js tests/e2e vite.config.ts vitest.config.ts playwright.config.ts eslint.config.js --max-warnings=0"
+        "test": "node --test --experimental-strip-types 'resources/js/**/*.test.ts' 'tests/js/**/*.test.js' && vitest run --config tests/js/vitest.config.ts",
+        "e2e": "playwright test -c tests/e2e",
+        "lint": "eslint -c tests/js/eslint.config.js resources/js public/js public/sw.js tests/js tests/e2e vite.config.ts --max-warnings=0"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
