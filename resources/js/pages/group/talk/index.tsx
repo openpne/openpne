@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowUp } from 'lucide-react';
 import { Fragment, memo, useCallback, useMemo, useRef, useState } from 'react';
 import { ChatArrivals } from '@/components/chat-arrivals';
@@ -36,6 +36,8 @@ import { EntryDialog } from '@/pages/group/calendar/entry-dialog';
 import { draftFrom } from '@/pages/group/calendar/from-message';
 import { useWhen } from '@/pages/group/calendar/when';
 import { TalkComposer } from './composer';
+import { ChooseBar } from './keep/choose-bar';
+import { hand, keepable, keepFor } from './keep/kept';
 import { TalkMessageRow } from './message-row';
 import { TalkMessageSheet } from './message-sheet';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
@@ -55,6 +57,8 @@ interface TalkProps extends PageProps {
     anchor: { messageId: number } | null;
     canPost: boolean;
     canAddToCalendar: boolean;
+    canPostTopic: boolean;
+    membersOnly: boolean;
     isMember: boolean;
     joinPending: boolean;
     talkUnreadSnapshot: TalkUnreadSnapshot | null;
@@ -91,6 +95,7 @@ interface RowHandlers {
     openActions: (id: number, row: HTMLElement) => void;
     reply: (message: TalkMessage) => void;
     addToCalendar: (message: TalkMessage) => void;
+    keep: (id: number) => void;
     jumpToReply: (parent: { id: number; cursor: string }) => void;
     toggleReaction: (id: number, emoji: string, mine: boolean) => void;
     showReactors: (id: number, emoji?: string) => void;
@@ -103,6 +108,8 @@ const TalkRow = memo(function TalkRow({
     vocabulary,
     canPost,
     canAddToCalendar,
+    keepLabel,
+    chosen,
     today,
     groupId,
     highlighted,
@@ -115,6 +122,10 @@ const TalkRow = memo(function TalkRow({
     vocabulary: ReactionOption[];
     canPost: boolean;
     canAddToCalendar: boolean;
+    /** Null where the viewer has nowhere to keep a message. */
+    keepLabel: string | null;
+    /** Null while no messages are being chosen. */
+    chosen: boolean | null;
     today: string;
     groupId: number;
     highlighted: boolean;
@@ -132,6 +143,8 @@ const TalkRow = memo(function TalkRow({
             message={message}
             groupId={groupId}
             calendar={read === null ? null : { when: read.offered ? when.whole(read.draft) : null, onAdd: () => handlers.addToCalendar(message) }}
+            keep={keepLabel === null || !keepable(message) ? null : { label: keepLabel, onKeep: () => handlers.keep(message.id) }}
+            choice={chosen === null ? null : { chosen, onToggle: keepable(message) ? () => handlers.keep(message.id) : null }}
             onEdit={() => handlers.edit(message)}
             onDelete={handlers.remove}
             onOpenActions={(row) => handlers.openActions(message.id, row)}
@@ -157,7 +170,7 @@ export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, canAddToCalendar, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
+    const { group, page, anchor, canPost, canAddToCalendar, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -292,6 +305,26 @@ export default function GroupTalkIndex() {
     const closeReactors = useCallback(() => setReactorsFor(null), []);
 
     const [arranging, setArranging] = useState<TalkMessage | null>(null);
+    // The messages being chosen to be kept, by id; null while none are. A link from the form of a topic opens the talk with none yet.
+    const canDiary = canPost && enabledFeatures.diary;
+    const canKeep = canPostTopic || canDiary;
+    const keepLabel = !canKeep ? null : !canDiary ? t('Keep in a %topic%') : !canPostTopic ? t('Keep in a %diary%') : t('Keep in a %topic% or %diary%');
+    const [choosing, setChoosing] = useState<ReadonlySet<number> | null>(() => (canKeep && new URLSearchParams(window.location.search).has('keep') ? new Set() : null));
+    const chosen = choosing === null ? [] : messages.filter((message) => choosing.has(message.id));
+    const span = chosen.length < 2 ? [] : messages.slice(messages.indexOf(chosen[0]!), messages.indexOf(chosen.at(-1)!) + 1).filter(keepable);
+    const toggleChosen = (id: number) =>
+        setChoosing((current) => {
+            const next = new Set(current);
+            if (!next.delete(id)) {
+                next.add(id);
+            }
+
+            return next;
+        });
+    const keep = (to: 'topic' | 'diary') => {
+        hand(keepFor(to, chosen, { id: group.id, membersOnly }));
+        router.visit(to === 'topic' ? `/groups/${group.id}/topics/new` : '/diary/new');
+    };
     const today = date.siteDay(new Date().toISOString())!;
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
@@ -321,6 +354,7 @@ export default function GroupTalkIndex() {
         },
         reply: stageReply,
         addToCalendar: setArranging,
+        keep: toggleChosen,
         jumpToReply,
         toggleReaction,
         showReactors: (id, emoji) => setReactorsFor({ id, emoji }),
@@ -334,6 +368,7 @@ export default function GroupTalkIndex() {
             openActions: (id, row) => latest.current.openActions(id, row),
             reply: (message) => latest.current.reply(message),
             addToCalendar: (message) => latest.current.addToCalendar(message),
+            keep: (id) => latest.current.keep(id),
             jumpToReply: (parent) => latest.current.jumpToReply(parent),
             toggleReaction: (id, emoji, mine) => latest.current.toggleReaction(id, emoji, mine),
             showReactors: (id, emoji) => latest.current.showReactors(id, emoji),
@@ -431,6 +466,8 @@ export default function GroupTalkIndex() {
                                         vocabulary={reactionVocabulary}
                                         canPost={canPost}
                                         canAddToCalendar={canAddToCalendar}
+                                        keepLabel={keepLabel}
+                                        chosen={choosing === null ? null : choosing.has(message.id)}
                                         today={today}
                                         groupId={group.id}
                                         highlighted={message.id === highlightId}
@@ -469,6 +506,7 @@ export default function GroupTalkIndex() {
                     onShowReactors={(opener) => setReactorsFor({ id: sheetMessage.id, opener })}
                     onReply={() => stageReply(sheetMessage)}
                     onAddToCalendar={canAddToCalendar && sheetMessage.calendarEntry === null && sheetMessage.body.trim() !== '' ? () => setArranging(sheetMessage) : undefined}
+                    keep={keepLabel === null || !keepable(sheetMessage) ? undefined : { label: keepLabel, onKeep: () => toggleChosen(sheetMessage.id) }}
                     onEdit={(opener) => startEdit(sheetMessage, opener)}
                     onDelete={(opener) => void remove(sheetMessage.id, opener)}
                     returnFocusTo={sheet.press?.row ?? null}
@@ -520,8 +558,23 @@ export default function GroupTalkIndex() {
                 />
             )}
 
+            {choosing !== null && (
+                <ChooseBar
+                    count={chosen.length}
+                    between={span.length - chosen.length}
+                    ownCount={chosen.filter((message) => message.isOwn).length}
+                    canTopic={canPostTopic}
+                    canDiary={canDiary}
+                    onBetween={() => setChoosing(new Set(span.map((message) => message.id)))}
+                    onKeep={keep}
+                    onCancel={() => setChoosing(null)}
+                />
+            )}
             {canPost ? (
-                <TalkComposer groupId={group.id} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} />
+                // Kept while messages are chosen, with what is written in it.
+                <div className={choosing === null ? 'contents' : 'hidden'}>
+                    <TalkComposer groupId={group.id} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} />
+                </div>
             ) : (
                 // With no composer standing on the screen's foot, this takes back both the padding the
                 // frame gives it and the home-indicator strip.

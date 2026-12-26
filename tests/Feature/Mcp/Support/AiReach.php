@@ -269,6 +269,8 @@ final class AiReach
         'timeline.update:poll' => 'a poll put into a post that is there',
         'group.topics.update:poll' => 'a poll put into a post that is there',
         'group.events.update:poll' => 'a poll put into a post that is there',
+        'group.topics.store:talk_from' => 'the talk a topic was made from',
+        'group.topics.store:talk_to' => 'the talk a topic was made from',
     ];
 
     /**
@@ -356,7 +358,10 @@ final class AiReach
      *
      * @var array<string, string> kind and key with a colon between => what is missing
      */
-    public const MISSING_SHOWN = [];
+    public const MISSING_SHOWN = [
+        'topic:talk' => 'the talk a topic was made from',
+        'talk message:keptTopics' => 'the topics made from a talk',
+    ];
 
     /**
      * The tool that opens what a notification leads to, by its id. list-notifications gives every kind in words, so a new kind that

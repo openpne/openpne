@@ -60,6 +60,12 @@ class GroupMessage extends Model
         return $this->hasOne(GroupCalendarEntry::class);
     }
 
+    /** @return HasMany<GroupTopic, $this> the topics made from a stretch of talk that ends here (docs/internals/group-talk.md, "Keeping what was said") */
+    public function keptTopics(): HasMany
+    {
+        return $this->hasMany(GroupTopic::class, 'talk_to_id')->orderBy('id');
+    }
+
     /** @return HasMany<GroupMessageImage, $this> */
     public function images(): HasMany
     {

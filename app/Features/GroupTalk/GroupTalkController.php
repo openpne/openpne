@@ -19,6 +19,8 @@ use App\Features\GroupTalk\Queries\TalkAbsenceDigest;
 use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTalk\Queries\TouchedGroupMessages;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
+use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
@@ -141,6 +143,9 @@ class GroupTalkController extends Controller
             'anchor' => $anchor === null ? null : ['messageId' => $anchor->getKey()],
             'canPost' => $permissions->canPost,
             'canAddToCalendar' => Feature::GroupCalendar->enabled() && GroupCalendarAccess::canWrite($group, $viewer),
+            'canPostTopic' => Feature::GroupTopic->enabled() && GroupTopicAccess::canPostTopic($group, $viewer),
+            // Whether what is said here is read by fewer people than a diary may be.
+            'membersOnly' => $group->topic_read_access === TopicReadAccess::MembersOnly,
             // Only a member holds a cursor or a notification choice, so only a member is offered either.
             'isMember' => $permissions->canPost,
             'joinPending' => ! $permissions->canPost && GroupMembership::isPending($group, $viewer),
