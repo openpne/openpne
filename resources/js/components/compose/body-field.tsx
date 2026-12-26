@@ -89,10 +89,18 @@ export function BodyField({
     // Set while the place of an editor still loading has the focus, which the editor then takes over.
     const awaited = useRef(false);
     // The raw field stands in for an editor that could not be loaded, and takes over the focus it was to have.
-    const [missing, setMissing] = useState<{ focus: boolean } | null>(null);
+    const [missing, setMissing] = useState(false);
     const onMissing = useCallback(() => {
-        setMissing({ focus: awaited.current });
+        setMissing(true);
         setMode('raw');
+    }, []);
+    const takeOver = useCallback((field: HTMLTextAreaElement | null) => {
+        if (field && awaited.current) {
+            awaited.current = false;
+            field.focus();
+            // After the text, where the editor would have put it.
+            field.setSelectionRange(field.value.length, field.value.length);
+        }
     }, []);
 
     const errorId = error ? `${id}-error` : undefined;
@@ -134,7 +142,7 @@ export function BodyField({
         if (applied.format !== format) {
             onFormatChange?.(applied.format);
         }
-        setMissing(null);
+        setMissing(false);
         setMode(applied.mode);
         saveComposeEditor(next);
     };
@@ -218,11 +226,11 @@ export function BodyField({
         <div className={FIELD_LAYOUT}>
             {labelNode}
             <Textarea
+                ref={takeOver}
                 id={id}
                 required={required}
                 rows={rows}
                 value={value}
-                autoFocus={missing?.focus}
                 onChange={(e) => onChange(e.target.value)}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={errorId}

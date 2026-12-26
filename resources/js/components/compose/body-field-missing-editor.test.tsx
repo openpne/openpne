@@ -24,6 +24,24 @@ const NOTE = 'The formatting buttons could not be loaded. Your text is kept, and
 
 afterEach(cleanup);
 
+// First: the answer is kept for the tests after it, and the editor is not waited for again.
+test('the field takes over the focus with the caret after the text, once', async () => {
+    renderWithProviders(<Harness preference="rich" />);
+    screen.getByText('Loading editor…').focus();
+    await screen.findByText(NOTE);
+
+    const field = screen.getByRole('textbox', { name: 'Body' }) as HTMLTextAreaElement;
+    expect(document.activeElement).toBe(field);
+    expect(field.selectionStart).toBe('what was written'.length);
+
+    field.blur();
+    fireEvent.keyDown(screen.getByTestId('compose-input-method-trigger'), { key: 'Enter' });
+    await act(async () => {
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'Use formatting buttons' }));
+    });
+    expect(document.activeElement).not.toBe(screen.getByRole('textbox', { name: 'Body' }));
+});
+
 test('text written before the switch stays in a field that can be written in', async () => {
     renderWithProviders(<Harness preference="plain" />);
     fireEvent.keyDown(screen.getByTestId('compose-input-method-trigger'), { key: 'Enter' });
