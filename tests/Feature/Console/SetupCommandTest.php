@@ -37,6 +37,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\Concerns\FakesDatabaseServer;
+use Tests\Support\PassportTestKeys;
 use Tests\TestCase;
 
 class SetupCommandTest extends TestCase
@@ -564,6 +565,7 @@ class SetupCommandTest extends TestCase
         Member::factory()->create();
         $before = Passport::$keyPath;
         Passport::loadKeysFrom($this->layout->base.'/none');
+        PassportTestKeys::shortByDefault();
         $this->withoutMockingConsoleOutput();
 
         try {

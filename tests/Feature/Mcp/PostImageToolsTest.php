@@ -70,7 +70,7 @@ class PostImageToolsTest extends McpTestCase
         return $model::factory()->create([$post->comments()->getForeignKeyName() => $post->getKey()]);
     }
 
-    private function attach(TimelinePost|GroupTopic|GroupEvent|GroupTopicComment|GroupEventComment $post, int $number, int $width = 800, int $height = 400): File
+    private function attach(TimelinePost|GroupTopic|GroupEvent|GroupTopicComment|GroupEventComment $post, int $number, int $width = 80, int $height = 40): File
     {
         $file = app(FileUploader::class)->store(
             UploadedFile::fake()->image("shot{$number}.png", $width, $height),
@@ -128,10 +128,10 @@ class PostImageToolsTest extends McpTestCase
     {
         $group = $this->group();
         $post = $this->boardPost($model, $group);
-        $own = [$this->attach($post, 1), $this->attach($post, 3, 400, 800)];
+        $own = [$this->attach($post, 1, 800, 400), $this->attach($post, 3, 400, 800)];
         $this->attachPdf($post, 2);
         $comment = $this->commentOn($post, $comments);
-        $onComment = $this->attach($comment, 2, 300, 200);
+        $onComment = $this->attach($comment, 2, 900, 300);
         $this->acting(Member::factory()->create());
 
         $this->assertPictures($tool, [$kind.'_id' => $post->getKey()], $own)
@@ -151,7 +151,7 @@ class PostImageToolsTest extends McpTestCase
     public function test_a_board_closed_to_the_caller_and_a_comment_of_another_post_never_yield_their_pictures(string $tool, string $kind, string $model, string $comments, Feature $feature, string $reader): void
     {
         $closed = $this->boardPost($model, $this->group(TopicReadAccess::MembersOnly));
-        $secret = $this->attach($closed, 1);
+        $secret = $this->attach($closed, 1, 800, 400);
         $closedComment = $this->commentOn($closed, $comments);
         $commentSecret = $this->attach($closedComment, 1, 300, 200);
         $open = $this->boardPost($model, $group = $this->group());
@@ -190,7 +190,7 @@ class PostImageToolsTest extends McpTestCase
         $post = TimelinePost::factory()->create(['visibility' => Visibility::Members]);
         $own = [$this->attach($post, 1), $this->attach($post, 2, 400, 800)];
         $reply = TimelinePost::factory()->create(['in_reply_to_id' => $post->getKey(), 'visibility' => Visibility::Members]);
-        $onReply = $this->attach($reply, 1, 300, 200);
+        $onReply = $this->attach($reply, 1, 900, 300);
         $this->acting(Member::factory()->create());
 
         $this->assertPictures(ReadTimelinePostImagesTool::class, ['timeline_post_id' => $post->getKey()], $own)->assertDontSee($this->wire($onReply));
@@ -222,6 +222,21 @@ class PostImageToolsTest extends McpTestCase
                 $this->assertRefused(ReadTimelinePostImagesTool::class, ['timeline_post_id' => $asked->getKey()], 'No such timeline post', $secret, $onReply);
             }
         }
+    }
+
+    public function test_the_reply_of_someone_who_blocks_the_caller_never_yields_its_pictures_in_a_thread_they_may_read(): void
+    {
+        $caller = Member::factory()->create();
+        $blocker = Member::factory()->create();
+        app(BlockMember::class)($blocker, $caller);
+        $post = TimelinePost::factory()->create(['visibility' => Visibility::Members]);
+        $own = $this->attach($post, 1);
+        $reply = TimelinePost::factory()->create(['in_reply_to_id' => $post->getKey(), 'visibility' => Visibility::Members, 'member_id' => $blocker->getKey()]);
+        $secret = $this->attach($reply, 1, 900, 300);
+        $this->acting($caller);
+
+        $this->assertPictures(ReadTimelinePostImagesTool::class, ['timeline_post_id' => $post->getKey()], [$own]);
+        $this->assertRefused(ReadTimelinePostImagesTool::class, ['timeline_post_id' => $reply->getKey()], 'No such timeline post', $secret);
     }
 
     public function test_switching_the_timeline_off_takes_its_picture_tool_away(): void

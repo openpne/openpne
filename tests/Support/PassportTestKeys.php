@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use Illuminate\Support\Facades\Artisan;
 use Laravel\Passport\Passport;
 
 /**
@@ -46,5 +47,11 @@ final class PassportTestKeys
     public static function absent(): void
     {
         Passport::loadKeysFrom(sys_get_temp_dir().'/openpne-passport-keys-none');
+    }
+
+    /** Has `passport:keys` make a pair of 2048 bits where it is run without a length: one of 4096 takes a second or more. */
+    public static function shortByDefault(): void
+    {
+        Artisan::all()['passport:keys']->getDefinition()->getOption('length')->setDefault('2048');
     }
 }

@@ -12,6 +12,7 @@ use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Process;
 use Tests\Concerns\FakesDatabaseServer;
+use Tests\Support\PassportTestKeys;
 use Tests\TestCase;
 
 class InstallCommandTest extends TestCase
@@ -69,6 +70,7 @@ class InstallCommandTest extends TestCase
     {
         $dir = $this->keysIn(sys_get_temp_dir().'/openpne-install-keys-'.bin2hex(random_bytes(6)));
         mkdir($dir);
+        PassportTestKeys::shortByDefault();
 
         $this->artisan('openpne:install')->assertSuccessful();
         $made = (string) file_get_contents($dir.'/oauth-private.key');
@@ -82,6 +84,7 @@ class InstallCommandTest extends TestCase
     {
         putenv('LANG=en_US.UTF-8');
         $this->keysIn(sys_get_temp_dir().'/openpne-install-keys-none');
+        PassportTestKeys::shortByDefault();
 
         $this->artisan('openpne:install')
             ->expectsOutputToContain('The keys an AI app signs in with could not be made')
