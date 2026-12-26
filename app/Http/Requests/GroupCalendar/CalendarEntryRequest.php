@@ -53,18 +53,22 @@ class CalendarEntryRequest extends FormRequest
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }
-            $start = Carbon::parse($this->input('start'));
-            $end = Carbon::parse($this->input('end'));
+            // Not the request's own input: the MCP tools check what they were sent by these rules too.
+            $sent = $validator->getData();
+            $time = $sent['time'] ?? '';
+            $endTime = $sent['endTime'] ?? '';
+            $start = Carbon::parse($sent['start']);
+            $end = Carbon::parse($sent['end']);
             if ($start->diffInDays($end) >= GroupCalendarEntry::MAX_DAYS) {
                 $validator->errors()->add('end', __('An entry can run for a year at most.'));
             }
-            $repeats = Repeat::tryFrom((string) $this->input('repeats'));
+            $repeats = Repeat::tryFrom((string) ($sent['repeats'] ?? ''));
             if ($repeats !== null && $start->diffInDays($end) >= $repeats->longest()) {
                 $validator->errors()->add('repeats', __('It lasts longer than the time until it comes again.'));
             }
-            if ($this->filled('endTime') && ! $this->filled('time')) {
+            if ($endTime !== '' && $time === '') {
                 $validator->errors()->add('endTime', __('Enter a start time as well.'));
-            } elseif ($this->filled('endTime') && $start->equalTo($end) && $this->input('endTime') <= $this->input('time')) {
+            } elseif ($endTime !== '' && $start->equalTo($end) && $endTime <= $time) {
                 $validator->errors()->add('endTime', __('The end has to come after the start.'));
             }
         });
@@ -98,9 +102,12 @@ class CalendarEntryRequest extends FormRequest
 
     public function entry(): CalendarEntryData
     {
-        $sent = $this->validated();
-        $repeats = Repeat::tryFrom($sent['repeats'] ?? '');
+        return self::entryOf($this->validated(), keepsRepeats: ! $this->has('repeats'));
+    }
 
+    /** @param  array<string, mixed>  $sent  what the rules let through */
+    public static function entryOf(array $sent, bool $keepsRepeats = false): CalendarEntryData
+    {
         return new CalendarEntryData(
             title: $sent['title'],
             startDate: $sent['start'],
@@ -109,9 +116,9 @@ class CalendarEntryRequest extends FormRequest
             endTime: $sent['endTime'] ?? null,
             place: $sent['place'] ?? null,
             note: $sent['note'] ?? null,
-            repeats: $repeats,
+            repeats: Repeat::tryFrom($sent['repeats'] ?? ''),
             repeatsUntil: $sent['until'] ?? null,
-            keepsRepeats: ! $this->has('repeats'),
+            keepsRepeats: $keepsRepeats,
         );
     }
 }

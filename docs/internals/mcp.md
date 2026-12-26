@@ -2,7 +2,7 @@
 
 OpenPNE answers the [Model Context Protocol](https://modelcontextprotocol.io) over streamable HTTP at
 `/mcp`, so an AI client can take part in a group's talk, the site's diaries and a
-member's direct messages, post on the timeline and the boards, comment on, react to and edit posts, join events and vote, and read all of these and the profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
+member's direct messages, post on the timeline and the boards, comment on, react to and edit posts, join events and vote, keep a group's calendar, and read all of these and the profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
 [`routes/ai.php`](../../routes/ai.php) on `laravel/mcp`.
 
 Every call acts as **one member** — the one the presented token belongs to — and reaches exactly what
@@ -522,6 +522,28 @@ same way. Three things are an event's own:
 
 There is no walk by id for events as there is for topics: a client that
 follows them reads the first page of `sort=active` again.
+
+## The group calendar
+
+Six tools over [group-calendar.md](group-calendar.md), so that an agent can settle a day and write it down: it reads which
+days are taken, asks the members with `post-poll`, and enters what they chose. They check with the rules of the screen's form
+(`CalendarEntryRequest`) and write through its Actions.
+
+- **`list-calendar-entries` answers for days, not pages**: up to 93 at once, entries and events together, for one group or all
+  the joined ones. It names every group it read and whether the caller may write there, and says in `incomplete` when it holds
+  back, since a day that only looks free is the mistake to avoid here. An entry that repeats is there once with its `days`.
+- **`edit-calendar-entry` takes what changes**, measured against the entry under the lock. A new `date` alone keeps the number of
+  days; taking the start time or the rhythm away takes the end time or the last day of repeating with it.
+- **`skip-calendar-day` says when the day is none of its days**, where the screen lets it pass: a caller that reckoned a day
+  wrongly would report practice as called off. A repeated call answers as the first did.
+- **`add-calendar-entry` can name the talk message** it comes from (`talk_message_id`). A message makes one entry, so an agent that
+  reads the same talk twice adds nothing the second time, and `added` says so.
+
+**An entry can be deleted from here, whoever added it**, unlike a post. It is not anybody's writing but the group's
+line, any member who writes there may delete it, and an agent that coordinates has to be able to call something off. The answer
+carries the whole entry, so it can be added again. An AI account may do all of this: nothing here is counted as what
+a person wants, and the calendar names it as the one who added or changed an entry. Nobody is notified, which the
+descriptions say, so that the agent tells those concerned.
 
 ## New comments
 

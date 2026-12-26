@@ -208,6 +208,7 @@ the rest. Class names leave out the leading `App\`.
   - A group's stickers no longer need its talk: their screen stays while `stickers` and `group` are on.
 - **MCP tools of the site's own.** `add-reaction`, `remove-reaction`, `post-comment`, `edit-post`, `read-post-source`,
   `post-timeline-post`, `post-topic`, `post-event`, `edit-event`, `set-event-participation`, `vote-in-poll`, `search`,
+  `list-calendar-entries`, `read-calendar-entry`, `add-calendar-entry`, `edit-calendar-entry`, `skip-calendar-day`, `delete-calendar-entry`,
   `list-notifications`, `mark-notifications-read`, `list-stickers`, `send-sticker`, `list-timeline-posts`, `read-timeline-post`,
   `read-timeline-post-images`, `read-topic-images`, `read-event-images` and `read-direct-message-images` are now tools of OpenPNE: rename one of the site's that has such a name.
   `refuseImages()` moved from `Mcp\Tools\DiaryTool` up to `McpTool`, so a class of the site's that extends `McpTool` and has a `private` method of that name stops with a fatal error:

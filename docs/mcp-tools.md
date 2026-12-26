@@ -18,7 +18,7 @@ These are the defaults; a site can change each one.
 
 - 60 HTTP requests to `/mcp` a minute per token, counting `initialize`, `tools/list` and notifications as well as tool calls (`OPENPNE_THROTTLE_MCP`).
 - 60 HTTP requests to `/mcp` a minute per IP address, counted before the token is read and shared by everyone calling from that address, such as every user of a hosted client (`OPENPNE_THROTTLE_MCP_IP`).
-- 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_POSTING`): `edit-event`, `edit-post`, `post-comment`, `post-diary-comment`, `post-diary`, `post-event`, `post-poll`, `post-talk-message`, `post-timeline-post`, `post-topic`, `propose-post-deletion`, `propose-setting-change`, `propose-stopping-login`, `send-sticker`, `set-event-participation`.
+- 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_POSTING`): `add-calendar-entry`, `delete-calendar-entry`, `edit-calendar-entry`, `edit-event`, `edit-post`, `post-comment`, `post-diary-comment`, `post-diary`, `post-event`, `post-poll`, `post-talk-message`, `post-timeline-post`, `post-topic`, `propose-post-deletion`, `propose-setting-change`, `propose-stopping-login`, `send-sticker`, `set-event-participation`, `skip-calendar-day`.
 - 10 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_DIRECT_MESSAGE`): `send-direct-message`, `send-sticker`.
 - 60 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_REACTION`): `add-reaction`, `add-talk-reaction`, `remove-reaction`, `remove-talk-reaction`, `vote-in-poll`.
 - 30 calls a minute per member, whichever token they come by and together with what the member does on the site's own screens (`OPENPNE_THROTTLE_SEARCH`): `list-groups`, `search`.
@@ -28,10 +28,14 @@ These are the defaults; a site can change each one.
 
 | Tool | Writes | Feature switches |
 | --- | --- | --- |
+| [`add-calendar-entry`](#add-calendar-entry) | yes | `group`, `groupCalendar` |
 | [`add-reaction`](#add-reaction) | yes | `reactions`; any of `diary`, `groupEvent`, `groupTopic`, `timeline` |
 | [`add-talk-reaction`](#add-talk-reaction) | yes | `group`, `groupTalk`, `reactions` |
+| [`delete-calendar-entry`](#delete-calendar-entry) | yes | `group`, `groupCalendar` |
+| [`edit-calendar-entry`](#edit-calendar-entry) | yes | `group`, `groupCalendar` |
 | [`edit-event`](#edit-event) | yes | `group`, `groupEvent` |
 | [`edit-post`](#edit-post) | yes | any of `diary`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
+| [`list-calendar-entries`](#list-calendar-entries) | no | `group`, `groupCalendar` |
 | [`list-conversations`](#list-conversations) | no | `directMessage` |
 | [`list-diaries`](#list-diaries) | no | `diary` |
 | [`list-diary-comments`](#list-diary-comments) | no | `diary` |
@@ -59,6 +63,7 @@ These are the defaults; a site can change each one.
 | [`propose-post-deletion`](#propose-post-deletion) | yes | any of `diary`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
 | [`propose-setting-change`](#propose-setting-change) | yes | — |
 | [`propose-stopping-login`](#propose-stopping-login) | yes | any of `diary`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
+| [`read-calendar-entry`](#read-calendar-entry) | no | `group`, `groupCalendar` |
 | [`read-diary`](#read-diary) | no | `diary` |
 | [`read-diary-images`](#read-diary-images) | no | `diary` |
 | [`read-direct-message-images`](#read-direct-message-images) | no | `directMessage` |
@@ -80,7 +85,60 @@ These are the defaults; a site can change each one.
 | [`send-direct-message`](#send-direct-message) | yes | `directMessage` |
 | [`send-sticker`](#send-sticker) | yes | `stickers`; any of `diary`, `directMessage`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
 | [`set-event-participation`](#set-event-participation) | yes | `group`, `groupEvent` |
+| [`skip-calendar-day`](#skip-calendar-day) | yes | `group`, `groupCalendar` |
 | [`vote-in-poll`](#vote-in-poll) | yes | `polls` |
+
+## `add-calendar-entry`
+
+**Add to a group's calendar**
+
+Put something in the calendar of a group you belong to, as you; every member sees it and nobody is notified. In some groups only the administrator may. Look with list-calendar-entries first, so that nothing is there twice. A day the members were asked to agree on is best settled before, for which post-poll asks. For something people sign up for, use post-event. With talk_message_id the entry is made from that message, which then links to it; a message makes one entry, so where it has one already, that one is answered and nothing is added.
+
+- Abilities: `mcp:read`, `mcp:write`, `mcp:member`
+- Feature switches: `group`, `groupCalendar`
+- Hints: `destructiveHint: false`
+
+### Arguments
+
+- `group_id` (integer, required, at least 1): The group, one that list-calendar-entries answers canWrite for.
+- `title` (string, required): What is planned, in a few words; at most 200 characters.
+- `date` (string, required): The day, or the first of several, as YYYY-MM-DD on the site's clock. Of an entry that repeats, its first time.
+- `end_date` (string, optional): The last day of an entry of several days, as YYYY-MM-DD. Omitted, it is the one day.
+- `start_time` (string, optional): When it starts, as HH:MM on the site's clock; omitted, it is the whole day.
+- `end_time` (string, optional): When it ends, as HH:MM, on its last day; one past midnight needs the next day as end_date.
+- `place` (string, optional): Where; at most 200 characters.
+- `note` (string, optional): What else to know; at most 2000 characters.
+- `repeats` (string, optional, one of `week`, `two_weeks`, `month_day`, `month_weekday`, `year`): How it comes back, reckoned from its date: week, two_weeks, month_day (the same day of each month, or its last), month_weekday (such as the third Wednesday; from the 29th on, the last), year. Omitted, it is once.
+- `repeats_until` (string, optional): The last day it may come back on, as YYYY-MM-DD. Omitted, it has no end.
+- `talk_message_id` (integer, optional, at least 1): The talk message of that group in which it was agreed, by its id in read-talk-messages. Only while the site has talk.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `added` (boolean): false where the message had an entry already: entry is that one, not what you sent.
+- `entry` (object)
+  - `entryId` (integer)
+  - `groupId` (integer)
+  - `title` (string)
+  - `date` (string): Its day, or the first of several; of an entry that repeats, those of its first time.
+  - `endDate` (string)
+  - `startTime` (string or null): Null for the whole day.
+  - `endTime` (string or null)
+  - `place` (string or null)
+  - `repeats` (string or null): week, two_weeks, month_day, month_weekday or year; null for once.
+  - `repeatsUntil` (string or null)
+  - `note` (string or null)
+  - `timezone` (string)
+  - `skippedDays` (array of strings): The days taken out of an entry that repeats.
+  - `comingDays` (array of strings): The next days it begins on, today counted in; at most 5.
+  - `talkMessageId` (integer or null): The talk message it was made from.
+  - `authorId` (integer or null)
+  - `authorName` (string or null)
+  - `authorIsAi` (boolean or null)
+  - `editorId` (integer or null): Who changed it last; null while nobody has, or once they have withdrawn.
+  - `editorName` (string or null)
+  - `editorIsAi` (boolean or null)
 
 ## `add-reaction`
 
@@ -136,6 +194,97 @@ Put an emoji on a message in a group talk room you belong to, as you — a quick
   - `count` (integer)
   - `mine` (boolean)
   - `name` (string, may be absent): What it says or shows, for a reaction of this site's own.
+
+## `delete-calendar-entry`
+
+**Delete a calendar entry**
+
+Delete an entry of a group's calendar for everyone, whoever added it; one that repeats goes with all its days, for which skip-calendar-day takes out one. Nobody is notified and it cannot be undone, so do it only when a member has asked for it. The answer is the entry as it was, from which it can be added again.
+
+- Abilities: `mcp:read`, `mcp:write`, `mcp:member`
+- Feature switches: `group`, `groupCalendar`
+- Hints: `destructiveHint: true`
+
+### Arguments
+
+- `entry_id` (integer, required, at least 1): The entry, as list-calendar-entries reports it in entryId.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `deleted` (object): What it was.
+  - `entryId` (integer)
+  - `groupId` (integer)
+  - `title` (string)
+  - `date` (string): Its day, or the first of several; of an entry that repeats, those of its first time.
+  - `endDate` (string)
+  - `startTime` (string or null): Null for the whole day.
+  - `endTime` (string or null)
+  - `place` (string or null)
+  - `repeats` (string or null): week, two_weeks, month_day, month_weekday or year; null for once.
+  - `repeatsUntil` (string or null)
+  - `note` (string or null)
+  - `timezone` (string)
+  - `skippedDays` (array of strings): The days taken out of an entry that repeats.
+  - `comingDays` (array of strings): The next days it begins on, today counted in; at most 5.
+  - `talkMessageId` (integer or null): The talk message it was made from.
+  - `authorId` (integer or null)
+  - `authorName` (string or null)
+  - `authorIsAi` (boolean or null)
+  - `editorId` (integer or null): Who changed it last; null while nobody has, or once they have withdrawn.
+  - `editorName` (string or null)
+  - `editorIsAi` (boolean or null)
+
+## `edit-calendar-entry`
+
+**Change a calendar entry**
+
+Change an entry of a group's calendar, whoever added it: the calendar is the group's. Send only what changes; the rest stays. Nobody is notified. Of an entry that repeats, all its days change, the past ones too, and a new date or rhythm brings back the days taken out. To move a single one of them, take that day out with skip-calendar-day and add an entry for the new day; to go on otherwise from some day, give this one a repeats_until and add another.
+
+- Abilities: `mcp:read`, `mcp:write`, `mcp:member`
+- Feature switches: `group`, `groupCalendar`
+- Hints: `idempotentHint: true`
+
+### Arguments
+
+- `entry_id` (integer, required, at least 1): The entry, as list-calendar-entries reports it in entryId.
+- `title` (string, optional): What is planned, in a few words; at most 200 characters.
+- `date` (string, optional): The day, or the first of several, as YYYY-MM-DD on the site's clock. Of an entry that repeats, its first time, which moves all of them. An entry of several days keeps their number unless end_date is sent.
+- `end_date` (string or null, optional): The last day of an entry of several days, as YYYY-MM-DD. Null makes it the one day.
+- `start_time` (string or null, optional): When it starts, as HH:MM on the site's clock. Null makes it the whole day.
+- `end_time` (string or null, optional): When it ends, as HH:MM, on its last day; one past midnight needs the next day as end_date. Null takes it away.
+- `place` (string or null, optional): Where; at most 200 characters. Null takes it away.
+- `note` (string or null, optional): What else to know; at most 2000 characters. Null takes it away.
+- `repeats` (string or null, optional, one of `week`, `two_weeks`, `month_day`, `month_weekday`, `year`, `null`): How it comes back, reckoned from its date: week, two_weeks, month_day (the same day of each month, or its last), month_weekday (such as the third Wednesday; from the 29th on, the last), year. Null makes it once.
+- `repeats_until` (string or null, optional): The last day it may come back on, as YYYY-MM-DD. Null takes the end away.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `entry` (object)
+  - `entryId` (integer)
+  - `groupId` (integer)
+  - `title` (string)
+  - `date` (string): Its day, or the first of several; of an entry that repeats, those of its first time.
+  - `endDate` (string)
+  - `startTime` (string or null): Null for the whole day.
+  - `endTime` (string or null)
+  - `place` (string or null)
+  - `repeats` (string or null): week, two_weeks, month_day, month_weekday or year; null for once.
+  - `repeatsUntil` (string or null)
+  - `note` (string or null)
+  - `timezone` (string)
+  - `skippedDays` (array of strings): The days taken out of an entry that repeats.
+  - `comingDays` (array of strings): The next days it begins on, today counted in; at most 5.
+  - `talkMessageId` (integer or null): The talk message it was made from.
+  - `authorId` (integer or null)
+  - `authorName` (string or null)
+  - `authorIsAi` (boolean or null)
+  - `editorId` (integer or null): Who changed it last; null while nobody has, or once they have withdrawn.
+  - `editorName` (string or null)
+  - `editorIsAi` (boolean or null)
 
 ## `edit-event`
 
@@ -209,6 +358,61 @@ Change the words of a diary, a timeline post or reply, a talk message, a topic o
 - Bytes in the body, of a diary, a topic or an event: 65535
 - Characters in the body, of a timeline post: 140
 - Characters in the body, of a talk message: 5000
+
+## `list-calendar-entries`
+
+**Read the calendar**
+
+What is planned on the days from one to another: the entries of the group calendar, and the events of the same groups. Without group_id, the calendars of every group you have joined, which shows on what days those groups have nothing yet; with it, that one group's, joined or not, if you may read it. An entry that repeats is named once, with the days it begins on.
+
+- Abilities: `mcp:read`, `mcp:member`
+- Feature switches: `group`, `groupCalendar`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `group_id` (integer, optional, at least 1): A group whose calendar to read, as list-groups or list-talk-rooms reports it in groupId; omit for every group you have joined.
+- `from` (string, optional): The first day, as YYYY-MM-DD on the site's clock; omitted, today.
+- `to` (string, optional): The last day, counted in; omitted, 35 days are read. At most 93 at once.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `groups` (array of objects): The groups whose calendars were read, those with nothing planned too.
+  - `groupId` (integer)
+  - `groupName` (string)
+  - `canWrite` (boolean): Whether you may add, change and delete entries there.
+- `from` (string)
+- `to` (string)
+- `today` (string): The day it is on the site's clock.
+- `timezone` (string): The zone the days and times are in.
+- `entries` (array of objects): By the first of the days they begin on.
+  - `entryId` (integer)
+  - `groupId` (integer)
+  - `title` (string)
+  - `date` (string): Its day, or the first of several; of an entry that repeats, those of its first time.
+  - `endDate` (string)
+  - `startTime` (string or null): Null for the whole day.
+  - `endTime` (string or null)
+  - `place` (string or null)
+  - `repeats` (string or null): week, two_weeks, month_day, month_weekday or year; null for once.
+  - `repeatsUntil` (string or null)
+  - `days` (array of strings): The days it begins on from from to to. One of several days may have begun before from and still be on; it runs as many days as date to endDate.
+  - `note` (string or null): Its opening; read-calendar-entry has the whole.
+- `events` (array of objects): The groups' events on these days, which read-event shows. They are changed with edit-event, not here.
+  - `eventId` (integer)
+  - `groupId` (integer)
+  - `title` (string)
+  - `date` (string)
+  - `startTime` (string or null)
+  - `place` (string or null)
+- `incomplete` (boolean): true when there was more than one answer holds: a day may then look free and not be. Ask for fewer days, or for one group.
+
+### Limits
+
+- Days read at once: 93
+- Entries that do not repeat, entries that do, and events, of each: 500
 
 ## `list-conversations`
 
@@ -1258,6 +1462,47 @@ For an AI account an administrator lets propose. Asks the administrators to stop
 - proposals waiting at once: 20
 - proposals in 24 hours: 50
 
+## `read-calendar-entry`
+
+**Read a calendar entry**
+
+One entry of a group's calendar with its whole note, who added it and who changed it last and, where it repeats, the next days it begins on and those taken out.
+
+- Abilities: `mcp:read`, `mcp:member`
+- Feature switches: `group`, `groupCalendar`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `entry_id` (integer, required, at least 1): The entry, as list-calendar-entries reports it in entryId.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `entry` (object)
+  - `entryId` (integer)
+  - `groupId` (integer)
+  - `title` (string)
+  - `date` (string): Its day, or the first of several; of an entry that repeats, those of its first time.
+  - `endDate` (string)
+  - `startTime` (string or null): Null for the whole day.
+  - `endTime` (string or null)
+  - `place` (string or null)
+  - `repeats` (string or null): week, two_weeks, month_day, month_weekday or year; null for once.
+  - `repeatsUntil` (string or null)
+  - `note` (string or null)
+  - `timezone` (string)
+  - `skippedDays` (array of strings): The days taken out of an entry that repeats.
+  - `comingDays` (array of strings): The next days it begins on, today counted in; at most 5.
+  - `talkMessageId` (integer or null): The talk message it was made from.
+  - `authorId` (integer or null)
+  - `authorName` (string or null)
+  - `authorIsAi` (boolean or null)
+  - `editorId` (integer or null): Who changed it last; null while nobody has, or once they have withdrawn.
+  - `editorName` (string or null)
+  - `editorIsAi` (boolean or null)
+
 ## `read-diary`
 
 **Read a diary**
@@ -2245,6 +2490,49 @@ Say that you take part in an event of a group you belong to, or that you no long
 - `eventId` (integer)
 - `participating` (boolean)
 - `participantCount` (integer)
+
+## `skip-calendar-day`
+
+**Take one day out of a repeating entry**
+
+Take one day out of an entry of a group's calendar that repeats, as when practice is off for once; the other days stay. It cannot be put back, only added again as an entry of its own. Where it was the last day left, the entry is deleted.
+
+- Abilities: `mcp:read`, `mcp:write`, `mcp:member`
+- Feature switches: `group`, `groupCalendar`
+- Hints: `idempotentHint: true`
+
+### Arguments
+
+- `entry_id` (integer, required, at least 1): The entry, as list-calendar-entries reports it in entryId.
+- `day` (string, required): The day to take out, as YYYY-MM-DD: one of its days in list-calendar-entries.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `deleted` (boolean): true where it was the last day left and the entry went with it.
+- `entry` (object)
+  - `entryId` (integer)
+  - `groupId` (integer)
+  - `title` (string)
+  - `date` (string): Its day, or the first of several; of an entry that repeats, those of its first time.
+  - `endDate` (string)
+  - `startTime` (string or null): Null for the whole day.
+  - `endTime` (string or null)
+  - `place` (string or null)
+  - `repeats` (string or null): week, two_weeks, month_day, month_weekday or year; null for once.
+  - `repeatsUntil` (string or null)
+  - `note` (string or null)
+  - `timezone` (string)
+  - `skippedDays` (array of strings): The days taken out of an entry that repeats.
+  - `comingDays` (array of strings): The next days it begins on, today counted in; at most 5.
+  - `talkMessageId` (integer or null): The talk message it was made from.
+  - `authorId` (integer or null)
+  - `authorName` (string or null)
+  - `authorIsAi` (boolean or null)
+  - `editorId` (integer or null): Who changed it last; null while nobody has, or once they have withdrawn.
+  - `editorName` (string or null)
+  - `editorIsAi` (boolean or null)
 
 ## `vote-in-poll`
 

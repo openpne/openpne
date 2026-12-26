@@ -78,6 +78,10 @@ make one and both see it. The message then says that it is in the calendar, and 
 ([group-talk.md](group-talk.md#the-version-is-the-second-watermark)). The link opens the calendar on that day (`?day=`).
 A later change or deletion of the entry shows there on the next load. An edit of the message does not move the entry, and the entry stays when the message is deleted.
 
+## From an AI client
+
+The MCP tools read and write the calendar as the member does ([mcp.md](mcp.md#the-group-calendar)).
+
 ## On the group's page
 
 "Coming up" names the next three in 60 days, entries and events. Of the entries under way it names only the one that
