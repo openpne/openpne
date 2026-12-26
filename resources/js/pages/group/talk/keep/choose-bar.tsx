@@ -56,7 +56,7 @@ export function ChooseBar({
             className={cn(BLEED_EDGES, 'sticky bottom-keyboard z-10 space-y-2 border-t border-border bg-background px-3 pt-2 pb-offset-2 outline-none sm:px-4')}
         >
             <div className="flex min-h-9 items-center gap-2">
-                <p aria-live="polite" className="min-w-0 text-sm font-medium">
+                <p aria-live="polite" className="min-w-0 text-sm">
                     {count === 0 ? t('Choose messages to keep') : count === 1 ? t('1 message chosen') : t(':count messages chosen', { count })}
                 </p>
                 {between > 0 && (

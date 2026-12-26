@@ -38,7 +38,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[AsMember]
 class PostTopicTool extends GroupTopicTool
 {
-    protected const REFUSED = 'No such group or topic, or no such message in the group\'s talk — or it is not yours to write there.';
+    protected const REFUSED = 'No such group or topic, or no such message in the group\'s talk — or it is not yours to read.';
 
     private const array TALK = ['first_talk_message_id' => true, 'last_talk_message_id' => true];
 

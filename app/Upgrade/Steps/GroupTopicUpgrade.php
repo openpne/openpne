@@ -42,10 +42,10 @@ class GroupTopicUpgrade extends UpgradeStep
      * format stays at its plain default and edited_at null: OpenPNE 3 community topics carry no
      * rich-text decoration and cannot tell an edit from a comment. link_card_id / link_card_synced_at
      * stay null: OpenPNE 3 has no equivalent, and a null link_card_synced_at is the "never examined"
-     * state the read path fetches a card for.
+     * state the read path fetches a card for. talk_from_id / talk_to_id stay null: it had no talk.
      */
     public function targetDefaults(): array
     {
-        return ['format', 'link_card_id', 'link_card_synced_at', 'hidden_link_card_id', 'edited_at'];
+        return ['format', 'link_card_id', 'link_card_synced_at', 'hidden_link_card_id', 'edited_at', 'talk_from_id', 'talk_to_id'];
     }
 }

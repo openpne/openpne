@@ -76,7 +76,7 @@ export function KeptAttachments({ items, files, onChange }: { items: KeptAttachm
 
     return (
         <fieldset ref={root} className="space-y-2">
-            <legend className="text-sm font-medium">{t('Pictures and files from the talk')}</legend>
+            <legend className="text-sm">{t('Pictures and files from the talk')}</legend>
             {items.length > MAX_POST_IMAGES && <p className="text-xs text-muted-foreground">{t('Up to :max can be attached. Press the ones to attach.', { max: MAX_POST_IMAGES })}</p>}
             <ul className="flex flex-wrap gap-2">
                 {items.map((item) => {
