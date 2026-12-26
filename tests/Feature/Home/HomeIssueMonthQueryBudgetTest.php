@@ -79,7 +79,7 @@ class HomeIssueMonthQueryBudgetTest extends TestCase
         $viewer = Member::factory()->create();
 
         $this->fill(new HomeIssueMonth(2026, 6), days: 4, talking: 3, pictured: 2);
-        $this->fill(new HomeIssueMonth(2026, 7), days: 9, talking: 3, pictured: 2);
+        $this->fill(new HomeIssueMonth(2026, 7), days: 31, talking: 3, pictured: 2);
 
         $this->warm($viewer);
 
@@ -87,7 +87,7 @@ class HomeIssueMonthQueryBudgetTest extends TestCase
         [$full, $fullDays] = $this->measure($viewer, new HomeIssueMonth(2026, 7));
 
         $this->assertFilled($halfDays, days: 4, talking: 3, pictured: 2);
-        $this->assertFilled($fullDays, days: 9, talking: 3, pictured: 2);
+        $this->assertFilled($fullDays, days: 31, talking: 3, pictured: 2);
 
         $this->assertSame($half, $full, 'a read grew with the days of the month');
     }

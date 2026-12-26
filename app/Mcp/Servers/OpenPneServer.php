@@ -214,7 +214,8 @@ class OpenPneServer extends Server
     private function contextOfTool(string $name): ServerContext
     {
         $all = $this->tools;
-        $this->tools = array_values(array_filter($all, fn (string $tool): bool => app($tool)->name() === $name));
+        // A site may also have added a tool that is made already, or a group for the library's ToolSearch, which is kept whole.
+        $this->tools = array_filter($all, fn (mixed $tool): bool => is_array($tool) || (is_string($tool) ? app($tool) : $tool)->name() === $name);
 
         try {
             return $this->createContext();

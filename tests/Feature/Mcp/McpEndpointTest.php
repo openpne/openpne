@@ -19,8 +19,11 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
+use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Middleware\ValidateMcpHeaders;
 use Laravel\Mcp\Server\Middleware\ValidateOrigin;
+use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\ToolSearch;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use ReflectionProperty;
 use RuntimeException;
@@ -372,5 +375,28 @@ class McpEndpointTest extends McpTestCase
         }
 
         $this->assertSame(3, $seen, 'Mcp::web should register a GET, a DELETE and a POST');
+    }
+
+    public function test_a_tool_a_site_adds_made_already_or_in_a_group_is_called_beside_the_others(): void
+    {
+        $tool = fn (string $name): Tool => new class($name) extends Tool
+        {
+            public function __construct(protected string $name) {}
+
+            public function handle(): Response
+            {
+                return Response::text("this is {$this->name}");
+            }
+        };
+        $this->app->resolving(OpenPneServer::class, function (OpenPneServer $server) use ($tool): void {
+            (function () use ($tool): void {
+                $this->tools = [...$this->tools, $tool('site-made'), ToolSearch::class => [$tool('site-grouped')]];
+            })->call($server);
+        });
+        $token = $this->token(Member::factory()->create());
+
+        $this->rpc($token, 'tools/call', ['name' => 'site-made', 'arguments' => []])->assertOk()->assertJsonPath('result.content.0.text', 'this is site-made');
+        $this->rpc($token, 'tools/call', ['name' => 'list-talk-rooms', 'arguments' => []])->assertOk()->assertJsonPath('result.isError', false);
+        $this->rpc($token, 'tools/call', ['name' => 'search_tools', 'arguments' => ['query' => 'grouped']])->assertOk()->assertSee('site-grouped');
     }
 }
