@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Check, Link as LinkIcon, Pencil, Reply, Trash2, X } from 'lucide-react';
+import { CalendarCheck, CalendarPlus, Check, Link as LinkIcon, Pencil, Reply, Trash2, X } from 'lucide-react';
 import { useRef } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
@@ -12,6 +12,7 @@ import { LinkCard } from '@/components/link-card';
 import { isSticker, SentSticker } from '@/components/stickers/sent-sticker';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Polls } from '@/components/polls/poll';
+import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
 import type { ChatReactionChip } from '@/lib/chat/types';
 import { useT } from '@/lib/i18n';
@@ -91,6 +92,12 @@ export interface TalkRowReactions {
     reactorsUrl: string;
 }
 
+export interface TalkRowCalendar {
+    /** The day and time read out of the message, offered under it. Without one the action is in the bar and the sheet alone. */
+    when: string | null;
+    onAdd: () => void;
+}
+
 /**
  * `data-ack` also holds the bar out while an answer is showing ({@see RevealBar}), so a click that
  * leaves the row does not fade the check it earned.
@@ -128,10 +135,12 @@ function CopyLinkButton({ messageId }: { messageId: number }) {
 
 export function TalkMessageRow({
     message,
+    groupId,
     onEdit,
     onDelete,
     onOpenActions,
     onReply,
+    calendar,
     onJumpToReply,
     canReply,
     highlighted = false,
@@ -140,10 +149,13 @@ export function TalkMessageRow({
     reactions,
 }: {
     message: TalkMessage;
+    groupId: number;
     onEdit: () => void;
     onDelete: (id: number) => void;
     onOpenActions: (row: HTMLElement) => void;
     onReply: () => void;
+    /** Null where the viewer may not write in the group's calendar. */
+    calendar: TalkRowCalendar | null;
     onJumpToReply: (parent: { id: number; cursor: string }) => void;
     /** Whether the viewer may post, and so start a reply. Not the message's own fact like canDelete. */
     canReply: boolean;
@@ -194,6 +206,22 @@ export function TalkMessageRow({
             <Polls of={message} className="mt-2" />
             <ImageGrid images={message.images} variant="boxed" className={hasBody ? 'mt-2' : grouped ? undefined : 'mt-1'} />
             <FileChips files={message.files} className="mt-2" />
+            {message.calendarEntry !== null ? (
+                <p className="mt-1 text-xs">
+                    <Link href={`/groups/${groupId}/calendar?day=${message.calendarEntry.day}`} className="inline-flex min-h-6 max-w-full items-center gap-1 text-link hover:underline">
+                        <CalendarCheck className="size-3.5 shrink-0" aria-hidden />
+                        <span className="truncate">{t('In the calendar: :title', { title: message.calendarEntry.title })}</span>
+                    </Link>
+                </p>
+            ) : (
+                calendar !== null &&
+                calendar.when !== null && (
+                    <Button variant="outline" size="sm" className="mt-1.5 max-w-full" onClick={calendar.onAdd}>
+                        <CalendarPlus className="size-4 shrink-0" aria-hidden />
+                        <span className="truncate">{t('Add :when to the calendar', { when: calendar.when })}</span>
+                    </Button>
+                )
+            )}
             <ReactionChips
                 chips={reactions.chips}
                 vocabulary={reactions.vocabulary}
@@ -229,6 +257,13 @@ export function TalkMessageRow({
                 <Tip label={t('Reply')}>
                     <button type="button" onClick={onReply} className={ICON_BUTTON}>
                         <Reply className="size-4" aria-hidden />
+                    </button>
+                </Tip>
+            )}
+            {calendar !== null && message.calendarEntry === null && (
+                <Tip label={t('Add to the calendar')}>
+                    <button type="button" onClick={calendar.onAdd} className={ICON_BUTTON}>
+                        <CalendarPlus className="size-4" aria-hidden />
                     </button>
                 </Tip>
             )}

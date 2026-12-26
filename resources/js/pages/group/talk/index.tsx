@@ -23,7 +23,7 @@ import { jumpToUnreadPhrase } from '@/lib/count-phrase';
 import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
-import { postEdit } from '@/lib/post-edit';
+import { postEdit, postJson } from '@/lib/post-edit';
 import { requestUnreadRefresh } from '@/lib/unread-refresh';
 import type { CommunitySummary } from '@/pages/community/types';
 import type { MentionPayloadRow } from '@/lib/mention-draft';
@@ -33,6 +33,9 @@ import { appendPoll } from '@/lib/polls/votes';
 import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { PageProps } from '@/types';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
+import { EntryDialog } from '@/pages/group/calendar/entry-dialog';
+import { draftFrom } from '@/pages/group/calendar/from-message';
+import { useWhen } from '@/pages/group/calendar/when';
 import { TalkComposer } from './composer';
 import { TalkMessageRow } from './message-row';
 import { TalkMessageSheet } from './message-sheet';
@@ -52,6 +55,7 @@ interface TalkProps extends PageProps {
     /** The message a `?m=` link opened on; `page` is the slice it sits in. */
     anchor: { messageId: number } | null;
     canPost: boolean;
+    canAddToCalendar: boolean;
     isMember: boolean;
     joinPending: boolean;
     notifyLevel: TalkNotifyLevel | null;
@@ -89,6 +93,7 @@ interface RowHandlers {
     remove: (id: number) => void;
     openActions: (id: number, row: HTMLElement) => void;
     reply: (message: TalkMessage) => void;
+    addToCalendar: (message: TalkMessage) => void;
     jumpToReply: (parent: { id: number; cursor: string }) => void;
     toggleReaction: (id: number, emoji: string, mine: boolean) => void;
     showReactors: (id: number, emoji?: string) => void;
@@ -100,6 +105,8 @@ const TalkRow = memo(function TalkRow({
     chips,
     vocabulary,
     canPost,
+    canAddToCalendar,
+    today,
     groupId,
     highlighted,
     grouped,
@@ -110,15 +117,24 @@ const TalkRow = memo(function TalkRow({
     chips: ChatReactionChip[];
     vocabulary: ReactionOption[];
     canPost: boolean;
+    canAddToCalendar: boolean;
+    today: string;
     groupId: number;
     highlighted: boolean;
     grouped: boolean;
     separatorAbove: boolean;
     handlers: RowHandlers;
 }) {
+    const date = useDateFormat();
+    const when = useWhen();
+    const addable = canAddToCalendar && message.calendarEntry === null && message.body.trim() !== '';
+    const read = addable ? draftFrom(message.body, date.siteDay(message.createdAt) ?? today, today) : null;
+
     return (
         <TalkMessageRow
             message={message}
+            groupId={groupId}
+            calendar={read === null ? null : { when: read.offered ? when.whole(read.draft) : null, onAdd: () => handlers.addToCalendar(message) }}
             onEdit={() => handlers.edit(message)}
             onDelete={handlers.remove}
             onOpenActions={(row) => handlers.openActions(message.id, row)}
@@ -144,7 +160,7 @@ export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, isMember, joinPending, notifyLevel, newMessagesNotified, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
+    const { group, page, anchor, canPost, canAddToCalendar, isMember, joinPending, notifyLevel, newMessagesNotified, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -278,6 +294,8 @@ export default function GroupTalkIndex() {
     // a fresh read every poll tick.
     const closeReactors = useCallback(() => setReactorsFor(null), []);
 
+    const [arranging, setArranging] = useState<TalkMessage | null>(null);
+    const today = date.siteDay(new Date().toISOString())!;
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
     const sheetMessage = sheet.press === null ? undefined : messages.find((message) => message.id === sheet.press!.id);
@@ -305,6 +323,7 @@ export default function GroupTalkIndex() {
             sheet.open(id, row);
         },
         reply: stageReply,
+        addToCalendar: setArranging,
         jumpToReply,
         toggleReaction,
         showReactors: (id, emoji) => setReactorsFor({ id, emoji }),
@@ -317,6 +336,7 @@ export default function GroupTalkIndex() {
             remove: (id) => latest.current.remove(id),
             openActions: (id, row) => latest.current.openActions(id, row),
             reply: (message) => latest.current.reply(message),
+            addToCalendar: (message) => latest.current.addToCalendar(message),
             jumpToReply: (parent) => latest.current.jumpToReply(parent),
             toggleReaction: (id, emoji, mine) => latest.current.toggleReaction(id, emoji, mine),
             showReactors: (id, emoji) => latest.current.showReactors(id, emoji),
@@ -422,6 +442,8 @@ export default function GroupTalkIndex() {
                                         chips={chipsWithPending(message.reactions ?? NO_CHIPS, pendingReactions, message.id)}
                                         vocabulary={reactionVocabulary}
                                         canPost={canPost}
+                                        canAddToCalendar={canAddToCalendar}
+                                        today={today}
                                         groupId={group.id}
                                         highlighted={message.id === highlightId}
                                         grouped={foldsInto(previous, message, restartsHere)}
@@ -458,6 +480,7 @@ export default function GroupTalkIndex() {
                     onToggle={(emoji, mine) => toggleReaction(sheetMessage.id, emoji, mine)}
                     onShowReactors={(opener) => setReactorsFor({ id: sheetMessage.id, opener })}
                     onReply={() => stageReply(sheetMessage)}
+                    onAddToCalendar={canAddToCalendar && sheetMessage.calendarEntry === null && sheetMessage.body.trim() !== '' ? () => setArranging(sheetMessage) : undefined}
                     onEdit={(opener) => startEdit(sheetMessage, opener)}
                     onDelete={(opener) => void remove(sheetMessage.id, opener)}
                     returnFocusTo={sheet.press?.row ?? null}
@@ -485,6 +508,27 @@ export default function GroupTalkIndex() {
                     }}
                     opener={editing.opener}
                     onClose={() => setEditing(null)}
+                />
+            )}
+
+            {canAddToCalendar && (
+                <EntryDialog
+                    shown={
+                        arranging === null
+                            ? null
+                            : {
+                                  kind: 'message',
+                                  draft: draftFrom(arranging.body, date.siteDay(arranging.createdAt) ?? today, today).draft,
+                                  quote: arranging.body,
+                                  onSave: async (sent) => {
+                                      const answer = await postJson<{ message: TalkMessage; version: number }>(`/groups/${group.id}/talk/messages/${arranging.id}/calendar`, sent);
+                                      stream.edited(answer.message, answer.version);
+                                  },
+                              }
+                    }
+                    groupName={() => group.name}
+                    canWrite={() => true}
+                    onClose={() => setArranging(null)}
                 />
             )}
 

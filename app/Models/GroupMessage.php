@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['group_id', 'member_id', 'in_reply_to_id', 'body', 'sticker', 'sticker_id'])]
 class GroupMessage extends Model
@@ -51,6 +52,12 @@ class GroupMessage extends Model
     public function mentions(): HasMany
     {
         return $this->hasMany(GroupMessageMention::class)->orderBy('offset');
+    }
+
+    /** @return HasOne<GroupCalendarEntry, $this> the entry made from it (docs/internals/group-calendar.md) */
+    public function calendarEntry(): HasOne
+    {
+        return $this->hasOne(GroupCalendarEntry::class);
     }
 
     /** @return HasMany<GroupMessageImage, $this> */

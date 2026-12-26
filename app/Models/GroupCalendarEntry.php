@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $start_date
  * @property Carbon $end_date the same day, or the last of several
  */
-#[Fillable(['member_id', 'editor_id', 'title', 'start_date', 'end_date', 'start_time', 'end_time', 'place', 'note'])]
+#[Fillable(['member_id', 'editor_id', 'group_message_id', 'title', 'start_date', 'end_date', 'start_time', 'end_time', 'place', 'note'])]
 class GroupCalendarEntry extends Model
 {
     /** @use HasFactory<GroupCalendarEntryFactory> */

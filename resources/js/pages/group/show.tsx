@@ -12,6 +12,9 @@ import { Button } from '@/components/ui/button';
 import { membersPhrase, unreadMessagesPhrase } from '@/lib/count-phrase';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
+import { useDateFormat } from '@/lib/use-date-format';
+import { Upcoming } from './calendar/upcoming';
+import type { CalendarEvent, Entry } from './calendar/types';
 import type { PersonTile, PageProps } from '@/types';
 import { GroupAbout } from '../community/group-about';
 import type { CommunityRoleSlug, EventSummary, GroupAbout as GroupAboutData, TopicSummary } from '../community/types';
@@ -50,16 +53,18 @@ interface GroupShowProps extends PageProps {
     talkUnread: number; // the viewer's own unread here; 0 for a non-member, who holds no cursor
     recentPhotos: HomePhoto[];
     about: GroupAboutData;
+    upcoming: { entries: Entry[]; events: CalendarEvent[] } | null; // null → the viewer may not read the calendar
 }
 
 /** See docs/internals/modern-frame.md, "What the member and group pages may not do". */
 export default function GroupShow() {
     const t = useT();
     const confirm = useConfirm();
+    const today = useDateFormat().siteDay(new Date().toISOString())!;
     const {
         group, viewerRole, isPending, isTransferNominee, transferNote, canManage, canJoin, canLeave, members,
         categoryGroups, recentTopics, canPostTopic, recentEvents, canPostEvent, canViewTalk,
-        talkPreview, talkUnread, recentPhotos, about, enabledFeatures,
+        talkPreview, talkUnread, recentPhotos, about, upcoming, enabledFeatures,
     } = usePage<GroupShowProps>().props;
 
     const [asking, setAsking] = useState(false);
@@ -198,6 +203,8 @@ export default function GroupShow() {
                     </Link>
                 </HomeSection>
             )}
+
+            {upcoming !== null && <Upcoming group={group} today={today} canWrite={canPostEvent} entries={upcoming.entries} events={upcoming.events} />}
 
             {recentTopics !== null && (
                 <HomeSection title={t('Recent %topics%')} icon={CONTENT_KINDS.topic.icon} viewAll={{ label: t('View all'), href: `/groups/${group.id}/topics` }}>

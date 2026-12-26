@@ -12,11 +12,13 @@ use App\Files\FileOwners;
 use App\Files\ImageLadder;
 use App\Files\PostAttachments;
 use App\LinkCard\BodyAttachments;
+use App\Models\GroupCalendarEntry;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageImage;
 use App\Models\GroupMessageMention;
 use App\Models\Member;
 use App\Support\ChatPreview;
+use App\Support\Feature;
 use App\Support\SearchExcerpt;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -33,7 +35,7 @@ class GroupMessageSerializer
      * @param  array<int, GroupMessage>  $parents  the answered messages of the whole page; required
      *                                             rather than defaulted, since a caller that omitted it would draw every
      *                                             reply as one whose parent was deleted
-     * @return array{id: int, body: string, sticker: string|null, stickerPicture: array{fitSources: list<array{url: string, box: int}>, animatedSources: list<array{url: string, box: int}>, width: int|null, height: int|null}|null, createdAt: string, editedAt: string|null, cursor: string, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, mentions: list<array{memberId: int, offset: int, length: int}>, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>, linkCard: array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null, reactions: list<array{emoji: string, count: int, mine: bool}>, inReplyTo: array{deleted: bool, id?: int, cursor?: string, author?: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, excerpt?: string, thumbnailUrl?: string|null}|null, isOwn: bool, canEdit: bool, canDelete: bool}
+     * @return array{id: int, body: string, sticker: string|null, stickerPicture: array{fitSources: list<array{url: string, box: int}>, animatedSources: list<array{url: string, box: int}>, width: int|null, height: int|null}|null, createdAt: string, editedAt: string|null, cursor: string, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, mentions: list<array{memberId: int, offset: int, length: int}>, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>, linkCard: array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null, calendarEntry: array{title: string, day: string}|null, reactions: list<array{emoji: string, count: int, mine: bool}>, inReplyTo: array{deleted: bool, id?: int, cursor?: string, author?: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, excerpt?: string, thumbnailUrl?: string|null}|null, isOwn: bool, canEdit: bool, canDelete: bool}
      */
     public static function message(GroupMessage $message, GroupTalkPermissions $permissions, array $reactions, array $parents): array
     {
@@ -53,12 +55,19 @@ class GroupMessageSerializer
             'images' => PostAttachments::partition($message->images)['images']->map([self::class, 'image'])->values()->all(),
             'files' => PostAttachments::partition($message->images)['files']->map([AttachmentShape::class, 'of'])->values()->all(),
             ...BodyAttachments::for($message, $permissions->member),
+            'calendarEntry' => self::calendarEntry($message->calendarEntry),
             'reactions' => $reactions,
             'inReplyTo' => self::inReplyTo($message, $parents),
             'isOwn' => $permissions->owns($message),
             'canEdit' => $permissions->canEdit($message),
             'canDelete' => $permissions->canDelete($message),
         ];
+    }
+
+    /** @return array{title: string, day: string}|null */
+    private static function calendarEntry(?GroupCalendarEntry $entry): ?array
+    {
+        return $entry === null || ! Feature::GroupCalendar->enabled() ? null : ['title' => $entry->title, 'day' => $entry->start_date->format('Y-m-d')];
     }
 
     /**

@@ -409,7 +409,8 @@ card arriving late moves ([link-cards.md](link-cards.md#the-conversation-page-is
 ([`TalkReactionVersion`](../../app/Features/GroupTalk/TalkReactionVersion.php)), not a timestamp; the
 `UPDATE` on the group row makes it unique and monotonic within the group. The names say reactions, which
 came first; they stay because a tab opened before an update goes on asking with them. The `reactions` unit does not govern
-the version, since an edit and a card need it with reactions off.
+the version, since an edit, a card and [an entry in the calendar](group-calendar.md#from-a-talk-message) need it with
+reactions off.
 
 `GET .../talk/messages` takes an optional `reactionsAfter`. A request without the parameter is
 answered without `touched` and `reactionsVersion`, because the direct-message conversation shares the

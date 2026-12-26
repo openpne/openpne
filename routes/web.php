@@ -1218,6 +1218,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/calendar', 'mine')->name('group.calendar.mine');
         Route::get('/groups/{group}/calendar', 'show')->whereNumber('group')->name('group.calendar.show');
         Route::post('/groups/{group}/calendar', 'store')->whereNumber('group')->middleware('throttle:posting')->name('group.calendar.store');
+        Route::post('/groups/{group}/talk/messages/{message}/calendar', 'storeFromMessage')->whereNumber(['group', 'message'])
+            ->middleware('throttle:posting')->name('group.calendar.store_from_message');
         Route::post('/groups/{group}/calendar/{entry}/edit', 'update')->whereNumber(['group', 'entry'])->middleware('throttle:posting')->name('group.calendar.update');
         Route::post('/groups/{group}/calendar/{entry}/delete', 'delete')->whereNumber(['group', 'entry'])->name('group.calendar.delete');
     });

@@ -162,8 +162,8 @@ class GroupTalkPaginationTest extends TalkTestCase
         $queries = $this->countApplicationQueries(fn () => $this->getJson("/groups/{$group->getKey()}/talk/messages")->assertOk());
 
         // Session, access gate, permissions, the page read, its eager loads, the one grouped
-        // count behind the chips and the one read of their polls — a constant, and far below the 20 rows it just serialized.
-        $this->assertLessThan(17, $queries, "reading 20 messages took {$queries} queries");
+        // count behind the chips, and one read each of their polls and calendar entries — a constant, and far below the 20 rows it just serialized.
+        $this->assertLessThan(18, $queries, "reading 20 messages took {$queries} queries");
     }
 
     /**

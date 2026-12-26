@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
@@ -8,13 +8,23 @@ import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { SendFailed } from '@/lib/chat/use-chat-stream';
+import { raiseHttpFailure } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { markedName } from '@/lib/identity-mark';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { Entry, EntryDraft } from './types';
 import { useWhen } from './when';
 
-export type Shown = { kind: 'entry'; entry: Entry } | { kind: 'new'; draft: EntryDraft; groupId: number; onAdded: () => void };
+export type Shown = { kind: 'entry'; entry: Entry } | { kind: 'new'; draft: EntryDraft; groupId: number; onAdded: () => void } | FromMessage;
+
+/** A talk message being put in the calendar: `onSave` rejects with SendFailed when the server refuses. */
+interface FromMessage {
+    kind: 'message';
+    draft: EntryDraft;
+    quote: string;
+    onSave: (sent: Record<string, string>) => Promise<void>;
+}
 
 interface Props {
     shown: Shown | null;
@@ -43,7 +53,7 @@ export function EntryDialog({ shown, groupName, canWrite, onClose }: Props) {
                 onEscapeKeyDown={(event) => unsaved && event.preventDefault()}
             >
                 {shown !== null &&
-                    (shown.kind === 'new' || editing === shown.entry.id ? (
+                    (shown.kind !== 'entry' || editing === shown.entry.id ? (
                         <EntryForm shown={shown} onUnsaved={setUnsaved} onDone={close} />
                     ) : (
                         <EntryFacts entry={shown.entry} groupName={groupName(shown.entry.groupId)} canWrite={canWrite(shown.entry.groupId)} onEdit={() => setEditing(shown.entry.id)} onDone={close} />
@@ -104,7 +114,6 @@ function EntryFacts({ entry, groupName, canWrite, onEdit, onDone }: { entry: Ent
 function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (unsaved: boolean) => void; onDone: () => void }) {
     const t = useT();
     const from: EntryDraft = shown.kind === 'entry' ? shown.entry : shown.draft;
-    const groupId = shown.kind === 'entry' ? shown.entry.groupId : shown.groupId;
     const form = useForm({
         title: from.title,
         start: from.start,
@@ -123,9 +132,46 @@ function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (uns
         return () => onUnsaved(false);
     }, [isDirty, onUnsaved]);
 
+    const [saving, setSaving] = useState(false);
+    // A slow answer may find this form closed and another open in its place.
+    const gone = useRef(false);
+    useEffect(() => {
+        gone.current = false;
+
+        return () => {
+            gone.current = true;
+        };
+    }, []);
+    const save = async (message: FromMessage) => {
+        if (saving) {
+            return;
+        }
+        setSaving(true);
+        form.clearErrors();
+        try {
+            await message.onSave(form.data);
+            if (!gone.current) {
+                onDone();
+            }
+        } catch (failure) {
+            const refused = failure instanceof SendFailed ? failure : null;
+            if (refused?.loginEnded) {
+                raiseHttpFailure(refused.status);
+            } else {
+                form.setError({ ...(Object.keys(refused?.errors ?? {}).length === 0 ? { title: t('Could not save. Try again.') } : refused!.errors) });
+            }
+            setSaving(false);
+        }
+    };
+
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        form.post(shown.kind === 'entry' ? `/groups/${groupId}/calendar/${shown.entry.id}/edit` : `/groups/${groupId}/calendar`, {
+        if (shown.kind === 'message') {
+            void save(shown);
+
+            return;
+        }
+        form.post(shown.kind === 'entry' ? `/groups/${shown.entry.groupId}/calendar/${shown.entry.id}/edit` : `/groups/${shown.groupId}/calendar`, {
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => {
@@ -144,6 +190,7 @@ function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (uns
                     {shown.kind === 'entry' ? t('Edit the entry') : t('Add an entry')}
                 </Heading>
             </DialogTitle>
+            {shown.kind === 'message' && <p className="line-clamp-4 rounded-field bg-muted px-3 py-2 text-sm whitespace-pre-wrap wrap-anywhere">{shown.quote}</p>}
             <Field label={t('What is planned')} required error={form.errors.title}>
                 <Input value={form.data.title} maxLength={200} onChange={(e) => form.setData('title', e.target.value)} />
             </Field>
@@ -172,7 +219,7 @@ function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (uns
             <Field label={t('Note (optional)')} error={form.errors.note}>
                 <Textarea rows={3} value={form.data.note} maxLength={2000} onChange={(e) => form.setData('note', e.target.value)} />
             </Field>
-            <Button type="submit" loading={form.processing}>
+            <Button type="submit" loading={form.processing || saving}>
                 {shown.kind === 'entry' ? t('Save') : t('Add')}
             </Button>
         </form>

@@ -46,6 +46,7 @@ const parent = (over: Partial<TalkMessage> = {}): TalkMessage => ({
     files: [],
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     reactions: [],
+    calendarEntry: null,
     inReplyTo: null,
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: false,

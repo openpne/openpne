@@ -30,3 +30,26 @@ test('a line put in the calendar is seen and changed by another member', async (
     await page.getByRole('alertdialog').or(page.getByRole('dialog', { name: 'Delete this entry?' })).getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByRole('listitem').getByText('An old comedy')).toBeHidden();
 });
+
+test('a day agreed on in talk is put in the calendar from the message, and the others see it', async ({ newMember }) => {
+    const { page, ...nora } = await newMember('Nora');
+    const { page: theirs, ...otto } = await newMember('Otto');
+    const group = newGroup('Rowing crew', nora, otto);
+    const year = new Date().getFullYear() + 1;
+
+    await page.goto(`/groups/${group}/talk`);
+    await page.getByRole('textbox', { name: 'Message' }).fill(`We row on ${year}/06/05 at 9:30`);
+    await page.getByRole('button', { name: 'Send' }).click();
+
+    await theirs.goto(`/groups/${group}/talk`);
+    await page.getByRole('button', { name: /^Add .* 0?9:30 to the calendar$/ }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('What is planned').fill('First outing');
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'In the calendar: First outing' })).toBeVisible();
+
+    // Nobody reloads the other member's screen, which asks every 8 seconds.
+    await expect(theirs.getByRole('link', { name: 'In the calendar: First outing' })).toBeVisible({ timeout: 15_000 });
+    await theirs.getByRole('link', { name: 'In the calendar: First outing' }).click();
+    await expect(theirs.getByRole('listitem').getByRole('button', { name: /First outing/ })).toBeVisible();
+});
