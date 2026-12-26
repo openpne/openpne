@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { CalendarCheck, CalendarPlus, Check, Link as LinkIcon, Pencil, Reply, Trash2, X } from 'lucide-react';
+import { CalendarCheck, CalendarPlus, Check, Link as LinkIcon, NotebookPen, Pencil, Reply, Trash2, X } from 'lucide-react';
 import { useRef } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
@@ -15,6 +15,7 @@ import { Polls } from '@/components/polls/poll';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
 import type { ChatReactionChip } from '@/lib/chat/types';
+import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
 import { markedName } from '@/lib/identity-mark';
 import { useCopyLink } from '@/lib/use-copy-link';
@@ -98,6 +99,13 @@ export interface TalkRowCalendar {
     onAdd: () => void;
 }
 
+/** While messages are chosen to be kept, a press anywhere on the row chooses it. */
+export interface TalkRowChoice {
+    chosen: boolean;
+    /** Null where the message holds nothing to keep. */
+    onToggle: (() => void) | null;
+}
+
 /**
  * `data-ack` also holds the bar out while an answer is showing ({@see RevealBar}), so a click that
  * leaves the row does not fade the check it earned.
@@ -141,6 +149,8 @@ export function TalkMessageRow({
     onOpenActions,
     onReply,
     calendar,
+    keep = null,
+    choice = null,
     onJumpToReply,
     canReply,
     highlighted = false,
@@ -156,6 +166,9 @@ export function TalkMessageRow({
     onReply: () => void;
     /** Null where the viewer may not write in the group's calendar. */
     calendar: TalkRowCalendar | null;
+    /** Null where the viewer has neither a topic nor a diary to make of it. */
+    keep?: { label: string; onKeep: () => void } | null;
+    choice?: TalkRowChoice | null;
     onJumpToReply: (parent: { id: number; cursor: string }) => void;
     /** Whether the viewer may post, and so start a reply. Not the message's own fact like canDelete. */
     canReply: boolean;
@@ -183,7 +196,7 @@ export function TalkMessageRow({
         onDelete: message.canDelete ? () => {} : undefined,
         link: () => '',
     });
-    const press = useLongPress(() => onOpenActions(row.current!), { enabled: pressOpens });
+    const press = useLongPress(() => onOpenActions(row.current!), { enabled: pressOpens && choice === null });
 
     const content = (
         <>
@@ -222,6 +235,14 @@ export function TalkMessageRow({
                     </Button>
                 )
             )}
+            {message.keptTopics.map((topic) => (
+                <p key={topic.id} className="mt-1 text-xs">
+                    <Link href={`/topics/${topic.id}`} className="inline-flex min-h-6 max-w-full items-center gap-1 text-link hover:underline">
+                        <CONTENT_KINDS.topic.icon className="size-3.5 shrink-0" aria-hidden />
+                        <span className="truncate">{t('Kept in a %topic%: :title', { title: topic.name })}</span>
+                    </Link>
+                </p>
+            ))}
             <ReactionChips
                 chips={reactions.chips}
                 vocabulary={reactions.vocabulary}
@@ -234,7 +255,7 @@ export function TalkMessageRow({
 
     // canCopyLink puts the bar on rows whose reader has no other power — an Everyone room's
     // non-member — deliberately: an address is takeable by anyone who may read the message.
-    const actions = (canReact || canReply || message.canDelete || canCopyLink()) && (
+    const actions = choice === null && (canReact || canReply || message.canDelete || canCopyLink()) && (
         <RevealBar>
             {canReact && (
                 <>
@@ -264,6 +285,13 @@ export function TalkMessageRow({
                 <Tip label={t('Add to the calendar')}>
                     <button type="button" onClick={calendar.onAdd} className={ICON_BUTTON}>
                         <CalendarPlus className="size-4" aria-hidden />
+                    </button>
+                </Tip>
+            )}
+            {keep !== null && (
+                <Tip label={keep.label}>
+                    <button type="button" onClick={keep.onKeep} className={ICON_BUTTON}>
+                        <NotebookPen className="size-4" aria-hidden />
                     </button>
                 </Tip>
             )}
@@ -322,12 +350,27 @@ export function TalkMessageRow({
                 aria-hidden
                 className={cn(
                     'pointer-events-none absolute inset-0 -z-10 bg-tint/8 transition-opacity motion-reduce:transition-none',
-                    highlighted ? 'opacity-100 duration-0' : 'opacity-0 duration-1000',
+                    highlighted || choice?.chosen ? 'opacity-100 duration-0' : 'opacity-0 duration-1000',
                 )}
             />
             {/* Rows are named as well as columns: with only the column fixed, the face would be
                 auto-placed into the first row with room for it, which is the reference's. */}
-            <div className="grid grid-cols-[2.5rem_1fr] gap-x-2">
+            {choice !== null && (
+                // Over the whole row, whose links and buttons are out of reach meanwhile.
+                <label className={cn('absolute inset-0 z-10', choice.onToggle !== null && 'cursor-pointer')}>
+                    <span className="sr-only select-none">
+                        {author ? markedName(author.name, author.isAi, t) : t('%Withdrawn_member%')}: {hasBody ? message.body : t('Image')}
+                    </span>
+                    <input
+                        type="checkbox"
+                        checked={choice.chosen}
+                        disabled={choice.onToggle === null}
+                        onChange={() => choice.onToggle?.()}
+                        className="absolute inset-0 size-full appearance-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    />
+                </label>
+            )}
+            <div inert={choice !== null} className={cn('grid grid-cols-[2.5rem_1fr] gap-x-2', choice !== null && choice.onToggle === null && 'opacity-50')}>
                 {/* Above the author header, and why a reply never groups (lib/chat/message-grouping):
                     the reference needs the header under it to say who is answering. */}
                 {message.inReplyTo !== null && (
@@ -338,7 +381,14 @@ export function TalkMessageRow({
                     </div>
                 )}
                 <div className="col-start-1 row-start-2">
-                    {grouped ? (
+                    {choice !== null ? (
+                        // In the face's place and not beside it, so that no line breaks anew and the page stays where it was.
+                        <span className={cn('flex justify-center', !grouped && 'h-10 items-center')}>
+                            <span className={cn('flex size-6 items-center justify-center rounded-full border-2', choice.chosen ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-background', choice.onToggle === null && 'invisible')}>
+                                {choice.chosen && <Check className="size-4" strokeWidth={3} aria-hidden />}
+                            </span>
+                        </span>
+                    ) : grouped ? (
                         // `aria-hidden`, because a screen reader is told rather than shown: a folded
                         // row speaks its author and its time below. Neither is in a copy
                         // across rows, which carries only what the reader sees.

@@ -79,6 +79,24 @@ The generation moves only when a read is applied, so it cannot order the reads t
 A second count does: the last intent wins, and a send retires an outstanding jump, because writing puts
 the reader at the live end, which a page fetched for an abandoned jump must not undo.
 
+## Keeping what was said
+
+Messages chosen in the talk become the first draft of a topic or a diary
+([`talk/keep`](../../resources/js/pages/group/talk/keep)). When the draft is made the
+page asks for them once more by their ids (`only`), as an open talk is not told of a deletion and what its author has
+taken back must not be published from a stale screen. The draft goes to the ordinary form in memory, and out of it
+again where the form does not open. The pictures are read with the member's own session and sent like any other attachment. What is posted is the member's own post: a later
+edit or deletion of a message does not reach it.
+
+**What others said goes to a topic of the same group and nowhere else.** Topics and talk share the group's one
+reading setting, so a topic is read by the talk's own readers, also after the setting changes. A diary has readers of its
+own, so it takes only its author's messages and pictures.
+
+A topic keeps the first and the last message it was made from (`talk_from_id`, `talk_to_id`): it links to the talk, and the
+last message names the topic. The links are written in the topic's own transaction, group before messages ("One lock order"),
+and a renamed or deleted topic bumps that message for the open screens. A message of another group is passed over. A diary leaves no trace in the talk, since its title
+may be private.
+
 ## Unread
 
 The read cursor is the `(talk_read_at, talk_read_message_id)` pair on the **membership row**, so a

@@ -2,7 +2,7 @@ import { BodyWithCards } from '@/components/body-with-cards';
 import { PostByline } from '@/components/post-byline';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
@@ -11,7 +11,9 @@ import { CommentForm } from '@/components/compose/comment-form';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
+import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
+import { useDateFormat } from '@/lib/use-date-format';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
@@ -41,6 +43,7 @@ interface ShowProps extends PageProps {
 
 export default function GroupTopicShow() {
     const t = useT();
+    const date = useDateFormat();
     const confirm = useConfirm();
     const { group, topic, thread, canComment, canEdit, canDelete, joinPending, stickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const topicReactions = useReactions(topicReactionEndpoints, renderGeneration);
@@ -68,6 +71,14 @@ export default function GroupTopicShow() {
                 <BodyWithCards of={topic} />
                 <ImageGrid images={topic.images} variant="post" className="mt-2" />
                 <FileChips files={topic.files} className="mt-2" />
+                {topic.talk !== null && (
+                    <p className="text-sm">
+                        <Link href={`/groups/${group.id}/talk?m=${topic.talk.messageId}`} className="inline-flex min-h-6 items-center gap-1 text-link hover:underline">
+                            <CONTENT_KINDS.talk.icon className="size-4 shrink-0" aria-hidden />
+                            {t('See the talk of :date', { date: date.dayHeadingTitle(topic.talk.at) })}
+                        </Link>
+                    </p>
+                )}
                 <DetailReactionChips reactions={bodyReactions} />
 
             </Panel>

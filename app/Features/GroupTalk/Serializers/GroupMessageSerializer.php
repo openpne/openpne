@@ -16,6 +16,7 @@ use App\Models\GroupCalendarEntry;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageImage;
 use App\Models\GroupMessageMention;
+use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Support\ChatPreview;
 use App\Support\Feature;
@@ -56,12 +57,26 @@ class GroupMessageSerializer
             'files' => PostAttachments::partition($message->images)['files']->map([AttachmentShape::class, 'of'])->values()->all(),
             ...BodyAttachments::for($message, $permissions->member),
             'calendarEntry' => self::calendarEntry($message->calendarEntry),
+            'keptTopics' => self::keptTopics($message),
             'reactions' => $reactions,
             'inReplyTo' => self::inReplyTo($message, $parents),
             'isOwn' => $permissions->owns($message),
             'canEdit' => $permissions->canEdit($message),
             'canDelete' => $permissions->canDelete($message),
         ];
+    }
+
+    /**
+     * Named to every reader of the talk, as the board opens to the same people. A diary made from it is not: its
+     * readers are the ones its author chose.
+     *
+     * @return list<array{id: int, name: string}>
+     */
+    private static function keptTopics(GroupMessage $message): array
+    {
+        return Feature::GroupTopic->enabled()
+            ? $message->keptTopics->map(fn (GroupTopic $topic): array => ['id' => (int) $topic->getKey(), 'name' => $topic->name])->all()
+            : [];
     }
 
     /** @return array{title: string, day: string}|null */
