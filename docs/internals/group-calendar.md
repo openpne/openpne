@@ -55,9 +55,9 @@ as `1/20` always as month and day.
 ## From a talk message
 
 Dates are agreed on in talk, so a message can be put in the calendar from its bar or its sheet. Under a message that
-names a day ahead together with a time or its month, the day is offered on a button
+names one day after today, together with a time or its month, the day is offered on a button
 ([`from-message.ts`](../../resources/js/pages/group/calendar/from-message.ts)); "tomorrow" alone is not, as it is in half of what
-people say. The words are read in the reader's browser, as of the day they were written, and the member names the entry.
+people say, nor is a message with two days or two times, or one that calls something off. The words are read in the reader's browser, as of the day they were written, and the member names the entry.
 
 **A message makes one entry** (`group_message_id`, unique), under talk's write lock, so two members pressing at once
 make one and both see it. The message then says that it is in the calendar, and open screens hear of it as of an edit
@@ -66,5 +66,6 @@ next load. An edit of the message does not move the entry, and the entry stays w
 
 ## On the group's page
 
-"Coming up" names the next three in 60 days, entries and events. With nothing planned the section is not there. The list of
+"Coming up" names the next three in 60 days, entries and events. Of the entries under way it names only the one that
+ends first, or long ones would keep tomorrow off the list. With nothing planned the section is not there. The list of
 recent events stays beside it: that one is ordered by what was last written, which is where a talk about an event is found.

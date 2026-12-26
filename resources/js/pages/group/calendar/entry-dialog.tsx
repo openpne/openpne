@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { MapPin } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
@@ -133,6 +133,15 @@ function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (uns
     }, [isDirty, onUnsaved]);
 
     const [saving, setSaving] = useState(false);
+    // A slow answer may find this form closed and another open in its place.
+    const gone = useRef(false);
+    useEffect(() => {
+        gone.current = false;
+
+        return () => {
+            gone.current = true;
+        };
+    }, []);
     const save = async (message: FromMessage) => {
         if (saving) {
             return;
@@ -141,7 +150,9 @@ function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (uns
         form.clearErrors();
         try {
             await message.onSave(form.data);
-            onDone();
+            if (!gone.current) {
+                onDone();
+            }
         } catch (failure) {
             const refused = failure instanceof SendFailed ? failure : null;
             if (refused?.loginEnded) {

@@ -77,8 +77,8 @@ class GroupCalendarController extends Controller
     {
         $viewer = $this->viewer();
         abort_unless(GroupPlace::openSections($group, $viewer)['talk'], 404);
-        $found = GroupMessage::query()->whereBelongsTo($group)->findOrFail($message);
-        $found = $add($viewer, $found->setRelation('group', $group), $request->entry())
+        $found = GroupMessage::query()->whereBelongsTo($group)->find($message);
+        $found = ($found === null ? null : $add($viewer, $found->setRelation('group', $group), $request->entry()))
             ?? throw ValidationException::withMessages(['title' => __('Someone has deleted this message.')]);
         $found->load(GroupTalkMessages::WITH);
 

@@ -28,8 +28,9 @@ class AddMessageToCalendar
             if (! TalkWriteLock::hold($message)) {
                 return null;
             }
-            // Somebody was first, or it is a second press: what is there stands.
-            if (! GroupCalendarEntry::query()->where('group_message_id', $message->getKey())->lockForUpdate()->exists()) {
+            // Somebody was first, or it is a second press: what is there stands. The hold above is what keeps two
+            // apart; a locking read of a row that is not there would lock the index for every other group.
+            if (! GroupCalendarEntry::query()->where('group_message_id', $message->getKey())->exists()) {
                 $message->group->calendarEntries()->create([
                     'member_id' => $author->getKey(),
                     'group_message_id' => $message->getKey(),

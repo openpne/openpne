@@ -163,7 +163,7 @@ class GroupController extends Controller
                     talkPreview: $preview,
                     talkUnread: $talkUnreadCount,
                     about: GroupSerializer::about($found, $staff),
-                    upcoming: $openSections['calendar'] ? $calendar([(int) $found->getKey()], CalendarWindow::ahead(self::UPCOMING_DAYS), self::UPCOMING) : null,
+                    upcoming: $openSections['calendar'] ? $calendar->next((int) $found->getKey(), CalendarWindow::ahead(self::UPCOMING_DAYS), self::UPCOMING) : null,
                 ));
             },
         ]);

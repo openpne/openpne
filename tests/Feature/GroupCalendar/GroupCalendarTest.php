@@ -335,12 +335,14 @@ class GroupCalendarTest extends TestCase
     {
         $this->entry(['title' => 'gone', 'start_date' => '2026-12-25', 'end_date' => '2026-12-25']);
         $this->entry(['title' => 'late', 'start_date' => '2026-12-30', 'end_date' => '2026-12-30', 'start_time' => '19:00']);
+        $this->entry(['title' => 'a whole season', 'start_date' => '2026-11-01', 'end_date' => '2027-03-31', 'start_time' => null]);
+        // Of those under way the one that ends first, and only one.
         $this->entry(['title' => 'under way', 'start_date' => '2026-12-24', 'end_date' => '2026-12-27', 'start_time' => null]);
         $this->entry(['title' => 'early', 'start_date' => '2026-12-30', 'end_date' => '2026-12-30', 'start_time' => '08:00']);
         $this->entry(['title' => 'fourth', 'start_date' => '2027-01-05', 'end_date' => '2027-01-05']);
 
         $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}")->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('upcoming.entries', fn ($entries) => $entries->pluck('title')->all() === ['under way', 'early', 'late'])
+            ->where('upcoming.entries', fn ($entries) => $entries->pluck('title')->all() === ['under way', 'early', 'late', 'fourth'])
             ->where('upcoming.events', []));
 
         $this->setSnsSetting(SnsSettingKey::FeatureGroupCalendarEnabled, false);
@@ -369,6 +371,7 @@ class GroupCalendarTest extends TestCase
         $this->getJson("/groups/{$this->group->getKey()}/talk/messages?reactionsAfter=0")->assertJsonPath('touched.0.calendarEntry.title', 'Dentist');
         app(DeleteGroupMessage::class)($message->author, $message);
         $this->assertNull(GroupCalendarEntry::sole()->group_message_id);
+        $this->addFromMessage($message)->assertJsonValidationErrors(['title' => 'Someone has deleted this message.']);
     }
 
     public function test_a_talk_message_out_of_reach_is_not_put_in_the_calendar(): void
@@ -376,7 +379,7 @@ class GroupCalendarTest extends TestCase
         $message = $this->message();
         $elsewhere = Group::factory()->create();
         $this->join($elsewhere, $this->member);
-        $this->actingAs($this->member)->postJson("/groups/{$elsewhere->getKey()}/talk/messages/{$message->getKey()}/calendar", ['title' => 'x', 'start' => '2026-12-30', 'end' => '2026-12-30'])->assertNotFound();
+        $this->actingAs($this->member)->postJson("/groups/{$elsewhere->getKey()}/talk/messages/{$message->getKey()}/calendar", ['title' => 'x', 'start' => '2026-12-30', 'end' => '2026-12-30'])->assertJsonValidationErrors('title');
         $this->actingAs(Member::factory()->create())->postJson("/groups/{$this->group->getKey()}/talk/messages/{$message->getKey()}/calendar", ['title' => 'x', 'start' => '2026-12-30', 'end' => '2026-12-30'])->assertNotFound();
         $this->setSnsSetting(SnsSettingKey::FeatureGroupTalkEnabled, false);
         $this->addFromMessage($message)->assertNotFound();
