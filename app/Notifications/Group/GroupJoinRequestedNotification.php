@@ -29,6 +29,9 @@ class GroupJoinRequestedNotification extends Notification implements FeatureNoti
     use Queueable;
     use RendersMailTemplate;
 
+    /** A group deleted before delivery takes the notification with it. */
+    public bool $deleteWhenMissingModels = true;
+
     public function __construct(
         public readonly Group $group,
         public readonly Member $requester,
