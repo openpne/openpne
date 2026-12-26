@@ -13,6 +13,7 @@ use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
 use App\Support\BodyRenderer;
+use App\Support\BodyText;
 use App\Support\Stream\StreamPage;
 use App\Support\Visibility;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -28,14 +29,17 @@ use Illuminate\Support\Collection;
 class McpDiarySerializer
 {
     /**
-     * @return array{diaryId: int, title: string, excerpt: string, visibility: string, commentCount: int, imageCount: int, fileCount: int, hasPoll: bool, authorId: int, authorName: string, authorIsAi: bool, createdAt: string}
+     * @return array{diaryId: int, title: string, excerpt: string, excerptIsWhole: bool, visibility: string, commentCount: int, imageCount: int, fileCount: int, hasPoll: bool, authorId: int, authorName: string, authorIsAi: bool, createdAt: string}
      */
     public static function summary(Diary $diary): array
     {
         return [
             'diaryId' => (int) $diary->getKey(),
             'title' => DiaryTitle::own($diary),
-            'excerpt' => BodyRenderer::excerpt($diary->body, $diary->format),
+            'excerpt' => $excerpt = BodyRenderer::excerpt($diary->body, $diary->format),
+            // Cut without a mark; a little more room shows more where there is more.
+            // A long text is excerpted from its beginning alone, which may be all links.
+            'excerptIsWhole' => strlen((string) $diary->body) < 2000 && $excerpt === BodyRenderer::excerpt($diary->body, $diary->format, BodyText::EXCERPT_WIDTH + 10),
             // A slug, never the stored int: Open is 0, and a raw 0 reads as "no audience".
             'visibility' => $diary->visibility->slug(),
             ...self::counts($diary),
@@ -192,6 +196,7 @@ class McpDiarySerializer
             'diaryId' => $schema->integer()->required(),
             'title' => $schema->string()->required()->description('Empty when the entry was posted without one.'),
             'excerpt' => $schema->string()->required(),
+            'excerptIsWhole' => $schema->boolean()->required()->description('Whether the excerpt is all of the text, so that read-diary would add only its pictures, poll and comments.'),
             'hasPoll' => $schema->boolean()->required()->description('Whether a poll goes with it, which read-diary shows.'),
             ...self::entrySchema($schema),
         ]);

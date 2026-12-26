@@ -27,7 +27,7 @@ class McpGroupEventSerializer
     public const MAX_PARTICIPANTS = 100;
 
     /**
-     * Callers load `group`, `member`, `comments_count` and `participants_count` on every row.
+     * Callers load `group`, `member`, `comments_count`, `participants_count` and `participating` on every row.
      *
      * @param  LengthAwarePaginator<int, GroupEvent>  $page
      * @return array{events: list<array<string, mixed>>, page: int, hasMore: bool}
@@ -45,6 +45,7 @@ class McpGroupEventSerializer
                 'dateNote' => self::shortened($event->open_date_comment),
                 'place' => self::shortened($event->area),
                 'participantCount' => (int) $event->participants_count,
+                'participating' => (bool) $event->getAttribute('participating'),
                 'commentCount' => (int) $event->comments_count,
                 'hasPoll' => McpPollSerializer::has($event),
                 ...McpBoardSerializer::author($event->member),
@@ -141,6 +142,7 @@ class McpGroupEventSerializer
                 'excerpt' => $schema->string()->required(),
                 ...self::arrangementsSchema($schema),
                 'participantCount' => $schema->integer()->required(),
+                'participating' => $schema->boolean()->required()->description('Whether you take part.'),
                 'commentCount' => $schema->integer()->required(),
                 'hasPoll' => $schema->boolean()->required()->description('Whether a poll goes with it, which read-event shows.'),
                 ...McpBoardSerializer::authorSchema($schema),
