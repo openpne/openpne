@@ -236,6 +236,10 @@ the rest. Class names leave out the leading `App\`.
   `RELEASE.md` is `docs/releasing.md`, and `README.ja.md` is in `docs/`. The `npm run` commands are the same; ESLint, Vitest or
   Playwright called by itself needs the path (`npx eslint -c tests/js/eslint.config.js …`). `CLAUDE.md` is gone, as Claude Code
   2.1.277 or later reads `AGENTS.md` where there is none: with an older one, or for instructions of the site's own, keep a `CLAUDE.md` that says `@AGENTS.md`.
+  - **An image of the site's own that is built from the top directory** needs a `.dockerignore` of its own: without one, `COPY . …` takes
+    `.env`, the database and the logs into the image. Bring the old one back: `git show v4.0.0-alpha.5:.dockerignore > .dockerignore`.
+  - **The `shadcn` command** looks for `components.json` beside `package.json`. Put it there while you use it:
+    `git show v4.0.0-alpha.5:components.json > components.json`.
 
 ## 4.0.0-alpha.5
 
