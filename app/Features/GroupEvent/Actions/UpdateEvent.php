@@ -5,6 +5,7 @@ namespace App\Features\GroupEvent\Actions;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupEvent\EventArrangements;
 use App\Features\GroupEvent\Events\EventArrangementsChanged;
+use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
@@ -71,6 +72,13 @@ class UpdateEvent
             // Detached in the same write as the body it was derived from, so a reader in between
             // never sees the new text under the old card.
             $event->clearLinkCardIfBodyChanged();
+            if ($data->slots !== null) {
+                EventSlots::save($event, $data->slots);
+            }
+            // Each slot has its own.
+            if ($event->slots()->exists()) {
+                $event->capacity = null;
+            }
             $event->save();
             CreatePoll::in($event, $poll);
             $previous = $locked === null ? null : $this->announcedFrom($locked, $event);

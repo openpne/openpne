@@ -6,6 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Data\GroupEventFormData;
+use App\Features\GroupEvent\Data\SlotData;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
@@ -20,6 +21,7 @@ use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -30,7 +32,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('edit-event')]
 #[Title('Change when or where your event is')]
-#[Description('Change the date, the time, the place, the deadline or the capacity of an event you announced. Send only what changes; the rest stays. Those taking part are told of a new date, time or place; places a higher capacity adds go to the waiting list first. The title and the text are changed with edit-post.')]
+#[Description('Change the date, the time, the place, the deadline, the capacity or the slots of an event you announced. Send only what changes; the rest stays. Those taking part are told of a new date, time or place; places a higher capacity adds go to the waiting list first. The title and the text are changed with edit-post.')]
 #[IsIdempotent]
 #[Writes]
 #[Spends(MemberBudget::Posting)]
@@ -73,7 +75,11 @@ class EditEventTool extends GroupEventTool
                 capacity: array_key_exists('capacity', $form) ? ($form['capacity'] === null ? null : (int) $form['capacity']) : $now->capacity,
                 // '' takes the time away, where null would leave it.
                 open_time: (string) (array_key_exists('open_time', $form) ? $form['open_time'] : $event->open_time),
+                slots: array_key_exists('slots', $form) ? SlotData::listOf($form['slots'] ?? []) : null,
             );
+            if ($data->capacity !== null && ($data->slots ?? $event->slots->all()) !== []) {
+                throw ValidationException::withMessages(['capacity' => [__('This event has slots, each with a capacity of its own.')]]);
+            }
             self::refuseLateDeadline($data->open_date, $data->application_deadline);
 
             return $data;

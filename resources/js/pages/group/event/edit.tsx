@@ -14,6 +14,7 @@ import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
+import { SlotsField, type SlotDraft } from '@/pages/group/event/slots-field';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
@@ -33,7 +34,9 @@ interface EditEvent {
     area: string;
     applicationDeadline: string | null; // Y-m-d
     capacity: number | null;
+    slots: { id: number | null; name: string; capacity: number | null }[];
     images: GridImage[];
+    participantCount: number;
     hasPoll: boolean;
     files: { id: number; name: string; sizeLabel: string }[];
 }
@@ -64,6 +67,7 @@ export default function GroupEventEdit() {
         area: start?.area ?? '',
         application_deadline: start?.applicationDeadline ?? '',
         capacity: start?.capacity != null ? String(start.capacity) : '',
+        slots: (start?.slots ?? []).map((slot): SlotDraft => ({ ...slot, capacity: slot.capacity === null ? '' : String(slot.capacity) })),
         images: [] as File[],
         poll: null as PollDraft | null,
         remove_images: [] as number[],
@@ -75,10 +79,13 @@ export default function GroupEventEdit() {
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        // With a file attached an empty list would not be sent, and the event would keep its slots.
+        const withSlots = <T extends { slots: SlotDraft[] }>(data: T) => ({ ...data, slots: data.slots.length === 0 ? null : data.slots });
+        form.transform(withSlots);
         if (copyOf !== null) {
             const kept = [...copyOf.images, ...copyOf.files].map(({ id }) => id).filter((id) => !form.data.remove_images.includes(id));
             // An op3 body has no editor, so the form holds no format for it; a new event has none stored to fall back on.
-            form.transform((data) => ({ ...data, ...(format === undefined ? { format: copyOf.format } : {}), copy_of: copyOf.id, copy_images: kept }));
+            form.transform((data) => ({ ...withSlots(data), ...(format === undefined ? { format: copyOf.format } : {}), copy_of: copyOf.id, copy_images: kept }));
         }
         // No forceFormData — a fileless save posts JSON, keeping LF byte-stable
         // (multipart normalizes LF to CRLF); Inertia auto-switches when a File is attached.
@@ -135,9 +142,11 @@ export default function GroupEventEdit() {
                         <Input id="application_deadline" type="date" value={form.data.application_deadline} onChange={(e) => form.setData('application_deadline', e.target.value)} />
                     </Field>
 
-                    <Field label={t('Capacity (optional)')} htmlFor="capacity" error={form.errors.capacity}>
+                    {form.data.slots.length === 0 && <Field label={t('Capacity (optional)')} htmlFor="capacity" error={form.errors.capacity}>
                         <Input id="capacity" type="number" min={0} className="w-32" value={form.data.capacity} onChange={(e) => form.setData('capacity', e.target.value)} />
-                    </Field>
+                    </Field>}
+
+                    <SlotsField slots={form.data.slots} onChange={(slots) => form.setData('slots', slots)} errors={form.errors} someoneIsIn={isEdit && event.slots.length === 0 && event.participantCount > 0} />
 
                     <BodyField
                         id="body"

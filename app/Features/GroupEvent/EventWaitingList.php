@@ -7,6 +7,7 @@ namespace App\Features\GroupEvent;
 use App\Features\GroupEvent\Events\EventParticipationChanged;
 use App\Features\GroupEvent\Notifications\EventParticipationRow;
 use App\Models\GroupEvent;
+use App\Models\GroupEventSlot;
 use App\Models\GroupEventWait;
 use App\Models\Member;
 use App\Support\Feature;
@@ -27,11 +28,17 @@ final class EventWaitingList
 
     /**
      * Those a free place can go to, in turn. Who has left the group or is locked out keeps the row and is passed
-     * over, and is back in the old turn on returning.
+     * over, and is back in the old turn on returning. An event with slots has a list for each.
      *
      * @return Builder<GroupEventWait>
      */
-    public static function of(GroupEvent $event): Builder
+    public static function of(GroupEvent $event, ?GroupEventSlot $slot = null): Builder
+    {
+        return self::everyoneOf($event)->where('group_event_slot_id', $slot?->getKey());
+    }
+
+    /** @return Builder<GroupEventWait> whichever slot they wait for */
+    public static function everyoneOf(GroupEvent $event): Builder
     {
         return GroupEventWait::query()
             ->where('group_event_id', $event->getKey())
@@ -45,26 +52,31 @@ final class EventWaitingList
     /** From 1; null for a member who does not wait. */
     public static function positionOf(GroupEvent $event, Member $member): ?int
     {
-        if ($event->capacity === null) {
-            return null;
-        }
-        $id = self::of($event)->where('member_id', $member->getKey())->value('id');
+        $wait = self::everyoneOf($event)->where('member_id', $member->getKey())->first();
+        $slot = $wait?->group_event_slot_id === null ? null : $event->slots->find($wait->group_event_slot_id);
 
-        return $id === null ? null : self::of($event)->where('id', '<=', $id)->count();
+        return $wait === null || ($slot ?? $event)->capacity === null ? null : self::of($event, $slot)->where('id', '<=', $wait->getKey())->count();
     }
 
-    public static function countOf(GroupEvent $event): int
+    public static function countOf(GroupEvent $event, ?GroupEventSlot $slot = null): int
     {
-        return $event->capacity === null ? 0 : self::of($event)->count();
+        return ($slot ?? $event)->capacity === null ? 0 : self::of($event, $slot)->count();
     }
 
     /**
      * Whether nobody new gets in: a free place is spoken for while others wait their turn.
      */
-    public static function isFullFor(GroupEvent $event, Member $member): bool
+    public static function isFullFor(GroupEvent $event, Member $member, ?GroupEventSlot $slot = null): bool
     {
-        return $event->capacity !== null
-            && $event->participantCount() + self::of($event)->where('member_id', '!=', $member->getKey())->count() >= $event->capacity;
+        $capacity = ($slot ?? $event)->capacity;
+
+        return $capacity !== null
+            && self::taken($event, $slot) + self::of($event, $slot)->where('member_id', '!=', $member->getKey())->count() >= $capacity;
+    }
+
+    private static function taken(GroupEvent $event, ?GroupEventSlot $slot): int
+    {
+        return $slot === null ? $event->participantCount() : $slot->eventMembers()->count();
     }
 
     /**
@@ -109,15 +121,24 @@ final class EventWaitingList
         if ($event === null || $event->isClosed() || $event->isExpired()) {
             return [];
         }
-        $free = $event->capacity === null ? null : $event->capacity - $event->participantCount();
+
+        // One without a slot waits in an event with slots only where a release without them put the row there.
+        return $event->slots->isEmpty() ? $this->giveIn($event, null) : $event->slots->flatMap(fn (GroupEventSlot $slot): array => $this->giveIn($event, $slot))->values()->all();
+    }
+
+    /** @return list<EventParticipationChanged> */
+    private function giveIn(GroupEvent $event, ?GroupEventSlot $slot): array
+    {
+        $capacity = ($slot ?? $event)->capacity;
+        $free = $capacity === null ? null : $capacity - self::taken($event, $slot);
         if ($free !== null && $free <= 0) {
             return [];
         }
 
-        $waits = self::of($event)->with('member')->when($free !== null, fn (Builder $query) => $query->limit($free))->get();
+        $waits = self::of($event, $slot)->with('member')->when($free !== null, fn (Builder $query) => $query->limit($free))->get();
         $given = [];
         foreach ($waits as $wait) {
-            $event->participants()->attach($wait->member);
+            $event->participants()->attach($wait->member, ['group_event_slot_id' => $slot?->getKey()]);
             $given[] = new EventParticipationChanged($event, $wait->member, true, $this->row->tell($event, $wait->member, true), fromWaitingList: true);
         }
         GroupEventWait::query()->whereKey($waits->modelKeys())->delete();
@@ -133,7 +154,7 @@ final class EventWaitingList
     public static function leftBy(int $memberId): array
     {
         return GroupEvent::query()
-            ->whereNotNull('capacity')
+            ->where(static fn (Builder $query) => $query->whereNotNull('capacity')->orWhereHas('slots', static fn (Builder $slots) => $slots->whereNotNull('capacity')))
             ->where('open_date', '>=', today()->subDay())
             ->whereIn('id', DB::table('group_event_members')->where('member_id', $memberId)->select('group_event_id'))
             ->pluck('id')

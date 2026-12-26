@@ -203,6 +203,25 @@ come cancels, and the place goes on.
 - The author is told of the one who joins as of any other. That members wait is on the event's page and not a notice.
 - An edit that moves the date is not told to those who wait. The notice of the place says when and where.
 
+### Slots of an event
+
+An event can be split into slots (`group_event_slots`): jobs such as the desk and the kitchen, or times, each with a name and
+a capacity of its own. A member takes part in one of them, which `group_event_members.group_event_slot_id` names. An event
+without slots is as before.
+
+- An event with slots has no capacity of its own (`capacity` is null): what counts is each slot's. Everything that asks how many places
+  are left asks it for a slot, null being the whole event (`EventWaitingList::isFullFor()`).
+- Joining needs a slot, and one of this event. Joining another one moves the member there, or is refused where it is full, and then
+  the member keeps the place they had. The author is told of who joins, not of a move.
+- Each slot has a waiting list. A member waits for one slot at a time, and only while they take part in none.
+- Saving the form sends the whole list ([`EventSlots::save()`](../../app/Features/GroupEvent/EventSlots.php)). A slot somebody takes part in cannot
+  be removed; who waited for a removed one is off the list. A form without the field, which is Classic's or one opened before the update, leaves
+  the slots as they are.
+- Who joined before the event was split stays without a slot, counts in none, and chooses one on the page. Who waited then is off the list,
+  as there is no whole event to wait for.
+- Classic shows the slots with a button for each, and does not edit them. Its button that joins with a comment is not drawn there, as it names
+  no slot.
+
 ## Photos
 
 `/groups/{group}/photos` lists the pictures of a group's talk, its topics and events and the comments

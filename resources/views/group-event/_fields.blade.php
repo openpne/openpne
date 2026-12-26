@@ -46,6 +46,8 @@
         @error('application_deadline')<p class="error">{{ $message }}</p>@enderror
     </td>
 </tr>
+{{-- With slots, which only Modern's form writes, the event has no capacity of its own. --}}
+@if ($e === null || $e->slots->isEmpty())
 <tr>
     <th><label for="community_event_capacity">{{ __('Capacity') }}</label></th>
     <td>
@@ -53,3 +55,4 @@
         @error('capacity')<p class="error">{{ $message }}</p>@enderror
     </td>
 </tr>
+@endif

@@ -4,6 +4,7 @@ namespace App\Features\GroupEvent\Actions;
 
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupEvent\Events\EventPosted;
+use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
@@ -43,10 +44,11 @@ class CreateEvent
                 'open_date_comment' => $data->open_date_comment,
                 'area' => $data->area,
                 'application_deadline' => $data->application_deadline,
-                'capacity' => $data->capacity,
+                'capacity' => $data->slots ? null : $data->capacity,
                 'format' => $data->format ?? BodyFormat::Plain,
-            ])->forceFill(['created_at' => $now = now(), 'bumped_at' => $now]), function (GroupEvent $event) use ($poll): void {
+            ])->forceFill(['created_at' => $now = now(), 'bumped_at' => $now]), function (GroupEvent $event) use ($data, $poll): void {
                 $event->save();
+                EventSlots::save($event, $data->slots ?? []);
                 CreatePoll::in($event, $poll);
             }),
             relation: fn (GroupEvent $event) => $event->images(),

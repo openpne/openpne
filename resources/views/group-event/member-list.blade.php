@@ -25,20 +25,33 @@
         </x-classic.parts>
     @endif
 
-    @if ($waitingCount > 0)
-        <x-classic.parts id="communityEventWaitingList" name="box" :title="__('Waiting list')">
+    @foreach ($slots as $slot)
+        @continue($slot['participantCount'] === 0)
+        <x-classic.parts :id="'communityEventSlot_'.$slot['id']" name="box" :title="$slot['name']">
+            <div class="body">
+                @foreach ($participants->filter(fn ($member) => $member->pivot->group_event_slot_id === $slot['id']) as $member)
+                    <a href="{{ route('member.profile.show', $member) }}">{{ $member->name }}</a><x-classic.ai-mark :is-ai="$member->isAiAccount()" />@if (! $loop->last), @endif
+                @endforeach
+            </div>
+        </x-classic.parts>
+    @endforeach
+
+    @foreach ($slots === [] ? [['id' => null, 'name' => null, 'waitingCount' => $waitingCount]] : $slots as $slot)
+        @continue($slot['waitingCount'] === 0)
+        @php($inTurn = $waiting->where('group_event_slot_id', $slot['id']))
+        <x-classic.parts :id="$slot['id'] === null ? 'communityEventWaitingList' : 'communityEventWaitingList_'.$slot['id']" name="box" :title="__('Waiting list').($slot['name'] === null ? '' : ': '.$slot['name'])">
             <div class="body">
                 <ol>
-                    @foreach ($waiting as $member)
-                        <li><a href="{{ route('member.profile.show', $member) }}">{{ $member->name }}</a><x-classic.ai-mark :is-ai="$member->isAiAccount()" /></li>
+                    @foreach ($inTurn as $wait)
+                        <li><a href="{{ route('member.profile.show', $wait->member) }}">{{ $wait->member->name }}</a><x-classic.ai-mark :is-ai="$wait->member->isAiAccount()" /></li>
                     @endforeach
                 </ol>
-                @if ($waitingCount > $waiting->count())
-                    <p>{{ __('and :count more', ['count' => $waitingCount - $waiting->count()]) }}</p>
+                @if ($slot['waitingCount'] > $inTurn->count())
+                    <p>{{ __('and :count more', ['count' => $slot['waitingCount'] - $inTurn->count()]) }}</p>
                 @endif
             </div>
         </x-classic.parts>
-    @endif
+    @endforeach
 
     <x-classic.parts name="line">
         <a href="{{ route('group.events.show', $event) }}">{{ $event->name }}</a>

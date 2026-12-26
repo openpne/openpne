@@ -37,7 +37,7 @@ afterEach(() => {
 
 const values = {
     id: 12, name: 'A walk', body: 'words', format: 'plain', openDate: '', openTime: '10:30', openDateComment: '', area: 'Ueno',
-    applicationDeadline: null, capacity: null, hasPoll: false,
+    applicationDeadline: null, capacity: null, slots: [] as unknown[], participantCount: 0, hasPoll: false,
     images: [{ id: 5, thumbnailUrl: '/5' }, { id: 6, thumbnailUrl: '/6' }],
     files: [{ id: 7, name: 'plan.txt', sizeLabel: '1 KB' }],
 };
@@ -74,4 +74,16 @@ test('an edit does not name a copy', () => {
 
     expect(inertia.sent[0]?.[0]).toBe('/events/12/edit');
     expect(inertia.sent[0]?.[1]).not.toHaveProperty('copy_of');
+});
+
+test('taking the last slot away is sent as none, not as a list that a form with a file drops', () => {
+    const { container } = renderForm({ event: { ...values, slots: [{ id: 9, name: 'Desk', capacity: 2 }] } });
+    expect(screen.queryByLabelText('Capacity (optional)')).toBeNull();
+
+    fireEvent.submit(container.querySelector('form')!);
+    expect(inertia.sent[0]?.[1]).toMatchObject({ slots: [{ id: 9, name: 'Desk', capacity: '2' }] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove this slot' }));
+    fireEvent.submit(container.querySelector('form')!);
+    expect(inertia.sent[1]?.[1]).toMatchObject({ slots: null });
 });

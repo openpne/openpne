@@ -33,6 +33,7 @@ use App\LinkCard\LinkCardSync;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
+use App\Models\GroupEventSlot;
 use App\Models\GroupEventWait;
 use App\Models\Member;
 use App\Services\SnsSettingService;
@@ -139,6 +140,7 @@ class GroupEventController extends Controller
                     'isFull' => $found->isFull(),
                     'waitingCount' => EventWaitingList::countOf($found),
                     'waitingPosition' => EventWaitingList::positionOf($found, $viewer),
+                    ...$this->slots($found, $viewer),
                 ]);
             },
             SurfaceResolver::MODERN => function () use ($request, $found, $viewer, $linkCards, $reactions) {
@@ -168,6 +170,7 @@ class GroupEventController extends Controller
                     'isFull' => $found->isFull(),
                     'waitingCount' => EventWaitingList::countOf($found),
                     'waitingPosition' => EventWaitingList::positionOf($found, $viewer),
+                    ...$this->slots($found, $viewer),
                     'openSections' => GroupPlace::openSections($found->group, $viewer),
                 ]);
             },
@@ -193,6 +196,7 @@ class GroupEventController extends Controller
                 'copyOf' => $source === null ? null : [
                     ...$this->formValues($source),
                     'openDate' => '',
+                    'slots' => $source->slots->map(static fn (GroupEventSlot $slot): array => ['id' => null, 'name' => $slot->name, 'capacity' => $slot->capacity])->all(),
                     'applicationDeadline' => null,
                     'hasPoll' => false,
                 ],
@@ -284,6 +288,7 @@ class GroupEventController extends Controller
                     'participants' => $participants,
                     'waiting' => $this->waiting($event),
                     'waitingCount' => EventWaitingList::countOf($event),
+                    'slots' => EventSlots::overview($event),
                 ]);
             },
             SurfaceResolver::MODERN => function () use ($event, $participants, $viewer) {
@@ -293,20 +298,35 @@ class GroupEventController extends Controller
                     'group' => GroupSerializer::summary($event->group),
                     'event' => GroupEventSerializer::detail($event, $viewer, []),
                     'participants' => GroupEventSerializer::participantPaginator($participants),
-                    'waiting' => $this->waiting($event)->map([GroupEventSerializer::class, 'participant'])->all(),
+                    'waiting' => $this->waiting($event)->map(static fn (GroupEventWait $wait): array => [...GroupEventSerializer::participant($wait->member), 'slotId' => $wait->group_event_slot_id])->values()->all(),
                     'waitingCount' => EventWaitingList::countOf($event),
+                    'slots' => EventSlots::overview($event),
                     'openSections' => GroupPlace::openSections($event->group, $viewer),
                 ]);
             },
         ]);
     }
 
-    /** @return Collection<int, Member> in turn, at most EventWaitingList::NAMES */
+    /** @return array{slots: list<array<string, mixed>>, slotId: int|null, waitingSlotId: int|null} the reader's own beside them all */
+    private function slots(GroupEvent $event, Member $viewer): array
+    {
+        $slots = EventSlots::overview($event);
+
+        return [
+            'slots' => $slots,
+            'slotId' => $slots === [] ? null : EventSlots::of($event, $viewer)?->getKey(),
+            'waitingSlotId' => $slots === [] ? null : EventWaitingList::everyoneOf($event)->where('member_id', $viewer->getKey())->first()?->group_event_slot_id,
+        ];
+    }
+
+    /** @return Collection<int, GroupEventWait> in turn, slot by slot, at most EventWaitingList::NAMES of each */
     private function waiting(GroupEvent $event): Collection
     {
-        return $event->capacity === null
+        $lists = $event->slots->isEmpty() ? [null] : $event->slots->filter(static fn (GroupEventSlot $slot): bool => $slot->capacity !== null);
+
+        return collect($lists)->flatMap(static fn (?GroupEventSlot $slot): Collection => ($slot ?? $event)->capacity === null
             ? new Collection
-            : EventWaitingList::of($event)->with('member.avatar.file')->limit(EventWaitingList::NAMES)->get()->map(static fn (GroupEventWait $wait): Member => $wait->member);
+            : EventWaitingList::of($event, $slot)->with('member.avatar.file')->limit(EventWaitingList::NAMES)->get());
     }
 
     /** One answer for both surfaces, though only Modern has a button for it. */
@@ -345,6 +365,8 @@ class GroupEventController extends Controller
             'area' => $event->area ?? '',
             'applicationDeadline' => $event->application_deadline?->format('Y-m-d'),
             'capacity' => $event->capacity,
+            'slots' => $event->slots->map(static fn (GroupEventSlot $slot): array => ['id' => $slot->getKey(), 'name' => $slot->name, 'capacity' => $slot->capacity])->all(),
+            'participantCount' => $event->participantCount(),
             'hasPoll' => PollSerializer::of($event, $this->viewer()) !== null,
             'images' => $images->map([GroupEventSerializer::class, 'image'])->all(),
             'files' => $files->map([AttachmentShape::class, 'of'])->all(),

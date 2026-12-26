@@ -3,12 +3,14 @@
 namespace App\Features\GroupEvent\Actions;
 
 use App\Features\GroupEvent\Events\EventParticipationChanged;
+use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Notifications\EventParticipationRow;
 use App\Models\GroupEvent;
+use App\Models\GroupEventSlot;
 use App\Models\GroupEventWait;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +23,7 @@ class SetParticipation
      * A full event blocks joining only. Lock the event row so the capacity check and the insert
      * cannot race two joins past the cap.
      */
-    public function __invoke(Member $member, GroupEvent $event, bool $joining): void
+    public function __invoke(Member $member, GroupEvent $event, bool $joining, ?int $slotId = null): void
     {
         if (! GroupEventAccess::canParticipate($event, $member)) {
             throw new GroupEventActionException(GroupEventActionFailure::NotMember);
@@ -30,14 +32,22 @@ class SetParticipation
         if ($joining) {
             $this->waiting->fill((int) $event->getKey());
         }
-        $change = DB::transaction(function () use ($member, $event, $joining): ?EventParticipationChanged {
+        $moved = false;
+        $change = DB::transaction(function () use ($member, $event, $joining, $slotId, &$moved): ?EventParticipationChanged {
             $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
-            return $this->apply($member, $locked, $joining)
+            // Nobody is told of a change of slot: the member takes part as before.
+            if ($joining && $slotId !== null && $locked->isParticipant($member)) {
+                $moved = $this->move($member, $locked, $slotId);
+
+                return null;
+            }
+
+            return $this->apply($member, $locked, $joining, $slotId)
                 ? new EventParticipationChanged($locked, $member, $joining, $this->row->tell($locked, $member, $joining))
                 : null;
         }, attempts: 3);
-        if ($change !== null && ! $joining) {
+        if ($moved || ($change !== null && ! $joining)) {
             $this->waiting->fill((int) $event->getKey());
         }
 
@@ -56,29 +66,62 @@ class SetParticipation
      *
      * @return bool whether anything changed
      */
-    public function apply(Member $member, GroupEvent $event, bool $joining): bool
+    public function apply(Member $member, GroupEvent $event, bool $joining, ?int $slotId = null): bool
     {
         if ($event->isParticipant($member) === $joining) {
             return false;
         }
+        $this->refuseUnlessOpen($event);
+        $slot = $joining ? self::slot($event, $slotId) : null;
 
-        // OpenPNE 3 checks closed/expired before the join-or-leave branch, so both block either
-        // direction.
+        if ($joining && EventWaitingList::isFullFor($event, $member, $slot)) {
+            throw new GroupEventActionException(GroupEventActionFailure::EventAtCapacity);
+        }
+
+        $joining ? $event->participants()->attach($member, ['group_event_slot_id' => $slot?->getKey()]) : $event->participants()->detach($member);
+        // Also on a cancellation, as a release without the list lets a member join and stay on it. By its id: a delete that finds nothing would lock the gap where the next member goes on the list.
+        GroupEventWait::query()->whereKey(GroupEventWait::query()->where('group_event_id', $event->getKey())->where('member_id', $member->getKey())->pluck('id'))->delete();
+
+        return true;
+    }
+
+    /** To another slot of the event, keeping the place in this one where that is full. */
+    private function move(Member $member, GroupEvent $event, int $slotId): bool
+    {
+        if (EventSlots::of($event, $member)?->getKey() === $slotId) {
+            return false;
+        }
+        $this->refuseUnlessOpen($event);
+        $slot = self::slot($event, $slotId);
+        if (EventWaitingList::isFullFor($event, $member, $slot)) {
+            throw new GroupEventActionException(GroupEventActionFailure::EventAtCapacity);
+        }
+        $event->participants()->updateExistingPivot($member->getKey(), ['group_event_slot_id' => $slot?->getKey()]);
+
+        return true;
+    }
+
+    /**
+     * The slot asked for, which an event with slots needs and another has none of. A caller that puts the member on a
+     * waiting list asks the same.
+     */
+    public static function slot(GroupEvent $event, ?int $slotId): ?GroupEventSlot
+    {
+        if ($event->slots->isEmpty() && $slotId === null) {
+            return null;
+        }
+
+        return ($slotId === null ? null : $event->slots->find($slotId)) ?? throw new GroupEventActionException(GroupEventActionFailure::NoSuchSlot);
+    }
+
+    /** OpenPNE 3 checks both before the join-or-leave branch, so they block either direction. */
+    private function refuseUnlessOpen(GroupEvent $event): void
+    {
         if ($event->isClosed()) {
             throw new GroupEventActionException(GroupEventActionFailure::EventClosed);
         }
         if ($event->isExpired()) {
             throw new GroupEventActionException(GroupEventActionFailure::EventExpired);
         }
-
-        if ($joining && EventWaitingList::isFullFor($event, $member)) {
-            throw new GroupEventActionException(GroupEventActionFailure::EventAtCapacity);
-        }
-
-        $joining ? $event->participants()->attach($member) : $event->participants()->detach($member);
-        // Also on a cancellation, as a release without the list lets a member join and stay on it. By its id: a delete that finds nothing would lock the gap where the next member goes on the list.
-        GroupEventWait::query()->whereKey(GroupEventWait::query()->where('group_event_id', $event->getKey())->where('member_id', $member->getKey())->pluck('id'))->delete();
-
-        return true;
     }
 }

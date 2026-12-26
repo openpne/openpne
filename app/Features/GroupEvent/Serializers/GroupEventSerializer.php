@@ -166,7 +166,7 @@ class GroupEventSerializer
     public static function participantPaginator(LengthAwarePaginator $paginator): array
     {
         return [
-            'data' => array_map([self::class, 'participant'], $paginator->items()),
+            'data' => array_map(static fn (Member $member): array => [...self::participant($member), 'slotId' => $member->pivot->group_event_slot_id], $paginator->items()),
             'meta' => self::meta($paginator),
         ];
     }

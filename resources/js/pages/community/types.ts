@@ -185,7 +185,18 @@ export interface EventDetail extends CarriesCards {
     participantCount: number;
 }
 
+/** A job or a time of an event, with a capacity of its own. */
+export interface EventSlot {
+    id: number;
+    name: string;
+    capacity: number | null;
+    participantCount: number;
+    waitingCount: number;
+}
+
 export interface EventParticipant {
+    /** Null where the event has no slots, and for who has not chosen one. */
+    slotId: number | null;
     id: number;
     name: string;
     imageUrl: string | null;

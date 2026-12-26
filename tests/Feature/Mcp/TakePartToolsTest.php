@@ -21,6 +21,7 @@ use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\VoteInPollTool;
 use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\GroupEventSlot;
 use App\Models\GroupMember;
 use App\Models\GroupTopic;
 use App\Models\Member;
@@ -302,7 +303,7 @@ class TakePartToolsTest extends McpTestCase
         $say = fn (bool $participating): TestResponse => OpenPneServer::tool(SetEventParticipationTool::class, ['event_id' => $event->getKey(), 'participating' => $participating]);
 
         foreach ([[true, 1], [true, 1], [false, 0], [false, 0]] as [$participating, $count]) {
-            $say($participating)->assertOk()->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => $participating, 'waitingPosition' => null, 'participantCount' => $count]);
+            $say($participating)->assertOk()->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => $participating, 'slotId' => null, 'waitingPosition' => null, 'participantCount' => $count]);
         }
     }
 
@@ -327,7 +328,7 @@ class TakePartToolsTest extends McpTestCase
         $read = fn (): TestResponse => OpenPneServer::tool(ReadEventTool::class, ['event_id' => $event->getKey()])->assertOk();
         $listed = fn (bool $waiting): TestResponse => OpenPneServer::tool(ListEventsTool::class, [])->assertStructuredContent(fn ($json) => $json->where('events.0.waiting', $waiting)->etc());
 
-        $say(['participating' => true, 'wait_if_full' => true])->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => false, 'waitingPosition' => 1, 'participantCount' => 1]);
+        $say(['participating' => true, 'wait_if_full' => true])->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => false, 'slotId' => null, 'waitingPosition' => 1, 'participantCount' => 1]);
         $read()->assertStructuredContent(fn ($json) => $json->where('event.waitingPosition', 1)->where('event.waitingCount', 1)->has('event.waitingMembers', 1)->etc());
         $listed(true);
 
@@ -336,7 +337,7 @@ class TakePartToolsTest extends McpTestCase
         $listed(false);
 
         $event->update(['capacity' => 2]);
-        $say(['participating' => true, 'wait_if_full' => true])->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => true, 'waitingPosition' => null, 'participantCount' => 2]);
+        $say(['participating' => true, 'wait_if_full' => true])->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => true, 'slotId' => null, 'waitingPosition' => null, 'participantCount' => 2]);
     }
 
     private function poll(?GroupTopic $topic = null, bool $multiple = false): Poll
@@ -375,5 +376,33 @@ class TakePartToolsTest extends McpTestCase
         $poll->update(['closed_at' => now()]);
         $this->vote($poll, $option)->assertHasErrors([__('This poll has ended.')]);
         $this->assertDatabaseCount('poll_votes', 0);
+    }
+
+    public function test_an_event_with_slots_is_joined_in_one_of_them(): void
+    {
+        $event = $this->announced();
+        [$desk, $kitchen] = array_map(fn (string $name, int $position): int => GroupEventSlot::query()->create(['group_event_id' => $event->getKey(), 'name' => $name, 'capacity' => 1, 'position' => $position])->getKey(), ['Desk', 'Kitchen'], [0, 1]);
+        $say = fn (array $with): TestResponse => OpenPneServer::tool(SetEventParticipationTool::class, ['event_id' => $event->getKey(), 'participating' => true, ...$with]);
+
+        $say([])->assertHasErrors([__('Choose a slot of this event.').' read-event lists them in slots; name one with slot_id.']);
+        $say(['slot_id' => $desk])->assertStructuredContent(fn ($json) => $json->where('slotId', $desk)->etc());
+        $say(['slot_id' => $kitchen])->assertStructuredContent(fn ($json) => $json->where('slotId', $kitchen)->where('participantCount', 1)->etc());
+        OpenPneServer::tool(ReadEventTool::class, ['event_id' => $event->getKey()])->assertStructuredContent(fn ($json) => $json->where('event.slots.1', ['slotId' => $kitchen, 'name' => 'Kitchen', 'capacity' => 1, 'participantCount' => 1, 'waitingCount' => 0])->where('event.slotId', $kitchen)->where('event.participants.0.slotId', $kitchen)->etc());
+    }
+
+    public function test_slots_are_announced_and_edited_as_a_whole_list(): void
+    {
+        OpenPneServer::tool(PostEventTool::class, $this->event(['slots' => [['name' => 'Desk', 'capacity' => 1], ['name' => 'Kitchen']]]))->assertOk();
+        $event = GroupEvent::query()->latest('id')->firstOrFail();
+        $edit = fn (array $with): TestResponse => OpenPneServer::tool(EditEventTool::class, ['event_id' => $event->getKey(), ...$with]);
+        $desk = $event->slots->first()->getKey();
+
+        $edit(['capacity' => 5])->assertHasErrors([__('This event has slots, each with a capacity of its own.')]);
+        $edit(['place' => 'Park'])->assertOk();
+        $this->assertCount(2, $event->fresh()->slots);
+        $edit(['slots' => [['slot_id' => $desk, 'name' => 'Front desk', 'capacity' => 2]]])->assertOk();
+        $this->assertSame([[$desk, 'Front desk', 2]], $event->fresh()->slots->map(fn (GroupEventSlot $slot): array => [$slot->getKey(), $slot->name, $slot->capacity])->all());
+        $edit(['slots' => []])->assertOk();
+        $this->assertCount(0, $event->fresh()->slots);
     }
 }

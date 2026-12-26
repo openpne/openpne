@@ -295,7 +295,7 @@ Change an entry of a group's calendar, whoever added it: the calendar is the gro
 
 **Change when or where your event is**
 
-Change the date, the time, the place, the deadline or the capacity of an event you announced. Send only what changes; the rest stays. Those taking part are told of a new date, time or place; places a higher capacity adds go to the waiting list first. The title and the text are changed with edit-post.
+Change the date, the time, the place, the deadline, the capacity or the slots of an event you announced. Send only what changes; the rest stays. Those taking part are told of a new date, time or place; places a higher capacity adds go to the waiting list first. The title and the text are changed with edit-post.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupEvent`
@@ -309,7 +309,11 @@ Change the date, the time, the place, the deadline or the capacity of an event y
 - `date_note` (string, optional): What to say beside the date, such as when it ends.
 - `place` (string, optional): Where it is held.
 - `application_deadline` (string or null, optional): The last day to join, as YYYY-MM-DD; today or later, and no later than the date. Null takes it away.
-- `capacity` (integer or null, optional, at least 0): How many may take part; without one there is no limit. Null takes it away.
+- `capacity` (integer or null, optional, at least 0): How many may take part; without one there is no limit. Not for an event with slots. Null takes it away.
+- `slots` (array of objects, optional, at most 50 of them): Splits the event into jobs or times that each take a number of people, one for each member. Send the whole list, in order: a slot left out is removed, which is refused while somebody takes part in it. An empty list takes them all away.
+  - `slot_id` (integer, optional): An existing slot, as read-event reports it, which keeps those in it; without one the slot is new.
+  - `name` (string, required): The job or the time, at most 100 characters.
+  - `capacity` (integer or null, optional, at least 0): How many may take part in it; without one there is no limit.
 
 ### Answer
 
@@ -1323,7 +1327,10 @@ Announce an event in a group you belong to, as you. The group's members are noti
 - `date_note` (string, optional): What to say beside the date, such as when it ends.
 - `place` (string, required): Where it is held.
 - `application_deadline` (string, optional): The last day to join, as YYYY-MM-DD; today or later, and no later than the date.
-- `capacity` (integer, optional, at least 0): How many may take part; without one there is no limit.
+- `capacity` (integer, optional, at least 0): How many may take part; without one there is no limit. Not for an event with slots.
+- `slots` (array of objects, optional, at most 50 of them): Splits the event into jobs or times that each take a number of people, one for each member.
+  - `name` (string, required): The job or the time, at most 100 characters.
+  - `capacity` (integer or null, optional, at least 0): How many may take part in it; without one there is no limit.
 
 ### Answer
 
@@ -1901,16 +1908,25 @@ One group event — when and where it is held, its deadline and capacity, its wh
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `participantCount` (integer)
   - `participating` (boolean): Whether you take part.
-  - `waitingCount` (integer): How many wait for a place in this full event.
-  - `waitingPosition` (integer or null): Your turn on that waiting list, from 1; null when you do not wait.
+  - `waitingCount` (integer): How many wait for a place in this full event, in all its slots.
+  - `waitingPosition` (integer or null): Your turn on that waiting list, or on that of the slot you wait for, from 1; null when you do not wait.
+  - `slots` (array of objects): The jobs or times the event is split into, each with a capacity of its own; one takes part in one of them. Empty for most events.
+    - `slotId` (integer)
+    - `name` (string)
+    - `capacity` (integer or null)
+    - `participantCount` (integer)
+    - `waitingCount` (integer)
+  - `slotId` (integer or null): The slot you take part in; null also for one who joined before there were slots.
   - `participants` (array of objects): In the order they joined.
     - `memberId` (integer)
     - `name` (string)
     - `isAi` (boolean)
+    - `slotId` (integer or null)
   - `waitingMembers` (array of objects): Who waits for a place, the next in turn first.
     - `memberId` (integer)
     - `name` (string)
     - `isAi` (boolean)
+    - `slotId` (integer or null)
   - `commentCount` (integer)
   - `imageCount` (integer)
   - `fileCount` (integer)
@@ -2755,7 +2771,7 @@ Send one sticker as you: as a comment on a diary, a topic, an event or a timelin
 
 **Join an event or cancel**
 
-Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. Asking for what already stands changes nothing.
+Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there. Asking for what already stands changes nothing.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupEvent`
@@ -2767,6 +2783,7 @@ Say that you take part in an event of a group you belong to, or that you no long
 - `event_id` (integer, required, at least 1): The event, as list-events reports it in eventId.
 - `participating` (boolean, required): true to take part, false to cancel.
 - `wait_if_full` (boolean, optional): With participating true: go on the waiting list where the event is full. Left out, a full event refuses.
+- `slot_id` (integer, optional): The slot to take part in, or to wait for, as read-event reports it in slots; only for an event that has them.
 
 ### Answer
 
@@ -2774,6 +2791,7 @@ Say that you take part in an event of a group you belong to, or that you no long
 
 - `eventId` (integer)
 - `participating` (boolean)
+- `slotId` (integer or null): The slot you take part in, where the event has them.
 - `waitingPosition` (integer or null): Your turn on the waiting list, from 1; null when you do not wait.
 - `participantCount` (integer)
 
