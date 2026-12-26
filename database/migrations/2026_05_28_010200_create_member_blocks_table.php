@@ -58,9 +58,10 @@ return new class extends Migration
                 $table
             ));
         } else {
+            // MySQL takes DROP CONSTRAINT from 8.0.19 only, and MariaDB takes no DROP CHECK.
             DB::statement(sprintf(
-                'ALTER TABLE `%1$s` DROP CONSTRAINT `chk_%1$s_distinct`',
-                $table
+                'ALTER TABLE `%1$s` DROP %2$s `chk_%1$s_distinct`',
+                $table, $driver === 'mariadb' ? 'CONSTRAINT' : 'CHECK'
             ));
         }
     }
