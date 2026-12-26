@@ -22,6 +22,7 @@ use App\Files\FileOwners;
 use App\Files\SniffedType;
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Http\Middleware\StartSession;
+use App\Http\Middleware\ThrottleMcpByIp;
 use App\LinkCard\InternalCardResolver;
 use App\LinkCard\LinkCardSettings;
 use App\Listeners\Http\DeclareContentLength;
@@ -390,6 +391,7 @@ class AppServiceProvider extends ServiceProvider
     private function tokenLimiter(): Closure
     {
         return function (Request $request): Limit {
+            $request->attributes->set(ThrottleMcpByIp::HAS_TOKEN_LIMIT, true);
             $perMinute = max(0, (int) config('openpne.throttle.mcp'));
             if ($perMinute === 0) {
                 return Limit::none();
