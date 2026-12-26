@@ -122,7 +122,7 @@ export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActi
                     )}
                     {post.canDelete && (
                         <Tip label={t('Delete')}>
-                            <button type="button" onClick={() => void deletePost(post)} className={cn(ICON_BUTTON, 'hover:bg-destructive/10 hover:text-destructive')}>
+                            <button type="button" onClick={() => void deletePost(post)} className={cn(ICON_BUTTON, 'hover:bg-destructive-tint/10 hover:text-destructive')}>
                                 <Trash2 className="size-4" aria-hidden />
                             </button>
                         </Tip>

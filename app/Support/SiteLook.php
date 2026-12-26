@@ -43,6 +43,14 @@ final class SiteLook
         'info' => ['#2987c8', '#50a0dd', 3.0],
     ];
 
+    /** The strongest `bg-tint/…` in resources/js that text stands on, and the strongest under quieter text or a link. */
+    private const STRONGEST_TINT = 0.6;
+
+    private const QUIET_TINT = 0.15;
+
+    /** An answer is some 500 bytes, and what is stored is read with the other settings on every request. */
+    public const MAX_BYTES = 10000;
+
     /** The style of the look this site has, or ''. */
     public static function css(): string
     {
@@ -171,6 +179,15 @@ final class SiteLook
         foreach (self::MEANINGS as $name => [$light, $dark, $ratio]) {
             $values[$name] = HexColor::readable($mode === 'light' ? $light : $dark, $text, array_values($grounds), $ratio);
         }
+        $grounds = array_values($grounds);
+        $values['look-tint'] = self::fill($link, $card, $grounds, [
+            [$text, self::STRONGEST_TINT], ...array_map(static fn (string $over): array => [$over, self::QUIET_TINT], [$quiet, $link, $values['sunday'], $values['saturday']]),
+        ]);
+        $values['look-destructive-tint'] = self::fill($values['destructive'], $card, $grounds, [[$text, 0.1], [$values['destructive'], 0.1]]);
+        // The initials in place of a picture: a shade of quietText, as strong as text can be read on.
+        for ($part = 20; $part > 0 && HexColor::contrast($text, HexColor::mix($card, $quiet, $part / 100)) < 4.5; $part--);
+        $values['look-initials'] = $initials = HexColor::mix($card, $quiet, $part / 100);
+        $values['look-initials-foreground'] = HexColor::readable(HexColor::mix($initials, $text, 0.75), $text, [$initials], 4.5);
         $css = '';
         foreach ($values as $name => $value) {
             $css .= "--{$name}:{$value};";
@@ -180,10 +197,38 @@ final class SiteLook
         return ['html:root:not([data-admin])'.($mode === 'light' ? ':not(.dark)' : '.dark')."{{$css}}", []];
     }
 
+    /**
+     * $color for laying over the grounds, or as near to it on the way to $toward as leaves every text on it readable.
+     *
+     * @param  list<string>  $grounds
+     * @param  list<array{string, float}>  $texts  each with the strength of the strongest fill it stands on
+     */
+    private static function fill(string $color, string $toward, array $grounds, array $texts): string
+    {
+        for ($step = 0; $step < 20; $step++) {
+            $fill = HexColor::mix($color, $toward, $step / 20);
+            foreach ($texts as [$text, $part]) {
+                foreach ($grounds as $ground) {
+                    if (HexColor::contrast($text, HexColor::mix($ground, $fill, $part)) < 4.5) {
+                        continue 3;
+                    }
+                }
+            }
+
+            return $fill;
+        }
+
+        return $toward;
+    }
+
     /** The text for the administrator to hand to their AI: all it needs to know. */
     public static function brief(): string
     {
-        $example = ['openpneLook' => self::VERSION, 'siteColor' => brand_color() ?? BrandColor::DEFAULT];
+        $example = ['openpneLook' => self::VERSION];
+        // Without one the main buttons have the color of text, which no siteColor would say.
+        if (($siteColor = brand_color()) !== null) {
+            $example['siteColor'] = $siteColor;
+        }
         foreach (['light', 'dark'] as $mode) {
             $example[$mode] = array_map(static fn (array $color): string => $color[$mode], self::COLORS);
         }
@@ -194,7 +239,7 @@ final class SiteLook
             __('This is the site as it ships, in the format to use:'),
             (string) json_encode($example, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
             implode("\n", [
-                '- '.__('siteColor: the main buttons and the mark of the site, in both modes. Black or white is put on it, whichever reads better. Leave it out to keep the one it has.'),
+                '- '.__('siteColor: the main buttons and the mark of the site, in both modes, such as "#2563eb". Black or white is put on it, whichever reads better. Leave it out to keep what the site has.'),
                 '- '.__('light and dark: members choose a mode, so make both. Leave one out to keep it as shipped. Each has all six colors.'),
                 '- '.__('page: behind everything. card: the panels that hold posts and forms; it has to stand off from page. text: what is read. quietText: dates and notes. line: borders between things. link: links, chosen items and the ring around what has the focus.'),
                 '- '.__('corners: square, standard or round. textSize: standard or large.'),

@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 const CHIP_BASE =
     'inline-flex min-h-8 items-center gap-1 rounded-full border px-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-const CHIP_MINE = 'border-selected bg-selected/10 text-foreground';
+const CHIP_MINE = 'border-selected bg-tint/10 text-foreground';
 
 const CHIP_THEIRS = 'border-input text-muted-foreground';
 
@@ -313,7 +313,7 @@ export function ReactionPickerGrid({
                             }
                             onPick(emoji, mine);
                         }}
-                        className={cn(PICKER_BUTTON, buttonClassName, face?.imageUrl === null && 'w-auto px-1.5', mine && 'border-selected bg-selected/10')}
+                        className={cn(PICKER_BUTTON, buttonClassName, face?.imageUrl === null && 'w-auto px-1.5', mine && 'border-selected bg-tint/10')}
                     >
                         <ReactionFace emoji={emoji} face={face} size={size} />
                     </button>

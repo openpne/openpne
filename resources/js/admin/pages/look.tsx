@@ -6,7 +6,7 @@ import type { ScreenProps } from '@/admin/components/screen-head';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { SortableList } from '@/admin/components/sortable-list';
 import { Toggle } from '@/admin/components/toggle';
-import { changesOf, type Draft, fromSaved, type Logo, type LogoName, type Saved, step, withLogos } from '@/admin/look-history';
+import { changesOf, type Draft, fromSaved, type Logo, type LogoName, type Saved, step, withLogos, withLook } from '@/admin/look-history';
 import { lightLogo, siteIcon } from '@/admin/look-pictures';
 import { useSaveKey } from '@/admin/use-save-key';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
@@ -261,11 +261,8 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                             brief={lookBrief}
                                             value={draft.look}
                                             problems={text.look?.problems ?? []}
-                                            onChange={(look) => {
-                                                const color = siteColorOf(look);
-                                                change({ look, ...(color && { color }) }, 'look');
-                                            }}
-                                            onRemove={() => change({ look: '' })}
+                                            onChange={(look) => change((now) => withLook(now, saved, look), 'look')}
+                                            onRemove={() => change((now) => withLook(now, saved, ''))}
                                         />
                                         <LogoField
                                             label={t('Square logo')}
@@ -445,17 +442,6 @@ function useRendered(notice: string, loginMessage: string, look: string) {
     }, [notice, loginMessage, look]);
 
     return html;
-}
-
-/** A look may name the site's color, which is a setting of its own: it is changed with the look, and afterwards by itself. */
-function siteColorOf(look: string): string | null {
-    try {
-        const { siteColor: color } = JSON.parse(look.slice(look.indexOf('{'), look.lastIndexOf('}') + 1)) as { siteColor?: unknown };
-
-        return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : null;
-    } catch {
-        return null;
-    }
 }
 
 function AiLookField({
@@ -952,7 +938,7 @@ function BlockList({
                         const name = nameOf(block);
 
                         return (
-                            <div className={cn('flex min-h-12 items-center gap-1', active === `block:${id}` && 'bg-selected/10')}>
+                            <div className={cn('flex min-h-12 items-center gap-1', active === `block:${id}` && 'bg-tint/10')}>
                                 {handle}
                                 <button
                                     type="button"

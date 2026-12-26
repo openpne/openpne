@@ -2069,7 +2069,7 @@
     "Site icon": "サイトのアイコン",
     "Site look settings": "サイトの見た目設定",
     "Site policy settings": "サイトポリシー設定",
-    "siteColor: the main buttons and the mark of the site, in both modes. Black or white is put on it, whichever reads better. Leave it out to keep the one it has.": "siteColor: 主なボタンとサイトの印の色です。ライトとダークの両方で使います。上に載る文字は、白と黒のうち読みやすいほうになります。書かなければ、いまの色のままです。",
+    "siteColor: the main buttons and the mark of the site, in both modes, such as \"#2563eb\". Black or white is put on it, whichever reads better. Leave it out to keep what the site has.": "siteColor: 主なボタンとサイトの印の色です。\"#2563eb\"のように書き、ライトとダークの両方で使います。上に載る文字は、白と黒のうち読みやすいほうになります。書かなければ、いまの色のままです。",
     "Size": "大きさ",
     "Skip this day": "この日だけなくす",
     "Skip to content": "本文へ移動",

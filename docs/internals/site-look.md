@@ -15,7 +15,12 @@ Site look settings* gives a text to hand to it, takes its answer, and shows it i
   color, a contrast under 4.5:1.
 - **Only values that were checked reach the page.** The answer is stored as pasted and read again for each page, and the style
   is made of `#rrggbb` colors and lengths of `SiteLook`'s own.
-- `siteColor` is the setting "Site color" and is put there as the look is pasted. The style leaves it alone.
+- **What lies behind text is apart from the accent.** A screen fills with `bg-tint/…`, `bg-destructive-tint/10` or `bg-initials`,
+  not with `bg-selected/…`: without a look they are the same, and a look pales them until text can be read at 60%, and quiet
+  text and links at 15%.
+- `siteColor` is the setting "Site color", which the site icon follows too. It is put there as the look is pasted and goes
+  back as the look is taken away before a save, or to the standard color after one. A color chosen by hand meanwhile stays.
+  The style leaves it alone.
 
 `app.blade.php` prints the style in `<style id="site-look">`. The admin panel draws with the same variables and does not
 get it. Classic is not changed: custom CSS does that there.

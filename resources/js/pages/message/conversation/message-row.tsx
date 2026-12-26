@@ -42,7 +42,7 @@ export function ConversationMessageRow({
                 // The transition is not conditional on the flag: one arriving with the class would
                 // have nothing to animate from, and what fades is the highlight being taken away.
                 'transition-colors duration-1000 motion-reduce:transition-none',
-                highlighted && 'bg-selected/10',
+                highlighted && 'bg-tint/10',
             )}
         >
             <div className="flex gap-2">

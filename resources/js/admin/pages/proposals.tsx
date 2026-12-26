@@ -341,7 +341,7 @@ function TextChange({ before, after }: { before: string; after: string }) {
                     return (
                         <li
                             key={index}
-                            className={`flex gap-2 px-4 ${side === 'gone' ? 'bg-destructive/10' : side === 'new' ? 'bg-success/10' : ''}`}
+                            className={`flex gap-2 px-4 ${side === 'gone' ? 'bg-destructive-tint/10' : side === 'new' ? 'bg-success/10' : ''}`}
                         >
                             <span className="w-3 shrink-0 text-muted-foreground" aria-hidden>
                                 {side === 'gone' ? '−' : side === 'new' ? '+' : ''}

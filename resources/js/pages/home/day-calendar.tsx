@@ -75,7 +75,7 @@ export function DayCalendar({ id, date, days, monthHref }: { id: string; date: s
                                                     aria-label={[format.civilMonthDay(day, true), isToday && t('Today')].filter(Boolean).join(', ')}
                                                     aria-current={current ? 'date' : undefined}
                                                     className={cn(
-                                                        'flex h-10 items-center justify-center rounded bg-selected/15 transition-colors hover:bg-selected/40',
+                                                        'flex h-10 items-center justify-center rounded bg-tint/15 transition-colors hover:bg-tint/40',
                                                         current && 'ring-2 ring-selected',
                                                     )}
                                                 >

@@ -760,7 +760,10 @@ enum SnsSettingKey: string
      */
     public function maxBytes(): int
     {
-        if (in_array($this, [self::HomeNotice, self::HomeBlocks, self::SiteLook], true)) {
+        if ($this === self::SiteLook) {
+            return SiteLook::MAX_BYTES;
+        }
+        if (in_array($this, [self::HomeNotice, self::HomeBlocks], true)) {
             return 65535;
         }
 

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Services\SnsSettingService;
 use App\Support\HexColor;
 use App\Support\SiteLook;
+use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -38,7 +40,7 @@ class SiteLookTest extends TestCase
         $read = SiteLook::read("Here it is:\n```json\n{$example}\n```\nEnjoy!");
 
         $this->assertSame([], $read['problems']);
-        $this->assertSame('#2563eb', $read['siteColor']);
+        $this->assertNull($read['siteColor']);
         $this->assertStringContainsString('html:root:not([data-admin]):not(.dark){--background:#f5f6f7;', $read['css']);
         $this->assertStringContainsString('html:root:not([data-admin]).dark{--background:#100f0d;', $read['css']);
         // The ground behind the sign-in card, which is the shade of a marked row on a site without a look.
@@ -107,10 +109,42 @@ class SiteLookTest extends TestCase
                     $this->assertGreaterThanOrEqual(4.5, HexColor::contrast($value[$over], $value[$under]), "{$over} on {$under}: {$read['css']}");
                 }
             }
+            // The fills behind text, as strong as the screens lay them (bg-tint/…, bg-destructive-tint/10, bg-initials).
+            foreach ([
+                ['look-tint', 0.6, ['foreground']], ['look-tint', 0.15, ['muted-foreground', 'link', 'sunday', 'saturday']],
+                ['look-destructive-tint', 0.1, ['foreground', 'destructive']], ['look-initials', 1.0, ['foreground', 'look-initials-foreground']],
+            ] as [$fill, $part, $texts]) {
+                foreach (['background', 'card', 'muted'] as $under) {
+                    foreach ($texts as $over) {
+                        // A little under, as a mix is rounded to whole steps of a color.
+                        $this->assertGreaterThanOrEqual(4.45, HexColor::contrast($value[$over], HexColor::mix($value[$under], $value[$fill], $part)), "{$over} on {$fill} on {$under}: {$read['css']}");
+                    }
+                }
+            }
             foreach (['background', 'card', 'field'] as $under) {
                 $this->assertGreaterThanOrEqual(3.0, HexColor::contrast($value['input'], $value[$under]), "input on {$under}: {$read['css']}");
             }
         }
         $this->assertGreaterThan(200, $taken);
+    }
+
+    /** Else a screen could lay a stronger fill under text than a look is reckoned for. */
+    public function test_the_screens_lay_no_stronger_fill_behind_text(): void
+    {
+        $strongest = 0;
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path('js'), \FilesystemIterator::SKIP_DOTS)) as $file) {
+            preg_match_all('/bg-tint\/(\d+)/', (string) file_get_contents($file->getPathname()), $found);
+            $strongest = max($strongest, ...array_map(intval(...), $found[1] ?: [0]));
+        }
+
+        $this->assertSame(60, $strongest);
+    }
+
+    public function test_the_example_names_a_site_color_only_where_the_site_has_one(): void
+    {
+        $this->assertStringNotContainsString('"siteColor"', SiteLook::brief());
+
+        app(SnsSettingService::class)->put(SnsSettingKey::BrandColor, '#16a34a');
+        $this->assertStringContainsString('"siteColor": "#16a34a"', SiteLook::brief());
     }
 }

@@ -66,8 +66,8 @@ test('the caller says how heavily a count fills its cell', () => {
         { year: 2026, month: 9, count: 9 },
     ]);
 
-    expect(screen.getByRole('link', { name: 'August 2026, 2 things' }).className).toContain('bg-selected/10');
-    expect(screen.getByRole('link', { name: 'September 2026, 9 things' }).className).toContain('bg-selected/45');
+    expect(screen.getByRole('link', { name: 'August 2026, 2 things' }).className).toContain('bg-tint/10');
+    expect(screen.getByRole('link', { name: 'September 2026, 9 things' }).className).toContain('bg-tint/45');
 });
 
 test('the month the reader is on is marked, linked or not', () => {

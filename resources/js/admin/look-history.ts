@@ -20,10 +20,12 @@ export interface Draft {
     loginMessage: string;
     /** The look an AI wrote, as pasted, or ''. */
     look: string;
+    /** The color of the site that the look named last, which the text may not say for a moment while it is typed over. */
+    lookColor: string | null;
 }
 
 /** The settings as App\Admin\Look\LookScreen sends them. */
-export type Saved = Omit<Draft, 'logos'> & { logos: Record<LogoName, string | null> };
+export type Saved = Omit<Draft, 'logos' | 'lookColor'> & { logos: Record<LogoName, string | null> };
 
 export const fromSaved = (saved: Saved): Draft => ({
     ...saved,
@@ -31,6 +33,7 @@ export const fromSaved = (saved: Saved): Draft => ({
     notice: saved.notice.replaceAll('\r\n', '\n'),
     loginMessage: saved.loginMessage.replaceAll('\r\n', '\n'),
     look: saved.look.replaceAll('\r\n', '\n'),
+    lookColor: siteColorOf(saved.look),
     logos: Object.fromEntries(Object.entries(saved.logos).map(([name, url]) => [name, url === null ? null : { url }])) as Draft['logos'],
 });
 
@@ -59,6 +62,31 @@ export function withLogos(logos: Draft['logos'], changed: Partial<Draft['logos']
     const next = { ...logos, ...changed };
 
     return { ...next, squareDark: next.square && next.squareDark, wideDark: next.wide && next.wideDark };
+}
+
+/** The color of the site that a look names, or null. */
+function siteColorOf(look: string): string | null {
+    try {
+        const { siteColor: color } = JSON.parse(look.slice(look.indexOf('{'), look.lastIndexOf('}') + 1)) as { siteColor?: unknown };
+
+        return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The look field with `look` in it. The site's color is a setting of its own: a look that names one sets it, and it goes
+ * again with the look. A color chosen by hand since stays, until the look names another.
+ */
+export function withLook(draft: Draft, saved: Draft, look: string): Partial<Draft> {
+    const { lookColor } = draft;
+    if (look === '') {
+        return { look, lookColor: null, ...(lookColor !== null && draft.color === lookColor && { color: saved.look === '' ? saved.color : '' }) };
+    }
+    const named = siteColorOf(look);
+
+    return { look, ...(named !== null && named !== lookColor && { color: named, lookColor: named }) };
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

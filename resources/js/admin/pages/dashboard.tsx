@@ -189,7 +189,7 @@ function SecondFactorReminder({ lacks, url }: NonNullable<Props['secondFactor']>
 
 const toneClass = {
     low: { rest: 'border-warning/40 bg-warning/10', hover: 'hover:bg-warning/20' },
-    bad: { rest: 'border-destructive/30 bg-destructive/10', hover: 'hover:bg-destructive/20' },
+    bad: { rest: 'border-destructive/30 bg-destructive-tint/10', hover: 'hover:bg-destructive/20' },
 };
 
 function StatisticCard({ label, value, note, tone, screen }: Statistic) {
