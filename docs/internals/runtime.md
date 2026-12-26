@@ -41,6 +41,29 @@ included, and runs it again. What a migration does to rows needs a test of its o
 On SQLite a Blueprint outside a transaction is one transaction (`App\Database\SQLiteSchemaBuilder`), so a
 rebuild that is cut off leaves the table as it was.
 
+### Updating an open site
+
+`docs/updating.md` takes the site down for every update. `php artisan openpne:migrate-before-switch`, run from the
+new release's directory while the last release still serves the site, is the first half of an update that does not:
+
+1. `openpne:migrate-before-switch` runs what the last release can run on, which is most migrations: a new table,
+   column or index. `--check` only says whether the update can be made this way.
+2. The new release takes the old one's place, and the last requests and queue workers of the old one end.
+3. `migrate --force` runs the rest.
+
+Until step 3 the last release still runs on the database, so its code can be put back. A site that runs only `migrate`
+gets every migration at once, in the order of their names. Two marks on the migration's class say which is which:
+
+- `App\Database\RunsAfterTheSwitch`: it takes away what the last release uses. The new release has to run while it
+  is still there. A migration that moves values and then drops their column becomes two: one that adds and
+  copies, and a marked one that copies again what the old code wrote meanwhile, then drops. What the old code
+  took back in between cannot be told from what the new code chose. Where that matters, use the other mark.
+- `App\Database\NeedsTheSiteDown`: neither release can run across it, as with the move to UTC. The command then
+  names it and changes nothing.
+
+Whether a mark is missing shows in the last release's own tests, run with the new migrations but the marked ones, and in
+the new release's, run without the marked ones.
+
 ## OAuth signing keys
 
 An AI client that signs in rather than pasting a token ([mcp.md](mcp.md), "Signing in from a
