@@ -51,7 +51,6 @@ interface ShowProps extends PageProps {
     replies: { data: TimelinePostEntry[] };
     /** The reply the address asked for, which may be gone. */
     landedOn: number | null;
-    viewerId: number;
     canPost: boolean;
     /** What a reply may be sent as; null while the site has stickers switched off, and while replies are not taken. */
     stickers: OfferedStickers | null;
@@ -62,7 +61,7 @@ interface ShowProps extends PageProps {
 
 export default function TimelineShow() {
     const t = useT();
-    const { post, replies: thread, landedOn, viewerId, canPost, stickers: offeredStickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { post, replies: thread, landedOn, canPost, stickers: offeredStickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const { scrollProps } = usePage();
     const replies = thread.data;
     const rows = useRef<HTMLUListElement>(null);
@@ -71,7 +70,7 @@ export default function TimelineShow() {
     useReadingPlace(rows, post.id, replies, landedOn, renderGeneration);
     // A window whose replies are all gone still has a way on.
     const drawsReplies = replies.length > 0 || Boolean(scrollProps?.replies?.previousPage) || Boolean(scrollProps?.replies?.nextPage);
-    const remove = useDeleteTimelinePost(viewerId);
+    const remove = useDeleteTimelinePost();
     const { edit, dialog: editDialog } = useEditTimelinePost();
     const sheet = useRowSheet();
     const hint = useRowActionsHint();

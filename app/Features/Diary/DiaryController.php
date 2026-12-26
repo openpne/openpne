@@ -284,7 +284,7 @@ class DiaryController extends Controller
                 $thread = DiaryCommentThread::paginate(
                     $found, $request->query('size'), $request->query('order'), $request->query('page'),
                 );
-                // Share the already-loaded diary so isDeletableBy() needs no per-comment query.
+                // Share the already-loaded diary so offersDeleteTo() needs no per-comment query.
                 $thread->comments->each->setRelation('diary', $found);
                 // The comments too: a comment is a body of its own, and this is the page it is read on.
                 $linkCards->ensureAll($thread->comments);

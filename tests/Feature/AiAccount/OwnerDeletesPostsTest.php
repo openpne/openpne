@@ -92,12 +92,57 @@ final class OwnerDeletesPostsTest extends TestCase
     public function test_deleting_as_the_owner_is_no_operation_of_an_administrator(): void
     {
         $this->owner->forceFill(['admin_granted_at' => now()])->save();
-        $post = TimelinePost::factory()->create(['member_id' => $this->ai->getKey()]);
+        $post = TimelinePost::factory()->create(['member_id' => $this->ai->getKey(), 'visibility' => Visibility::Members]);
+        $this->actingAs($this->owner);
 
-        $this->actingAs($this->owner)->post("/timeline/delete/{$post->getKey()}")->assertRedirect();
+        config(['openpne.surface_mode' => 'modern_only']);
+        $this->get("/timeline/{$post->getKey()}")->assertInertia(fn (AssertableInertia $page) => $page->where('post.canDelete', true)->where('post.deletesAsAdministrator', false));
+        config(['openpne.surface_mode' => 'classic_only']);
+        foreach (["/timeline/{$post->getKey()}", "/timeline/deleteConfirm/{$post->getKey()}"] as $page) {
+            $this->get($page)->assertSee("/timeline/delete/{$post->getKey()}")->assertDontSee('As an administrator');
+        }
+
+        $this->post("/timeline/delete/{$post->getKey()}")->assertRedirect();
 
         $this->assertModelMissing($post);
         $this->assertSame(0, DB::table('admin_operations')->count());
+    }
+
+    /** They take back the account's words, and do not moderate in its place. */
+    public function test_what_others_wrote_under_a_post_of_the_account_stays(): void
+    {
+        $by = ['member_id' => $this->ai->getKey()];
+        $in = ['group_id' => $this->group->getKey()];
+        $comments = [
+            '/diary/comment/delete/%d' => DiaryComment::factory()->create(['diary_id' => Diary::factory()->create([...$by, 'visibility' => Visibility::Members])->getKey()]),
+            '/topics/comments/%d/delete' => GroupTopicComment::factory()->create(['group_topic_id' => GroupTopic::factory()->create([...$by, ...$in])->getKey()]),
+            '/events/comments/%d/delete' => GroupEventComment::factory()->create(['group_event_id' => GroupEvent::factory()->create([...$by, ...$in])->getKey()]),
+        ];
+
+        foreach ($comments as $address => $comment) {
+            $this->actingAs($this->owner)->post(sprintf($address, $comment->getKey()))->assertNotFound();
+            $this->assertModelExists($comment);
+        }
+    }
+
+    public function test_the_comments_of_the_account_cost_no_query_each(): void
+    {
+        $diary = Diary::factory()->create(['visibility' => Visibility::Members]);
+        $count = function (int $comments) use ($diary): int {
+            DiaryComment::factory()->count($comments)->create(['diary_id' => $diary->getKey(), 'member_id' => $this->ai->getKey()]);
+            // The first view looks for the link of each new comment.
+            $this->actingAs($this->owner)->get("/diary/{$diary->getKey()}")->assertOk();
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs($this->owner)->get("/diary/{$diary->getKey()}")->assertOk();
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+
+        $count(1);
+        $few = $count(1);
+        $this->assertSame($few, $count(8));
     }
 
     public function test_a_diary_offers_it_on_either_look_and_leads_back_to_the_list_of_the_account(): void

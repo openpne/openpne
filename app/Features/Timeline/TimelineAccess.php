@@ -68,4 +68,10 @@ final class TimelineAccess
         return $viewer !== null
             && ($viewer->is($post->member) || $viewer->isOwnerOf($post->member) || $viewer->canAccessAdmin());
     }
+
+    /** Whether it is the role that lets a viewer who may delete the post do so: the question then says it, and the operation is recorded. */
+    public static function deletesAsAdministrator(Member $viewer, TimelinePost $post): bool
+    {
+        return ! $viewer->is($post->member) && ! $viewer->isOwnerOf($post->member);
+    }
 }

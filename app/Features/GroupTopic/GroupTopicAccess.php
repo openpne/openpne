@@ -58,11 +58,13 @@ class GroupTopicAccess
      */
     public static function canDeleteTopic(GroupTopic $topic, Member $member): bool
     {
-        // Not asked to be in the group themselves, where they have only the account take part.
-        if ($member->isOwnerOf($topic->member) && self::canViewTopic($topic, $member)) {
-            return true;
-        }
+        // The owner of an AI account is not asked to be in the group themselves, where they have only the account take part.
+        return self::canDeleteAsWriterOrManager($topic, $member)
+            || ($member->isOwnerOf($topic->member) && self::canViewTopic($topic, $member));
+    }
 
+    private static function canDeleteAsWriterOrManager(GroupTopic $topic, Member $member): bool
+    {
         $group = $topic->group;
 
         if (! GroupMembership::isMember($group, $member)) {
@@ -78,7 +80,7 @@ class GroupTopicAccess
         return GroupMembership::isMember($topic->group, $member);
     }
 
-    /** Its author may unless withdrawn, or anyone who may delete the topic (OpenPNE 3 isDeletable). */
+    /** Its author may unless withdrawn, or whoever wrote or manages the topic (OpenPNE 3 isDeletable). The owner of an AI account takes back the account's words alone. */
     public static function canDeleteComment(GroupTopicComment $comment, Member $member): bool
     {
         if ($comment->member_id !== null && $member->getKey() === $comment->member_id) {
@@ -88,6 +90,6 @@ class GroupTopicAccess
             return true;
         }
 
-        return self::canDeleteTopic($comment->topic, $member);
+        return self::canDeleteAsWriterOrManager($comment->topic, $member);
     }
 }

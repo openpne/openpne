@@ -107,7 +107,7 @@
                                 @else
                                     {{ __('%Withdrawn_member%') }}
                                 @endif
-                                @if ($comment->isDeletableBy(auth()->user()))
+                                @if ($comment->offersDeleteTo(auth()->user()))
                                     <a href="{{ route('diary.comment.delete.show', $comment) }}">{{ __('Delete') }}</a>
                                 @endif
                             </p>

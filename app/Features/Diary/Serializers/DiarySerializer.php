@@ -158,7 +158,7 @@ class DiarySerializer
             ...BodyAttachments::for($comment, $viewer),
             'author' => $comment->member ? MemberRefSerializer::ref($comment->member) : null,
             'createdAt' => $comment->created_at->toIso8601String(),
-            'deletable' => $comment->isDeletableBy($viewer),
+            'deletable' => $comment->offersDeleteTo($viewer),
             'reactions' => $reactions,
         ];
     }
