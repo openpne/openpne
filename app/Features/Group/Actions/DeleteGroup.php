@@ -99,6 +99,6 @@ class DeleteGroup
 
         BoardSweep::files($fileIds);
         // Names of people who may never have joined the site go with the last of their words.
-        ImportedAuthor::query()->whereDoesntHave('messages')->delete();
+        ImportedAuthor::query()->whereDoesntHave('messages')->whereDoesntHave('topics')->whereDoesntHave('topicComments')->delete();
     }
 }

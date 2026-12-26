@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Files\PostAttachments;
 use App\Models\Concerns\CarriesLinkCards;
+use App\Models\Concerns\HasImportedAuthor;
 use App\Models\Concerns\HasLinkCards;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
@@ -22,6 +23,7 @@ class GroupTopic extends Model implements CarriesLinkCards
     /** @use HasFactory<GroupTopicFactory> */
     use HasFactory;
 
+    use HasImportedAuthor;
     use HasLinkCards;
     use HasPoll;
     use HasReactions;
@@ -47,6 +49,11 @@ class GroupTopic extends Model implements CarriesLinkCards
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class);
+    }
+
+    protected function writer(): ?Member
+    {
+        return $this->member;
     }
 
     /** @return HasMany<GroupTopicComment, $this> */

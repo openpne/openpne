@@ -9,30 +9,30 @@ use App\Admin\Members\InviteMembers;
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Screen;
 use App\Features\Member\Serializers\MemberRefSerializer;
-use App\Features\TalkImport\ImportSource;
-use App\Models\GroupMessage;
 use App\Models\ImportedAuthor;
+use App\Models\ImportedGroup;
 use App\Models\Member;
-use App\Models\TalkImport;
 use App\Support\Feature;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
-/** Conversations of other services: the browser reads the export, and sends what is to be kept (docs/internals/talk-import.md). */
+/** Groups of other services: the browser reads the import file, checks it, and sends what is to be kept (docs/internals/importing.md). */
 final class ImportScreen extends Screen
 {
-    /** Authors of one conversation shown, those who said most first. */
+    /** Authors of one group shown, those who wrote most first. */
     private const int AUTHORS = 200;
 
     protected static int $navigationSort = 3;
 
     public static function slug(): string
     {
-        return 'talk-imports';
+        return 'imports';
     }
 
     public static function getNavigationLabel(): string
     {
-        return __('Import conversations');
+        return __('Import from another service');
     }
 
     public static function getNavigationGroup(): string
@@ -42,7 +42,7 @@ final class ImportScreen extends Screen
 
     public static function canAccess(): bool
     {
-        return Feature::GroupTalk->enabled();
+        return Feature::Group->enabled();
     }
 
     public function links(): array
@@ -53,17 +53,21 @@ final class ImportScreen extends Screen
     /** @return array<string, mixed> */
     public function toProps(?int $chosen): array
     {
-        $imports = TalkImport::query()->with('group')->orderByDesc('updated_at')->orderByDesc('id')->limit(500)->get();
+        $imports = ImportedGroup::query()->with('group')->orderByDesc('updated_at')->orderByDesc('id')->limit(500)->get();
         $import = $chosen === null ? null : $imports->firstWhere('id', $chosen);
 
         return [
             ...$this->head(),
-            'sources' => array_map(static fn (ImportSource $source): array => ['value' => $source->value, 'label' => $source->label()], ImportSource::cases()),
-            'imports' => $imports->map(static fn (TalkImport $each): array => [
+            // What comes in for a unit that is off is kept, and not seen until it is on.
+            'off' => array_values(array_filter([
+                Feature::GroupTalk->enabled() ? null : 'message',
+                Feature::GroupTopic->enabled() ? null : 'topic',
+            ])),
+            'imports' => $imports->map(static fn (ImportedGroup $each): array => [
                 'id' => $each->id,
-                'source' => $each->source->value,
+                'source' => $each->source,
                 'name' => $each->group->name,
-                'talkUrl' => route('group.talk.show', $each->group_id),
+                'groupUrl' => route('group.show', $each->group_id),
                 'at' => $each->updated_at?->format('Y-m-d H:i'),
             ])->all(),
             'chosen' => $import === null ? null : ['id' => $import->id, 'name' => $import->group->name, ...self::people($import)],
@@ -71,11 +75,16 @@ final class ImportScreen extends Screen
     }
 
     /** @return array{authors: list<array<string, mixed>>, more: int} */
-    private static function people(TalkImport $import): array
+    private static function people(ImportedGroup $import): array
     {
-        $said = GroupMessage::query()->where('group_id', $import->group_id)->whereNotNull('imported_author_id')
-            ->toBase()->select('imported_author_id')->selectRaw('count(*) as said')->groupBy('imported_author_id')
-            ->orderByDesc('said')->orderBy('imported_author_id')->pluck('said', 'imported_author_id');
+        $by = static fn (Builder $posts): Builder => $posts->whereNotNull('imported_author_id')->select('imported_author_id')->selectRaw('count(*) as said')->groupBy('imported_author_id');
+        $topics = DB::table('group_topics')->where('group_id', $import->group_id);
+        $said = DB::query()->fromSub(
+            $by(DB::table('group_messages')->where('group_id', $import->group_id))->unionAll($by(clone $topics))
+                ->unionAll($by(DB::table('group_topic_comments')->whereIn('group_topic_id', $topics->select('id')))),
+            'posts',
+        )->select('imported_author_id')->selectRaw('sum(said) as posts')->groupBy('imported_author_id')
+            ->orderByDesc('posts')->orderBy('imported_author_id')->pluck('posts', 'imported_author_id');
         $shown = $said->take(self::AUTHORS);
         $authors = ImportedAuthor::query()->with('member.avatar.file')->whereIntegerInRaw('id', $shown->keys())->get()->keyBy('id');
         $named = self::named($authors->filter(static fn (ImportedAuthor $author): bool => $author->member === null)->pluck('name'));

@@ -23,7 +23,7 @@ class TopicCommentFeed
                     $topic->when($group !== null, fn ($topic) => $topic->where('group_id', $group->getKey()));
                 }),
             $after,
-            with: ['member', 'topic.group', 'pictureSticker.file'],
+            with: ['member', 'importedAuthor', 'topic.group', 'pictureSticker.file'],
             withCount: ['pictures', 'nonPictures'],
         );
     }

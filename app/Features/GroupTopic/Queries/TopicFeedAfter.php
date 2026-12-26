@@ -21,7 +21,7 @@ class TopicFeedAfter
     /** @return array{rows: Collection<int, GroupTopic>, hasMore: bool} */
     public function __invoke(Member $viewer, ?Group $group, int $after): array
     {
-        return SettledFeed::page($this->scope($viewer, $group), $after, with: ['member', 'group'], withCount: ['comments']);
+        return SettledFeed::page($this->scope($viewer, $group), $after, with: ['member', 'importedAuthor', 'group'], withCount: ['comments']);
     }
 
     public function start(Member $viewer, ?Group $group): ?int

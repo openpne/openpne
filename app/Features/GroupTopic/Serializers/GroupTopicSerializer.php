@@ -4,7 +4,6 @@ namespace App\Features\GroupTopic\Serializers;
 
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\GroupTopicCommentThread;
-use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
@@ -28,7 +27,7 @@ use Illuminate\Support\Collection;
 class GroupTopicSerializer
 {
     /**
-     * Callers eager-load `comments_count` and `member`.
+     * Callers eager-load `comments_count`, `member` and `importedAuthor`.
      *
      * @return array{id: int, name: string, commentCount: int, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, bumpedAt: string}
      */
@@ -38,7 +37,7 @@ class GroupTopicSerializer
             'id' => $topic->getKey(),
             'name' => $topic->name,
             'commentCount' => $topic->comments_count ?? $topic->loadCount('comments')->comments_count,
-            'author' => self::author($topic->member),
+            'author' => $topic->speaker(),
             'bumpedAt' => $topic->bumped_at->toIso8601String(),
         ];
     }
@@ -59,7 +58,7 @@ class GroupTopicSerializer
             'bodyHtml' => $topic->format === BodyFormat::Plain ? null : BodyRenderer::render($topic->body, $topic->format)->toHtml(),
             'images' => PostAttachments::partition($topic->images)['images']->map([self::class, 'image'])->all(),
             'files' => PostAttachments::partition($topic->images)['files']->map([AttachmentShape::class, 'of'])->all(),
-            'author' => self::author($topic->member),
+            'author' => $topic->speaker(),
             ...BodyAttachments::for($topic, $viewer),
             'createdAt' => $topic->created_at->toIso8601String(),
             'editedAt' => $topic->edited_at?->toIso8601String(),
@@ -81,7 +80,7 @@ class GroupTopicSerializer
             'images' => PostAttachments::partition($comment->images)['images']->map([self::class, 'image'])->all(),
             'files' => PostAttachments::partition($comment->images)['files']->map([AttachmentShape::class, 'of'])->all(),
             ...BodyAttachments::for($comment, $viewer),
-            'author' => self::author($comment->member),
+            'author' => $comment->speaker(),
             'createdAt' => $comment->created_at->toIso8601String(),
             'deletable' => GroupTopicAccess::canDeleteComment($comment, $viewer),
             'reactions' => $reactions,
@@ -163,11 +162,5 @@ class GroupTopicSerializer
                 'total' => $paginator->total(),
             ],
         ];
-    }
-
-    /** @return array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null */
-    private static function author(?Member $member): ?array
-    {
-        return $member === null ? null : MemberRefSerializer::ref($member);
     }
 }

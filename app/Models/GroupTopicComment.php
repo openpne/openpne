@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Files\PostAttachments;
+use App\Models\Concerns\HasImportedAuthor;
 use App\Models\Concerns\HasLinkCard;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['group_topic_id', 'member_id', 'number', 'body', 'sticker', 'sticker_id'])]
 class GroupTopicComment extends Model
 {
+    use HasImportedAuthor;
     use HasLinkCard;
     use HasPoll;
     use HasReactions;
@@ -42,6 +44,11 @@ class GroupTopicComment extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class);
+    }
+
+    protected function writer(): ?Member
+    {
+        return $this->member;
     }
 
     /** @return HasMany<GroupTopicCommentImage, $this> */

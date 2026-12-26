@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Files\PostAttachments;
+use App\Models\Concerns\HasImportedAuthor;
 use App\Models\Concerns\HasLinkCard;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
@@ -23,6 +23,7 @@ class GroupMessage extends Model
     /** @use HasFactory<GroupMessageFactory> */
     use HasFactory;
 
+    use HasImportedAuthor;
     use HasLinkCard;
     use HasPoll;
     use HasReactions;
@@ -46,34 +47,9 @@ class GroupMessage extends Model
         return $this->belongsTo(Member::class, 'member_id');
     }
 
-    /** @return BelongsTo<ImportedAuthor, $this> who said it in the service it was imported from (docs/internals/talk-import.md) */
-    public function importedAuthor(): BelongsTo
+    protected function writer(): ?Member
     {
-        return $this->belongsTo(ImportedAuthor::class);
-    }
-
-    /**
-     * Who is shown as having said it: the member, or for an imported message nobody here has been linked to, the name it
-     * came with. Null for a withdrawn member, one linked to an imported author included.
-     *
-     * @return array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null
-     */
-    public function speaker(): ?array
-    {
-        return $this->author === null ? $this->unlinkedAuthor()?->ref() : MemberRefSerializer::ref($this->author);
-    }
-
-    /** {@see speaker()}, by name alone. */
-    public function speakerName(): ?string
-    {
-        return $this->author === null ? $this->unlinkedAuthor()?->name : $this->author->name;
-    }
-
-    private function unlinkedAuthor(): ?ImportedAuthor
-    {
-        $author = $this->imported_author_id === null ? null : $this->importedAuthor;
-
-        return $author?->linked_at === null ? $author : null;
+        return $this->author;
     }
 
     /**

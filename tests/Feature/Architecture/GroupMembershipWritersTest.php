@@ -36,8 +36,8 @@ class GroupMembershipWritersTest extends TestCase
             'app/Features/Group/Actions/CreateGroup.php',
             'app/Features/Group/Actions/JoinDefaultGroups.php',
             'app/Features/Group/Actions/JoinGroup.php',
-            'app/Features/TalkImport/Actions/LinkImportedAuthor.php',
-            'app/Features/TalkImport/Actions/OpenImport.php',
+            'app/Features/Import/Actions/LinkImportedAuthor.php',
+            'app/Features/Import/Actions/OpenImport.php',
         ], $found);
     }
 }

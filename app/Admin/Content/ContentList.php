@@ -56,7 +56,7 @@ final class ContentList extends AdminList
 
     protected function query(): Builder
     {
-        $query = $this->kind->model()::query()->with('member:id,name');
+        $query = $this->kind->model()::query()->with(['member:id,name', ...(in_array($this->kind, [ContentKind::Topics, ContentKind::TopicComments], true) ? ['importedAuthor'] : [])]);
 
         return match ($this->kind) {
             ContentKind::Diaries => $query->withCount('comments'),
@@ -157,10 +157,12 @@ final class ContentList extends AdminList
             'id' => (int) $record->getKey(),
             'text' => self::name($record),
             'readUrl' => PostReading::allows($record) ? route('admin.posts.read', [$this->kind->value, $record->getKey()]) : null,
-            'member' => $record->member === null ? null : [ // null once the author has withdrawn
-                'name' => $record->member->name,
-                'url' => MemberListScreen::urlFor($record->member),
-            ],
+            'member' => match (true) {
+                $record->member !== null => ['name' => $record->member->name, 'url' => MemberListScreen::urlFor($record->member)],
+                // A name another service gave has no member behind it.
+                ($record instanceof GroupTopic || $record instanceof GroupTopicComment) && $record->speakerName() !== null => ['name' => $record->speakerName(), 'url' => null],
+                default => null, // the author has withdrawn
+            },
             'group' => $group?->name,
             'parent' => $parent === null ? null : [
                 'name' => self::name($parent),

@@ -74,7 +74,7 @@ class McpSearchSerializer
             'title' => $title,
             'excerpt' => SearchExcerpt::of((string) $text, $terms),
             ...McpBoardSerializer::author($author),
-            ...($row instanceof GroupMessage ? ['authorName' => $row->speakerName()] : []),
+            ...($row instanceof GroupMessage || $row instanceof GroupTopic ? ['authorName' => $row->speakerName()] : []),
             'groupId' => $group === null ? null : (int) $group->getKey(),
             'groupName' => $group?->name,
             'conversationMemberId' => $counterpart === null ? null : (int) $counterpart->getKey(),

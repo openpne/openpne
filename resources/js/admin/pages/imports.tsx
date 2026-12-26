@@ -1,8 +1,9 @@
 import { Link } from '@inertiajs/react';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { type Author, Authors } from '@/admin/imports/authors';
+import { Guide } from '@/admin/imports/guide';
 import { ImportFiles } from '@/admin/imports/import-files';
-import type { Source } from '@/admin/imports/types';
+import type { Kind } from '@/admin/imports/types';
 import { buttonVariants } from '@/components/ui/button';
 import { List, ListRow, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
@@ -10,21 +11,21 @@ import { useT } from '@/lib/i18n';
 /** App\Admin\Imports\ImportScreen::toProps() */
 export interface Imported {
     id: number;
-    source: Source;
+    source: string;
     name: string;
-    talkUrl: string;
+    groupUrl: string;
     at: string | null;
 }
 
 interface Props extends ScreenProps {
-    sources: { value: Source; label: string }[];
+    /** What is not seen on this site, its unit being off. */
+    off: Kind[];
     imports: Imported[];
     chosen: { id: number; name: string; authors: Author[]; more: number } | null;
 }
 
-export default function TalkImportsPage({ title, note, links, url, sources, imports, chosen }: Props) {
+export default function ImportsPage({ title, note, links, url, off, imports, chosen }: Props) {
     const t = useT();
-    const label = Object.fromEntries(sources.map(({ value, label }) => [value, label])) as Record<Source, string>;
 
     if (chosen) {
         return (
@@ -38,18 +39,19 @@ export default function TalkImportsPage({ title, note, links, url, sources, impo
     return (
         <div className="max-w-3xl space-y-4">
             <ScreenHead title={title} note={note} links={links} />
-            <ImportFiles url={url} label={label} imports={imports} />
+            <Guide />
+            <ImportFiles url={url} off={off} imports={imports} />
             {imports.length > 0 && (
-                <Panel title={t('Imported conversations')} flush>
+                <Panel title={t('Imported so far')} flush>
                     <List>
                         {imports.map((each) => (
                             <ListRow key={each.id} className="flex-wrap">
                                 <div className="min-w-0 grow basis-60">
-                                    <a href={each.talkUrl} className="underline underline-offset-4 [overflow-wrap:anywhere]">
+                                    <a href={each.groupUrl} className="underline underline-offset-4 [overflow-wrap:anywhere]">
                                         {each.name}
                                     </a>
                                     <p className="text-sm text-muted-foreground">
-                                        {label[each.source]} · {t('Last imported: :at', { at: each.at ?? '-' })}
+                                        {each.source} · {t('Last imported: :at', { at: each.at ?? '-' })}
                                     </p>
                                 </div>
                                 <Link href={`${url}?import=${each.id}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Features\TalkImport\ImportSource;
 use App\Models\Concerns\StoresTimesInUtc;
 use App\Support\AvatarColor;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,15 +11,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Who wrote imported messages, by the name they had there; not a member until linked to one (docs/internals/talk-import.md). */
-#[Fillable(['source', 'origin', 'name'])]
+/** Who wrote imported posts, by the name they had there; not a member until linked to one (docs/internals/importing.md). */
+#[Fillable(['origin', 'name'])]
 class ImportedAuthor extends Model
 {
     use StoresTimesInUtc;
 
     protected function casts(): array
     {
-        return ['source' => ImportSource::class, 'linked_at' => 'datetime'];
+        return ['linked_at' => 'datetime'];
     }
 
     /** @return BelongsTo<Member, $this> */
@@ -33,6 +32,18 @@ class ImportedAuthor extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(GroupMessage::class);
+    }
+
+    /** @return HasMany<GroupTopic, $this> */
+    public function topics(): HasMany
+    {
+        return $this->hasMany(GroupTopic::class);
+    }
+
+    /** @return HasMany<GroupTopicComment, $this> */
+    public function topicComments(): HasMany
+    {
+        return $this->hasMany(GroupTopicComment::class);
     }
 
     /**

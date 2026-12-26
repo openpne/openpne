@@ -33,6 +33,7 @@ final class McpBoardSerializer
             'imageCount' => (int) $comment->pictures_count,
             'fileCount' => (int) $comment->non_pictures_count,
             ...self::author($comment->member),
+            ...($comment instanceof GroupTopicComment ? ['authorName' => $comment->speakerName()] : []),
             'createdAt' => $comment->created_at->toIso8601String(),
             'reactions' => McpReactionSerializer::chips($reactions),
         ];
@@ -46,7 +47,7 @@ final class McpBoardSerializer
 
     /**
      * All three are null for a withdrawn author: the FK sets member_id null and there is no account
-     * left to be an AI one.
+     * left to be an AI one. A topic and its comments give the name of an imported author in its place.
      *
      * @return array{authorId: int|null, authorName: string|null, authorIsAi: bool|null}
      */

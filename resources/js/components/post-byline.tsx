@@ -19,7 +19,7 @@ type Props = {
 /** The name and the date take a line each: at phone width one line cannot hold both beside the menu. */
 export function PostByline({ author, href, at, edited = false, menu }: Props) {
     const t = useT();
-    const target = author ? href || `/member/${author.id}` : null;
+    const target = author && author.id > 0 ? href || `/member/${author.id}` : null;
     const avatar = <Avatar id={author?.id ?? 0} name={author?.name ?? ''} src={author?.imageUrl ?? null} color={author?.avatarColor ?? null} isAi={author?.isAi ?? false} size="md" decorative />;
 
     return (
@@ -39,7 +39,7 @@ export function PostByline({ author, href, at, edited = false, menu }: Props) {
                             {author.name}
                         </Link>
                     ) : (
-                        <span>{t('%Withdrawn_member%')}</span>
+                        <span>{author?.name ?? t('%Withdrawn_member%')}</span>
                     )}
                     <AiChip isAi={author?.isAi ?? false} />
                 </div>

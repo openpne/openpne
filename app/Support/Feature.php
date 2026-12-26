@@ -123,10 +123,10 @@ enum Feature: string
             self::DirectMessage => ['message.'],
             self::Diary => ['diary.'],
             self::Timeline => ['timeline.'],
-            self::Group => ['group.'],
+            self::Group => ['group.', 'admin.imports.'],
             self::GroupTopic => ['group.topics.'],
             self::GroupEvent => ['group.events.'],
-            self::GroupTalk => ['group.talk.', 'admin.talk_imports.'],
+            self::GroupTalk => ['group.talk.'],
             self::GroupCalendar => ['group.calendar.'],
             self::Friend => ['friend.'],
             // The `/mcp` routes come from the package unnamed and carry the gate by hand (routes/ai.php);

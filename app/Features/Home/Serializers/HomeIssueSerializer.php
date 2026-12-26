@@ -420,7 +420,10 @@ final class HomeIssueSerializer
             'href' => self::hrefOf($source),
             'headline' => self::headline($source),
             'dek' => $dek,
-            'author' => $source->member === null ? null : MemberRefSerializer::ref($source->member),
+            'author' => match (true) {
+                $source instanceof GroupTopic => $source->speaker(),
+                default => $source->member === null ? null : MemberRefSerializer::ref($source->member),
+            },
             'group' => $group,
             'createdAt' => $source->created_at->toIso8601String(),
             'commentCount' => $commentCount,

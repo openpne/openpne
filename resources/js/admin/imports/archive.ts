@@ -1,4 +1,4 @@
-import { UnreadableExport } from './types.ts';
+import { UnreadableFile } from './types.ts';
 
 /** One file of what was picked, a file inside a ZIP included. */
 export interface Entry {
@@ -39,7 +39,7 @@ async function zipEntries(file: File): Promise<Entry[]> {
         end--;
     }
     if (end < 0) {
-        throw new UnreadableExport(file.name);
+        throw new UnreadableFile(file.name);
     }
     let count = tail.getUint16(end + 10, true);
     let size = tail.getUint32(end + 12, true);
@@ -47,12 +47,12 @@ async function zipEntries(file: File): Promise<Entry[]> {
     if (count === 0xffff || size === FULL || start === FULL) {
         const locator = end >= 20 ? end - 20 : -1;
         if (locator < 0 || tail.getUint32(locator, true) !== 0x07064b50) {
-            throw new UnreadableExport(file.name);
+            throw new UnreadableFile(file.name);
         }
         const at = Number(tail.getBigUint64(locator + 8, true));
         const record = await view(file, at, at + 56);
         if (record.byteLength < 56 || record.getUint32(0, true) !== 0x06064b50) {
-            throw new UnreadableExport(file.name);
+            throw new UnreadableFile(file.name);
         }
         count = Number(record.getBigUint64(32, true));
         size = Number(record.getBigUint64(40, true));
@@ -63,7 +63,7 @@ async function zipEntries(file: File): Promise<Entry[]> {
     const entries: Entry[] = [];
     for (let at = 0, n = 0; n < count; n++) {
         if (at + 46 > list.byteLength || list.getUint32(at, true) !== 0x02014b50) {
-            throw new UnreadableExport(file.name);
+            throw new UnreadableFile(file.name);
         }
         const flags = list.getUint16(at + 8, true);
         const method = list.getUint16(at + 10, true);
@@ -107,19 +107,8 @@ function wideSizes(list: DataView, at: number, extra: number, extraLength: numbe
 
 /** A ZIP made on Windows in Japan can name its files in Shift_JIS without saying so. */
 function nameOf(bytes: Uint8Array<ArrayBuffer>, utf8: boolean): string {
-    return utf8 ? new TextDecoder().decode(bytes) : textOf(bytes);
-}
-
-/** UTF-8, UTF-16 with its mark, or else Shift_JIS, which Excel writes a CSV in on a Japanese Windows. */
-export function textOf(bytes: Uint8Array<ArrayBuffer>): string {
-    if (bytes[0] === 0xff && bytes[1] === 0xfe) {
-        return new TextDecoder('utf-16le').decode(bytes);
-    }
-    if (bytes[0] === 0xfe && bytes[1] === 0xff) {
-        return new TextDecoder('utf-16be').decode(bytes);
-    }
     try {
-        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        return new TextDecoder('utf-8', { fatal: !utf8 }).decode(bytes);
     } catch {
         return new TextDecoder('shift_jis').decode(bytes);
     }
@@ -128,16 +117,12 @@ export function textOf(bytes: Uint8Array<ArrayBuffer>): string {
 async function inflated(file: File, path: string, method: number, locked: boolean, { packed, offset }: Sizes): Promise<Blob> {
     const head = await view(file, offset, offset + 30);
     if (locked || (method !== STORED && method !== DEFLATED) || head.byteLength < 30 || head.getUint32(0, true) !== 0x04034b50) {
-        throw new UnreadableExport(path);
+        throw new UnreadableFile(path);
     }
     const from = offset + 30 + head.getUint16(26, true) + head.getUint16(28, true);
     const body = file.slice(from, from + packed);
 
     return method === STORED ? body : new Response(body.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
-}
-
-export async function readText(entry: Entry): Promise<string> {
-    return textOf(new Uint8Array(await (await entry.read()).arrayBuffer())).replace(/^\uFEFF/, '');
 }
 
 export const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);

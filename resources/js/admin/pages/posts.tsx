@@ -22,7 +22,8 @@ interface PostRow {
     /** Null for what an administrator cannot read: a diary for its author only, the comments on it, and a participant. */
     readUrl: string | null;
     /** The name leads to the member's row in the member list. */
-    member: { name: string; url: string } | null;
+    /** Without an address: the name another service gave, with no member behind it. */
+    member: { name: string; url: string | null } | null;
     group: string | null;
     parent: { name: string; url: string } | null;
     visibility: string | null;
@@ -89,7 +90,7 @@ export default function PostsPage({ title, note, links, url, kind, tabs, columns
         member: {
             label: t('Member'),
             phone: kind === 'participants' ? 'title' : undefined,
-            cell: (row) => row.member && <Inner url={row.member.url}>{row.member.name}</Inner>,
+            cell: (row) => row.member && (row.member.url === null ? <Clamped>{row.member.name}</Clamped> : <Inner url={row.member.url}>{row.member.name}</Inner>),
         },
         visibility: { label: t('Visibility'), nowrap: true, cell: (row) => row.visibility },
         open_date: { label: t('Event Date'), nowrap: true, cell: (row) => row.openDate },

@@ -16,7 +16,7 @@ class ListGroupTopics
     {
         return $group->topics()
             ->withCount('comments')
-            ->with('member.avatar.file')
+            ->with(['member.avatar.file', 'importedAuthor'])
             ->orderByDesc('bumped_at')
             ->orderByDesc('id')
             ->paginate($perPage, page: $page);

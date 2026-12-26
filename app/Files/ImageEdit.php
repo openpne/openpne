@@ -71,11 +71,13 @@ final class ImageEdit
     }
 
     /**
+     * An imported post may hold more than the cap already: it can be edited, and takes no more.
+     *
      * @param  array<int, int>  $currentIds
      */
     public function exceedsCap(array $currentIds): bool
     {
-        return $this->keptCount($currentIds) + count($this->additions) > PostImages::MAX_IMAGES;
+        return $this->additions !== [] && $this->keptCount($currentIds) + count($this->additions) > PostImages::MAX_IMAGES;
     }
 
     /**

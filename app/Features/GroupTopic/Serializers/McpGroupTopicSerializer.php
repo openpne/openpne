@@ -67,6 +67,7 @@ class McpGroupTopicSerializer
             'commentCount' => (int) $topic->comments_count,
             'hasPoll' => McpPollSerializer::has($topic),
             ...McpBoardSerializer::author($topic->member),
+            'authorName' => $topic->speakerName(),
             ...McpBoardSerializer::times($topic),
         ];
     }
@@ -91,6 +92,7 @@ class McpGroupTopicSerializer
             'imageCount' => (int) $topic->pictures_count,
             'fileCount' => (int) $topic->non_pictures_count,
             ...McpBoardSerializer::author($topic->member),
+            'authorName' => $topic->speakerName(),
             ...McpBoardSerializer::times($topic),
             'reactions' => McpReactionSerializer::chips($reactions),
             'comments' => $comments->map(fn (GroupTopicComment $comment): array => McpBoardSerializer::comment($comment, $viewer, $commentReactions[$comment->getKey()] ?? []))->values()->all(),

@@ -62,12 +62,12 @@ function AuthorRow({ author, url }: { author: Author; url: string }) {
         const question = person
             ? {
                   title: t('Show what ":author" wrote as :member\'s?', { author: author.name, member: person.name }),
-                  description: t('In every conversation imported under this name (:n messages here). You can undo the match later; the member stays in the %community%.', { n: author.said }),
+                  description: t('In everything imported under this name (:n posts here). You can undo the match later; the member stays in the %community%.', { n: author.said }),
                   confirmLabel: t('Match'),
               }
             : {
                   title: t('Undo the match of ":author"?', { author: author.name }),
-                  description: t('The messages are shown under the old name again, and :member can no longer edit or delete them. The member stays in the %community%.', { member: member?.name ?? '' }),
+                  description: t('The posts are shown under the old name again, and :member can no longer edit or delete them. The member stays in the %community%.', { member: member?.name ?? '' }),
                   confirmLabel: t('Undo the match'),
               };
         if (await confirm({ ...question, whole: true })) {
@@ -86,7 +86,7 @@ function AuthorRow({ author, url }: { author: Author; url: string }) {
                 <div className="min-w-0 grow basis-40">
                     <p className="[overflow-wrap:anywhere]">{author.name}</p>
                     <p className="text-sm text-muted-foreground">
-                        {t(':n messages', { n: author.said })}
+                        {t(':n posts', { n: author.said })}
                         {author.withdrawn && ` · ${t('Matched to a member who has left')}`}
                     </p>
                 </div>

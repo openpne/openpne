@@ -13,6 +13,7 @@ import GadgetFormPage from '@/admin/pages/gadget-form';
 import GroupCategoryFormPage from '@/admin/pages/group-category-form';
 import GroupFormPage from '@/admin/pages/group-form';
 import GroupsPage from '@/admin/pages/groups';
+import ImportsPage from '@/admin/pages/imports';
 import InviteMembersPage from '@/admin/pages/invite-members';
 import ItemsPage from '@/admin/pages/items';
 import LookPage from '@/admin/pages/look';
@@ -27,7 +28,6 @@ import ProposalsPage from '@/admin/pages/proposals';
 import ReactionFormPage from '@/admin/pages/reaction-form';
 import SettingsPage from '@/admin/pages/settings';
 import StickerFormPage from '@/admin/pages/sticker-form';
-import TalkImportsPage from '@/admin/pages/talk-imports';
 import ThemeSettingsPage from '@/admin/pages/theme-settings';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -69,7 +69,7 @@ const pages = {
     'profile-form': ProfileFormPage,
     'reaction-form': ReactionFormPage,
     'sticker-form': StickerFormPage,
-    'talk-imports': TalkImportsPage,
+    imports: ImportsPage,
 };
 
 installUnsavedGuard(router);

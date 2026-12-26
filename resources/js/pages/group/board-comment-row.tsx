@@ -63,12 +63,12 @@ export function BoardCommentRow({
                 <Avatar id={comment.author?.id ?? 0} name={comment.author?.name ?? ''} src={comment.author?.imageUrl ?? null} color={comment.author?.avatarColor ?? null} isAi={comment.author?.isAi ?? false} size="md" decorative />
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
                     <span className={cn(yieldingName, 'flex items-center gap-2')}>
-                        {comment.author ? (
+                        {comment.author && comment.author.id > 0 ? (
                             <Link href={`/member/${comment.author.id}`} className="truncate text-link hover:underline">
                                 {comment.author.name}
                             </Link>
                         ) : (
-                            <span className="truncate">{t('%Withdrawn_member%')}</span>
+                            <span className="truncate">{comment.author?.name ?? t('%Withdrawn_member%')}</span>
                         )}
                         <AiChip isAi={comment.author?.isAi ?? false} />
                     </span>

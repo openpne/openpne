@@ -1,11 +1,9 @@
-import type { Conversation, SourceFile, SourceMessage } from './types.ts';
+import type { Post, SourceFile, SourceGroup } from './types.ts';
 
-/** TalkImportsController::BATCH */
+/** ImportsController::BATCH */
 const BATCH = 200;
 /** Characters of one request, well under the smallest `post_max_size` a host sets. */
 const BATCH_LENGTH = 400_000;
-/** ImportedMessage::MAX_BODY */
-const MAX_BODY = 16_000;
 const WAITS = [2000, 8000, 30000];
 
 /** How the server answered: null when it did not. */
@@ -18,7 +16,7 @@ export interface Answer {
 export type Send = (path: string, body: object | FormData) => Promise<Answer>;
 
 export interface Progress {
-    messages: number;
+    posts: number;
     files: number;
 }
 
@@ -44,17 +42,18 @@ export interface Hands {
     ready: (file: Blob, name: string) => Promise<File>;
     maxBytes: number;
     tooLarge: string;
-    /** Said in place of the only file of a message with no words. */
+    unreadable: string;
+    /** Said in place of the only file of a post with no words. */
     lost: (name: string) => string;
     stopped: () => boolean;
     wait: (ms: number) => Promise<void>;
 }
 
-/** Everything of one conversation, in order. Run again, it adds only what is not there. */
-export async function runImport(id: number, { messages }: Conversation, hands: Hands, onProgress: (done: Progress) => void): Promise<Outcome> {
+/** Everything of one group, in order. Run again, it adds only what is not there. */
+export async function runImport(id: number, { posts }: SourceGroup, hands: Hands, onProgress: (done: Progress) => void): Promise<Outcome> {
     const { send, stopped, wait } = hands;
-    const outcome: Outcome = { added: { messages: 0, files: 0 }, failed: [] };
-    const done: Progress = { messages: 0, files: 0 };
+    const outcome: Outcome = { added: { posts: 0, files: 0 }, failed: [] };
+    const done: Progress = { posts: 0, files: 0 };
 
     const ask = async (path: string, body: object | FormData): Promise<Answer> => {
         for (let tries = 0; ; tries++) {
@@ -77,23 +76,23 @@ export async function runImport(id: number, { messages }: Conversation, hands: H
 
         return answer.body as Body;
     };
-    const write = async (batch: SourceMessage[]) => {
+    const write = async (batch: Post[]) => {
         if (batch.length > 0) {
-            outcome.added.messages += (await must<{ added: number }>('/messages', { messages: batch.map(row) })).added;
-            done.messages += batch.length;
+            outcome.added.posts += (await must<{ added: number }>('/posts', { posts: batch.map(row) })).added;
+            done.posts += batch.length;
             onProgress({ ...done });
         }
     };
 
-    const put = async (message: SourceMessage, numbers: number[]): Promise<number> => {
+    const put = async (post: Post, numbers: number[]): Promise<number> => {
         let put = 0;
         for (const number of numbers) {
-            const file = message.files[number - 1]!;
-            const why = await putFile(message, number, file);
+            const file = post.files[number - 1]!;
+            const why = await putFile(post, number, file);
             if (why === null) {
                 put++;
             } else {
-                outcome.failed.push({ name: file.name, at: message.at, why });
+                outcome.failed.push({ name: file.name, at: post.at, why });
             }
             done.files++;
             onProgress({ ...done });
@@ -102,25 +101,20 @@ export async function runImport(id: number, { messages }: Conversation, hands: H
 
         return put;
     };
-    const putFile = async (message: SourceMessage, number: number, file: SourceFile): Promise<string | null> => {
+    const putFile = async (post: Post, number: number, file: SourceFile): Promise<string | null> => {
         const form = new FormData();
-        form.set('message', JSON.stringify(row(message)));
+        form.set('post', JSON.stringify(row(post)));
         form.set('number', String(number));
-        form.set('name', file.name.slice(-255));
-        if ('url' in file) {
-            form.set('url', file.url);
-        } else {
-            let ready: File;
-            try {
-                ready = await hands.ready(await file.read(), file.name);
-            } catch {
-                return file.name;
-            }
-            if (ready.size > hands.maxBytes) {
-                return hands.tooLarge;
-            }
-            form.set('file', ready);
+        let ready: File;
+        try {
+            ready = await hands.ready(await file.read(), file.name);
+        } catch {
+            return hands.unreadable;
         }
+        if (ready.size > hands.maxBytes) {
+            return hands.tooLarge;
+        }
+        form.set('file', ready);
         const answer = await ask('/files', form);
         if (answer.status === 200) {
             return null;
@@ -135,7 +129,7 @@ export async function runImport(id: number, { messages }: Conversation, hands: H
         return said(answer);
     };
 
-    let batch: SourceMessage[] = [];
+    let batch: Post[] = [];
     let length = 0;
     const flush = async () => {
         const full = batch;
@@ -143,27 +137,27 @@ export async function runImport(id: number, { messages }: Conversation, hands: H
         await write(full);
         const withFiles = full.filter(({ files }) => files.length > 0);
         if (withFiles.length > 0) {
-            const missing = await must<number[][]>('/missing', { messages: withFiles.map(({ key, files }) => ({ key, count: files.length })) });
-            for (const [n, message] of withFiles.entries()) {
-                done.files += message.files.length - missing[n]!.length;
-                await put(message, missing[n]!);
+            const missing = await must<number[][]>('/missing', { posts: withFiles.map(({ kind, id, files }) => ({ kind, id, count: files.length })) });
+            for (const [n, post] of withFiles.entries()) {
+                done.files += post.files.length - missing[n]!.length;
+                await put(post, missing[n]!);
             }
         }
     };
-    for (const message of messages.flatMap(parts)) {
-        const size = JSON.stringify(row(message)).length;
+    for (const post of posts) {
+        const size = JSON.stringify(row(post)).length;
         // Without words it is written with its first file; those after it have to wait for it, to stay after it.
-        if (message.body.trim() === '') {
+        if (post.kind !== 'topic' && post.text.trim() === '') {
             await flush();
-            const [missing] = await must<number[][]>('/missing', { messages: [{ key: message.key, count: message.files.length }] });
-            const before = message.files.length - missing!.length;
+            const [missing] = await must<number[][]>('/missing', { posts: [{ kind: post.kind, id: post.id, count: post.files.length }] });
+            const before = post.files.length - missing!.length;
             done.files += before;
-            const added = await put(message, missing!);
-            outcome.added.messages += before === 0 && added > 0 ? 1 : 0;
+            const added = await put(post, missing!);
+            outcome.added.posts += before === 0 && added > 0 ? 1 : 0;
             if (before === 0 && added === 0 && missing!.length > 0) {
-                await write([{ ...message, body: message.files.map(({ name }) => hands.lost(name)).join('\n') }]);
+                await write([{ ...post, text: post.files.map(({ name }) => hands.lost(name)).join('\n') }]);
             } else {
-                done.messages++;
+                done.posts++;
                 onProgress({ ...done });
             }
             continue;
@@ -171,7 +165,7 @@ export async function runImport(id: number, { messages }: Conversation, hands: H
         if (batch.length >= BATCH || length + size > BATCH_LENGTH) {
             await flush();
         }
-        batch.push(message);
+        batch.push(post);
         length += size;
     }
     await flush();
@@ -179,22 +173,7 @@ export async function runImport(id: number, { messages }: Conversation, hands: H
     return outcome;
 }
 
-const row = ({ key, at, author, body, replyTo }: SourceMessage) => ({ key: key.slice(0, 500), at, author, body, ...(replyTo !== undefined && { replyTo: replyTo.slice(0, 500) }) });
-
-/** One longer than a message may be here, in several; the files stay with the first. */
-function parts(message: SourceMessage): SourceMessage[] {
-    const letters = message.body.length > MAX_BODY ? [...message.body] : [];
-    if (letters.length <= MAX_BODY) {
-        return [message];
-    }
-
-    return Array.from({ length: Math.ceil(letters.length / MAX_BODY) }, (_, n) => ({
-        ...message,
-        key: n === 0 ? message.key : `${message.key.slice(0, 480)}\npart ${n + 1}`,
-        body: letters.slice(n * MAX_BODY, (n + 1) * MAX_BODY).join(''),
-        files: n === 0 ? message.files : [],
-    }));
-}
+const row = ({ kind, id, at, person, title, text, replyTo, topic }: Post) => ({ kind, id, at, person, title, text, replyTo, topic });
 
 function said({ body }: Answer): string {
     const { errors, message } = (body ?? {}) as { errors?: Record<string, string[]>; message?: string };

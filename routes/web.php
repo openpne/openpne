@@ -7,6 +7,7 @@ use App\Admin\Http\DashboardController;
 use App\Admin\Http\FilesController;
 use App\Admin\Http\FreshProof;
 use App\Admin\Http\GroupsController;
+use App\Admin\Http\ImportsController;
 use App\Admin\Http\InvitesController;
 use App\Admin\Http\ItemsController;
 use App\Admin\Http\LookController;
@@ -16,7 +17,6 @@ use App\Admin\Http\OperationHistoryController;
 use App\Admin\Http\ProposalsController;
 use App\Admin\Http\SettingsController;
 use App\Admin\Http\SurfaceModeController;
-use App\Admin\Http\TalkImportsController;
 use App\Admin\Members\MemberOperation;
 use App\Auth\PassportKeys;
 use App\Auth\Reauth\ReauthPurpose;
@@ -224,15 +224,15 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
         Route::post('/{proposal}/approve', [ProposalsController::class, 'approve'])->whereNumber('proposal')->name('.approve');
         Route::post('/{proposal}/decline', [ProposalsController::class, 'decline'])->whereNumber('proposal')->name('.decline');
     });
-    Route::prefix('/admin/talk-imports')->middleware(EnsureFeatureEnabled::class.':groupTalk')->name('admin.talk_imports')->group(function () {
-        Route::get('/', [TalkImportsController::class, 'index'])->name('.index');
-        Route::post('/', [TalkImportsController::class, 'open'])->name('.open');
-        Route::post('/known', [TalkImportsController::class, 'known'])->name('.known');
-        Route::post('/people', [TalkImportsController::class, 'people'])->name('.people');
-        Route::post('/{import}/messages', [TalkImportsController::class, 'messages'])->whereNumber('import')->name('.messages');
-        Route::post('/{import}/missing', [TalkImportsController::class, 'missing'])->whereNumber('import')->name('.missing');
-        Route::post('/{import}/files', [TalkImportsController::class, 'file'])->whereNumber('import')->name('.files');
-        Route::post('/authors/{author}', [TalkImportsController::class, 'link'])->whereNumber('author')->name('.link');
+    Route::prefix('/admin/imports')->middleware(EnsureFeatureEnabled::class.':group')->name('admin.imports')->group(function () {
+        Route::get('/', [ImportsController::class, 'index'])->name('.index');
+        Route::post('/', [ImportsController::class, 'open'])->name('.open');
+        Route::post('/known', [ImportsController::class, 'known'])->name('.known');
+        Route::post('/people', [ImportsController::class, 'people'])->name('.people');
+        Route::post('/{import}/posts', [ImportsController::class, 'posts'])->whereNumber('import')->name('.posts');
+        Route::post('/{import}/missing', [ImportsController::class, 'missing'])->whereNumber('import')->name('.missing');
+        Route::post('/{import}/files', [ImportsController::class, 'file'])->whereNumber('import')->name('.files');
+        Route::post('/authors/{author}', [ImportsController::class, 'link'])->whereNumber('author')->name('.link');
     });
     Route::get('/admin/operations', OperationHistoryController::class)->name('admin.operations');
     // The addresses of the lists that the posts screen took the place of.

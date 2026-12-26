@@ -124,7 +124,7 @@ class SearchEntries
         return match ($kind) {
             SearchKind::Diary => Diary::query()->with(['member.avatar.file', 'images.file'])->withCount(['comments', 'pictures']),
             SearchKind::Timeline => TimelinePost::query()->with(['member.avatar.file', 'images.file', 'linkCard.image', 'mentions', 'tags'])->withCount('replies'),
-            SearchKind::Topic => GroupTopic::query()->with('group.image')->withCount('comments'),
+            SearchKind::Topic => GroupTopic::query()->with(['group.image', 'importedAuthor'])->withCount('comments'),
             SearchKind::Event => GroupEvent::query()->with('group.image')->withCount(['comments', 'participants']),
             SearchKind::Group => Group::query()->with(['category', 'image'])->withCount('members'),
             SearchKind::Talk => GroupMessage::query()->with(['author.avatar.file', 'importedAuthor', 'group']),
