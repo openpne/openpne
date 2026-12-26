@@ -21,7 +21,7 @@ class SetWaiting
     public function __construct(private readonly SetParticipation $participation, private readonly EventParticipationRow $row, private readonly EventWaitingList $waiting) {}
 
     /** @return bool whether the member takes part now: a place that came free before the press is theirs at once */
-    public function __invoke(Member $member, GroupEvent $event, bool $waiting): bool
+    public function __invoke(Member $member, GroupEvent $event, bool $waiting, ?int $slotId = null): bool
     {
         if (! GroupEventAccess::canParticipate($event, $member)) {
             throw new GroupEventActionException(GroupEventActionFailure::NotMember);
@@ -37,16 +37,28 @@ class SetWaiting
             return $event->isParticipant($member);
         }
 
+        // Who is in one slot waits for no other: they move there or keep the place they have.
+        if ($slotId !== null && $event->isParticipant($member)) {
+            ($this->participation)($member, $event, true, $slotId);
+
+            return true;
+        }
+
         $this->waiting->fill($id);
-        $change = DB::transaction(function () use ($member, $id): ?EventParticipationChanged {
+        $change = DB::transaction(function () use ($member, $id, $slotId): ?EventParticipationChanged {
             $locked = GroupEvent::whereKey($id)->lockForUpdate()->firstOrFail();
-            if (! $locked->isParticipant($member) && ! $locked->isClosed() && ! $locked->isExpired() && EventWaitingList::isFullFor($locked, $member)) {
-                GroupEventWait::query()->firstOrCreate(['group_event_id' => $id, 'member_id' => $member->getKey()]);
+            if (! $locked->isParticipant($member) && ! $locked->isClosed() && ! $locked->isExpired() && EventWaitingList::isFullFor($locked, $member, $slot = SetParticipation::slot($locked, $slotId))) {
+                $wait = GroupEventWait::query()->where('group_event_id', $id)->where('member_id', $member->getKey())->first();
+                // One list at a time, and at the end of another slot's.
+                if ($wait === null || $wait->group_event_slot_id !== $slot?->getKey()) {
+                    $wait?->delete();
+                    GroupEventWait::query()->create(['group_event_id' => $id, 'member_id' => $member->getKey(), 'group_event_slot_id' => $slot?->getKey()]);
+                }
 
                 return null;
             }
 
-            return $this->participation->apply($member, $locked, joining: true)
+            return $this->participation->apply($member, $locked, joining: true, slotId: $slotId)
                 ? new EventParticipationChanged($locked, $member, true, $this->row->tell($locked, $member, true))
                 : null;
         }, attempts: 3);

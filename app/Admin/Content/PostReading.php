@@ -11,6 +11,7 @@ use App\Models\DiaryComment;
 use App\Models\File;
 use App\Models\GroupEvent;
 use App\Models\GroupEventMember;
+use App\Models\GroupEventSlot;
 use App\Models\GroupTopic;
 use App\Models\Poll;
 use App\Models\PollOption;
@@ -73,6 +74,7 @@ final class PostReading
                 $record->open_date?->format('Y-m-d'), $record->open_time, $note === '' ? null : "({$note})",
             ]))];
             $details[] = ['label' => __('Area'), 'text' => Str::trim((string) $record->area)];
+            $details[] = ['label' => __('Slots'), 'text' => $record->slots->map(static fn (GroupEventSlot $slot): string => '- '.$slot->name)->implode("\n")];
         }
         $poll = Poll::query()->with('options')->whereMorphedTo('pollable', $record)->first();
         if ($poll !== null) {

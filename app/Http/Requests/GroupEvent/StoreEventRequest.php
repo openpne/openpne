@@ -3,6 +3,8 @@
 namespace App\Http\Requests\GroupEvent;
 
 use App\Features\GroupEvent\Data\GroupEventFormData;
+use App\Features\GroupEvent\Data\SlotData;
+use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Polls\PollDraft;
 use App\Files\CopiedUpload;
@@ -87,6 +89,7 @@ class StoreEventRequest extends FormRequest
             'application_deadline' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
             // The column's own ceiling.
             'capacity' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
+            ...EventSlots::rules(),
             // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3, and on what is
             // made from one. The form names it, so the body keeps it when that event has gone since.
             'format' => ['sometimes', Rule::in([
@@ -143,6 +146,7 @@ class StoreEventRequest extends FormRequest
             capacity: isset($v['capacity']) ? (int) $v['capacity'] : null,
             format: isset($v['format']) ? BodyFormat::from($v['format']) : null,
             open_time: array_key_exists('open_time', $v) ? (string) $v['open_time'] : null,
+            slots: array_key_exists('slots', $v) ? SlotData::listOf($v['slots'] ?? []) : null,
         );
     }
 
@@ -210,6 +214,7 @@ class StoreEventRequest extends FormRequest
             'area' => __('Area'),
             'application_deadline' => __('Application deadline'),
             'capacity' => __('Capacity'),
+            ...EventSlots::attributes(),
             ...PostImageRules::attributes(),
             ...PollRules::attributes(),
         ];

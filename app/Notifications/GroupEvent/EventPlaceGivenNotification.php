@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications\GroupEvent;
 
 use App\Features\GroupEvent\EventArrangements;
+use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\Queries\EventArrangementRecipients;
 use App\Mail\Template\MailTemplate;
 use App\Models\GroupEvent;
@@ -64,7 +65,7 @@ class EventPlaceGivenNotification extends Notification implements FeatureNotific
 
         return $this->mailFromTemplate(MailTemplate::GroupEventPlaceGiven, [
             'community_name' => $event->group->name,
-            'event_name' => $event->name,
+            'event_name' => EventSlots::nameFor($event, $notifiable),
             'open_date' => $arrangements->dateLine($this->locale ?? app()->getLocale()),
             'area' => $arrangements->area,
             'url' => route('group.events.show', ['event' => $event->getKey()]),

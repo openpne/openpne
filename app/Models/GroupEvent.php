@@ -81,13 +81,19 @@ class GroupEvent extends Model implements CarriesLinkCards
     /** @return BelongsToMany<Member, $this> */
     public function participants(): BelongsToMany
     {
-        return $this->belongsToMany(Member::class, 'group_event_members')->withTimestamps();
+        return $this->belongsToMany(Member::class, 'group_event_members')->withPivot('group_event_slot_id')->withTimestamps();
     }
 
     /** @return HasMany<GroupEventMember, $this> */
     public function eventMembers(): HasMany
     {
         return $this->hasMany(GroupEventMember::class);
+    }
+
+    /** @return HasMany<GroupEventSlot, $this> in the order of the form; an event with any has no capacity of its own */
+    public function slots(): HasMany
+    {
+        return $this->hasMany(GroupEventSlot::class)->orderBy('position')->orderBy('id');
     }
 
     /** OpenPNE 3 `isClosed`. */
@@ -103,10 +109,10 @@ class GroupEvent extends Model implements CarriesLinkCards
             && now()->greaterThan($this->application_deadline->copy()->addDay());
     }
 
-    /** OpenPNE 3 `isAtCapacity`. */
+    /** OpenPNE 3 `isAtCapacity`. A capacity beside slots is one that a release without them saved, and counts for nothing. */
     public function isFull(): bool
     {
-        return $this->capacity !== null && $this->participantCount() >= $this->capacity;
+        return $this->capacity !== null && $this->participantCount() >= $this->capacity && $this->slots->isEmpty();
     }
 
     public function isParticipant(Member $member): bool

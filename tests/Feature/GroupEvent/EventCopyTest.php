@@ -62,7 +62,7 @@ class EventCopyTest extends GroupEventTestCase
         $this->assertSame([1, 1], [count($images), count($files)]);
         $this->assertSame([
             'id' => $event->getKey(), 'name' => 'Monthly walk', 'body' => 'Bring a camera.', 'format' => 'plain', 'openDate' => '', 'openTime' => '10:30',
-            'openDateComment' => 'rain or shine', 'area' => 'Ueno', 'applicationDeadline' => null, 'capacity' => 12, 'hasPoll' => false,
+            'openDateComment' => 'rain or shine', 'area' => 'Ueno', 'applicationDeadline' => null, 'capacity' => 12, 'slots' => [], 'participantCount' => 0, 'hasPoll' => false,
         ], array_diff_key($props['copyOf'], ['images' => 1, 'files' => 1]));
     }
 

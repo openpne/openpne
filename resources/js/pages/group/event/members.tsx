@@ -4,7 +4,7 @@ import { Pagination } from '@/components/pagination';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
-import type { EventDetail, EventParticipant, PaginatedEventParticipants } from '@/pages/community/types';
+import type { EventDetail, EventSlot, EventParticipant, PaginatedEventParticipants } from '@/pages/community/types';
 
 interface MembersProps extends PageProps {
     event: EventDetail;
@@ -12,11 +12,12 @@ interface MembersProps extends PageProps {
     /** In turn, and the first of them only where there are very many. */
     waiting: EventParticipant[];
     waitingCount: number;
+    slots: EventSlot[];
 }
 
 export default function GroupEventMembers() {
     const t = useT();
-    const { event, participants, waiting, waitingCount } = usePage<MembersProps>().props;
+    const { event, participants, waiting, waitingCount, slots } = usePage<MembersProps>().props;
 
     return (
         <>
@@ -34,31 +35,41 @@ export default function GroupEventMembers() {
                 </Panel>
             ) : (
                 <>
-                    <Panel>
-                        <ul className="flex flex-wrap gap-4">
-                            {participants.data.map((participant) => (
-                                <li key={participant.id} className="w-16">
-                                    <MemberTile member={participant} />
-                                </li>
-                            ))}
-                        </ul>
-                    </Panel>
+                    {[null, ...slots].map((slot) => {
+                        const inSlot = participants.data.filter(({ slotId }) => slotId === (slot?.id ?? null));
+
+                        return inSlot.length === 0 ? null : (
+                            <Panel key={slot?.id ?? 0} title={slot?.name ?? (slots.length > 0 ? t('No slot chosen') : undefined)}>
+                                <ul className="flex flex-wrap gap-4">
+                                    {inSlot.map((participant) => (
+                                        <li key={participant.id} className="w-16">
+                                            <MemberTile member={participant} />
+                                        </li>
+                                    ))}
+                                </ul>
+                            </Panel>
+                        );
+                    })}
                     <Pagination meta={participants.meta} />
                 </>
             )}
 
-            {waitingCount > 0 && (
-                <Panel title={t('Waiting list')}>
-                    <ol className="flex flex-wrap gap-4">
-                        {waiting.map((member) => (
-                            <li key={member.id} className="w-16">
-                                <MemberTile member={member} />
-                            </li>
-                        ))}
-                    </ol>
-                    {waitingCount > waiting.length && <p className="mt-3 text-sm text-muted-foreground">{t('and :count more', { count: waitingCount - waiting.length })}</p>}
-                </Panel>
-            )}
+            {(slots.length === 0 ? [{ id: null, name: null, waitingCount }] : slots).map((list) => {
+                const inTurn = waiting.filter(({ slotId }) => slotId === list.id);
+
+                return list.waitingCount === 0 ? null : (
+                    <Panel key={list.id ?? 0} title={list.name === null ? t('Waiting list') : `${t('Waiting list')}: ${list.name}`}>
+                        <ol className="flex flex-wrap gap-4">
+                            {inTurn.map((member) => (
+                                <li key={member.id} className="w-16">
+                                    <MemberTile member={member} />
+                                </li>
+                            ))}
+                        </ol>
+                        {list.waitingCount > inTurn.length && <p className="mt-3 text-sm text-muted-foreground">{t('and :count more', { count: list.waitingCount - inTurn.length })}</p>}
+                    </Panel>
+                );
+            })}
         </>
     );
 }

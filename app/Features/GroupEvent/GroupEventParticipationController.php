@@ -8,13 +8,14 @@ use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Http\Controllers\Controller;
 use App\Models\GroupEvent;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 /** Modern's join and cancel buttons, and the waiting list on both surfaces (docs/internals/group-boards.md, "Taking part in an event"). */
 class GroupEventParticipationController extends Controller
 {
-    public function store(GroupEvent $event, SetParticipation $participation): RedirectResponse
+    public function store(Request $request, GroupEvent $event, SetParticipation $participation): RedirectResponse
     {
-        return $this->set($event, $participation, joining: true);
+        return $this->set($event, $participation, joining: true, slotId: self::slotId($request));
     }
 
     public function delete(GroupEvent $event, SetParticipation $participation): RedirectResponse
@@ -22,9 +23,9 @@ class GroupEventParticipationController extends Controller
         return $this->set($event, $participation, joining: false);
     }
 
-    public function wait(GroupEvent $event, SetWaiting $waiting): RedirectResponse
+    public function wait(Request $request, GroupEvent $event, SetWaiting $waiting): RedirectResponse
     {
-        return $this->setWaiting($event, $waiting, true);
+        return $this->setWaiting($event, $waiting, true, self::slotId($request));
     }
 
     public function stopWaiting(GroupEvent $event, SetWaiting $waiting): RedirectResponse
@@ -32,12 +33,17 @@ class GroupEventParticipationController extends Controller
         return $this->setWaiting($event, $waiting, false);
     }
 
-    private function setWaiting(GroupEvent $event, SetWaiting $set, bool $waiting): RedirectResponse
+    private static function slotId(Request $request): ?int
+    {
+        return isset(($sent = $request->validate(['slot_id' => ['nullable', 'integer']]))['slot_id']) ? (int) $sent['slot_id'] : null;
+    }
+
+    private function setWaiting(GroupEvent $event, SetWaiting $set, bool $waiting, ?int $slotId = null): RedirectResponse
     {
         $back = redirect()->route('group.events.show', $event);
 
         try {
-            $in = $set($this->viewer(), $event, $waiting);
+            $in = $set($this->viewer(), $event, $waiting, $slotId);
         } catch (GroupEventActionException $e) {
             return $back->with('error', $e->reason->rosterMessage() ?? abort(404));
         }
@@ -50,12 +56,12 @@ class GroupEventParticipationController extends Controller
         });
     }
 
-    private function set(GroupEvent $event, SetParticipation $participation, bool $joining): RedirectResponse
+    private function set(GroupEvent $event, SetParticipation $participation, bool $joining, ?int $slotId = null): RedirectResponse
     {
         $back = redirect()->route('group.events.show', $event);
 
         try {
-            $participation($this->viewer(), $event, $joining);
+            $participation($this->viewer(), $event, $joining, $slotId);
         } catch (GroupEventActionException $e) {
             return $back->with('error', $e->reason->rosterMessage() ?? abort(404));
         }

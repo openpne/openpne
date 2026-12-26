@@ -86,7 +86,7 @@ function renderShow(canComment: boolean, reactions = event.reactions, comments: 
             roster: 'open',
             isFull: false,
             waitingCount: 0,
-            waitingPosition: null,
+            waitingPosition: null, slots: [], slotId: null, waitingSlotId: null,
             ...participation,
             stickers: null,
             reactionVocabulary: offering('\u{1F44D}'),
@@ -276,4 +276,41 @@ test('an event that is over cannot be added to a calendar, to one whose sign-up 
     cleanup();
     renderParticipation(true, { roster: 'closed' });
     expect(screen.queryByRole('link', { name: 'Add to calendar' })).toBeNull();
+});
+
+const slots = [
+    { id: 1, name: 'Desk', capacity: 1, participantCount: 1, waitingCount: 1 },
+    { id: 2, name: 'Kitchen', capacity: 2, participantCount: 1, waitingCount: 0 },
+    { id: 3, name: 'Clearing up', capacity: null, participantCount: 0, waitingCount: 0 },
+];
+const sentTo = () => inertia.post.mock.calls.map(([url, data]) => [url, data]);
+
+test('each slot has its own way in: a free one is joined, a full one waited for', () => {
+    renderShow(true, [], [], false, false, { slots });
+
+    const [desk, kitchen, clearing] = within(screen.getByRole('list', { name: 'Slots' })).getAllByRole('listitem') as [HTMLElement, HTMLElement, HTMLElement];
+    fireEvent.click(within(desk).getByRole('button', { name: 'Join the waiting list' }));
+    fireEvent.click(within(kitchen).getByRole('button', { name: 'Participate' }));
+    expect(within(clearing).getByRole('button', { name: 'Participate' })).toBeTruthy();
+
+    expect(sentTo()).toEqual([['/events/12/waiting', { slot_id: 1 }], ['/events/12/participation', { slot_id: 2 }]]);
+    expect(screen.queryByRole('button', { name: 'Participate in this event' })).toBeNull();
+});
+
+test('who is in one slot can change to a free one, and is offered nothing at a full one', () => {
+    renderShow(true, [], [], false, false, { slots, slotId: 2, isParticipant: true });
+
+    const [desk, kitchen, clearing] = within(screen.getByRole('list', { name: 'Slots' })).getAllByRole('listitem') as [HTMLElement, HTMLElement, HTMLElement];
+    expect(within(desk).queryByRole('button')).toBeNull();
+    expect(within(kitchen).queryByRole('button')).toBeNull();
+    fireEvent.click(within(clearing).getByRole('button', { name: 'Change to this slot' }));
+
+    expect(sentTo()).toEqual([['/events/12/participation', { slot_id: 3 }]]);
+    expect(screen.getByRole('button', { name: 'Cancel participation' })).toBeTruthy();
+});
+
+test('slots offer nothing once the sign-up is over', () => {
+    renderShow(true, [], [], false, false, { slots, roster: 'expired' });
+
+    expect(within(screen.getByRole('list', { name: 'Slots' })).queryByRole('button')).toBeNull();
 });

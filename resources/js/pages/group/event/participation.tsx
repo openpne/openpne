@@ -2,11 +2,12 @@ import { router } from '@inertiajs/react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
+import { SlotList, type SlotChoice } from '@/pages/group/event/slot-list';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 
 export type RosterState = 'open' | 'closed' | 'expired';
 
-interface ParticipationProps {
+interface ParticipationProps extends SlotChoice {
     eventId: number;
     groupId: number;
     isMember: boolean;
@@ -23,20 +24,21 @@ interface ParticipationProps {
     commentSending: boolean;
 }
 
-export function Participation({ eventId, groupId, isMember, joinPending, isParticipant, roster, isFull, waitingCount, waitingPosition, sending, onSending, commentSending }: ParticipationProps) {
+export function Participation({ eventId, groupId, isMember, joinPending, isParticipant, roster, isFull, waitingCount, waitingPosition, slots, slotId, waitingSlotId, sending, onSending, commentSending }: ParticipationProps) {
     const t = useT();
     const confirm = useConfirm();
 
-    const post = (path: string) => router.post(path, {}, { preserveScroll: true, onStart: () => onSending(true), onFinish: () => onSending(false) });
-    const join = () => post(`/events/${eventId}/participation`);
+    const post = (path: string, slot?: number) => router.post(path, slot === undefined ? {} : { slot_id: slot }, { preserveScroll: true, onStart: () => onSending(true), onFinish: () => onSending(false) });
+    const join = (slot?: number) => post(`/events/${eventId}/participation`, slot);
+    const placeGoesOn = slots.length === 0 ? waitingCount > 0 : (slots.find(({ id }) => id === slotId)?.waitingCount ?? 0) > 0;
     const cancel = async () => {
-        if (await confirm({ title: t('Cancel your participation in this event?'), description: waitingCount > 0 ? t('Your place goes to the next on the waiting list.') : undefined, confirmLabel: t('Cancel participation'), cancelLabel: t('Stay in the event'), danger: true })) {
+        if (await confirm({ title: t('Cancel your participation in this event?'), description: placeGoesOn ? t('Your place goes to the next on the waiting list.') : undefined, confirmLabel: t('Cancel participation'), cancelLabel: t('Stay in the event'), danger: true })) {
             post(`/events/${eventId}/participation/delete`);
         }
     };
 
     const isWaiting = waitingPosition !== null && !isParticipant;
-    const wait = () => post(`/events/${eventId}/waiting`);
+    const wait = (slot?: number) => post(`/events/${eventId}/waiting`, slot);
     const stopWaiting = () => post(`/events/${eventId}/waiting/delete`);
 
     const refusal = roster === 'closed' ? t('This event has closed.') : roster === 'expired' ? t('The application deadline has passed.') : null;
@@ -44,7 +46,15 @@ export function Participation({ eventId, groupId, isMember, joinPending, isParti
 
     return (
         <div className="space-y-2 text-sm">
-            {isParticipant && <p>{t('You are taking part in this event.')}</p>}
+            {isParticipant && (slots.length === 0 || slotId === null) && (
+                <p>
+                    {t('You are taking part in this event.')}
+                    {slots.length > 0 && isMember && refusal === null && ` ${t('Choose a slot.')}`}
+                </p>
+            )}
+            {slots.length > 0 && (
+                <SlotList slots={slots} slotId={slotId} waitingSlotId={waitingSlotId} isParticipant={isParticipant} waitingPosition={waitingPosition} canChoose={isMember && refusal === null} sending={sending} disabled={commentSending} onJoin={join} onWait={wait} onStopWaiting={stopWaiting} />
+            )}
             {!isMember && fullForReader && refusal === null && <p className="text-muted-foreground">{t('This event is full.')}</p>}
             {refusal !== null ? (
                 <p className="text-muted-foreground">
@@ -58,12 +68,12 @@ export function Participation({ eventId, groupId, isMember, joinPending, isParti
                     ) : (
                         <p className="text-muted-foreground">{t('This event is full.')}</p>
                     )}
-                    <Button variant="secondary" loading={sending} disabled={commentSending} onClick={isWaiting ? stopWaiting : wait}>
+                    <Button variant="secondary" loading={sending} disabled={commentSending} onClick={isWaiting ? stopWaiting : () => wait()}>
                         {isWaiting ? t('Leave the waiting list') : t('Join the waiting list')}
                     </Button>
                 </>
-            ) : isMember ? (
-                <Button variant={isParticipant ? 'secondary' : 'default'} loading={sending} disabled={commentSending} onClick={isParticipant ? () => void cancel() : join}>
+            ) : isMember && slots.length > 0 && !isParticipant ? null : isMember ? (
+                <Button variant={isParticipant ? 'secondary' : 'default'} loading={sending} disabled={commentSending} onClick={isParticipant ? () => void cancel() : () => join()}>
                     {isParticipant ? t('Cancel participation') : t('Participate in this event')}
                 </Button>
             ) : (

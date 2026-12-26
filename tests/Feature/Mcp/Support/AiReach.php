@@ -222,6 +222,9 @@ final class AiReach
             'open_date_comment' => 'date_note',
             'application_deadline' => 'application_deadline',
             'capacity' => 'capacity',
+            'slots.id' => 'slots',
+            'slots.name' => 'slots',
+            'slots.capacity' => 'slots',
             // Answering a message names its author; a tool names nobody else (docs/internals/mcp.md, "Answering someone").
             'mentions.member_id' => WithoutAi::LeftToThePerson,
             'mentions.offset' => WithoutAi::PartOfAnother,

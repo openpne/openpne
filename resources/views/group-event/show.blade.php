@@ -82,6 +82,9 @@
             @endif
         </table>
     </x-classic.parts>
+    @if ($slots !== [])
+        @include('group-event._slots')
+    @endif
     {{-- showSuccess.php puts the Edit button after the box, not inside it. --}}
     @if ($canEdit)
         <div class="operation">
@@ -193,7 +196,7 @@
                         @if (! $isClosed && ! $isExpired)
                             @if ($isParticipant)
                                 <li><input type="submit" name="cancel" class="input_submit" value="{{ __('Cancel participation') }}"></li>
-                            @elseif (! $isFull)
+                            @elseif (! $isFull && $slots === [])
                                 <li><input type="submit" name="participate" class="input_submit" value="{{ __('Participate in this event') }}"></li>
                             @endif
                         @endif
