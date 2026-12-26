@@ -16,7 +16,8 @@ To hand the job over, a person gives the agent this:
 **Stop and ask the person** before you stop the site (step 6), when a change of the site and a change
 of the release cannot both be kept, and when a release asks for a choice that is theirs. Never print
 `.env`, copy it off the server or commit it, and do the same for the database and `storage/`: they
-hold the site's keys and its members' data.
+hold the site's keys and its members' data. An agent that is not to reach that data at all works off the server
+([ai-help-without-members-data.md](ai-help-without-members-data.md#updating-or-changing-the-source)).
 
 ## 1. Learn what you are updating
 

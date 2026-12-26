@@ -35,10 +35,10 @@ class IssueMcpToken
      * @throws AiAccountActionException
      * @throws AuthenticationException
      */
-    public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null, bool $messages = true): NewAccessToken
+    public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null, bool $messages = true, bool $settingsOnly = false): NewAccessToken
     {
         $selector = $member instanceof Member ? MemberSelector::of($member) : $member;
-        $abilities = McpAbilities::granted($readOnly, $messages);
+        $abilities = $settingsOnly ? McpAbilities::settingsOnly() : McpAbilities::granted($readOnly, $messages);
 
         return DB::transaction(function () use ($selector, $abilities, $session, $grant): NewAccessToken {
             if ($session !== null) {

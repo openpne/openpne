@@ -1,6 +1,7 @@
 #!/usr/bin/env php
 <?php
 
+use App\SiteReport\FailedStart;
 use Illuminate\Foundation\Application;
 use Symfony\Component\Console\Input\ArgvInput;
 
@@ -12,6 +13,12 @@ require __DIR__.'/vendor/autoload.php';
 // Bootstrap Laravel and handle the command...
 /** @var Application $app */
 $app = require_once __DIR__.'/bootstrap/app.php';
+
+// Its output is made to be handed on, and what is printed of a failed start quotes the settings.
+if (in_array('openpne:report', $_SERVER['argv'] ?? [], true) && ($failed = FailedStart::of($app)) !== null) {
+    echo $failed;
+    exit(1);
+}
 
 $status = $app->handleCommand(new ArgvInput);
 

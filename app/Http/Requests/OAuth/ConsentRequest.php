@@ -12,6 +12,7 @@ use App\Models\Member;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -52,7 +53,15 @@ class ConsentRequest extends FormRequest
             'name' => ['exclude_unless:actor,new', ...MemberNameRules::rules()],
             'read_only' => ['sometimes', 'boolean'],
             'messages' => ['sometimes', 'boolean'],
+            // Only an AI account proposes, so a person's own connection would have nothing to do with it.
+            'settings_only' => ['sometimes', 'boolean', Rule::when($this->input('actor') === 'self', ['declined'])],
         ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return ['settings_only.declined' => __('Only an AI account can be connected for the site settings only.')];
     }
 
     /** @return 'self'|'new'|int */
@@ -66,7 +75,7 @@ class ConsentRequest extends FormRequest
     /** @return array<string, mixed> */
     public function choice(): array
     {
-        return $this->only(['actor', 'name', 'read_only', 'messages']);
+        return $this->only(['actor', 'name', 'read_only', 'messages', 'settings_only']);
     }
 
     public function reauthAgain(): ValidationException

@@ -48,9 +48,9 @@ password is still the owner's ([`SessionCredential`](../../app/Auth/SessionCrede
 person's own account gets a token a third way, by signing in from the client itself ("Signing in
 from a client" below): by their consent on a screen, never by a pasted credential.
 
-Four abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)):
+Five abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)):
 
-- **`mcp:read` gates the endpoint.** A token minted for some other purpose cannot list the tools, so
+- **`mcp:read` gates the endpoint**, and `mcp:settings` opens it for less ([below](#the-settings-alone)). A token minted for some other purpose cannot list the tools, so
   it learns nothing about what is here.
 - **`mcp:write` gates each tool that writes**, checked inside the tool (a tool marked `#[Writes]`
   calls `McpTool::refuseMissingWrite()` before it reads an argument). That is what makes
@@ -91,6 +91,26 @@ take both; a password change or reset takes the member's own OAuth grants (a con
 with the old password) and the tokens of the AI accounts they own, and leaves a personal token
 minted for the person by the operator in place.
 
+### The settings alone
+
+A site whose members' posts are not to reach an AI can still have one help with the settings. A token with **`mcp:settings` and
+without `mcp:read`** is offered the tools marked `#[WithSettingsOnly]` and no other, whatever else its account may do: `list-settings`,
+`propose-setting-change` and `list-proposals`, which then leaves out the proposals about posts, as those quote them. `mcp:write` goes with it, since a proposal is a write.
+
+- **What is not marked is not there.** The server drops every tool without the mark before the library sees it, a tool the site
+  added included, and with them all resources, prompts and skills, and `McpTool::shouldRegister()` asks the same. The events of [ai-calls.md](ai-calls.md) need `mcp:member`, which such a token lacks.
+  `ToolDeclarationTest` holds the list of the marked ones and calls every other by name.
+- **A marked tool answers nothing a member wrote or that says who the members are.** `list-proposals` leaves out the explanations and texts of proposals, as a fuller
+  connection of the same account may have quoted a member there. What administrators wrote into a setting, such as the
+  terms or a notice, it does show.
+- **It is an AI account's**, since only one can be let propose ([ai-proposals.md](ai-proposals.md#who-proposes)). Its tools are
+  listed before an administrator lets it and then answer with what is missing, so that the order of the two steps does not matter.
+- **It is told so**: its `initialize` answers instructions of its own, not those that lead to the posts.
+- It is chosen on the consent screen and beside an AI account's token, where the owner is an administrator or an
+  administrator lets one of their AI accounts propose about the settings, and by `openpne:mcp:token --settings-only`. The offer is no gate: it is less than anyone may give.
+
+The limit is the token's, not the account's: another token of the same account reaches what that one was granted.
+
 ## Signing in from a client
 
 A client that cannot carry a pasted header signs in instead: `/mcp` is an OAuth 2.1 resource server
@@ -127,7 +147,7 @@ offers the AI accounts they own — or creating one there, under the site's usua
 and, as the other choice, themselves; approving spends an identity check made for this screen
 ([security.md](security.md), "AI account access tokens"). A token so minted names that member as
 its subject and is, from the endpoint's side, indistinguishable from a personal one: it carries
-`mcp:read`, `mcp:member`, `mcp:write` unless *read-only* was ticked, and `mcp:messages` as chosen, which is why the gate reads both kinds
+`mcp:read`, `mcp:member`, `mcp:write` unless *read-only* was ticked, and `mcp:messages` as chosen, or for the settings alone `mcp:settings` and `mcp:write`, which is why the gate reads both kinds
 alike ([`ApproveController`](../../app/Mcp/OAuth/ApproveController.php)). `mcp:use` is the one scope
 the client asks for; the abilities are granted by the screen, so a client naming `mcp:write` in
 its request gains nothing by it. The screen is never skipped for a client the person connected

@@ -15,6 +15,7 @@ use App\Admin\Http\MembersController;
 use App\Admin\Http\OperationHistoryController;
 use App\Admin\Http\ProposalsController;
 use App\Admin\Http\SettingsController;
+use App\Admin\Http\SiteReportController;
 use App\Admin\Http\SurfaceModeController;
 use App\Admin\Members\MemberOperation;
 use App\Auth\PassportKeys;
@@ -269,6 +270,7 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
     });
     Route::get('/admin/cache-tools', [CacheToolsController::class, 'show'])->name('admin.cache_tools');
     Route::post('/admin/cache-tools/clear', [CacheToolsController::class, 'clear'])->name('admin.cache_tools.clear');
+    Route::get('/admin/site-report', SiteReportController::class)->name('admin.site_report');
     Route::put('/admin/sns-base-settings/surface-mode', SurfaceModeController::class)->name('admin.surface_mode');
 });
 

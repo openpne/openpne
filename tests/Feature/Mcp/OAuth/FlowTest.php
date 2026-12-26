@@ -225,6 +225,50 @@ class FlowTest extends OAuthTestCase
         $this->assertEqualsCanonicalizing($tools, $offered->filter(fn (string $name): bool => str_contains($name, 'direct-message') || str_contains($name, 'conversation'))->values()->all());
     }
 
+    public function test_an_ai_account_can_be_connected_for_the_settings_alone(): void
+    {
+        $viewer = $this->createAdmin();
+        $aiAccount = Member::factory()->aiAccount($viewer)->create();
+
+        // read_only from a form without scripts, where both boxes are there to tick.
+        $tokens = $this->connect($viewer, ['actor' => 'ai:'.$aiAccount->getKey(), 'settings_only' => '1', 'read_only' => '1']);
+        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::SETTINGS, McpAbilities::WRITE], Passport::token()->newQuery()->sole()->scopes);
+
+        $renewed = $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $tokens['client_id'], 'refresh_token' => $tokens['refresh_token'], 'scope' => 'mcp:use mcp:read'])->assertOk()->json();
+        $this->rpc($renewed['access_token'], 'tools/list')->assertSee('"name":"list-settings"', false)->assertDontSee('"name":"list-diaries"', false);
+
+        $this->freshRequestState();
+        $this->actingAs($viewer, 'member')->get('/member/config')->assertInertia(fn ($page) => $page
+            ->where('form.connections.items.0.settingsOnly', true)->where('form.connections.items.0.older', false)->where('form.connections.items.0.readOnly', false));
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->get('/member/config?category=ai')->assertSee('Site settings only');
+    }
+
+    public function test_a_person_is_not_connected_for_the_settings_alone(): void
+    {
+        $viewer = $this->createAdmin();
+        $client = $this->registerClient();
+        [, $challenge] = $this->pkce();
+
+        $this->consent($viewer, $this->authorizeUrl($client['client_id'], $challenge), ['actor' => 'self', 'settings_only' => '1'])->assertSessionHasErrors('settings_only');
+        $this->assertSame(0, Passport::authCode()->newQuery()->count());
+    }
+
+    public function test_the_settings_alone_are_offered_to_whom_they_concern(): void
+    {
+        $offered = function (Member $viewer): bool {
+            $client = $this->registerClient();
+            [, $challenge] = $this->pkce();
+
+            return $this->logInMember($viewer)->get($this->authorizeUrl($client['client_id'], $challenge))->assertOk()->inertiaPage()['props']['offersSettingsOnly'];
+        };
+        $member = Member::factory()->create();
+        $this->assertFalse($offered($member));
+        Member::factory()->aiAccount($member)->create()->forceFill(['proposes_settings_since' => now()])->save();
+        $this->assertTrue($offered($member));
+        $this->assertTrue($offered($this->createAdmin()));
+    }
+
     public function test_an_ai_account_has_its_own_messages_without_being_asked(): void
     {
         $viewer = Member::factory()->create();

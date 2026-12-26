@@ -73,7 +73,7 @@ vi.mock('@inertiajs/react', async () => {
 });
 
 const shared = { locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null }, auth: { user: { id: 1, name: 'Rin' } } };
-const token = { id: 5, readOnly: true, older: false, createdAt: '2026-12-01T00:00:00+09:00', lastUsedAt: null };
+const token = { id: 5, readOnly: true, settingsOnly: false, older: false, createdAt: '2026-12-01T00:00:00+09:00', lastUsedAt: null };
 
 interface Posted {
     url: string;
@@ -108,7 +108,7 @@ beforeEach(() => {
             account: { id: 7, name: 'Helper', imageUrl: null, avatarColor: null, isAi: true },
             selfIntroduction: null,
             groups: null,
-            tokens: { tokens: [token], mcpEnabled: true, connections: 0 },
+            tokens: { tokens: [token], mcpEnabled: true, connections: 0, offersSettingsOnly: true },
             calls: { brief: 'For the AI', destination: null, subscriptions: [], byAi: false, hearing: [], recent: [] },
             reauth: { password: true, totp: false, totpPaused: false, passkey: true, recoveryCodes: true },
         },
@@ -157,6 +157,22 @@ test('issuing checks identity for this account, then sends the grant with the re
     expect(posted).toHaveLength(1);
     expect(posted[0]).toMatchObject({ url: '/member/config/ai/7/tokens', body: { read_only: true, reauth_grant: 'g1' }, headers: { Accept: 'application/json' } });
     expect(inertia.sent).toEqual([]);
+});
+
+test('a token for the settings alone is asked for by itself', async () => {
+    renderWithProviders(<AiAccountShow />);
+    fireEvent.click(screen.getByRole('button', { name: 'Issue a token' }));
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+    fireEvent.click(screen.getByText('Read-only: it can read but not post'));
+    fireEvent.click(screen.getByText(/^Site settings only/));
+    expect(screen.getByText(/once an administrator chooses/)).toBeTruthy();
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Issue a token' }));
+    });
+
+    expect(posted[0]?.body).toMatchObject({ read_only: false, settings_only: true });
 });
 
 test('the minted token and its message come from the answer, and only the list is fetched again', async () => {

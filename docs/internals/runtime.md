@@ -492,6 +492,24 @@ Where `openpne-data/` exists beside the release
 stay unserved even where a host serves the release's parent, and requires it closed to other users
 with the release's top `.htaccess` in it.
 
+### Report for an AI
+
+`php artisan openpne:report` prints what someone who helps with the site needs, to be pasted to an AI by an operator who does not
+want it to see the members' data: versions, drivers, the settings that differ from the standard, the lines of the check, and the
+errors of the last week. *System → Report for an AI* in the admin panel shows the same without what needs a program, a file's mode or the web.
+[`SiteReport`](../../app/SiteReport/SiteReport.php) builds it. Everything is left out unless something decided to show it:
+
+- **A line of the check** keeps its words, and each of its values is shown as [`Shown::PLACEHOLDERS`](../../app/SiteReport/Shown.php) says:
+  an address and a host name never, a path by its place in the site, the words of a server or library by their error number
+  alone. A placeholder without an entry is left out, and `SiteReportTest` fails for it. `openpne:check` itself prints all of these.
+- **A setting** shows the value of a switch, a number or a choice, and of a text only that there is one.
+- **An error** ([`LoggedErrors`](../../app/SiteReport/LoggedErrors.php)) is its class, its number, and the lines of the site's own code it
+  passed. Its message is not read into the report: a failed query quotes what a member wrote. As such a text can also imitate a line of the log, a class is shown
+  only if the code has it, looked up without loading it, and a file only if it is there. The log of security events is not opened.
+- **A word of `.env`** is shown only if the software knows it: a host or a password can stand on the wrong line.
+- **A site that does not start**: Laravel would print the value that is wrong. `artisan` asks [`FailedStart`](../../app/SiteReport/FailedStart.php)
+  first, which starts the application itself and answers with the name set by the broken line of `.env`, or the error's class and place.
+
 ### Test mail
 
 "Send a test mail" on the mail template settings sends one to the administrator who presses it, through

@@ -77,7 +77,7 @@ MySQL or MariaDB, a web server, and a way to run queued work. The site needs a h
 own, which a subdomain such as `sns.example.com` can be: under a path such as
 `https://example.com/sns/`, the Modern pages do not work. Where a release has an archive, installing from
 it needs neither Composer nor Node.js on the server. A release without one, or a site that will
-carry changes of its own, is installed from its tag, which needs both. Moving from one release to the next is [docs/updating.md](docs/updating.md); an AI agent can do it, on a site that changed the source too ([docs/updating-with-an-agent.md](docs/updating-with-an-agent.md)).
+carry changes of its own, is installed from its tag, which needs both. Moving from one release to the next is [docs/updating.md](docs/updating.md); an AI agent can do it, on a site that changed the source too ([docs/updating-with-an-agent.md](docs/updating-with-an-agent.md)). How to have an AI help with a site without showing it members' data is [docs/ai-help-without-members-data.md](docs/ai-help-without-members-data.md).
 
 On a shared host, a rental server where you sign in over SSH and the host runs the web server,
 [docs/installing-on-a-shared-host.md](docs/installing-on-a-shared-host.md) is the shorter way: a

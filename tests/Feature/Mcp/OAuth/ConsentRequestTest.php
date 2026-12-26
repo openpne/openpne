@@ -489,7 +489,7 @@ class ConsentRequestTest extends OAuthTestCase
 
         $this->show($form['request'])->assertOk()->assertInertia(fn ($page) => $page
             ->where('grant.id', $form['reauth_grant'])
-            ->where('choice', ['actor' => 'new', 'name' => '', 'readOnly' => true, 'messages' => false]));
+            ->where('choice', ['actor' => 'new', 'name' => '', 'readOnly' => true, 'messages' => false, 'settingsOnly' => false]));
         $this->assertArrayHasKey('code', $this->redirectQuery($this->post('/oauth/authorize', $form + ['actor' => 'new', 'name' => 'Scout'])));
     }
 

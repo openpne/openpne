@@ -379,6 +379,9 @@ php artisan up
 
 ## When something goes wrong
 
+To ask an AI, or anyone else, give them the output of `php artisan openpne:report`, which leaves out what members wrote
+([ai-help-without-members-data.md](ai-help-without-members-data.md)). The log and `openpne:check` do not.
+
 - **`Composer detected issues in your platform`**: the command ran on a PHP older than 8.5. Use 8.5 or
   8.6, as [step 1](#1-check-the-php-of-the-command-line) says.
 - **Every page answers 403**: the document root is `site`, not `site/public`, or the web server does

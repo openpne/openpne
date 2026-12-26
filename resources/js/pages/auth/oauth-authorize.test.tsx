@@ -48,7 +48,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-function renderPage(grant: { id: string; expiresIn: number } | null, actor: string | null = null, accounts: { id: number; name: string; isAi: boolean }[] = [], readOnly = false) {
+function renderPage(grant: { id: string; expiresIn: number } | null, actor: string | null = null, accounts: { id: number; name: string; isAi: boolean }[] = [], readOnly = false, offersSettingsOnly = false) {
     renderWithProviders(
         <OAuthAuthorize
             client={{ name: 'Claude', host: 'client.example' }}
@@ -57,8 +57,9 @@ function renderPage(grant: { id: string; expiresIn: number } | null, actor: stri
             consentRequest={'a'.repeat(40)}
             grant={grant}
             reauth={{ password: true, totp: false, totpPaused: false, passkey: true, recoveryCodes: false }}
-            choice={{ actor, name: '', readOnly, messages: false }}
+            choice={{ actor, name: '', readOnly, messages: false, settingsOnly: false }}
             offersMessages
+            offersSettingsOnly={offersSettingsOnly}
             csrfToken="csrf"
         />,
     );
@@ -107,6 +108,27 @@ test('closing the dialog that asked again sends nothing, and the choice waits fo
     connect();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ reauth_grant: 'g1', read_only: '1' });
+});
+
+test('the settings alone are for an AI account, in place of read-only', () => {
+    const settingsOnly = /^Site settings only/;
+    renderPage({ id: 'g0', expiresIn: 300 }, null, [{ id: 2, name: 'Helper', isAi: true }], false, true);
+    fireEvent.click(screen.getByLabelText(READ_ONLY));
+    fireEvent.click(screen.getByLabelText(settingsOnly));
+    expect(screen.queryByLabelText(READ_ONLY)).toBeNull();
+    connect();
+    cleanup();
+
+    renderPage({ id: 'g0', expiresIn: 300 }, null, [{ id: 2, name: 'Helper', isAi: true }], true, true);
+    fireEvent.click(screen.getByLabelText(settingsOnly));
+    fireEvent.click(screen.getByLabelText(/^As yourself/));
+    expect(screen.queryByLabelText(settingsOnly)).toBeNull();
+    connect();
+
+    expect(sent[0]).toMatchObject({ actor: 'ai:2', settings_only: '1' });
+    expect(sent[0]).not.toHaveProperty('read_only');
+    expect(sent[1]).toMatchObject({ actor: 'self', read_only: '1' });
+    expect(sent[1]).not.toHaveProperty('settings_only');
 });
 
 test('with no AI account on offer, the first check leaves focus on the read-only choice', async () => {

@@ -25,6 +25,7 @@ class McpTokenCommand extends Command
         {--id= : The member id, for an account that has no email address}
         {--read-only : Issue a token that may read but not write}
         {--without-messages : Issue a token that does not reach the direct messages}
+        {--settings-only : Issue a token for an AI account that reaches the settings of the site and nothing a member wrote}
         {--revoke : Delete the member MCP tokens instead of issuing one}';
 
     protected $description = 'Issue or revoke a member MCP access token';
@@ -50,8 +51,16 @@ class McpTokenCommand extends Command
             return self::FAILURE;
         }
 
+        if ($this->option('settings-only') && (! $member->isAiAccount() || $this->option('read-only'))) {
+            $this->error($member->isAiAccount()
+                ? 'A token for the settings alone changes nothing by itself: leave out --read-only.'
+                : 'Only an AI account can propose changes of the settings: name one by --id.');
+
+            return self::FAILURE;
+        }
+
         try {
-            $token = $issue($selector, (bool) $this->option('read-only'), messages: ! $this->option('without-messages'));
+            $token = $issue($selector, (bool) $this->option('read-only'), messages: ! $this->option('without-messages'), settingsOnly: (bool) $this->option('settings-only'));
         } catch (AiAccountActionException $e) {
             $this->error($this->failureMessage($member, $e->reason));
 

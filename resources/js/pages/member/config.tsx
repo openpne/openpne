@@ -62,6 +62,7 @@ interface Connection {
     actor: { id: number; name: string; isAi: boolean } | null;
     readOnly: boolean;
     withoutMessages: boolean;
+    settingsOnly: boolean;
     /** Granted before the tools that comment, react and edit, which it does not reach. */
     older: boolean;
     lastRenewedAt: string | null;
@@ -434,6 +435,7 @@ export default function MemberConfig() {
                                                 <AiChip isAi />
                                             </>
                                         )}
+                                        {c.settingsOnly && ` · ${t('Site settings only')}`}
                                         {c.readOnly && ` · ${t('Read-only')}`}
                                         {c.withoutMessages && ` · ${t('Without direct messages')}`}
                                         {c.older && ` · ${t('Connect again to use the newer tools')}`}

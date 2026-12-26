@@ -44,6 +44,7 @@ final class Connections
                     'readOnly' => $tokens->every(fn (Token $token): bool => ! in_array(McpAbilities::WRITE, (array) $token->scopes, true)),
                     'withoutMessages' => (int) $latest->user_id === (int) $viewer->getKey()
                         && $tokens->every(fn (Token $token): bool => McpAbilities::leavesMessagesOut((array) $token->scopes)),
+                    'settingsOnly' => $tokens->every(fn (Token $token): bool => McpAbilities::areSettingsOnly((array) $token->scopes)),
                     'older' => McpAbilities::isOlderGrant((array) $latest->scopes),
                     'lastRenewedAt' => $latest->created_at?->toIso8601String(),
                 ];

@@ -23,9 +23,11 @@ type Props = {
     grant: { id: string; expiresIn: number } | null;
     reauth: ReauthState;
     /** What the person chose before a refusal drew the screen again. */
-    choice: { actor: string | null; name: string; readOnly: boolean; messages: boolean };
+    choice: { actor: string | null; name: string; readOnly: boolean; messages: boolean; settingsOnly: boolean };
     /** Whether the site has direct messages to ask about. */
     offersMessages: boolean;
+    /** Whether to ask an administrator, or the owner of an AI account that proposes, about the settings alone. */
+    offersSettingsOnly: boolean;
     csrfToken: string;
 };
 
@@ -33,7 +35,7 @@ const NEW = 'new';
 
 // Two native forms rather than useForm: both answers are a redirect to the client's own origin,
 // which the page must follow as a navigation.
-export default function OAuthAuthorize({ client, actors, authToken, consentRequest, grant: passed, reauth, choice, offersMessages, csrfToken }: Props) {
+export default function OAuthAuthorize({ client, actors, authToken, consentRequest, grant: passed, reauth, choice, offersMessages, offersSettingsOnly, csrfToken }: Props) {
     const t = useT();
     const { flash, errors } = usePage<PageProps>().props;
     const hasAccounts = actors.aiAccounts.length > 0;
@@ -49,6 +51,7 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
     const [dialog, setDialog] = useState<{ open: boolean; notice: string | null }>({ open: refusal !== null, notice: refusal });
     const [readOnly, setReadOnly] = useState(choice.readOnly);
     const [messages, setMessages] = useState(choice.messages);
+    const [settingsOnly, setSettingsOnly] = useState(choice.settingsOnly);
     const [submitting, setSubmitting] = useState(false);
     const firstField = useRef<HTMLInputElement>(null);
     const approve = useRef<HTMLFormElement>(null);
@@ -62,6 +65,7 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
         }
     }, [grant]);
     const actor = kind === 'self' ? 'self' : account;
+    const withSettingsOnly = kind === 'ai' && offersSettingsOnly && settingsOnly;
     const title = t('Connect :host', { host: client.host });
 
     return (
@@ -158,14 +162,33 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
 
                     {!offersAi && <p className="text-sm text-foreground">{t('Under your name it reads, posts, comments, reacts, edits your posts, votes, joins events and changes the calendars of your %communities%. What the AI does counts as yours.')}</p>}
 
-                    <CheckboxField
-                        name="read_only"
-                        value="1"
-                        checked={readOnly}
-                        onChange={(e) => setReadOnly(e.target.checked)}
-                        label={t('Read-only: it can read but not post')}
-                        ref={offersAi ? undefined : firstField}
-                    />
+                    {kind === 'ai' && offersSettingsOnly && (
+                        <div className="space-y-1">
+                            <CheckboxField
+                                name="settings_only"
+                                value="1"
+                                checked={settingsOnly}
+                                onChange={(e) => setSettingsOnly(e.target.checked)}
+                                label={t('Site settings only: it reads the settings and proposes changes, and cannot read posts or members')}
+                                error={errors.settings_only}
+                            />
+                            {settingsOnly && (
+                                <p className="pl-6 text-xs text-muted-foreground">
+                                    {t('It can start once an administrator chooses “Let it propose changes of the settings” for this AI account in the member list.')}
+                                </p>
+                            )}
+                        </div>
+                    )}
+                    {!withSettingsOnly && (
+                        <CheckboxField
+                            name="read_only"
+                            value="1"
+                            checked={readOnly}
+                            onChange={(e) => setReadOnly(e.target.checked)}
+                            label={t('Read-only: it can read but not post')}
+                            ref={offersAi ? undefined : firstField}
+                        />
+                    )}
                     {kind === 'self' && offersMessages && (
                         <CheckboxField
                             name="messages"

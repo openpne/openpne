@@ -26,6 +26,7 @@ import ProfileFormPage from '@/admin/pages/profile-form';
 import ProposalsPage from '@/admin/pages/proposals';
 import ReactionFormPage from '@/admin/pages/reaction-form';
 import SettingsPage from '@/admin/pages/settings';
+import SiteReportPage from '@/admin/pages/site-report';
 import StickerFormPage from '@/admin/pages/sticker-form';
 import ThemeSettingsPage from '@/admin/pages/theme-settings';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
@@ -60,6 +61,7 @@ const pages = {
     posts: PostsPage,
     proposals: ProposalsPage,
     settings: SettingsPage,
+    'site-report': SiteReportPage,
     items: ItemsPage,
     'navigation-form': NavigationFormPage,
     'gadget-form': GadgetFormPage,
