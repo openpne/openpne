@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\GroupEvent\Data;
 
+use Illuminate\Support\Str;
+
 /** One slot as the event form sends it; without an id, or with one the event does not have, a new one. */
 final readonly class SlotData
 {
@@ -17,7 +19,7 @@ final readonly class SlotData
     {
         return array_map(static fn (array $row): self => new self(
             id: isset($row['id']) ? (int) $row['id'] : null,
-            name: trim($row['name']),
+            name: Str::trim($row['name']),
             capacity: isset($row['capacity']) && $row['capacity'] !== '' ? (int) $row['capacity'] : null,
         ), array_values($rows));
     }

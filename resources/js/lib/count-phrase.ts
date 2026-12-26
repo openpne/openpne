@@ -78,3 +78,7 @@ export function newPostsPhrase(t: Translate, count: number, more: boolean): stri
 
     return count === 1 ? t('1 new post') : t(':count new posts', { count });
 }
+
+export function takingPartPhrase(t: Translate, count: number): string {
+    return count === 1 ? t('1 taking part') : t(':count taking part', { count });
+}

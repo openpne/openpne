@@ -9,6 +9,7 @@ use App\Http\Requests\GroupEvent\StoreEventRequest;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 
@@ -50,7 +51,7 @@ trait TakesArrangements
                 'id' => $slot['slot_id'] ?? null,
                 ...array_diff_key($slot, ['slot_id' => 0]),
                 // The form's fields come trimmed.
-                ...(is_string($slot['name'] ?? null) ? ['name' => trim($slot['name'])] : []),
+                ...(is_string($slot['name'] ?? null) ? ['name' => Str::trim($slot['name'])] : []),
             ] : $slot, $slots);
         }
 
