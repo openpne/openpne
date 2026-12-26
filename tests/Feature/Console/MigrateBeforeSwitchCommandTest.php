@@ -70,9 +70,36 @@ class MigrateBeforeSwitchCommandTest extends TestCase
         $this->assertFalse(Schema::hasTable('switch_new'));
     }
 
-    private function write(string $name, ?string $mark, string $up): void
+    public function test_a_mark_on_a_named_class_counts(): void
+    {
+        file_put_contents($this->directory.'/2999_01_01_000001_drop_switch_old.php', "<?php\nclass DropSwitchOld extends Illuminate\\Database\\Migrations\\Migration implements \\".RunsAfterTheSwitch::class." { public function up(): void { Illuminate\\Support\\Facades\\Schema::drop('switch_old'); } }\n");
+
+        $this->artisan('openpne:migrate-before-switch')->assertSuccessful();
+        $this->assertTrue(Schema::hasTable('switch_old'));
+    }
+
+    public function test_a_migration_that_migrate_skips_does_not_count(): void
+    {
+        $this->write('2999_01_01_000001_turn', NeedsTheSiteDown::class, '', 'public function shouldRun(): bool { return false; }');
+
+        $this->artisan('openpne:migrate-before-switch')->assertSuccessful();
+    }
+
+    public function test_a_new_release_without_the_sites_sqlite_file_is_told_to_name_it(): void
+    {
+        config(['database.connections.switch_missing' => ['driver' => 'sqlite', 'database' => $this->directory.'/none.sqlite', 'prefix' => '']]);
+        $default = config('database.default');
+        DB::setDefaultConnection('switch_missing');
+        try {
+            $this->artisan('openpne:migrate-before-switch')->expectsOutputToContain('DB_DATABASE=')->assertFailed();
+        } finally {
+            DB::setDefaultConnection($default);
+        }
+    }
+
+    private function write(string $name, ?string $mark, string $up, string $more = ''): void
     {
         $implements = $mark === null ? '' : ' implements \\'.$mark;
-        file_put_contents("{$this->directory}/{$name}.php", "<?php\nuse Illuminate\\Support\\Facades\\Schema;\nreturn new class extends Illuminate\\Database\\Migrations\\Migration{$implements} { public function up(): void { {$up} } };\n");
+        file_put_contents("{$this->directory}/{$name}.php", "<?php\nuse Illuminate\\Support\\Facades\\Schema;\nreturn new class extends Illuminate\\Database\\Migrations\\Migration{$implements} { {$more} public function up(): void { {$up} } };\n");
     }
 }

@@ -6,8 +6,12 @@ namespace App\Console\Commands;
 
 use App\Database\NeedsTheSiteDown;
 use App\Database\RunsAfterTheSwitch;
+use Closure;
 use Illuminate\Console\Command;
+use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Migrations\Migrator;
+use Illuminate\Database\SQLiteDatabaseDoesNotExistException;
+use Illuminate\Support\Facades\DB;
 
 /** Run from the new release's directory while the last release still serves the site. */
 class MigrateBeforeSwitchCommand extends Command
@@ -27,16 +31,24 @@ class MigrateBeforeSwitchCommand extends Command
 
     public function handle(Migrator $migrator): int
     {
-        if (! $migrator->repositoryExists()) {
-            $this->error('The database holds no site yet.');
+        try {
+            // Asked for first: a query wraps the exception.
+            DB::connection()->getPdo();
+            if (! $migrator->repositoryExists()) {
+                $this->error('The database holds no site yet.');
+
+                return self::FAILURE;
+            }
+        } catch (SQLiteDatabaseDoesNotExistException $e) {
+            $this->error("There is no database at {$e->path}.");
+            $this->line('A release that is not in place yet does not hold the site\'s SQLite database. Name the one the site uses, not a copy:');
+            $this->line('DB_DATABASE=/path/to/site/database/database.sqlite php artisan openpne:migrate-before-switch');
 
             return self::FAILURE;
         }
 
-        $files = $migrator->getMigrationFiles([database_path('migrations'), ...$migrator->paths()]);
         $before = $after = $down = [];
-        foreach (array_diff_key($files, array_flip($migrator->getRepository()->getRan())) as $name => $path) {
-            $migration = require $path;
+        foreach ($this->pending($migrator) as $name => [$path, $migration]) {
             if ($migration instanceof NeedsTheSiteDown || in_array($name, self::NEED_THE_SITE_DOWN, true)) {
                 $down[] = $name;
             } elseif ($migration instanceof RunsAfterTheSwitch) {
@@ -73,6 +85,28 @@ class MigrateBeforeSwitchCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * As `migrate` finds and loads them, which it keeps to itself: the order of the paths decides between two files
+     * of one name, and a migration may be a named class.
+     *
+     * @return array<string, array{string, object}>
+     */
+    private function pending(Migrator $migrator): array
+    {
+        return Closure::bind(function (): array {
+            $files = $this->getMigrationFiles([...$this->paths(), database_path('migrations')]);
+            $pending = [];
+            foreach ($this->pendingMigrations($files, $this->getRepository()->getRan()) as $path) {
+                $migration = $this->resolvePath($path);
+                if (! $migration instanceof Migration || $migration->shouldRun()) {
+                    $pending[$this->getMigrationName($path)] = [$path, $migration];
+                }
+            }
+
+            return $pending;
+        }, $migrator, Migrator::class)();
     }
 
     /** @param  list<string>  $names */
