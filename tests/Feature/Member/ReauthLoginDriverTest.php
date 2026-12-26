@@ -80,7 +80,7 @@ class ReauthLoginDriverTest extends TestCase
 
         foreach ($response->headers->getCookies() as $cookie) {
             $name = $cookie->getName();
-            if ($cookie->getExpiresTime() !== 0 && $cookie->getExpiresTime() < time()) {
+            if ($cookie->getExpiresTime() !== 0 && $cookie->getExpiresTime() < now()->getTimestamp()) {
                 unset($jar[$name]);
 
                 continue;

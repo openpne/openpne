@@ -50,7 +50,7 @@ class MemberMfaManagementTest extends TestCase
         config(['session.driver' => 'database']);
         DB::table('sessions')->insert([
             'id' => 'other-device-session', 'user_id' => $member->getKey(),
-            'payload' => base64_encode('{}'), 'last_activity' => time(),
+            'payload' => base64_encode('{}'), 'last_activity' => now()->getTimestamp(),
         ]);
     }
 
