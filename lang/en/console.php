@@ -63,6 +63,8 @@ return [
         'site_administrator_missing' => 'Nobody can open the admin panel, as no member who can sign in is an administrator: :php artisan openpne:admin:invite <email> for someone not yet registered, :php artisan openpne:admin:grant <email> for a member.',
         'db_unreadable' => 'The tables could not be read: :reason',
         'site_maintenance' => 'The site is closed for maintenance. :php artisan up opens it.',
+        'mcp_keys' => 'AI apps can sign in.',
+        'mcp_keys_missing' => 'Members cannot connect their own AI, as the site has no keys for it to sign in with. As the account the site runs as: :php artisan passport:keys',
         'site_optimized' => 'The settings and the routes are kept ready to use.',
         'site_not_optimized' => 'The settings and the routes are read anew for every page. :php artisan optimize makes every page cheaper. Run it again after a change to .env and after an update.',
         'tree_htaccess' => 'The site\'s top directory has its .htaccess.',
@@ -276,6 +278,7 @@ return [
     ],
 
     'install' => [
+        'no_keys' => 'The keys an AI app signs in with could not be made, so the site starts without them. Everything else works. "Let AI apps sign in" in docs/installing.md says how to add them later.',
         'db_url' => 'The database server is :server. DB_CONNECTION=:driver in :path matches it, but DB_URL there names the :live driver, which overrides DB_CONNECTION. Begin DB_URL with :driver://, then run this command again.',
         'db_url_other' => 'DB_CONNECTION is :driver in :path, but DB_URL there names the :live driver, which overrides it. Make both name the driver of your database (mysql, mariadb or sqlite), then run this command again.',
     ],

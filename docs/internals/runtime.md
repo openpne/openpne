@@ -73,7 +73,8 @@ later one without a mark: `MigrationOrderTest` holds that both orders end in the
 ## OAuth signing keys
 
 An AI client that signs in rather than pasting a token ([mcp.md](mcp.md), "Signing in from a
-client") needs the site to hold an RSA pair. `php artisan passport:keys` writes
+client") needs the site to hold an RSA pair. `openpne:install`, and `openpne:setup` through it, makes one where there is none,
+and goes on without where it cannot; `openpne:check` warns of a site without. `php artisan passport:keys` writes
 `storage/oauth-private.key` and `storage/oauth-public.key` (so `LARAVEL_STORAGE_PATH` relocates
 them with the rest); `PASSPORT_PRIVATE_KEY` and `PASSPORT_PUBLIC_KEY` carry the same pair in the
 environment instead. The command is OpenPNE's own (`App\Console\Commands\PassportKeysCommand`): Passport's

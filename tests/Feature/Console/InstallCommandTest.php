@@ -6,7 +6,9 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\FakesDatabaseServer;
 use Tests\TestCase;
@@ -60,6 +62,42 @@ class InstallCommandTest extends TestCase
             ->assertSuccessful();
 
         $this->assertSame($navigations, DB::table('navigations')->count());
+    }
+
+    public function test_it_makes_the_keys_ai_apps_sign_in_with_once(): void
+    {
+        $dir = $this->keysIn(sys_get_temp_dir().'/openpne-install-keys-'.bin2hex(random_bytes(6)));
+        mkdir($dir);
+
+        $this->artisan('openpne:install')->assertSuccessful();
+        $made = (string) file_get_contents($dir.'/oauth-private.key');
+        $this->assertStringContainsString('PRIVATE KEY', $made);
+
+        $this->artisan('openpne:install')->doesntExpectOutputToContain('already exist')->assertSuccessful();
+        $this->assertStringEqualsFile($dir.'/oauth-private.key', $made);
+    }
+
+    public function test_a_host_that_cannot_make_the_keys_is_installed_without_them(): void
+    {
+        putenv('LANG=en_US.UTF-8');
+        $this->keysIn(sys_get_temp_dir().'/openpne-install-keys-none');
+
+        $this->artisan('openpne:install')
+            ->expectsOutputToContain('The keys an AI app signs in with could not be made')
+            ->expectsOutputToContain('OpenPNE is installed.')
+            ->assertSuccessful();
+    }
+
+    private function keysIn(string $dir): string
+    {
+        $before = Passport::$keyPath;
+        $this->beforeApplicationDestroyed(function () use ($dir, $before): void {
+            Passport::$keyPath = $before;
+            File::deleteDirectory($dir);
+        });
+        Passport::loadKeysFrom($dir);
+
+        return $dir;
     }
 
     /** @return array<string, array{string, string}> */

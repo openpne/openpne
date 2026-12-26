@@ -63,6 +63,8 @@ return [
         'site_administrator_missing' => 'ログインできる管理者がいないので、誰も管理画面を開けません。まだ登録していない人は :php artisan openpne:admin:invite <メールアドレス>、登録済みのメンバーは :php artisan openpne:admin:grant <メールアドレス> で管理者にしてください。',
         'db_unreadable' => 'データベースのテーブルを読めませんでした: :reason',
         'site_maintenance' => 'サイトはメンテナンス中で、閉じています。:php artisan up で開きます。',
+        'mcp_keys' => 'AIのアプリがログインできます。',
+        'mcp_keys_missing' => 'AIのアプリがログインするときに使う鍵がないため、会員は自分のAIをつなげません。サイトを動かしているアカウントで :php artisan passport:keys を実行してください。',
         'site_optimized' => '設定とルートを読み込み済みの形で置いてあります。',
         'site_not_optimized' => '設定とルートを毎回読み直しています。:php artisan optimize を実行すると、どの画面も軽くなります。.env を直したときと更新したときは、もう一度実行してください。',
         'tree_htaccess' => 'サイトの一番上のフォルダに .htaccess があります。',
@@ -276,6 +278,7 @@ return [
     ],
 
     'install' => [
+        'no_keys' => 'AIのアプリがログインするときに使う鍵を作れなかったため、鍵なしで始めます。ほかの機能は使えます。後から加える方法は docs/installing.md の「Let AI apps sign in」にあります。',
         'db_url' => 'データベースのサーバーは :server です。:path の DB_CONNECTION=:driver は合っていますが、同じファイルの DB_URL は :live で接続する指定で、DB_CONNECTION より優先されます。DB_URL を :driver:// で始めてから、もう一度このコマンドを実行してください。',
         'db_url_other' => ':path の DB_CONNECTION は :driver ですが、同じファイルの DB_URL は :live で接続する指定で、こちらが優先されます。両方を、使うデータベースの driver(mysql、mariadb、sqlite のどれか)にそろえてから、もう一度このコマンドを実行してください。',
     ],

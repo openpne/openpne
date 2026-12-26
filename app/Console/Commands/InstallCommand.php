@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Auth\PassportKeys;
 use App\Database\DatabaseServer;
 use App\Database\DatabaseServerProbe;
 use Database\Seeders\InstallSeeder;
@@ -48,6 +49,11 @@ class InstallCommand extends Command
             return self::FAILURE;
         }
 
+        // An AI client signs in only where there are keys. A site works without them, so a host that cannot make them still has one.
+        if (! PassportKeys::present() && $this->call('passport:keys') !== self::SUCCESS) {
+            $this->warn(OutputFormatter::escape(CheckCommand::translate('install.no_keys', [], $this->locale())));
+        }
+
         $this->info('OpenPNE is installed. Next: php artisan openpne:admin:invite <email> prints the registration link for the first administrator.');
 
         return self::SUCCESS;
@@ -86,9 +92,13 @@ class InstallCommand extends Command
     /** @param array<string, string> $replace */
     private function refuse(string $key, array $replace): int
     {
-        $locale = CheckCommand::shellLocale() ?? (config('app.locale') === 'ja' ? 'ja' : 'en');
-        $this->error(OutputFormatter::escape(CheckCommand::translate($key, $replace, $locale)));
+        $this->error(OutputFormatter::escape(CheckCommand::translate($key, $replace, $this->locale())));
 
         return self::FAILURE;
+    }
+
+    private function locale(): string
+    {
+        return CheckCommand::shellLocale() ?? (config('app.locale') === 'ja' ? 'ja' : 'en');
     }
 }

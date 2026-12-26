@@ -222,58 +222,84 @@
                  another. Each row links to the account's page, which holds its groups and its
                  delete button. The create form is offered only while the site offers creation —
                  the list and the links stay whatever the setting says. --}}
-            <x-classic.parts id="member_config_ai" name="box" :title="__('AI accounts')">
-                <div class="body">
-                    <p>{{ __(':used of :limit used', ['used' => $ai['used'], 'limit' => $ai['limit']]) }}</p>
-                    @if ($ai['ownerShownFrom'] !== null)
-                        <p>{{ __('From :date, your name is shown as the owner on your AI accounts\' profiles.', ['date' => LocalizedDate::date(Carbon::parse($ai['ownerShownFrom']))]) }}</p>
-                    @endif
-                    @if (count($ai['accounts']) === 0)
-                        <p>{{ __('You have no AI accounts.') }}</p>
-                    @else
-                        <ul>
-                            @foreach ($ai['accounts'] as $account)
-                                <li>
-                                    <a href="{{ route('member.config.ai.show', ['member' => $account['id']]) }}">{{ $account['name'] }}</a>
-                                    — {{ $account['groupCount'] === 1 ? __('In 1 %community%') : __('In :count %communities%', ['count' => $account['groupCount']]) }}
-                                </li>
-                            @endforeach
-                        </ul>
-                    @endif
-                </div>
-            </x-classic.parts>
-            @if ($ai['canCreate'])
-                <x-classic.parts id="member_config_ai_create" name="form" :title="__('Create an AI account')">
-                    <form method="POST" action="{{ route('member.config.ai.store') }}">
-                        @csrf
-                        <table>
-                            <tr>
-                                <th><label for="ai_name">{{ __('Name') }}</label></th>
-                                <td>
-                                    <input type="text" id="ai_name" name="name" class="input_text" value="{{ old('name') }}">
-                                    @error('name')<p class="error" role="alert">{{ $message }}</p>@enderror
-                                </td>
-                            </tr>
-                        </table>
-                        <p>{{ __('It appears on this site as a member marked AI, and its profile will name you as the owner. It cannot sign in — you speak for it.') }}</p>
-                        <div class="operation">
-                            <ul class="moreInfo button">
-                                <li><input type="submit" class="input_submit" value="{{ __('Create') }}"></li>
+            @if ($ai !== null)
+                <x-classic.parts id="member_config_ai" name="box" :title="__('AI accounts')">
+                    <div class="body">
+                        <p>{{ __(':used of :limit used', ['used' => $ai['used'], 'limit' => $ai['limit']]) }}</p>
+                        @if ($ai['ownerShownFrom'] !== null)
+                            <p>{{ __('From :date, your name is shown as the owner on your AI accounts\' profiles.', ['date' => LocalizedDate::date(Carbon::parse($ai['ownerShownFrom']))]) }}</p>
+                        @endif
+                        @if (count($ai['accounts']) === 0)
+                            <p>{{ __('You have no AI accounts.') }}</p>
+                        @else
+                            <ul>
+                                @foreach ($ai['accounts'] as $account)
+                                    <li>
+                                        <a href="{{ route('member.config.ai.show', ['member' => $account['id']]) }}">{{ $account['name'] }}</a>
+                                        — {{ $account['groupCount'] === 1 ? __('In 1 %community%') : __('In :count %communities%', ['count' => $account['groupCount']]) }}
+                                    </li>
+                                @endforeach
                             </ul>
-                        </div>
-                    </form>
+                        @endif
+                    </div>
                 </x-classic.parts>
-            @elseif (! $ai['enabled'])
-                <x-classic.parts id="member_config_ai_disabled" name="box" :title="__('Create an AI account')">
-                    <div class="body">{{ __('This site is not offering new AI accounts right now. The ones you already have keep working.') }}</div>
-                </x-classic.parts>
-            @elseif ($ai['siteFull'])
-                <x-classic.parts id="member_config_ai_site_full" name="box" :title="__('Create an AI account')">
-                    <div class="body">{{ __('This site has as many AI accounts as it can hold.') }}</div>
-                </x-classic.parts>
-            @else
-                <x-classic.parts id="member_config_ai_limit" name="box" :title="__('Create an AI account')">
-                    <div class="body">{{ __('You already have as many AI accounts as this site allows.') }}</div>
+                @if ($ai['canCreate'])
+                    <x-classic.parts id="member_config_ai_create" name="form" :title="__('Create an AI account')">
+                        <form method="POST" action="{{ route('member.config.ai.store') }}">
+                            @csrf
+                            <table>
+                                <tr>
+                                    <th><label for="ai_name">{{ __('Name') }}</label></th>
+                                    <td>
+                                        <input type="text" id="ai_name" name="name" class="input_text" value="{{ old('name') }}">
+                                        @error('name')<p class="error" role="alert">{{ $message }}</p>@enderror
+                                    </td>
+                                </tr>
+                            </table>
+                            <p>{{ __('It appears on this site as a member marked AI, and its profile will name you as the owner. It cannot sign in — you speak for it.') }}</p>
+                            <div class="operation">
+                                <ul class="moreInfo button">
+                                    <li><input type="submit" class="input_submit" value="{{ __('Create') }}"></li>
+                                </ul>
+                            </div>
+                        </form>
+                    </x-classic.parts>
+                @elseif (! $ai['enabled'])
+                    <x-classic.parts id="member_config_ai_disabled" name="box" :title="__('Create an AI account')">
+                        <div class="body">{{ __('This site is not offering new AI accounts right now. The ones you already have keep working.') }}</div>
+                    </x-classic.parts>
+                @elseif ($ai['siteFull'])
+                    <x-classic.parts id="member_config_ai_site_full" name="box" :title="__('Create an AI account')">
+                        <div class="body">{{ __('This site has as many AI accounts as it can hold.') }}</div>
+                    </x-classic.parts>
+                @else
+                    <x-classic.parts id="member_config_ai_limit" name="box" :title="__('Create an AI account')">
+                        <div class="body">{{ __('You already have as many AI accounts as this site allows.') }}</div>
+                    </x-classic.parts>
+                @endif
+            @endif
+            @if ($connectAi !== null)
+                <x-classic.parts id="member_config_connect_ai" name="form" :title="__('Connect your AI')">
+                    <div class="body">
+                        <p>{{ __('An AI that can connect to MCP servers can read what you can see on this site, and post, reply and join events for you. On the way, a page of this site opens where you choose what it may do. You can let it only read.') }}</p>
+                        <p>{{ __('What it reads is sent to the service your AI runs on, including what other members wrote.') }}</p>
+                    </div>
+                    <table>
+                        <tr>
+                            <th><label for="connect_ai_brief">{{ __('For your AI') }}</label></th>
+                            <td>
+                                <textarea id="connect_ai_brief" class="input_textarea" rows="12" cols="50" readonly>{{ $connectAi['brief'] }}</textarea>
+                                <p>{{ __('Paste it to the AI you use. It tells you whether it can do this, and how to set it up.') }}</p>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th><label for="connect_ai_address">{{ __('Address of the MCP server') }}</label></th>
+                            <td>
+                                <input type="text" id="connect_ai_address" class="input_text" value="{{ $connectAi['address'] }}" readonly>
+                                <p>{{ __('Enter it where your AI asks for the address of an MCP server or a connector.') }}</p>
+                            </td>
+                        </tr>
+                    </table>
                 </x-classic.parts>
             @endif
             @if ($connections !== null && count($connections['items']) > 0)

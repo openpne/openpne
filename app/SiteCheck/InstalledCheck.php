@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\SiteCheck;
 
+use App\Auth\PassportKeys;
 use App\Console\ScheduleOffset;
 use App\Database\DatabaseServer;
 use App\Database\DatabaseServerProbe;
 use App\Models\Member;
+use App\Support\Feature;
 use Database\Seeders\InstallSeeder;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +17,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
+use Laravel\Passport\Passport;
 use Throwable;
 
 /** What the command line can tell about a site whose `.env` exists; never prints a secret's value. */
@@ -172,13 +175,29 @@ final class InstalledCheck
                 : Finding::fail('db.initial', 'db_initial_missing', ['php' => $this->php->word()]);
             // The tables these read are whole only then.
             if ($seeded && $pending === 0) {
-                $findings = [...$findings, $this->settings->siteName(), $this->settings->administratorAddress(), $this->administrator()];
+                $findings = [...$findings, $this->settings->siteName(), $this->settings->administratorAddress(), $this->administrator(), ...$this->signInKeys()];
             }
         } catch (Throwable $e) {
             $findings[] = Finding::unknown('db.migrations', 'db_unreadable', ['reason' => self::reason($e)]);
         }
 
         return $findings;
+    }
+
+    /**
+     * A pair this account may not read is the web server's own.
+     *
+     * @return list<Finding>
+     */
+    private function signInKeys(): array
+    {
+        if (! Feature::Mcp->enabled()) {
+            return [];
+        }
+
+        return [PassportKeys::present() || file_exists(Passport::keyPath('oauth-private.key'))
+            ? Finding::ok('mcp.keys', 'mcp_keys')
+            : Finding::warn('mcp.keys', 'mcp_keys_missing', ['php' => $this->php->word()])];
     }
 
     private function administrator(): Finding

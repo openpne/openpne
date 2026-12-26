@@ -842,6 +842,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->middleware('throttle:email-change')->name('member.config.email');
 
     // Modern-only detail pages with no Classic twin, so no surface default and no `.modern.` name.
+    Route::get('/member/config/connections', [MemberConfigController::class, 'connectAi'])->name('member.config.connections.guide');
     Route::get('/member/config/email', [MemberConfigController::class, 'editEmail'])->name('member.config.email.edit');
     Route::get('/member/config/password', [MemberConfigController::class, 'editPassword'])->name('member.config.password.edit');
     Route::get('/member/config/withdrawal', [MemberConfigController::class, 'editWithdrawal'])->name('member.config.withdrawal.edit');

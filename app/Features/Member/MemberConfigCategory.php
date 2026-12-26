@@ -44,7 +44,7 @@ enum MemberConfigCategory: string
             self::Language => __('Language'),
             self::General => __('General'),
             self::Notification => __('Notifications'),
-            self::Ai => __('AI accounts'),
+            self::Ai => __('AI'),
             self::Passkey => __('Passkeys'),
             self::Password => __('Password'),
             self::Mfa => __('Authenticator app'),

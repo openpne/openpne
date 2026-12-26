@@ -224,6 +224,9 @@ the rest. Class names leave out the leading `App\`.
 
 - **`AiAccount\Actions\IssueMcpToken`** and **`Notifications\Queries\CountUnreadNotifications`** take one more optional argument,
   which a class of the site's own that extends one needs too.
+- **A member's settings show how to connect their own AI**: `Mcp\OAuth\ConnectGuide`, the page
+  `resources/js/pages/member/config/connect-ai.tsx` and a box in `resources/views/member/config.blade.php`, whose `$ai` is now null for a
+  member with no AI accounts who is not offered any. `x-member.config-sidemenu` asks `ConnectGuide::categoryOfferedTo()` for the AI category.
 
 ## 4.0.0-alpha.5
 

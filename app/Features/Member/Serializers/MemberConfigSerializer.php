@@ -7,6 +7,7 @@ use App\Features\Block\BlockLookup;
 use App\Features\Diary\DiaryVisibility;
 use App\Features\Profile\ProfilePageVisibility;
 use App\Files\ImageProcessor;
+use App\Mcp\OAuth\ConnectGuide;
 use App\Mcp\OAuth\Connections;
 use App\Models\Member;
 use App\Support\Autoplay;
@@ -75,6 +76,8 @@ class MemberConfigSerializer
         if ($aiSettings->availableTo($member)) {
             $form['ai'] = ['count' => $member->aiAccounts()->count()];
         }
+
+        $form['connectAi'] = ConnectGuide::offered();
 
         // Offered only while something is connected; the section is a list, not a setting.
         $connections = Connections::listFor($member);

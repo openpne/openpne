@@ -37,6 +37,7 @@ use App\Http\Requests\Member\UpdatePasswordRequest;
 use App\Http\Requests\Member\UpdatePreferredSurfaceRequest;
 use App\Http\Requests\Member\UpdateProfileVisibilityRequest;
 use App\Http\Requests\Member\WithdrawalRequest;
+use App\Mcp\OAuth\ConnectGuide;
 use App\Mcp\OAuth\Connections;
 use App\Notifications\Member\PasswordChangedNotification;
 use App\Notifications\Push\WebPushConfig;
@@ -136,10 +137,7 @@ class MemberConfigController extends Controller
                     $category = null;
                 }
 
-                // The category also carries the OAuth connections, which a member may hold with
-                // AI accounts switched off, so it stays reachable while one exists.
-                $connections = Connections::listFor($viewer);
-                $aiAvailable = $this->aiSettings->availableTo($viewer) || $connections !== [];
+                $aiAvailable = ConnectGuide::categoryOfferedTo($viewer);
                 if ($category === MemberConfigCategory::Ai && ! $aiAvailable) {
                     $category = null;
                 }
@@ -156,11 +154,14 @@ class MemberConfigController extends Controller
                     'profileDefault' => ProfilePageVisibility::defaultFor($viewer),
                     'profileOptions' => ProfilePageVisibility::options(),
                     'aiAvailable' => $aiAvailable,
-                    'ai' => $category === MemberConfigCategory::Ai
+                    'ai' => $category === MemberConfigCategory::Ai && $this->aiSettings->availableTo($viewer)
                         ? AiAccountSerializer::list($viewer, $this->aiSettings)
                         : null,
                     'connections' => $category === MemberConfigCategory::Ai
-                        ? ['items' => $connections]
+                        ? ['items' => Connections::listFor($viewer)]
+                        : null,
+                    'connectAi' => $category === MemberConfigCategory::Ai && ConnectGuide::offered()
+                        ? ConnectGuide::toArray()
                         : null,
                     'diaryDefault' => DiaryVisibility::defaultFor($viewer),
                     'diaryOptions' => DiaryVisibility::options(),
@@ -219,6 +220,13 @@ class MemberConfigController extends Controller
         }
 
         return $response;
+    }
+
+    public function connectAi(): InertiaResponse
+    {
+        abort_unless(ConnectGuide::offered(), 404);
+
+        return Inertia::render('member/config/connect-ai', ConnectGuide::toArray());
     }
 
     public function editEmail(): InertiaResponse

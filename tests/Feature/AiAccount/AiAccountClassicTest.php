@@ -53,7 +53,9 @@ class AiAccountClassicTest extends TestCase
 
         $this->logInMember($member)->get('/member/config')->assertSee($link, false);
 
+        // The category also says how to connect an AI, while the MCP server is on (ConnectGuideTest).
         $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, false);
+        $this->setSnsSetting(SnsSettingKey::FeatureMcpEnabled, false);
 
         $this->logInMember($member)->get('/member/config')->assertDontSee($link, false);
         $this->logInMember($member)->get('/member/config?category=ai')
