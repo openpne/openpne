@@ -14,6 +14,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # The command line compiles each view anew every time it is drawn unless opcache is on there too.
+  # Each file is still looked at before it is reused, since tests write PHP files of their own.
+  TEST_PHP_INI: opcache.enable_cli=1, opcache.revalidate_freq=0
+
 # A called run has the caller's ref (main), so it takes a group of its own: sharing main's would
 # let a merge to main and a release in progress cancel one another.
 concurrency:
@@ -122,6 +127,7 @@ jobs:
         with:
           php-version: '8.5'
           coverage: none
+          ini-values: ${{ env.TEST_PHP_INI }}
       - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
       - name: Prepare environment
         run: |
@@ -149,6 +155,7 @@ jobs:
         with:
           php-version: '8.6'
           coverage: none
+          ini-values: ${{ env.TEST_PHP_INI }}
       - name: Check the PHP under test
         run: php -r 'echo PHP_VERSION, PHP_EOL; if (PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION !== "8.6") { echo "::error::this lane is meant to run on PHP 8.6\n"; exit(1); }'
       - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
@@ -199,6 +206,8 @@ jobs:
           docker exec -u 0 el8 dnf -y install composer git unzip php-cli php-pdo php-sqlite3 \
             php-mysqlnd php-mbstring php-intl php-gd php-bcmath php-xml php-pecl-zip php-process \
             php-sodium php-opcache
+      - name: Keep compiled PHP in memory, as TEST_PHP_INI does elsewhere
+        run: docker exec -u 0 el8 sh -c 'printf "opcache.enable_cli=1\nopcache.revalidate_freq=0\n" > /etc/php.d/99-tests.ini'
       - run: docker exec el8 composer install --no-interaction --no-progress --prefer-dist
       # Raising LIBRARY_MINIMUM turns this red until the image and the job name move with it.
       - name: Check the SQLite under test
@@ -350,6 +359,7 @@ jobs:
         with:
           php-version: '8.5'
           coverage: none
+          ini-values: ${{ env.TEST_PHP_INI }}
       - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
       - name: Prepare environment
         run: |
@@ -454,6 +464,7 @@ jobs:
         with:
           php-version: '8.5'
           coverage: none
+          ini-values: ${{ env.TEST_PHP_INI }}
       - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
       - name: Prepare environment
         run: |
