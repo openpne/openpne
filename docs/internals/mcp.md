@@ -600,6 +600,7 @@ days are taken, asks the members with `post-poll`, and enters what they chose. T
 - **`edit-calendar-entry` takes what changes**, measured against the entry under the lock, and refuses an argument it does not know, as `add-calendar-entry` does: `endDate`, as the answers
   call it, would otherwise be dropped in silence. A new `date` alone keeps the number of
   days; taking the start time or the rhythm away takes the end time or the last day of repeating with it.
+- **`edit-calendar-entry` with `only_day` changes one day of a repeat** and answers with the new entry that day became.
 - **`skip-calendar-day` says when the day is none of its days**, where the screen lets it pass: a caller that reckoned a day
   wrongly would report practice as called off. A repeated call answers as the first did, unless that took the entry with its last day.
 - **`add-calendar-entry` can name the talk message** it comes from (`talk_message_id`). A message makes one entry, so an agent that

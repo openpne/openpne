@@ -8,6 +8,7 @@ use App\Features\GroupCalendar\CalendarWindow;
 use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupCalendar\Serializers\McpGroupCalendarSerializer;
+use App\Features\GroupEvent\OwnEventParts;
 use App\Mcp\Attributes\AsMember;
 use App\Models\Group;
 use App\Rules\FourDigitYear;
@@ -72,7 +73,7 @@ class ListCalendarEntriesTool extends GroupCalendarTool
                 'groupName' => $group->name,
                 'canWrite' => GroupCalendarAccess::canWrite($group, $member),
             ])->values()->all(),
-            ...McpGroupCalendarSerializer::window($window, $found['entries'], $found['days'], $found['events']),
+            ...McpGroupCalendarSerializer::window($window, $found['entries'], $found['days'], $found['events'], OwnEventParts::of($member, $found['events'])),
             'incomplete' => $found['cut'],
         ]);
     }

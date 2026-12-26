@@ -78,6 +78,26 @@ class GroupCalendarEntry extends Model
         return $skipped === 0 ? $this->start_date->format('Y-m-d') : ($this->daysWithin($this->start_date, $this->start_date->copy()->addYears($skipped))[0] ?? null);
     }
 
+    /** After a change of its days. The first day is where somebody has just put it, so that one is back. */
+    public function keepSkippedDaysItStillComesTo(): void
+    {
+        $kept = array_values(array_filter($this->skipped_days ?? [], fn (string $day): bool => $day !== $this->start_date->format('Y-m-d')
+            && $this->repeats?->days($this->start_date, Carbon::parse($day), Carbon::parse($day)) === [$day]));
+        $this->skipped_days = $kept === [] ? null : $kept;
+    }
+
+    /** One of its days as an entry that does not repeat, not saved. */
+    public function asOnceOn(Carbon $day): self
+    {
+        return $this->replicate(['group_message_id'])->fill([
+            'start_date' => $day->format('Y-m-d'),
+            'end_date' => $day->copy()->addDays($this->daysMore())->format('Y-m-d'),
+            'repeats' => null,
+            'repeats_until' => null,
+            'skipped_days' => null,
+        ]);
+    }
+
     /** @return BelongsTo<Group, $this> */
     public function group(): BelongsTo
     {

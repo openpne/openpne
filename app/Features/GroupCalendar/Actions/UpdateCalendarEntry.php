@@ -35,9 +35,9 @@ class UpdateCalendarEntry
                 return null;
             }
             $now->fill(($data instanceof Closure ? $data($now) : $data)->columns());
-            // The days left out were days of the old rhythm.
+            // A day left out stays out while the entry still comes to it: something else may stand there in its place.
             if ($now->isDirty(['start_date', 'repeats'])) {
-                $now->skipped_days = null;
+                $now->keepSkippedDaysItStillComesTo();
             }
             // All days up to its new end are skipped: nobody could reach it any more, to change or to delete it.
             if ($now->firstDay() === null) {
@@ -49,6 +49,6 @@ class UpdateCalendarEntry
             }
 
             return $now;
-        });
+        }, attempts: 3);
     }
 }

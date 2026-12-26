@@ -23,6 +23,7 @@ use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupCalendar\CalendarWindow;
 use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\GroupEvent\OwnEventParts;
 use App\Features\GroupEvent\Queries\RecentGroupEvents;
 use App\Features\GroupTalk\Queries\JoinedTalkRooms;
 use App\Features\GroupTalk\Queries\LatestGroupMessage;
@@ -144,6 +145,8 @@ class GroupController extends Controller
                     'createdAt' => $talkPreview->created_at->toIso8601String(),
                 ];
 
+                $upcoming = $openSections['calendar'] ? $calendar->next((int) $found->getKey(), CalendarWindow::ahead(self::UPCOMING_DAYS), self::UPCOMING) : null;
+
                 return Inertia::render('group/show', GroupPageSerializer::page(
                     viewer: $viewer,
                     group: $found,
@@ -163,7 +166,8 @@ class GroupController extends Controller
                     talkPreview: $preview,
                     talkUnread: $talkUnreadCount,
                     about: GroupSerializer::about($found, $staff),
-                    upcoming: $openSections['calendar'] ? $calendar->next((int) $found->getKey(), CalendarWindow::ahead(self::UPCOMING_DAYS), self::UPCOMING) : null,
+                    upcoming: $upcoming,
+                    eventParts: OwnEventParts::of($viewer, [...$events ?? [], ...$upcoming['events'] ?? []]),
                 ));
             },
         ]);

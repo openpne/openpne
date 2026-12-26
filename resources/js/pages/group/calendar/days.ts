@@ -34,8 +34,8 @@ export function weeksBetween(from: string, to: string): string[][] {
 /** In the order of a day: what lasts all of it first, then by the clock. */
 export function itemsOf(entries: Entry[], events: CalendarEvent[]): Item[] {
     return [
-        ...entries.flatMap((entry) => entry.days.map((day): Item => ({ key: `entry-${entry.id}-${day}`, groupId: entry.groupId, title: entry.title, start: day, end: addDays(day, daysBetween(entry.start, entry.end)), time: entry.time, endTime: entry.endTime, place: entry.place, entry, eventId: null }))),
-        ...events.map((event): Item => ({ key: `event-${event.id}`, groupId: event.groupId, title: event.title, start: event.start, end: event.start, time: event.time, endTime: null, place: event.place, entry: null, eventId: event.id })),
+        ...entries.flatMap((entry) => entry.days.map((day): Item => ({ key: `entry-${entry.id}-${day}`, groupId: entry.groupId, title: entry.title, start: day, end: addDays(day, daysBetween(entry.start, entry.end)), time: entry.time, endTime: entry.endTime, place: entry.place, entry, eventId: null, part: null }))),
+        ...events.map((event): Item => ({ key: `event-${event.id}`, groupId: event.groupId, title: event.title, start: event.start, end: event.start, time: event.time, endTime: null, place: event.place, entry: null, eventId: event.id, part: event.part })),
     ].sort((a, b) => a.start.localeCompare(b.start) || (a.time ?? '').localeCompare(b.time ?? '') || a.key.localeCompare(b.key));
 }
 

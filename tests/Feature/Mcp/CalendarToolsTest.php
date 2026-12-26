@@ -87,13 +87,14 @@ class CalendarToolsTest extends McpTestCase
         $this->entry(['title' => 'over', 'start_date' => '2026-12-25']);
         $this->entry(['title' => 'far', 'start_date' => '2027-01-30']);
         $event = GroupEvent::factory()->create(['group_id' => $other->getKey(), 'open_date' => '2027-01-10']);
+        $event->participants()->attach($this->member);
 
         $got = $this->answer($this->calling(ListCalendarEntriesTool::class));
 
         $this->assertSame(['2026-12-26', '2027-01-29', '2026-12-26'], [$got['from'], $got['to'], $got['today']]);
         $this->assertSame([['trip', ['2026-12-24']], ['practice', ['2026-12-29', '2027-01-12', '2027-01-19', '2027-01-26']]], array_map(fn (array $entry): array => [$entry['title'], $entry['days']], $got['entries']));
         $this->assertLessThan(400, mb_strlen($got['entries'][1]['note']));
-        $this->assertSame([$event->getKey()], array_column($got['events'], 'eventId'));
+        $this->assertSame([[$event->getKey(), true, false]], array_map(fn (array $one): array => [$one['eventId'], $one['participating'], $one['waiting']], $got['events']));
         $this->assertEqualsCanonicalizing(
             [[$this->group->getKey(), true], [$other->getKey(), true], [$empty->getKey(), false]],
             array_map(fn (array $group): array => [$group['groupId'], $group['canWrite']], $got['groups']),
@@ -123,6 +124,7 @@ class CalendarToolsTest extends McpTestCase
             [ReadCalendarEntryTool::class, ['entry_id' => $id]], [ReadCalendarEntryTool::class, ['entry_id' => 999999]],
             [AddCalendarEntryTool::class, ['group_id' => $this->group->getKey(), 'title' => 'x', 'date' => '2027-01-05']],
             [EditCalendarEntryTool::class, ['entry_id' => $id, 'title' => 'x']], [EditCalendarEntryTool::class, ['entry_id' => 999999, 'title' => 'x']],
+            [EditCalendarEntryTool::class, ['entry_id' => $id, 'only_day' => '2027-01-12', 'title' => 'x']],
             [SkipCalendarDayTool::class, ['entry_id' => $id, 'day' => '2027-01-12']],
             [DeleteCalendarEntryTool::class, ['entry_id' => $id]],
         ] as [$tool, $arguments]) {
@@ -282,6 +284,25 @@ class CalendarToolsTest extends McpTestCase
 
         $this->assertTrue($this->answer($this->calling(SkipCalendarDayTool::class, ['entry_id' => $id, 'day' => '2027-01-05']))['deleted']);
         $this->assertDatabaseCount('group_calendar_entries', 0);
+    }
+
+    public function test_an_edit_of_only_one_day_leaves_the_others(): void
+    {
+        $id = $this->entry(['title' => 'Practice', 'start_time' => '19:00', 'end_time' => '21:00', 'place' => 'Hall', 'repeats' => 'week'])->getKey();
+        $edit = fn (array $sent): TestResponse => $this->calling(EditCalendarEntryTool::class, ['entry_id' => $id, ...$sent]);
+
+        $own = $this->answer($edit(['only_day' => '2027-01-12', 'date' => '2027-01-14', 'start_time' => '18:00']))['entry'];
+        $this->assertNotSame($id, $own['entryId']);
+        $this->assertSame(['2027-01-14', '2027-01-14', '18:00', '21:00', 'Hall', null], array_map(fn (string $key): mixed => $own[$key], ['date', 'endDate', 'startTime', 'endTime', 'place', 'repeats']));
+        $this->assertSame(['2027-01-12'], $this->answer($this->calling(ReadCalendarEntryTool::class, ['entry_id' => $id]))['entry']['skippedDays']);
+
+        $edit(['only_day' => '2027-01-12', 'title' => 'x'])->assertHasErrors([__('This day is no longer among the repeats. Someone may have changed it.')]);
+        $edit(['only_day' => '2027-01-19', 'repeats' => null])->assertHasErrors(['does not repeat']);
+        $edit(['only_day' => 'soon', 'title' => 'x'])->assertHasErrors();
+        $edit(['only_day' => '2027-01-19'])->assertHasErrors(['Nothing to change']);
+        $this->assertDatabaseCount('group_calendar_entries', 2);
+        // A client that sends a blank for what it leaves out means every day.
+        $this->assertSame([$id, 'All'], [($all = $this->answer($edit(['only_day' => '', 'title' => 'All']))['entry'])['entryId'], $all['title']]);
     }
 
     public function test_an_entry_that_is_once_is_not_skipped(): void
