@@ -10,9 +10,11 @@ use App\Admin\Content\ContentScreen;
 use App\Admin\Members\MemberOperation;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\AiProposals\ProposalLeave;
+use App\Features\Block\BlockLookup;
 use App\Features\Member\ListedSecondFactor;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
+use App\Support\ViewerRelations;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -26,6 +28,8 @@ final class MemberList extends AdminList
 
     protected function query(): Builder
     {
+        app(ViewerRelations::class)->warmEveryBlockOf($this->actor);
+
         return Member::query()->withExists('passkeys')->with(['inviter', 'owner']);
     }
 
@@ -73,7 +77,7 @@ final class MemberList extends AdminList
             'createdAt' => self::time($record->created_at),
             'lastLoginAt' => self::time($record->last_login_at),
             'inviter' => $record->inviter_id === null ? null : AdminOperationText::member($record->inviter, (int) $record->inviter_id),
-            'profileUrl' => route('member.profile.show', $record),
+            'profileUrl' => BlockLookup::ownerBlocksViewer($record, $this->actor) ? null : route('member.profile.show', $record),
             'postsUrl' => ContentScreen::urlFor(ContentKind::Diaries, [ContentList::MEMBER_FILTER => $record->getKey()]),
             'operations' => array_column(MemberOperation::offered($record, $this->actor), 'value'),
         ];

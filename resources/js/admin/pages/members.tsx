@@ -31,8 +31,8 @@ interface MemberRow {
     createdAt: string | null;
     lastLoginAt: string | null;
     inviter: string | null;
-    /** On the member pages. */
-    profileUrl: string;
+    /** On the member pages; null where the member blocks this administrator, whom that page then refuses. */
+    profileUrl: string | null;
     /** What the member wrote, in the panel. */
     postsUrl: string;
     operations: Operation[];
@@ -134,9 +134,11 @@ function RowMenu({ row }: { row: MemberRow }) {
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                    <a href={row.profileUrl}>{t('Open the profile')}</a>
-                </DropdownMenuItem>
+                {row.profileUrl !== null && (
+                    <DropdownMenuItem asChild>
+                        <a href={row.profileUrl}>{t('Open the profile')}</a>
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuItem asChild>
                     <Link href={row.postsUrl}>{t('See what they wrote')}</Link>
                 </DropdownMenuItem>

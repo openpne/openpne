@@ -108,7 +108,7 @@ function InviteForm({ url, full, linkHours, unsent }: { url: string; full: boole
                         help={[
                             t('Enter one email address per line, or paste a list from a mail program. Each address receives a registration link.'),
                             // Hours alone: a site that sets minutes knows what it set.
-                            ...(Number.isInteger(linkHours) ? [t('The link works for :hours hours.', { hours: linkHours })] : []),
+                            ...(Number.isInteger(linkHours) ? [linkHours === 1 ? t('The link works for 1 hour.') : t('The link works for :hours hours.', { hours: linkHours })] : []),
                         ].join(' ')}
                         error={form.errors.emails}
                         required

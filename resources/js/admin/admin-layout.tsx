@@ -114,7 +114,7 @@ function Notice({ flash }: { flash: PageProps['flash'] }) {
             <div className="min-w-0 flex-1 space-y-4">
                 {flash.status && (
                     // "Saved" is not true of what was changed since. Its place stays, or the form would jump at the first key.
-                    <div className="group-has-data-[save-bar=unsaved]/main:invisible">
+                    <div className={cn(flash.status === t('Saved') && 'group-has-data-[save-bar=unsaved]/main:invisible')}>
                         <FlashMessage>{lines(flash.status)}</FlashMessage>
                     </div>
                 )}

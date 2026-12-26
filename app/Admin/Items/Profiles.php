@@ -137,7 +137,8 @@ final class Profiles extends ItemsScreen
         return [
             ...($item->exists ? [] : ['creation_mode' => $this->presets->unregisteredOptions() === [] ? 'custom' : 'preset', 'preset_key' => '']),
             'caption_ja' => $item->exists ? $item->getCaption('ja_JP') : '',
-            'caption_en' => $item->exists ? $item->getCaption('en') : '',
+            // Empty where the Japanese name stands in, so that it goes on doing so when that is changed.
+            'caption_en' => $item->exists && $item->getCaption('en') !== $item->getCaption('ja_JP') ? $item->getCaption('en') : '',
             'info_ja' => (string) $item->getInfo('ja_JP'),
             'info_en' => (string) $item->getInfo('en'),
             ...($this->isLocked($item) ? [] : array_map(static fn (mixed $value): mixed => $value ?? '', $item->only(self::STRUCTURE))),
@@ -376,9 +377,7 @@ final class Profiles extends ItemsScreen
             }
         }
 
-        // Without an English name the Japanese one stands in for it, and goes on doing so when that is changed.
-        $english = (string) $values['caption_en'];
-        if ($english === '' || (! $isNew && $english === $item->getCaption('ja_JP'))) {
+        if ((string) $values['caption_en'] === '') {
             $values['caption_en'] = $values['caption_ja'];
         }
 

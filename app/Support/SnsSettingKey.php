@@ -664,8 +664,8 @@ enum SnsSettingKey: string
             self::PcHtmlBottom => __('HTML insertion: content bottom'),
             // Chosen by the page's secure_page/insecure_page class (OpenPNE 3 isSecurePage), not the
             // viewer's login state.
-            self::FooterBefore, self::FooterBeforeMarkdown => __('Footer (login, registration and policy pages)'),
-            self::FooterAfter, self::FooterAfterMarkdown => __('Footer (all other pages)'),
+            self::FooterBefore, self::FooterBeforeMarkdown => __('Footer (before login, and policy pages)'),
+            self::FooterAfter, self::FooterAfterMarkdown => __('Footer (after login)'),
             self::InsertTop2Markdown => __('Page insert: page top (before content)'),
             self::InsertTopMarkdown => __('Page insert: content top'),
             self::InsertBottom2Markdown => __('Page insert: page bottom'),

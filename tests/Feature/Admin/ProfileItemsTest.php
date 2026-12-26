@@ -90,8 +90,12 @@ class ProfileItemsTest extends TestCase
         $this->assertSame(['好きな色', '好きな色'], $names());
 
         $url = '/admin/profiles/'.Profile::where('name', 'fav_color')->sole()->id;
+        $this->assertSame('', $this->props("{$url}/edit")['values']['caption_en']);
         $this->post($url, ['caption_ja' => '色の好み'])->assertSessionHasNoErrors();
         $this->assertSame(['色の好み', '色の好み'], $names());
+        // The old name moved over to the English side is kept as typed.
+        $this->post($url, ['caption_ja' => '好きな色', 'caption_en' => '色の好み'])->assertSessionHasNoErrors();
+        $this->assertSame(['好きな色', '色の好み'], $names());
         $this->post($url, ['caption_en' => 'Color'])->assertSessionHasNoErrors();
         $this->post($url, ['caption_ja' => '好きな色'])->assertSessionHasNoErrors();
         $this->assertSame(['好きな色', 'Color'], $names());

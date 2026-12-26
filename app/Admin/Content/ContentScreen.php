@@ -41,7 +41,7 @@ final class ContentScreen extends Screen
     public function note(): ?string
     {
         $notes = [
-            Feature::Timeline->enabled() ? __('%Activity% posts are deleted on the %activity% itself, from the menu of each.') : null,
+            Feature::Timeline->enabled() ? __('%Activity% posts that you can see are deleted on the %activity% itself, from the menu of each.') : null,
             Feature::GroupTalk->enabled() ? __('What is said in talk is deleted by the administrators of the %community%.') : null,
         ];
 
