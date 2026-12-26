@@ -58,6 +58,10 @@
                     <tr>
                         <th>{{ __('Permissions') }}</th>
                         <td><label><input type="checkbox" name="read_only" value="1" @checked(old('read_only'))> {{ __('Read-only: it can read but not post') }}</label>
+                            @if ($offersAi && $offersSettingsOnly)
+                                <br><label><input type="checkbox" name="settings_only" value="1" @checked(old('settings_only'))> {{ __('Site settings only: it reads the settings and proposes changes, and cannot read posts or members') }}</label> {{ __('(when connecting as an AI account)') }} {{ __('It can start once an administrator chooses “Let it propose changes of the settings” for this AI account in the member list.') }}
+                                @error('settings_only')<p class="error" role="alert">{{ $message }}</p>@enderror
+                            @endif
                             @if ($offersMessages)
                                 <br><label><input type="checkbox" name="messages" value="1" @checked(old('messages'))> {{ __('Direct messages too: the AI also reads what others wrote to you') }}</label>@if ($offersAi) {{ __('(when connecting as yourself)') }}@endif
                             @endif

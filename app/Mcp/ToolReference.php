@@ -39,9 +39,10 @@ final class ToolReference
             '',
             '## Access',
             '',
-            '- Every call needs a token with the `'.McpAbilities::READ.'` ability. A tool that writes also needs `'.McpAbilities::WRITE.'`, and refuses a token without it before reading any argument, unless the next line has it left out.',
-            '- A tool that lists `'.McpAbilities::MEMBER.'` is offered only to a token that carries it, and one of them that writes only to a token that carries `'.McpAbilities::WRITE.'` too. Every token and connection made since this version has that ability; an older one goes on with the tools it had, and gains the others by being made again.',
+            '- Every call needs a token with the `'.McpAbilities::READ.'` ability, or one for the settings alone (below). A tool that writes also needs `'.McpAbilities::WRITE.'`, and refuses a token without it before reading any argument, unless the next line has it left out.',
+            '- A tool that lists `'.McpAbilities::MEMBER.'` is offered only to a token that carries it, and one of them that writes only to a token that carries `'.McpAbilities::WRITE.'` too. Every token and connection made since this version has that ability, but for those for the settings alone; an older one goes on with the tools it had, and gains the others by being made again.',
             '- A tool that lists `'.McpAbilities::MESSAGES.'` is left out for a connection whose person did not let it use their direct messages. An AI account has its own, and so does a token without `'.McpAbilities::MEMBER.'`, which is from before that choice.',
+            '- A token for the settings alone carries `'.McpAbilities::SETTINGS.'` in place of `'.McpAbilities::READ.'`, and is offered only the tools that list it. They answer once an administrator lets the AI account propose changes of the settings.',
             '- The whole endpoint is behind the `'.Feature::Mcp->value.'` feature switch. A tool is offered only while every switch listed for it is on as well, or one of them where it says "any of".',
             '- Objects in an answer may gain keys in later versions.',
             '',
@@ -50,7 +51,7 @@ final class ToolReference
             'These are the defaults; a site can change each one.',
             '',
             '- '.ThrottleDefaults::MCP.' HTTP requests to `/mcp` a minute per token, counting `initialize`, `tools/list` and notifications as well as tool calls (`OPENPNE_THROTTLE_MCP`).',
-            '- '.ThrottleDefaults::MCP_IP.' HTTP requests to `/mcp` a minute per IP address that are refused before the limit per token counts them: without a valid token or its `mcp:read`, with a body too long, or while the endpoint is switched off. Other requests do not count here, but once an address has spent these, all its requests are refused until the minute is over (`OPENPNE_THROTTLE_MCP_IP`).',
+            '- '.ThrottleDefaults::MCP_IP.' HTTP requests to `/mcp` a minute per IP address that are refused before the limit per token counts them: without a valid token or its `mcp:read` or `mcp:settings`, with a body too long, or while the endpoint is switched off. Other requests do not count here, but once an address has spent these, all its requests are refused until the minute is over (`OPENPNE_THROTTLE_MCP_IP`).',
             ...array_map(self::budget(...), MemberBudget::cases()),
             '- A call of a tool that writes counts too when it is refused for its arguments or for what it names.',
             '',
@@ -66,7 +67,8 @@ final class ToolReference
 
         foreach ($tools as $name => $tool) {
             array_push($lines, '', '## `'.$name.'`', '', '**'.$tool->title().'**', '', $tool->description(), '');
-            $lines[] = '- Abilities: `'.McpAbilities::READ.'`'.($tool->writes() ? ', `'.McpAbilities::WRITE.'`' : '').($tool->asMember() ? ', `'.McpAbilities::MEMBER.'`' : '').($tool->readsMessages() ? ', `'.McpAbilities::MESSAGES.'`' : '');
+            $lines[] = '- Abilities: `'.McpAbilities::READ.'`'.($tool->writes() ? ', `'.McpAbilities::WRITE.'`' : '').($tool->asMember() ? ', `'.McpAbilities::MEMBER.'`' : '').($tool->readsMessages() ? ', `'.McpAbilities::MESSAGES.'`' : '')
+                .($tool->withSettingsOnly() ? '; or `'.McpAbilities::SETTINGS.'`'.($tool->writes() ? ', `'.McpAbilities::WRITE.'`' : '').' alone' : '');
             $lines[] = '- Feature switches: '.($this->switches($tool) ?: 'none beyond `'.Feature::Mcp->value.'`');
 
             if ($tool->onlyAsThePerson()) {

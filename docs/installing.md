@@ -902,6 +902,9 @@ Until then members are not offered the setting. Members of a site without the ke
 token. To offer no AI connection at all, switch off "MCP server" in the admin panel (*Settings → Features*). An AI that
 runs on a service of its maker's reaches only a site that is open to the internet.
 
+To have an AI help with the site itself without it reading what members write, see
+[ai-help-without-members-data.md](ai-help-without-members-data.md).
+
 ## When many people use the site at once
 
 What runs out first is the CPU, then the PHP processes. Measured on 2 CPU cores with 5 PHP processes, 2,000 members and

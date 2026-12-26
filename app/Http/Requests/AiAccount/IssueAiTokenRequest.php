@@ -31,7 +31,7 @@ class IssueAiTokenRequest extends FormRequest
     public function rules(): array
     {
         // Absent from an unchecked box.
-        return ['read_only' => ['sometimes', 'boolean']];
+        return ['read_only' => ['sometimes', 'boolean'], 'settings_only' => ['sometimes', 'boolean']];
     }
 
     public function reauthSubject(): ?string

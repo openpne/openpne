@@ -70,6 +70,8 @@ class OutboundEgressBoundaryTest extends TestCase
         'Mail/Template/MailTemplateDefaults.php',
         'Setup/PrivateFile.php',
         'Setup/SetupLock.php',
+        'SiteReport/FailedStart.php',
+        'SiteReport/LoggedErrors.php',
         'Support/BootCaches.php',
         'Support/ClassicThemes.php',
         'Support/CommonPasswordList.php',
@@ -353,13 +355,13 @@ class OutboundEgressBoundaryTest extends TestCase
         ));
     }
 
-    /** SiteFetcher checks no address and WebCheck only --parent-url's scheme, so a caller outside the two commands could hand one a member's URL. */
-    public function test_the_site_fetcher_is_reachable_only_from_the_site_check_and_setup_commands(): void
+    /** SiteFetcher checks no address and WebCheck only --parent-url's scheme, so a caller outside these commands could hand one a member's URL. */
+    public function test_the_site_fetcher_is_reachable_only_from_the_commands_of_the_operator(): void
     {
         $offenders = [];
         $allowed = [
             'SiteFetcher' => ['SiteCheck/SiteFetcher.php', 'SiteCheck/WebCheck.php'],
-            'WebCheck' => ['SiteCheck/WebCheck.php', 'Console/Commands/Concerns/RunsWebCheck.php', 'Console/Commands/CheckCommand.php', 'Console/Commands/SetupCommand.php'],
+            'WebCheck' => ['SiteCheck/WebCheck.php', 'Console/Commands/Concerns/RunsWebCheck.php', 'Console/Commands/CheckCommand.php', 'Console/Commands/ReportCommand.php', 'Console/Commands/SetupCommand.php'],
         ];
 
         foreach ($this->appFiles() as $file) {

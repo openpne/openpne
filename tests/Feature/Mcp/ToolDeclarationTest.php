@@ -97,6 +97,7 @@ class ToolDeclarationTest extends McpTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['openpne.throttle.mcp' => 0]);
 
         foreach ([Feature::DirectMessage, Feature::Reactions, Feature::Polls, Feature::GroupEvent] as $feature) {
             $this->setSnsSetting($feature->settingKey(), true);
@@ -177,6 +178,26 @@ class ToolDeclarationTest extends McpTestCase
             collect(self::BEFORE_MEMBER)->concat($since->reject(fn (McpTool $tool): bool => $tool->writes())->keys())->sort()->values()->all(),
             $offered(McpAbilities::granted(readOnly: true)),
         );
+    }
+
+    /** A tool added here gives an AI that was let see no post whatever it answers. */
+    private const WITH_SETTINGS_ONLY = ['list-proposals', 'list-settings', 'propose-setting-change'];
+
+    public function test_a_token_for_the_settings_alone_is_offered_nothing_else(): void
+    {
+        $this->assertSame(self::WITH_SETTINGS_ONLY, collect($this->tools())->filter(fn (McpTool $tool): bool => $tool->withSettingsOnly())->keys()->sort()->values()->all());
+
+        $aiAccount = Member::factory()->aiAccount()->create();
+        // Every leave there is, and what an account has of its own.
+        $aiAccount->forceFill(['proposes_since' => now(), 'proposes_settings_since' => now()])->save();
+        $token = ['Authorization' => 'Bearer '.$this->token($aiAccount, McpAbilities::settingsOnly())];
+
+        $this->assertSame(self::WITH_SETTINGS_ONLY, collect($this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], $token)->assertOk()->json('result.tools'))->pluck('name')->sort()->values()->all());
+        foreach (array_diff(array_keys($this->tools()), self::WITH_SETTINGS_ONLY) as $name) {
+            $this->freshRequestState();
+            $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => []]], $token)
+                ->assertJsonPath('error.message', "Tool [{$name}] not found.");
+        }
     }
 
     public function test_an_ai_account_is_not_offered_what_only_a_person_answers_for(): void

@@ -173,7 +173,7 @@
                 <ul>
                     @foreach ($tokens['tokens'] as $token)
                         <li>
-                            {{ $token['readOnly'] ? __('Read-only') : __('Read and write') }}
+                            {{ $token['settingsOnly'] ? __('Site settings only') : ($token['readOnly'] ? __('Read-only') : __('Read and write')) }}
                             — {{ __('Issued :date', ['date' => LocalizedDate::dateTime(Carbon::parse($token['createdAt']))]) }}
                             — {{ $token['lastUsedAt'] ? __('Last used :date', ['date' => LocalizedDate::dateTime(Carbon::parse($token['lastUsedAt']))]) : __('Never used') }}
                             @if ($token['older']) — {{ __('Issue a new token to use the newer tools') }}@endif
@@ -196,6 +196,12 @@
                         <th><label for="ai_token_read_only">{{ __('Read-only: it can read but not post') }}</label></th>
                         <td><input type="checkbox" id="ai_token_read_only" name="read_only" value="1" @checked(old('read_only'))></td>
                     </tr>
+                    @if ($tokens['offersSettingsOnly'])
+                        <tr>
+                            <th><label for="ai_token_settings_only">{{ __('Site settings only: it reads the settings and proposes changes, and cannot read posts or members') }}</label></th>
+                            <td><input type="checkbox" id="ai_token_settings_only" name="settings_only" value="1" @checked(old('settings_only'))> {{ __('It can start once an administrator chooses “Let it propose changes of the settings” for this AI account in the member list.') }}</td>
+                        </tr>
+                    @endif
                 </table>
                 <div class="operation">
                     <ul class="moreInfo button">

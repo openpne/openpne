@@ -10,6 +10,7 @@ use App\Features\AiProposals\ProposalLeave;
 use App\Features\AiProposals\ProposalRefused;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
+use App\Mcp\Attributes\WithSettingsOnly;
 use App\Mcp\Attributes\Writes;
 use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -29,6 +30,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 #[Writes]
 #[Spends(MemberBudget::Posting)]
 #[AsMember]
+#[WithSettingsOnly]
 class ProposeSettingChangeTool extends McpTool
 {
     use Proposes;
@@ -41,7 +43,7 @@ class ProposeSettingChangeTool extends McpTool
     public function handle(Request $request, MakeProposal $make): Response|ResponseFactory
     {
         $member = $this->member($request);
-        if (($refused = $this->refuseMissingWrite($member)) !== null) {
+        if (($refused = $this->refuseMissingLeave($member) ?? $this->refuseMissingWrite($member)) !== null) {
             return $refused;
         }
         $validated = $request->validate([

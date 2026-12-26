@@ -18,6 +18,7 @@ use App\Admin\Operations\OperationHistoryScreen;
 use App\Admin\Settings\FormScreen;
 use App\Admin\Settings\Screens;
 use App\Admin\System\CacheTools;
+use App\Admin\System\SiteReportScreen;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -44,6 +45,7 @@ final class AdminApp
         ...self::SETTINGS,
         MailTemplateSettings::class,
         CacheTools::class,
+        SiteReportScreen::class,
     ];
 
     /** @var list<class-string<ItemsScreen>> */

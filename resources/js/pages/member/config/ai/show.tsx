@@ -53,6 +53,7 @@ interface Groups {
 interface TokenRow {
     id: number;
     readOnly: boolean;
+    settingsOnly: boolean;
     /** Issued before the tools that comment, react and edit, which it does not reach. */
     older: boolean;
     createdAt: string;
@@ -65,6 +66,8 @@ interface Tokens {
     mcpEnabled: boolean;
     /** Live OAuth connections speaking for this account; they are listed and ended in Settings. */
     connections: number;
+    /** Whether to ask about the settings alone: the owner is an administrator, or one lets this account propose about them. */
+    offersSettingsOnly: boolean;
 }
 
 interface SelfIntroduction {
@@ -247,6 +250,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
     const confirm = useConfirm();
     const { absolute } = useDateFormat();
     const [readOnly, setReadOnly] = useState(false);
+    const [settingsOnly, setSettingsOnly] = useState(false);
     const [sending, setSending] = useState(false);
     // Held here and nowhere else: page props would carry it into the browser history.
     const [issued, setIssued] = useState<string | null>(null);
@@ -270,7 +274,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...xsrfHeader() },
-                body: JSON.stringify({ read_only: readOnly, reauth_grant: held.id }),
+                body: JSON.stringify({ read_only: readOnly && !settingsOnly, settings_only: settingsOnly, reauth_grant: held.id }),
             });
         } catch {
             setSending(false);
@@ -309,6 +313,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
         setGrant(null);
         setFormShown(false);
         setReadOnly(false);
+        setSettingsOnly(false);
         // The member may have followed a link while this was out; the write would cancel that visit.
         await pageLanded();
         router.replaceProp('flash', { status: answer.status ?? null, error: answer.error ?? null });
@@ -372,7 +377,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
                                 <div className="min-w-0 flex-1">
                                     {/* The name is the same on every one of these, so what tells them
                                         apart is the reach and whether anything has used it. */}
-                                    <p className="text-sm text-foreground">{token.readOnly ? t('Read-only') : t('Read and write')}</p>
+                                    <p className="text-sm text-foreground">{token.settingsOnly ? t('Site settings only') : token.readOnly ? t('Read-only') : t('Read and write')}</p>
                                     <p className="text-xs text-muted-foreground">
                                         {t('Issued :date', { date: absolute(token.createdAt) })}
                                         {' · '}
@@ -410,9 +415,22 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
                             className="space-y-4"
                         >
                             <label className="flex items-center gap-2 text-sm text-foreground">
-                                <Checkbox ref={firstField} checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />
+                                <Checkbox ref={firstField} checked={readOnly && !settingsOnly} disabled={settingsOnly} onChange={(e) => setReadOnly(e.target.checked)} />
                                 {t('Read-only: it can read but not post')}
                             </label>
+                            {tokens.offersSettingsOnly && (
+                                <div className="space-y-1">
+                                    <label className="flex items-center gap-2 text-sm text-foreground">
+                                        <Checkbox checked={settingsOnly} onChange={(e) => setSettingsOnly(e.target.checked)} />
+                                        {t('Site settings only: it reads the settings and proposes changes, and cannot read posts or members')}
+                                    </label>
+                                    {settingsOnly && (
+                                        <p className="pl-6 text-xs text-muted-foreground">
+                                            {t('It can start once an administrator chooses “Let it propose changes of the settings” for this AI account in the member list.')}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                             <FormActions>
                                 <Button type="submit" loading={sending}>
                                     {t('Issue a token')}

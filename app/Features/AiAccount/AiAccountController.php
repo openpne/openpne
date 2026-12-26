@@ -262,7 +262,7 @@ class AiAccountController extends Controller
         }
 
         try {
-            $token = $issue($member, $request->boolean('read_only'), $request->session(), $request->reauthGrant());
+            $token = $issue($member, $request->boolean('read_only'), $request->session(), $request->reauthGrant(), settingsOnly: $request->boolean('settings_only'));
         } catch (ReauthGrantRefused $e) {
             if (! ReauthGrants::wasUsed($request->session(), $this->viewer(), ReauthPurpose::AiToken, (string) $member->getKey(), $e->grantId)) {
                 throw $request->reauthAgain();

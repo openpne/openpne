@@ -24,7 +24,8 @@ Route::middleware([
     // Sanctum first: a personal token never builds the OAuth guard, which needs the signing keys.
     'auth:sanctum,oauth',
     EnsureTokenMemberNotFrozen::class,
-    'ability:'.McpAbilities::READ,
+    // Any of them; without the first, McpTool::shouldRegister() offers the tools on the settings alone.
+    'ability:'.McpAbilities::READ.','.McpAbilities::SETTINGS,
     EnsureFeatureEnabled::class.':mcp',
     'throttle:mcp',
 ])->group(function (): void {
