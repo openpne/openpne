@@ -29,7 +29,7 @@ const reply: TimelinePostEntry = {
     id: 7,
     body: 'The good one is the second link',
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
-    visibility: 'open',
+    visibility: 'members',
     hasImages: false,
     replyCount: 0,
     images: [],

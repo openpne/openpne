@@ -64,7 +64,7 @@ class TimelinePostSerializer
                 'offset' => $tag->offset,
                 'length' => $tag->length,
             ])->all(),
-            'visibility' => $post->visibility->slug(),
+            'visibility' => $post->audience()->slug(),
             'hasImages' => $images !== [],
             // Top-level list queries eager-load withCount('replies'); a reply (never shown with a
             // count — the thread is flat) or a single route-bound post reports 0 rather than firing

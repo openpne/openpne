@@ -7,7 +7,7 @@ import type { MentionEntity, TagEntity } from '@/lib/entity-split';
 import type { ReactionChip } from '@/lib/reactions/types';
 import type { AttachmentFile } from '@/types';
 
-export type TimelinePostVisibility = 'open' | 'members' | 'friends' | 'private';
+export type TimelinePostVisibility = 'members' | 'friends' | 'private';
 
 export interface TimelinePostAuthor {
     id: number;

@@ -80,8 +80,6 @@ class TakePartToolsTest extends McpTestCase
 
     public function test_a_timeline_post_cannot_be_opened_to_the_web_from_here(): void
     {
-        $this->setSnsSetting(SnsSettingKey::TimelineAllowWebPublic, true);
-
         $this->assertSame(['members', 'friends', 'private'], $this->audiences());
         OpenPneServer::tool(PostTimelinePostTool::class, ['body' => 'x', 'visibility' => 'open'])->assertHasErrors();
         $this->setSnsSetting(Feature::Friend->settingKey(), false);

@@ -57,7 +57,7 @@ class TimelineRowParityTest extends TestCase
         $member = Member::factory()->create();
         $friendsPost = TimelinePost::factory()->create(['member_id' => $member->getKey(), 'visibility' => Visibility::Friends]);
 
-        // The members-wide default renders the control div empty; friend/private/open get the span.
+        // The members-wide default renders the control div empty; friend/private get the span, and one stored as open is read by the members.
         $this->actingAs($member)->get("/member/{$member->getKey()}/timeline")->assertOk()
             ->assertSee('<span class="public-flag">Visibility:', false);
 
@@ -66,12 +66,13 @@ class TimelineRowParityTest extends TestCase
         $this->actingAs($member)->get("/member/{$member->getKey()}/timeline")->assertOk()
             ->assertDontSee('public-flag', false);
 
-        foreach ([Visibility::Private, Visibility::Open] as $level) {
-            TimelinePost::query()->delete();
-            TimelinePost::factory()->create(['member_id' => $member->getKey(), 'visibility' => $level]);
-            $this->actingAs($member)->get("/member/{$member->getKey()}/timeline")->assertOk()
-                ->assertSee('<span class="public-flag">Visibility:', false);
-        }
+        TimelinePost::query()->update(['visibility' => Visibility::Open]);
+        $this->actingAs($member)->get("/member/{$member->getKey()}/timeline")->assertOk()
+            ->assertDontSee('public-flag', false);
+
+        TimelinePost::query()->update(['visibility' => Visibility::Private]);
+        $this->actingAs($member)->get("/member/{$member->getKey()}/timeline")->assertOk()
+            ->assertSee('<span class="public-flag">Visibility:', false);
     }
 
     public function test_the_comment_link_jumps_to_the_thread_reply_form(): void
