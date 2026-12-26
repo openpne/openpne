@@ -42,7 +42,7 @@ export function BoardCards({ rows, icon: Icon }: { rows: BoardCardRow[]; icon: L
                             </span>
                             <span className="mt-1 max-w-full text-xs text-muted-foreground sm:mt-0 sm:ml-auto">{row.date}</span>
                             {(row.part || row.commentCount > 0 || (row.participantCount ?? 0) > 0) && (
-                                <span className="mt-1 flex items-center gap-3 text-xs text-muted-foreground sm:basis-full">
+                                <span className="mt-1 flex max-w-full flex-wrap items-center gap-x-3 text-xs text-muted-foreground sm:basis-full">
                                     <OwnPartMark part={row.part} />
                                     <CountBadge
                                         icon={MessageCircle}
