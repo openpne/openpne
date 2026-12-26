@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\AiAccount\Calls;
 
-use App\Mcp\McpAbilities;
 use App\Mcp\OAuth\Connections;
 use App\Models\AiCallDestination;
 use App\Models\Member;
@@ -37,6 +36,6 @@ final class CallCredential
 
         return $kind === 'token'
             ? $destination->member->tokens()->whereKey($id)->exists()
-            : Connections::reaches($destination->member, $id, McpAbilities::MEMBER);
+            : Connections::isLive($destination->member, $id);
     }
 }

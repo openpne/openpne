@@ -71,15 +71,18 @@ class NotifyJoinRequestApprovedTest extends TestCase
     public function test_a_group_deleted_before_delivery_leaves_no_failed_job(): void
     {
         config(['queue.default' => 'database']);
+        // The request tells the admins, and the approval the applicant and the other admin.
         [$group, $admin, , $applicant] = $this->requested();
-        DB::table('jobs')->delete();
         app(ApproveMember::class)($admin, $group, $applicant);
+        $this->assertGreaterThan(4, DB::table('jobs')->count());
         app(DeleteGroup::class)->purge($group);
 
-        $this->artisan('queue:work', ['--stop-when-empty' => true]);
+        // The worker stops at 128 MB otherwise, which the tests before this one may have used up.
+        $this->artisan('queue:work', ['--stop-when-empty' => true, '--memory' => 4096]);
 
+        $this->assertDatabaseCount('jobs', 0);
         $this->assertDatabaseCount('failed_jobs', 0);
-        $this->assertDatabaseMissing('notifications', ['notifiable_id' => $applicant->getKey()]);
+        $this->assertDatabaseCount('notifications', 0);
     }
 
     public function test_a_disabled_template_drops_the_mail_but_keeps_the_row(): void

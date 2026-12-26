@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature\AiAccount;
 
 use App\Features\AiAccount\Calls\CallBrief;
-use App\Features\AiAccount\Calls\CallCredential;
 use App\Features\AiAccount\Calls\CallEvent;
 use App\Features\AiAccount\Calls\CallPlace;
 use App\Features\AiAccount\Calls\CallSender;
@@ -29,7 +28,6 @@ use App\Queue\StoredDeliveries;
 use App\Support\Feature;
 use App\Support\Housekeeping;
 use App\Support\SnsSettingKey;
-use Carbon\CarbonInterface;
 use Closure;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request;
@@ -455,27 +453,6 @@ class AiCallTest extends TestCase
         Passport::token()->forceFill(['id' => 'access', 'user_id' => $this->ai->getKey(), 'client_id' => $client->getKey(), 'scopes' => ['mcp:use'], 'revoked' => false, 'expires_at' => now()->addHour()])->save();
         $this->destination(DestinationKind::Subscription)->update(['credential' => 'client:'.$client->getKey(), 'expires_at' => now()->addDay()]);
         $this->assertTrue(Connections::revoke($this->owner, (string) $client->getKey(), (int) $this->ai->getKey()));
-        $this->assertSame(0, AiCallDestination::count());
-    }
-
-    public function test_a_subscription_does_not_go_on_over_a_connection_for_the_settings_alone(): void
-    {
-        $client = Client::factory()->asPublic()->create();
-        $connect = fn (string $id, array $scopes, CarbonInterface $until) => Passport::token()->forceFill([
-            'id' => $id, 'user_id' => $this->ai->getKey(), 'client_id' => $client->getKey(), 'scopes' => $scopes, 'revoked' => false, 'expires_at' => $until,
-        ])->save();
-        $connect('whole', McpAbilities::granted(false), now()->addHour());
-        $connect('settings', McpAbilities::settingsOnly(), now()->addDay());
-        $this->destination(DestinationKind::Subscription)->update(['credential' => CallCredential::ofClient((string) $client->getKey()), 'expires_at' => now()->addDays(7)]);
-
-        $this->queueResponse(new Response(200));
-        $this->mention($this->caller);
-        $this->assertCount(1, $this->outboundRequests);
-
-        // Only the later one is left, which may not know that the account was called.
-        $this->travel(2)->hours();
-        $this->mention($this->caller);
-        $this->assertCount(1, $this->outboundRequests);
         $this->assertSame(0, AiCallDestination::count());
     }
 

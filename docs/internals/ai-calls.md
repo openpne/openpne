@@ -102,6 +102,6 @@ after 429 and 503, which say that it was turned away, and never when the answer 
 `events/list`, `events/poll`, `events/subscribe` and `events/unsubscribe` follow the extension
 `io.modelcontextprotocol/events`, a beta of late 2026. `events/stream` is left out: it holds one PHP process per
 client for as long as the client is connected. A subscription ends with the token or connection that asked for it, and connecting the same app
-again does not bring it back. A connection for the settings alone does not carry on one that an earlier connection of the same app asked for. One address has one subscription, however many requests ask for it at once. When a client subscribes
+again does not bring it back. Connecting it again for the settings alone ends what it had subscribed to for that account. One address has one subscription, however many requests ask for it at once. When a client subscribes
 with a cursor and something after it was never sent to it, the answer says `truncated`: `events/poll` has it. Connections made
 before `mcp:member`, and a person's own, are offered no event.

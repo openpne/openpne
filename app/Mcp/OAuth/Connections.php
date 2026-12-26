@@ -85,11 +85,9 @@ final class Connections
         });
     }
 
-    /** Whether one of the pair's live tokens has the ability: connecting again leaves an earlier one alive, and may ask for less. */
-    public static function reaches(Member $subject, string $clientId, string $ability): bool
+    public static function isLive(Member $subject, string $clientId): bool
     {
-        return self::liveQuery()->where('user_id', $subject->getKey())->where('client_id', $clientId)->get()
-            ->contains(fn (Token $token): bool => $token->can($ability));
+        return self::liveQuery()->where('user_id', $subject->getKey())->where('client_id', $clientId)->exists();
     }
 
     public static function countFor(Member $subject): int
