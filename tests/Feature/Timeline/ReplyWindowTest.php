@@ -44,55 +44,41 @@ class ReplyWindowTest extends TestCase
         $this->actingAs($this->viewer);
     }
 
-    public function test_a_long_thread_opens_at_its_newest_replies(): void
+    public function test_a_thread_opens_at_its_newest_replies_or_around_the_one_asked_for(): void
     {
-        $shown = array_slice($this->replies, -ReplyWindow::SIZE);
-
-        $this->assertWindow($shown, "before-{$shown[0]}", null, $this->get($this->url()));
-    }
-
-    public function test_every_reply_is_reached_by_reading_earlier_ones(): void
-    {
-        $read = [];
-        $at = null;
-        do {
-            $page = $this->get($this->url($at === null ? [] : ['replies' => $at]))->viewData('page');
-            $read = [...array_column($page['props']['replies']['data'], 'id'), ...$read];
-            $at = $page['scrollProps']['replies']['previousPage'];
-        } while ($at !== null);
-
-        $this->assertSame($this->replies, $read);
-    }
-
-    public function test_the_way_forward_from_an_old_reply_reaches_the_newest(): void
-    {
-        $page = $this->get($this->url(['reply' => $this->replies[0]]))->viewData('page');
-        $read = array_column($page['props']['replies']['data'], 'id');
-        while (($at = $page['scrollProps']['replies']['nextPage']) !== null) {
-            $page = $this->get($this->url(['replies' => $at]))->viewData('page');
-            $read = [...$read, ...array_column($page['props']['replies']['data'], 'id')];
+        $newest = array_slice($this->replies, -ReplyWindow::SIZE);
+        $this->assertWindow($newest, "before-{$newest[0]}", null, $this->get($this->url()));
+        // Near the end, the newest window holds the one asked for already.
+        foreach ([$this->replies[count($this->replies) - 30], end($this->replies)] as $asked) {
+            $this->assertWindow($newest, "before-{$newest[0]}", null, $this->get($this->url(['reply' => $asked])));
         }
 
-        $this->assertSame($this->replies, $read);
-    }
-
-    public function test_an_old_replys_address_opens_the_thread_with_it_and_a_few_before_it(): void
-    {
+        // An old one's address opens the thread with it and a few before it.
         $asked = $this->replies[30];
-
         $this->get("/timeline/{$asked}")->assertRedirect($this->url(['reply' => $asked])."#timeline-{$asked}");
-
         $response = $this->get($this->url(['reply' => $asked]))->assertInertia(fn ($page) => $page->where('landedOn', $asked));
         $this->assertWindow(array_slice($this->replies, 20, ReplyWindow::SIZE), "before-{$this->replies[20]}", "after-{$this->replies[59]}", $response);
     }
 
-    public function test_a_reply_near_the_end_opens_the_newest_window(): void
+    public function test_every_reply_is_reached_by_reading_earlier_or_later_ones(): void
     {
-        $shown = array_slice($this->replies, -ReplyWindow::SIZE);
-
-        foreach ([$this->replies[count($this->replies) - 30], end($this->replies)] as $asked) {
-            $this->assertWindow($shown, "before-{$shown[0]}", null, $this->get($this->url(['reply' => $asked])));
+        $page = $this->get($this->url())->viewData('page');
+        $read = array_column($page['props']['replies']['data'], 'id');
+        while (($at = $page['scrollProps']['replies']['previousPage']) !== null) {
+            $page = $this->get($this->url(['replies' => $at]))->viewData('page');
+            $read = [...array_column($page['props']['replies']['data'], 'id'), ...$read];
         }
+        $this->assertSame($this->replies, $read);
+
+        $page = $this->get($this->url(['reply' => $this->replies[0]]))->viewData('page');
+        $read = array_column($page['props']['replies']['data'], 'id');
+        while (($at = $page['scrollProps']['replies']['nextPage']) !== null) {
+            $page = $this->get($this->url(['replies' => $at]))->viewData('page');
+            $ids = array_column($page['props']['replies']['data'], 'id');
+            $this->assertSame("before-{$ids[0]}", $page['scrollProps']['replies']['previousPage']);
+            $read = [...$read, ...$ids];
+        }
+        $this->assertSame($this->replies, $read);
     }
 
     public function test_a_place_whose_reply_is_gone_or_that_says_nothing_still_answers(): void

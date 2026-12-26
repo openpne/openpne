@@ -64,7 +64,9 @@ class TimelinePollTest extends TestCase
     {
         preg_match_all('/data-timeline-id="(\d+)"/', $response->getContent(), $matches);
 
-        return array_values(array_unique(array_map(fn (string $id): string => TimelinePost::query()->findOrFail((int) $id)->body, $matches[1])));
+        $bodies = TimelinePost::query()->findMany($matches[1])->pluck('body', 'id');
+
+        return array_values(array_unique(array_map(fn (string $id): string => $bodies[(int) $id], $matches[1])));
     }
 
     public function test_the_head_page_names_where_to_poll_and_a_cursor_page_does_not(): void
@@ -174,19 +176,17 @@ class TimelinePollTest extends TestCase
             $this->timelinePost($viewer, "New {$i}", '2026-12-01 11:00:00');
         }
 
-        $poll = route('timeline.index.rows', ['after' => (string) StreamCursor::of($head)]);
-        $this->actingAs($viewer)->withHeaders(self::COUNT)->get($poll)
-            ->assertOk()->assertExactJson(['count' => TimelineController::NEWER_COUNT_CAP, 'more' => false]);
-
-        $own = route('timeline.member.rows', ['member' => $viewer, 'after' => (string) StreamCursor::of($head)]);
-        $this->actingAs($viewer)->withHeaders(self::COUNT)->get($own)
-            ->assertOk()->assertExactJson(['count' => TimelineController::NEWER_COUNT_CAP, 'more' => false]);
+        $after = (string) StreamCursor::of($head);
+        $polls = [route('timeline.index.rows', ['after' => $after]), route('timeline.friend.rows', ['after' => $after]), route('timeline.member.rows', ['member' => $viewer, 'after' => $after])];
+        $this->actingAs($viewer)->withHeaders(self::COUNT);
+        foreach ($polls as $poll) {
+            $this->get($poll)->assertOk()->assertExactJson(['count' => TimelineController::NEWER_COUNT_CAP, 'more' => false]);
+        }
 
         $this->timelinePost($viewer, 'One past the cap', '2026-12-01 11:00:00');
-        $this->actingAs($viewer)->withHeaders(self::COUNT)->get($poll)
-            ->assertOk()->assertExactJson(['count' => TimelineController::NEWER_COUNT_CAP, 'more' => true]);
-        $this->actingAs($viewer)->withHeaders(self::COUNT)->get($own)
-            ->assertOk()->assertExactJson(['count' => TimelineController::NEWER_COUNT_CAP, 'more' => true]);
+        foreach ($polls as $poll) {
+            $this->get($poll)->assertOk()->assertExactJson(['count' => TimelineController::NEWER_COUNT_CAP, 'more' => true]);
+        }
     }
 
     public function test_a_tag_feed_polls_within_its_tag(): void
@@ -452,32 +452,17 @@ class TimelinePollTest extends TestCase
         $this->assertSame($this->friendRowsAfter('2026-12-01 12:06:00'), $next);
     }
 
-    public function test_a_friend_poll_refuses_a_floor_it_never_handed_out(): void
+    public function test_the_friend_rows_answer_members_alone_from_a_position_they_handed_out_while_the_friend_unit_is_on(): void
     {
-        $viewer = Member::factory()->create();
+        $this->withHeaders(self::FETCH)->get($this->friendRowsAfter('2026-12-01 09:00:00'))->assertRedirect(route('login'));
 
-        $this->actingAs($viewer)->withHeaders(self::FETCH)->get($this->friendRowsAfter('2026-12-01 09:00:00').'&floor=garbage')->assertStatus(400);
-    }
+        $this->actingAs(Member::factory()->create())->get($this->friendRowsAfter('2026-12-01 09:00:00'))->assertOk();
+        $this->get($this->friendRowsAfter('2026-12-01 09:00:00').'&floor=garbage')->assertStatus(400);
+        $this->get(route('timeline.friend.rows').'?after=')->assertStatus(400);
+        $this->get(route('timeline.friend.rows', ['after' => 'garbage']))->assertStatus(400);
 
-    public function test_the_friend_rows_refuse_a_poll_from_a_cursor_they_never_handed_out(): void
-    {
-        $viewer = Member::factory()->create();
-
-        $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.friend.rows').'?after=')->assertStatus(400);
-        $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.friend.rows', ['after' => 'garbage']))->assertStatus(400);
-    }
-
-    public function test_the_friend_poll_goes_with_the_friend_feature(): void
-    {
-        $viewer = Member::factory()->create();
         $this->setSnsSetting(Feature::Friend->settingKey(), false);
-
-        $this->actingAs($viewer)->withHeaders(self::FETCH)->get($this->friendRowsAfter('2026-12-01 09:00:00'))->assertNotFound();
-    }
-
-    public function test_a_guest_cannot_poll_the_friend_feed(): void
-    {
-        $this->withHeaders(self::FETCH)->get($this->friendRowsAfter('2026-12-01 09:00:00'))->assertRedirect();
+        $this->get($this->friendRowsAfter('2026-12-01 09:00:00'))->assertNotFound();
     }
 
     public function test_another_members_profile_gadget_polls_for_their_posts(): void

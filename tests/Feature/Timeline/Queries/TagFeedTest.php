@@ -12,103 +12,50 @@ use App\Support\Stream\StreamCursor;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\PostsOnTimelines;
 use Tests\TestCase;
 
 class TagFeedTest extends TestCase
 {
+    use PostsOnTimelines;
     use RefreshDatabase;
 
-    // Normalized lookup ---------------------------------------------------------
-
-    public function test_an_upper_case_term_finds_the_lower_case_stored_tag(): void
+    public function test_a_tag_is_found_by_its_normalized_form(): void
     {
         $viewer = Member::factory()->create();
-        $post = $this->createPost($viewer, 'shipped #tag today');
-
-        $this->assertSame([$post->getKey()], $this->feedIds($viewer, 'TAG'));
-    }
-
-    public function test_a_full_width_term_finds_the_same_topic(): void
-    {
-        $viewer = Member::factory()->create();
-        $post = $this->createPost($viewer, 'shipped #ＴＡＧ today');
-
-        $this->assertSame([$post->getKey()], $this->feedIds($viewer, 'tag'));
-        $this->assertSame([$post->getKey()], $this->feedIds($viewer, 'ＴＡＧ'));
-    }
-
-    public function test_an_accented_tag_is_a_different_topic(): void
-    {
-        $viewer = Member::factory()->create();
+        $tag = $this->createPost($viewer, 'shipped #tag today');
+        $wide = $this->createPost($viewer, 'shipped #ＴＡＧ today');
+        $twice = $this->createPost($viewer, '#tag and again #tag'); // and still one row
         $cafe = $this->createPost($viewer, 'a #cafe visit');
         $cafeAccented = $this->createPost($viewer, 'un #café aussi');
+        // A reply carrying the tag is no row of its own.
+        app(CreateReply::class)($viewer, $this->createPost($viewer, 'no marker here'), 'me too #tag');
 
+        foreach (['tag', 'TAG', 'ＴＡＧ'] as $term) {
+            $this->assertSame([$twice->getKey(), $wide->getKey(), $tag->getKey()], $this->feedIds($viewer, $term), $term);
+        }
         $this->assertSame([$cafe->getKey()], $this->feedIds($viewer, 'cafe'));
         $this->assertSame([$cafeAccented->getKey()], $this->feedIds($viewer, 'café'));
-    }
-
-    public function test_a_tag_nobody_used_yields_an_empty_feed(): void
-    {
-        $viewer = Member::factory()->create();
-        $this->createPost($viewer, 'shipped #tag today');
-
         $this->assertSame([], $this->feedIds($viewer, 'other'));
     }
 
-    // Audience ------------------------------------------------------------------
-
-    public function test_a_strangers_friends_only_post_stays_out_of_the_tag_page(): void
+    public function test_the_page_holds_what_the_viewer_may_read(): void
     {
-        [$viewer, $friend, $stranger] = Member::factory()->count(3)->create()->all();
-        DB::table('friendships')->insert([
-            ['member_id' => $viewer->getKey(), 'friend_id' => $friend->getKey(), 'created_at' => now()],
-            ['member_id' => $friend->getKey(), 'friend_id' => $viewer->getKey(), 'created_at' => now()],
-        ]);
-        $friends = $this->createPost($friend, 'ours #tag', Visibility::Friends);
-        $strangers = $this->createPost($stranger, 'theirs #tag', Visibility::Friends);
+        [$viewer, $friend, $stranger, $blocker] = Member::factory()->count(4)->create()->all();
+        $this->makeFriends($viewer, $friend);
+        $this->makeFriends($viewer, $blocker);
+        $this->block($blocker, $viewer);
+        $ids = [];
+        foreach (['own' => $viewer, 'friend' => $friend, 'stranger' => $stranger, 'blocker' => $blocker] as $who => $author) {
+            foreach ([Visibility::Members, Visibility::Friends, Visibility::Private] as $visibility) {
+                $ids[$who.' '.$visibility->name] = $this->createPost($author, 'hello #tag', $visibility)->getKey();
+            }
+        }
 
-        $ids = $this->feedIds($viewer, 'tag');
-        $this->assertContains($friends->getKey(), $ids);
-        $this->assertNotContains($strangers->getKey(), $ids);
-    }
-
-    public function test_a_strangers_private_post_stays_out_while_the_viewers_own_appears(): void
-    {
-        [$viewer, $stranger] = Member::factory()->count(2)->create()->all();
-        $own = $this->createPost($viewer, 'mine #tag', Visibility::Private);
-        $theirs = $this->createPost($stranger, 'theirs #tag', Visibility::Private);
-
-        $ids = $this->feedIds($viewer, 'tag');
-        $this->assertContains($own->getKey(), $ids);
-        $this->assertNotContains($theirs->getKey(), $ids);
-    }
-
-    public function test_a_post_by_an_author_who_blocks_the_viewer_is_excluded(): void
-    {
-        [$viewer, $blocker] = Member::factory()->count(2)->create()->all();
-        $post = $this->createPost($blocker, 'hello #tag');
-        DB::table('member_blocks')->insert(['blocker_id' => $blocker->getKey(), 'blocked_id' => $viewer->getKey(), 'created_at' => now()]);
-
-        $this->assertNotContains($post->getKey(), $this->feedIds($viewer, 'tag'));
-    }
-
-    // Shape ---------------------------------------------------------------------
-
-    public function test_a_reply_carrying_the_tag_is_not_a_row(): void
-    {
-        $viewer = Member::factory()->create();
-        $root = $this->createPost($viewer, 'no marker here');
-        app(CreateReply::class)($viewer, $root, 'me too #tag');
-
-        $this->assertSame([], $this->feedIds($viewer, 'tag'));
-    }
-
-    public function test_a_post_appears_once_however_often_it_repeats_the_tag(): void
-    {
-        $viewer = Member::factory()->create();
-        $post = $this->createPost($viewer, '#tag and again #tag');
-
-        $this->assertSame([$post->getKey()], $this->feedIds($viewer, 'tag'));
+        $this->assertEqualsCanonicalizing(
+            ['own Members', 'own Friends', 'own Private', 'friend Members', 'friend Friends', 'stranger Members'],
+            array_keys(array_intersect($ids, $this->feedIds($viewer, 'tag'))),
+        );
     }
 
     public function test_the_feed_is_newest_first_and_says_more_lies_beyond_it(): void
@@ -123,8 +70,6 @@ class TagFeedTest extends TestCase
         $this->assertSame([$newer->getKey()], $feed->rows->modelKeys());
         $this->assertTrue($feed->hasOlder);
     }
-
-    // A window of the time axis ------------------------------------------------
 
     /** Reading by window is only another way to find the same posts, whoever is blocked and wherever the window ends. */
     public function test_a_window_of_the_time_axis_gives_what_reading_by_tag_gives(): void
@@ -149,6 +94,12 @@ class TagFeedTest extends TestCase
             }
         }
         $byTag = new TagFeed(manyPosts: PHP_INT_MAX);
+        $read = function (TagFeed $feed, Member $viewer, ?StreamCursor $cursor, int $perPage): array {
+            $page = $feed($viewer, 'tag', $cursor, $perPage);
+
+            return [$page->rows->modelKeys(), $page->hasOlder];
+        };
+        $expected = [];
 
         foreach ([$owner, $ai] as $viewer) {
             $all = $byTag($viewer, 'tag', perPage: 100)->rows;
@@ -161,10 +112,9 @@ class TagFeedTest extends TestCase
                     foreach ([null, ...$all] as $row) {
                         $case = "viewer {$viewer->getKey()}, window {$window}, page of {$perPage}, before ".($row?->getKey() ?? 'nothing');
                         $cursor = $row === null ? null : StreamCursor::of($row);
-                        $expected = $byTag($viewer, 'tag', $cursor, $perPage);
-                        $page = $byWindow($viewer, 'tag', $cursor, $perPage);
-                        $this->assertSame($expected->rows->modelKeys(), $page->rows->modelKeys(), $case);
-                        $this->assertSame($expected->hasOlder, $page->hasOlder, $case);
+                        // The answer by tag is the same for every window, so it is asked for once.
+                        $expected[$viewer->getKey()][$perPage][(string) $cursor] ??= $read($byTag, $viewer, $cursor, $perPage);
+                        $this->assertSame($expected[$viewer->getKey()][$perPage][(string) $cursor], $read($byWindow, $viewer, $cursor, $perPage), $case);
                     }
                 }
             }
@@ -195,8 +145,6 @@ class TagFeedTest extends TestCase
         $this->assertSame($single, $pagesRead(new TagFeed(manyPosts: 3, window: 4), 10), 'the window holds the whole site');
         $this->assertSame($single, $pagesRead(new TagFeed(manyPosts: 4, window: 2), 2), 'the tag is on fewer posts');
     }
-
-    // Helpers -------------------------------------------------------------------
 
     /** @return list<int> */
     private function feedIds(Member $viewer, string $tag): array
