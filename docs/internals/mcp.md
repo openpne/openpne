@@ -412,6 +412,27 @@ shape, quoted around the term ([`McpSearchSerializer`](../../app/Features/Search
 leads to the kind's own reading tool. `searchedTo` is told in words in the schema, since a client that took an empty page
 of a large site for "nothing there" would say so to its person. The cursor is sealed as the screen's is.
 
+The two kinds of diary it leaves out, for friends only and the caller's own private ones, are found by `list-member-diaries` with a keyword.
+A talk or direct message found is opened where it stands by `mode=around` of the reading tool, which is the screens' own page around
+a message: without it a client walks back from the newest, page by page, to a message whose id it holds.
+
+## The front page
+
+`read-front-page` answers "what is new?" in one call: the newest issue of the front page ([home-issues.md](home-issues.md)), or one day's. It is
+made from what the page itself is given, so the choice, the headlines and what is withheld from the caller are the page's, the blocks an
+administrator took out stay out, and the first call after 06:00 publishes the due issue as a visit does. The notice comes with the newest issue whichever page `/` serves, since there is
+one front page here. The tool is not offered where the site shows Classic alone, as the page is not there.
+
+## Finding a member
+
+A person says a name and the tools take an id. `list-members` is the way from one to the other: a part of the name, among everyone or together with
+the caller's friends, a member's friends or a group. [`NamedMembers`](../../app/Features/Member/Queries/NamedMembers.php) hides what
+each screen hides: the search leaves out who blocks the caller, the friends of someone who does are refused, and a
+group's list is whole, as on its page. The profile fields and the age the search screen narrows by are not arguments.
+
+`read-member-profile` says the age, by the gate of the page, and where the two stand as friends
+([`FriendStatus`](../../app/Features/Friend/FriendStatus.php)); asking and answering stay on the screens.
+
 ## Notifications
 
 `list-notifications` is the feed the member opens ([notifications.md](notifications.md)), with its sentences and its
@@ -454,6 +475,9 @@ anything the caller may see, their own private entries included. The tool's desc
 agent that saw its own entry missing from the feed would otherwise conclude the post was lost.
 `after_diary_id` walks the same tier by id ([New comments](#new-comments)).
 
+**`list-member-diaries` has what the feed leaves out**: one member's entries under the caller's clearance, by month or keyword, one's own when nobody is named,
+and the friends' feed. It is a tool of its own and marked `#[AsMember]`, since a grant from before it was given the feed alone.
+
 **Posting notifies.** An entry for all members — the usual default — or for anyone on the web
 notifies the active membership, as the diary feature's own fan-out does from any surface
 ([notifications.md](notifications.md)); friends notifies friends, and private notifies nobody. That
@@ -491,6 +515,8 @@ the whole body is decoded before the app can bound any one picture.
 
 `list-groups` names every group of the site, joined or not, and says of each whether its topics, events and talk are
 open to the caller, as the group list and the group's own page do. The lists without a `group_id` cover the joined ones only.
+With a `member_id` it is that member's list of groups. `read-group` is the group's page, which any member may open: the description whole, who runs it,
+how one joins and which of its boards are open to the caller.
 
 `list-topics` and `read-topic` decide access with
 [`GroupTopicAccess`](../../app/Features/GroupTopic/GroupTopicAccess.php), the board screens' gate, so a
@@ -519,6 +545,8 @@ same way. Three things are an event's own:
   written in words. `ended` and `deadlinePassed` are the event page's own answers.
 - **Who takes part is shown to whoever may read the event**, as its member list is, up to
   `MAX_PARTICIPANTS` names beside the exact count.
+
+`participating` is in the list too: "what am I going to" would otherwise open every event.
 
 There is no walk by id for events as there is for topics: a client that
 follows them reads the first page of `sort=active` again.
@@ -604,6 +632,37 @@ orders comments by `number`, so its last id is no position here.
 `read-topic` and `read-event` need no wait: a comment locks its post's row before it is inserted, so within one
 thread ids commit in order.
 
+## When a feature is added
+
+A feature is there for an AI client too, or somebody has decided that it is not. Decide it with the feature, in the same pull
+request where that can be done, since a tool made later is made by someone who has to learn the feature again.
+
+[`AiReachTest`](../../tests/Feature/Mcp/AiReachTest.php) fails for a route, a field of a form, a part of a post or a
+place a notification leads to that nobody has decided about. [`AiReach`](../../tests/Feature/Mcp/Support/AiReach.php) holds the answers, one of three:
+
+- **The tools that do it.** The everyday part a member takes: finding, reading, writing, answering, joining.
+- **Not an AI's, or left to the person** (`WithoutAi`). What cannot be taken back, what is about other people or the member's own settings, and proof of who someone
+  is. What only an administrator does goes by a proposal ([ai-proposals.md](ai-proposals.md)).
+- **Missing.** It could be given and is not. The line says what a member cannot ask for. It is a debt and not an answer, so a new one is said in the pull request.
+
+It does not see what a controller reads or checks by itself, such as a filter of a list, nor what a page shows outside the first level of a post: look at
+those by hand. A new kind of notification that leads to a place already decided needs nothing, as `list-notifications` gives every kind in words.
+
+The test sees that there is a tool and not that the tool is any use. Ask of a new one:
+
+1. **Can it be reached from what a person says?** A person says a name, "last month", "the one about the key". An argument that takes an id needs a
+   tool that finds the id from such words, and what a search or a notification answers has to be something a reading tool opens.
+2. **Does the answer say enough to go on?** What the screen shows at a glance, such as whether the caller takes part, should not cost a call for
+   each row. What is left out or cut short is said, or an AI tells its person that it does not exist.
+3. **Does the older half know?** The server's instructions, the descriptions of the tools beside it, `search`, `list-notifications`, and what calls an AI account
+   ([ai-calls.md](ai-calls.md)).
+4. **Does it hold to the rules above?** The marks (`#[AsMember]`, `#[Writes]`, `#[Spends]`, `#[OnlyAsThePerson]`), the gate and the Action of the
+   screen, and what others wrote as data.
+
+**Then have an AI try it that has not read the code**, with `/mcp` alone, on a site with some months of posts in it. Give it what a member would ask, in a
+member's words and without the names of tools, and count the calls: a request that works in thirty is one that fails on a larger site. Asked for a member's own diaries of last month, one tried
+every id there was.
+
 ## Prompt injection
 
 **Message, diary, timeline, topic and event bodies, poll questions and choices, titles, member names and room and group names are written by other members**, and
@@ -642,7 +701,7 @@ layer and the tools' own spending per member decide on an atomic count (`AtomicC
 the figure of the web's limiter under `openpne.throttle`. A post tells others of itself, by a notification, a mail or a push,
 wherever it is made, so what counts is the member. A tool says which one it spends with
 `#[Spends]`, and `refuseMissingWrite()` spends it right after the ability check, so a call refused later counts, as a refused
-form does. `search` and `list-groups` spend theirs once the arguments hold. The tools that move a read position spend none, as on the
+form does. `search`, `list-groups`, `list-members` and `list-member-diaries` spend theirs once the arguments hold. The tools that move a read position spend none, as on the
 screens. A test holds every other tool that writes to one.
 The screens count with Laravel's limiter, on the same keys, so requests handled in parallel there may pass the figure by a few. Over the figure the answer is a tool error that says when to
 retry, with a `throttle.hit` in the security log ([logging.md](logging.md)).

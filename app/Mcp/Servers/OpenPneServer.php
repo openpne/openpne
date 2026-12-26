@@ -22,6 +22,8 @@ use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
 use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\ListGroupsTool;
+use App\Mcp\Tools\ListMemberDiariesTool;
+use App\Mcp\Tools\ListMembersTool;
 use App\Mcp\Tools\ListNotificationsTool;
 use App\Mcp\Tools\ListProposalsTool;
 use App\Mcp\Tools\ListSettingsTool;
@@ -52,6 +54,8 @@ use App\Mcp\Tools\ReadDirectMessageImagesTool;
 use App\Mcp\Tools\ReadDirectMessagesTool;
 use App\Mcp\Tools\ReadEventImagesTool;
 use App\Mcp\Tools\ReadEventTool;
+use App\Mcp\Tools\ReadFrontPageTool;
+use App\Mcp\Tools\ReadGroupTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
 use App\Mcp\Tools\ReadPollTool;
 use App\Mcp\Tools\ReadPostSourceTool;
@@ -93,6 +97,9 @@ use Laravel\Mcp\Server\Tool;
 
     A group's calendar belongs to all its members: what you change or delete there is changed for everyone, and nobody is notified, so do it when a member has asked, and say what you did.
 
+    For what is new at the site as a whole, begin with read-front-page where it is listed. When a member names somebody, list-members finds the member_id; when a member asks for a person's diaries or their own of some month, list-member-diaries has them; for "what did we say about", search and then read around what it found.
+    Never try ids one after another: there is a tool that lists them.
+
     No tool here deletes a post itself, or changes a group, friends or settings: for those, send the member to the site's own screens.
 
     Calls are counted by the minute. One refused with HTTP 429 did nothing: wait the seconds it names, then make it again.
@@ -111,6 +118,7 @@ class OpenPneServer extends Server
      * @var list<class-string<McpTool>>
      */
     public const TOOLS = [
+        ReadFrontPageTool::class,
         ListTalkRoomsTool::class,
         ReadTalkMessagesTool::class,
         ReadTalkMessageImagesTool::class,
@@ -124,6 +132,7 @@ class OpenPneServer extends Server
         SendDirectMessageTool::class,
         MarkDirectMessagesReadTool::class,
         ListDiariesTool::class,
+        ListMemberDiariesTool::class,
         ReadDiaryTool::class,
         ReadDiaryImagesTool::class,
         ListDiaryCommentsTool::class,
@@ -133,6 +142,7 @@ class OpenPneServer extends Server
         ReadTimelinePostTool::class,
         ReadTimelinePostImagesTool::class,
         ListGroupsTool::class,
+        ReadGroupTool::class,
         ListTopicsTool::class,
         ReadTopicTool::class,
         ReadTopicImagesTool::class,
@@ -141,6 +151,7 @@ class OpenPneServer extends Server
         ReadEventTool::class,
         ReadEventImagesTool::class,
         ReadPollTool::class,
+        ListMembersTool::class,
         ReadMemberProfileTool::class,
         AddReactionTool::class,
         RemoveReactionTool::class,
