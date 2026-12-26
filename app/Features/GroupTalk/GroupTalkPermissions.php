@@ -14,13 +14,14 @@ final readonly class GroupTalkPermissions
         public Member $member,
         public bool $canPost,
         public bool $canManage,
+        private Group $group,
     ) {}
 
     public static function for(Group $group, Member $member): self
     {
         $role = GroupMembership::roleOf($group, $member);
 
-        return new self($member, canPost: $role !== null, canManage: $role?->canManage() ?? false);
+        return new self($member, canPost: $role !== null, canManage: $role?->canManage() ?? false, group: $group);
     }
 
     /** Kept out of `for()` so the write paths do not read a column only the talk page asks for. */
@@ -49,9 +50,14 @@ final readonly class GroupTalkPermissions
         return $this->canPost && $this->owns($message) && $message->sticker_id === null;
     }
 
-    /** An author who has since left the group keeps the ability to retract their own words. */
+    /**
+     * An author who has since left the group keeps the ability to retract their own words. The owner of an AI account
+     * is not asked to be in the group themselves, where they have only the account take part.
+     */
     public function canDelete(GroupMessage $message): bool
     {
-        return $this->owns($message) || $this->canManage;
+        return $this->owns($message)
+            || $this->canManage
+            || ($this->member->isOwnerOf($message->author) && GroupTalkAccess::canView($this->group, $this->member));
     }
 }

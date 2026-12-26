@@ -486,7 +486,7 @@ class TimelineController extends Controller
         $authorId = $timelinePost->member_id;
         $action($timelinePost);
 
-        if (! $this->viewer()->is($timelinePost->member)) {
+        if (! $this->viewer()->is($timelinePost->member) && ! $this->viewer()->isOwnerOf($timelinePost->member)) {
             app(RecordAdminOperation::class)(
                 AdminOperationType::ContentDeleted,
                 $this->viewer(),

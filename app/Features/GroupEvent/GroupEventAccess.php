@@ -69,6 +69,11 @@ class GroupEventAccess
      */
     public static function canDeleteEvent(GroupEvent $event, Member $member): bool
     {
+        // Not asked to be in the group themselves, where they have only the account take part.
+        if ($member->isOwnerOf($event->member) && self::canViewEvent($event, $member)) {
+            return true;
+        }
+
         $group = $event->group;
 
         if (! GroupMembership::isMember($group, $member)) {
@@ -97,6 +102,9 @@ class GroupEventAccess
     public static function canDeleteComment(GroupEventComment $comment, Member $member): bool
     {
         if ($comment->member_id !== null && $member->getKey() === $comment->member_id) {
+            return true;
+        }
+        if ($member->isOwnerOf($comment->member) && self::canViewEvent($comment->event, $member)) {
             return true;
         }
 

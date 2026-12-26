@@ -90,7 +90,7 @@ final class PollHost
         return $poll->pollable->member_id === $viewer->getKey()
             ? self::canVote($poll, $viewer)
             // Not asked to be in the group themselves, where they have only the account take part.
-            : self::author($poll)?->owner_member_id === $viewer->getKey() && self::canView($poll, $viewer);
+            : $viewer->isOwnerOf(self::author($poll)) && self::canView($poll, $viewer);
     }
 
     public static function author(Poll $poll): ?Member

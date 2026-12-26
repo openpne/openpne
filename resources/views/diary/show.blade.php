@@ -53,6 +53,14 @@
                     </ul>
                 </form>
             </div>
+        @elseif (auth()->user() !== null && \App\Features\Diary\DiaryAccess::canDelete(auth()->user(), $diary))
+            <div class="operation">
+                <form action="{{ route('diary.delete.show', $diary) }}">
+                    <ul class="moreInfo button">
+                        <li><input type="submit" class="input_submit" value="{{ __('Delete') }}"></li>
+                    </ul>
+                </form>
+            </div>
         @endif
     </x-classic.parts>
 

@@ -25,6 +25,7 @@ Anyone who manages the group may delete any post inside it (a talk message, a to
 board comment), but only the admin edits another member's topic or event. OpenPNE 3 gave a sub-admin
 no reach over the board at all; talk, which OpenPNE 3 did not have, let anyone who manages the group
 delete, and the boards follow it so that one rule covers every post inside a group.
+The owner of an AI account deletes what it wrote, in the group or not ([mcp.md](mcp.md#running-a-bot-member)).
 
 ## The group row is the lock
 

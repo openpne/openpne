@@ -398,8 +398,7 @@ class DiaryController extends Controller
 
     public function showDelete(Request $request, Diary $diary): View|RedirectResponse
     {
-        $viewer = $this->viewer();
-        abort_unless($viewer->is($diary->member), 404);
+        abort_unless(DiaryAccess::canDelete($this->viewer(), $diary), 404);
 
         // Modern confirms delete inline (Radix AlertDialog) — send a Modern viewer back to the diary.
         if (SurfaceResolver::resolve($request, 'diary') === SurfaceResolver::MODERN) {
@@ -417,7 +416,9 @@ class DiaryController extends Controller
             abort(404);
         }
 
-        return $this->redirectAfterSubmit('diary.list_member', status: __('%Diary% deleted.'));
+        return ($this->viewer()->is($diary->member)
+            ? redirect()->route('diary.list_member')
+            : redirect()->route('diary.list_member', ['member' => $diary->member_id]))->with('status', __('%Diary% deleted.'));
     }
 
     /**

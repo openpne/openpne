@@ -58,6 +58,11 @@ class GroupTopicAccess
      */
     public static function canDeleteTopic(GroupTopic $topic, Member $member): bool
     {
+        // Not asked to be in the group themselves, where they have only the account take part.
+        if ($member->isOwnerOf($topic->member) && self::canViewTopic($topic, $member)) {
+            return true;
+        }
+
         $group = $topic->group;
 
         if (! GroupMembership::isMember($group, $member)) {
@@ -77,6 +82,9 @@ class GroupTopicAccess
     public static function canDeleteComment(GroupTopicComment $comment, Member $member): bool
     {
         if ($comment->member_id !== null && $member->getKey() === $comment->member_id) {
+            return true;
+        }
+        if ($member->isOwnerOf($comment->member) && self::canViewTopic($comment->topic, $member)) {
             return true;
         }
 

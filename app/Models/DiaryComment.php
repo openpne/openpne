@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Features\Diary\DiaryAccess;
 use App\Files\PostAttachments;
 use App\Models\Concerns\HasLinkCard;
 use App\Models\Concerns\HasPoll;
@@ -63,7 +64,7 @@ class DiaryComment extends Model
     }
 
     /**
-     * OpenPNE 3 lets the comment author or the diary author delete a comment; a withdrawn author
+     * OpenPNE 3 lets the comment author or the diary author delete a comment, and so may the owner of an AI account that is either; a withdrawn author
      * (member_id null) can no longer act. A guest never can, though the thread is readable on a
      * web-public diary.
      */
@@ -74,6 +75,7 @@ class DiaryComment extends Model
         }
 
         return ($this->member_id !== null && $member->is($this->member))
-            || $member->is($this->diary->member);
+            || DiaryAccess::canDelete($member, $this->diary)
+            || ($member->isOwnerOf($this->member) && DiaryAccess::canView($member, $this->diary));
     }
 }
