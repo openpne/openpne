@@ -16,7 +16,7 @@ class SkipCalendarDay
 {
     /**
      * A day it does not stand on is left at that: a second press, or another member's, is no error. So is an entry
-     * that no longer repeats: taking its only day out would delete it.
+     * that no longer repeats, whose day is not one of several.
      *
      * @return GroupCalendarEntry|null as it now stands, gone (`exists`) where this was its last day; null where it was gone before
      */

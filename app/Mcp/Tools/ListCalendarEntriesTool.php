@@ -15,6 +15,7 @@ use App\Support\ViewerRelations;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -39,8 +40,10 @@ class ListCalendarEntriesTool extends GroupCalendarTool
 
     public function handle(Request $request, CalendarItems $items): Response|ResponseFactory
     {
-        $day = ['sometimes', 'bail', 'nullable', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:'.CalendarWindow::FIRST_DAY, 'before_or_equal:'.CalendarWindow::LAST_DAY];
-        $validated = $request->validate(['group_id' => ['sometimes', 'nullable', 'integer', 'min:1'], 'from' => $day, 'to' => $day]);
+        $day = ['bail', 'nullable', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:'.CalendarWindow::FIRST_DAY, 'before_or_equal:'.CalendarWindow::LAST_DAY];
+        // A client may send a blank for what it leaves out; read as a date it would be today.
+        $sent = array_map(fn (string $key): mixed => ($value = self::text($request, $key)) === '' ? null : $value, ['group_id' => 'group_id', 'from' => 'from', 'to' => 'to']);
+        $validated = Validator::make($sent, ['group_id' => ['nullable', 'integer', 'min:1'], 'from' => $day, 'to' => $day])->validate();
         $member = $this->member($request);
 
         $from = isset($validated['from']) ? Carbon::parse($validated['from']) : Carbon::now()->startOfDay();
@@ -98,7 +101,7 @@ class ListCalendarEntriesTool extends GroupCalendarTool
             'groups' => $schema->array()->required()->description('The groups whose calendars were read, those with nothing planned too.')->items($schema->object([
                 'groupId' => $schema->integer()->required(),
                 'groupName' => $schema->string()->required(),
-                'canWrite' => $schema->boolean()->required()->description('Whether you may add, change and delete entries there.'),
+                'canWrite' => $schema->boolean()->required()->description('Whether you may add, change and delete entries there, with a token that may write.'),
             ])),
             ...McpGroupCalendarSerializer::windowSchema($schema),
             'incomplete' => $schema->boolean()->required()->description('true when there was more than one answer holds: a day may then look free and not be. Ask for fewer days, or for one group.'),

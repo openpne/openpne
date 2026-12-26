@@ -11,6 +11,7 @@ use App\Models\Member;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class UpdateCalendarEntry
 {
@@ -18,6 +19,8 @@ class UpdateCalendarEntry
      * @param  CalendarEntryData|Closure(GroupCalendarEntry): CalendarEntryData  $data  the whole form, or, for a change of
      *                                                                                  a part of it, what makes the whole from the entry as it is under the lock
      * @return GroupCalendarEntry|null as it now stands, or null where somebody has deleted it
+     *
+     * @throws ValidationException
      */
     public function __invoke(Member $actor, GroupCalendarEntry $entry, CalendarEntryData|Closure $data): ?GroupCalendarEntry
     {
@@ -35,6 +38,10 @@ class UpdateCalendarEntry
             // The days left out were days of the old rhythm.
             if ($now->isDirty(['start_date', 'repeats'])) {
                 $now->skipped_days = null;
+            }
+            // All days up to its new end are skipped: nobody could reach it any more, to change or to delete it.
+            if ($now->firstDay() === null) {
+                throw ValidationException::withMessages(['until' => __('No day would be left before this end.')]);
             }
             // Saved unchanged, it goes on naming who really changed it.
             if ($now->isDirty()) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp;
 
+use App\Features\GroupCalendar\Actions\DeleteCalendarEntry;
 use App\Features\GroupCalendar\Actions\UpdateCalendarEntry;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
 use App\Features\GroupTopic\TopicPostAuthority;
@@ -15,6 +16,7 @@ use App\Mcp\Tools\DeleteCalendarEntryTool;
 use App\Mcp\Tools\EditCalendarEntryTool;
 use App\Mcp\Tools\ListCalendarEntriesTool;
 use App\Mcp\Tools\ReadCalendarEntryTool;
+use App\Mcp\Tools\ReadTalkMessagesTool;
 use App\Mcp\Tools\SkipCalendarDayTool;
 use App\Models\Group;
 use App\Models\GroupCalendarEntry;
@@ -178,6 +180,7 @@ class CalendarToolsTest extends McpTestCase
         yield 'end time alone' => [['end_time' => '10:00']];
         yield 'end time before start time' => [['start_time' => '10:00', 'end_time' => '09:00']];
         yield 'loose time' => [['start_time' => '9:00']];
+        yield 'an argument by the name of the answers' => [['endDate' => '2027-01-06']];
         yield 'unknown rhythm' => [['repeats' => 'day']];
         yield 'rhythm not text' => [['repeats' => ['week']]];
         yield 'longer than its rhythm' => [['repeats' => 'week', 'end_date' => '2027-01-12']];
@@ -195,6 +198,12 @@ class CalendarToolsTest extends McpTestCase
         $this->assertSame([true, false], [$first['added'], $again['added']]);
         $this->assertSame($first['entry'], $again['entry']);
         $this->assertSame($message->getKey(), $first['entry']['talkMessageId']);
+
+        $read = fn (): array => $this->answer($this->calling(ReadTalkMessagesTool::class, ['group_id' => $this->group->getKey()]))['messages'][0]['calendarEntry'] ?? [];
+        $this->assertSame(['entryId' => $first['entry']['entryId'], 'title' => 'Dinner', 'day' => '2027-01-09'], $read());
+        $this->setSnsSetting(Feature::GroupCalendar->settingKey(), false);
+        $this->assertSame([], $read());
+        $this->setSnsSetting(Feature::GroupCalendar->settingKey(), true);
 
         $elsewhere = $this->say($this->group(), $this->member, 'Hi');
         $this->calling(AddCalendarEntryTool::class, [...$arguments, 'talk_message_id' => $elsewhere->getKey()])->assertHasErrors([self::REFUSED]);
@@ -227,6 +236,7 @@ class CalendarToolsTest extends McpTestCase
     {
         yield 'the place' => [['place' => 'Hill'], ['place' => 'Hill']];
         yield 'the day keeps the length' => [['date' => '2027-01-30'], ['date' => '2027-01-30', 'endDate' => '2027-02-01', 'skippedDays' => []]];
+        yield 'one day elsewhere' => [['date' => '2027-01-30', 'end_date' => null], ['date' => '2027-01-30', 'endDate' => '2027-01-30', 'skippedDays' => []]];
         yield 'one day' => [['end_date' => null], ['endDate' => '2027-01-05']];
         yield 'the whole day' => [['start_time' => null], ['startTime' => null, 'endTime' => null]];
         yield 'no end time' => [['end_time' => ''], ['endTime' => null]];
@@ -300,5 +310,38 @@ class CalendarToolsTest extends McpTestCase
         $this->assertSame(['string', 'null'], $edit['repeats']['type']);
         $this->assertContains(null, $edit['repeats']['enum']);
         $this->assertNotContains(null, app(AddCalendarEntryTool::class)->toArray()['inputSchema']['properties']['repeats']['enum']);
+    }
+
+    public function test_a_blank_is_what_was_left_out(): void
+    {
+        $read = fn (array $sent): array => $this->answer($this->calling(ListCalendarEntriesTool::class, $sent));
+        $this->entry();
+
+        $this->assertSame($read([]), $read(['group_id' => '', 'from' => ' ', 'to' => '']));
+        $this->assertCount(1, $read(['from' => '2027-01-01', 'to' => ''])['entries']);
+    }
+
+    public function test_an_end_that_leaves_no_day_is_refused(): void
+    {
+        $id = $this->entry(['repeats' => 'week', 'skipped_days' => ['2027-01-05']])->getKey();
+
+        $this->calling(EditCalendarEntryTool::class, ['entry_id' => $id, 'repeats_until' => '2027-01-10'])->assertHasErrors([__('No day would be left before this end.')]);
+        $this->calling(EditCalendarEntryTool::class, ['entry_id' => $id, 'repeats_until' => '2027-01-12'])->assertHasNoErrors();
+    }
+
+    public function test_the_coming_days_reach_past_the_years_left_out(): void
+    {
+        $id = $this->entry(['repeats' => 'year', 'skipped_days' => array_map(fn (int $year): string => "{$year}-01-05", range(2027, 2032))])->getKey();
+
+        $this->assertSame('2033-01-05', $this->answer($this->calling(ReadCalendarEntryTool::class, ['entry_id' => $id]))['entry']['comingDays'][0]);
+    }
+
+    public function test_a_deletion_answers_the_entry_as_it_was_when_it_went(): void
+    {
+        $stale = $this->entry(['title' => 'Old']);
+        GroupCalendarEntry::whereKey($stale->getKey())->update(['title' => 'New']);
+
+        $this->assertSame('New', app(DeleteCalendarEntry::class)($this->member, $stale)?->title);
+        $this->assertNull(app(DeleteCalendarEntry::class)($this->member, $stale));
     }
 }

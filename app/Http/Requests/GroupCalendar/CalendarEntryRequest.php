@@ -59,11 +59,13 @@ class CalendarEntryRequest extends FormRequest
             $endTime = $sent['endTime'] ?? '';
             $start = Carbon::parse($sent['start']);
             $end = Carbon::parse($sent['end']);
-            if ($start->diffInDays($end) >= GroupCalendarEntry::MAX_DAYS) {
+            // Rounded: a day on which the clock is put forward at midnight begins at 01:00.
+            $daysMore = (int) round($start->diffInDays($end));
+            if ($daysMore >= GroupCalendarEntry::MAX_DAYS) {
                 $validator->errors()->add('end', __('An entry can run for a year at most.'));
             }
             $repeats = Repeat::tryFrom((string) ($sent['repeats'] ?? ''));
-            if ($repeats !== null && $start->diffInDays($end) >= $repeats->longest()) {
+            if ($repeats !== null && $daysMore >= $repeats->longest()) {
                 $validator->errors()->add('repeats', __('It lasts longer than the time until it comes again.'));
             }
             if ($endTime !== '' && $time === '') {

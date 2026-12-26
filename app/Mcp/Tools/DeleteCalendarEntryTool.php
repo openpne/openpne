@@ -38,14 +38,9 @@ class DeleteCalendarEntryTool extends GroupCalendarTool
         }
 
         $entry = self::writable($member, self::entryId($request));
-        if ($entry === null) {
-            return $this->refused();
-        }
+        $was = $entry === null ? null : $delete($member, $entry);
 
-        $was = McpGroupCalendarSerializer::entry($entry);
-        $delete($member, $entry);
-
-        return Response::structured(['deleted' => $was]);
+        return $was === null ? $this->refused() : Response::structured(['deleted' => McpGroupCalendarSerializer::entry($was)]);
     }
 
     /** @return array<string, Type> */

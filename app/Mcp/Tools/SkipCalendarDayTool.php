@@ -46,8 +46,8 @@ class SkipCalendarDayTool extends GroupCalendarTool
 
         return match (true) {
             $now === null => $this->refused(),
-            in_array($day, $now->skipped_days ?? [], true) => Response::structured(['deleted' => ! $now->exists, 'entry' => McpGroupCalendarSerializer::entry($now)]),
             $now->repeats === null => Response::error('This entry does not repeat: change it with edit-calendar-entry, or delete it.'),
+            in_array($day, $now->skipped_days ?? [], true) => Response::structured(['deleted' => ! $now->exists, 'entry' => McpGroupCalendarSerializer::entry($now)]),
             default => Response::error('It does not begin on that day. list-calendar-entries has its days.'),
         };
     }

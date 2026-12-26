@@ -15,7 +15,6 @@ use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\Tools\Concerns\TakesCalendarEntry;
 use App\Models\Group;
-use App\Models\GroupCalendarEntry;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\Feature;
@@ -55,7 +54,7 @@ class AddCalendarEntryTool extends GroupCalendarTool
         if ($group === null || ! GroupCalendarAccess::canWrite($group, $member)) {
             return $this->refused();
         }
-        $data = self::newEntry(self::sentFields($request));
+        $data = self::newEntry(self::sentFields($request, ['group_id', 'talk_message_id']));
 
         if (isset($where['talk_message_id'])) {
             return $this->fromMessage($member, $group, (int) $where['talk_message_id'], $data, $addMessage);
@@ -77,13 +76,10 @@ class AddCalendarEntryTool extends GroupCalendarTool
         if ($message === null) {
             return $this->refused();
         }
-        $made = fn (): ?GroupCalendarEntry => GroupCalendarEntry::query()->where('group_message_id', $messageId)->first();
-        $before = $made();
-        $entry = $add($member, $message->setRelation('group', $group), $data) === null ? null : $made();
+        $entry = $add($member, $message->setRelation('group', $group), $data)?->calendarEntry;
 
         return $entry === null ? $this->refused() : Response::structured([
-            // Somebody else's, where the two came at the same moment.
-            'added' => $before === null && (int) $entry->member_id === (int) $member->getKey(),
+            'added' => $entry->wasRecentlyCreated,
             'entry' => McpGroupCalendarSerializer::entry($entry),
         ]);
     }

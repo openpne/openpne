@@ -382,7 +382,7 @@ What is planned on the days from one to another: the entries of the group calend
 - `groups` (array of objects): The groups whose calendars were read, those with nothing planned too.
   - `groupId` (integer)
   - `groupName` (string)
-  - `canWrite` (boolean): Whether you may add, change and delete entries there.
+  - `canWrite` (boolean): Whether you may add, change and delete entries there, with a token that may write.
 - `from` (string)
 - `to` (string)
 - `today` (string): The day it is on the site's clock.
@@ -1295,6 +1295,10 @@ Say something in a group talk room you belong to. The message is posted as you, 
   - `imageCount` (integer)
   - `fileCount` (integer)
   - `mentions` (array of integers)
+  - `calendarEntry` (object or null): The entry of the group's calendar made from this message; null while there is none.
+    - `entryId` (integer)
+    - `title` (string)
+    - `day` (string): The first day it is on.
   - `inReplyTo` (object or null)
     - `id` (integer)
     - `authorId` (integer or null)
@@ -2033,6 +2037,10 @@ One page of a group talk room, oldest message first. Read the newest page, then 
   - `imageCount` (integer)
   - `fileCount` (integer)
   - `mentions` (array of integers)
+  - `calendarEntry` (object or null): The entry of the group's calendar made from this message; null while there is none.
+    - `entryId` (integer)
+    - `title` (string)
+    - `day` (string): The first day it is on.
   - `inReplyTo` (object or null)
     - `id` (integer)
     - `authorId` (integer or null)

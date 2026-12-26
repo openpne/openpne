@@ -24,9 +24,22 @@ trait TakesCalendarEntry
         'place' => 'place', 'note' => 'note', 'repeats' => 'repeats', 'repeats_until' => 'until',
     ];
 
-    /** @return array<string, mixed> only what was sent, by the form's field names; a blank is null, as the form reads one */
-    private static function sentFields(Request $request): array
+    /**
+     * Only what was sent, by the form's field names; a blank is null, as the form reads one.
+     *
+     * @param  list<string>  $others  the tool's further arguments
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    private static function sentFields(Request $request, array $others): array
     {
+        // The answers say endDate where the arguments say end_date: dropped in silence, that would be another entry.
+        $unknown = array_diff(array_keys($request->all()), array_keys(self::FIELDS), $others);
+        if ($unknown !== []) {
+            throw ValidationException::withMessages(['arguments' => ['No such argument: '.implode(', ', $unknown).'. There are '.implode(', ', [...$others, ...array_keys(self::FIELDS)]).'.']]);
+        }
+
         $fields = [];
         foreach (array_keys($request->only(array_keys(self::FIELDS))) as $argument) {
             $value = self::text($request, $argument);
@@ -67,13 +80,13 @@ trait TakesCalendarEntry
             'until' => $entry->repeats_until?->format('Y-m-d'),
             ...$sent,
         ];
-        if (! isset($sent['end']) && isset($sent['start'])) {
+        if (array_key_exists('end', $sent)) {
+            $whole['end'] = $sent['end'] ?? $whole['start'];
+        } elseif (isset($sent['start'])) {
             // One of three days stays one of three days; a day that is none is left for the rules to refuse.
             $whole['end'] = is_string($sent['start']) && Validator::make($sent, ['start' => ['date_format:Y-m-d']])->passes()
                 ? Carbon::parse($sent['start'])->addDays($entry->daysMore())->format('Y-m-d')
                 : $sent['start'];
-        } elseif (array_key_exists('end', $sent)) {
-            $whole['end'] = $sent['end'] ?? $whole['start'];
         }
         if ($whole['time'] === null && ! isset($sent['endTime'])) {
             $whole['endTime'] = null;

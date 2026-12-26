@@ -47,7 +47,7 @@ class EditCalendarEntryTool extends GroupCalendarTool
             return $this->refused();
         }
 
-        $sent = self::sentFields($request);
+        $sent = self::sentFields($request, ['entry_id']);
         if ($sent === []) {
             return Response::error('Nothing to change was sent.');
         }
