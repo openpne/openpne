@@ -279,6 +279,28 @@ one-off setting screen of the admin panel.
 
 Authorization is part of the feature contract, not a view concern.
 
+**Decide first whose content it is.** What members write is one of three kinds, and the kind says who
+may read it:
+
+| Kind | What | Who may read it | Rule |
+| --- | --- | --- | --- |
+| A member's | diary, timeline post, profile value | the member, and whoever is within its `Visibility` and not blocked by them | `DiaryAccess`, `TimelineAccess`, `ShowProfile` |
+| A group's | talk, topic, event, calendar entry | the group's members, or every member where the group lets everyone read | `GroupTalkAccess`, `GroupTopicAccess`, `GroupEventAccess`, `GroupCalendarAccess` |
+| A message | direct message | its sender and its recipients; a draft, its sender alone | `DirectMessageAccess` |
+
+What hangs on one of them (a comment, a reply, a picture, a file, a link card, a poll) has no rule of
+its own: it asks the rule of what it hangs on. A new feature picks a kind and calls that kind's rule.
+One that seems to need a rule of its own is a reason to look at the design again. The exceptions there are:
+
+- An avatar is shown to guests, and to every member its owner does not block.
+- A file from the upload box follows its owner's blocks, not the post its address is pasted into
+  ([attachments.md](attachments.md#upload-box)).
+- A picture on a timeline reply is also refused to a member the replier blocks.
+- An age has a visibility of its own ([member-profile.md](member-profile.md)).
+- Someone who may no longer read a page can still open the Classic page that deletes their own
+  comment there, and sees that comment alone.
+- An administrator reads posts in the admin panel ([administrators.md](administrators.md)).
+
 - **Policies** answer "can this actor perform this operation on this object?" An
   adapter gates a mutation through a Policy or capability check before calling the
   Action; an Action reachable from several surfaces may also assert critical
