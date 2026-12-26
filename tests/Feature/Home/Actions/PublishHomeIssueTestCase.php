@@ -44,6 +44,13 @@ abstract class PublishHomeIssueTestCase extends TestCase
     /** Whether {@see raceInARivalIssue} actually fired — an assertion, not bookkeeping. */
     protected bool $raced = false;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // HomeIssueFactory dates its issues back from today, and they have to be older than the one published here.
+        $this->travelTo($this->now());
+    }
+
     protected function now(): CarbonImmutable
     {
         return CarbonImmutable::parse(self::NOW);
@@ -62,12 +69,13 @@ abstract class PublishHomeIssueTestCase extends TestCase
     /** Run $make as if it were $when, so every row it writes is stamped there. */
     protected function at(CarbonImmutable $when, callable $make): mixed
     {
+        $before = Carbon::getTestNow();
         Carbon::setTestNow($when);
 
         try {
             return $make();
         } finally {
-            Carbon::setTestNow();
+            Carbon::setTestNow($before);
         }
     }
 
