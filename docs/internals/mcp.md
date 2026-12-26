@@ -609,13 +609,16 @@ thread ids commit in order.
 A feature is there for an AI client too, or somebody has decided that it is not. Decide it with the feature, in the same pull
 request where that can be done, since a tool made later is made by someone who has to learn the feature again.
 
-[`AiReachTest`](../../tests/Feature/Mcp/AiReachTest.php) fails for a route, a field of a form, a part of a post or a kind of
-notification nobody has decided about. [`AiReach`](../../tests/Feature/Mcp/Support/AiReach.php) holds the answers, one of three:
+[`AiReachTest`](../../tests/Feature/Mcp/AiReachTest.php) fails for a route, a field of a form, a part of a post or a
+place a notification leads to that nobody has decided about. [`AiReach`](../../tests/Feature/Mcp/Support/AiReach.php) holds the answers, one of three:
 
 - **The tools that do it.** The everyday part a member takes: finding, reading, writing, answering, joining.
 - **Not an AI's, or left to the person** (`WithoutAi`). What cannot be taken back, what is about other people or the member's own settings, and proof of who someone
   is. What only an administrator does goes by a proposal ([ai-proposals.md](ai-proposals.md)).
 - **Missing.** It could be given and is not. The line says what a member cannot ask for. It is a debt and not an answer, so a new one is said in the pull request.
+
+It does not see what a controller reads or checks by itself, such as a filter of a list, nor what a page shows outside the first level of a post: look at
+those by hand. A new kind of notification that leads to a place already decided needs nothing, as `list-notifications` gives every kind in words.
 
 The test sees that there is a tool and not that the tool is any use. Ask of a new one:
 

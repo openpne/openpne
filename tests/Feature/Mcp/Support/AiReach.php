@@ -38,7 +38,6 @@ final class AiReach
         'timeline.reactions.delete' => ['remove-reaction'],
 
         'group.search' => ['list-groups', 'search'],
-        'group.list_mine' => ['list-talk-rooms', 'list-groups'],
         'group.talk.show' => ['read-talk-messages', 'read-talk-message-images'],
         'group.talk.search' => ['search'],
         'group.talk.store' => ['post-talk-message', 'send-sticker', 'post-poll'],
@@ -74,6 +73,14 @@ final class AiReach
         'group.events.reactions.delete' => ['remove-reaction'],
         'group.events.comment.reactions.store' => ['add-reaction'],
         'group.events.comment.reactions.delete' => ['remove-reaction'],
+
+        'group.calendar.mine' => ['list-calendar-entries'],
+        'group.calendar.show' => ['list-calendar-entries', 'read-calendar-entry'],
+        'group.calendar.store' => ['add-calendar-entry'],
+        'group.calendar.store_from_message' => ['add-calendar-entry'],
+        'group.calendar.update' => ['edit-calendar-entry'],
+        'group.calendar.skip' => ['skip-calendar-day'],
+        'group.calendar.delete' => ['delete-calendar-entry'],
 
         'group.recent' => ['list-talk-rooms', 'list-topics', 'list-events'],
         'group.stickers.index' => ['list-stickers'],
@@ -112,23 +119,20 @@ final class AiReach
         'diary.list_member.archive' => 'the diaries of one member in a month',
         'diary.comment.history' => 'the diaries the caller commented on',
         'timeline.friend' => 'the posts of friends alone, which list-timeline-posts mixes with everyone\'s',
+        'group.list_mine' => 'the groups another member is in: list-groups has the caller\'s own',
         'group.show' => 'a group\'s description whole, who runs it and how one joins',
         'group.members' => 'who is in a group',
         'group.photos' => 'the pictures of a group in one list',
-        'group.calendar.mine' => 'the calendar of every group',
-        'group.calendar.show' => 'the calendar of a group',
-        'group.calendar.store' => 'adding to the calendar',
-        'group.calendar.store_from_message' => 'adding what a message agreed on',
-        'group.calendar.update' => 'changing the calendar',
-        'group.calendar.skip' => 'leaving one day out of a repeat',
-        'group.calendar.delete' => 'taking an entry out, which any member of the group may',
         'friend.list' => 'who the friends of a member are',
         'member.search' => 'finding a member by name, so that an AI can write to somebody the person names',
         'message.chat.recipients' => 'finding whom a new message can go to, by name',
+        'message.chat.withdrawn' => 'the conversation with members who left, which list-conversations names and no tool opens',
+        'message.chat.withdrawn.read' => 'marking that conversation read',
     ];
 
     /**
-     * What no tool does, for good. `*` stands for the rest of a name, only where the rule covers whatever is added there.
+     * What no tool does, for good. `*` stands for the rest of a name, only where the rule covers whatever is added there:
+     * a page added under a name that is only listed so far is to be decided anew.
      *
      * @var list<array{WithoutAi, list<string>}>
      */
@@ -143,10 +147,16 @@ final class AiReach
             // Deleting.
             'diary.delete', 'diary.comment.delete', 'timeline.delete', 'group.delete', 'group.topics.delete', 'group.topics.comment.delete',
             'group.events.delete', 'group.events.comment.delete', 'group.talk.delete', 'message.chat.delete', 'message.chat.withdrawn.delete', 'polls.delete',
+            'message.receive.trash', 'message.send.trash', 'message.trash', 'message.trash.*', 'message.bulk',
+            // What the person has begun to write and not sent.
+            'message.draft', 'message.draft.edit', 'message.draft.update',
             // Who belongs with whom, and how a group is run.
             'friend.accept', 'friend.cancel', 'friend.link', 'friend.reject', 'friend.unlink.submit', 'friend.requests',
             'notifications.center.friendAccept', 'notifications.center.friendReject', 'block.*', 'member.invite*',
-            'group.save', 'group.cover.*', 'group.join', 'group.join.cancel', 'group.quit', 'group.members.*', 'group.stickers.store', 'group.stickers.update', 'group.stickers.delete',
+            'group.save', 'group.cover.*', 'group.join', 'group.join.cancel', 'group.quit', 'group.stickers.store', 'group.stickers.update', 'group.stickers.delete',
+            'group.members.manage', 'group.members.pending', 'group.members.approve', 'group.members.decline',
+            'group.members.appoint', 'group.members.appoint.*', 'group.members.demote', 'group.members.demote.*',
+            'group.members.drop', 'group.members.drop.*', 'group.members.transfer', 'group.members.transfer.*',
             // A poll is ended by whoever asked it, or the owner of the AI account that did.
             'polls.close', 'polls.reopen',
             // The member's own page and settings.
@@ -158,15 +168,15 @@ final class AiReach
         [WithoutAi::PartOfAnother, [
             'dashboard', 'compose.preview', 'policy.*', 'security_txt', 'altcha.challenge', 'search.dispatch',
             'diary.new', 'diary.edit', 'diary.delete.show', 'diary.comment.delete.show',
-            'timeline.new', 'timeline.edit', 'timeline.delete.show', 'timeline.replies', 'timeline.*.rows', 'timeline.mention_candidates',
-            'group.edit', 'group.delete.show', 'group.join.show', 'group.quit.show', 'group.board_search.*',
+            'timeline.new', 'timeline.edit', 'timeline.delete.show', 'timeline.replies', 'timeline.index.rows', 'timeline.member.rows', 'timeline.friend.rows', 'timeline.tag.rows', 'timeline.show.compat', 'timeline.mention_candidates',
+            'group.edit', 'group.delete.show', 'group.join.show', 'group.quit.show', 'group.board_search.form', 'group.board_search.topics', 'group.board_search.events',
             'group.topics.new', 'group.topics.edit', 'group.topics.delete.show', 'group.topics.comment.delete.show',
             'group.events.new', 'group.events.edit', 'group.events.delete.show', 'group.events.comment.delete.show', 'group.events.calendar',
             'group.talk.edit', 'group.talk.delete.show', 'group.talk.messages', 'group.talk.rows', 'group.talk.mention_candidates',
-            'friend.link.show', 'friend.unlink.show', 'friend.manage',
-            'message.chat.new', 'message.chat.messages', 'message.chat.withdrawn', 'message.chat.withdrawn.messages', 'message.chat.withdrawn.read',
+            'friend.link.show', 'friend.link.compat', 'friend.unlink.show', 'friend.manage',
+            'message.chat.new', 'message.chat.messages', 'message.chat.withdrawn.messages',
             // The mailbox of OpenPNE 3's look, over the messages the conversations hold.
-            'message.index', 'message.receive*', 'message.send*', 'message.draft*', 'message.trash*', 'message.compose*', 'message.reply', 'message.bulk',
+            'message.index', 'message.index_compat', 'message.receive', 'message.receive.show', 'message.send', 'message.send.show', 'message.compose', 'message.compose.store', 'message.reply',
             'notifications.center', 'notifications.center.counts',
             // Who reacted is not told to an AI client (docs/internals/mcp.md, "Reactions"); the chips are with the post.
             '*.reactions.index',
@@ -174,6 +184,13 @@ final class AiReach
             'file.*', 'banner.image', 'image.show', 'linkCard.image', 'design.customizing_css', 'app_icon', 'site_icon', 'favicon.*', 'webmanifest',
         ]],
     ];
+
+    /**
+     * The addresses that have no name and need none: the endpoint itself, the health check, and what a package brings.
+     *
+     * @var list<string>
+     */
+    public const UNNAMED = ['mcp', 'up', '_inertia/*'];
 
     /**
      * Where each field of a form is given to a tool of the same route; `poll.question` and the like by their whole name. A
@@ -188,6 +205,7 @@ final class AiReach
             'name' => 'title',
             'visibility' => 'visibility',
             'format' => 'format',
+            'sticker' => 'picture_id',
             'poll.question' => 'question',
             'poll.options' => 'options',
             'poll.multiple' => 'multiple',
@@ -211,10 +229,20 @@ final class AiReach
             'copy_images' => WithoutAi::PartOfAnother,
             'remove_images' => WithoutAi::LeftToThePerson,
         ],
+        'group.calendar.store' => self::CALENDAR_FIELDS,
+        'group.calendar.store_from_message' => self::CALENDAR_FIELDS,
+        'group.calendar.update' => self::CALENDAR_FIELDS,
         // An edit changes words. Who may read a post is a choice about people, and a format stays as it is.
         'diary.update' => ['visibility' => WithoutAi::LeftToThePerson, 'format' => WithoutAi::PartOfAnother],
+        // The form of a reply, whose sticker an edit does not read.
+        'timeline.update' => ['sticker' => WithoutAi::PartOfAnother],
         'group.topics.update' => ['format' => WithoutAi::PartOfAnother],
         'group.events.update' => ['format' => WithoutAi::PartOfAnother],
+    ];
+
+    private const CALENDAR_FIELDS = [
+        'start' => 'date', 'end' => 'end_date', 'time' => 'start_time', 'endTime' => 'end_time',
+        'place' => 'place', 'note' => 'note', 'repeats' => 'repeats', 'until' => 'repeats_until',
     ];
 
     /**
@@ -292,7 +320,7 @@ final class AiReach
         ],
         'diary' => ['id' => 'diaryId'],
         // authorId says it.
-        'talk message' => ['isOwn' => WithoutAi::PartOfAnother],
+        'talk message' => ['isOwn' => WithoutAi::PartOfAnother, 'calendarEntry' => 'calendarEntry'],
         'timeline post' => ['id' => 'timelinePostId'],
         'topic' => ['id' => 'topicId'],
         'event' => ['id' => 'eventId'],
@@ -318,13 +346,13 @@ final class AiReach
      * @var array<string, string> kind and key with a colon between => what is missing
      */
     public const MISSING_SHOWN = [
-        'talk message:calendarEntry' => 'that a message is in the calendar already',
         'member:age' => 'the age a member shows',
         'member:friendStatus' => 'whether the member is a friend, or has asked to be one',
     ];
 
     /**
-     * The tool that opens what a notification is about.
+     * The tool that opens what a notification leads to, by its id. list-notifications gives every kind in words, so a new kind that
+     * leads to one of these needs nothing here.
      *
      * @var array<string, string|WithoutAi> NotificationTargetType => tool name
      */
@@ -337,10 +365,18 @@ final class AiReach
         'TalkMessage' => 'read-talk-messages',
         'TalkRoom' => 'read-talk-messages',
         'TimelinePost' => 'read-timeline-post',
-        'Group' => 'list-groups',
         // Answered on the site's own screens.
         'FriendRequests' => WithoutAi::LeftToThePerson,
         'GroupJoinRequests' => WithoutAi::LeftToThePerson,
         'AiAccounts' => WithoutAi::NeverAnAis,
+    ];
+
+    /**
+     * What a notification leads to and no tool opens, as MISSING is for the routes.
+     *
+     * @var array<string, string> NotificationTargetType => what is missing
+     */
+    public const MISSING_NOTIFIED = [
+        'Group' => 'opening a group by its id: list-groups answers page by page',
     ];
 }
