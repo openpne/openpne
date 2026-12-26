@@ -207,6 +207,8 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
 
         $this->read(['diary_id' => $diary->getKey(), 'number' => 2])->assertHasErrors(['cannot be drawn']);
 
+        // What failed is in the answer only in debug mode.
+        config(['app.debug' => true]);
         // The lost one among them, so its bytes being gone does not excuse a failure of another kind.
         $cache = Mockery::mock(ImageCache::class);
         $cache->shouldReceive('bytes')->andThrow(new RuntimeException('the disk failed'));

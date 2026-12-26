@@ -459,6 +459,8 @@ class CopyDatabaseTest extends TestCase
             'database' => $path,
             'prefix' => '',
             'foreign_key_constraints' => true,
+            // The file goes with the test, so nothing is waited for to reach the disk.
+            'synchronous' => 'OFF',
         ]]);
 
         DB::purge($name);

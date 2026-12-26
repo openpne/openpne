@@ -218,7 +218,7 @@ class InstallCommandTest extends TestCase
     {
         $path = (string) tempnam(sys_get_temp_dir(), 'openpne-install-');
         config([
-            'database.connections.install_url' => [...config('database.connections.sqlite'), 'url' => 'sqlite:///'.$path],
+            'database.connections.install_url' => [...config('database.connections.sqlite'), 'url' => 'sqlite:///'.$path, 'synchronous' => 'OFF'],
             'database.default' => 'install_url',
             'cache.default' => 'database',
         ]);
@@ -273,7 +273,7 @@ class InstallCommandTest extends TestCase
         $path = (string) tempnam(sys_get_temp_dir(), 'openpne-install-');
         unlink($path);
         config([
-            'database.connections.install_file' => [...config('database.connections.sqlite'), 'url' => null, 'database' => $path],
+            'database.connections.install_file' => [...config('database.connections.sqlite'), 'url' => null, 'database' => $path, 'synchronous' => 'OFF'],
             'database.default' => 'install_file',
         ]);
 

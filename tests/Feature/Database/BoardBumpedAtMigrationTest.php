@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /**
@@ -15,30 +16,25 @@ use Tests\TestCase;
  */
 class BoardBumpedAtMigrationTest extends TestCase
 {
+    use MigratesFromACopy;
+
+    private const MIGRATION = '2026_09_11_000001_replace_board_activity_key_with_bumped_at';
+
+    /** Comes before the other engines migrate, which takes them seconds. */
+    protected function beforeRefreshingDatabase(): void
+    {
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('The rebuild and its sequence are SQLite behaviour; MySQL modifies the column in place.');
+        }
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        if (DB::connection()->getDriverName() !== 'sqlite') {
-            $this->markTestSkipped('The rebuild and its sequence are SQLite behaviour; MySQL modifies the column in place.');
-        }
-
-        Artisan::call('migrate:fresh', ['--force' => true]);
-        while (Schema::hasColumn('group_topics', 'bumped_at')) {
-            Artisan::call('migrate:rollback', ['--force' => true, '--step' => 1]);
-        }
+        $this->rollBackPastTheBoards();
         DB::table('members')->insert(['id' => 1, 'name' => 'm', 'created_at' => '2018-01-01 00:00:00', 'updated_at' => '2018-01-01 00:00:00']);
         DB::table('groups')->insert(['id' => 1, 'name' => 'g', 'created_at' => '2018-01-01 00:00:00', 'updated_at' => '2018-01-01 00:00:00']);
-    }
-
-    protected function tearDown(): void
-    {
-        // A skipped setUp still reaches here; the rebuild is only ever for the SQLite lane.
-        if (DB::connection()->getDriverName() === 'sqlite') {
-            Artisan::call('migrate:fresh', ['--force' => true]);
-        }
-
-        parent::tearDown();
     }
 
     public function test_the_backfill_lands_on_the_last_comment_and_a_deleted_id_is_never_reissued(): void
@@ -63,12 +59,17 @@ class BoardBumpedAtMigrationTest extends TestCase
         Artisan::call('migrate', ['--force' => true]);
         DB::table('group_topics')->where('id', 1)->update(['bumped_at' => self::inUtc('2026-09-11 09:00:00'), 'updated_at' => null]);
 
-        while (Schema::hasColumn('group_topics', 'bumped_at')) {
-            Artisan::call('migrate:rollback', ['--force' => true, '--step' => 1]);
-        }
+        $this->rollBackPastTheBoards();
 
         $this->assertSame('2026-09-11 09:00:00', DB::table('group_topics')->where('id', 1)->value('updated_at'));
         $this->assertTrue(Schema::hasColumn('group_topics', 'topic_updated_at'));
+    }
+
+    private function rollBackPastTheBoards(): void
+    {
+        $later = DB::table('migrations')->where('migration', '>=', self::MIGRATION)->count();
+        Artisan::call('migrate:rollback', ['--force' => true, '--step' => $later]);
+        $this->assertFalse(Schema::hasColumn('group_topics', 'bumped_at'));
     }
 
     /** What a later migration of the same run made of a time on the site's clock. */
