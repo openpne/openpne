@@ -451,7 +451,10 @@ class GroupCalendarTest extends TestCase
     public function test_repeats_that_have_ended_take_no_place_of_those_that_go_on(): void
     {
         $ended = $this->entry(['start_date' => '2026-01-01', 'end_date' => '2026-01-01', 'repeats' => 'week', 'repeats_until' => '2026-12-17'])->getAttributes();
-        DB::table('group_calendar_entries')->insert(array_fill(0, 500, array_diff_key($ended, ['id' => 0])));
+        // By the hundred: SQLite 3.26 takes 999 values at once.
+        foreach (range(1, 5) as $_) {
+            DB::table('group_calendar_entries')->insert(array_fill(0, 100, array_diff_key($ended, ['id' => 0])));
+        }
         $this->entry(['title' => 'Bins', 'start_date' => '2026-12-29', 'end_date' => '2026-12-29', 'repeats' => 'month_day']);
         // Its last time, of three days, ends on the first day shown.
         $this->entry(['title' => 'Camp', 'start_date' => '2026-12-04', 'end_date' => '2026-12-06', 'repeats' => 'two_weeks', 'repeats_until' => '2026-12-19']);
