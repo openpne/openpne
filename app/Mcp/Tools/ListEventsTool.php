@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
+use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Queries\ListGroupEvents;
 use App\Features\GroupEvent\Queries\ListJoinedGroupEvents;
 use App\Features\GroupEvent\Queries\UpcomingGroupEvents;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
 use App\Models\Group;
+use App\Models\GroupEvent;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -57,6 +59,8 @@ class ListEventsTool extends GroupEventTool
         $rows->first()?->participants_count === null && $rows->loadCount('participants');
 
         $rows->loadExists(['participants as participating' => fn ($query) => $query->whereKey($member->getKey())]);
+        $waitedFor = EventWaitingList::waitedForBy($member, $rows);
+        $rows->each(fn (GroupEvent $event) => $event->setAttribute('waiting', in_array($event->getKey(), $waitedFor, true)));
 
         return Response::structured(McpGroupEventSerializer::events($events));
     }

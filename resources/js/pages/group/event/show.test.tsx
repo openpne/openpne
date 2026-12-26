@@ -85,6 +85,8 @@ function renderShow(canComment: boolean, reactions = event.reactions, comments: 
             joinPending: false,
             roster: 'open',
             isFull: false,
+            waitingCount: 0,
+            waitingPosition: null,
             ...participation,
             stickers: null,
             reactionVocabulary: offering('\u{1F44D}'),
@@ -205,6 +207,30 @@ test.each([
     renderParticipation(true, participation);
     expect(screen.getByText(reason)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Participate in this event' })).toBeNull();
+});
+
+test('a full event offers its waiting list, and one who waits sees their turn and a way off it', () => {
+    renderParticipation(true, { isFull: true, waitingCount: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Join the waiting list' }));
+    expect(inertia.post).toHaveBeenLastCalledWith('/events/12/waiting', {}, expect.anything());
+
+    cleanup();
+    renderParticipation(true, { isFull: true, waitingCount: 2, waitingPosition: 2 });
+    expect(screen.getByText(/You are number 2 on the waiting list/)).toBeTruthy();
+    expect(screen.queryByText('This event is full.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave the waiting list' }));
+    expect(inertia.post).toHaveBeenLastCalledWith('/events/12/waiting/delete', {}, expect.anything());
+
+    cleanup();
+    renderParticipation(true, { isFull: true, waitingCount: 2, waitingPosition: 2, roster: 'expired' });
+    expect(screen.getByText(/No place opened for you on the waiting list/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Leave the waiting list' })).toBeNull();
+});
+
+test('a reader outside the group is told an event is full, with nothing to press', () => {
+    renderParticipation(false, { isFull: true, waitingCount: 1 });
+    expect(screen.getByText('This event is full.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Join the waiting list' })).toBeNull();
 });
 
 test('a reader outside the group is led to its page, and told of a request already waiting', () => {

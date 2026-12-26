@@ -73,6 +73,12 @@ class NotificationPreviewTest extends TestCase
                 ])->getKey()],
                 "Meetup\n".LocalizedDate::date(CarbonImmutable::parse('2026-05-10'))." 19:00-\nShibuya",
             ]],
+            'group_event_place_given' => [fn (Member $recipient): array => [
+                ['kind' => 'group_event_place_given', 'event_id' => GroupEvent::factory()->create([
+                    'group_id' => self::joinedGroup($recipient)->getKey(), 'name' => 'Meetup', 'open_date' => '2026-05-10', 'open_date_comment' => '19:00-', 'area' => 'Shibuya',
+                ])->getKey()],
+                "Meetup\n".LocalizedDate::date(CarbonImmutable::parse('2026-05-10'))." 19:00-\nShibuya",
+            ]],
             'group_topic_commented' => [function (Member $recipient): array {
                 $topic = GroupTopic::factory()->create(['group_id' => self::joinedGroup($recipient)->getKey()]);
 

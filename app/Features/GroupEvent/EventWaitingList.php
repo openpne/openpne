@@ -1,0 +1,142 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\GroupEvent;
+
+use App\Features\GroupEvent\Events\EventParticipationChanged;
+use App\Features\GroupEvent\Notifications\EventParticipationRow;
+use App\Models\GroupEvent;
+use App\Models\GroupEventWait;
+use App\Models\Member;
+use App\Support\Feature;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Who waits for a place in a full event, and who gets one that comes free (docs/internals/group-boards.md,
+ * "The waiting list of a full event").
+ */
+final class EventWaitingList
+{
+    /** How many names a page lists; the count is exact. */
+    public const NAMES = 100;
+
+    public function __construct(private readonly EventParticipationRow $row) {}
+
+    /**
+     * Those a free place can go to, in turn. Who has left the group or is locked out keeps the row and is passed
+     * over, and is back in the old turn on returning.
+     *
+     * @return Builder<GroupEventWait>
+     */
+    public static function of(GroupEvent $event): Builder
+    {
+        return GroupEventWait::query()
+            ->where('group_event_id', $event->getKey())
+            // Only a release without the list lets a member join and stay on it.
+            ->whereNotIn('member_id', DB::table('group_event_members')->where('group_event_id', $event->getKey())->select('member_id'))
+            ->whereIn('member_id', DB::table('group_members')->where('group_id', $event->group_id)->select('member_id'))
+            ->whereIn('member_id', Member::query()->where('is_login_rejected', false)->whereNull('withdrawal_started_at')->select('id'))
+            ->orderBy('id');
+    }
+
+    /** From 1; null for a member who does not wait. */
+    public static function positionOf(GroupEvent $event, Member $member): ?int
+    {
+        if ($event->capacity === null) {
+            return null;
+        }
+        $id = self::of($event)->where('member_id', $member->getKey())->value('id');
+
+        return $id === null ? null : self::of($event)->where('id', '<=', $id)->count();
+    }
+
+    public static function countOf(GroupEvent $event): int
+    {
+        return $event->capacity === null ? 0 : self::of($event)->count();
+    }
+
+    /**
+     * Whether nobody new gets in: a free place is spoken for while others wait their turn.
+     */
+    public static function isFullFor(GroupEvent $event, Member $member): bool
+    {
+        return $event->capacity !== null
+            && $event->participantCount() + self::of($event)->where('member_id', '!=', $member->getKey())->count() >= $event->capacity;
+    }
+
+    /**
+     * @param  Collection<int, GroupEvent>  $events
+     * @return list<int> the events of these that $member waits for
+     */
+    public static function waitedForBy(Member $member, Collection $events): array
+    {
+        $ids = GroupEventWait::query()->where('member_id', $member->getKey())->whereIntegerInRaw('group_event_id', $events->modelKeys())->pluck('group_event_id')->all();
+
+        return $events->only($ids)->filter(static fn (GroupEvent $event): bool => self::positionOf($event, $member) !== null)->modelKeys();
+    }
+
+    /**
+     * Gives the free places away, first come first served, and tells who got one. Call it after the change that may
+     * have made a place free is committed, and before a member joins: in a transaction of its own, as the gaps a
+     * cancellation locks in the roster's index would deadlock with the same on the next event. It does not throw,
+     * for that change stands.
+     *
+     * @return list<int> the members who got a place
+     */
+    public function fill(int $eventId): array
+    {
+        if (! Feature::GroupEvent->enabled() || GroupEventWait::query()->where('group_event_id', $eventId)->doesntExist()) {
+            return [];
+        }
+
+        // Again after a member withdrew under it: their row is off the list then.
+        $given = rescue(fn (): array => retry(3, fn (): array => DB::transaction(fn (): array => $this->give($eventId), attempts: 3)), []);
+        foreach ($given as $change) {
+            // On the sync queue a mail server that is down throws from here: the others are told all the same.
+            rescue(fn () => event($change));
+        }
+
+        return array_map(static fn (EventParticipationChanged $change): int => (int) $change->member->getKey(), $given);
+    }
+
+    /** @return list<EventParticipationChanged> */
+    private function give(int $eventId): array
+    {
+        $event = GroupEvent::query()->lockForUpdate()->find($eventId);
+        if ($event === null || $event->isClosed() || $event->isExpired()) {
+            return [];
+        }
+        $free = $event->capacity === null ? null : $event->capacity - $event->participantCount();
+        if ($free !== null && $free <= 0) {
+            return [];
+        }
+
+        $waits = self::of($event)->with('member')->when($free !== null, fn (Builder $query) => $query->limit($free))->get();
+        $given = [];
+        foreach ($waits as $wait) {
+            $event->participants()->attach($wait->member);
+            $given[] = new EventParticipationChanged($event, $wait->member, true, $this->row->tell($event, $wait->member, true), fromWaitingList: true);
+        }
+        GroupEventWait::query()->whereKey($waits->modelKeys())->delete();
+
+        return $given;
+    }
+
+    /**
+     * Read under the lock of the member's row, which holds off a place given to them.
+     *
+     * @return list<int> the events a member who is about to go leaves a place in
+     */
+    public static function leftBy(int $memberId): array
+    {
+        return GroupEvent::query()
+            ->whereNotNull('capacity')
+            ->where('open_date', '>=', today()->subDay())
+            ->whereIn('id', DB::table('group_event_members')->where('member_id', $memberId)->select('group_event_id'))
+            ->pluck('id')
+            ->all();
+    }
+}

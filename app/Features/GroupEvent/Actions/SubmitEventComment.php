@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupEvent\Actions;
 
+use App\Features\GroupEvent\EventWaitingList;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
@@ -27,6 +28,7 @@ class SubmitEventComment
         private readonly SetParticipation $participation,
         private readonly CreateEventComment $comment,
         private readonly EventParticipationRow $row,
+        private readonly EventWaitingList $waiting,
     ) {}
 
     /**
@@ -42,7 +44,10 @@ class SubmitEventComment
             throw new GroupEventActionException(GroupEventActionFailure::CannotComment);
         }
 
-        return $this->images->compensating(function (callable $store) use ($member, $event, $body, $images, $toggleRoster, $poll, $sticker): ?bool {
+        if ($toggleRoster) {
+            $this->waiting->fill((int) $event->getKey());
+        }
+        $joined = $this->images->compensating(function (callable $store) use ($member, $event, $body, $images, $toggleRoster, $poll, $sticker): ?bool {
             $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
             // Toggle before the comment persists, like OpenPNE 3: a guard failure (closed/expired/
@@ -57,5 +62,10 @@ class SubmitEventComment
 
             return $joined;
         });
+        if ($joined === false) {
+            $this->waiting->fill((int) $event->getKey());
+        }
+
+        return $joined;
     }
 }

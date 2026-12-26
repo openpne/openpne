@@ -295,7 +295,7 @@ Change an entry of a group's calendar, whoever added it: the calendar is the gro
 
 **Change when or where your event is**
 
-Change the date, the time, the place, the deadline or the capacity of an event you announced. Send only what changes; the rest stays. Those taking part are told of a new date, time or place. The title and the text are changed with edit-post.
+Change the date, the time, the place, the deadline or the capacity of an event you announced. Send only what changes; the rest stays. Those taking part are told of a new date, time or place; places a higher capacity adds go to the waiting list first. The title and the text are changed with edit-post.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupEvent`
@@ -590,6 +590,7 @@ Group events, with when and where each is held, its deadline, how many take part
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `participantCount` (integer)
   - `participating` (boolean): Whether you take part.
+  - `waiting` (boolean): Whether you are on the waiting list of this full event.
   - `commentCount` (integer)
   - `hasPoll` (boolean): Whether a poll goes with it, which read-event shows.
   - `authorId` (integer or null)
@@ -1855,7 +1856,7 @@ One page of your direct-message conversation with a member, oldest message first
 
 **Read an event**
 
-One group event — when and where it is held, its deadline and capacity, its whole body as plain text, who takes part, and one page of its comments, oldest first. While hasMoreComments is true, read on by handing lastEventCommentId back as after_event_comment_id. set-event-participation joins or cancels, where you have it.
+One group event — when and where it is held, its deadline and capacity, its whole body as plain text, who takes part, how many wait for a place, and one page of its comments, oldest first. While hasMoreComments is true, read on by handing lastEventCommentId back as after_event_comment_id. set-event-participation joins or cancels, where you have it.
 
 - Abilities: `mcp:read`
 - Feature switches: `group`, `groupEvent`
@@ -1900,6 +1901,8 @@ One group event — when and where it is held, its deadline and capacity, its wh
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `participantCount` (integer)
   - `participating` (boolean): Whether you take part.
+  - `waitingCount` (integer): How many wait for a place in this full event.
+  - `waitingPosition` (integer or null): Your turn on that waiting list, from 1; null when you do not wait.
   - `participants` (array of objects): In the order they joined.
     - `memberId` (integer)
     - `name` (string)
@@ -2748,7 +2751,7 @@ Send one sticker as you: as a comment on a diary, a topic, an event or a timelin
 
 **Join an event or cancel**
 
-Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. Asking for what already stands changes nothing.
+Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and take part without being asked again when a place opens on your turn. Canceling takes you off it too. Asking for what already stands changes nothing.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupEvent`
@@ -2759,6 +2762,7 @@ Say that you take part in an event of a group you belong to, or that you no long
 
 - `event_id` (integer, required, at least 1): The event, as list-events reports it in eventId.
 - `participating` (boolean, required): true to take part, false to cancel.
+- `wait_if_full` (boolean, optional): With participating true: go on the waiting list where the event is full. Left out, a full event refuses.
 
 ### Answer
 
@@ -2766,6 +2770,7 @@ Say that you take part in an event of a group you belong to, or that you no long
 
 - `eventId` (integer)
 - `participating` (boolean)
+- `waitingPosition` (integer or null): Your turn on the waiting list, from 1; null when you do not wait.
 - `participantCount` (integer)
 
 ## `skip-calendar-day`

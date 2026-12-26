@@ -40,6 +40,7 @@ enum NotificationKind: string
     case GroupEventRelatedNewPost = 'group_event_related_new_post';
     case GroupEventArrangementsChanged = 'group_event_arrangements_changed';
     case GroupEventParticipation = 'group_event_participation';
+    case GroupEventPlaceGiven = 'group_event_place_given';
 
     case GroupTalkMention = 'group_talk_mention';
     case GroupTalkNewMessage = 'group_talk_new_message';
@@ -178,6 +179,12 @@ enum NotificationKind: string
             self::GroupEventParticipation => new NotificationKindDefinition(
                 category: NotificationCategory::GroupEvent,
                 caption: 'Members joining or canceling events you created',
+                isWired: true,
+            ),
+            // OpenPNE 3 had no waiting list.
+            self::GroupEventPlaceGiven => new NotificationKindDefinition(
+                category: NotificationCategory::GroupEvent,
+                caption: 'Getting a place in an event you waited for',
                 isWired: true,
             ),
             // OpenPNE 3 had no group chat, so there is no stored preference to import.

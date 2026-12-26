@@ -1244,6 +1244,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventParticipationController::class)->group(function () {
         Route::post('/events/{event}/participation', 'store')->whereNumber('event')->middleware('throttle:posting')->name('group.events.participation.store');
         Route::post('/events/{event}/participation/delete', 'delete')->whereNumber('event')->middleware('throttle:posting')->name('group.events.participation.delete');
+        Route::post('/events/{event}/waiting', 'wait')->whereNumber('event')->middleware('throttle:posting')->name('group.events.waiting.store');
+        Route::post('/events/{event}/waiting/delete', 'stopWaiting')->whereNumber('event')->middleware('throttle:posting')->name('group.events.waiting.delete');
     });
 
     // OpenPNE 3 communityEventComment; the post carries the merged RSVP form.

@@ -33,6 +33,8 @@ use App\LinkCard\LinkCardSync;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
+use App\Models\GroupEventWait;
+use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\Database\CountAfterCut;
 use App\Support\SnsSettingKey;
@@ -42,6 +44,7 @@ use App\Support\ViewerRelations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Inertia\Inertia;
@@ -134,6 +137,8 @@ class GroupEventController extends Controller
                     'isClosed' => $found->isClosed(),
                     'isExpired' => $found->isExpired(),
                     'isFull' => $found->isFull(),
+                    'waitingCount' => EventWaitingList::countOf($found),
+                    'waitingPosition' => EventWaitingList::positionOf($found, $viewer),
                 ]);
             },
             SurfaceResolver::MODERN => function () use ($request, $found, $viewer, $linkCards, $reactions) {
@@ -161,6 +166,8 @@ class GroupEventController extends Controller
                         default => 'open',
                     },
                     'isFull' => $found->isFull(),
+                    'waitingCount' => EventWaitingList::countOf($found),
+                    'waitingPosition' => EventWaitingList::positionOf($found, $viewer),
                     'openSections' => GroupPlace::openSections($found->group, $viewer),
                 ]);
             },
@@ -275,6 +282,8 @@ class GroupEventController extends Controller
                 return view('group-event.member-list', [
                     'event' => $event,
                     'participants' => $participants,
+                    'waiting' => $this->waiting($event),
+                    'waitingCount' => EventWaitingList::countOf($event),
                 ]);
             },
             SurfaceResolver::MODERN => function () use ($event, $participants, $viewer) {
@@ -284,10 +293,20 @@ class GroupEventController extends Controller
                     'group' => GroupSerializer::summary($event->group),
                     'event' => GroupEventSerializer::detail($event, $viewer, []),
                     'participants' => GroupEventSerializer::participantPaginator($participants),
+                    'waiting' => $this->waiting($event)->map([GroupEventSerializer::class, 'participant'])->all(),
+                    'waitingCount' => EventWaitingList::countOf($event),
                     'openSections' => GroupPlace::openSections($event->group, $viewer),
                 ]);
             },
         ]);
+    }
+
+    /** @return Collection<int, Member> in turn, at most EventWaitingList::NAMES */
+    private function waiting(GroupEvent $event): Collection
+    {
+        return $event->capacity === null
+            ? new Collection
+            : EventWaitingList::of($event)->with('member.avatar.file')->limit(EventWaitingList::NAMES)->get()->map(static fn (GroupEventWait $wait): Member => $wait->member);
     }
 
     /** One answer for both surfaces, though only Modern has a button for it. */

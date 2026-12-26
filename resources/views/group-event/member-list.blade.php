@@ -25,6 +25,21 @@
         </x-classic.parts>
     @endif
 
+    @if ($waitingCount > 0)
+        <x-classic.parts id="communityEventWaitingList" name="box" :title="__('Waiting list')">
+            <div class="body">
+                <ol>
+                    @foreach ($waiting as $member)
+                        <li><a href="{{ route('member.profile.show', $member) }}">{{ $member->name }}</a><x-classic.ai-mark :is-ai="$member->isAiAccount()" /></li>
+                    @endforeach
+                </ol>
+                @if ($waitingCount > $waiting->count())
+                    <p>{{ __('and :count more', ['count' => $waitingCount - $waiting->count()]) }}</p>
+                @endif
+            </div>
+        </x-classic.parts>
+    @endif
+
     <x-classic.parts name="line">
         <a href="{{ route('group.events.show', $event) }}">{{ $event->name }}</a>
     </x-classic.parts>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\GroupEvent\Serializers;
 
 use App\Features\Group\Serializers\McpBoardSerializer;
+use App\Features\GroupEvent\EventWaitingList;
 use App\Features\Polls\Serializers\McpPollSerializer;
 use App\Features\Reactions\Serializers\McpReactionSerializer;
 use App\Models\GroupEvent;
@@ -27,7 +28,7 @@ class McpGroupEventSerializer
     public const MAX_PARTICIPANTS = 100;
 
     /**
-     * Callers load `group`, `member`, `comments_count`, `participants_count` and `participating` on every row.
+     * Callers load `group`, `member`, `comments_count`, `participants_count`, `participating` and `waiting` on every row.
      *
      * @param  LengthAwarePaginator<int, GroupEvent>  $page
      * @return array{events: list<array<string, mixed>>, page: int, hasMore: bool}
@@ -46,6 +47,7 @@ class McpGroupEventSerializer
                 'place' => self::shortened($event->area),
                 'participantCount' => (int) $event->participants_count,
                 'participating' => (bool) $event->getAttribute('participating'),
+                'waiting' => (bool) $event->getAttribute('waiting'),
                 'commentCount' => (int) $event->comments_count,
                 'hasPoll' => McpPollSerializer::has($event),
                 ...McpBoardSerializer::author($event->member),
@@ -76,6 +78,8 @@ class McpGroupEventSerializer
             ...self::arrangements($event),
             'participantCount' => (int) $event->participants_count,
             'participating' => $event->isParticipant($viewer),
+            'waitingCount' => EventWaitingList::countOf($event),
+            'waitingPosition' => EventWaitingList::positionOf($event, $viewer),
             'participants' => $participants->map(fn (Member $member): array => [
                 'memberId' => (int) $member->getKey(),
                 'name' => $member->name,
@@ -143,6 +147,7 @@ class McpGroupEventSerializer
                 ...self::arrangementsSchema($schema),
                 'participantCount' => $schema->integer()->required(),
                 'participating' => $schema->boolean()->required()->description('Whether you take part.'),
+                'waiting' => $schema->boolean()->required()->description('Whether you are on the waiting list of this full event.'),
                 'commentCount' => $schema->integer()->required(),
                 'hasPoll' => $schema->boolean()->required()->description('Whether a poll goes with it, which read-event shows.'),
                 ...McpBoardSerializer::authorSchema($schema),
@@ -164,6 +169,8 @@ class McpGroupEventSerializer
             ...self::arrangementsSchema($schema),
             'participantCount' => $schema->integer()->required(),
             'participating' => $schema->boolean()->required()->description('Whether you take part.'),
+            'waitingCount' => $schema->integer()->required()->description('How many wait for a place in this full event.'),
+            'waitingPosition' => $schema->integer()->nullable()->required()->description('Your turn on that waiting list, from 1; null when you do not wait.'),
             'participants' => $schema->array()->items($schema->object([
                 'memberId' => $schema->integer()->required(),
                 'name' => $schema->string()->required(),

@@ -30,6 +30,7 @@ enum MailTemplate: string
     case GroupPostingNotified = 'group-posting';
     case GroupEventArrangementsChanged = 'group-event-arrangements-changed';
     case GroupEventParticipation = 'group-event-participation';
+    case GroupEventPlaceGiven = 'group-event-place-given';
     case GroupJoinNotice = 'group-join';
     case GroupJoinRequestNotice = 'group-join-request';
     case GroupJoinApproved = 'group-join-approved';
@@ -261,6 +262,19 @@ enum MailTemplate: string
                     'member_name' => ['help' => 'The name of the member who joined or canceled.', 'sample' => 'Example member'],
                     'joined' => ['help' => 'True when the member joined, false when they canceled; for use in an if.', 'sample' => '1'],
                     'participant_count' => ['help' => 'The number of participants now.', 'sample' => '5'],
+                    'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
+                ],
+            ),
+            self::GroupEventPlaceGiven => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: true,
+                caption: 'Place in an event given to someone who waited',
+                variables: [
+                    'community_name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
+                    'event_name' => ['help' => 'The event title.', 'sample' => 'Example title'],
+                    'open_date' => ['help' => 'The date of the event, its start time and the note beside it.', 'sample' => '2026-01-01 19:00-'],
+                    'area' => ['help' => 'The place of the event.', 'sample' => 'Example place'],
                     'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
                     ...self::NOTIFICATION_SETTINGS_URL,
                 ],

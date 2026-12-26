@@ -64,7 +64,7 @@ class MailTemplateTest extends TestCase
         ));
 
         $this->assertSame(
-            [MailTemplate::FriendRequested, MailTemplate::FriendAccepted, MailTemplate::DirectMessageReceived, MailTemplate::TimelineMentionNotified, MailTemplate::GroupTalkMentionNotified, MailTemplate::GroupTalkMessageNotified, MailTemplate::TimelinePostingNotified, MailTemplate::GroupPostingNotified, MailTemplate::GroupEventArrangementsChanged, MailTemplate::GroupEventParticipation, MailTemplate::GroupJoinNotice, MailTemplate::GroupJoinRequestNotice, MailTemplate::GroupJoinApproved],
+            [MailTemplate::FriendRequested, MailTemplate::FriendAccepted, MailTemplate::DirectMessageReceived, MailTemplate::TimelineMentionNotified, MailTemplate::GroupTalkMentionNotified, MailTemplate::GroupTalkMessageNotified, MailTemplate::TimelinePostingNotified, MailTemplate::GroupPostingNotified, MailTemplate::GroupEventArrangementsChanged, MailTemplate::GroupEventParticipation, MailTemplate::GroupEventPlaceGiven, MailTemplate::GroupJoinNotice, MailTemplate::GroupJoinRequestNotice, MailTemplate::GroupJoinApproved],
             $configurable,
         );
     }
@@ -77,7 +77,7 @@ class MailTemplateTest extends TestCase
         ));
 
         $this->assertSame(
-            [MailTemplate::FriendRequested, MailTemplate::FriendAccepted, MailTemplate::DirectMessageReceived, MailTemplate::DiaryCommentReceived, MailTemplate::DiaryPostedNotified, MailTemplate::TimelineMentionNotified, MailTemplate::GroupTalkMentionNotified, MailTemplate::GroupTalkMessageNotified, MailTemplate::TimelinePostingNotified, MailTemplate::GroupPostingNotified, MailTemplate::GroupEventArrangementsChanged, MailTemplate::GroupEventParticipation],
+            [MailTemplate::FriendRequested, MailTemplate::FriendAccepted, MailTemplate::DirectMessageReceived, MailTemplate::DiaryCommentReceived, MailTemplate::DiaryPostedNotified, MailTemplate::TimelineMentionNotified, MailTemplate::GroupTalkMentionNotified, MailTemplate::GroupTalkMessageNotified, MailTemplate::TimelinePostingNotified, MailTemplate::GroupPostingNotified, MailTemplate::GroupEventArrangementsChanged, MailTemplate::GroupEventParticipation, MailTemplate::GroupEventPlaceGiven],
             $linking,
         );
 

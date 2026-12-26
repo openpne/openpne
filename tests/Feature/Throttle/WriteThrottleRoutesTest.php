@@ -32,6 +32,8 @@ class WriteThrottleRoutesTest extends TestCase
             'group.events.comment.store' => ['group.events.comment.store', 'throttle:posting'],
             'group.events.participation.store' => ['group.events.participation.store', 'throttle:posting'],
             'group.events.participation.delete' => ['group.events.participation.delete', 'throttle:posting'],
+            'group.events.waiting.store' => ['group.events.waiting.store', 'throttle:posting'],
+            'group.events.waiting.delete' => ['group.events.waiting.delete', 'throttle:posting'],
             'group.calendar.store' => ['group.calendar.store', 'throttle:posting'],
             'group.calendar.store_from_message' => ['group.calendar.store_from_message', 'throttle:posting'],
             'group.calendar.update' => ['group.calendar.update', 'throttle:posting'],

@@ -43,6 +43,7 @@ final class InstantColumns
         'group_covers' => ['created_at', 'updated_at'],
         'group_event_comments' => ['created_at', 'updated_at', 'link_card_synced_at'],
         'group_event_members' => ['created_at', 'updated_at'],
+        'group_event_waits' => ['created_at', 'updated_at'],
         'group_events' => ['created_at', 'updated_at', 'link_card_synced_at', 'bumped_at', 'edited_at'],
         'group_join_requests' => ['created_at'],
         'group_members' => ['created_at', 'updated_at', 'talk_read_at'],

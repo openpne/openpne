@@ -30,7 +30,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('edit-event')]
 #[Title('Change when or where your event is')]
-#[Description('Change the date, the time, the place, the deadline or the capacity of an event you announced. Send only what changes; the rest stays. Those taking part are told of a new date, time or place. The title and the text are changed with edit-post.')]
+#[Description('Change the date, the time, the place, the deadline or the capacity of an event you announced. Send only what changes; the rest stays. Those taking part are told of a new date, time or place; places a higher capacity adds go to the waiting list first. The title and the text are changed with edit-post.')]
 #[IsIdempotent]
 #[Writes]
 #[Spends(MemberBudget::Posting)]

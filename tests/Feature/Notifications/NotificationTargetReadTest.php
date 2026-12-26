@@ -33,6 +33,7 @@ use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use App\Notifications\GroupEvent\EventCommentedNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
+use App\Notifications\GroupEvent\EventPlaceGivenNotification;
 use App\Notifications\GroupEvent\EventPostedNotification;
 use App\Notifications\GroupEvent\EventReactedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
@@ -197,6 +198,7 @@ class NotificationTargetReadTest extends TestCase
             EventPostedNotification::class => $this->eventScenario($class, $viewer, 'group_event_posted'),
             EventArrangementsChangedNotification::class => $this->eventScenario($class, $viewer, 'group_event_arrangements_changed'),
             EventParticipationNotification::class => $this->eventScenario($class, $viewer, 'group_event_participation'),
+            EventPlaceGivenNotification::class => $this->eventScenario($class, $viewer, 'group_event_place_given'),
 
             DiaryCommentedNotification::class => $this->diaryScenario($class, $viewer, 'diary_commented'),
             DiaryPostedNotification::class => $this->diaryScenario($class, $viewer, 'diary_posted'),

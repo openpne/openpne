@@ -15,6 +15,7 @@ class NotifyEventArrangementsChanged
             (int) $event->editor->getKey(),
             $event->previous,
             now()->toImmutable(),
+            $event->seated,
         );
     }
 }
