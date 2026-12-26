@@ -43,7 +43,7 @@ class SearchController extends Controller
         // Like any stream's, a cursor that does not read is the head.
         $before = SearchCursor::open($request->query(StreamRequest::PARAM));
         $terms = SearchDiaries::terms($keyword);
-        $page = $terms === [] ? new SearchPage(new Collection, null, null) : $query($viewer, $kind, $terms, $before);
+        $page = $terms === [] ? new SearchPage(new Collection, null, null) : $query->readOn($viewer, $kind, $terms, $before);
 
         return Inertia::render('search/index', [
             'kind' => $kind->value,

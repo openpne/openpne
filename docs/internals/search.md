@@ -38,7 +38,7 @@ own messages; the talk tab counts as many, of all the joined groups together. A 
 The window counts rows before visibility is asked, so what it costs does not depend on the reader.
 
 When a request stops at its window with a page not full, the answer says how far back it read
-(`searchedTo`, a day) and the button under the list reads the next window. A site with fewer rows than a window
+(`searchedTo`, a day) and the button under the list [reads on](#reading-on). A site with fewer rows than a window
 never sees this: its first answer is complete.
 
 `searchedTo` travels inside the `entries` scroll prop, next to the rows, because a "load more" asks for
@@ -80,6 +80,30 @@ mostly in finding its edge, which reads the index entries of every joined group:
 | MariaDB 10.11 | 0.06 s | 0.27 s | 0.50 s | 2.6 s |
 | SQLite 3.54 | 0.03 s | 0.09 s | 0.20 s | 1.2 s |
 
+### Reading on
+
+An old entry can lie dozens of windows back, so one press reads on until something is found or nothing is
+left. Both ends do a part of it:
+
+- A request that carries a cursor reads window after window until its page is full, the end is reached, or a
+  second has passed ([`ReadOn`](../../app/Features/Search/Queries/ReadOn.php)). The first request of a search
+  still reads one window alone.
+- The page asks again by itself while a request brings no row (`found` of
+  [`LoadOlder`](../../resources/js/components/load-older.tsx)), and shows how far back it has come. Stop ends it
+  after the request under way.
+
+The second is there for the budget: a member has 30 search requests a minute, and one window a request
+would spend them on a single old entry. The MCP tool reads on within a call in the same way, and leaves the
+next call to its client.
+
+Over 1M diaries and 3M top-level posts, a missing term takes this many requests to the end:
+
+| | diaries, one window each | diaries, reading on | timeline, reading on |
+|---|---|---|---|
+| MySQL 8.4 | 50 | 6 (5 s in all) | 6 (6 s) |
+| MariaDB 10.11 | 50 | 8 (7 s) | 8 (8 s) |
+| SQLite 3.45 | 50 | 3 (2 s) | 3 (2 s) |
+
 ### Messages are read from two sides
 
 What a member sent is found by the index on `direct_messages.sender_id` and what they received by the one
@@ -104,3 +128,21 @@ fifth of the table by walking past its lower bound to the end (1.1 s against 0.4
 latter with a quarter of a talk (0.53 s against 0.19 s). An index hint fails
 the query when the index is gone, so a migration that replaces one of these indexes changes the name
 here too; the screen's tests run every kind.
+
+## The screens with a total
+
+The searches OpenPNE 3 had, of diaries and of topics and events, show how many entries matched and a page
+number, so they read every row they search. `paginate()` counts first and reads the page after, and a term with fewer matches
+than a page has makes the second read the whole table again.
+[`PageAndTotal`](../../app/Support/Database/PageAndTotal.php) takes both out of one read: `COUNT(*) OVER ()` in a
+derived table, ordered outside it. Ordered inside, MySQL walks the index on the time and looks every row up.
+
+Seconds for five matches among 1M diaries, with a 128 MB buffer pool:
+
+| | counting first | one read |
+|---|---|---|
+| MySQL 8.4 | 11 to 13 | 5 to 6 |
+| MariaDB 10.11 | 19 | 7 |
+| SQLite 3.45 | 3 to 4 | 1.5 |
+
+A term with no match or with many takes as long as before.

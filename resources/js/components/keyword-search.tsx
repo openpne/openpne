@@ -87,6 +87,7 @@ export function KeywordResults({
                 generation={generation}
                 end={t('No older results.')}
                 label={searchedTo === null ? undefined : t('Search older entries')}
+                found={entries.data.length}
             >
                 {found
                     ? children

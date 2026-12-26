@@ -59,7 +59,7 @@ class SearchTool extends McpTool
             }
         }
 
-        // One search reads up to a window of rows, so it costs what the screen's does.
+        // It reads as many rows as the screen's request does, so it costs the same.
         if (($throttled = $this->overBudget($member, MemberBudget::Search)) !== null) {
             return $throttled;
         }
@@ -75,7 +75,7 @@ class SearchTool extends McpTool
 
         $kind = SearchKind::from($validated['kind']);
 
-        return Response::structured(McpSearchSerializer::results($kind, $search($member, $kind, $terms, $before), $member, $terms));
+        return Response::structured(McpSearchSerializer::results($kind, $search->readOn($member, $kind, $terms, $before), $member, $terms));
     }
 
     protected function hasSomethingToOffer(): bool
