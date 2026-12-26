@@ -120,8 +120,8 @@ function RowMenu({ row }: { row: MemberRow }) {
     }
 
     const run = async (operation: Operation) => {
-        const { label, description, danger } = copy[operation];
-        if (await confirm({ title: `${label}: ${row.name}`, description, confirmLabel: label, danger, whole: true, opener: trigger.current })) {
+        const { label, description, danger, confirmLabel = label } = copy[operation];
+        if (await confirm({ title: `${label}: ${row.name}`, description, confirmLabel, danger, whole: true, opener: trigger.current })) {
             router.post(`/admin/members/${row.id}/${operation}`, {}, { preserveScroll: true });
         }
     };
@@ -148,7 +148,7 @@ function RowMenu({ row }: { row: MemberRow }) {
     );
 }
 
-function useOperationCopy(row: MemberRow): Record<Operation, { label: string; description: string; danger: boolean }> {
+function useOperationCopy(row: MemberRow): Record<Operation, { label: string; description: string; danger: boolean; confirmLabel?: string }> {
     const t = useT();
     const { name } = row;
 
@@ -171,6 +171,7 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
                 'This AI account can then propose deleting a post it can read, or stopping a login. Nothing happens until an administrator approves it under “Proposals by AI”. What it reads stays as it is now.',
             ),
             danger: false,
+            confirmLabel: t('Allow this'),
         },
         'stop-proposing': {
             label: t('Stop it proposing about posts and logins'),
@@ -183,6 +184,7 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
                 'This AI account can then read the settings of the site, except those of security, AI, design, HTML and limits, and propose changes of them. Nothing changes until an administrator approves it under “Proposals by AI”.',
             ),
             danger: false,
+            confirmLabel: t('Allow this'),
         },
         'stop-proposing-settings': {
             label: t('Stop it proposing changes of the settings'),

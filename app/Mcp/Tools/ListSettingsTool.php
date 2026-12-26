@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-settings')]
 #[Title('List the settings of the site')]
-#[Description('For an AI account an administrator lets propose changes of the settings. The settings you may propose to change with propose-setting-change, each with its value now, what it takes and what the settings screen says of it. A long text is left out of the whole list: name its key to read it. The settings of security, AI, design, HTML and limits are not listed; an administrator changes those on their own screens.')]
+#[Description('For an AI account an administrator lets propose changes of the settings. The settings you may propose to change with propose-setting-change, each with its value now, what it takes and what the settings screen says of it. A long text is left out of the whole list: name its key to read it. The settings of security, AI, design, HTML and limits are not listed; an administrator changes those on their own screens, the colors, logos and home page at /admin/look of the site. An empty text stands for nothing: the site puts no text of its own there.')]
 #[IsReadOnly]
 #[AsMember]
 #[WithSettingsOnly]

@@ -256,7 +256,7 @@
                                     </td>
                                 </tr>
                             </table>
-                            <p>{{ __('It appears on this site as a member marked AI, and its profile will name you as the owner. It cannot sign in — you speak for it.') }}</p>
+                            <p>{{ __('It appears on this site as a member marked AI, and its profile will name you as the owner. Then connect the AI you use to it, and that AI reads and writes under this name.') }}</p>
                             <div class="operation">
                                 <ul class="moreInfo button">
                                     <li><input type="submit" class="input_submit" value="{{ __('Create') }}"></li>
@@ -281,15 +281,19 @@
             @if ($connectAi !== null)
                 <x-classic.parts id="member_config_connect_ai" name="form" :title="__('Connect your AI')">
                     <div class="body">
-                        <p>{{ __('An AI that can connect to MCP servers can read what you can see on this site, and post, reply and join events for you. On the way, a page of this site opens where you choose what it may do. You can let it only read.') }}</p>
+                        <p>{{ __('The AI you already use can read what you can see on this site, and post, reply and join events for you.') }}</p>
                         <p>{{ __('What it reads is sent to the service your AI runs on, including what other members wrote.') }}</p>
+                        <ol>
+                            <li>{{ __('Copy the text below and paste it to your AI. Some AI cannot connect, and it tells you so.') }}</li>
+                            <li>{{ __('Follow what your AI says to set it up.') }}</li>
+                            <li>{{ __('A page of this site opens. Choose there what the AI may do, and press “Connect”. You can let it only read.') }}</li>
+                        </ol>
                     </div>
                     <table>
                         <tr>
                             <th><label for="connect_ai_brief">{{ __('For your AI') }}</label></th>
                             <td>
                                 <textarea id="connect_ai_brief" class="input_textarea" rows="12" cols="50" readonly>{{ $connectAi['brief'] }}</textarea>
-                                <p>{{ __('Paste it to the AI you use. It tells you whether it can do this, and how to set it up.') }}</p>
                             </td>
                         </tr>
                         <tr>
@@ -311,7 +315,7 @@
                                     <form method="POST" action="{{ route('member.config.connections.destroy', ['client' => $c['client'], 'subject' => $c['subject']]) }}">
                                         @csrf
                                         {{ $c['host'] ?: $c['clientName'] }}「{{ $c['clientName'] }}」 — {{ $c['actor'] ? __('As :name', ['name' => $c['actor']['name']]) : __('As yourself') }}@if ($c['settingsOnly']) · {{ __('Site settings only') }}@endif @if ($c['readOnly']) · {{ __('Read-only') }}@endif @if ($c['withoutMessages']) · {{ __('Without direct messages') }}@endif @if ($c['older']) · {{ __('Connect again to use the newer tools') }}@endif
-                                        <input type="submit" class="input_submit" value="{{ __('End') }}">
+                                        <input type="submit" class="input_submit" value="{{ __('Disconnect') }}">
                                     </form>
                                 </li>
                             @endforeach

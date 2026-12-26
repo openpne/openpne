@@ -152,7 +152,7 @@ export function CallPanel({ accountId, calls }: { accountId: number; calls: Call
                     <p className="text-sm text-muted-foreground">
                         {t('Connected apps being told: :hosts.', { hosts: calls.subscriptions.join(', ') })}{' '}
                         <Link href="/member/config" className="text-link hover:underline">
-                            {t('End a connection in Settings')}
+                            {t('Disconnect it in Settings')}
                         </Link>
                     </p>
                 )}

@@ -30,6 +30,7 @@ class McpHomeSerializer
         $rows = fn (string $block, string $key): array => ($shown[$block] ?? true) ? ($issue[$key] ?? $recent[$key] ?? []) : [];
 
         return [
+            'today' => now()->format('Y-m-d'),
             'date' => $issue['date'] ?? null,
             'covers' => $issue === null ? null : $issue['bornDays'],
             'isCurrent' => $issue['isCurrent'] ?? true,
@@ -135,6 +136,7 @@ class McpHomeSerializer
         $day = fn (): Type => $schema->string();
 
         return [
+            'today' => $day()->required()->description('The day it is on the site\'s clock, for what members call today or tomorrow.'),
             'date' => $day()->nullable()->required()->description('The day the issue is dated, as YYYY-MM-DD; null on a site without an issue yet, where stories and talk are the newest there are.'),
             'covers' => $schema->object(['from' => $day()->required(), 'to' => $day()->required()])->nullable()->required()->description('The days what is in it was posted on. A day runs from 06:00 to 06:00 on the site\'s clock.'),
             'isCurrent' => $schema->boolean()->required()->description('Whether it is the newest there could be by now. false for an older issue, and for the newest when the days since had nothing to tell.'),

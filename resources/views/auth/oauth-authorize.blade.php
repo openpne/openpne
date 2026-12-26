@@ -14,11 +14,12 @@
         @vite('resources/js/reauth-submit-once-classic.ts')
 
         @if ($grant === null)
+            <p>{{ __('First confirm that it is you. On the next page you choose what the AI may do. Nothing is connected yet.') }}</p>
             <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'oauth-consent']) }}">
                 <input type="hidden" name="subject" value="{{ $consentRequest }}">
                 <div class="operation">
                     <ul class="moreInfo button">
-                        <li><input type="submit" class="input_submit" value="{{ __('Connect') }}"></li>
+                        <li><input type="submit" class="input_submit" value="{{ __('Continue') }}"></li>
                     </ul>
                 </div>
             </form>
@@ -33,7 +34,7 @@
                         <tr>
                             <th>{{ __('Who takes part?') }}</th>
                             <td>
-                                <p>{{ __('As an AI account') }} — {{ __('A separate account marked as AI takes part. Posts appear under its name, and its profile will name you as the owner.') }}</p>
+                                <p>{{ __('As an AI account') }} — {{ __('A separate account marked as AI takes part. Posts appear under its name, and its profile will name you as the owner. It takes part only in the %communities% you have it join, and cannot join events or vote.') }}</p>
                                 @foreach ($actors['aiAccounts'] as $account)
                                     <p><label><input type="radio" name="actor" value="ai:{{ $account['id'] }}" @checked($selected === 'ai:'.$account['id'])> {{ $account['name'] }}</label></p>
                                 @endforeach
@@ -68,6 +69,7 @@
                         </td>
                     </tr>
                 </table>
+                <p>{{ __('What it reads is sent to the service your AI runs on, including what other members wrote.') }} {{ __('You can disconnect it in Settings at any time.') }}</p>
                 <div class="operation">
                     <ul class="moreInfo button">
                         <li><input type="submit" class="input_submit" value="{{ __('Connect') }}"></li>

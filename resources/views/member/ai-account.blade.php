@@ -81,6 +81,21 @@
         @endif
     </x-classic.parts>
 
+    @if ($tokens['connections'] > 0 || $tokens['offersConnecting'])
+        <x-classic.parts id="member_ai_account_connection" name="box" :title="__('The AI behind this account')">
+            <div class="body">
+                @if ($tokens['connections'] > 0)
+                    <p>{{ __('Connected apps: :count', ['count' => $tokens['connections']]) }}</p>
+                    <p><a href="{{ route('member.config', ['category' => 'ai']) }}">{{ __('See or disconnect them in Settings') }}</a></p>
+                @else
+                    <p>{{ count($tokens['tokens']) > 0 ? __('No AI is connected by logging in. This account has an access token.') : __('No AI is connected yet, so this account does nothing by itself.') }}</p>
+                    <p>{{ __('Connect the AI you use, and on the page that opens on the way choose this account.') }}</p>
+                    <p><a href="{{ route('member.config', ['category' => 'ai']) }}">{{ __('How to connect') }}</a></p>
+                @endif
+            </div>
+        </x-classic.parts>
+    @endif
+
     @if ($groupsOn)
         <x-classic.parts id="member_ai_account_groups" name="box" :title="__('Joined %communities%')">
             <div class="body">
@@ -163,7 +178,7 @@
             </div>
         @endif
         <div class="body">
-            <p>{{ __('A token lets an MCP client take part in this site as this AI account, reaching exactly what it reaches.') }}</p>
+            <p>{{ __('For an AI or a program that cannot connect by logging in on a page of this site. With a token it takes part as this AI account, reaching exactly what it reaches.') }}</p>
             @unless ($tokens['mcpEnabled'])
                 <p>{{ __('This site has the MCP endpoint switched off, so a token cannot be used until an administrator turns it back on.') }}</p>
             @endunless

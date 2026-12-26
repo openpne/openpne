@@ -49,7 +49,7 @@ AI may do on the site, the limits the host sets, HTML and CSS, and what is chose
 
 ## The decision
 
-No tool approves or declines. The only way is the screen, in an administrator's session, and an approval needs a proof of
+No tool approves, declines or takes a proposal back; `list-proposals` gives the AI the address of the screen to send the person to. The only way is the screen, in an administrator's session, and an approval needs a proof of
 identity from the last 15 minutes ([administrators.md](administrators.md), "The panel's entry").
 
 [`Standing`](../../app/Features/AiProposals/Standing.php) reads what the proposal is about again, for the screen and as

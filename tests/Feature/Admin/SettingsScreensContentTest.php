@@ -175,6 +175,7 @@ class SettingsScreensContentTest extends TestCase
             'feature_diary_enabled' => 'diary-settings',
             'feature_timeline_enabled' => 'timeline-settings',
             'feature_group_enabled' => 'group-settings',
+            'feature_mcp_enabled' => 'ai-settings',
             'feature_reactions_enabled' => 'site-reactions',
             'feature_stickers_enabled' => 'sticker-settings',
         ], array_map(static fn (array $field): string => basename($field['link']['url']), array_filter($fields, static fn (array $field): bool => $field['link'] !== null)));

@@ -108,7 +108,7 @@ beforeEach(() => {
             account: { id: 7, name: 'Helper', imageUrl: null, avatarColor: null, isAi: true },
             selfIntroduction: null,
             groups: null,
-            tokens: { tokens: [token], mcpEnabled: true, connections: 0, offersSettingsOnly: true },
+            tokens: { tokens: [token], mcpEnabled: true, connections: 0, offersConnecting: true, offersSettingsOnly: true },
             calls: { brief: 'For the AI', destination: null, subscriptions: [], byAi: false, hearing: [], recent: [] },
             reauth: { password: true, totp: false, totpPaused: false, passkey: true, recoveryCodes: true },
         },
