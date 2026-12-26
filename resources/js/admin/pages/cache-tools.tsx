@@ -22,7 +22,7 @@ export default function CacheToolsPage({ title, url, note, links }: ScreenProps)
                 >
                     <div className="space-y-1 text-sm">
                         <p>{t('Use this if an admin change is not showing on the site.')}</p>
-                        <p className="text-muted-foreground">{t('Clears cached SNS settings, terms, navigation, gadgets, and compiled views.')}</p>
+                        <p className="text-muted-foreground">{t('Clears what is kept to show pages faster: settings, terms, navigation, gadgets and page templates. Nothing set or written is lost.')}</p>
                     </div>
                     <Button type="submit" loading={form.processing}>
                         {t('Clear caches')}

@@ -20,6 +20,7 @@ use App\Models\File;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\FaviconFallback;
+use App\Support\SiteLook;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Closure;
@@ -53,6 +54,9 @@ class LookScreenTest extends TestCase
         $look = '{"openpneLook":1,"corners":"round"}';
         $this->postJson('/admin/look/render', ['look' => $look])->assertJsonPath('look.problems', [])
             ->assertJsonPath('look.css', fn (string $css): bool => str_contains($css, '--look-card:1.5rem'));
+        // Refused before the save too, or the screen would say that it can be used.
+        $this->postJson('/admin/look/render', ['look' => str_repeat('a', SiteLook::MAX_BYTES).$look])
+            ->assertJsonPath('look.problems', [__('It is too long. Paste only the JSON object.')]);
         $this->save(['look' => $look])->assertSessionHasNoErrors();
 
         $this->get('/member/config')->assertSee('--look-card:1.5rem', false);

@@ -24,7 +24,9 @@ use App\Models\GroupTopicCommentImage;
 use App\Models\GroupTopicImage;
 use App\Models\Member;
 use App\Models\Poll;
+use App\Services\SnsSettingService;
 use App\Support\BodyFormat;
+use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -242,6 +244,30 @@ class ContentScreenTest extends TestCase
         [$found] = $this->rowsAt($row['participants']['url']);
         $this->assertSame([$participant->id, ['name' => $participant->member->name, 'url' => MemberListScreen::urlFor($participant->member)]], [$found['id'], $found['member']]);
         $this->assertSame([$event->id], array_column($this->rowsAt($found['parent']['url']), 'id'));
+    }
+
+    public function test_what_one_member_wrote_is_looked_through_tab_by_tab(): void
+    {
+        $writer = Member::factory()->create();
+        $diary = Diary::factory()->for($writer)->create();
+        $comment = DiaryComment::factory()->for($writer)->create();
+        $this->make(ContentKind::Diaries);
+
+        $list = $this->propsAt('/admin/members?member='.$writer->id)['list']['rows'][0];
+        $this->assertSame(route('member.profile.show', $writer), $list['profileUrl']);
+        $props = $this->propsAt($list['postsUrl']);
+        $this->assertSame([$diary->id], array_column($props['list']['rows'], 'id'));
+        $this->assertSame(['1', '1', '0'], array_map(static fn (array $tab): string => (string) preg_replace('/.*\((\d+)\)$/', '$1', $tab['label']), array_slice($props['tabs'], 0, 3)));
+        $this->assertSame([$comment->id], array_column($this->rowsAt($props['tabs'][1]['href']), 'id'));
+    }
+
+    public function test_it_says_what_is_deleted_elsewhere_while_the_site_has_it(): void
+    {
+        $this->assertStringContainsString('said in talk', $this->props(ContentKind::Diaries)['note']);
+        foreach ([SnsSettingKey::FeatureTimelineEnabled, SnsSettingKey::FeatureGroupTalkEnabled] as $key) {
+            app(SnsSettingService::class)->put($key, false);
+        }
+        $this->assertNull($this->props(ContentKind::Diaries)['note']);
     }
 
     public function test_participants_have_a_tab_only_while_shown(): void

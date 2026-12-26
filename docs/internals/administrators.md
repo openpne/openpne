@@ -47,7 +47,8 @@ in the phone menu's nav list (`AdminPanelRow`, from the shared `auth.user.canAcc
 in a bar above every page drawn for a GET and in the settings side menu (read in Blade). The administrator may hide the
 bar for themselves (the `ClassicAdminBar` preference); the side menu then also offers to show it again.
 Another member's profile also links to that member's row, the panel's member list narrowed to them
-(`MemberListScreen::urlFor()`), and offers no operation itself.
+(`MemberListScreen::urlFor()`), and offers no operation itself. That row's menu leads the other way, to
+the profile, and to what the member wrote (`ContentList::MEMBER_FILTER`).
 All of them ask `Member::canAccessAdmin()` of the viewer, so no member page tells one member that
 another is an administrator. The panel's sidebar opens with the way back to the site
 ([Admin navigation](admin-navigation.md)). The links are display only: the panel's gate and entry
@@ -87,7 +88,8 @@ route it gates, and each request it lets through starts the period again.
   request the gate sees, whatever draws the screen, and removing the last factor closes the panel
   at once. The entry screen then shows, in place of the form, the way to set either up in the member settings.
   Completing that set-up on the way to the panel stamps the mark: it has just taken the member's
-  re-authentication and the new factor, and an authenticator app's code is refused a second time. A login or proof
+  re-authentication and the new factor, and an authenticator app's code is refused a second time. The page showing the new recovery codes then links to the
+  panel's page that was asked for. A login or proof
   given before that stamps nothing. The member pages, and what the role allows there, stay open.
 - **A lapsed mark** sends a page visit to the entry screen, a visit within the panel with the whole
   window. The entry returns to the page visited, or else to the

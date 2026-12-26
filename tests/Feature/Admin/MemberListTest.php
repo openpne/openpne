@@ -6,6 +6,7 @@ namespace Tests\Feature\Admin;
 
 use App\Admin\Items\Profiles;
 use App\Admin\Settings\Screens\RegistrationSettings;
+use App\Features\Block\Actions\BlockMember;
 use App\Features\Member\Export\MemberCsv;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -61,6 +62,16 @@ class MemberListTest extends TestCase
         $this->assertSame([1, $this->admin->id, $rejected->id], $this->ids('sort=id'));
         $this->assertSame([$rejected->id, 1, $this->admin->id], $this->ids('sort=-name'));
         $this->assertSame([$rejected->id, $this->admin->id, 1], $this->ids('sort=password&administrator=maybe&q[]=x'));
+    }
+
+    public function test_a_row_leads_to_the_profile_unless_that_member_blocks_the_administrator(): void
+    {
+        app(BlockMember::class)($this->primary, $this->admin);
+
+        $this->get('/admin/members')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('list.rows.0.profileUrl', route('member.profile.show', $this->admin))
+            ->where('list.rows.1.profileUrl', null));
+        $this->get(route('member.profile.show', $this->primary))->assertNotFound();
     }
 
     public function test_ai_accounts_are_narrowed_to_and_name_their_owner(): void

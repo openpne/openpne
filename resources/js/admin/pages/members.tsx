@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Download, Ellipsis } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { csrfToken } from '@/admin/admin-layout';
@@ -8,7 +8,7 @@ import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { useT } from '@/lib/i18n';
@@ -31,6 +31,10 @@ interface MemberRow {
     createdAt: string | null;
     lastLoginAt: string | null;
     inviter: string | null;
+    /** On the member pages; null where the member blocks this administrator, whom that page then refuses. */
+    profileUrl: string | null;
+    /** What the member wrote, in the panel. */
+    postsUrl: string;
     operations: Operation[];
 }
 
@@ -115,10 +119,6 @@ function RowMenu({ row }: { row: MemberRow }) {
     const trigger = useRef<HTMLButtonElement>(null);
     const copy = useOperationCopy(row);
 
-    if (row.operations.length === 0) {
-        return null;
-    }
-
     const run = async (operation: Operation) => {
         const { label, description, danger } = copy[operation];
         if (await confirm({ title: `${label}: ${row.name}`, description, confirmLabel: label, danger, whole: true, opener: trigger.current })) {
@@ -134,6 +134,15 @@ function RowMenu({ row }: { row: MemberRow }) {
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+                {row.profileUrl !== null && (
+                    <DropdownMenuItem asChild>
+                        <a href={row.profileUrl}>{t('Open the profile')}</a>
+                    </DropdownMenuItem>
+                )}
+                <DropdownMenuItem asChild>
+                    <Link href={row.postsUrl}>{t('See what they wrote')}</Link>
+                </DropdownMenuItem>
+                {row.operations.length > 0 && <DropdownMenuSeparator />}
                 {row.operations.map((operation) => (
                     <DropdownMenuItem
                         key={operation}
@@ -163,7 +172,7 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
             description: t(':name will no longer be able to open this admin panel. Their member account stays as it is.', { name }),
             danger: true,
         },
-        'reject-login': { label: t('Reject login'), description: t('Anyone signed in as the member is signed out.'), danger: true },
+        'reject-login': { label: t('Reject login'), description: t('The member is signed out everywhere and cannot log in until an administrator allows it again. The posts stay.'), danger: true },
         'allow-login': { label: t('Allow login'), description: t('The member will be able to log in again.'), danger: false },
         'let-propose': {
             label: t('Let it propose about posts and logins'),
