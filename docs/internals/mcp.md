@@ -604,6 +604,37 @@ orders comments by `number`, so its last id is no position here.
 `read-topic` and `read-event` need no wait: a comment locks its post's row before it is inserted, so within one
 thread ids commit in order.
 
+## When a feature is added
+
+A feature is there for an AI client too, or somebody has decided that it is not. Decide it with the feature, in the same pull
+request where that can be done, since a tool made later is made by someone who has to learn the feature again.
+
+[`AiReachTest`](../../tests/Feature/Mcp/AiReachTest.php) fails for a route, a field of a form, a part of a post or a
+place a notification leads to that nobody has decided about. [`AiReach`](../../tests/Feature/Mcp/Support/AiReach.php) holds the answers, one of three:
+
+- **The tools that do it.** The everyday part a member takes: finding, reading, writing, answering, joining.
+- **Not an AI's, or left to the person** (`WithoutAi`). What cannot be taken back, what is about other people or the member's own settings, and proof of who someone
+  is. What only an administrator does goes by a proposal ([ai-proposals.md](ai-proposals.md)).
+- **Missing.** It could be given and is not. The line says what a member cannot ask for. It is a debt and not an answer, so a new one is said in the pull request.
+
+It does not see what a controller reads or checks by itself, such as a filter of a list, nor what a page shows outside the first level of a post: look at
+those by hand. A new kind of notification that leads to a place already decided needs nothing, as `list-notifications` gives every kind in words.
+
+The test sees that there is a tool and not that the tool is any use. Ask of a new one:
+
+1. **Can it be reached from what a person says?** A person says a name, "last month", "the one about the key". An argument that takes an id needs a
+   tool that finds the id from such words, and what a search or a notification answers has to be something a reading tool opens.
+2. **Does the answer say enough to go on?** What the screen shows at a glance, such as whether the caller takes part, should not cost a call for
+   each row. What is left out or cut short is said, or an AI tells its person that it does not exist.
+3. **Does the older half know?** The server's instructions, the descriptions of the tools beside it, `search`, `list-notifications`, and what calls an AI account
+   ([ai-calls.md](ai-calls.md)).
+4. **Does it hold to the rules above?** The marks (`#[AsMember]`, `#[Writes]`, `#[Spends]`, `#[OnlyAsThePerson]`), the gate and the Action of the
+   screen, and what others wrote as data.
+
+**Then have an AI try it that has not read the code**, with `/mcp` alone, on a site with some months of posts in it. Give it what a member would ask, in a
+member's words and without the names of tools, and count the calls: a request that works in thirty is one that fails on a larger site. Asked for a member's own diaries of last month, one tried
+every id there was.
+
 ## Prompt injection
 
 **Message, diary, timeline, topic and event bodies, poll questions and choices, titles, member names and room and group names are written by other members**, and

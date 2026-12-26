@@ -73,6 +73,7 @@ stands in the check with its reason. A rule only a reader can keep is the last r
 | No redirect to an unchecked `Referer` | `RefererRedirectTest` |
 | A time is stored as `DATETIME`, never `TIMESTAMP` | `DateTimeColumnTypeTest` |
 | Nothing the last release had is gone unannounced | `ReleasedNamesTest` |
+| What a member can do on a screen is decided for an AI client too | `AiReachTest` ([mcp.md](internals/mcp.md#when-a-feature-is-added)) |
 
 The other tests in `tests/Feature/Architecture` hold a rule each, and say why at the top.
 
