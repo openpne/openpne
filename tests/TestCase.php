@@ -11,6 +11,7 @@ use App\Files\ImageCache;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Application;
@@ -18,6 +19,7 @@ use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Testing\CachedState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Foundation\Testing\WithCachedCommands;
 use Illuminate\Foundation\Testing\WithCachedConfig;
@@ -33,6 +35,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
 use Tests\Concerns\ActsAsAdmin;
+use Tests\Support\MigratedSchema;
 use Tests\Support\PassportTestKeys;
 
 abstract class TestCase extends BaseTestCase
@@ -227,6 +230,33 @@ abstract class TestCase extends BaseTestCase
         foreach (array_keys((array) config('cache.stores')) as $store) {
             $this->app->forgetInstance("cache.__memoized:{$store}");
         }
+    }
+
+    protected function setUpTraits()
+    {
+        if ($this->usesRefreshDatabase()) {
+            $this->migrateServerOnce();
+        }
+
+        return parent::setUpTraits();
+    }
+
+    /** MySQL and MariaDB with what the migrations make, run once in a process; a test that ends its transaction has it put back. */
+    protected function migrateServerOnce(): void
+    {
+        $connection = DB::connection();
+        if (! in_array($connection->getDriverName(), ['mysql', 'mariadb'], true) || RefreshDatabaseState::$migrated) {
+            return;
+        }
+
+        if (MigratedSchema::kept() === null) {
+            $this->artisan('migrate:fresh');
+            $this->app[Kernel::class]->setArtisan(null);
+            MigratedSchema::keep($connection);
+        } else {
+            MigratedSchema::kept()->putBack($connection);
+        }
+        RefreshDatabaseState::$migrated = true;
     }
 
     /** Whether this test isolates the database per process (and so may safely seed it). */

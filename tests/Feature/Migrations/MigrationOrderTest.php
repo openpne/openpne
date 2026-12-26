@@ -6,6 +6,7 @@ namespace Tests\Feature\Migrations;
 
 use App\Database\RunsAfterTheSwitch;
 use Illuminate\Database\Migrations\Migrator;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
@@ -40,6 +41,16 @@ class MigrationOrderTest extends TestCase
         $migrator->run($others);
         $migrator->run($marked);
 
+        $this->assertSame($inOrder, $this->schema());
+    }
+
+    public function test_every_migration_can_be_taken_back(): void
+    {
+        $inOrder = $this->schema();
+        $this->assertSame(0, Artisan::call('migrate:reset', ['--force' => true]), Artisan::output());
+        $this->assertSame(['migrations'], array_keys($this->schema()));
+
+        $this->assertSame(0, Artisan::call('migrate', ['--force' => true]), Artisan::output());
         $this->assertSame($inOrder, $this->schema());
     }
 
