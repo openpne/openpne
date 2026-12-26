@@ -36,32 +36,33 @@ final class TrustedProxiesTest extends TestCase
         @rmdir($this->dir);
     }
 
-    /** @return array<string, array{string, ?string, string, string}> */
+    /** @return array<string, array{string, ?string, array<string, string>}> the address the client is taken for, by the address that connects */
     public static function settings(): array
     {
         return [
-            'the named proxy is believed' => ['TRUSTED_PROXIES=10.0.0.1', null, '10.0.0.1', self::CLIENT],
-            'another address is not' => ['TRUSTED_PROXIES=10.0.0.1', null, '10.0.0.2', '10.0.0.2'],
-            'a list with a range' => ['TRUSTED_PROXIES="192.168.0.0/16, 10.0.0.1"', null, '192.168.7.7', self::CLIENT],
-            'the second entry of a list' => ['TRUSTED_PROXIES="192.168.0.0/16, 10.0.0.1"', null, '10.0.0.1', self::CLIENT],
-            'every caller' => ['TRUSTED_PROXIES=*', null, '198.51.100.7', self::CLIENT],
-            'an empty value trusts none' => ['TRUSTED_PROXIES=', null, '10.0.0.1', '10.0.0.1'],
-            'no line trusts none' => ['', null, '10.0.0.1', '10.0.0.1'],
-            'the process environment alone' => ['', '10.0.0.1', '10.0.0.1', self::CLIENT],
-            'a list in the process environment' => ['', '192.168.0.0/16, 10.0.0.1', '10.0.0.1', self::CLIENT],
-            'the process environment comes before the file' => ['TRUSTED_PROXIES=10.0.0.1', '10.0.0.2', '10.0.0.1', '10.0.0.1'],
+            'the named proxy and no other' => ['TRUSTED_PROXIES=10.0.0.1', null, ['10.0.0.1' => self::CLIENT, '10.0.0.2' => '10.0.0.2']],
+            'a list with a range' => ['TRUSTED_PROXIES="192.168.0.0/16, 10.0.0.1"', null, ['192.168.7.7' => self::CLIENT, '10.0.0.1' => self::CLIENT]],
+            'every caller' => ['TRUSTED_PROXIES=*', null, ['198.51.100.7' => self::CLIENT]],
+            'an empty value trusts none' => ['TRUSTED_PROXIES=', null, ['10.0.0.1' => '10.0.0.1']],
+            'no line trusts none' => ['', null, ['10.0.0.1' => '10.0.0.1']],
+            'a list in the process environment alone' => ['', '192.168.0.0/16, 10.0.0.1', ['10.0.0.1' => self::CLIENT]],
+            'the process environment comes before the file' => ['TRUSTED_PROXIES=10.0.0.1', '10.0.0.2', ['10.0.0.1' => '10.0.0.1', '10.0.0.2' => self::CLIENT]],
         ];
     }
 
+    /** @param  array<string, string>  $callers */
     #[DataProvider('settings')]
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
-    public function test_the_setting_decides_whose_forwarded_address_is_believed(string $line, ?string $process, string $caller, string $expected): void
+    public function test_the_setting_decides_whose_forwarded_address_is_believed(string $line, ?string $process, array $callers): void
     {
         $this->envFile($line);
         $this->processEnvironment($process);
+        $app = $this->app();
 
-        $this->assertSame($expected, $this->send($this->app(), $caller)->ip());
+        foreach ($callers as $caller => $expected) {
+            $this->assertSame($expected, $this->send($app, $caller)->ip(), $caller);
+        }
     }
 
     #[RunInSeparateProcess]

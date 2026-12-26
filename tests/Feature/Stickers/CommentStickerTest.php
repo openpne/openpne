@@ -56,16 +56,6 @@ class CommentStickerTest extends TestCase
         return ['diary' => ['diary'], 'topic' => ['topic'], 'event' => ['event'], 'timeline' => ['timeline']];
     }
 
-    /** @return array<string, array{string, string, string}> */
-    public static function commentPlaces(): array
-    {
-        return [
-            'diary' => ['diary', 'diary_comments', 'diary.comment.delete.show'],
-            'topic' => ['topic', 'group_topic_comments', 'group.topics.comment.delete.show'],
-            'event' => ['event', 'group_event_comments', 'group.events.comment.delete.show'],
-        ];
-    }
-
     /** @return array<string, array{string}> */
     public static function boards(): array
     {
@@ -73,21 +63,46 @@ class CommentStickerTest extends TestCase
     }
 
     #[DataProvider('places')]
-    public function test_words_and_a_picture_are_sent_and_drawn(string $place): void
+    public function test_words_and_a_picture_are_sent_and_drawn_and_outlive_the_switch_and_the_picture(string $place): void
     {
         $post = $this->thread($place);
         $sticker = Sticker::factory()->create(['name' => 'Rice ball']);
+        $picture = ['body' => 'what the client says', 'sticker' => "picture:{$sticker->getKey()}"];
 
         $this->send($place, $post, ['body' => 'Nice', 'sticker' => 'pop'])->assertSessionHasNoErrors()->assertRedirect();
-        $this->send($place, $post, ['body' => 'what the client says', 'sticker' => "picture:{$sticker->getKey()}"])->assertSessionHasNoErrors()->assertRedirect();
+        $this->send($place, $post, $picture)->assertSessionHasNoErrors()->assertRedirect();
+        // Last, so that a look or a picture carried over to the next row shows.
         $this->send($place, $post, ['body' => 'typed'])->assertSessionHasNoErrors();
+        $sent = [['Nice', 'pop', false], ['Rice ball', null, true], ['typed', null, false]];
+        $this->assertSame($sent, $this->drawn($place, $post));
+        $this->get($this->page($place, $post))->assertInertia(fn (Assert $page) => $page->where('stickers.pictures.site.0.name', 'Rice ball'));
 
-        $this->assertSame([['Nice', 'pop', false], ['Rice ball', null, true], ['typed', null, false]], $this->drawn($place, $post));
         config(['openpne.surface_mode' => 'classic_default']);
         $this->get($this->page($place, $post))->assertOk()
             ->assertSeeText('Nice')
             ->assertSee('class="pictureSticker"', false)
             ->assertSee('alt="Rice ball"', false);
+        // The page that asks before a deletion.
+        [$table, $confirm] = match ($place) {
+            'diary' => ['diary_comments', 'diary.comment.delete.show'],
+            'topic' => ['group_topic_comments', 'group.topics.comment.delete.show'],
+            'event' => ['group_event_comments', 'group.events.comment.delete.show'],
+            'timeline' => [null, null],
+        };
+        if ($table !== null) {
+            $this->get(route($confirm, (int) DB::table($table)->whereNotNull('sticker_id')->value('id')))->assertOk()->assertSee('class="pictureSticker"', false);
+        }
+        config(['openpne.surface_mode' => 'modern_default']);
+
+        $this->setSnsSetting(SnsSettingKey::FeatureStickersEnabled, false);
+        $this->get($this->page($place, $post))->assertInertia(fn (Assert $page) => $page->where('stickers', null));
+        $this->send($place, $post, $picture)->assertSessionHasErrors('sticker');
+        $this->assertSame($sent, $this->drawn($place, $post));
+
+        // A deleted picture leaves its name.
+        $this->setSnsSetting(SnsSettingKey::FeatureStickersEnabled, true);
+        app(DeleteSticker::class)($sticker);
+        $this->assertSame([$sent[0], ['Rice ball', null, false], $sent[2]], $this->drawn($place, $post));
     }
 
     #[DataProvider('places')]
@@ -101,52 +116,20 @@ class CommentStickerTest extends TestCase
         $this->send($place, $post, ['body' => 'Nice', 'sticker' => 'pop', 'poll' => ['question' => 'Q', 'options' => ['a', 'b'], 'multiple' => false, 'names' => true]])->assertSessionHasNoErrors();
         foreach ([$elsewhere->getKey(), Sticker::factory()->create(['is_enabled' => false])->getKey(), 999999] as $id) {
             $this->send($place, $post, ['body' => 'x', 'sticker' => "picture:{$id}"])->assertSessionHasErrors('sticker');
+            $this->flushSession();
         }
 
-        $this->assertSame([['Nice', null, false], [str_repeat('a', 13), null, false], ['Nice', null, false]], $this->drawn($place, $post));
-    }
-
-    #[DataProvider('places')]
-    public function test_with_stickers_switched_off_none_is_offered_or_sent_and_a_sent_one_stays(string $place): void
-    {
-        $post = $this->thread($place);
-        $sticker = Sticker::factory()->create(['name' => 'Rice ball']);
-        $this->send($place, $post, ['body' => 'x', 'sticker' => "picture:{$sticker->getKey()}"]);
-        $this->get($this->page($place, $post))->assertInertia(fn (Assert $page) => $page->where('stickers.pictures.site.0.name', 'Rice ball'));
-
-        $this->setSnsSetting(SnsSettingKey::FeatureStickersEnabled, false);
-        $this->get($this->page($place, $post))->assertInertia(fn (Assert $page) => $page->where('stickers', null));
-        $this->send($place, $post, ['body' => 'x', 'sticker' => "picture:{$sticker->getKey()}"])->assertSessionHasErrors('sticker');
-
-        $this->assertSame([['Rice ball', null, true]], $this->drawn($place, $post));
-    }
-
-    #[DataProvider('places')]
-    public function test_a_picture_deleted_between_the_pick_and_the_insert_is_refused(string $place): void
-    {
-        $post = $this->thread($place);
+        // Deleted between the pick and the insert.
         $sticker = Sticker::factory()->create();
         Sticker::retrieved(function (Sticker $read) use ($sticker): void {
             if ($read->is($sticker)) {
                 DB::table('stickers')->where('id', $sticker->getKey())->delete();
             }
         });
-
         $this->send($place, $post, ['body' => 'x', 'sticker' => "picture:{$sticker->getKey()}"])->assertSessionHasErrors('sticker');
+        $this->assertDatabaseMissing('stickers', ['id' => $sticker->getKey()]);
 
-        $this->assertSame([], $this->drawn($place, $post));
-    }
-
-    #[DataProvider('places')]
-    public function test_a_deleted_picture_leaves_its_name(string $place): void
-    {
-        $post = $this->thread($place);
-        $sticker = Sticker::factory()->create(['name' => 'Rice ball']);
-        $this->send($place, $post, ['body' => 'x', 'sticker' => "picture:{$sticker->getKey()}"]);
-
-        app(DeleteSticker::class)($sticker);
-
-        $this->assertSame([['Rice ball', null, false]], $this->drawn($place, $post));
+        $this->assertSame([['Nice', null, false], [str_repeat('a', 13), null, false], ['Nice', null, false]], $this->drawn($place, $post));
     }
 
     #[DataProvider('boards')]
@@ -280,15 +263,6 @@ class CommentStickerTest extends TestCase
         $this->get($page, $inertia)->assertConflict();
         $this->send($place, $post, ['body' => 'typed']);
         $this->get($page, $inertia)->assertConflict();
-    }
-
-    #[DataProvider('commentPlaces')]
-    public function test_the_classic_page_that_asks_before_a_deletion_shows_the_picture(string $place, string $table, string $route): void
-    {
-        $this->send($place, $this->thread($place), ['body' => 'x', 'sticker' => 'picture:'.Sticker::factory()->create()->getKey()]);
-        config(['openpne.surface_mode' => 'classic_default']);
-
-        $this->get(route($route, (int) DB::table($table)->max('id')))->assertOk()->assertSee('class="pictureSticker"', false);
     }
 
     /** @return list<array{string, string|null, bool}> the words, the look and whether a picture is drawn, a row each */
