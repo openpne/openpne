@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowUp } from 'lucide-react';
-import { Fragment, memo, useCallback, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChatArrivals } from '@/components/chat-arrivals';
 import { ChatJumpToLatest } from '@/components/chat-jump-to-latest';
 import { ChatSeparators } from '@/components/chat-separators';
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
 import { chipsWithPending, isPending, noPending, withoutPending, withPending, type PendingReactions, type ReactionOp } from '@/lib/reactions/overlay';
 import { foldsInto } from '@/lib/chat/message-grouping';
+import { raiseHttpFailure } from '@/lib/http-exception';
 import { separatorsAbove } from '@/lib/chat/separators';
 import { digestPlacement, dividerBeforeId, readThroughBoundary } from '@/lib/chat/unread';
 import { atFoot, useChatPosition } from '@/lib/chat/use-chat-position';
@@ -37,7 +38,7 @@ import { draftFrom } from '@/pages/group/calendar/from-message';
 import { useWhen } from '@/pages/group/calendar/when';
 import { TalkComposer } from './composer';
 import { ChooseBar } from './keep/choose-bar';
-import { hand, keepable, keepFor } from './keep/kept';
+import { asOfNow, hand, HttpFailed, keepable, keepFor, letGo } from './keep/kept';
 import { TalkMessageRow } from './message-row';
 import { TalkMessageSheet } from './message-sheet';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
@@ -95,7 +96,7 @@ interface RowHandlers {
     openActions: (id: number, row: HTMLElement) => void;
     reply: (message: TalkMessage) => void;
     addToCalendar: (message: TalkMessage) => void;
-    keep: (id: number) => void;
+    keep: (message: TalkMessage) => void;
     jumpToReply: (parent: { id: number; cursor: string }) => void;
     toggleReaction: (id: number, emoji: string, mine: boolean) => void;
     showReactors: (id: number, emoji?: string) => void;
@@ -122,7 +123,7 @@ const TalkRow = memo(function TalkRow({
     vocabulary: ReactionOption[];
     canPost: boolean;
     canAddToCalendar: boolean;
-    /** Null where the viewer has nowhere to keep a message. */
+    /** Null where the viewer has nowhere to keep this message. */
     keepLabel: string | null;
     /** Null while no messages are being chosen. */
     chosen: boolean | null;
@@ -143,8 +144,8 @@ const TalkRow = memo(function TalkRow({
             message={message}
             groupId={groupId}
             calendar={read === null ? null : { when: read.offered ? when.whole(read.draft) : null, onAdd: () => handlers.addToCalendar(message) }}
-            keep={keepLabel === null || !keepable(message) ? null : { label: keepLabel, onKeep: () => handlers.keep(message.id) }}
-            choice={chosen === null ? null : { chosen, onToggle: keepable(message) ? () => handlers.keep(message.id) : null }}
+            keep={keepLabel === null || !keepable(message) ? null : { label: keepLabel, onKeep: () => handlers.keep(message) }}
+            choice={chosen === null ? null : { chosen, onToggle: keepLabel !== null && keepable(message) ? () => handlers.keep(message) : null }}
             onEdit={() => handlers.edit(message)}
             onDelete={handlers.remove}
             onOpenActions={(row) => handlers.openActions(message.id, row)}
@@ -305,30 +306,84 @@ export default function GroupTalkIndex() {
     const closeReactors = useCallback(() => setReactorsFor(null), []);
 
     const [arranging, setArranging] = useState<TalkMessage | null>(null);
-    // The messages being chosen to be kept, by id; null while none are. A link from the form of a topic opens the talk with none yet.
     const canDiary = canPost && enabledFeatures.diary;
     const canKeep = canPostTopic || canDiary;
-    const keepLabel = !canKeep ? null : !canDiary ? t('Keep in a %topic%') : !canPostTopic ? t('Keep in a %diary%') : t('Keep in a %topic% or %diary%');
-    const [choosing, setChoosing] = useState<ReadonlySet<number> | null>(() => (canKeep && new URLSearchParams(window.location.search).has('keep') ? new Set() : null));
-    const chosen = choosing === null ? [] : messages.filter((message) => choosing.has(message.id));
-    const span = chosen.length < 2 ? [] : messages.slice(messages.indexOf(chosen[0]!), messages.indexOf(chosen.at(-1)!) + 1).filter(keepable);
-    const toggleChosen = (id: number) =>
+    const keepLabel = !canDiary ? t('Keep in a %topic%') : !canPostTopic ? t('Keep in a %diary%') : t('Keep in a %topic% or %diary%');
+    // A diary takes only one's own.
+    const keepLabelOf = (message: TalkMessage) => (canPostTopic || (canDiary && message.isOwn) ? keepLabel : null);
+    // The messages being chosen to be kept; null while none are. Held whole, as the page may move on to another stretch of the talk. A
+    // link from the form of a topic opens the talk with none yet.
+    const [choosing, setChoosing] = useState<ReadonlyMap<number, TalkMessage> | null>(() => (canKeep && new URLSearchParams(window.location.search).has('keep') ? new Map() : null));
+    const chosen = choosing === null ? [] : [...choosing.values()];
+    const here = messages.filter((message) => choosing?.has(message.id));
+    // Only within the stretch on the screen: what lies between two of them is not known here.
+    const span = here.length < 2 ? here : messages.slice(messages.indexOf(here[0]!), messages.indexOf(here.at(-1)!) + 1).filter((message) => keepable(message) && keepLabelOf(message) !== null);
+    const toggleChosen = (message: TalkMessage) =>
         setChoosing((current) => {
-            const next = new Set(current);
-            if (!next.delete(id)) {
-                next.add(id);
+            const next = new Map(current);
+            if (!next.delete(message.id)) {
+                next.set(message.id, message);
             }
 
             return next;
         });
-    const keep = (to: 'topic' | 'diary') => {
-        hand(keepFor(to, chosen, { id: group.id, membersOnly }));
-        router.visit(to === 'topic' ? `/groups/${group.id}/topics/new` : '/diary/new');
+    const stopChoosing = () => {
+        setChoosing(null);
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('keep')) {
+            url.searchParams.delete('keep');
+            router.replace({ url: `${url.pathname}${url.search}${url.hash}`, preserveScroll: true, preserveState: true });
+        }
+    };
+    const [making, setMaking] = useState(false);
+    const [allGone, setAllGone] = useState(false);
+    const isShown = useRef(true);
+    useEffect(() => {
+        isShown.current = true;
+
+        return () => {
+            isShown.current = false;
+        };
+    }, []);
+    const keep = async (to: 'topic' | 'diary') => {
+        setMaking(true);
+        setAllGone(false);
+        try {
+            const wanted = chosen.filter((message) => to === 'topic' || message.isOwn).length;
+            const now = (await asOfNow(group.id, chosen.map((message) => message.id))).filter(keepable);
+            const taken = now.filter((message) => to === 'topic' || message.isOwn).length;
+            // Left meanwhile for another page, which is not to be taken away.
+            if (!isShown.current) {
+                return;
+            }
+            if (taken === 0) {
+                setChoosing(new Map(now.map((message) => [message.id, message])));
+                setAllGone(true);
+
+                return;
+            }
+            hand(keepFor(to, now, { id: group.id, membersOnly }, wanted - taken));
+            let arrived = false;
+            router.visit(to === 'topic' ? `/groups/${group.id}/topics/new` : '/diary/new', {
+                onSuccess: (page) => {
+                    arrived = page.component === (to === 'topic' ? 'group/topic/edit' : 'diary/new');
+                },
+                // The form never opened: what was said must not wait in memory for the next one.
+                onFinish: () => arrived || letGo(),
+            });
+        } catch (error) {
+            if (isShown.current) {
+                raiseHttpFailure(error instanceof HttpFailed ? error.status : 0);
+            }
+        } finally {
+            setMaking(false);
+        }
     };
     const today = date.siteDay(new Date().toISOString())!;
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
     const sheetMessage = sheet.press === null ? undefined : messages.find((message) => message.id === sheet.press!.id);
+    const sheetKeepLabel = sheetMessage === undefined ? null : keepLabelOf(sheetMessage);
 
     const toggleReaction = (messageId: number, emoji: string, mine: boolean) => {
         hint.dismiss();
@@ -368,7 +423,7 @@ export default function GroupTalkIndex() {
             openActions: (id, row) => latest.current.openActions(id, row),
             reply: (message) => latest.current.reply(message),
             addToCalendar: (message) => latest.current.addToCalendar(message),
-            keep: (id) => latest.current.keep(id),
+            keep: (message) => latest.current.keep(message),
             jumpToReply: (parent) => latest.current.jumpToReply(parent),
             toggleReaction: (id, emoji, mine) => latest.current.toggleReaction(id, emoji, mine),
             showReactors: (id, emoji) => latest.current.showReactors(id, emoji),
@@ -466,7 +521,7 @@ export default function GroupTalkIndex() {
                                         vocabulary={reactionVocabulary}
                                         canPost={canPost}
                                         canAddToCalendar={canAddToCalendar}
-                                        keepLabel={keepLabel}
+                                        keepLabel={keepLabelOf(message)}
                                         chosen={choosing === null ? null : choosing.has(message.id)}
                                         today={today}
                                         groupId={group.id}
@@ -506,7 +561,7 @@ export default function GroupTalkIndex() {
                     onShowReactors={(opener) => setReactorsFor({ id: sheetMessage.id, opener })}
                     onReply={() => stageReply(sheetMessage)}
                     onAddToCalendar={canAddToCalendar && sheetMessage.calendarEntry === null && sheetMessage.body.trim() !== '' ? () => setArranging(sheetMessage) : undefined}
-                    keep={keepLabel === null || !keepable(sheetMessage) ? undefined : { label: keepLabel, onKeep: () => toggleChosen(sheetMessage.id) }}
+                    keep={sheetKeepLabel === null || !keepable(sheetMessage) ? undefined : { label: sheetKeepLabel, onKeep: () => toggleChosen(sheetMessage) }}
                     onEdit={(opener) => startEdit(sheetMessage, opener)}
                     onDelete={(opener) => void remove(sheetMessage.id, opener)}
                     returnFocusTo={sheet.press?.row ?? null}
@@ -561,13 +616,15 @@ export default function GroupTalkIndex() {
             {choosing !== null && (
                 <ChooseBar
                     count={chosen.length}
-                    between={span.length - chosen.length}
+                    between={span.length - here.length}
                     ownCount={chosen.filter((message) => message.isOwn).length}
                     canTopic={canPostTopic}
                     canDiary={canDiary}
-                    onBetween={() => setChoosing(new Set(span.map((message) => message.id)))}
-                    onKeep={keep}
-                    onCancel={() => setChoosing(null)}
+                    onBetween={() => setChoosing(new Map([...chosen, ...span].map((message) => [message.id, message])))}
+                    making={making}
+                    allGone={allGone}
+                    onKeep={(to) => void keep(to)}
+                    onCancel={stopChoosing}
                 />
             )}
             {canPost ? (

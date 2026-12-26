@@ -46,6 +46,40 @@ class KeepTalkInTopicTest extends TalkTestCase
         $this->assertSame([$last->getKey(), [['id' => $topic->getKey(), 'name' => 'Trip']]], [$touched['id'], $touched['keptTopics']]);
     }
 
+    public function test_a_renamed_or_deleted_topic_is_told_to_the_open_talk(): void
+    {
+        $topic = $this->keep($this->said()->getKey(), $last = $this->said()->getKey());
+        $touched = fn (): array => $this->getJson("/groups/{$this->room->getKey()}/talk/messages?reactionsAfter=".(int) $this->room->fresh()->talk_reaction_seq - 1)
+            ->assertJsonPath('touched.0.id', $last)->json('touched.0.keptTopics');
+
+        $before = (int) $this->room->fresh()->talk_reaction_seq;
+        $this->post("/topics/{$topic->getKey()}/edit", ['name' => 'Trip', 'body' => 'more'])->assertRedirect();
+        $this->assertSame($before, (int) $this->room->fresh()->talk_reaction_seq);
+        $this->post("/topics/{$topic->getKey()}/edit", ['name' => 'Ski trip', 'body' => 'more'])->assertRedirect();
+        $this->assertSame('Ski trip', $touched()[0]['name']);
+        $this->post("/topics/{$topic->getKey()}/delete")->assertRedirect();
+        $this->assertSame([], $touched());
+    }
+
+    public function test_the_stretch_is_kept_in_the_order_it_was_said(): void
+    {
+        [$first, $last] = [$this->said()->getKey(), $this->said()->getKey()];
+        $topic = $this->keep($last, $first);
+
+        $this->assertSame([$first, $last], [$topic->talk_from_id, $topic->talk_to_id]);
+    }
+
+    public function test_the_chosen_messages_are_read_again_without_the_deleted_and_the_others(): void
+    {
+        [$first, $gone, $last] = [$this->said(), $this->said(), $this->said()];
+        $elsewhere = $this->said($this->group());
+        $this->actingAs($this->member)->postJson("/groups/{$this->room->getKey()}/talk/messages/{$gone->getKey()}/delete")->assertSuccessful();
+        $ids = implode(',', [$last->getKey(), $gone->getKey(), $first->getKey(), $elsewhere->getKey(), 'x']);
+
+        $this->assertSame([$first->getKey(), $last->getKey()], $this->getJson("/groups/{$this->room->getKey()}/talk/messages?only={$ids}")->assertOk()->json('messages.*.id'));
+        $this->actingAs(Member::factory()->create())->getJson("/groups/{$this->room->getKey()}/talk/messages?only={$ids}")->assertNotFound();
+    }
+
     public function test_a_message_of_another_group_is_passed_over(): void
     {
         $elsewhere = $this->said(Group::factory()->create());
@@ -73,7 +107,7 @@ class KeepTalkInTopicTest extends TalkTestCase
         $this->assertSame(0, GroupTopic::count());
     }
 
-    /** The other half of keep.test.ts: what it writes is read here as the words that were typed. */
+    /** The other half of keep.test.tsx: what it writes is read here as the words that were typed. */
     public function test_words_written_as_markdown_show_as_they_were_typed(): void
     {
         $html = BodyRenderer::render('\\# 1'."\n".'\\- 2'."\n".'1\\. 3'."\n".'\\*4\\* &lt;b&gt; &amp;amp; \\`5\\`'."\n".'\\==='."\n".'https://e.com/a_b_c を', BodyFormat::Markdown)->toHtml();

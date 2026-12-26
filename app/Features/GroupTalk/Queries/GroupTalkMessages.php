@@ -47,6 +47,18 @@ class GroupTalkMessages
         return new GroupTalkPage($page->messages, $page->hasOlder, hasNewer: $this->newerThan($group, $cursor)->exists());
     }
 
+    /**
+     * Those of the named messages that are still there, as they read now.
+     *
+     * @param  list<int>  $ids
+     */
+    public function only(Group $group, array $ids): GroupTalkPage
+    {
+        $rows = $this->query($group)->whereKey(array_slice($ids, 0, self::PER_PAGE))->orderBy('created_at')->orderBy('id')->get();
+
+        return new GroupTalkPage($rows->toBase(), hasOlder: false, hasNewer: false);
+    }
+
     public function after(Group $group, GroupTalkCursor $cursor): GroupTalkPage
     {
         $rows = $this->forwardFrom($group, $cursor);

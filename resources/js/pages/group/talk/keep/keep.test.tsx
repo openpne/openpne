@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { TalkMessage } from '../types';
 import { asMarkdown, bodyOf } from './body-of';
-import { keepable, keepFor, type KeptMessage } from './kept';
+import { keepable, keepFor, type KeptMessage, named } from './kept';
 
 const hana = { id: 1, name: 'Hana', isAi: false };
 const ken = { id: 2, name: 'Ken*', isAi: false };
@@ -38,6 +38,16 @@ test('names a speaker once for a run, and again on another day', () => {
         '2027-01-03\n\n**Hana**\na\nb\n\n**Ken\\***\nc\n\n2027-01-04\n\n**Ken\\***\nd',
     );
     expect(bodyOf([said(hana, '*a*'), said(hana, 'b')], { ...how, format: 'plain', named: false, today: '2027-01-03' })).toBe('*a*\n\nb');
+});
+
+test('two who have withdrawn are not made one', () => {
+    expect(bodyOf([said(null, 'I will pay'), said(null, 'I will not')], { ...how, today: '2027-01-03' })).toBe('**Withdrawn**\nI will pay\n\n**Withdrawn**\nI will not');
+});
+
+test('files of one name stand each for itself', () => {
+    const file = (key: string, name: string) => ({ key, name, url: `/${key}`, thumbnailUrl: null });
+
+    expect(named([file('a', 'plan.txt'), file('b', 'plan.txt'), file('c', 'README'), file('d', 'README')], String).map((one) => one.name)).toEqual(['plan.txt', 'plan (2).txt', 'README', 'README (2)']);
 });
 
 test('what was typed as text stays text', () => {

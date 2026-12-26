@@ -258,11 +258,13 @@ class GroupTalkController extends Controller
         $context = GroupTalkCursor::tryParse($request->query('context'));
         $after = GroupTalkCursor::tryParse($request->query('after'));
         $before = GroupTalkCursor::tryParse($request->query('before'));
+        $only = $request->query('only');
         $reactionsAfter = $this->reactionsAfter($request->query('reactionsAfter'));
 
         $snapshot = $reactionsAfter === null ? null : TalkReactionVersion::of($group);
 
         $page = match (true) {
+            is_string($only) => $query->only($group, array_map(intval(...), explode(',', $only))),
             $context !== null => $query->around($group, $context),
             $after !== null => $query->after($group, $after),
             $before !== null => $query->before($group, $before),

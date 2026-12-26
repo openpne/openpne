@@ -6,12 +6,12 @@ import { useDateFormat } from '@/lib/use-date-format';
 import { bodyOf } from './body-of';
 import { handedTo, letGo, type Kept } from './kept';
 
-/** What a form was handed from a talk, and the body to begin with. Handed once: the form opened again later is empty. */
-export function useKept(to: Kept['to'], format: ComposeFormat | undefined, groupId?: number): { kept: Kept | null; body: string } {
+/** What a form was handed from a talk, and the body to begin with; nothing where `groupId` is null, as in the form of a topic that is there. Handed once: the form opened again later is empty. */
+export function useKept(to: Kept['to'], format: ComposeFormat | undefined, groupId?: number | null): { kept: Kept | null; body: string } {
     const t = useT();
     const date = useDateFormat();
     const [begun] = useState(() => {
-        const kept = handedTo(to, groupId);
+        const kept = groupId === null ? null : handedTo(to, groupId);
         const year = String(date.currentYear());
 
         return {

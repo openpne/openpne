@@ -19,7 +19,7 @@ import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
 import type { PageProps } from '@/types';
-import { KeptAttachments, useKeptFile } from '@/pages/group/talk/keep/kept-attachments';
+import { KeptAttachments, useKeptFiles } from '@/pages/group/talk/keep/kept-attachments';
 import { KeptNote } from '@/pages/group/talk/keep/kept-note';
 import { useKept } from '@/pages/group/talk/keep/use-kept';
 import type { CommunitySummary, TopicDetail } from '@/pages/community/types';
@@ -39,8 +39,8 @@ export default function GroupTopicEdit() {
     const recordFormat = topic?.format as RecordFormat | undefined;
     const format = initialComposeFormat(composeEditor, recordFormat);
 
-    const { kept, body: keptBody } = useKept('topic', format, group.id);
-    const isKeptFile = useKeptFile(kept?.attachments);
+    const { kept, body: keptBody } = useKept('topic', format, isEdit ? null : group.id);
+    const keptFiles = useKeptFiles(kept);
 
     const form = useForm({
         name: topic?.name ?? '',
@@ -112,9 +112,9 @@ export default function GroupTopicEdit() {
 
                     <CurrentImagesField images={topic?.images ?? []} files={topic?.files ?? []} removedIds={form.data.remove_images} onToggle={toggleRemove} />
 
-                    {kept !== null && kept.attachments.length > 0 && <KeptAttachments items={kept.attachments} files={form.data.images} onChange={(files) => form.setData('images', files)} />}
+                    {keptFiles.items.length > 0 && <KeptAttachments kept={keptFiles} files={form.data.images} onChange={(files) => form.setData('images', files)} />}
 
-                    <ImagesField shownElsewhere={isKeptFile} id="images" label={t('Add attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
+                    <ImagesField shownElsewhere={keptFiles.has} id="images" label={t('Add attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
 
                     {!topic?.poll && <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />}
 

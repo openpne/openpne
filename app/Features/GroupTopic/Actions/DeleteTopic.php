@@ -3,6 +3,8 @@
 namespace App\Features\GroupTopic\Actions;
 
 use App\Features\Group\BoardSweep;
+use App\Features\GroupTalk\TalkReactionVersion;
+use App\Features\GroupTalk\TalkWriteLock;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
 use App\Features\GroupTopic\GroupTopicAccess;
@@ -32,7 +34,11 @@ class DeleteTopic
      */
     public function purge(GroupTopic $topic): void
     {
-        $fileIds = DB::transaction(function () use ($topic): array {
+        $said = $topic->talkTo()->first();
+
+        $fileIds = DB::transaction(function () use ($topic, $said): array {
+            // Before the topic's own lock, as the deletion of a message goes on to the topics made of it.
+            $named = $said !== null && TalkWriteLock::hold($said);
             $locked = GroupTopic::whereKey($topic->getKey())->lockForUpdate()->first();
             if ($locked === null) {
                 return [];
@@ -52,6 +58,9 @@ class DeleteTopic
             BoardSweep::comments((new GroupTopicComment)->getMorphClass(), 'group_topic_comments', 'group_topic_id', [(int) $locked->getKey()]);
 
             $locked->delete();
+            if ($named) {
+                TalkReactionVersion::bump($said);
+            }
 
             return $fileIds;
         }, attempts: 3);

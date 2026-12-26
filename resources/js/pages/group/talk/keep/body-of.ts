@@ -23,7 +23,7 @@ export function asMarkdown(text: string): string {
 
 /**
  * The words in the order they were said. A day is named where it is not today, as "tomorrow" says nothing without it, and a speaker
- * where `named`, once for a run of messages.
+ * where `named`, once for a run of messages. Those who have withdrawn share a name, so each of their messages has it.
  */
 export function bodyOf(
     messages: KeptMessage[],
@@ -50,7 +50,7 @@ export function bodyOf(
         }
         const text = markdown ? asMarkdown(message.body) : message.body;
         const who = message.author?.id ?? null;
-        if (named && who !== speaker) {
+        if (named && (who === null || who !== speaker)) {
             const name = speakerName(message.author);
             blocks.push(`${markdown ? `**${asMarkdown(name)}**` : name}\n${text}`);
         } else if (named) {

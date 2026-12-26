@@ -49,6 +49,12 @@ class GroupTopic extends Model implements CarriesLinkCards
         return $this->belongsTo(Member::class);
     }
 
+    /** @return BelongsTo<GroupMessage, $this> the last of them, which names the topic */
+    public function talkTo(): BelongsTo
+    {
+        return $this->belongsTo(GroupMessage::class, 'talk_to_id');
+    }
+
     /** @return BelongsTo<GroupMessage, $this> the first of the talk messages it was made from (docs/internals/group-talk.md, "Keeping what was said") */
     public function talkFrom(): BelongsTo
     {

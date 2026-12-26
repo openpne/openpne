@@ -7,26 +7,39 @@ import { MAX_POST_IMAGES } from '@/lib/image-picks';
 import { shrink } from '@/lib/image-shrink';
 import { useSubmitHold } from '@/lib/use-submit-hold';
 import { cn } from '@/lib/utils';
-import type { KeptAttachment } from './kept';
+import { type Kept, type KeptAttachment, named } from './kept';
 
-const nameAmong = (items: KeptAttachment[], item: KeptAttachment, t: ReturnType<typeof useT>): string =>
-    item.thumbnailUrl === null ? item.name : t('Picture :number from the talk', { number: items.indexOf(item) + 1 });
+interface KeptFiles {
+    items: KeptAttachment[];
+    /** The file made of each one, by its key. */
+    made: Map<string, File>;
+    has: (file: File) => boolean;
+}
 
-/** By name, since an Inertia form clones its files whenever another field is written. */
-const isFileOf = (name: string, file: File): boolean => file.name === name || file.name.replace(/\.[^.]*$/, '') === name;
+/** An Inertia form clones its files whenever another field is written, so one is known by its name and size. */
+const isSame = (one: File, other: File): boolean => one.name === other.name && one.size === other.size;
 
-/** Tells the form's own picker which files stand here already. */
-export function useKeptFile(items: KeptAttachment[] | undefined): (file: File) => boolean {
+/** Shared with the form's own picker, which leaves out the files that stand here. */
+export function useKeptFiles(kept: Kept | null): KeptFiles {
     const t = useT();
+    const [files] = useState<KeptFiles>(() => {
+        const made = new Map<string, File>();
 
-    return (file) => items?.some((item) => isFileOf(nameAmong(items, item, t), file)) ?? false;
+        return {
+            items: named(kept?.attachments ?? [], (number) => t('Picture :number from the talk', { number })),
+            made,
+            has: (file) => [...made.values()].some((one) => isSame(one, file)),
+        };
+    });
+
+    return files;
 }
 
 /**
  * The pictures and files of the chosen messages, each pressed to go with the post or not. They are read
  * with the member's own session and sent as if picked by hand, so nothing goes in that the member cannot open.
  */
-export function KeptAttachments({ items, files, onChange }: { items: KeptAttachment[]; files: File[]; onChange: (files: File[]) => void }) {
+export function KeptAttachments({ kept: { items, made }, files, onChange }: { kept: KeptFiles; files: File[]; onChange: (files: File[]) => void }) {
     const t = useT();
     const upload = useImageUpload();
     const root = useRef<HTMLFieldSetElement>(null);
@@ -36,8 +49,11 @@ export function KeptAttachments({ items, files, onChange }: { items: KeptAttachm
     const latest = useRef(files);
     latest.current = files;
 
-    const nameOf = (item: KeptAttachment): string => nameAmong(items, item, t);
-    const isIn = (item: KeptAttachment, among: File[]): boolean => among.some((file) => isFileOf(nameOf(item), file));
+    const isIn = (item: KeptAttachment, among: File[]): boolean => {
+        const own = made.get(item.key);
+
+        return own !== undefined && among.some((file) => isSame(own, file));
+    };
 
     const take = async (wanted: KeptAttachment[]) => {
         setFailed(false);
@@ -50,7 +66,8 @@ export function KeptAttachments({ items, files, onChange }: { items: KeptAttachm
                 }
                 const bytes = await response.blob();
                 const extension = item.thumbnailUrl === null ? '' : `.${(bytes.type.split('/')[1] ?? 'jpg').replace('jpeg', 'jpg')}`;
-                const file = await shrink(new File([bytes], `${nameOf(item)}${extension}`, { type: bytes.type }), upload);
+                const file = await shrink(new File([bytes], `${item.name}${extension}`, { type: bytes.type }), upload);
+                made.set(item.key, file);
                 if (latest.current.length < MAX_POST_IMAGES) {
                     latest.current = [...latest.current, file];
                     onChange(latest.current);
@@ -88,7 +105,7 @@ export function KeptAttachments({ items, files, onChange }: { items: KeptAttachm
                             <button
                                 type="button"
                                 aria-pressed={chosen}
-                                aria-label={nameOf(item)}
+                                aria-label={item.name}
                                 disabled={waiting || (!chosen && room <= 0)}
                                 onClick={() => (chosen ? onChange(files.filter((file) => !isIn(item, [file]))) : void take([item]))}
                                 className={cn(

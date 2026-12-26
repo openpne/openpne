@@ -14,6 +14,8 @@ export function ChooseBar({
     ownCount,
     canTopic,
     canDiary,
+    making,
+    allGone,
     onBetween,
     onKeep,
     onCancel,
@@ -24,6 +26,10 @@ export function ChooseBar({
     ownCount: number;
     canTopic: boolean;
     canDiary: boolean;
+    /** The draft is on its way. */
+    making: boolean;
+    /** Nothing was left of what was chosen. */
+    allGone: boolean;
     onBetween: () => void;
     onKeep: (to: 'topic' | 'diary') => void;
     onCancel: () => void;
@@ -70,18 +76,23 @@ export function ChooseBar({
             </div>
             <div className="flex flex-wrap gap-2">
                 {canTopic && (
-                    <Button className="flex-1 sm:flex-none" disabled={count === 0} onClick={() => onKeep('topic')}>
+                    <Button className="flex-1 sm:flex-none" disabled={count === 0 || making} onClick={() => onKeep('topic')}>
                         <Topic className="size-4 shrink-0" aria-hidden />
                         {t('Make a %topic%')}
                     </Button>
                 )}
                 {canDiary && (
-                    <Button variant={canTopic ? 'outline' : 'default'} className="flex-1 sm:flex-none" disabled={ownCount === 0} onClick={() => onKeep('diary')}>
+                    <Button variant={canTopic ? 'outline' : 'default'} className="flex-1 sm:flex-none" disabled={ownCount === 0 || making} onClick={() => onKeep('diary')}>
                         <Diary className="size-4 shrink-0" aria-hidden />
                         {t('Make a %diary%')}
                     </Button>
                 )}
             </div>
+            {allGone && (
+                <p role="alert" className="text-xs text-destructive">
+                    {t('The chosen messages have been deleted.')}
+                </p>
+            )}
             {canDiary && count > ownCount && <p className="text-xs text-muted-foreground">{t('Only your own messages go into a %diary%.')}</p>}
         </div>
     );
