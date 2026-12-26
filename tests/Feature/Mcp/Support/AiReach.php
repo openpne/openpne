@@ -101,7 +101,7 @@ final class AiReach
         'message.chat.store' => ['send-direct-message', 'send-sticker'],
         'message.chat.read' => ['mark-direct-messages-read'],
 
-        'polls.show' => ['read-poll'],
+        'polls.show' => ['list-polls', 'read-poll'],
         'polls.voters' => ['read-poll'],
         'polls.vote' => ['vote-in-poll'],
 

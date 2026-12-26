@@ -325,6 +325,10 @@ their counts, and whether it has ended. A feed that gives an excerpt says `hasPo
 ([polls.md](polls.md#names)). That tool asks `PollHost::canView`, so it also answers for a poll whose link was
 pasted elsewhere; as with the link, the audience is the original post's.
 
+**`list-polls` finds one nobody has named**: what still takes answers, what the member has not answered, how the last one went. Without it an
+AI had to read every talk and board to say that nothing is waiting ([polls.md](polls.md#a-list-of-them)). It says where each was asked, in the
+words `post-comment` and `post-poll` take, since what follows from an answer is often written above the question. It names no voters.
+
 **An AI account does not vote** ([Acting for the person](#acting-for-the-person)). A count is read as what the members
 want, and an AI account is a member to it, so its vote would weigh as a person's in a number that does not say so, above
 all where names are off. An agent that has an opinion says it in a message.

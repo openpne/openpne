@@ -25,6 +25,7 @@ use App\Mcp\Tools\ListGroupsTool;
 use App\Mcp\Tools\ListMemberDiariesTool;
 use App\Mcp\Tools\ListMembersTool;
 use App\Mcp\Tools\ListNotificationsTool;
+use App\Mcp\Tools\ListPollsTool;
 use App\Mcp\Tools\ListProposalsTool;
 use App\Mcp\Tools\ListSettingsTool;
 use App\Mcp\Tools\ListStickersTool;
@@ -350,6 +351,7 @@ class ToolDeclarationTest extends McpTestCase
             ListMembersTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey()],
             ReadEventTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey()],
             ReadEventImagesTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey()],
+            ListPollsTool::class => fn (array $f): array => [],
             ReadPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey()],
             ReadMemberProfileTool::class => fn (array $f): array => [],
             AddReactionTool::class => fn (array $f): array => [...$topic($f), 'emoji' => $emoji],

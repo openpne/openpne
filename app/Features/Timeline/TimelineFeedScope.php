@@ -22,16 +22,32 @@ final class TimelineFeedScope
     /** @param  Builder<TimelinePost>  $query */
     public static function apply(Builder $query, Member $viewer): void
     {
+        // The friends' branch IS the friend lens, so it goes with the unit — read-time clearance is
+        // untouched, and a friend opening such a post still reads it (TimelineAccess).
+        self::audience($query, $viewer, friends: Feature::Friend->enabled());
+    }
+
+    /**
+     * Every post {@see TimelineAccess} opens to the viewer, for a list of what hangs on a post rather than of posts.
+     *
+     * @param  Builder<TimelinePost>  $query
+     */
+    public static function applyReadable(Builder $query, Member $viewer): void
+    {
+        self::audience($query, $viewer, friends: true);
+    }
+
+    /** @param  Builder<TimelinePost>  $query */
+    private static function audience(Builder $query, Member $viewer, bool $friends): void
+    {
         $viewerId = $viewer->getKey();
 
-        $query->where(function (Builder $audience) use ($viewerId) {
+        $query->where(function (Builder $audience) use ($viewerId, $friends) {
             $audience
                 ->where('timeline_posts.member_id', $viewerId)
                 ->orWhere('timeline_posts.visibility', '<=', Visibility::Members->value);
 
-            // This branch IS the friend lens, so it goes with the unit — read-time clearance is
-            // untouched, and a friend opening such a post still reads it (TimelineAccess).
-            if (Feature::Friend->enabled()) {
+            if ($friends) {
                 $audience->orWhere(function (Builder $friends) use ($viewerId) {
                     $friends
                         ->where('timeline_posts.visibility', Visibility::Friends->value)

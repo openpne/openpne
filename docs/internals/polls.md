@@ -71,6 +71,13 @@ A post announces itself to [`PollReader`](../../app/Features/Polls/Queries/PollR
 ([`HasPoll`](../../app/Models/Concerns/HasPoll.php)), and the first one drawn reads the polls, votes and faces of them
 all, so a list costs the same however many polls are in it. The reader lives as long as the request.
 
+## A list of them
+
+[`ListPolls`](../../app/Features/Polls/Queries/ListPolls.php) gives an AI client the polls of every kind of post at once; no
+screen has such a list. It asks each kind's audience in the query, and has to admit what `PollHost::canView` admits,
+narrowed to the groups the member is in unless one is named: `ListPollsToolTest` holds the two against each other for every kind and
+visibility, so a new kind of post that takes polls is added to both. It pages by the poll's id, as polls are made here and never migrated.
+
 ## Modern
 
 The answer to a vote is the whole poll, and every copy of it on the page takes it
