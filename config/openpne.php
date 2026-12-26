@@ -265,7 +265,7 @@ return [
         'search' => (int) env('OPENPNE_THROTTLE_SEARCH', ThrottleDefaults::SEARCH),
         'search_ip' => (int) env('OPENPNE_THROTTLE_SEARCH_IP', 60),
         // The MCP endpoint, in two layers that answer different questions: `mcp` is what one token
-        // may spend and `mcp_ip` is what an unauthenticated caller may try, so the per-IP one runs
+        // may spend and `mcp_ip` is how often an address may be refused for its token, so the per-IP one runs
         // ahead of authentication (App\Http\Middleware\ThrottleMcpByIp).
         'mcp' => (int) env('OPENPNE_THROTTLE_MCP', ThrottleDefaults::MCP),
         'mcp_ip' => (int) env('OPENPNE_THROTTLE_MCP_IP', ThrottleDefaults::MCP_IP),

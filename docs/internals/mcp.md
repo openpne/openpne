@@ -696,14 +696,18 @@ unit, since profiles have none.
 Two layers, because they answer different questions:
 
 - **Per IP, before authentication** ([`ThrottleMcpByIp`](../../app/Http/Middleware/ThrottleMcpByIp.php)),
-  so someone spraying tokens at the door is bounded. It keeps the first slot; the check that holds a
+  so someone spraying tokens at the door is bounded. It counts only the requests that the gate refuses before the limit
+  per token has them: no token or a wrong one, a frozen member, a missing ability, the unit switched off, a body too long. The members who
+  connect through one hosted AI share its few addresses, so their valid requests must not add up. Once an address has spent the
+  figure, all of its requests are refused before the token is read, valid ones too, for the rest of the minute. It keeps the first slot; the check that holds a
   form-typed body to the body length limit ([security.md](security.md#request-body-length)) comes right
   after it. A longer body that is not a form is refused before either, uncounted.
 - **Per token, after it** (`throttle:mcp`), keyed by the token rather than the member, so one runaway
   client cannot spend another's budget.
 
 Both are configured under `openpne.throttle` and the resolved order is pinned by a test. The per-IP
-layer and the tools' own spending per member decide on an atomic count (`AtomicCounter`).
+layer and the tools' own spending per member decide on an atomic count (`AtomicCounter`). The limit per token is
+Laravel's, so requests in parallel may pass its figure by a few.
 
 **Per member there is one count for the screens and the tools together**
 ([`MemberBudget`](../../app/Support/MemberBudget.php)): posting, direct messages, reactions with votes, and searches, each at

@@ -10,10 +10,12 @@ use App\Http\Middleware\RefuseLongMcpBody;
 use App\Http\Middleware\ThrottleMcpByIp;
 use App\Mcp\Servers\OpenPneServer;
 use App\Models\Member;
+use App\Models\Vendor\PersonalAccessToken;
 use App\Support\Feature;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -21,6 +23,7 @@ use Laravel\Mcp\Server\Middleware\ValidateMcpHeaders;
 use Laravel\Mcp\Server\Middleware\ValidateOrigin;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use ReflectionProperty;
+use RuntimeException;
 use Tests\Concerns\CapturesSecurityLog;
 
 /**
@@ -257,6 +260,67 @@ class McpEndpointTest extends McpTestCase
         // The framework's own throttle sits below Authenticate in the priority list, so only a
         // limiter outside that list can answer an unauthenticated caller at all.
         $this->postJson('/mcp', $this->envelope('tools/list'))->assertStatus(429);
+    }
+
+    public function test_members_who_share_an_address_do_not_spend_each_others_requests(): void
+    {
+        config(['openpne.throttle.mcp_ip' => 2, 'openpne.throttle.mcp' => 3]);
+        [$first, $second] = [$this->token(Member::factory()->create()), $this->token(Member::factory()->create())];
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->rpcAnew($first, 'tools/list')->assertOk();
+            $this->rpcAnew($second, 'tools/list')->assertOk();
+        }
+        // Refused by its own limit, which is no refusal for the token.
+        $this->rpcAnew($first, 'tools/list')->assertStatus(429);
+        $this->rpcAnew($first, 'tools/list')->assertStatus(429);
+        $this->rpcAnew($this->token(Member::factory()->create()), 'tools/list')->assertOk();
+    }
+
+    public function test_an_address_that_spent_its_refusals_is_refused_before_the_token_is_read(): void
+    {
+        config(['openpne.throttle.mcp_ip' => 2]);
+        $token = $this->token(Member::factory()->create());
+
+        $this->rpcAnew('1|wrong', 'tools/list')->assertUnauthorized();
+        $this->rpcAnew($token, 'tools/list')->assertOk();
+        $this->rpcAnew('1|wrong', 'tools/list')->assertUnauthorized();
+        $this->rpcAnew('1|wrong', 'tools/list')->assertStatus(429)->assertHeader('Retry-After');
+        $this->rpcAnew($token, 'tools/list')->assertStatus(429);
+
+        $this->travel(61)->seconds();
+        $this->rpcAnew($token, 'tools/list')->assertOk();
+    }
+
+    public function test_a_fault_of_the_site_counts_as_no_refusal(): void
+    {
+        config(['openpne.throttle.mcp_ip' => 1]);
+        $token = $this->token(Member::factory()->create());
+        $fail = true;
+        PersonalAccessToken::retrieved(function () use (&$fail): void {
+            throw_if($fail, new RuntimeException('The database is away.'));
+        });
+
+        $this->rpcAnew($token, 'tools/list')->assertInternalServerError();
+        $fail = false;
+        $this->rpcAnew($token, 'tools/list')->assertOk();
+    }
+
+    public function test_a_token_that_may_not_read_counts_as_refused(): void
+    {
+        config(['openpne.throttle.mcp_ip' => 1]);
+        $token = Member::factory()->create()->createToken('no read', ['other'])->plainTextToken;
+
+        $this->rpcAnew($token, 'tools/list')->assertForbidden();
+        $this->rpcAnew($token, 'tools/list')->assertStatus(429);
+    }
+
+    /** A guard keeps the member of the request before, which only a test makes in one process. */
+    private function rpcAnew(string $token, string $method): TestResponse
+    {
+        Auth::forgetGuards();
+
+        return $this->rpc($token, $method);
     }
 
     public function test_the_per_token_cap_applies_once_a_credential_is_accepted(): void

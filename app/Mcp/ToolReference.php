@@ -50,7 +50,7 @@ final class ToolReference
             'These are the defaults; a site can change each one.',
             '',
             '- '.ThrottleDefaults::MCP.' HTTP requests to `/mcp` a minute per token, counting `initialize`, `tools/list` and notifications as well as tool calls (`OPENPNE_THROTTLE_MCP`).',
-            '- '.ThrottleDefaults::MCP_IP.' HTTP requests to `/mcp` a minute per IP address, counted before the token is read and shared by everyone calling from that address, such as every user of a hosted client (`OPENPNE_THROTTLE_MCP_IP`).',
+            '- '.ThrottleDefaults::MCP_IP.' HTTP requests to `/mcp` a minute per IP address that are refused before the limit per token counts them: without a valid token or its `mcp:read`, with a body too long, or while the endpoint is switched off. Other requests do not count here, but once an address has spent these, all its requests are refused until the minute is over (`OPENPNE_THROTTLE_MCP_IP`).',
             ...array_map(self::budget(...), MemberBudget::cases()),
             '- A call of a tool that writes counts too when it is refused for its arguments or for what it names.',
             '',

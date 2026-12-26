@@ -48,6 +48,17 @@ final class AtomicCounter
         }
         $count = $spent < $max ? self::hit($key, $seconds) : PHP_INT_MAX;
 
-        return $count <= $max ? 0 : max(1, (int) Cache::get($key.':timer') - now()->getTimestamp());
+        return $count <= $max ? 0 : self::secondsLeft($key);
+    }
+
+    /** What spend() would answer, with nothing spent. */
+    public static function wait(string $key, int $max): int
+    {
+        return (int) Cache::get($key, 0) < $max ? 0 : self::secondsLeft($key);
+    }
+
+    private static function secondsLeft(string $key): int
+    {
+        return max(1, (int) Cache::get($key.':timer') - now()->getTimestamp());
     }
 }
