@@ -100,7 +100,7 @@
             "@php artisan i18n:check"
         ],
         "install-hooks": [
-            "@php -r \"@unlink('.git/hooks/pre-commit'); symlink('../../tools/git-hooks/pre-commit', '.git/hooks/pre-commit') or exit(1); echo 'Installed .git/hooks/pre-commit -> tools/git-hooks/pre-commit\\n';\""
+            "@php -r \"@unlink('.git/hooks/pre-commit'); symlink('../../bin/pre-commit', '.git/hooks/pre-commit') or exit(1); echo 'Installed .git/hooks/pre-commit -> bin/pre-commit\\n';\""
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

@@ -230,6 +230,12 @@ the rest. Class names leave out the leading `App\`.
 - **A site can have a look made by the administrator's own AI** (`Support\SiteLook`, *Settings → Site look settings*; [site-look.md](internals/site-look.md)).
   `resources/views/app.blade.php` prints it in `<style id="site-look">` right after the build's stylesheet: a site that changed this view keeps that
   line. A fill behind text is `bg-tint/…` instead of `bg-selected/…`, which a look keeps readable. Without a saved look nothing changes. With one, its colors win over those of a stylesheet of the site's own under the same selectors.
+- **Several files left the top directory**: `Dockerfile` is in `docker/` and builds from there (its `COPY` paths no longer start with
+  `docker/`, and `.dockerignore` is gone), `eslint.config.js` and `vitest.config.ts` in `tests/js/`, `playwright.config.ts` in
+  `tests/e2e/`, `components.json` in `resources/js/`, `tools/git-hooks/pre-commit` in `bin/` (run `composer install-hooks` again),
+  `RELEASE.md` is `docs/releasing.md`, and `README.ja.md` is in `docs/`. The `npm run` commands are the same; ESLint, Vitest or
+  Playwright called by itself needs the path (`npx eslint -c tests/js/eslint.config.js …`). `CLAUDE.md` is gone, as Claude Code
+  2.1.277 or later reads `AGENTS.md` where there is none: with an older one, or for instructions of the site's own, keep a `CLAUDE.md` that says `@AGENTS.md`.
 
 ## 4.0.0-alpha.5
 

@@ -9,7 +9,7 @@ import tseslint from 'typescript-eslint';
 
 const cwd = fileURLToPath(new URL('../../', import.meta.url));
 // Most paths below name no file on disk, and the rules that read types refuse such a path outright.
-const eslint = new ESLint({ cwd, overrideConfig: tseslint.configs.disableTypeChecked });
+const eslint = new ESLint({ cwd, overrideConfigFile: 'tests/js/eslint.config.js', overrideConfig: tseslint.configs.disableTypeChecked });
 
 async function messages(code, filePath) {
     const [result] = await eslint.lintText(code, { filePath });
@@ -18,7 +18,7 @@ async function messages(code, filePath) {
 }
 
 test('a promise nobody awaits is refused in a module, a component test and a browser test, and a registered test is not one', async () => {
-    const typed = new ESLint({ cwd });
+    const typed = new ESLint({ cwd, overrideConfigFile: 'tests/js/eslint.config.js' });
     const floating = async (code, filePath) =>
         (await typed.lintText(code, { filePath }))[0].messages.filter((m) => m.ruleId === '@typescript-eslint/no-floating-promises').length;
 
@@ -192,6 +192,7 @@ test('a Modern module is refused an appearance class on a styled ui component, a
 test('a suppressed file keeps its count of restyles and is reported whole when it grows', async () => {
     const suppressing = new ESLint({
         cwd,
+        overrideConfigFile: 'tests/js/eslint.config.js',
         overrideConfig: tseslint.configs.disableTypeChecked,
         applySuppressions: true,
         suppressionsLocation: 'tests/js/fixtures/eslint-suppressions.json',
