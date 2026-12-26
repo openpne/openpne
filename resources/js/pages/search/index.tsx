@@ -52,7 +52,6 @@ type SearchProps = PageProps &
         hasKeyword: boolean;
         streamGeneration: string;
         headUrl: string | null;
-        viewerId: number;
         reactionVocabulary: ReactionOption[];
     };
 
@@ -152,12 +151,12 @@ function DirectMessageRow({ message }: { message: FoundDirectMessage }) {
 }
 
 function TimelineRows({ posts }: { posts: TimelinePostEntry[] }) {
-    const { viewerId, reactionVocabulary, streamGeneration } = usePage<SearchProps>().props;
+    const { reactionVocabulary, streamGeneration } = usePage<SearchProps>().props;
     const reactions = useReactions(timelineReactionEndpoints, streamGeneration);
 
     return (
         <>
-            <TimelineFeedList posts={posts} viewerId={viewerId} reactions={reactions} reactionVocabulary={reactionVocabulary} />
+            <TimelineFeedList posts={posts} reactions={reactions} reactionVocabulary={reactionVocabulary} />
             {reactions.reactorsFor !== null && (
                 <ReactorsDialog
                     url={reactions.reactorsUrl(reactions.reactorsFor)}

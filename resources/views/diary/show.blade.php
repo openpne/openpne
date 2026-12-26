@@ -53,6 +53,14 @@
                     </ul>
                 </form>
             </div>
+        @elseif (auth()->user() !== null && \App\Features\Diary\DiaryAccess::canDelete(auth()->user(), $diary))
+            <div class="operation">
+                <form action="{{ route('diary.delete.show', $diary) }}">
+                    <ul class="moreInfo button">
+                        <li><input type="submit" class="input_submit" value="{{ __('Delete') }}"></li>
+                    </ul>
+                </form>
+            </div>
         @endif
     </x-classic.parts>
 
@@ -99,7 +107,7 @@
                                 @else
                                     {{ __('%Withdrawn_member%') }}
                                 @endif
-                                @if ($comment->isDeletableBy(auth()->user()))
+                                @if ($comment->offersDeleteTo(auth()->user()))
                                     <a href="{{ route('diary.comment.delete.show', $comment) }}">{{ __('Delete') }}</a>
                                 @endif
                             </p>

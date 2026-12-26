@@ -28,7 +28,6 @@ class TimelineReplyTest extends TestCase
             ->get("/timeline/{$post->getKey()}")
             ->assertInertia(fn ($page) => $page
                 ->component('timeline/show')
-                ->where('viewerId', $author->getKey())
                 ->has('replies.data', 1)
                 ->where('replies.data.0.body', 'modern reply')
             );

@@ -540,6 +540,12 @@ class Member extends Authenticatable implements PasskeyUser
         return $this->owner_member_id !== null;
     }
 
+    /** What the account wrote, its owner may delete where they can see it (docs/internals/mcp.md, "Running a bot member"). */
+    public function isOwnerOf(?self $account): bool
+    {
+        return $account?->owner_member_id !== null && (int) $account->owner_member_id === (int) $this->getKey();
+    }
+
     /** Whether an administrator lets this AI account propose to them (docs/internals/ai-proposals.md, "Who proposes"). */
     public function mayPropose(ProposalLeave $about): bool
     {

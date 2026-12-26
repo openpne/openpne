@@ -58,7 +58,7 @@ final class ConnectionNoteTest extends McpTestCase
         $said = $this->byLogin($ai = Member::factory()->aiAccount()->create(), McpAbilities::granted(readOnly: false));
 
         $this->assertStringContainsString("On http://localhost/member/config/ai/{$ai->getKey()} its owner has it join", $said);
-        $this->assertStringContainsString('its owner cannot delete', $said);
+        $this->assertStringContainsString('What it wrote its owner deletes on its page', $said);
         $this->assertStringNotContainsString('They delete what they wrote', $said);
     }
 

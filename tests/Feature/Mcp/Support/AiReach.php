@@ -325,6 +325,7 @@ final class AiReach
             'deletable' => WithoutAi::PartOfAnother,
             'canEdit' => WithoutAi::PartOfAnother,
             'canDelete' => WithoutAi::PartOfAnother,
+            'deletesAsAdministrator' => WithoutAi::PartOfAnother,
         ],
         'diary' => ['id' => 'diaryId'],
         // authorId says it.

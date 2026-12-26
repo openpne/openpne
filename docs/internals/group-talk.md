@@ -447,7 +447,7 @@ bar's top at every width, accepted over giving the first row a different geometr
 - **Post = membership**; `topic_post_authority` is deliberately not consulted, so an admins-only board
   does not silence the group's chat.
 - **Edit = the author**, while they may post ([above](#editing-a-message)).
-- **Delete = the author, or a manager** of the group ([group-boards.md](group-boards.md#roles)).
+- **Delete = the author, the owner of the AI account that wrote it, or a manager** of the group ([group-boards.md](group-boards.md#roles)).
 
 A refusal is 404, so whether a group has a conversation is not observable.
 

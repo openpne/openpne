@@ -30,7 +30,6 @@ import type { TimelinePostEntry } from './types';
 
 interface TimelinePostCardProps {
     post: TimelinePostEntry;
-    viewerId: number;
     reactions: RowReactions;
     onEdit?: () => void;
     /** Absent where the page raises no sheet; given, a press hands over the row for focus to return to. */
@@ -67,14 +66,14 @@ async function deletedInPlace(id: number, status: string): Promise<boolean> {
 }
 
 /** One question and one route for a post or a reply, whether asked from the row's bar, the page's sheet or the header's menu. */
-export function useDeleteTimelinePost(viewerId: number) {
+export function useDeleteTimelinePost() {
     const t = useT();
     const confirm = useConfirm();
 
     return async (post: TimelinePostEntry, opener: HTMLElement | null = null, kind: 'post' | 'reply' = 'post') => {
         const confirmed = await confirm({
             title: kind === 'reply' ? t('Delete this reply?') : t('Delete this post?'),
-            description: post.author.id === viewerId ? undefined : t('As an administrator, you are deleting what :name wrote.', { name: post.author.name }),
+            description: post.deletesAsAdministrator ? t('As an administrator, you are deleting what :name wrote.', { name: post.author.name }) : undefined,
             confirmLabel: t('Delete'),
             danger: true,
             opener,
@@ -88,7 +87,7 @@ export function useDeleteTimelinePost(viewerId: number) {
     };
 }
 
-export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActions }: TimelinePostCardProps) {
+export function TimelinePostCard({ post, reactions, onEdit, onOpenActions }: TimelinePostCardProps) {
     const t = useT();
     const row = useRef<HTMLLIElement>(null);
     const detail = useRef<HTMLAnchorElement>(null);
@@ -97,7 +96,7 @@ export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActi
             onOpenActions !== undefined &&
             rowSheetOpens({ body: post.body, chips: reactions.chips, canReact: reactions.onToggle !== undefined, onShowReactors: reactions.onShowReactors, onDelete: post.canDelete ? () => {} : undefined, link: () => '' }),
     });
-    const deletePost = useDeleteTimelinePost(viewerId);
+    const deletePost = useDeleteTimelinePost();
 
     // Under a finger the row itself opens the post, whose own link is one small line of it. Not with a cursor, which selects text here.
     const openPost = ({ target, currentTarget }: MouseEvent<HTMLElement>) => {

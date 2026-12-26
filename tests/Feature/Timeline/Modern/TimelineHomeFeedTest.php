@@ -29,7 +29,6 @@ class TimelineHomeFeedTest extends TestCase
 
         $response->assertInertia(fn ($page) => $page
             ->component('timeline/index')
-            ->where('viewerId', $member->getKey())
             ->has('posts.data', 1)
             ->missing('posts.meta')
         );

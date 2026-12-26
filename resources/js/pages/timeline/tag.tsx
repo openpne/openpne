@@ -13,7 +13,6 @@ import type { ReactionOption } from '@/lib/reactions/types';
 
 interface TagProps extends PageProps {
     tag: string;
-    viewerId: number;
     posts: TimelineStream;
     streamGeneration: string;
     headUrl: string | null;
@@ -26,7 +25,7 @@ interface TagProps extends PageProps {
 // post would carry.
 export default function TimelineTag() {
     const t = useT();
-    const { tag, viewerId, posts, streamGeneration, headUrl, pollUrl, reactionVocabulary } = usePage<TagProps>().props;
+    const { tag, posts, streamGeneration, headUrl, pollUrl, reactionVocabulary } = usePage<TagProps>().props;
     const reactions = useReactions(timelineReactionEndpoints, streamGeneration);
 
     return (
@@ -39,7 +38,7 @@ export default function TimelineTag() {
                 <>
                     <StreamHead headUrl={headUrl} />
                     <LoadOlder data="posts" generation={streamGeneration}>
-                        <TimelineFeedList posts={posts.data} viewerId={viewerId} reactions={reactions} reactionVocabulary={reactionVocabulary} />
+                        <TimelineFeedList posts={posts.data} reactions={reactions} reactionVocabulary={reactionVocabulary} />
                     </LoadOlder>
                 </>
             )}

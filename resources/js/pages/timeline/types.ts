@@ -44,8 +44,10 @@ export interface TimelinePostEntry extends TimelinePostSummary, MaybeSticker {
     reactions: ReactionChip[];
     /** The viewer's own, while the site takes posts. */
     canEdit: boolean;
-    /** The viewer's own, or any post an administrator is shown. */
+    /** The viewer's own or their AI account's, or any post an administrator is shown. */
     canDelete: boolean;
+    /** Whether it is the role that lets the viewer delete it. */
+    deletesAsAdministrator: boolean;
 }
 
 /** The rows of one feed page; the older cursor travels in Inertia's scroll metadata, not here. */

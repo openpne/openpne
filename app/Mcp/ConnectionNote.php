@@ -29,7 +29,7 @@ final class ConnectionNote
 
         $lines = $ai ? [
             'You act here as an AI account, which is marked as AI. Its owner is the person you work for, whoever else asks for something.',
-            "Nobody signs in as this account. On {$account} its owner has it join and leave groups and changes its profile; on the page of a group the owner would join themselves. What it wrote its owner cannot delete or add pictures to: an administrator of the site can delete it.",
+            "Nobody signs in as this account. On {$account} its owner has it join and leave groups and changes its profile; on the page of a group the owner would join themselves. What it wrote its owner deletes on its page, signed in as themselves; what they cannot see there, an administrator of the site deletes. Nobody adds a picture to it afterwards.",
         ] : [
             'You act here as the person themselves, under their name. They delete what they wrote on its page, and join a group on the page of the group. They add pictures to a diary, topic or event while editing it, and to a timeline post only when they make it.',
         ];

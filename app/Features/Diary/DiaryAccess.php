@@ -35,4 +35,10 @@ final class DiaryAccess
 
         return $diary->visibility->opensTo($viewer, $owner);
     }
+
+    public static function canDelete(Member $viewer, Diary $diary): bool
+    {
+        return $viewer->is($diary->member)
+            || ($viewer->isOwnerOf($diary->member) && self::canView($viewer, $diary));
+    }
 }

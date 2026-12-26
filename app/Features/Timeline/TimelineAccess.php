@@ -55,7 +55,7 @@ final class TimelineAccess
         return $viewer !== null && $viewer->is($post->member) && $post->sticker_id === null && TimelinePosting::enabled();
     }
 
-    /** An administrator deletes only what they can read, so the role opens no post its author closed to them. */
+    /** An administrator, or the owner of the AI account that wrote it, deletes only what they can read, so neither opens a post closed to them. */
     public static function canDelete(Member $viewer, TimelinePost $post): bool
     {
         return $viewer->is($post->member)
@@ -66,6 +66,12 @@ final class TimelineAccess
     public static function offersDelete(?Member $viewer, TimelinePost $post): bool
     {
         return $viewer !== null
-            && ($viewer->is($post->member) || $viewer->canAccessAdmin());
+            && ($viewer->is($post->member) || $viewer->isOwnerOf($post->member) || $viewer->canAccessAdmin());
+    }
+
+    /** Whether it is the role that lets a viewer who may delete the post do so: the question then says it, and the operation is recorded. */
+    public static function deletesAsAdministrator(Member $viewer, TimelinePost $post): bool
+    {
+        return ! $viewer->is($post->member) && ! $viewer->isOwnerOf($post->member);
     }
 }

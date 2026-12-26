@@ -53,7 +53,6 @@ class SearchController extends Controller
             'entries' => $this->stream($page, $kind, $viewer, $terms, $before, $reactions),
             'streamGeneration' => StreamProps::generation(),
             'headUrl' => $before === null || $terms === [] ? null : route('search.show', ['kind' => $kind->value, 'keyword' => $keyword]),
-            'viewerId' => $viewer->getKey(),
             'reactionVocabulary' => $kind === SearchKind::Timeline ? ReactionVocabulary::offered() : [],
         ]);
     }

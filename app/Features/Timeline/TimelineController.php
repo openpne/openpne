@@ -108,7 +108,6 @@ class TimelineController extends Controller
                 'pollUrl' => $classicPollUrl,
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('timeline/index', [
-                'viewerId' => $viewer->getKey(),
                 'variant' => $variant,
                 'posts' => $this->stream($page, $before, $viewer, $reactions),
                 'reactionVocabulary' => ReactionVocabulary::offered(),
@@ -147,7 +146,6 @@ class TimelineController extends Controller
                     'owner' => MemberRefSerializer::ref($owner),
                     'isOwner' => $viewer->is($owner),
                     'canPost' => TimelinePosting::enabled(),
-                    'viewerId' => $viewer->getKey(),
                     'posts' => $this->stream($page, $before, $viewer, $reactions),
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'streamGeneration' => StreamProps::generation(),
@@ -183,7 +181,6 @@ class TimelineController extends Controller
                 'pollUrl' => $this->pollUrl($page, $before, 'timeline.tag.rows', ['tag' => $normalized]),
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('timeline/tag', [
-                'viewerId' => $viewer->getKey(),
                 'tag' => $normalized,
                 'posts' => $this->stream($page, $before, $viewer, $reactions),
                 'reactionVocabulary' => ReactionVocabulary::offered(),
@@ -239,7 +236,6 @@ class TimelineController extends Controller
                         metadata: new ScrollMetadata(ReplyWindow::PARAM, $window->earlier, $window->later, $window->at),
                     ),
                     'landedOn' => ReplyWindow::requested($request),
-                    'viewerId' => $viewer->getKey(),
                     'canPost' => TimelinePosting::enabled(),
                     'stickers' => TimelinePosting::enabled() ? WordSticker::offered() : null,
                     'reactionVocabulary' => ReactionVocabulary::offered(),
@@ -486,7 +482,7 @@ class TimelineController extends Controller
         $authorId = $timelinePost->member_id;
         $action($timelinePost);
 
-        if (! $this->viewer()->is($timelinePost->member)) {
+        if (TimelineAccess::deletesAsAdministrator($this->viewer(), $timelinePost)) {
             app(RecordAdminOperation::class)(
                 AdminOperationType::ContentDeleted,
                 $this->viewer(),

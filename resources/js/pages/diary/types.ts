@@ -43,6 +43,7 @@ export interface DiaryDetail extends DiarySummary, CarriesCards {
     format: string; // BodyFormat: 'plain' | 'op3' | 'markdown'
     images: GridImage[];
     files: AttachmentFile[];
+    canDelete: boolean; // viewer-specific, computed server-side
     reactions: ReactionChip[];
 }
 
