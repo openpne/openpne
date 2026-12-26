@@ -38,8 +38,8 @@ jobs:
   #
   # A change to code runs the lanes with `code`: MySQL, lint, frontend, browser and the released
   # migrations. The others, with `full`, find little that MySQL does not, so they run once a day on main,
-  # for a release, by hand, and on a change to what only they test: the workflows and their scripts, the
-  # imgproxy image, the sample of a modified site, and the two guides whose commands they run.
+  # for a release, by hand, on a pull request to a release branch, and on a change to what only they test:
+  # `full_re` below.
   # On an unknown base (first push / force-push) or no diff, fall back to running the full CI.
   #
   # NOTE: the required-checks set must include this "Detect changed paths" job, not just the lanes:
@@ -64,6 +64,7 @@ jobs:
           CALLED_FOR: ${{ inputs.ref }}
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.base_ref }}
           BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
         run: |
@@ -75,9 +76,15 @@ jobs:
           }
           docs_re='(^|/)[^/]+\.md$|^docs/|^LICENSE$'
           read_by_tests_re='^docs/(mcp-tools|upgrading-from-openpne3)\.md$'
-          full_re='^\.github/(workflows|scripts)/|^docker-compose\.yml$|^tests/modified-site/|^docs/(installing-on-a-shared-host|updating-with-an-agent)\.md$'
+          # The workflows and their scripts; imgproxy; what the archive holds; the sample of a modified site;
+          # and the two guides whose commands these lanes run.
+          full_re='^\.github/(workflows|scripts)/'
+          full_re+='|^docker-compose\.yml$|^app/Files/Imgproxy/|^tests/Feature/File/Imgproxy'
+          full_re+='|^\.gitattributes$|^tests/release-archive-probe\.php$|^tests/modified-site/'
+          full_re+='|^docs/(installing-on-a-shared-host|updating-with-an-agent)\.md$'
 
           [ -z "$CALLED_FOR" ] || decide true true "called for $CALLED_FOR; running full CI"
+          [[ "${BASE_REF:-}" != release/* ]] || decide true true "onto $BASE_REF; running full CI"
           case "$EVENT" in
             pull_request) base="${BASE_SHA:-}" ;;
             push) base="${BEFORE_SHA:-}" ;;
@@ -89,7 +96,8 @@ jobs:
             decide true true "base commit unavailable; running full CI"
           fi
 
-          files="$(git diff --name-only "$base" "$HEAD_SHA")"
+          # --no-renames names the path a file left as well, and quotePath keeps a Japanese name unquoted.
+          files="$(git -c core.quotePath=false diff --no-renames --name-only "$base" "$HEAD_SHA")"
           echo "changed files:"
           printf '%s\n' "$files"
 
@@ -549,7 +557,7 @@ jobs:
   release-archive:
     name: Release archive (build + install)
     needs: changes
-    if: needs.changes.outputs.full == 'true' && inputs.ref == ''
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -558,6 +566,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
           fetch-tags: true
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
@@ -642,12 +651,13 @@ jobs:
   modified-site:
     name: Update of a modified site
     needs: changes
-    if: needs.changes.outputs.full == 'true' && inputs.ref == ''
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
           fetch-tags: true
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
