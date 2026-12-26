@@ -14,7 +14,7 @@ use Tests\TestCase;
  */
 class WaitlessTestsTest extends TestCase
 {
-    private const array FOLDERS = ['tests/Feature/GroupEvent', 'tests/Feature/Member'];
+    private const array FOLDERS = ['tests/Feature/GroupEvent', 'tests/Feature/Member', 'tests/Feature/Timeline'];
 
     /** Matched against the code with its comments taken out and its strings as {@see code()} leaves them. */
     private const array FORBIDDEN = [
