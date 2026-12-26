@@ -15,6 +15,7 @@ use App\Models\GroupEventSlot;
 use App\Models\GroupTopic;
 use App\Models\Poll;
 use App\Models\PollOption;
+use App\Models\TimelinePost;
 use App\Support\BodyFormat;
 use App\Support\BodyRenderer;
 use App\Support\Visibility;
@@ -24,12 +25,17 @@ use Illuminate\Support\Str;
 /** One post in full, to be read before it is judged. */
 final class PostReading
 {
-    /** What a diary only its author can open holds reaches nobody else, so it is not shown to an administrator either; nor are the comments on it. */
+    /** What a diary or a timeline post only its author can open holds reaches nobody else, so it is not shown to an administrator either; nor is what hangs on it. */
     public static function allows(Model $record): bool
     {
-        $diary = $record instanceof DiaryComment ? $record->diary : $record;
+        $post = match (true) {
+            $record instanceof DiaryComment => $record->diary,
+            $record instanceof TimelinePost => $record->parent ?? $record,
+            default => $record,
+        };
 
-        return ! $record instanceof GroupEventMember && ! ($diary instanceof Diary && $diary->visibility === Visibility::Private);
+        return ! $record instanceof GroupEventMember
+            && ! (($post instanceof Diary || $post instanceof TimelinePost) && $post->visibility === Visibility::Private);
     }
 
     /**
@@ -44,7 +50,7 @@ final class PostReading
         $filesOf = static fn (string $kind): array => $attached[$kind]->pluck('file')->filter()->values()->all();
 
         return [
-            // Null for a comment, which has none.
+            // Null for a comment and a timeline post, which have none.
             'title' => match (true) {
                 $record instanceof Diary => DiaryTitle::own($record) ?: __('Untitled'),
                 $record instanceof GroupTopic, $record instanceof GroupEvent => Str::trim((string) $record->name) ?: __('Untitled'),

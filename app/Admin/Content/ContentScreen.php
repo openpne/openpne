@@ -40,12 +40,7 @@ final class ContentScreen extends Screen
 
     public function note(): ?string
     {
-        $notes = [
-            Feature::Timeline->enabled() ? __('%Activity% posts that you can see are deleted on the %activity% itself, from the menu of each.') : null,
-            Feature::GroupTalk->enabled() ? __('What is said in talk is deleted by the administrators of the %community%.') : null,
-        ];
-
-        return implode(' ', array_filter($notes)) ?: null;
+        return Feature::GroupTalk->enabled() ? __('What is said in talk is deleted by the administrators of the %community%.') : null;
     }
 
     public function links(): array
@@ -66,6 +61,7 @@ final class ContentScreen extends Screen
         return [
             ...$this->head(),
             'kind' => $kind->value,
+            'kindLabel' => $kind->label(),
             'tabs' => array_values(array_map(
                 static fn (ContentKind $tab): array => ['label' => $tab->label().($kept === [] ? '' : ' ('.(new ContentList($tab))->countBy($member).')'), 'href' => self::urlFor($tab, $kept), 'active' => $tab === $kind],
                 // Participants are reached from their event.
