@@ -6,6 +6,7 @@ namespace Tests\Feature\Mcp;
 
 use App\Features\Group\GroupRole;
 use App\Features\GroupTopic\TopicPostAuthority;
+use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
 use App\Mcp\McpAbilities;
@@ -433,7 +434,8 @@ class TakePartToolsTest extends McpTestCase
             ->where('event.participantCount', 1)->where('event.nonMemberCount', 1)->where('event.nonMembers', [['name' => 'Toshi', 'slotId' => null]])->etc());
 
         Sanctum::actingAs($this->other, McpAbilities::granted(readOnly: false));
-        $set($mine, 'Ume')->assertHasErrors([self::NO_EVENT]);
+        $set($mine, 'Ume')->assertHasErrors(['Only who announced this event and the administrators of its group add people to it.']);
+        $set(GroupEvent::factory()->create(['group_id' => $this->group(TopicReadAccess::MembersOnly)->getKey()]), 'Ume')->assertHasErrors([self::NO_EVENT]);
         OpenPneServer::tool(ReadEventTool::class, ['event_id' => $mine->getKey()])->assertStructuredContent(fn ($json) => $json
             ->where('event.nonMemberCount', 1)->where('event.nonMembers', null)->etc())->assertDontSee('Toshi');
 

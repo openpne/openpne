@@ -2789,7 +2789,7 @@ Send one sticker as you: as a comment on a diary, a topic, an event or a timelin
 
 **Sign up someone without an account**
 
-For an event you may edit: sign up somebody who has no account here, by name, or take them off. They count as taking part and take a place of the capacity. Only those who may edit the event see the name, and it goes with the event, so write no more than tells them apart: no address or telephone number. A member joins by themselves and is not added here. read-event lists who is there in nonMembers. Naming another slot for one who is there moves them. Asking for what already stands changes nothing.
+For an event you may edit: sign up somebody who has no account here, by name, or take them off. They count as taking part and take a place of the capacity; a full event or slot refuses them, and they cannot wait. Only those who may edit the event see the name, and it goes with the event, so write no more than tells them apart: no address or telephone number. A member joins by themselves and is not added here. read-event lists who is there in nonMembers. Naming another slot for one who is there moves them. Asking for what already stands changes nothing.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupEvent`
