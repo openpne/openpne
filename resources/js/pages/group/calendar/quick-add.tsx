@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { type FormEvent, useId, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -39,10 +39,17 @@ export function QuickAdd({ groups, day, today, onAdded, onDetails }: Props) {
     const read = readLine(line, today);
     const start = read.start ?? day;
     const draft: EntryDraft = { title: read.title, start, end: read.end ?? (read.overnight ? addDays(start, 1) : start), time: read.time, endTime: read.endTime, place: null, note: null, repeats: read.repeats, until: null };
+    const latest = useRef({ line, day });
+    useEffect(() => {
+        latest.current = { line, day };
+    });
     // The next line may be under way by the time the answer comes.
     const sent = (on: string) => {
         setLine((now) => (now === line ? '' : now));
-        onAdded(on);
+        // Under way by then on another line or day, the member is not taken from it: it would go to this one.
+        if (latest.current.line === line && latest.current.day === day) {
+            onAdded(on);
+        }
     };
     const askForGroup = () => {
         setGroupMissing(true);
@@ -142,7 +149,7 @@ export function QuickAdd({ groups, day, today, onAdded, onDetails }: Props) {
                 {t('Add a place, a note, more days or repeats')}
             </button>
             {/* Not beside a line half written, which the page would ask about on the way out. */}
-            {enabledFeatures.groupEvent && into !== null && line.trim() === '' && (
+            {enabledFeatures.groupEvent && into !== null && line.trim() === '' && day >= today && (
                 <Link href={`/groups/${into}/events/new?open_date=${day}`} className="flex min-h-9 w-fit items-center text-sm text-link hover:underline">
                     {t('Create an event to gather people who take part')}
                 </Link>

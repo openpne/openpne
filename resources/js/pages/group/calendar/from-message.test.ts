@@ -38,17 +38,18 @@ test('where two days are named, the form is given neither', () => {
 
 for (const [body, title] of [
     ['1/9 10時 歯医者', '歯医者'],
-    ['1月16日 12時におばあちゃんの家', 'おばあちゃんの家'],
-    ['忘年会は1月16日 19時から', '忘年会'],
-    ['1/20 7pm Dinner', 'Dinner'],
-    // Sentences, and words that closed over the gap.
-    ['1月20日 16時に決まりました', ''],
-    ['1/20 19時から飲みに行かない？', ''],
-    ['忘年会は1月16日の19時からで大丈夫', ''],
-    ['Dinner on 1/20 at 7pm with all', ''],
     ['1/9 10時\n歯医者', '歯医者'],
-    ['1/9 10時\n歯医者\n保険証', ''],
+    ['1月16日 12時におばあちゃんの家', 'おばあちゃんの家'],
+    ['1/9 10時 にわとり小屋掃除', 'にわとり小屋掃除'],
+    ['1/9 10時 日本酒の会', '日本酒の会'],
     ['1/9 10時', ''],
 ] as const) {
     test(`${JSON.stringify(body)} is named "${title}"`, () => assert.equal(draftFrom(body, TODAY, TODAY).draft.title, title));
 }
+
+test('a sentence, an answer or a part of either is not made a name', () => {
+    for (const body of ['1月20日 16時に決まりました', '1/20 19時から飲みに行かない？', '忘年会は1月16日 19時から', '1月9日 10時までに提出', '1/9 10時ごろ 歯医者', '1/9 10時なら行ける', '1月9日はお父さんの誕生日',
+        '1/9 10時 行けない', '1/9 10時 了解', '1/9 10時に変更', '次は1/9 10時', 'おはよう\n1/9 10時', '1/9 10時:歯医者', '1/9 10時 - 歯医者', '1/9 10時\n歯医者\n保険証', 'See you 1/20 7pm', '1/20 at 7pm', "1/20 7pm can't make it", '1/9 10時からでんき点検']) {
+        assert.equal(draftFrom(body, TODAY, TODAY).draft.title, '', body);
+    }
+});

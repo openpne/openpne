@@ -12,7 +12,7 @@ import { useWhen } from './when';
 
 const MOST = 3;
 
-/** On the group's page: what comes next, by its day. With nothing planned it is drawn for who can plan something, as the sections beside it are. */
+/** On the group's page: what comes next, by its day. With nothing soon it is drawn for who can add something, as a way to the calendar. */
 export function Upcoming({ group, today, canWrite, entries, events }: { group: { id: number; name: string }; today: string; canWrite: boolean; entries: Entry[]; events: CalendarEvent[] }) {
     const t = useT();
     const when = useWhen();
@@ -25,7 +25,6 @@ export function Upcoming({ group, today, canWrite, entries, events }: { group: {
 
     return (
         <HomeSection title={t('Coming up')} icon={CONTENT_KINDS.calendar.icon} viewAll={{ label: t('Calendar'), href: `/groups/${group.id}/calendar` }}>
-            {items.length === 0 && <p className="text-sm text-muted-foreground">{t('Nothing planned')}</p>}
             <ul className="-mx-2 empty:hidden">
                 {items.map((item, at) => (
                     <li key={item.key}>
@@ -37,7 +36,7 @@ export function Upcoming({ group, today, canWrite, entries, events }: { group: {
                 ))}
             </ul>
             {canWrite && (
-                <div className="mt-3">
+                <div className={items.length > 0 ? 'mt-3' : undefined}>
                     <ActionLink href={`/groups/${group.id}/calendar`} variant="outline" size="sm">
                         <Plus className="size-4" strokeWidth={2.25} aria-hidden />
                         {t('Add an entry')}

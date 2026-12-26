@@ -166,6 +166,24 @@ test('the day an entry went to is opened once it is made', () => {
     act((post.mock.calls[0]![2] as { onSuccess: () => void }).onSuccess);
 
     expect(dayButton('2027-01-20').getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.change(line, { target: { value: '3/14 Recital' } });
+    fireEvent.submit(line);
+    act((post.mock.calls[1]![2] as { onSuccess: () => void }).onSuccess);
+    expect(get).toHaveBeenLastCalledWith('/groups/7/calendar', { month: '2027-03' }, expect.objectContaining({ only: expect.not.arrayContaining(['added']) }));
+});
+
+test('a slow answer does not take the member from the day they went on to', () => {
+    open();
+    const line = screen.getByRole('textbox');
+    fireEvent.click(dayButton('2026-12-30'));
+    fireEvent.change(line, { target: { value: '10:00 Dentist' } });
+    fireEvent.submit(line);
+    fireEvent.click(dayButton('2027-01-01'));
+    fireEvent.change(line, { target: { value: '11:00 Haircut' } });
+    act((post.mock.calls[0]![2] as { onSuccess: () => void }).onSuccess);
+
+    expect(dayButton('2027-01-01').getAttribute('aria-pressed')).toBe('true');
 });
 
 test('an event is begun on the day that is open, where the site has events', () => {
@@ -175,5 +193,11 @@ test('an event is begun on the day that is open, where the site has events', () 
     cleanup();
 
     open({ enabledFeatures: { groupEvent: false } });
+    expect(screen.queryByRole('link', { name: /^Create an event/ })).toBeNull();
+    cleanup();
+
+    // The form refuses a day gone by.
+    open();
+    fireEvent.click(dayButton('2026-12-25'));
     expect(screen.queryByRole('link', { name: /^Create an event/ })).toBeNull();
 });

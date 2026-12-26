@@ -277,21 +277,6 @@ class GroupCalendarTest extends TestCase
         $this->from('https://elsewhere.example/')->add()->assertRedirect($this->url());
     }
 
-    public function test_a_page_whose_weeks_do_not_reach_the_entry_turns_to_its_month(): void
-    {
-        $far = ['start' => '2027-03-14', 'end' => '2027-03-14'];
-        $this->from(url('/calendar'))->add($far)->assertRedirect(url('/calendar?day=2027-03-14'));
-        $this->from(url($this->url().'?month=2027-01'))->add($far)->assertRedirect(url($this->url().'?day=2027-03-14'));
-        $this->from(url($this->url().'?month=2027-03'))->add($far)->assertRedirect(url($this->url().'?month=2027-03'));
-
-        $entry = $this->entry(['title' => 'Piano', 'start_date' => '2027-01-07', 'end_date' => '2027-01-07']);
-        $edit = fn (string $from, array $to) => $this->from($from)->post($this->url($entry, 'edit'), ['title' => 'Recital'] + $to);
-        $edit(url($this->url()), $far)->assertRedirect(url($this->url().'?day=2027-03-14'));
-        // Not moved, an old one leaves the weeks as they are; and the group's own page stays.
-        $edit(url($this->url()), $far)->assertRedirect(url($this->url()));
-        $edit(url("/groups/{$this->group->getKey()}"), ['start' => '2027-05-01', 'end' => '2027-05-01'])->assertRedirect(url("/groups/{$this->group->getKey()}"));
-    }
-
     public function test_a_withdrawn_member_leaves_the_entry_to_the_group(): void
     {
         // The site's first member cannot withdraw.

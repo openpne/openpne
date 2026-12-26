@@ -26,13 +26,11 @@ use App\Models\Member;
 use App\Support\SameOriginReferer;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
-use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -73,7 +71,7 @@ class GroupCalendarController extends Controller
         $entry = $create($this->viewer(), $group, $request->entry());
         $request->session()->flash(self::ADDED, $entry->getKey());
 
-        return $this->toWhereItWasSentFrom($request, $group, $entry->start_date);
+        return $this->toWhereItWasSentFrom($request, $group);
     }
 
     /** Answered as an edit of the message is, for the talk to draw it again where it stands. */
@@ -97,10 +95,9 @@ class GroupCalendarController extends Controller
     {
         $found = $group->calendarEntries()->find($entry)
             ?? throw ValidationException::withMessages(['title' => __('Someone has deleted this entry.')]);
-        $before = $found->start_date;
-        $now = $update($this->viewer(), $found->setRelation('group', $group), $request->entry());
+        $update($this->viewer(), $found->setRelation('group', $group), $request->entry());
 
-        return $this->toWhereItWasSentFrom($request, $group, $now === null || $now->start_date->isSameDay($before) ? null : $now->start_date);
+        return $this->toWhereItWasSentFrom($request, $group);
     }
 
     /** One already gone is what was asked for: a second press, or another member's, is no error. */
@@ -153,20 +150,9 @@ class GroupCalendarController extends Controller
         ]);
     }
 
-    /** To the weeks and the calendar the form was sent from, or to the month of `$day` where those weeks do not reach it. */
-    private function toWhereItWasSentFrom(Request $request, Group $group, ?CarbonInterface $day = null): RedirectResponse
+    /** To the weeks and the calendar the form was sent from. */
+    private function toWhereItWasSentFrom(Request $request, Group $group): RedirectResponse
     {
-        $page = SameOriginReferer::or($request, route('group.calendar.show', $group));
-        [$path, $query] = [Str::before($page, '?'), []];
-        // The group's own page changes an entry too, and stays.
-        if ($day !== null && in_array($path, [route('group.calendar.show', $group), route('group.calendar.mine')], true)) {
-            parse_str((string) parse_url($page, PHP_URL_QUERY), $query);
-            $shown = CalendarWindow::of($query['month'] ?? null, $query['day'] ?? null);
-            if (! $day->betweenIncluded($shown->from, $shown->to)) {
-                $page = $path.'?day='.$day->format('Y-m-d');
-            }
-        }
-
-        return redirect($page, 303);
+        return redirect(SameOriginReferer::or($request, route('group.calendar.show', $group)), 303);
     }
 }

@@ -72,4 +72,20 @@ test('an entry comes back every week, and one of its days is taken out', async (
     await page.getByRole('alertdialog').getByRole('button', { name: 'Skip this day' }).click();
     await expect(page.locator('[data-day="2027-06-09"]')).toHaveAccessibleName(/Nothing planned/);
     await expect(page.locator('[data-day="2027-06-16"]')).toHaveAccessibleName(/Ringing/);
+
+    // Moved to Thursdays from a month it reaches, it is followed there and not to its first day.
+    const move = async (day: string, to: string) => {
+        await page.locator(`[data-day="${day}"]`).click();
+        await page.getByRole('listitem').getByRole('button', { name: /Ringing/ }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Edit' }).click();
+        await page.getByRole('dialog').getByLabel('Date').fill(to);
+        await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+    };
+    await page.goto(`/groups/${group}/calendar?month=2027-08`);
+    await move('2027-08-04', '2027-06-03');
+    await expect(page.locator('[data-day="2027-08-05"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-day="2027-08-05"]')).toHaveAccessibleName(/Ringing/);
+    // Out of the weeks shown, it is followed to its month.
+    await move('2027-08-05', '2027-10-07');
+    await expect(page.locator('[data-day="2027-10-07"]')).toHaveAttribute('aria-pressed', 'true');
 });

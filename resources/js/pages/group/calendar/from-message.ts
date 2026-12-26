@@ -29,26 +29,35 @@ export function draftFrom(body: string, written: string, today: string): { draft
     const exact = read.time !== null || /\d\s*月\s*\d/.test(words);
     const near = read.start <= addDays(written, FAR) || /\d{4}\s*[年/]/.test(words);
 
+    const offered = read.repeats === null && read.start > today && exact && near && !OFF.test(words);
+
     return {
-        draft: { ...draftOf(read.start), title: titleIn(words, read.title), end: read.end ?? (read.overnight ? addDays(read.start, 1) : read.start), time: read.time, endTime: read.endTime, repeats: read.repeats },
-        offered: read.repeats === null && read.start > today && exact && near && !OFF.test(words),
+        draft: { ...draftOf(read.start), title: offered ? titleIn(words, read.title) : '', end: read.end ?? (read.overnight ? addDays(read.start, 1) : read.start), time: read.time, endTime: read.endTime, repeats: read.repeats },
+        offered,
     };
 }
 
 /** Longer than a name of something planned. */
 const NAME = 24;
-/** Marks and endings of a sentence, which says something of the plan and does not name it. */
-const SENTENCE = /[。．！!？?\n]|(?:です|ます|でした|ました|ません|だって|らしい|ください|下さい|[てたよね])$/;
+/** Ends as a noun is written, with no mark in it that a sentence has. */
+const NOUN = /^[\p{L}\p{N}](?:(?![。、,.!?:;→\n]).)*[\p{Script=Han}\p{Script=Katakana}ー]$/u;
+/** Nouns that answer and do not name. */
+const ANSWER = /(?:了解|承知|大丈夫|変更|確認|希望|可能|不可|賛成|無理|欠席|遅刻)$|^(?:参加|予定|以降|以前|前後|頃)$/;
 
 /**
- * "1/16 12時 歯医者" names what is planned, once the day and time are out of it. A sentence of a talk seldom does,
- * so what is one, or closed over the gap they left, names nothing and the member writes the name.
+ * "1/16 12時 歯医者" names what is planned: a noun set apart after the day and time, with nothing before them. Anything
+ * else names nothing, and the member writes it: a part of a sentence would be saved unread.
  */
 function titleIn(words: string, left: string): string {
-    const name = left.replace(/^[にで]\s*/, '').replace(/\s*[はが]$/, '');
+    const said = words.trim();
+    if (!said.endsWith(left)) {
+        return '';
+    }
+    const before = said.charAt(said.length - left.length - 1);
+    // 12時に集合
+    const name = /[時分半\d]/.test(before) && left.startsWith('に') ? left.slice(1) : /\s/.test(before) ? left : '';
 
-    return name.length <= NAME && words.includes(name) && !SENTENCE.test(name) ? name : '';
+    return name.length <= NAME && NOUN.test(name) && !ANSWER.test(name) ? name : '';
 }
-
 
 const draftOf = (day: string): EntryDraft => ({ title: '', start: day, end: day, time: null, endTime: null, place: null, note: null, repeats: null, until: null });

@@ -33,7 +33,7 @@ interface Props {
     groupName: (id: number) => string;
     canWrite: (groupId: number) => boolean;
     /** An edit put the entry on another day. */
-    onMoved?: (day: string) => void;
+    onMoved?: (entry: Entry | undefined, start: string) => void;
     onClose: () => void;
 }
 
@@ -132,7 +132,7 @@ function EntryFacts({ entry, day, groupName, canWrite, onEdit, onDone }: { entry
 
 const RHYTHMS: Repeat[] = ['week', 'two_weeks', 'month_day', 'month_weekday', 'year'];
 
-function EntryForm({ shown, onUnsaved, onMoved, onDone }: { shown: Shown; onUnsaved: (unsaved: boolean) => void; onMoved?: (day: string) => void; onDone: () => void }) {
+function EntryForm({ shown, onUnsaved, onMoved, onDone }: { shown: Shown; onUnsaved: (unsaved: boolean) => void; onMoved?: (entry: Entry | undefined, start: string) => void; onDone: () => void }) {
     const t = useT();
     const when = useWhen();
     const from: EntryDraft = shown.kind === 'entry' ? shown.entry : shown.draft;
@@ -198,11 +198,11 @@ function EntryForm({ shown, onUnsaved, onMoved, onDone }: { shown: Shown; onUnsa
         form.post(shown.kind === 'entry' ? `/groups/${shown.entry.groupId}/calendar/${shown.entry.id}/edit` : `/groups/${shown.groupId}/calendar`, {
             preserveScroll: true,
             preserveState: true,
-            onSuccess: () => {
+            onSuccess: (page) => {
                 if (shown.kind === 'new') {
                     shown.onAdded(form.data.start);
                 } else if (form.data.start !== shown.entry.start) {
-                    onMoved?.(form.data.start);
+                    onMoved?.((page.props.entries as Entry[] | undefined)?.find((one) => one.id === shown.entry.id), form.data.start);
                 }
                 onDone();
             },
