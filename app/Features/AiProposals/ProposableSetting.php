@@ -80,7 +80,7 @@ final readonly class ProposableSetting
             SnsSettingKey::InsertTop2Markdown, SnsSettingKey::InsertTopMarkdown, SnsSettingKey::InsertBottom2Markdown,
             SnsSettingKey::InsertBottomMarkdown, SnsSettingKey::FooterBeforeMarkdown, SnsSettingKey::FooterAfterMarkdown,
             SnsSettingKey::ModernHtmlHead, SnsSettingKey::ModernHtmlBodyEnd,
-            SnsSettingKey::SurfaceMode, SnsSettingKey::ClassicTheme, SnsSettingKey::ModernHome, SnsSettingKey::HomeBlocks,
+            SnsSettingKey::SurfaceMode, SnsSettingKey::ClassicTheme, SnsSettingKey::ModernHome, SnsSettingKey::HomeBlocks, SnsSettingKey::SiteLook,
             SnsSettingKey::GadgetHomeLayout, SnsSettingKey::GadgetProfileLayout, SnsSettingKey::GadgetLoginLayout,
             SnsSettingKey::BrandColor, SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile, SnsSettingKey::BrandLogoWideFile,
             SnsSettingKey::BrandLogoWideDarkFile, SnsSettingKey::ClassicLogoFile, SnsSettingKey::BrandFaviconFile,

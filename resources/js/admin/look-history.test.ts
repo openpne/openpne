@@ -10,6 +10,7 @@ const stored = (part: Partial<Saved> = {}): Saved => ({
     notice: '',
     blocks: { issue: [{ id: 'talk', shown: true }], whats_new: [{ id: 'timeline', shown: true }] },
     loginMessage: '',
+    look: '',
     ...part,
 });
 const opened = (saved: Saved = stored()): History => ({ saved: fromSaved(saved), past: [], draft: fromSaved(saved), future: [], last: null });

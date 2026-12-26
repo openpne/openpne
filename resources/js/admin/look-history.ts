@@ -18,6 +18,8 @@ export interface Draft {
     notice: string;
     blocks: Record<HomePage, HomeBlock[]>;
     loginMessage: string;
+    /** The look an AI wrote, as pasted, or ''. */
+    look: string;
 }
 
 /** The settings as App\Admin\Look\LookScreen sends them. */
@@ -28,13 +30,14 @@ export const fromSaved = (saved: Saved): Draft => ({
     // As the textarea has them.
     notice: saved.notice.replaceAll('\r\n', '\n'),
     loginMessage: saved.loginMessage.replaceAll('\r\n', '\n'),
+    look: saved.look.replaceAll('\r\n', '\n'),
     logos: Object.fromEntries(Object.entries(saved.logos).map(([name, url]) => [name, url === null ? null : { url }])) as Draft['logos'],
 });
 
 /** Only what was changed, so a save leaves the rest as another administrator has set it since. */
 export function changesOf(draft: Draft, saved: Draft): Record<string, unknown> {
     const changes: Record<string, unknown> = {};
-    for (const name of ['color', 'makeIcon', 'home', 'notice', 'loginMessage'] as const) {
+    for (const name of ['color', 'makeIcon', 'home', 'notice', 'loginMessage', 'look'] as const) {
         if (draft[name] !== saved[name]) {
             changes[name] = draft[name];
         }

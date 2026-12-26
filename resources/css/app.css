@@ -57,10 +57,10 @@
        well. Asymmetric by mode: light = near-white raised, dark = darker-than-card recessed. */
     --color-field: var(--field);
     --color-field-border: var(--field-border);
-    /* Named radius scale (additive — leaves the raw rounded-md the rest of the app uses untouched). */
-    --radius-field: 0.5rem;
-    --radius-card: 0.875rem;
-    --radius-tile: 1.25rem;
+    /* The --look-* are a site's own (App\Support\SiteLook). Named radius scale (additive — leaves the raw rounded-md the rest of the app uses untouched). */
+    --radius-field: var(--look-field, 0.5rem);
+    --radius-card: var(--look-card, 0.875rem);
+    --radius-tile: var(--look-tile, 1.25rem);
     /* Two steps under text-xs; neither sets a line-height, so a site keeps the one it inherits. */
     --text-2xs: 0.6875rem;
     --text-3xs: 0.625rem;

@@ -12,6 +12,8 @@ export interface LookDraft {
     /** Null while the server has not printed the text as it stands. */
     notice: SiteNoticeBody | null | undefined;
     loginMessage: SiteNoticeBody | null | undefined;
+    /** The style of the look made by an AI; undefined while the server has not read it. */
+    css: string | undefined;
     dark: boolean;
     /** The `data-look` of the field being changed. */
     active: string | null;

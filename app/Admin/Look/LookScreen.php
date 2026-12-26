@@ -12,6 +12,7 @@ use App\Features\Home\HomeBlocks;
 use App\Services\SnsSettingService;
 use App\Support\BrandColor;
 use App\Support\FaviconFallback;
+use App\Support\SiteLook;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
 
@@ -79,6 +80,7 @@ final class LookScreen extends Screen
             'elsewhere' => SurfaceResolver::coexists()
                 ? ['note' => __('For the Modern screens. Classic has its own, set as gadgets.'), 'link' => AdminApp::link(Gadgets::class)]
                 : null,
+            'lookBrief' => SiteLook::brief(),
             'saved' => [
                 'color' => (string) $settings->get(SnsSettingKey::BrandColor),
                 'logos' => [...array_map($url, self::LOGOS), 'icon' => $url(SnsSettingKey::BrandFaviconFile)],
@@ -86,6 +88,7 @@ final class LookScreen extends Screen
                 'home' => $settings->get(SnsSettingKey::ModernHome)->value,
                 'notice' => (string) $settings->get(SnsSettingKey::HomeNotice),
                 'blocks' => HomeBlocks::parse((string) $settings->get(SnsSettingKey::HomeBlocks)),
+                'look' => (string) $settings->get(SnsSettingKey::SiteLook),
                 'loginMessage' => (string) $settings->get(SnsSettingKey::LoginMessage),
             ],
         ];

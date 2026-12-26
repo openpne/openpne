@@ -23,6 +23,7 @@ use App\Support\FaviconFallback;
 use App\Support\MarkdownText;
 use App\Support\ModernHome;
 use App\Support\ShellInsertions;
+use App\Support\SiteLook;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
 use Closure;
@@ -80,6 +81,7 @@ final class LookController extends Controller
         return response()->json([
             'notice' => self::printed(SnsSettingKey::HomeNotice, $request->string('notice')->value()),
             'loginMessage' => self::printed(SnsSettingKey::LoginMessage, $request->string('loginMessage')->value()),
+            'look' => ($look = $request->string('look')->value()) === '' ? ['css' => '', 'siteColor' => null, 'problems' => []] : SiteLook::read($look),
         ]);
     }
 
@@ -105,7 +107,7 @@ final class LookController extends Controller
         }
         $before = SettingsSnapshot::ofSettings([
             SnsSettingKey::BrandColor, ...array_values($pictures), SnsSettingKey::BrandFaviconFallback,
-            SnsSettingKey::ModernHome, SnsSettingKey::HomeNotice, SnsSettingKey::HomeBlocks, SnsSettingKey::LoginMessage,
+            SnsSettingKey::ModernHome, SnsSettingKey::HomeNotice, SnsSettingKey::HomeBlocks, SnsSettingKey::LoginMessage, SnsSettingKey::SiteLook,
         ]);
 
         $files = [];
@@ -119,7 +121,7 @@ final class LookController extends Controller
                 $files,
                 isset($values['makeIcon']) ? ((bool) $values['makeIcon'] ? FaviconFallback::Generated : FaviconFallback::None) : null,
                 static function () use ($values, $settings): void {
-                    foreach (['home' => SnsSettingKey::ModernHome, 'notice' => SnsSettingKey::HomeNotice, 'loginMessage' => SnsSettingKey::LoginMessage] as $name => $key) {
+                    foreach (['home' => SnsSettingKey::ModernHome, 'notice' => SnsSettingKey::HomeNotice, 'loginMessage' => SnsSettingKey::LoginMessage, 'look' => SnsSettingKey::SiteLook] as $name => $key) {
                         if (isset($values[$name])) {
                             $settings->put($key, $key->coerce($values[$name]));
                         }
@@ -166,6 +168,11 @@ final class LookController extends Controller
             'home' => ['sometimes', Rule::enum(ModernHome::class)],
             'notice' => $text(SnsSettingKey::HomeNotice),
             'loginMessage' => $text(SnsSettingKey::LoginMessage),
+            'look' => ['bail', ...$text(SnsSettingKey::SiteLook), static function (string $attribute, mixed $value, Closure $fail): void {
+                if (is_string($value) && $value !== '' && SiteLook::read($value)['problems'] !== []) {
+                    $fail(__('The look made by an AI has problems. Paste a corrected one, or take it away.'));
+                }
+            }],
             'blocks' => ['sometimes', 'array:'.implode(',', array_keys(HomeBlocks::SHIPPED))],
             'blocks.*' => ['array'],
             'blocks.*.*' => ['array:id,shown'],
