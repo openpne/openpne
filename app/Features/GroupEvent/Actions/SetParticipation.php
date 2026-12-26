@@ -71,18 +71,12 @@ class SetParticipation
             throw new GroupEventActionException(GroupEventActionFailure::EventExpired);
         }
 
-        if (! $joining) {
-            $event->participants()->detach($member);
-
-            return true;
-        }
-
-        if (EventWaitingList::isFullFor($event, $member)) {
+        if ($joining && EventWaitingList::isFullFor($event, $member)) {
             throw new GroupEventActionException(GroupEventActionFailure::EventAtCapacity);
         }
 
-        $event->participants()->attach($member);
-        // By its id: a delete that finds nothing would lock the gap where the next member goes on the list.
+        $joining ? $event->participants()->attach($member) : $event->participants()->detach($member);
+        // Also on a cancellation, as a release without the list lets a member join and stay on it. By its id: a delete that finds nothing would lock the gap where the next member goes on the list.
         GroupEventWait::query()->whereKey(GroupEventWait::query()->where('group_event_id', $event->getKey())->where('member_id', $member->getKey())->pluck('id'))->delete();
 
         return true;

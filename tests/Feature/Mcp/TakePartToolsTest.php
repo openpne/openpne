@@ -328,7 +328,7 @@ class TakePartToolsTest extends McpTestCase
         $listed = fn (bool $waiting): TestResponse => OpenPneServer::tool(ListEventsTool::class, [])->assertStructuredContent(fn ($json) => $json->where('events.0.waiting', $waiting)->etc());
 
         $say(['participating' => true, 'wait_if_full' => true])->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => false, 'waitingPosition' => 1, 'participantCount' => 1]);
-        $read()->assertStructuredContent(fn ($json) => $json->where('event.waitingPosition', 1)->where('event.waitingCount', 1)->etc());
+        $read()->assertStructuredContent(fn ($json) => $json->where('event.waitingPosition', 1)->where('event.waitingCount', 1)->has('event.waitingMembers', 1)->etc());
         $listed(true);
 
         $say(['participating' => false])->assertStructuredContent(fn ($json) => $json->where('waitingPosition', null)->etc());

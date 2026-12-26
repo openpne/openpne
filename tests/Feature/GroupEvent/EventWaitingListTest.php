@@ -261,6 +261,41 @@ class EventWaitingListTest extends TestCase
         $this->assertSame(['Aki'], $this->in());
     }
 
+    public function test_one_who_is_back_in_turn_joins_by_the_button_with_a_comment_on_classic(): void
+    {
+        $aki = $this->waiter('Aki');
+        app(QuitGroup::class)($aki, $this->group);
+        app(SetParticipation::class)($this->first, $this->event, false);
+        GroupMember::factory()->create(['group_id' => $this->group->getKey(), 'member_id' => $aki->getKey()]);
+
+        $this->actingAs($aki)->post(route('group.events.comment.store', $this->event), ['body' => 'I come!', 'participate' => '1'])->assertSessionHas('status', 'You joined the event.');
+
+        $this->assertSame(['Aki'], $this->in());
+    }
+
+    /** As the withdrawal of a participant, which does not wait for the event's lock, ends in the middle of the press. */
+    public function test_a_place_that_came_free_while_the_first_went_on_the_list_is_theirs(): void
+    {
+        $aki = $this->member('Aki');
+        GroupEventWait::created(function (): void {
+            GroupEventMember::query()->where('group_event_id', $this->event->getKey())->delete();
+        });
+
+        $this->assertTrue(app(SetWaiting::class)($aki, $this->event, true));
+
+        $this->assertSame(['Aki'], $this->in());
+    }
+
+    public function test_one_who_joined_on_a_release_without_the_list_can_cancel(): void
+    {
+        GroupEventWait::query()->create(['group_event_id' => $this->event->getKey(), 'member_id' => $this->first->getKey()]);
+        $this->waiter('Aki');
+
+        app(SetParticipation::class)($this->first, $this->event, false);
+
+        $this->assertSame(['Aki'], $this->in());
+    }
+
     /** A site that went back to a release without the list, and on again. */
     public function test_one_who_is_in_already_gets_no_second_place(): void
     {

@@ -1856,7 +1856,7 @@ One page of your direct-message conversation with a member, oldest message first
 
 **Read an event**
 
-One group event — when and where it is held, its deadline and capacity, its whole body as plain text, who takes part, how many wait for a place, and one page of its comments, oldest first. While hasMoreComments is true, read on by handing lastEventCommentId back as after_event_comment_id. set-event-participation joins or cancels, where you have it.
+One group event — when and where it is held, its deadline and capacity, its whole body as plain text, who takes part, who waits for a place, and one page of its comments, oldest first. While hasMoreComments is true, read on by handing lastEventCommentId back as after_event_comment_id. set-event-participation joins or cancels, where you have it.
 
 - Abilities: `mcp:read`
 - Feature switches: `group`, `groupEvent`
@@ -1904,6 +1904,10 @@ One group event — when and where it is held, its deadline and capacity, its wh
   - `waitingCount` (integer): How many wait for a place in this full event.
   - `waitingPosition` (integer or null): Your turn on that waiting list, from 1; null when you do not wait.
   - `participants` (array of objects): In the order they joined.
+    - `memberId` (integer)
+    - `name` (string)
+    - `isAi` (boolean)
+  - `waitingMembers` (array of objects): Who waits for a place, the next in turn first.
     - `memberId` (integer)
     - `name` (string)
     - `isAi` (boolean)
@@ -1956,7 +1960,7 @@ One group event — when and where it is held, its deadline and capacity, its wh
 ### Limits
 
 - Comments per page: 20
-- Names in participants, the count being exact: 100
+- Names in participants and in waitingMembers, the count being exact: 100
 
 ## `read-event-images`
 
@@ -2751,7 +2755,7 @@ Send one sticker as you: as a comment on a diary, a topic, an event or a timelin
 
 **Join an event or cancel**
 
-Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and take part without being asked again when a place opens on your turn. Canceling takes you off it too. Asking for what already stands changes nothing.
+Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. Asking for what already stands changes nothing.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupEvent`

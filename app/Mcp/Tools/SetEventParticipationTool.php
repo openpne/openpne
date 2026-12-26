@@ -29,7 +29,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('set-event-participation')]
 #[Title('Join an event or cancel')]
-#[Description('Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and take part without being asked again when a place opens on your turn. Canceling takes you off it too. Asking for what already stands changes nothing.')]
+#[Description('Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. Asking for what already stands changes nothing.')]
 #[IsIdempotent]
 #[IsDestructive(false)]
 #[Writes]

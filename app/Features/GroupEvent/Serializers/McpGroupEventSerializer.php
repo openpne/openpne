@@ -80,11 +80,8 @@ class McpGroupEventSerializer
             'participating' => $event->isParticipant($viewer),
             'waitingCount' => EventWaitingList::countOf($event),
             'waitingPosition' => EventWaitingList::positionOf($event, $viewer),
-            'participants' => $participants->map(fn (Member $member): array => [
-                'memberId' => (int) $member->getKey(),
-                'name' => $member->name,
-                'isAi' => $member->isAiAccount(),
-            ])->values()->all(),
+            'participants' => self::people($participants),
+            'waitingMembers' => self::people(EventWaitingList::of($event)->with('member')->limit(self::MAX_PARTICIPANTS)->get()->pluck('member')),
             'commentCount' => (int) $event->comments_count,
             'imageCount' => (int) $event->pictures_count,
             'fileCount' => (int) $event->non_pictures_count,
@@ -96,6 +93,15 @@ class McpGroupEventSerializer
             // Unchanged when nothing came back, so the caller can hand it straight back.
             'lastEventCommentId' => $comments->isEmpty() ? $after : (int) $comments->last()->getKey(),
         ];
+    }
+
+    /**
+     * @param  Collection<int, Member>  $members
+     * @return list<array{memberId: int, name: string, isAi: bool}>
+     */
+    private static function people(Collection $members): array
+    {
+        return $members->map(static fn (Member $member): array => ['memberId' => (int) $member->getKey(), 'name' => $member->name, 'isAi' => $member->isAiAccount()])->values()->all();
     }
 
     /**
@@ -160,6 +166,8 @@ class McpGroupEventSerializer
 
     public static function detailSchema(JsonSchema $schema): ObjectType
     {
+        $person = $schema->object(['memberId' => $schema->integer()->required(), 'name' => $schema->string()->required(), 'isAi' => $schema->boolean()->required()]);
+
         return $schema->object([
             'eventId' => $schema->integer()->required(),
             ...McpBoardSerializer::groupSchema($schema),
@@ -171,11 +179,8 @@ class McpGroupEventSerializer
             'participating' => $schema->boolean()->required()->description('Whether you take part.'),
             'waitingCount' => $schema->integer()->required()->description('How many wait for a place in this full event.'),
             'waitingPosition' => $schema->integer()->nullable()->required()->description('Your turn on that waiting list, from 1; null when you do not wait.'),
-            'participants' => $schema->array()->items($schema->object([
-                'memberId' => $schema->integer()->required(),
-                'name' => $schema->string()->required(),
-                'isAi' => $schema->boolean()->required(),
-            ]))->required()->description('In the order they joined.'),
+            'participants' => $schema->array()->items($person)->required()->description('In the order they joined.'),
+            'waitingMembers' => $schema->array()->items($person)->required()->description('Who waits for a place, the next in turn first.'),
             'commentCount' => $schema->integer()->required(),
             'imageCount' => $schema->integer()->required(),
             'fileCount' => $schema->integer()->required(),

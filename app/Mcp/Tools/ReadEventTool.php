@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('read-event')]
 #[Title('Read an event')]
-#[Description('One group event — when and where it is held, its deadline and capacity, its whole body as plain text, who takes part, how many wait for a place, and one page of its comments, oldest first. While hasMoreComments is true, read on by handing lastEventCommentId back as after_event_comment_id. set-event-participation joins or cancels, where you have it.')]
+#[Description('One group event — when and where it is held, its deadline and capacity, its whole body as plain text, who takes part, who waits for a place, and one page of its comments, oldest first. While hasMoreComments is true, read on by handing lastEventCommentId back as after_event_comment_id. set-event-participation joins or cancels, where you have it.')]
 #[IsReadOnly]
 class ReadEventTool extends GroupEventTool
 {
@@ -66,7 +66,7 @@ class ReadEventTool extends GroupEventTool
     {
         return [
             'Comments per page' => GroupEventCommentThread::SIZE,
-            'Names in participants, the count being exact' => McpGroupEventSerializer::MAX_PARTICIPANTS,
+            'Names in participants and in waitingMembers, the count being exact' => McpGroupEventSerializer::MAX_PARTICIPANTS,
         ];
     }
 

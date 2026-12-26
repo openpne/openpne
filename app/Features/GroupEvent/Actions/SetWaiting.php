@@ -53,6 +53,9 @@ class SetWaiting
 
         if ($change !== null) {
             event($change);
+        } else {
+            // A withdrawal does not take the event's lock: one that ended meanwhile found nobody on the list.
+            $this->waiting->fill($id);
         }
 
         return $event->isParticipant($member);
