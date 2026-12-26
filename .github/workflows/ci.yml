@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Every lane, once a day on main. Started by hand on a branch, every lane runs there.
+  schedule:
+    - cron: '23 19 * * *'
+  workflow_dispatch:
   workflow_call:
     inputs:
       ref:
@@ -15,9 +19,10 @@ permissions:
   contents: read
 
 # A called run has the caller's ref (main), so it takes a group of its own: sharing main's would
-# let a merge to main and a release in progress cancel one another.
+# let a merge to main and a release in progress cancel one another. So do the daily run and one started
+# by hand: a merge would otherwise take the place of a daily run that waits.
 concurrency:
-  group: ci-${{ inputs.ref || github.ref }}
+  group: ci-${{ inputs.ref || (contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && format('full-{0}', github.ref)) || github.ref }}
   cancel-in-progress: ${{ inputs.ref == '' && github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -30,6 +35,11 @@ jobs:
   # docs/mcp-tools.md, which a test compares with what the MCP tools generate,
   # docs/upgrading-from-openpne3.md, whose commands a test runs in the MySQL lane, and
   # docs/updating-with-an-agent.md, whose commands the modified-site job runs.
+  #
+  # A change to code runs the lanes with `code`: MySQL, lint, frontend, browser and the released
+  # migrations. The others, with `full`, find little that MySQL does not, so they run once a day on main,
+  # for a release, by hand, and on a change to what only they test: the workflows and their scripts, the
+  # imgproxy image, the sample of a modified site, and the two guides whose commands they run.
   # On an unknown base (first push / force-push) or no diff, fall back to running the full CI.
   #
   # NOTE: the required-checks set must include this "Detect changed paths" job, not just the lanes:
@@ -41,6 +51,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.detect.outputs.code }}
+      full: ${{ steps.detect.outputs.full }}
       imgproxy: ${{ steps.imgproxy.outputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,40 +68,39 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [ -n "$CALLED_FOR" ]; then
-            echo "called for $CALLED_FOR; running full CI"
-            echo "code=true" >> "$GITHUB_OUTPUT"
+          decide() {
+            echo "$3"
+            printf 'code=%s\nfull=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"
             exit 0
-          fi
+          }
           docs_re='(^|/)[^/]+\.md$|^docs/|^LICENSE$'
+          read_by_tests_re='^docs/(mcp-tools|upgrading-from-openpne3)\.md$'
+          full_re='^\.github/(workflows|scripts)/|^docker-compose\.yml$|^tests/modified-site/|^docs/(installing-on-a-shared-host|updating-with-an-agent)\.md$'
 
-          if [ "$EVENT" = "pull_request" ]; then
-            base="${BASE_SHA:-}"
-          else
-            base="${BEFORE_SHA:-}"
-          fi
+          [ -z "$CALLED_FOR" ] || decide true true "called for $CALLED_FOR; running full CI"
+          case "$EVENT" in
+            pull_request) base="${BASE_SHA:-}" ;;
+            push) base="${BEFORE_SHA:-}" ;;
+            *) decide true true "$EVENT; running full CI" ;;
+          esac
 
           # Never skip on uncertainty: unknown/absent base => run the full CI.
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
-            echo "base commit unavailable; running full CI"
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            exit 0
+            decide true true "base commit unavailable; running full CI"
           fi
 
           files="$(git diff --name-only "$base" "$HEAD_SHA")"
           echo "changed files:"
           printf '%s\n' "$files"
 
-          if [ -z "$files" ]; then
-            echo "no changed files; running full CI"
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          elif printf '%s\n' "$files" | grep -qvE "$docs_re" || printf '%s\n' "$files" | grep -qxF -e docs/installing-on-a-shared-host.md -e docs/mcp-tools.md -e docs/upgrading-from-openpne3.md -e docs/updating-with-an-agent.md; then
-            echo "non-docs change detected; running code lanes"
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "docs-only change; skipping code lanes"
-            echo "code=false" >> "$GITHUB_OUTPUT"
+          [ -n "$files" ] || decide true true "no changed files; running full CI"
+          if grep -qE "$full_re" <<< "$files"; then
+            decide true true "a change to what only the daily lanes test; running full CI"
           fi
+          if grep -qvE "$docs_re" <<< "$files" || grep -qE "$read_by_tests_re" <<< "$files"; then
+            decide true false "non-docs change detected; running code lanes"
+          fi
+          decide false false "docs-only change; skipping code lanes"
 
       # Dependabot bumps the image in docker-compose.yml and not one named here, so the lane that tests
       # it reads it from there.
@@ -109,7 +119,7 @@ jobs:
   test-sqlite:
     name: Test (PHP 8.5, sqlite)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     env:
       DB_CONNECTION: sqlite
@@ -136,7 +146,7 @@ jobs:
   test-sqlite-php86:
     name: Test (PHP 8.6, sqlite)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     env:
       DB_CONNECTION: sqlite
@@ -166,7 +176,7 @@ jobs:
   test-sqlite-floor:
     name: Test (PHP 8.5, sqlite 3.26)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -238,7 +248,7 @@ jobs:
   test-imgproxy:
     name: Test (PHP 8.5, imgproxy)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     services:
       imgproxy:
@@ -409,7 +419,7 @@ jobs:
   mariadb-shard:
     name: mariadb shard ${{ matrix.shard }}
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -510,13 +520,13 @@ jobs:
       - name: Aggregate mariadb shard results
         env:
           CHANGES: ${{ needs.changes.result }}
-          CODE: ${{ needs.changes.outputs.code }}
+          FULL: ${{ needs.changes.outputs.full }}
           SHARDS: ${{ needs.mariadb-shard.result }}
         run: |
           set -euo pipefail
-          case "$CODE" in true | false) ;; *) echo "::error::invalid changes.code output '$CODE'"; exit 1 ;; esac
+          case "$FULL" in true | false) ;; *) echo "::error::invalid changes.full output '$FULL'"; exit 1 ;; esac
           [ "$CHANGES" = success ] || { echo "::error::changes detector did not succeed ($CHANGES)"; exit 1; }
-          if [ "$CODE" != true ]; then echo "docs-only change; mariadb shards skipped; reporting success"; exit 0; fi
+          if [ "$FULL" != true ]; then echo "mariadb shards run once a day; skipped here; reporting success"; exit 0; fi
           [ "$SHARDS" = success ] || { echo "::error::mariadb shard(s) did not succeed ($SHARDS)"; exit 1; }
           echo "all mariadb shards passed"
 
@@ -530,6 +540,7 @@ jobs:
     uses: ./.github/workflows/release-compat.yml
     with:
       onto: ${{ github.base_ref }}
+      rehearse: ${{ needs.changes.outputs.full == 'true' }}
 
   # .github/scripts/release-archive.sh on PHP 8.5's latest patch, its install checked against 8.5.0 (the
   # oldest a site may run) by the lock's platform-overrides, then the archive installed on 8.6 too. The
@@ -538,7 +549,7 @@ jobs:
   release-archive:
     name: Release archive (build + install)
     needs: changes
-    if: needs.changes.outputs.code == 'true' && inputs.ref == ''
+    if: needs.changes.outputs.full == 'true' && inputs.ref == ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -631,7 +642,7 @@ jobs:
   modified-site:
     name: Update of a modified site
     needs: changes
-    if: needs.changes.outputs.code == 'true' && inputs.ref == ''
+    if: needs.changes.outputs.full == 'true' && inputs.ref == ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -660,7 +671,7 @@ jobs:
     name: Release and audit scripts
     needs: changes
     # A release runs main's scripts, which main's own run has tested.
-    if: needs.changes.outputs.code == 'true' && inputs.ref == ''
+    if: needs.changes.outputs.full == 'true' && inputs.ref == ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
