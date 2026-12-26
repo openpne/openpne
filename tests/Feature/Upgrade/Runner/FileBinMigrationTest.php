@@ -11,9 +11,9 @@ use App\Upgrade\Runner\RunOptions;
 use App\Upgrade\Runner\RunReport;
 use App\Upgrade\Runner\UpgradeRunner;
 use App\Upgrade\UpgradeStep;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\ParallelTesting;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /**
@@ -22,7 +22,7 @@ use Tests\TestCase;
  */
 class FileBinMigrationTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     private const BLOB = "\x00\x01\x02\xff\xfeGIF89a binary\x00payload\xed";
 

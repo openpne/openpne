@@ -6,16 +6,16 @@ namespace Tests\Feature\Migrations;
 
 use App\Console\Commands\SetupCommand;
 use App\Models\Member;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /** DatabaseMigrations rather than RefreshDatabase: MySQL's DDL would commit the test's transaction. */
 class DropAdminUsersTablesTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     private const MIGRATION = '2026_12_06_000001_drop_admin_users_tables.php';
 

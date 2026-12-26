@@ -106,6 +106,9 @@ abstract class TestCase extends BaseTestCase
 
         $this->withoutVite();
 
+        // A refused login otherwise takes 200 ms, so that its time tells nothing of the account.
+        config(['auth.timebox_duration' => 0]);
+
         // Every raster upload publishes a canonical, so the cache disk is faked for the whole suite.
         Storage::fake('image_cache');
 

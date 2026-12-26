@@ -14,10 +14,10 @@ use App\Support\Database\IdentifierCollation;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /**
@@ -26,7 +26,7 @@ use Tests\TestCase;
  */
 class ConvertTextColumnsToBinaryCollationTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     private const MIGRATION = '2026_11_19_000001_convert_text_columns_to_binary_collation.php';
 

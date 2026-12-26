@@ -5,12 +5,12 @@ namespace Tests\Feature\Upgrade;
 use App\Models\Diary;
 use App\Models\Member;
 use App\Upgrade\SourceSchema;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /**
@@ -21,7 +21,7 @@ use Tests\TestCase;
 class UpgradeGuideCommandsTest extends TestCase
 {
     // The run drops and rewires file_bin, which a truncating reset cannot undo.
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     private const GUIDE = 'docs/upgrading-from-openpne3.md';
 

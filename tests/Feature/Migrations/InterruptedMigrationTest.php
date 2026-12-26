@@ -6,10 +6,10 @@ namespace Tests\Feature\Migrations;
 
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 use Throwable;
 
@@ -23,7 +23,7 @@ use Throwable;
 class InterruptedMigrationTest extends TestCase
 {
     // Not RefreshDatabase: the DDL commits on MySQL.
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     /** Those up to this one were released before the test was written, and a released migration is not edited. It may move up at a release, which only saves time. */
     private const RELEASED = '2026_12_24_000006_create_polls_tables';
