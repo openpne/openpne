@@ -30,6 +30,7 @@ class TimeOrderTiebreakTest extends TestCase
      */
     private const COMPOSITE_TAILS = [
         'app/Features/Friend/Queries/ListFriends.php' => '/->orderByPivot\(\'friend_id\'/',
+        'app/Features/Member/Queries/NamedMembers.php' => '/->orderByDesc\(\'friendships\.friend_id\'\)/',
         'app/Features/Friend/Queries/ListPendingRequests.php' => ['/->orderByPivot\(\'target_id\'/', '/->orderByPivot\(\'requester_id\'/'],
         'app/Features/Block/Queries/ListBlocks.php' => '/->orderByPivot\(\'blocked_id\'/',
         'app/Features/Group/Queries/ListPendingMembers.php' => '/->orderByPivot\(\'member_id\'/',

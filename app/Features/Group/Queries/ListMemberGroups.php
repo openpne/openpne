@@ -14,10 +14,13 @@ class ListMemberGroups
 {
     public const PER_PAGE = 20;
 
-    /** @return LengthAwarePaginator<int, Group> */
-    public function __invoke(Member $member, int $perPage = self::PER_PAGE): LengthAwarePaginator
+    /**
+     * @param  int|null  $page  null for the HTTP request's own
+     * @return LengthAwarePaginator<int, Group>
+     */
+    public function __invoke(Member $member, int $perPage = self::PER_PAGE, ?int $page = null): LengthAwarePaginator
     {
-        $page = $this->query($member)->paginate($perPage);
+        $page = $this->query($member)->paginate($perPage, page: $page);
         CountAfterCut::load($page->getCollection(), 'members');
 
         return $page;

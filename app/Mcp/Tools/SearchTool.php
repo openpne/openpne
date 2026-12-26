@@ -28,7 +28,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('search')]
 #[Title('Search the site')]
-#[Description('Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, groups by name, the talk of the groups you have joined, and your own direct messages. Every word of the keyword has to be there. Comments, replies and what a poll asks are not looked through. Read what you found with the kind\'s own tool; a talk message with read-talk-messages, a direct message with read-direct-messages.')]
+#[Description('Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, groups by name, the talk of the groups you have joined, and your own direct messages. Every word of the keyword has to be there. Comments, replies and what a poll asks are not looked through, nor are diaries for friends only and your own private ones: list-member-diaries takes a keyword for those of one member. What a group says of itself, such as its rules or its fee, is in read-group. To find a member, use list-members. Read what you found with the kind\'s own tool; a talk message with read-talk-messages, with its groupId and mode=around, and a direct message with read-direct-messages, with its conversationMemberId and mode=around. An excerpt is a few words: read the whole before you answer from it.')]
 #[IsReadOnly]
 #[AsMember]
 #[Spends(MemberBudget::Search)]

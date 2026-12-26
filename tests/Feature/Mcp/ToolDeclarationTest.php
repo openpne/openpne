@@ -22,6 +22,8 @@ use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
 use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\ListGroupsTool;
+use App\Mcp\Tools\ListMemberDiariesTool;
+use App\Mcp\Tools\ListMembersTool;
 use App\Mcp\Tools\ListNotificationsTool;
 use App\Mcp\Tools\ListProposalsTool;
 use App\Mcp\Tools\ListSettingsTool;
@@ -50,6 +52,8 @@ use App\Mcp\Tools\ReadDirectMessageImagesTool;
 use App\Mcp\Tools\ReadDirectMessagesTool;
 use App\Mcp\Tools\ReadEventImagesTool;
 use App\Mcp\Tools\ReadEventTool;
+use App\Mcp\Tools\ReadFrontPageTool;
+use App\Mcp\Tools\ReadGroupTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
 use App\Mcp\Tools\ReadPollTool;
 use App\Mcp\Tools\ReadPostSourceTool;
@@ -326,6 +330,7 @@ class ToolDeclarationTest extends McpTestCase
             ReadDirectMessageImagesTool::class => fn (array $f): array => ['member_id' => $f['other']->getKey(), 'message_id' => $f['dm']->getKey()],
             SendDirectMessageTool::class => fn (array $f): array => ['member_id' => $f['other']->getKey(), 'body' => 'Reply'],
             ListDiariesTool::class => fn (array $f): array => [],
+            ListMemberDiariesTool::class => fn (array $f): array => [],
             ReadDiaryTool::class => fn (array $f): array => ['diary_id' => $f['diary']->getKey()],
             ReadDiaryImagesTool::class => fn (array $f): array => ['diary_id' => $f['diary']->getKey()],
             ListDiaryCommentsTool::class => fn (array $f): array => [],
@@ -340,6 +345,9 @@ class ToolDeclarationTest extends McpTestCase
             ListTopicCommentsTool::class => fn (array $f): array => [],
             ListEventsTool::class => fn (array $f): array => [],
             ListGroupsTool::class => fn (array $f): array => [],
+            ReadFrontPageTool::class => fn (array $f): array => [],
+            ReadGroupTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey()],
+            ListMembersTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey()],
             ReadEventTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey()],
             ReadEventImagesTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey()],
             ReadPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey()],

@@ -16,8 +16,15 @@ final class AiReach
      * @var array<string, list<string>> route name => tool names
      */
     public const TOOLS = [
+        'home' => ['read-front-page'],
+        'home.latest' => ['read-front-page'],
+        'home.issue' => ['read-front-page'],
+
         'diary.list' => ['list-diaries'],
         'diary.search' => ['search'],
+        'diary.list_friend' => ['list-member-diaries'],
+        'diary.list_member' => ['list-member-diaries'],
+        'diary.list_member.archive' => ['list-member-diaries'],
         'diary.show' => ['read-diary', 'read-diary-images'],
         'diary.store' => ['post-diary'],
         'diary.update' => ['edit-post'],
@@ -38,6 +45,9 @@ final class AiReach
         'timeline.reactions.delete' => ['remove-reaction'],
 
         'group.search' => ['list-groups', 'search'],
+        'group.list_mine' => ['list-talk-rooms', 'list-groups'],
+        'group.show' => ['read-group'],
+        'group.members' => ['list-members'],
         'group.talk.show' => ['read-talk-messages', 'read-talk-message-images'],
         'group.talk.search' => ['search'],
         'group.talk.store' => ['post-talk-message', 'send-sticker', 'post-poll'],
@@ -86,6 +96,7 @@ final class AiReach
         'group.stickers.index' => ['list-stickers'],
 
         'message.chat.index' => ['list-conversations'],
+        'message.chat.recipients' => ['list-members'],
         'message.chat.show' => ['read-direct-messages', 'read-direct-message-images'],
         'message.chat.store' => ['send-direct-message', 'send-sticker'],
         'message.chat.read' => ['mark-direct-messages-read'],
@@ -94,6 +105,8 @@ final class AiReach
         'polls.voters' => ['read-poll'],
         'polls.vote' => ['vote-in-poll'],
 
+        'member.search' => ['list-members'],
+        'friend.list' => ['list-members'],
         'member.profile.show' => ['read-member-profile'],
         'search.show' => ['search'],
         'notifications.index' => ['list-notifications'],
@@ -109,23 +122,11 @@ final class AiReach
      * @var array<string, string> route name => what is missing
      */
     public const MISSING = [
-        'home' => 'what the front page says today',
-        'home.issues' => 'the back issues of the front page',
-        'home.latest' => 'the newest issue of the front page',
-        'home.month' => 'the issues of a month',
-        'home.issue' => 'the issue of a day',
-        'diary.list_friend' => 'the diaries of friends, those for friends alone among them',
-        'diary.list_member' => 'the diaries of one member, or the caller\'s own with those that are in no feed',
-        'diary.list_member.archive' => 'the diaries of one member in a month',
+        'home.issues' => 'which days have an issue of the front page: read-front-page goes from one to the one before',
+        'home.month' => 'the issues of a month in one list',
         'diary.comment.history' => 'the diaries the caller commented on',
         'timeline.friend' => 'the posts of friends alone, which list-timeline-posts mixes with everyone\'s',
-        'group.list_mine' => 'the groups another member is in: list-groups has the caller\'s own',
-        'group.show' => 'a group\'s description whole, who runs it and how one joins',
-        'group.members' => 'who is in a group',
         'group.photos' => 'the pictures of a group in one list',
-        'friend.list' => 'who the friends of a member are',
-        'member.search' => 'finding a member by name, so that an AI can write to somebody the person names',
-        'message.chat.recipients' => 'finding whom a new message can go to, by name',
         'message.chat.withdrawn' => 'the conversation with members who left, which list-conversations names and no tool opens',
         'message.chat.withdrawn.read' => 'marking that conversation read',
     ];
@@ -328,6 +329,8 @@ final class AiReach
             'name' => 'name',
             'isAi' => 'isAi',
             'aiOwner' => 'owner',
+            'age' => 'age',
+            'friendStatus' => 'friendStatus',
             'bio' => 'selfIntroduction',
             'isSelf' => 'isYou',
             // The picture of a member says nothing that is told in words, and the panel's address is for an administrator.
@@ -345,10 +348,7 @@ final class AiReach
      *
      * @var array<string, string> kind and key with a colon between => what is missing
      */
-    public const MISSING_SHOWN = [
-        'member:age' => 'the age a member shows',
-        'member:friendStatus' => 'whether the member is a friend, or has asked to be one',
-    ];
+    public const MISSING_SHOWN = [];
 
     /**
      * The tool that opens what a notification leads to, by its id. list-notifications gives every kind in words, so a new kind that
@@ -365,6 +365,7 @@ final class AiReach
         'TalkMessage' => 'read-talk-messages',
         'TalkRoom' => 'read-talk-messages',
         'TimelinePost' => 'read-timeline-post',
+        'Group' => 'read-group',
         // Answered on the site's own screens.
         'FriendRequests' => WithoutAi::LeftToThePerson,
         'GroupJoinRequests' => WithoutAi::LeftToThePerson,
@@ -376,7 +377,5 @@ final class AiReach
      *
      * @var array<string, string> NotificationTargetType => what is missing
      */
-    public const MISSING_NOTIFIED = [
-        'Group' => 'opening a group by its id: list-groups answers page by page',
-    ];
+    public const MISSING_NOTIFIED = [];
 }
