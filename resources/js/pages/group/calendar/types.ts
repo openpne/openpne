@@ -1,4 +1,4 @@
-import type { MemberRef } from '../../community/types';
+import type { MemberRef, OwnPart } from '../../community/types';
 
 /** App\Features\GroupCalendar\Repeat: the first day says which weekday, or which day of the month. */
 export type Repeat = 'week' | 'two_weeks' | 'month_day' | 'month_weekday' | 'year';
@@ -35,6 +35,7 @@ export interface CalendarEvent {
     start: string;
     time: string | null;
     place: string | null;
+    part: OwnPart | null;
 }
 
 export interface CalendarGroup {
@@ -66,4 +67,6 @@ export interface Item {
     /** null for an event, which has a page of its own. */
     entry: Entry | null;
     eventId: number | null;
+    /** What the viewer has in the event; null for an entry, which has no roster. */
+    part: OwnPart | null;
 }

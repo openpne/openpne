@@ -12,7 +12,8 @@ a time, a place and a note. It notifies nobody and has no page.
 
 **The calendar shows both.** An event is read from `group_events` and drawn beside the entries, never copied, so
 an event moved to another day moves here. It opens its own page and is changed there. With the event unit
-off, the entries stand alone.
+off, the entries stand alone. An event the reader takes part in or waits for is marked, here and in the lists of events
+([`OwnEventParts`](../../app/Features/GroupEvent/OwnEventParts.php)); an entry has no roster, so it never is.
 
 ## It belongs to the group
 
@@ -65,8 +66,9 @@ them, so a third Wednesday needs no field of its own. The 31st falls on the last
 Feb 28. One time has to be over before the next begins. It is one row: the server works out the days for the weeks shown
 (`GroupCalendarEntry::daysWithin()`), and an entry reaches the page once, with the list of `days` it begins on.
 
-**A single day can be taken out, not changed.** `skipped_days` holds the days it leaves out; a practice that moves for once is
-a day skipped and an entry added. A change is made to all its days, the past ones too, which the form says; to go on otherwise
+**A single day can be taken out or changed.** `skipped_days` holds the days it leaves out. A practice that moves for once is
+a day skipped and an entry of its own in its place, made in one go ([`ChangeCalendarDay`](../../app/Features/GroupCalendar/Actions/ChangeCalendarDay.php)); nothing ties the two
+together afterwards, which the form says. A day already taken out is refused, or a second press would put it there twice. Any other change is made to all its days, the past ones too, which the form says; to go on otherwise
 from some day, the old one is given an end (`repeats_until`) and a new one is begun. Moving the first day or changing the
 rhythm brings skipped days back, as they were days of the old one. With its last day skipped the entry is deleted, and an end that would leave it no day is refused. The table shows at most 500 repeating entries beside the
 500 others.

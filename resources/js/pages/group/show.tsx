@@ -252,6 +252,7 @@ export default function GroupShow() {
                                 ),
                                 commentCount: event.commentCount,
                                 participantCount: event.participantCount,
+                                part: event.part,
                             }))}
                         />
                     )}

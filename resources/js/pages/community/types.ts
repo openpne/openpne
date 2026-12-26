@@ -154,6 +154,9 @@ export interface TopicThread {
 export type EventComment = TopicComment;
 export type EventThread = TopicThread;
 
+/** What the viewer has in an event of a list. */
+export type OwnPart = 'in' | 'waiting';
+
 export interface EventSummary {
     id: number;
     name: string;
@@ -163,6 +166,7 @@ export interface EventSummary {
     bumpedAt: string; // ISO 8601: the last comment's instant, or the post's when there is none
     openDate: string; // Y-m-d civil date, no instant — format with civilDate, never as an instant
     openTime: string | null; // H:i on the site's clock
+    part: OwnPart | null;
 }
 
 export interface EventDetail extends CarriesCards {

@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useDateFormat } from '@/lib/use-date-format';
 import { useT } from '@/lib/i18n';
@@ -50,7 +51,7 @@ export function WeekTable({ weeks, month, label, items, selected, today, onSelec
                                 const here = onDay(items, day);
                                 const hidden = rows.slice(LINES).filter((row) => row[at] !== null).length;
                                 const out = month === null ? day < today : day.slice(0, 7) !== month;
-                                const name = [when.day(day), day === today && t('Today'), ...(here.length === 0 ? [t('Nothing planned')] : here.map((item) => [item.time, item.title].filter(Boolean).join(' ')))];
+                                const name = [when.day(day), day === today && t('Today'), ...(here.length === 0 ? [t('Nothing planned')] : here.map((item) => [item.time, item.title, item.part === 'in' && t('(taking part)'), item.part === 'waiting' && t('(waiting list)')].filter(Boolean).join(' ')))];
 
                                 return (
                                     // The height lets the button fill the cell.
@@ -115,6 +116,7 @@ function Bar({ item, week, at, faded }: { item: Item | null; week: string[]; at:
         >
             {first && (
                 <span className="pointer-events-none absolute inset-y-0 left-0.5 z-10 w-[calc(var(--days)*100%-0.125rem)] overflow-hidden" style={{ '--days': days } as CSSProperties}>
+                    {item.part === 'in' && <Check className="mr-px mb-px inline size-2.5 sm:size-3" strokeWidth={3.5} aria-hidden />}
                     {item.title}
                 </span>
             )}

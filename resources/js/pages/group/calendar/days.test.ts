@@ -25,7 +25,7 @@ test('a day a month does not have is no day', () => {
 test('a day is read from what lasts all of it to what comes last', () => {
     const items = itemsOf(
         [entry(1, '2026-12-30', '2026-12-30', '19:00'), entry(2, '2026-12-30')],
-        [{ id: 3, groupId: 1, title: 'event', start: '2026-12-30', time: '09:00', place: null }],
+        [{ id: 3, groupId: 1, title: 'event', start: '2026-12-30', time: '09:00', place: null, part: null }],
     );
 
     assert.deepEqual(onDay(items, '2026-12-30').map((item) => item.title), ['e2', 'event', 'e1']);

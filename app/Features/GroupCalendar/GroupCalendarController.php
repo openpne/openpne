@@ -7,12 +7,14 @@ namespace App\Features\GroupCalendar;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupCalendar\Actions\AddMessageToCalendar;
+use App\Features\GroupCalendar\Actions\ChangeCalendarDay;
 use App\Features\GroupCalendar\Actions\CreateCalendarEntry;
 use App\Features\GroupCalendar\Actions\DeleteCalendarEntry;
 use App\Features\GroupCalendar\Actions\SkipCalendarDay;
 use App\Features\GroupCalendar\Actions\UpdateCalendarEntry;
 use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupCalendar\Serializers\CalendarSerializer;
+use App\Features\GroupEvent\OwnEventParts;
 use App\Features\GroupTalk\GroupTalkPermissions;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
 use App\Features\GroupTalk\Queries\ReplyReferences;
@@ -125,6 +127,18 @@ class GroupCalendarController extends Controller
         return $this->toWhereItWasSentFrom($request, $group);
     }
 
+    /** Changes one day of an entry that repeats, and leaves the others. */
+    public function changeDay(CalendarEntryRequest $request, Group $group, int $entry, ChangeCalendarDay $change): RedirectResponse
+    {
+        $day = $request->validate(['day' => ['required', 'date_format:Y-m-d']])['day'];
+        $found = $group->calendarEntries()->find($entry);
+        if ($found === null || $change($this->viewer(), $found->setRelation('group', $group), Carbon::parse($day), $request->entry()) === null) {
+            throw ValidationException::withMessages(['title' => __('Someone has deleted this entry.')]);
+        }
+
+        return $this->toWhereItWasSentFrom($request, $group);
+    }
+
     /** @param  Collection<int, Group>  $groups  those whose calendars the viewer may read */
     private function page(Request $request, Member $viewer, Collection $groups, ?Group $group): Response
     {
@@ -143,7 +157,7 @@ class GroupCalendarController extends Controller
                 'canWrite' => GroupCalendarAccess::canWrite($one, $viewer),
             ])->values()->all(),
             'window' => CalendarSerializer::window($window),
-            ...CalendarSerializer::items($items),
+            ...CalendarSerializer::items($items, OwnEventParts::of($viewer, $items['events'])),
             'cut' => $items['cut'],
             'added' => $added === null ? null : CalendarSerializer::entry($added, [$added->start_date->format('Y-m-d')]),
             ...($group === null ? [] : ['openSections' => GroupPlace::openSections($group, $viewer)]),

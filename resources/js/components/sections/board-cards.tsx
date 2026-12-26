@@ -2,6 +2,8 @@ import { Link } from '@inertiajs/react';
 import { MessageCircle, Users, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CountBadge } from '@/components/entry-row';
+import { OwnPartMark } from '@/components/own-part-mark';
+import type { OwnPart } from '@/pages/community/types';
 import { commentsPhrase, participantsPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 
@@ -14,6 +16,7 @@ export interface BoardCardRow {
     commentCount: number;
     /** Events only; a topic has no roster to count. */
     participantCount?: number;
+    part?: OwnPart | null;
 }
 
 /**
@@ -38,8 +41,9 @@ export function BoardCards({ rows, icon: Icon }: { rows: BoardCardRow[]; icon: L
                             </span>
                             <span className="ml-auto max-w-full text-xs text-muted-foreground">{row.date}</span>
                         </div>
-                        {(row.commentCount > 0 || (row.participantCount ?? 0) > 0) && (
+                        {(row.part || row.commentCount > 0 || (row.participantCount ?? 0) > 0) && (
                             <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
+                                <OwnPartMark part={row.part} />
                                 <CountBadge
                                     icon={MessageCircle}
                                     count={row.commentCount}

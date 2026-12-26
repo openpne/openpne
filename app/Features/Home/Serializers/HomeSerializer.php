@@ -118,10 +118,10 @@ class HomeSerializer
      * @param  LengthAwarePaginator<int, GroupTopic|GroupEvent>  $paginator
      * @return array{data: list<array>, meta: array{currentPage: int, lastPage: int, perPage: int, total: int}}
      */
-    public static function activityPaginator(LengthAwarePaginator $paginator): array
+    public static function activityPaginator(LengthAwarePaginator $paginator, array $eventParts = []): array
     {
         return [
-            'data' => array_map([self::class, 'activityEntry'], $paginator->items()),
+            'data' => array_map(static fn (GroupTopic|GroupEvent $row): array => [...self::activityEntry($row), 'part' => $eventParts[$row->getKey()] ?? null], $paginator->items()),
             'meta' => [
                 'currentPage' => $paginator->currentPage(),
                 'lastPage' => $paginator->lastPage(),

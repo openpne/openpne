@@ -124,7 +124,7 @@ class CalendarItems
     {
         return Feature::GroupEvent->enabled()
             ? GroupEvent::query()
-                ->select(['id', 'group_id', 'name', 'open_date', 'open_time', 'area'])
+                ->select(['id', 'group_id', 'name', 'open_date', 'open_time', 'area', 'capacity'])
                 ->whereIntegerInRaw('group_id', $groupIds)
                 ->whereBetween('open_date', [CivilDate::format($window->from), CivilDate::format($window->to)])
                 ->orderBy('open_date')->orderBy('open_time')->orderBy('id')

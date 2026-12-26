@@ -78,6 +78,18 @@ class GroupCalendarEntry extends Model
         return $skipped === 0 ? $this->start_date->format('Y-m-d') : ($this->daysWithin($this->start_date, $this->start_date->copy()->addYears($skipped))[0] ?? null);
     }
 
+    /** One of its days as an entry that does not repeat, not saved. */
+    public function asOnceOn(Carbon $day): self
+    {
+        return $this->replicate(['group_message_id'])->fill([
+            'start_date' => $day->format('Y-m-d'),
+            'end_date' => $day->copy()->addDays($this->daysMore())->format('Y-m-d'),
+            'repeats' => null,
+            'repeats_until' => null,
+            'skipped_days' => null,
+        ]);
+    }
+
     /** @return BelongsTo<Group, $this> */
     public function group(): BelongsTo
     {
