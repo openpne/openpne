@@ -62,7 +62,7 @@ class NotificationSettingsPageTest extends TestCase
                 ->where('form.groups.4.key', 'group_talk')
                 ->has('form.groups.4.kinds', 2)
                 ->where('form.groups.4.kinds.0.kind', 'group_talk_mention')
-                ->where('form.groups.4.kinds.0.caption', __('When you are mentioned in a %community% talk message (except in a %community% whose talk notifications you set to none)'))
+                ->where('form.groups.4.kinds.0.caption', __('When you are mentioned or replied to in %community% talk (except in a %community% whose talk notifications you set to none)'))
                 // Its web toggle reads the site default, which an OSS install leaves at mentions-only.
                 ->where('form.groups.4.kinds.1.kind', 'group_talk_new_message')
                 ->where('form.groups.4.kinds.1.web', false)
@@ -361,7 +361,7 @@ class NotificationSettingsPageTest extends TestCase
             ->assertOk()
             ->assertSee(__('Applies to every %community% you belong to. The bell at the top of a %community%\'s talk is for that %community% alone.'))
             ->assertSee(__('%Communities% with their own setting'))
-            ->assertSee('Anvil</a> ('.__('Only mentions').')', false)
+            ->assertSee('Anvil</a> ('.__('Only mentions and replies').')', false)
             ->assertSee(route('group.talk.show', ['group' => $muted->getKey()]), false)
             ->assertDontSee('Bellows');
     }

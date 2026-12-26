@@ -7,10 +7,12 @@ use App\Features\GroupTalk\GroupTalkPermissions;
 use App\Features\GroupTalk\TalkNotifyLevel;
 use App\Features\GroupTalk\TalkReadCursor;
 use App\Features\Member\MemberDisplayName;
+use App\Jobs\BroadcastGroupMessagePosted;
 use App\Mail\Template\MailTemplate;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Notifications\CommentReason;
 use App\Notifications\Concerns\GatedByFeature;
 use App\Notifications\Concerns\RendersMailTemplate;
 use App\Notifications\FeatureNotification;
@@ -23,8 +25,8 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Sent by every site, also to a member who wants only mentions from the room
- * (docs/internals/group-talk.md, "What talk notifies").
+ * A message addressed to one member: it names them, or it replies to theirs. Sent by every site, also to
+ * a member who wants only these from the room (docs/internals/group-talk.md, "What talk notifies").
  */
 class GroupTalkMentionedNotification extends Notification implements FeatureNotification, ShouldQueue
 {
@@ -40,10 +42,22 @@ class GroupTalkMentionedNotification extends Notification implements FeatureNoti
      */
     public bool $deleteWhenMissingModels = true;
 
+    /** Not readonly and not in the constructor: a job queued before an update has no value for it, and reads the default. */
+    public bool $isReply = false;
+
     public function __construct(
         public readonly Member $author,
         public readonly GroupMessage $message,
     ) {}
+
+    /** Later than a mention, and only while unread: people who talk back and forth in an open room are not told of each line. */
+    public static function ofReply(Member $author, GroupMessage $message): self
+    {
+        $notification = new self($author, $message);
+        $notification->isReply = true;
+
+        return $notification->delay(now()->addSeconds(BroadcastGroupMessagePosted::GRACE_SECONDS));
+    }
 
     public static function feature(): Feature
     {
@@ -59,9 +73,16 @@ class GroupTalkMentionedNotification extends Notification implements FeatureNoti
     {
         return $this->featureShouldSend($notifiable, $channel)
             && GroupTalkNotificationEligibility::canReceiveMention($notifiable, $this->group(), $this->author)
-            // The author may have edited the mention out while this waited.
-            && $this->message->mentions()->where('member_id', $notifiable->getKey())->exists()
-            && ($channel !== 'database' || $this->stillUnread($notifiable));
+            && $this->stillAddresses($notifiable)
+            && (($channel !== 'database' && ! $this->isReply) || $this->stillUnread($notifiable));
+    }
+
+    /** The author may have edited the mention out, or the message replied to may be gone, while this waited. */
+    private function stillAddresses(Member $notifiable): bool
+    {
+        return $this->isReply
+            ? GroupMessage::query()->whereKey($this->message->in_reply_to_id)->where('member_id', $notifiable->getKey())->exists()
+            : $this->message->mentions()->where('member_id', $notifiable->getKey())->exists();
     }
 
     private function stillUnread(Member $notifiable): bool
@@ -77,17 +98,28 @@ class GroupTalkMentionedNotification extends Notification implements FeatureNoti
     /** @return list<string> */
     public function via(Member $notifiable): array
     {
-        $channels = $this->templateChannelsFor(MailTemplate::GroupTalkMentionNotified, NotificationKind::GroupTalkMention, $notifiable, ['database']);
+        $channels = $this->templateChannelsFor($this->mailTemplate(), NotificationKind::GroupTalkMention, $notifiable, ['database']);
+        $level = GroupTalkPermissions::notifyLevel($this->group(), $notifiable);
+        if ($level?->isQuiet()) {
+            return $channels;
+        }
 
-        // The broadcast leaves out whom the message names, so "every message" of the room is kept here for them.
-        return ! in_array('database', $channels, true) && GroupTalkPermissions::notifyLevel($this->group(), $notifiable) === TalkNotifyLevel::All
-            ? [...$channels, 'database']
-            : $channels;
+        // The broadcast leaves out whom this reaches, so what they chose for every message is kept here.
+        return array_values(array_unique([
+            ...$channels,
+            ...$this->templateChannelsFor($this->mailTemplate(), NotificationKind::GroupTalkNewMessage, $notifiable, ['database']),
+            ...($level === TalkNotifyLevel::All ? ['database'] : []),
+        ]));
+    }
+
+    private function mailTemplate(): MailTemplate
+    {
+        return $this->isReply ? MailTemplate::GroupTalkReplyNotified : MailTemplate::GroupTalkMentionNotified;
     }
 
     public function toMail(Member $notifiable): MailMessage
     {
-        return $this->mailFromTemplate(MailTemplate::GroupTalkMentionNotified, [
+        return $this->mailFromTemplate($this->mailTemplate(), [
             'member_name' => MemberDisplayName::of($this->author),
             'community_name' => $this->group()->name,
             'body' => $this->message->body,
@@ -102,6 +134,7 @@ class GroupTalkMentionedNotification extends Notification implements FeatureNoti
     {
         return [
             'kind' => 'group_talk_mention',
+            ...($this->isReply ? ['reason' => CommentReason::Reply->value] : []),
             'author_id' => $this->author->getKey(),
             // Both ids: the feed re-checks the message still exists and the group still admits the
             // reader, and carrying the group saves hydrating it through the message at click time.
