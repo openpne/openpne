@@ -261,7 +261,7 @@ export default function NotificationSettings() {
                             <Heading as="h2" variant="section" divided>{group.caption}</Heading>
                             {group.key === TALK_GROUP && (
                                 <p className="text-sm text-muted-foreground">
-                                    {t('Applies to every %community% you belong to. A %community%\'s talk screen has a choice for that %community% alone.')}
+                                    {t('Applies to every %community% you belong to. The bell at the top of a %community%\'s talk is for that %community% alone.')}
                                 </p>
                             )}
                             {singles.map((kind) => (

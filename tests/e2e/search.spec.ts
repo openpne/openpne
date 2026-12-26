@@ -38,7 +38,7 @@ test('talk and messages are found by those who can read them, and by nobody else
 
     for (const kind of ['talk', 'message']) {
         await tilda.page.goto(`/search/${kind}?keyword=chanterelles`);
-        await expect(tilda.page.getByText('Nothing matched "chanterelles".')).toBeVisible();
+        await expect(tilda.page.getByText(/^Nothing in .+ matched "chanterelles"\.$/)).toBeVisible();
         await expect(tilda.page.getByText('old mill').or(tilda.page.getByText('a secret'))).toHaveCount(0);
     }
 });

@@ -59,12 +59,18 @@ export function KeywordResults({
     entries,
     generation,
     headUrl,
+    nothing,
+    elsewhere,
     children,
 }: {
     keyword: string;
     entries: SearchEntries<unknown>;
     generation: string;
     headUrl: string | null;
+    /** What to say when nothing matched, where more than the keyword is worth naming. */
+    nothing?: string;
+    /** Where else to look, under either way of having found nothing. */
+    elsewhere?: string;
     /** The rows, drawn only when there are any. */
     children: ReactNode;
 }) {
@@ -86,8 +92,8 @@ export function KeywordResults({
                     ? children
                     : searchedTo === null && (
                           <Panel>
-                              <p className="text-sm text-muted-foreground">
-                                  {headUrl ? t('No older results.') : t('Nothing matched ":keyword".', { keyword })}
+                              <p className="text-sm wrap-anywhere text-muted-foreground">
+                                  {headUrl ? t('No older results.') : (nothing ?? t('Nothing matched ":keyword".', { keyword }))}
                               </p>
                           </Panel>
                       )}
@@ -98,6 +104,7 @@ export function KeywordResults({
                             ? t('Searched back to :date.', { date: date.civilDate(searchedTo) })
                             : t('Nothing found back to :date.', { date: date.civilDate(searchedTo) }))}
                 </p>
+                {!found && !headUrl && elsewhere !== undefined && <p className="pt-4 text-center text-sm text-balance text-muted-foreground">{elsewhere}</p>}
             </LoadOlder>
         </>
     );

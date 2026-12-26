@@ -165,7 +165,7 @@
                             <tr><th colspan="2">{{ $group['caption'] }}</th></tr>
                             @if ($group['key'] === 'group_talk')
                                 <tr>
-                                    <td colspan="2">{{ __('Applies to every %community% you belong to. A %community%\'s talk screen has a choice for that %community% alone.') }}</td>
+                                    <td colspan="2">{{ __('Applies to every %community% you belong to. The bell at the top of a %community%\'s talk is for that %community% alone.') }}</td>
                                 </tr>
                             @endif
                             @foreach ($group['kinds'] as $kind)

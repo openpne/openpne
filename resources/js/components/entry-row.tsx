@@ -111,7 +111,7 @@ export function EntryRow({ href, author, group, content, contentLines = 1, bylin
     );
 
     const contentLine = (
-        <p className={cn(contentLines === 2 ? 'line-clamp-2' : 'truncate', 'text-base text-foreground')}>
+        <p className={cn(contentLines === 2 ? 'line-clamp-2 wrap-anywhere' : 'truncate', 'text-base text-foreground')}>
             <Link href={href} className={stretchedLink}>
                 {content}
             </Link>
