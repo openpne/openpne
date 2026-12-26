@@ -9,10 +9,14 @@ use App\Features\Polls\PollDraft;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
+use App\Mcp\Tools\AddCalendarEntryTool;
 use App\Mcp\Tools\AddReactionTool;
 use App\Mcp\Tools\AddTalkReactionTool;
+use App\Mcp\Tools\DeleteCalendarEntryTool;
+use App\Mcp\Tools\EditCalendarEntryTool;
 use App\Mcp\Tools\EditEventTool;
 use App\Mcp\Tools\EditPostTool;
+use App\Mcp\Tools\ListCalendarEntriesTool;
 use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
@@ -39,6 +43,7 @@ use App\Mcp\Tools\PostTopicTool;
 use App\Mcp\Tools\ProposePostDeletionTool;
 use App\Mcp\Tools\ProposeSettingChangeTool;
 use App\Mcp\Tools\ProposeStoppingLoginTool;
+use App\Mcp\Tools\ReadCalendarEntryTool;
 use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
 use App\Mcp\Tools\ReadDirectMessageImagesTool;
@@ -60,11 +65,13 @@ use App\Mcp\Tools\SearchTool;
 use App\Mcp\Tools\SendDirectMessageTool;
 use App\Mcp\Tools\SendStickerTool;
 use App\Mcp\Tools\SetEventParticipationTool;
+use App\Mcp\Tools\SkipCalendarDayTool;
 use App\Mcp\Tools\VoteInPollTool;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
+use App\Models\GroupCalendarEntry;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupMember;
@@ -287,13 +294,15 @@ class ToolDeclarationTest extends McpTestCase
 
         $mine = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'member_id' => $me->getKey(), 'open_date' => today()->addWeek()]);
         $own = $this->say($group, $me, 'Mine');
+        $weekly = fn (): GroupCalendarEntry => GroupCalendarEntry::factory()->create(['group_id' => $group->getKey(), 'start_date' => '2026-05-05', 'end_date' => '2026-05-05', 'repeats' => 'week']);
+        [$entry, $doomed] = [$weekly(), $weekly()];
 
         $proposer = Member::factory()->aiAccount()->create();
         $proposer->forceFill(['proposes_since' => now(), 'proposes_settings_since' => now()])->save();
 
         foreach ($this->cases() as $class => $arguments) {
             Sanctum::actingAs(in_array(app($class)->name(), self::PROPOSING, true) ? $proposer : $me, McpAbilities::granted(readOnly: false));
-            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm', 'own', 'mine')))
+            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm', 'own', 'mine', 'entry', 'doomed')))
                 ->assertHasNoErrors();
         }
     }
@@ -346,6 +355,12 @@ class ToolDeclarationTest extends McpTestCase
             PostEventTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Title', 'body' => 'Body', 'date' => today()->addWeek()->format('Y-m-d'), 'place' => 'Hall'],
             EditEventTool::class => fn (array $f): array => ['event_id' => $f['mine']->getKey(), 'place' => 'Hall'],
             SetEventParticipationTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey(), 'participating' => true],
+            ListCalendarEntriesTool::class => fn (array $f): array => ['from' => '2026-05-01'],
+            ReadCalendarEntryTool::class => fn (array $f): array => ['entry_id' => $f['entry']->getKey()],
+            AddCalendarEntryTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Practice', 'date' => '2026-05-12'],
+            EditCalendarEntryTool::class => fn (array $f): array => ['entry_id' => $f['entry']->getKey(), 'place' => 'Hall'],
+            SkipCalendarDayTool::class => fn (array $f): array => ['entry_id' => $f['entry']->getKey(), 'day' => '2026-05-12'],
+            DeleteCalendarEntryTool::class => fn (array $f): array => ['entry_id' => $f['doomed']->getKey()],
             PostPollTool::class => fn (array $f): array => ['to' => 'talk-room', 'to_id' => $f['group']->getKey(), 'question' => 'Go on?', 'options' => ['Yes', 'No']],
             VoteInPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey(), 'option_id' => $f['poll']->options->first()->getKey()],
             SearchTool::class => fn (array $f): array => ['kind' => 'timeline', 'keyword' => 'e'],
