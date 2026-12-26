@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { takingPartPhrase } from '@/lib/count-phrase';
+import { headcountPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import type { EventSlot } from '@/pages/community/types';
 
@@ -43,7 +43,7 @@ export function SlotList({ slots, slotId, waitingSlotId, isParticipant, waitingP
                                 {slot.name}
                             </p>
                             <p className="text-muted-foreground">
-                                {slot.capacity === null ? takingPartPhrase(t, slot.participantCount) : `${slot.participantCount} / ${slot.capacity}`}
+                                {headcountPhrase(t, slot.participantCount, slot.capacity)}
                                 {slot.waitingCount > 0 && ` ・ ${t('Waiting list')} ${slot.waitingCount}`}
                             </p>
                             {isMine && <p>{t('You are taking part in this slot.')}</p>}

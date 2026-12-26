@@ -40,6 +40,11 @@ The page opens on five weeks from this one ([`CalendarWindow`](../../app/Feature
 as a month's table is nearly all past days by its end. `?month=` turns to a whole month. At most 500 entries
 and 500 events are read, and the page says when some are missing.
 
+An entry just added, or moved by an edit, is shown: its day is opened, and where the weeks shown do not reach it the page
+turns to its month, unless the member has gone on to another day or line meanwhile. A repeat is followed only to its nearest day shown. A press on a day scrolls the day's list into view, as it stands under the table.
+On the calendar of every group the member picks the group an entry goes to, with none chosen beforehand: a family's plan would
+otherwise go to a club unseen. A link beside the line begins an event on the open day (`?open_date=` of its form), for a plan that needs people to sign up.
+
 ## The line
 
 "1/20 16:00 Meeting" typed in one line becomes an entry
@@ -71,10 +76,10 @@ rhythm brings skipped days back, as they were days of the old one. With its last
 Dates are agreed on in talk, so a message can be put in the calendar from its bar or its sheet. Under a message that
 names one day after today, together with a time or its month, the day is offered on a button
 ([`from-message.ts`](../../resources/js/pages/group/calendar/from-message.ts)); "tomorrow" alone is not, as it is in half of what
-people say, nor is a message with two days or two times, or one that calls something off. The words are read in the reader's browser, as of the day they were written, and the member names the entry.
+people say, nor is a message with two days or two times, or one that calls something off. The words are read in the reader's browser, as of the day they were written, and the member has the last word on the entry's name.
 
 **A message makes one entry** (`group_message_id`, unique), under talk's write lock, so two members pressing at once
-make one and both see it. The message then says that it is in the calendar, and open screens hear of it as of an edit
+make one and both see it. The name is filled in where one noun stands apart after the day and time ("1/9 10時 歯医者"), and left empty for anything else. The message then says that it is in the calendar, and open screens hear of it as of an edit
 ([group-talk.md](group-talk.md#the-version-is-the-second-watermark)). The link opens the calendar on that day (`?day=`).
 A later change or deletion of the entry shows there on the next load. An edit of the message does not move the entry, and the entry stays when the message is deleted.
 
@@ -85,5 +90,5 @@ The MCP tools read and write the calendar as the member does ([mcp.md](mcp.md#th
 ## On the group's page
 
 "Coming up" names the next three in 60 days, entries and events. Of the entries under way it names only the one that
-ends first, or long ones would keep tomorrow off the list. One that repeats may stand there more than once. With nothing planned the section is not there. The list of
+ends first, or long ones would keep tomorrow off the list. One that repeats may stand there more than once. With nothing in those days it is there only for who may add an entry, as a way to the calendar. The list of
 recent events stays beside it: that one is ordered by what was last written, which is where a talk about an event is found.

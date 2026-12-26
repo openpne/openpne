@@ -5,6 +5,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { List, ListRow, Panel } from '@/components/ui/surface';
+import { headcountPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { EventSlot, NonMembers } from '@/pages/community/types';
@@ -97,7 +98,7 @@ function Names({ eventId, slots, people }: { eventId: number; slots: EventSlot[]
                         <Select ref={slotField} id="non_member_slot" value={slot?.id} onChange={(e) => form.setData('slot_id', e.target.value)}>
                             {slots.map((slot) => (
                                 <option key={slot.id} value={slot.id}>
-                                    {slot.name} ({slot.capacity === null ? slot.participantCount : `${slot.participantCount} / ${slot.capacity}`})
+                                    {slot.name}: {headcountPhrase(t, slot.participantCount, slot.capacity)}
                                 </option>
                             ))}
                         </Select>

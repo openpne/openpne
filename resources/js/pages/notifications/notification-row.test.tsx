@@ -66,3 +66,12 @@ test('a row about an event keeps the title, the date and the place in sight', ()
 
     expect(screen.getByText(/Town hall/).className).toContain('line-clamp-3');
 });
+
+test('a notice that names no member shows its kind and not the blank face of a withdrawn one', () => {
+    renderWithProviders(<NotificationRow item={{ ...item('event'), kind: 'group_event_place_given' }} />);
+    expect(screen.getByRole('button').querySelectorAll('svg')).toHaveLength(2);
+    cleanup();
+
+    renderWithProviders(<NotificationRow item={item('event')} />);
+    expect(screen.getByRole('button').querySelectorAll('svg')).toHaveLength(1);
+});
