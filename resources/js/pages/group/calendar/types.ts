@@ -1,5 +1,8 @@
 import type { MemberRef } from '../../community/types';
 
+/** App\Features\GroupCalendar\Repeat: the first day says which weekday, or which day of the month. */
+export type Repeat = 'week' | 'two_weeks' | 'month_day' | 'month_weekday' | 'year';
+
 /** What a form of an entry holds. Days are `Y-m-d`, times `H:i`, as written on the site's clock. */
 export interface EntryDraft {
     title: string;
@@ -10,11 +13,16 @@ export interface EntryDraft {
     endTime: string | null;
     place: string | null;
     note: string | null;
+    /** The days above are then those of its first time. */
+    repeats: Repeat | null;
+    until: string | null;
 }
 
 export interface Entry extends EntryDraft {
     id: number;
     groupId: number;
+    /** Those it begins on, of the days shown. */
+    days: string[];
     /** null once they have withdrawn. */
     author: MemberRef | null;
     editor: MemberRef | null;

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import GroupCalendar from './index';
+import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 import type { Entry } from './types';
@@ -18,7 +19,7 @@ vi.mock('@inertiajs/react', async (original) => ({
     Link: ({ href, children }: { href: string; children?: ReactNode }) => <a href={href}>{children}</a>,
 }));
 
-const entry = (id: number, rest: Partial<Entry>): Entry => ({ id, groupId: 7, title: 'Piano', start: '2026-12-30', end: '2026-12-30', time: null, endTime: null, place: null, note: null, author: null, editor: null, ...rest });
+const entry = (id: number, rest: Partial<Entry>): Entry => ({ id, groupId: 7, title: 'Piano', start: '2026-12-30', end: '2026-12-30', time: null, endTime: null, place: null, note: null, repeats: null, until: null, days: [rest.start ?? '2026-12-30'], author: null, editor: null, ...rest });
 
 const open = (props: Record<string, unknown> = {}) => {
     page.props = {
@@ -33,7 +34,12 @@ const open = (props: Record<string, unknown> = {}) => {
         added: null,
         ...props,
     };
-    renderWithProviders(<GroupCalendar />);
+    renderWithProviders(
+        <>
+            <GroupCalendar />
+            <ConfirmDialogHost />
+        </>,
+    );
 };
 
 const dayButton = (day: string) => document.querySelector<HTMLButtonElement>(`[data-day="${day}"]`)!;
@@ -104,7 +110,7 @@ test('a line stays until its entry is made, and what is typed meanwhile stays to
     open();
     const line = screen.getByRole<HTMLInputElement>('textbox');
     fireEvent.change(line, { target: { value: '19:00 First' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add a place, a note or more days' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a place, a note, more days or repeats' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
     expect(line.value).toBe('19:00 First');
 
@@ -117,10 +123,23 @@ test('a line stays until its entry is made, and what is typed meanwhile stays to
 
 test('a dialog holding changes is not put away by Escape', () => {
     open();
-    fireEvent.click(screen.getByRole('button', { name: 'Add a place, a note or more days' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a place, a note, more days or repeats' }));
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Note (optional)'), { target: { value: 'Bring a mat.' } });
     fireEvent.keyDown(dialog, { key: 'Escape' });
 
     expect(screen.queryByRole('dialog')).not.toBeNull();
+});
+
+test('an entry that repeats stands on each of its days, and one of them is skipped by name', async () => {
+    open({ entries: [entry(1, { start: '2026-12-02', end: '2026-12-02', repeats: 'week', until: '2027-02-03', days: ['2026-12-30', '2027-01-06'] })], events: [] });
+    fireEvent.click(dayButton('2027-01-06'));
+    fireEvent.click(within(screen.getByRole('list')).getByRole('button', { name: /Piano/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Wed, Jan 6, 2027')).toBeDefined();
+    expect(within(dialog).getByText('Every week on Wednesday, until Wed, Feb 3, 2027')).toBeDefined();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Skip this day' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog', { name: /Take Wed, Jan 6, 2027/ })).getByRole('button', { name: 'Skip this day' }));
+    await vi.waitFor(() => expect(post).toHaveBeenCalledWith('/groups/7/calendar/1/skip', { day: '2027-01-06' }, expect.anything()));
 });

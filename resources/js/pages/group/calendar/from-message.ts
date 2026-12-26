@@ -30,10 +30,10 @@ export function draftFrom(body: string, written: string, today: string): { draft
     const near = read.start <= addDays(written, FAR) || /\d{4}\s*[年/]/.test(words);
 
     return {
-        draft: { ...draftOf(read.start), end: read.end ?? (read.overnight ? addDays(read.start, 1) : read.start), time: read.time, endTime: read.endTime },
-        offered: read.start > today && exact && near && !OFF.test(words),
+        draft: { ...draftOf(read.start), end: read.end ?? (read.overnight ? addDays(read.start, 1) : read.start), time: read.time, endTime: read.endTime, repeats: read.repeats },
+        offered: read.repeats === null && read.start > today && exact && near && !OFF.test(words),
     };
 }
 
 /** No name is made up from the words: a sentence of a talk seldom is one. */
-const draftOf = (day: string): EntryDraft => ({ title: '', start: day, end: day, time: null, endTime: null, place: null, note: null });
+const draftOf = (day: string): EntryDraft => ({ title: '', start: day, end: day, time: null, endTime: null, place: null, note: null, repeats: null, until: null });

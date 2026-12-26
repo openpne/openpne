@@ -30,7 +30,7 @@ final class GroupPageSerializer
      * @param  Collection<int, GroupTopic>|null  $recentTopics  null = the viewer may not read the boards
      * @param  Collection<int, GroupEvent>|null  $recentEvents
      * @param  array{body: string, authorName: string|null, createdAt: string}|null  $talkPreview
-     * @param  array{entries: Collection<int, GroupCalendarEntry>, events: Collection<int, GroupEvent>, cut: bool}|null  $upcoming  null = the viewer may not read the calendar
+     * @param  array{entries: Collection<int, GroupCalendarEntry>, days: array<int, list<string>>, events: Collection<int, GroupEvent>, cut: bool}|null  $upcoming  null = the viewer may not read the calendar
      * @return array{group: array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, bioVideos: list<array{id: string, start: int|null, url: string, source: string, card: null}>, memberCount: int, categoryName: string|null, registerPolicy: string}, viewerRole: string|null, isPending: bool, isTransferNominee: bool, transferNote: string|null, canManage: bool, canJoin: bool, canLeave: bool, members: list<array>, categoryGroups: list<array>, recentTopics: list<array>|null, canPostTopic: bool, recentEvents: list<array>|null, canPostEvent: bool, canViewTalk: bool, talkPreview: array|null, talkUnread: int, about: array, upcoming: array{entries: list<array>, events: list<array>}|null, recentPhotos: list<array>}
      */
     public static function page(

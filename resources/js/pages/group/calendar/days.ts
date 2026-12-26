@@ -20,6 +20,13 @@ export function realDay(year: number, month: number, day: number): string | null
     return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? iso(date) : null;
 }
 
+/** Which of its weekday in its month a day is; from the 29th on it is the last. */
+export const nthOf = (day: string): 1 | 2 | 3 | 4 | 'last' => {
+    const n = Math.ceil(Number(day.slice(8)) / 7);
+
+    return n === 5 ? 'last' : (n as 1 | 2 | 3 | 4);
+};
+
 export function weeksBetween(from: string, to: string): string[][] {
     return Array.from({ length: Math.floor(daysBetween(from, to) / 7) + 1 }, (_, week) => Array.from({ length: 7 }, (__, n) => addDays(from, week * 7 + n)));
 }
@@ -27,7 +34,7 @@ export function weeksBetween(from: string, to: string): string[][] {
 /** In the order of a day: what lasts all of it first, then by the clock. */
 export function itemsOf(entries: Entry[], events: CalendarEvent[]): Item[] {
     return [
-        ...entries.map((entry): Item => ({ key: `entry-${entry.id}`, groupId: entry.groupId, title: entry.title, start: entry.start, end: entry.end, time: entry.time, endTime: entry.endTime, place: entry.place, entry, eventId: null })),
+        ...entries.flatMap((entry) => entry.days.map((day): Item => ({ key: `entry-${entry.id}-${day}`, groupId: entry.groupId, title: entry.title, start: day, end: addDays(day, daysBetween(entry.start, entry.end)), time: entry.time, endTime: entry.endTime, place: entry.place, entry, eventId: null }))),
         ...events.map((event): Item => ({ key: `event-${event.id}`, groupId: event.groupId, title: event.title, start: event.start, end: event.start, time: event.time, endTime: null, place: event.place, entry: null, eventId: event.id })),
     ].sort((a, b) => a.start.localeCompare(b.start) || (a.time ?? '').localeCompare(b.time ?? '') || a.key.localeCompare(b.key));
 }

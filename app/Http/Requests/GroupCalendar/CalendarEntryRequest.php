@@ -7,6 +7,7 @@ namespace App\Http\Requests\GroupCalendar;
 use App\Features\GroupCalendar\CalendarWindow;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
 use App\Features\GroupCalendar\GroupCalendarAccess;
+use App\Features\GroupCalendar\Repeat;
 use App\Models\Group;
 use App\Models\GroupCalendarEntry;
 use App\Models\Member;
@@ -14,6 +15,7 @@ use App\Rules\FourDigitYear;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 
 /** One entry of a group's calendar, new or changed. */
 class CalendarEntryRequest extends FormRequest
@@ -39,6 +41,9 @@ class CalendarEntryRequest extends FormRequest
             'endTime' => ['nullable', 'date_format:H:i'],
             'place' => ['nullable', 'string', 'max:200'],
             'note' => ['nullable', 'string', 'max:2000'],
+            'repeats' => ['nullable', Rule::enum(Repeat::class)],
+            // The form keeps a last day it no longer shows.
+            'until' => ['exclude_without:repeats', 'bail', 'nullable', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:start', 'before_or_equal:'.CalendarWindow::LAST_DAY],
         ];
     }
 
@@ -52,6 +57,10 @@ class CalendarEntryRequest extends FormRequest
             $end = Carbon::parse($this->input('end'));
             if ($start->diffInDays($end) >= GroupCalendarEntry::MAX_DAYS) {
                 $validator->errors()->add('end', __('An entry can run for a year at most.'));
+            }
+            $repeats = Repeat::tryFrom((string) $this->input('repeats'));
+            if ($repeats !== null && $start->diffInDays($end) >= $repeats->longest()) {
+                $validator->errors()->add('repeats', __('It lasts longer than the time until it comes again.'));
             }
             if ($this->filled('endTime') && ! $this->filled('time')) {
                 $validator->errors()->add('endTime', __('Enter a start time as well.'));
@@ -67,6 +76,7 @@ class CalendarEntryRequest extends FormRequest
         return [
             'title.required' => __('Enter what is planned.'),
             'end.after_or_equal' => __('The end has to come after the start.'),
+            'until.after_or_equal' => __('The end has to come after the start.'),
         ];
     }
 
@@ -81,12 +91,15 @@ class CalendarEntryRequest extends FormRequest
             'endTime' => __('End time (optional)'),
             'place' => __('Place (optional)'),
             'note' => __('Note (optional)'),
+            'repeats' => __('Repeats'),
+            'until' => __('Repeats until (optional)'),
         ];
     }
 
     public function entry(): CalendarEntryData
     {
         $sent = $this->validated();
+        $repeats = Repeat::tryFrom($sent['repeats'] ?? '');
 
         return new CalendarEntryData(
             title: $sent['title'],
@@ -96,6 +109,9 @@ class CalendarEntryRequest extends FormRequest
             endTime: $sent['endTime'] ?? null,
             place: $sent['place'] ?? null,
             note: $sent['note'] ?? null,
+            repeats: $repeats,
+            repeatsUntil: $sent['until'] ?? null,
+            keepsRepeats: ! $this->has('repeats'),
         );
     }
 }

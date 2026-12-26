@@ -1,4 +1,5 @@
-import { addDays, realDay, weekday } from './days.ts';
+import { addDays, addMonths, nthOf, realDay, weekday } from './days.ts';
+import type { Repeat } from './types.ts';
 
 export interface Reading {
     /** null where the line names no day. */
@@ -8,6 +9,8 @@ export interface Reading {
     endTime: string | null;
     /** The end time is of the day after: 22:00-6:00. */
     overnight: boolean;
+    /** Every week, every month: `start` is then the first of them. */
+    repeats: Repeat | null;
     /** What is left of the line, as it was typed. */
     title: string;
 }
@@ -25,6 +28,27 @@ const plain = (line: string): string =>
 
         return /[～~]/.test(unit) ? '〜' : /[‐‑–—−]/.test(unit) ? '-' : folded.length === 1 ? folded : unit;
     }).join('');
+
+/** Whole, so that 水曜日 is not taken for 水曜 where what follows it forbids the match. */
+const WEEKDAY = '([日月火水木金土])曜(?:日(?!本)|(?!日))';
+/** Not another day after it, as in 毎週月水金, nor a word that makes it a day beside this one. */
+const ALONE = '(?!\\s*(?:[・、,と&〜/か-]|から)?\\s*(?:第|\\d{1,2}\\s*[日月/]|[日月火水木金土](?:曜|[・、,\\s]|$)))(?!\\s*の?\\s*(?:前|翌|次|おき|以外|除))';
+/** A day still named once the repeat is taken out: a start, an end or a second day of it, which nothing here can hold. */
+const DAY_LEFT = /\d\s*(?:月|\/)\s*\d|\d\s*日(?!間|目)|[日月火水木金土]曜/;
+/** The first day from `today` on, within some months, that `of` finds in a month. */
+function firstFrom(today: string, of: (year: number, month: number) => string | null): string | null {
+    for (let n = 0; n < 13; n++) {
+        const [year, month] = addMonths(today.slice(0, 7), n).split('-').map(Number) as [number, number];
+        const day = of(year, month);
+        if (day !== null && day >= today) {
+            return day;
+        }
+    }
+
+    return null;
+}
+const nthWeekday = (year: number, month: number, nth: number, on: number): string | null =>
+    Array.from({ length: 31 }, (_, at) => realDay(year, month, at + 1)).find((day) => day !== null && weekday(day) === on && nthOf(day) === nth) ?? null;
 
 /** 1/20, 1月20日(水), 2027年1月20日 */
 const DATE = '(?:(\\d{4})\\s*[年/]\\s*)?(?<!\\d)(\\d{1,2})\\s*(?:月|/)\\s*(\\d{1,2})(?!\\d|\\s*[月万千百])\\s*日?';
@@ -121,8 +145,30 @@ export function readLine(line: string, today: string): Reading {
         // One long gone by means next year's; one just gone by is taken as written.
         return day !== null && y === undefined && day < addDays(today, -60) ? realDay(year + 1, Number(m), Number(d)) : day;
     };
-    // A repeated one is left as written: an entry is of its days alone, and one day read out of it would pass for all.
-    if (!/毎[日週月年]|隔週|おき/.test(text)) {
+    let repeats: Repeat | null = null;
+    const again = (rhythm: Repeat, first: string | null): boolean => {
+        if (first === null) {
+            return false;
+        }
+        [repeats, start] = [rhythm, first];
+
+        return true;
+    };
+    if (/毎[日週月年]|隔週|おき/.test(text)) {
+        // What is not one of these is left as written: one day read out of it would pass for all.
+        const whole = [text, left] as const;
+        const found =
+            take(new RegExp(`(毎週|隔週)\\s*の?\\s*${WEEKDAY}${ALONE}`), (m) => again(m[1] === '毎週' ? 'week' : 'two_weeks', nextOne(today, WEEK.indexOf(m[2]!)))) ||
+            take(new RegExp(`毎月\\s*の?\\s*第\\s*([1-4])\\s*${WEEKDAY}${ALONE}`), (m) =>
+                again('month_weekday', firstFrom(today, (y, month) => nthWeekday(y, month, Number(m[1]), WEEK.indexOf(m[2]!)))),
+            ) ||
+            take(new RegExp(`毎月\\s*の?\\s*(\\d{1,2})\\s*日(?!間|目)${ALONE}`), (m) => again('month_day', firstFrom(today, (y, month) => realDay(y, month, Number(m[1]))))) ||
+            take(new RegExp(`毎年\\s*の?\\s*(\\d{1,2})\\s*(?:月|/)\\s*(\\d{1,2})(?!\\d)(?:\\s*日|(?!\\s*日))${ALONE}`), (m) => again('year', firstFrom(today, (y, month) => (month === Number(m[1]) ? realDay(y, month, Number(m[2])) : null))));
+        if (found && DAY_LEFT.test(text)) {
+            [text, left] = whole;
+            repeats = start = null;
+        }
+    } else {
         void (
             // 1/2から3日間
             take(new RegExp(`${DATE}${NAMED}\\s*(?:〜|から|の)?\\s*(\\d{1,2})\\s*日間`), (m) => {
@@ -181,5 +227,5 @@ export function readLine(line: string, today: string): Reading {
 
     const title = left.replace(/^\s*(?:から|[、,，にのは])(?=\s|$)/, '').replace(/^\s*[、,，]/, '').replace(/ {2,}/g, ' ').trim();
 
-    return { start, end, time, endTime, overnight, title };
+    return { start, end, time, endTime, overnight, repeats, title };
 }

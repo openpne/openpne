@@ -1222,6 +1222,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             ->middleware('throttle:posting')->name('group.calendar.store_from_message');
         Route::post('/groups/{group}/calendar/{entry}/edit', 'update')->whereNumber(['group', 'entry'])->middleware('throttle:posting')->name('group.calendar.update');
         Route::post('/groups/{group}/calendar/{entry}/delete', 'delete')->whereNumber(['group', 'entry'])->name('group.calendar.delete');
+        Route::post('/groups/{group}/calendar/{entry}/skip', 'skip')->whereNumber(['group', 'entry'])->name('group.calendar.skip');
     });
 
     Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventController::class)->group(function () {

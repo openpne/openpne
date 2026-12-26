@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\GroupCalendar;
 
+use App\Features\GroupCalendar\Actions\UpdateCalendarEntry;
+use App\Features\GroupCalendar\Data\CalendarEntryData;
 use App\Features\GroupCalendar\Queries\CalendarItems;
+use App\Features\GroupCalendar\Repeat;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTopic\TopicPostAuthority;
@@ -347,6 +350,136 @@ class GroupCalendarTest extends TestCase
 
         $this->setSnsSetting(SnsSettingKey::FeatureGroupCalendarEnabled, false);
         $this->get("/groups/{$this->group->getKey()}")->assertInertia(fn (AssertableInertia $page) => $page->where('upcoming', null));
+    }
+
+    /** @return array<string, list<string>> the days each title begins on, as the page is handed them */
+    private function shown(string $query = ''): array
+    {
+        $days = [];
+        $this->actingAs($this->member)->get($this->url().$query)->assertInertia(function (AssertableInertia $page) use (&$days): void {
+            $days = collect($page->toArray()['props']['entries'])->mapWithKeys(fn (array $entry): array => [$entry['title'] => $entry['days']])->all();
+        });
+
+        return $days;
+    }
+
+    public function test_an_entry_comes_back_until_its_last_day_and_not_on_one_that_is_skipped(): void
+    {
+        $this->add(['title' => 'Bins', 'start' => '2026-12-29', 'end' => '2026-12-29', 'repeats' => 'week', 'until' => '2027-01-19'])->assertSessionHasNoErrors();
+        $this->add(['title' => 'Camp', 'start' => '2026-12-18', 'end' => '2026-12-21', 'time' => null, 'repeats' => 'month_day'])->assertSessionHasNoErrors();
+        // The first camp reaches into the weeks shown from before them.
+        $this->assertSame(['Camp' => ['2026-12-18', '2027-01-18'], 'Bins' => ['2026-12-29', '2027-01-05', '2027-01-12', '2027-01-19']], $this->shown());
+        $this->assertSame(['Camp' => ['2027-02-18']], $this->shown('?month=2027-02'));
+
+        $bins = GroupCalendarEntry::query()->where('title', 'Bins')->sole();
+        $helper = $this->join($this->group);
+        // Twice, and a day it does not stand on.
+        foreach (['2027-01-05', '2027-01-05', '2027-01-06'] as $day) {
+            $this->actingAs($helper)->post($this->url($bins, 'skip'), ['day' => $day])->assertRedirect($this->url());
+        }
+        $this->assertSame(['2026-12-29', '2027-01-12', '2027-01-19'], $this->shown()['Bins']);
+        $this->assertSame([['2027-01-05'], $helper->getKey()], [$bins->refresh()->skipped_days, $bins->editor_id]);
+
+        // Another name keeps the day left out; another day of the week does not.
+        $edit = ['title' => 'Bins', 'start' => '2026-12-29', 'end' => '2026-12-29', 'repeats' => 'week'];
+        $this->post($this->url($bins, 'edit'), ['title' => 'Bins'] + $edit);
+        $this->assertSame(['2026-12-29', '2027-01-12', '2027-01-19'], $this->shown()['Bins']);
+        $this->post($this->url($bins, 'edit'), ['start' => '2026-12-30', 'end' => '2026-12-30'] + $edit);
+        $this->assertSame(['2026-12-30', '2027-01-06', '2027-01-13', '2027-01-20'], $this->shown()['Bins']);
+        $this->post($this->url($bins, 'edit'), ['repeats' => '', 'until' => '2027-01-19'] + $edit);
+        $this->assertSame([['2026-12-29'], null], [$this->shown()['Bins'], $bins->refresh()->repeats_until]);
+    }
+
+    public function test_an_entry_that_lasts_into_its_next_time_is_refused_and_so_is_an_unknown_rhythm(): void
+    {
+        $this->add(['end' => '2027-01-13', 'repeats' => 'week'])->assertSessionHasNoErrors();
+        $this->add(['end' => '2027-01-14', 'repeats' => 'week'])->assertSessionHasErrors('repeats');
+        $this->add(['repeats' => 'daily'])->assertSessionHasErrors('repeats');
+        $this->add(['repeats' => ['week']])->assertSessionHasErrors('repeats');
+        $this->add(['repeats' => 'week', 'until' => '2027-01-06'])->assertSessionHasErrors('until');
+        $this->assertDatabaseCount('group_calendar_entries', 1);
+    }
+
+    public function test_a_day_that_begins_at_one_o_clock_counts_as_a_whole_one(): void
+    {
+        config(['app.timezone' => 'America/Santiago']);
+        date_default_timezone_set('America/Santiago');
+        $this->travelTo('2026-09-13 10:00:00');
+        $this->entry(['title' => 'Trip', 'start_date' => '2026-09-06', 'end_date' => '2026-09-13']);
+        $bins = $this->entry(['title' => 'Bins', 'start_date' => '2026-09-06', 'end_date' => '2026-09-06', 'repeats' => 'week', 'repeats_until' => '2026-09-27']);
+
+        $this->assertSame(['Trip' => ['2026-09-06'], 'Bins' => ['2026-09-13', '2026-09-20', '2026-09-27']], $this->shown());
+        $this->post($this->url($bins, 'skip'), ['day' => '2026-09-20']);
+        $this->assertSame(['2026-09-13', '2026-09-27'], $this->shown()['Bins']);
+    }
+
+    public function test_a_form_without_repeats_leaves_them_and_one_that_ends_them_forgets_their_last_day(): void
+    {
+        $bins = $this->entry(['title' => 'Bins', 'start_date' => '2026-12-29', 'end_date' => '2026-12-29', 'repeats' => 'week', 'repeats_until' => '2027-01-19', 'skipped_days' => ['2027-01-05']]);
+        $sent = ['title' => 'Bins', 'start' => '2026-12-29', 'end' => '2026-12-29'];
+        $this->actingAs($this->member)->post($this->url($bins, 'edit'), $sent + ['place' => 'Gate'])->assertSessionHasNoErrors();
+        $this->assertSame(['Gate', Repeat::Week, ['2027-01-05']], [$bins->refresh()->place, $bins->repeats, $bins->skipped_days]);
+
+        $this->post($this->url($bins, 'edit'), ['start' => '2027-02-02', 'end' => '2027-02-02', 'repeats' => '', 'until' => '2027-01-19'] + $sent)->assertSessionHasNoErrors();
+        $this->assertSame([null, null], [$bins->refresh()->repeats, $bins->repeats_until]);
+    }
+
+    public function test_an_entry_goes_with_the_last_of_its_days_and_its_message_leads_to_the_first_left(): void
+    {
+        $message = $this->message();
+        $sent = ['title' => 'Piano', 'start' => '2027-01-06', 'end' => '2027-01-06', 'repeats' => 'week', 'until' => '2027-01-13'];
+        $this->actingAs($this->member)->postJson("/groups/{$this->group->getKey()}/talk/messages/{$message->getKey()}/calendar", $sent)->assertOk();
+        $entry = GroupCalendarEntry::sole();
+        $inTalk = fn () => $this->getJson("/groups/{$this->group->getKey()}/talk/messages")->json('messages.0.calendarEntry');
+
+        $this->post($this->url($entry, 'skip'), ['day' => '2027-01-06']);
+        $this->assertSame(['title' => 'Piano', 'day' => '2027-01-13'], $inTalk());
+        $this->post($this->url($entry, 'skip'), ['day' => '2027-01-13']);
+        $this->assertModelMissing($entry);
+        $this->assertNull($inTalk());
+    }
+
+    public function test_moving_an_entry_drops_a_day_skipped_since_it_was_read(): void
+    {
+        $entry = $this->entry(['start_date' => '2027-01-06', 'end_date' => '2027-01-06', 'repeats' => 'week']);
+        GroupCalendarEntry::query()->whereKey($entry->getKey())->update(['skipped_days' => '["2027-01-20"]']);
+        app(UpdateCalendarEntry::class)($this->member, $entry, new CalendarEntryData(title: 'x', startDate: '2027-01-13', endDate: '2027-01-13', repeats: Repeat::Week));
+
+        $this->assertNull($entry->refresh()->skipped_days);
+    }
+
+    public function test_repeats_that_have_ended_take_no_place_of_those_that_go_on(): void
+    {
+        $ended = $this->entry(['start_date' => '2026-01-01', 'end_date' => '2026-01-01', 'repeats' => 'week', 'repeats_until' => '2026-12-17'])->getAttributes();
+        // By the hundred: SQLite 3.26 takes 999 values at once.
+        foreach (range(1, 5) as $_) {
+            DB::table('group_calendar_entries')->insert(array_fill(0, 100, array_diff_key($ended, ['id' => 0])));
+        }
+        $this->entry(['title' => 'Bins', 'start_date' => '2026-12-29', 'end_date' => '2026-12-29', 'repeats' => 'month_day']);
+        // Its last time, of three days, ends on the first day shown.
+        $this->entry(['title' => 'Camp', 'start_date' => '2026-12-04', 'end_date' => '2026-12-06', 'repeats' => 'two_weeks', 'repeats_until' => '2026-12-19']);
+
+        $this->assertSame(['Camp' => ['2026-12-18'], 'Bins' => ['2026-12-29']], $this->shown());
+    }
+
+    public function test_only_who_may_write_skips_a_day(): void
+    {
+        $entry = $this->entry(['repeats' => 'week']);
+        $this->actingAs(Member::factory()->create())->post($this->url($entry, 'skip'), ['day' => '2026-12-26'])->assertNotFound();
+        $elsewhere = GroupCalendarEntry::factory()->create(['repeats' => 'week']);
+        $this->actingAs($this->member)->post($this->url($elsewhere, 'skip'), ['day' => '2026-12-26'])->assertRedirect();
+        $this->assertSame(0, GroupCalendarEntry::query()->whereNotNull('skipped_days')->count());
+    }
+
+    public function test_what_repeats_is_among_what_comes_next(): void
+    {
+        $this->entry(['title' => 'bins', 'start_date' => '2026-01-06', 'end_date' => '2026-01-06', 'repeats' => 'week']);
+        $this->entry(['title' => 'once', 'start_date' => '2026-12-30', 'end_date' => '2026-12-30']);
+        $this->entry(['title' => 'camp', 'start_date' => '2025-12-25', 'end_date' => '2025-12-28', 'repeats' => 'year']);
+
+        $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}")->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('upcoming.entries', fn ($entries) => $entries->mapWithKeys(fn ($entry) => [$entry['title'] => $entry['days']])->sortKeys()->all()
+                === ['bins' => ['2026-12-29', '2027-01-05'], 'camp' => ['2026-12-25'], 'once' => ['2026-12-30']]));
     }
 
     private function addFromMessage(GroupMessage $message, string $title = 'Dentist'): TestResponse

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Casts\CivilDate;
+use App\Features\GroupCalendar\Repeat;
 use App\Models\Concerns\StoresTimesInUtc;
 use Database\Factories\GroupCalendarEntryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,8 +19,11 @@ use Illuminate\Support\Carbon;
  *
  * @property Carbon $start_date
  * @property Carbon $end_date the same day, or the last of several
+ * @property Repeat|null $repeats the days above are then those of its first time
+ * @property Carbon|null $repeats_until
+ * @property list<string>|null $skipped_days
  */
-#[Fillable(['member_id', 'editor_id', 'group_message_id', 'title', 'start_date', 'end_date', 'start_time', 'end_time', 'place', 'note'])]
+#[Fillable(['member_id', 'editor_id', 'group_message_id', 'title', 'start_date', 'end_date', 'start_time', 'end_time', 'place', 'note', 'repeats', 'repeats_until', 'skipped_days'])]
 class GroupCalendarEntry extends Model
 {
     /** @use HasFactory<GroupCalendarEntryFactory> */
@@ -35,7 +39,43 @@ class GroupCalendarEntry extends Model
         return [
             'start_date' => CivilDate::class,
             'end_date' => CivilDate::class,
+            'repeats' => Repeat::class,
+            'repeats_until' => CivilDate::class,
+            'skipped_days' => 'array',
         ];
+    }
+
+    /**
+     * The days it begins on, from $from to $to with both counted in.
+     *
+     * @return list<string> Y-m-d
+     */
+    public function daysWithin(Carbon $from, Carbon $to): array
+    {
+        if ($this->repeats === null) {
+            $day = $this->start_date->format('Y-m-d');
+
+            return $day >= $from->format('Y-m-d') && $day <= $to->format('Y-m-d') ? [$day] : [];
+        }
+        $last = $this->repeats_until !== null && $this->repeats_until->lessThan($to) ? $this->repeats_until : $to;
+
+        return array_values(array_diff($this->repeats->days($this->start_date, $from, $last), $this->skipped_days ?? []));
+    }
+
+    /** How many days after its first its last one is. */
+    public function daysMore(): int
+    {
+        // Rounded: a day on which the clock is put forward at midnight begins at 01:00.
+        return (int) round($this->start_date->diffInDays($this->end_date));
+    }
+
+    /** The first day it stands on that is not skipped, or null where none is left. */
+    public function firstDay(): ?string
+    {
+        $skipped = count($this->skipped_days ?? []);
+
+        // One day more than were skipped, a year apart at most.
+        return $skipped === 0 ? $this->start_date->format('Y-m-d') : ($this->daysWithin($this->start_date, $this->start_date->copy()->addYears($skipped))[0] ?? null);
     }
 
     /** @return BelongsTo<Group, $this> */
