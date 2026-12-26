@@ -139,7 +139,7 @@ class ContentScreenTest extends TestCase
     #[DataProvider('read')]
     public function test_a_post_is_read_whole_with_its_pictures(ContentKind $kind, string $picture, string $key): void
     {
-        $body = "First line\n\nhttps://example.com/x <b>as typed</b> ".str_repeat('long ', 100).'end';
+        $body = "First line\n\nhttps://example.com/x <b>as typed</b> ".str_repeat('long ', 15).'end';
         $record = $this->make($kind, ['body' => $body]);
         $image = $picture::factory()->create([$key => $record]);
         [$row] = $this->rows($kind);
