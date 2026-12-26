@@ -6,7 +6,6 @@ import type { MemberRef } from '../community/types';
 import type { HomeGroup } from '@/components/sections/group-grid';
 import type { HomeBlock } from './home-blocks';
 import type { IssueMonth } from './issue-months';
-import type { OnThisDay } from './on-this-day';
 import type { SiteNoticeBody } from './site-notice';
 import type { TodaysBirthdays } from './birthdays';
 
@@ -115,8 +114,8 @@ export interface IssuePageProps extends PageProps {
     blocks?: HomeBlock[];
     /** The front page's alone, and null there on a day with none; not part of the issue. */
     birthdays?: TodaysBirthdays | null;
-    /** The same: null when no year has anything to bring back. */
-    onThisDay?: OnThisDay | null;
+    /** The same: null outside the days around New Year. */
+    yearReview?: YearReviewInvitation | null;
     /** Null unless this page is the one `/` serves; a past day's page sends null too. */
     notice: SiteNoticeBody | null;
     /** A past day's page alone: the issues of its month, for the band's calendar. */
@@ -178,4 +177,32 @@ export interface IssuesPageProps extends PageProps {
     days: DaySummary[];
     /** Every month that holds an issue, with how many: what exists, not what this reader may see. */
     months: IssueMonth[];
+}
+
+/** The way in to the review of a year, on the front page. */
+export interface YearReviewInvitation {
+    year: number;
+    href: string;
+    /** At most one of a month, in the order of the year. */
+    images: GridImage[];
+}
+
+export interface YearStory extends IssueStory {
+    /** The day it is told under, `Y-m-d`: an event's is the day it was held. */
+    day: string;
+    /** The story's kind as the server names it. */
+    source: string;
+    /** The one of its month that is drawn large. */
+    leads: boolean;
+    mayOmit: boolean;
+}
+
+export interface YearPageProps extends PageProps {
+    year: number;
+    /** The month the address asks for. */
+    month: number | null;
+    /** Of what every member may read, whoever asks. */
+    counts: { diaries: number; events: number; newMembers: number; newGroups: number };
+    /** January first; a month with nothing is not there. */
+    months: { month: number; stories: YearStory[] }[];
 }

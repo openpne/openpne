@@ -53,7 +53,7 @@ const SWATCHES: Record<string, string> = {
 
 const BLOCK_NAMES: Record<string, string> = {
     birthdays: 'Birthdays today',
-    onThisDay: 'On this day, years ago',
+    yearReview: 'The year in review (December 26 to January 7)',
     stories: 'Featured posts',
     talk: 'Busy talks',
     upcomingEvents: 'Upcoming events',

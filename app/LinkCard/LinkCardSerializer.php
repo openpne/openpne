@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\LinkCard;
 
+use App\Features\Home\Queries\YearReview;
+use App\Models\File;
 use App\Models\LinkCard;
 use App\Models\Member;
 use App\Support\LinkCardStatus;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -114,19 +117,9 @@ final class LinkCardSerializer
             return null;
         }
 
-        $record = app(InternalCardResolver::class)->find($target, $link->recordId, $viewer);
-
-        if ($record === null || ! $target->canView($record, $viewer)) {
-            return null;
-        }
-
-        // The reader clicks the card's own URL, so a record that URL does not lead to — a talk
-        // message reached through another room's path — is not described, however readable it is.
-        if (! $target->urlLeadsTo($record, $link)) {
-            return null;
-        }
-
-        $content = $target->content($record);
+        $content = $target === InternalCardTarget::Year
+            ? ($viewer === null ? null : app(YearReview::class)->quoted($viewer, intdiv($link->recordId, 100), $link->recordId % 100, CarbonImmutable::now()))
+            : self::contentOf($target, $link, $viewer);
 
         if ($content === null) {
             return null;
@@ -161,6 +154,20 @@ final class LinkCardSerializer
                 ? array_map(fn (int $box): array => ['url' => $file->thumbnailUrl($box, $box), 'box' => $box], self::FIT_BOXES)
                 : [],
         ];
+    }
+
+    /** @return array{title: string, description: string|null, image: File|null}|null */
+    private static function contentOf(InternalCardTarget $target, InternalUrl $link, ?Member $viewer): ?array
+    {
+        $record = app(InternalCardResolver::class)->find($target, $link->recordId, $viewer);
+
+        if ($record === null || ! $target->canView($record, $viewer)) {
+            return null;
+        }
+
+        // The reader clicks the card's own URL, so a record that URL does not lead to — a talk
+        // message reached through another room's path — is not described, however readable it is.
+        return $target->urlLeadsTo($record, $link) ? $target->content($record) : null;
     }
 
     /**

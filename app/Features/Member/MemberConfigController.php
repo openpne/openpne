@@ -33,7 +33,7 @@ use App\Http\Requests\Member\RequestEmailChangeRequest;
 use App\Http\Requests\Member\UpdateAgeVisibilityRequest;
 use App\Http\Requests\Member\UpdateAutoplayAnimationsRequest;
 use App\Http\Requests\Member\UpdateDiaryDefaultRequest;
-use App\Http\Requests\Member\UpdateOnThisDayRequest;
+use App\Http\Requests\Member\UpdateLookBackRequest;
 use App\Http\Requests\Member\UpdatePasswordRequest;
 use App\Http\Requests\Member\UpdatePreferredSurfaceRequest;
 use App\Http\Requests\Member\UpdateProfileVisibilityRequest;
@@ -271,9 +271,9 @@ class MemberConfigController extends Controller
         return $this->savedRedirect($request, MemberConfigCategory::General, flashOnModern: false);
     }
 
-    public function updateOnThisDay(UpdateOnThisDayRequest $request): RedirectResponse
+    public function updateLookBack(UpdateLookBackRequest $request): RedirectResponse
     {
-        $this->viewer()->setOnThisDayPosts($request->posts());
+        $this->viewer()->setLookBackPosts($request->posts());
 
         return $this->savedRedirect($request, MemberConfigCategory::General, flashOnModern: false);
     }

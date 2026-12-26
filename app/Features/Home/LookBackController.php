@@ -13,19 +13,19 @@ use App\Models\TimelinePost;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Response;
 
-/** Takes a post out of "On this day" for everyone, and puts it back (docs/internals/home-issues.md, "On this day"). */
-final class OnThisDayController extends Controller
+/** Takes a post out of the review of its year for everyone, and puts it back (docs/internals/home-issues.md, "The year in review"). */
+final class LookBackController extends Controller
 {
     public function omit(string $type, int $id): Response
     {
-        OnThisDayOmissions::add($this->source($type, $id));
+        LookBackOmissions::add($this->source($type, $id));
 
         return response()->noContent();
     }
 
     public function restore(string $type, int $id): Response
     {
-        OnThisDayOmissions::remove($this->source($type, $id));
+        LookBackOmissions::remove($this->source($type, $id));
 
         return response()->noContent();
     }
@@ -36,7 +36,7 @@ final class OnThisDayController extends Controller
         $model = HomeIssueSection::Stories->allowsSource($type) ? Relation::getMorphedModel($type) : null;
         $source = $model === null ? null : $model::query()->with('member')->find($id);
         abort_unless(($source instanceof Diary || $source instanceof TimelinePost || $source instanceof GroupTopic || $source instanceof GroupEvent)
-            && OnThisDayOmissions::mayOmit($this->viewer(), $source), 404);
+            && LookBackOmissions::mayOmit($this->viewer(), $source), 404);
 
         return SourceRef::of($source);
     }

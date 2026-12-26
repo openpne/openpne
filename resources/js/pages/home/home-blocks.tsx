@@ -9,7 +9,7 @@ export interface HomeBlock {
 const previewing = (): boolean => document.documentElement.hasAttribute('data-look-preview');
 
 /** About today, so no part of the day the band names. */
-const TODAY = ['birthdays', 'onThisDay'];
+const TODAY = ['birthdays', 'yearReview'];
 
 /**
  * The blocks of a home page in the site's order. Only the look editor's preview gets a box around each, to be pointed at.

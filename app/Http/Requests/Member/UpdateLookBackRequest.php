@@ -3,11 +3,11 @@
 namespace App\Http\Requests\Member;
 
 use App\Models\Member;
-use App\Support\OnThisDayPosts;
+use App\Support\LookBackPosts;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class UpdateOnThisDayRequest extends FormRequest
+class UpdateLookBackRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -17,11 +17,11 @@ class UpdateOnThisDayRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return ['on_this_day' => ['required', Rule::enum(OnThisDayPosts::class)]];
+        return ['look_back' => ['required', Rule::enum(LookBackPosts::class)]];
     }
 
-    public function posts(): OnThisDayPosts
+    public function posts(): LookBackPosts
     {
-        return OnThisDayPosts::from((string) $this->validated('on_this_day'));
+        return LookBackPosts::from((string) $this->validated('look_back'));
     }
 }

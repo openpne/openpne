@@ -14,9 +14,9 @@ use App\Features\Home\Data\HomeIssueSummary;
 use App\Features\Home\Data\HomeIssueWindow;
 use App\Features\Home\Data\HydratedIssue;
 use App\Features\Home\Data\HydratedItem;
-use App\Features\Home\Data\OnThisDayStory;
 use App\Features\Home\Data\TalkStretch;
 use App\Features\Home\HomeIssueSection;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Timeline\Serializers\TimelinePostSerializer;
 use App\Files\FileOwners;
@@ -340,21 +340,10 @@ final class HomeIssueSerializer
         ];
     }
 
-    /**
-     * `today` is the site's day it was chosen for, `day` the one it is of.
-     *
-     * @return array{today: string, day: string, years: int, story: array, source: string, mayOmit: bool}|null
-     */
-    public static function onThisDay(?OnThisDayStory $story, CarbonImmutable $now): ?array
+    /** One story outside an issue, in the same shape ({@see YearReview}). */
+    public static function storyOf(HydratedItem $hydrated): array
     {
-        return $story === null ? null : [
-            'today' => $now->toDateString(),
-            'day' => $story->day->toDateString(),
-            'years' => $story->years,
-            'story' => self::story($story->item),
-            'source' => $story->item->source->getMorphClass(),
-            'mayOmit' => $story->mayOmit,
-        ];
+        return self::story($hydrated);
     }
 
     private static function story(HydratedItem $hydrated): array

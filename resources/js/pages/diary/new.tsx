@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { BodyField } from '@/components/compose/body-field';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
 import { initialComposeFormat, type ComposeEditorPreference } from '@/components/compose/editor-mode';
@@ -13,6 +13,7 @@ import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { quotedBody } from '@/lib/quote';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
@@ -28,16 +29,17 @@ export default function DiaryNew({
     composeEditor: ComposeEditorPreference;
 }) {
     const t = useT();
+    const quoted = quotedBody(usePage().url);
     const format = initialComposeFormat(composeEditor, undefined);
     const { data, setData, post, errors, processing } = useForm({
         title: '',
-        body: '',
+        body: quoted,
         visibility: defaultVisibility,
         images: [] as File[],
         poll: null as PollDraft | null,
         ...(format === undefined ? {} : { format }),
     });
-    useUnsavedGuard(data.title !== '' || data.body !== '' || data.images.length > 0 || data.poll !== null);
+    useUnsavedGuard(data.title !== '' || data.body !== quoted || data.images.length > 0 || data.poll !== null);
 
     return (
         <>

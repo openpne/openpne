@@ -7,7 +7,6 @@ namespace App\Mcp\Tools;
 use App\Features\Home\Actions\PublishDueHomeIssue;
 use App\Features\Home\Queries\AdjacentHomeIssues;
 use App\Features\Home\Queries\FindHomeIssueByDate;
-use App\Features\Home\Queries\OnThisDay;
 use App\Features\Home\Queries\RecentPosts;
 use App\Features\Home\Queries\ShowHomeIssue;
 use App\Features\Home\Serializers\HomeIssueSerializer;
@@ -32,7 +31,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('read-front-page')]
 #[Title('Read the front page')]
-#[Description('What has been going on at the site, in one call: the site\'s own daily digest. An issue is made at 06:00 of what was posted since the one before, and dated the last day it covers, so the newest is normally yesterday\'s. It has the posts most answered, the groups talked in most, events that were ahead when it was made, newcomers and new groups, and with the newest issue today\'s birthdays, a post of this day some years ago and the administrators\' notice. Begin here for "What is new?" or "What did I miss?". It is a choice and not all of it, so do not say that nothing else was posted: the lists have the rest, and list-events the events added since. With date, the issue of that day. Only what you may read is in it.')]
+#[Description('What has been going on at the site, in one call: the site\'s own daily digest. An issue is made at 06:00 of what was posted since the one before, and dated the last day it covers, so the newest is normally yesterday\'s. It has the posts most answered, the groups talked in most, events that were ahead when it was made, newcomers and new groups, and with the newest issue today\'s birthdays and the administrators\' notice. Begin here for "What is new?" or "What did I miss?". It is a choice and not all of it, so do not say that nothing else was posted: the lists have the rest, and list-events the events added since. With date, the issue of that day. Only what you may read is in it.')]
 #[IsReadOnly]
 #[AsMember]
 class ReadFrontPageTool extends McpTool
@@ -53,7 +52,6 @@ class ReadFrontPageTool extends McpTool
         AdjacentHomeIssues $adjacent,
         RecentPosts $recent,
         BirthdaysOn $birthdays,
-        OnThisDay $onThisDay,
         SnsSettingService $settings,
     ): Response|ResponseFactory {
         $validated = $request->validate(['date' => ['sometimes', 'nullable', 'string', 'date_format:Y-m-d']]);
@@ -83,7 +81,6 @@ class ReadFrontPageTool extends McpTool
             $issue === null ? HomeIssueSerializer::posts($recent($viewer, $now)) : null,
             $birthdays($viewer, $now),
             $notice === '' ? null : $notice,
-            HomeIssueSerializer::onThisDay($onThisDay($viewer, $now), $now),
         ));
     }
 

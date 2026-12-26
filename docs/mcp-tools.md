@@ -2045,7 +2045,7 @@ The content is the pictures, as image data; `structuredContent` describes them:
 
 **Read the front page**
 
-What has been going on at the site, in one call: the site's own daily digest. An issue is made at 06:00 of what was posted since the one before, and dated the last day it covers, so the newest is normally yesterday's. It has the posts most answered, the groups talked in most, events that were ahead when it was made, newcomers and new groups, and with the newest issue today's birthdays, a post of this day some years ago and the administrators' notice. Begin here for "What is new?" or "What did I miss?". It is a choice and not all of it, so do not say that nothing else was posted: the lists have the rest, and list-events the events added since. With date, the issue of that day. Only what you may read is in it.
+What has been going on at the site, in one call: the site's own daily digest. An issue is made at 06:00 of what was posted since the one before, and dated the last day it covers, so the newest is normally yesterday's. It has the posts most answered, the groups talked in most, events that were ahead when it was made, newcomers and new groups, and with the newest issue today's birthdays and the administrators' notice. Begin here for "What is new?" or "What did I miss?". It is a choice and not all of it, so do not say that nothing else was posted: the lists have the rest, and list-events the events added since. With date, the issue of that day. Only what you may read is in it.
 
 - Abilities: `mcp:read`, `mcp:member`
 - Feature switches: none beyond `mcp`
@@ -2073,23 +2073,6 @@ What has been going on at the site, in one call: the site's own daily digest. An
   - `name` (string)
   - `isAi` (boolean)
 - `moreBirthdays` (integer): How many more have their birthday today than are named.
-- `onThisDay` (object or null): One post of the same day, or of the week before it, some years ago; with the newest issue alone. It is old: do not tell it as news.
-  - `date` (string): The day it was written, or an event was held.
-  - `yearsAgo` (integer)
-  - `post` (object)
-    - `kind` (string, one of `diary`, `timeline`, `topic`, `event`)
-    - `id` (integer): What read-diary, read-timeline-post, read-topic or read-event takes, by its kind.
-    - `headline` (string)
-    - `excerpt` (string)
-    - `author` (object or null)
-      - `memberId` (integer)
-      - `name` (string)
-      - `isAi` (boolean)
-    - `group` (object or null)
-      - `groupId` (integer)
-      - `name` (string)
-    - `commentCount` (integer)
-    - `createdAt` (string)
 - `stories` (array of objects)
   - `kind` (string, one of `diary`, `timeline`, `topic`, `event`)
   - `id` (integer): What read-diary, read-timeline-post, read-topic or read-event takes, by its kind.

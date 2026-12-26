@@ -10,12 +10,12 @@ import { UpcomingEventRow } from './event-row';
 import { IssueNav } from './issue-nav';
 import { Masthead } from './masthead';
 import { HomeBlocks } from './home-blocks';
-import { OnThisDayPanel } from './on-this-day';
 import { SiteNotice } from './site-notice';
 import { LeadStory, SecondStory, StoryRow } from './story';
 import { TalkBurstCard } from './talk-burst';
 import type { IssuePageProps, IssueStory } from './types';
 import { WelcomePanel } from './welcome';
+import { YearReviewEntry } from './year-review-entry';
 
 const storyKey = (story: IssueStory): string => `${story.kind}-${story.id}`;
 
@@ -85,7 +85,7 @@ function RecentPosts({ stories }: { stories: IssueStory[] }) {
 export default function HomeIssue() {
     const t = useT();
     const { component, props } = usePage<IssuePageProps>();
-    const { issue, prev, next, auth, enabledFeatures, notice, monthDays, birthdays = null, onThisDay = null, recent = {}, blocks } = props;
+    const { issue, prev, next, auth, enabledFeatures, notice, monthDays, birthdays = null, yearReview = null, recent = {}, blocks } = props;
 
     if (issue === null) {
         const posted = recent.stories !== undefined || recent.talkBursts !== undefined;
@@ -99,7 +99,7 @@ export default function HomeIssue() {
                     band={<Masthead days={null} prev={null} next={null} />}
                     blocks={{
                         birthdays: birthdays && <BirthdaysPanel birthdays={birthdays} />,
-                        onThisDay: onThisDay && <OnThisDayPanel key={onThisDay.story.href} onThisDay={onThisDay} />,
+                        yearReview: yearReview && <YearReviewEntry review={yearReview} />,
                         stories: recent.stories && <RecentPosts stories={recent.stories} />,
                         talk: recent.talkBursts?.map((burst) => <TalkBurstCard key={burst.group.id} burst={burst} />),
                     }}
@@ -131,7 +131,7 @@ export default function HomeIssue() {
                 }
                 blocks={{
                     birthdays: birthdays && <BirthdaysPanel birthdays={birthdays} />,
-                    onThisDay: onThisDay && <OnThisDayPanel key={onThisDay.story.href} onThisDay={onThisDay} />,
+                    yearReview: yearReview && <YearReviewEntry review={yearReview} />,
                     stories: issue.stories && <Stories stories={issue.stories} />,
                     talk: issue.talkBursts?.map((burst) => <TalkBurstCard key={burst.group.id} burst={burst} />),
                     upcomingEvents: issue.upcomingEvents && (

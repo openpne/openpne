@@ -83,6 +83,13 @@ final class InternalUrl
             return [$kind, $id, null];
         }
 
+        // The review of a year, or of one month of it, has no row: the two numbers are what names it.
+        if (count($segments) === 2 && $segments[0] === 'home' && preg_match('/^[12]\d{3}\z/', $segments[1]) === 1) {
+            $month = self::id(is_string($query['month'] ?? null) ? $query['month'] : null);
+
+            return [InternalCardTarget::Year, (int) $segments[1] * 100 + ($month !== null && $month <= 12 ? $month : 0), null];
+        }
+
         // A conversation is a page, so the message is in the query, and the path's group rides along
         // unchecked: the render applies the conversation page's own refusal of another room's
         // message through {@see InternalCardTarget::urlLeadsTo()}.

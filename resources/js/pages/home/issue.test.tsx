@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import HomeIssue from './issue';
@@ -561,38 +561,9 @@ test("today's birthdays stand above the band, unless the site put them lower", (
     expect(isAbove()).toBe(true);
 });
 
-const onThisDay = {
-    today: '2026-08-28',
-    day: '2023-08-28',
-    years: 3,
-    source: 'diary',
-    mayOmit: false,
-    story: story({ headline: 'The lake in summer' }),
-};
 
-test('a post of years ago stands above the band under its age, or under its date when it is of a day before', () => {
-    arrive({ issue: issueOf(), onThisDay });
+test('around New Year the front page leads to the review of the year, with its pictures when there are any', () => {
+    arrive({ issue: issueOf(), yearReview: { year: 2026, href: '/home/2026', images: [] } });
 
-    const title = screen.getByRole('heading', { name: '3 years ago today' });
-    expect(title.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'The lake in summer' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Do not show again' })).toBeNull();
-    cleanup();
-
-    arrive({ issue: issueOf(), onThisDay: { ...onThisDay, day: '2025-08-26', years: 1 } });
-    expect(screen.getByRole('heading', { name: /^A year ago, .*26/ })).toBeTruthy();
-});
-
-test('its author takes it off and may undo it', async () => {
-    const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
-    arrive({ issue: issueOf(), onThisDay: { ...onThisDay, mayOmit: true } });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Do not show again' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
-    expect(await screen.findByRole('link', { name: 'The lake in summer' })).toBeTruthy();
-    expect(fetched.mock.calls.map(([address]) => address)).toEqual([
-        `/home/on-this-day/diary/${onThisDay.story.id}/omit`,
-        `/home/on-this-day/diary/${onThisDay.story.id}/restore`,
-    ]);
-    fetched.mockRestore();
+    expect(screen.getByRole('link', { name: 'Looking back on 2026' }).getAttribute('href')).toBe('/home/2026');
 });

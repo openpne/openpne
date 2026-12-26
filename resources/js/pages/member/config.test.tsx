@@ -37,7 +37,7 @@ function renderHub(passkeys: number, totp: boolean, push: object | null = null) 
                 passkeys: { count: passkeys },
                 mfa: { enabled: totp },
                 recoveryCodes: { count: 0 },
-                onThisDay: { value: 'shown', options: [] },
+                lookBack: { value: 'shown', options: [] },
         locale: { value: 'en', options: [{ value: 'en', label: 'English' }] },
             },
         },

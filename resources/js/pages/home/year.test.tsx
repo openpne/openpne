@@ -1,0 +1,97 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { fakeT } from '@/lib/test-i18n';
+import { renderWithProviders } from '@/lib/test-render';
+import type { YearStory } from './types';
+import HomeYear from './year';
+
+const inertia = vi.hoisted(() => ({ page: { props: {} as Record<string, unknown>, url: '/home/2026' } }));
+
+vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
+vi.mock('@inertiajs/react', () => ({
+    usePage: () => inertia.page,
+    Head: () => null,
+    Link: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => (
+        <a href={href} className={className}>
+            {children}
+        </a>
+    ),
+}));
+
+afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+});
+
+const story = (over: Partial<YearStory> = {}): YearStory => ({
+    kind: 'diary',
+    id: 7,
+    href: '/diary/7',
+    headline: 'By the lake',
+    dek: '',
+    author: null,
+    group: null,
+    createdAt: '2026-05-10T00:00:00Z',
+    commentCount: 0,
+    image: null,
+    day: '2026-05-10',
+    source: 'diary',
+    leads: true,
+    mayOmit: false,
+    ...over,
+});
+
+function draw(over: Record<string, unknown> = {}) {
+    inertia.page.props = {
+        year: 2026,
+        month: null,
+        counts: { diaries: 3, events: 0, newMembers: 1, newGroups: 0 },
+        months: [{ month: 5, stories: [story()] }],
+        locale: 'en',
+        timezone: 'UTC',
+        enabledFeatures: { diary: true, timeline: true },
+        talkNavRooms: { rooms: [{ id: 4, name: 'Hikers', imageUrl: null, unread: 0, muted: false }], hasMore: false },
+        ...over,
+    };
+    renderWithProviders(<HomeYear />);
+}
+
+test('thoughts on a month and on the year each go along with their own link', () => {
+    draw();
+    const [month, year] = screen.getAllByRole('button', { name: /Write your thoughts/ });
+
+    fireEvent.click(month!);
+    const hrefs = () => within(screen.getByRole('dialog')).getAllByRole('link').map((link) => link.getAttribute('href'));
+    const may = encodeURIComponent('/home/2026?month=5');
+    expect(hrefs()).toEqual([`/diary/new?quote=${may}`, `/timeline/new?quote=${may}`, `/groups/4/talk?quote=${may}`]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(year!);
+    expect(hrefs()[0]).toBe(`/diary/new?quote=${encodeURIComponent('/home/2026')}`);
+});
+
+test('a reader who may choose nothing is offered nothing to choose', () => {
+    draw();
+
+    expect(screen.queryByRole('button', { name: 'Choose which posts are here' })).toBeNull();
+});
+
+test('a post is taken off and put back, and a refusal leaves it as it was', async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetch);
+    draw({ months: [{ month: 5, stories: [story({ mayOmit: true }), story({ id: 8, href: '/diary/8' })] }] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose which posts are here' }));
+    const box = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Have it on this page' });
+    fireEvent.click(box);
+    await waitFor(() => expect(box.checked).toBe(false));
+    fireEvent.click(box);
+    await waitFor(() => expect(box.checked).toBe(true));
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/home/look-back/diary/7/omit', '/home/look-back/diary/7/restore']);
+
+    fetch.mockResolvedValue({ ok: false });
+    fireEvent.click(box);
+    await screen.findByRole('alert');
+    expect(box.checked).toBe(true);
+});

@@ -34,8 +34,8 @@ enum PreferenceKey: string
     /** Whether a new member's home still offers what to do first (App\Support\FirstStepsCard); default Shown. */
     case FirstSteps = 'first_steps';
 
-    /** Whether what the member wrote may come back on the front page years later (App\Support\OnThisDayPosts); default Shown. */
-    case OnThisDay = 'on_this_day';
+    /** Whether what the member wrote may be in the review of a year (App\Support\LookBackPosts); default Shown. */
+    case LookBack = 'look_back';
 
     /** Whether an administrator's Classic pages carry the administrator's bar (App\Support\ClassicAdminBar); default Shown. */
     case ClassicAdminBar = 'classic_admin_bar';
@@ -52,7 +52,7 @@ enum PreferenceKey: string
             self::AutoplayAnimations => null,
             self::RowActionsHint => null,
             self::FirstSteps => null,
-            self::OnThisDay => null,
+            self::LookBack => null,
             self::ClassicAdminBar => null,
         };
     }
@@ -74,7 +74,7 @@ enum PreferenceKey: string
      * Visibility keys carry a concrete fallback; PreferredSurface is tri-state, so its default is
      * null — "no member choice, defer to SurfaceResolver's mode default".
      */
-    public function default(): Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|OnThisDayPosts|ClassicAdminBar|null
+    public function default(): Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|LookBackPosts|ClassicAdminBar|null
     {
         return match ($this) {
             self::DiaryDefaultVisibility => Visibility::Members,
@@ -87,13 +87,13 @@ enum PreferenceKey: string
             self::AutoplayAnimations => Autoplay::On,
             self::RowActionsHint => RowActionsHint::Shown,
             self::FirstSteps => FirstStepsCard::Shown,
-            self::OnThisDay => OnThisDayPosts::Shown,
+            self::LookBack => LookBackPosts::Shown,
             self::ClassicAdminBar => ClassicAdminBar::Shown,
         };
     }
 
     /** Decode the stored string `value` to the typed value; an absent/invalid value is the default. */
-    public function decode(?string $value): Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|OnThisDayPosts|ClassicAdminBar|null
+    public function decode(?string $value): Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|LookBackPosts|ClassicAdminBar|null
     {
         return match ($this) {
             self::DiaryDefaultVisibility, self::AgeVisibility => $this->decodeVisibility($value),
@@ -107,13 +107,13 @@ enum PreferenceKey: string
             self::RowActionsHint => $value === null ? RowActionsHint::Shown : (RowActionsHint::tryFrom($value) ?? RowActionsHint::Shown),
             self::FirstSteps => $value === null ? FirstStepsCard::Shown : (FirstStepsCard::tryFrom($value) ?? FirstStepsCard::Shown),
             // A corrupt row reads as left out: nothing comes back that its author may have refused.
-            self::OnThisDay => $value === null ? OnThisDayPosts::Shown : (OnThisDayPosts::tryFrom($value) ?? OnThisDayPosts::LeftOut),
+            self::LookBack => $value === null ? LookBackPosts::Shown : (LookBackPosts::tryFrom($value) ?? LookBackPosts::LeftOut),
             self::ClassicAdminBar => $value === null ? ClassicAdminBar::Shown : (ClassicAdminBar::tryFrom($value) ?? ClassicAdminBar::Shown),
         };
     }
 
     /** Encode a typed value to the stored string `value`. */
-    public function encode(Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|OnThisDayPosts|ClassicAdminBar $value): string
+    public function encode(Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|LookBackPosts|ClassicAdminBar $value): string
     {
         return (string) $value->value;
     }

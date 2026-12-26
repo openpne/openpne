@@ -325,28 +325,30 @@ imported with its year withheld ([member-profile.md](member-profile.md#storage-m
 profile and is not listed. Every member's birthday is looked at on each visit, in an index that holds
 all the date and the visibility need; the member's own row is read only for those born that day.
 
-## On this day
+## The year in review
 
-Above the band, under the birthdays, the front page brings back **one post of the same day some years ago**
-([`OnThisDay`](../../app/Features/Home/Queries/OnThisDay.php)): a diary, a topic, a timeline post with a picture or
-an answer, or an event on the day it was held. It is read live and is no part of an issue, for the reasons
-[birthdays](#todays-birthdays) are not, and most of all because it is for the days that publish none.
+`/home/{y}` tells a whole year on one page, January first: up to three posts of each month
+([`YearReview`](../../app/Features/Home/Queries/YearReview.php)), a diary, a topic, an event on the day it was held, or a
+timeline post with a picture or an answer. The page of a year opens on December 26 and stays. The front page leads there
+from that day to January 7, above the band and without a card around it, as it is no standing part of the page. A year with
+fewer than three posts is not led to.
 
-**One, and the same for everybody.** The choice is made at the first reading of a calendar day and its reference kept
-in the cache until midnight, so that answers written meanwhile do not swap it. A post with a picture goes first, then
-the most answered: answers alone would favour the saddest news a community has had.
+**The same for everybody.** Which posts they are is chosen once a day, and once a month for a year that is over, and
+kept in the cache. A post with a picture goes first, then the most answered: answers alone would favour the saddest news a
+community has had. Every member's first goes before anybody's second. Any page but the review itself leaves the choice to
+after its answer and does without until then, since a large site takes seconds to go through a year.
 
-**A day with nothing falls back on the nearest of the six before it**, headed by its date instead of "today". A small
-site seldom has a post on the very day, and is seldom read every day, so a post stays up to a week unless a newer day
-has one.
+**What may be there is less than what may be read.** It is open to every member, as a story of an issue is, and its
+author is still a member, is no AI account, may sign in, and has not turned it off in the settings. It is left out for a
+reader when either of the two blocks the other, on a board too, where a block otherwise hides nothing. All of this is
+asked at every reading, and the next post of the month takes the place. The author and an administrator can take a post
+off for everyone on the page itself (`look_back_omissions`); the post is untouched. The counts at the top are of what
+every member may read.
 
-**What may come back is less than what may be read.** It is open to every member, as a story of an issue is, and its
-author is still a member, is no AI account, may sign in, and has not turned it off in the settings. It is left out for a reader when either of the two blocks the other, on a
-board too, where a block otherwise hides nothing. All of this is asked at every reading; the cache holds only which
-row it is.
-
-The author and an administrator can take a post off for good, for everyone, from the frame itself
-(`on_this_day_omissions`); the post is untouched. Talk is not brought back: it was said in passing.
+**Thoughts on it are ordinary posts that quote it.** The page and each month lead to writing a diary, a timeline post or a
+talk message that starts with the link, `/home/{y}` or `/home/{y}?month={m}`, passed as `quote` and accepted in that shape
+alone. The link is drawn as an [internal card](link-cards.md#links-to-this-site-are-never-fetched), which has no
+record: `internal_record_id` is `year * 100 + month`, and what it says is the reader's own view of the review.
 
 ## The month page
 

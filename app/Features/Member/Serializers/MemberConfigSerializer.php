@@ -12,7 +12,7 @@ use App\Mcp\OAuth\Connections;
 use App\Models\Member;
 use App\Support\Autoplay;
 use App\Support\Feature;
-use App\Support\OnThisDayPosts;
+use App\Support\LookBackPosts;
 use App\Support\Surface;
 use App\Support\SurfaceResolver;
 use App\Support\Visibility;
@@ -69,11 +69,11 @@ class MemberConfigSerializer
             ];
         }
 
-        $form['onThisDay'] = [
-            'value' => $member->onThisDayPosts()->value,
+        $form['lookBack'] = [
+            'value' => $member->lookBackPosts()->value,
             'options' => array_map(
-                static fn (OnThisDayPosts $choice): array => ['value' => $choice->value, 'label' => $choice->label()],
-                OnThisDayPosts::cases(),
+                static fn (LookBackPosts $choice): array => ['value' => $choice->value, 'label' => $choice->label()],
+                LookBackPosts::cases(),
             ),
         ];
 

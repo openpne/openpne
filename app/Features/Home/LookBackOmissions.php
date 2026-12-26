@@ -14,12 +14,12 @@ use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The posts that never come back on the front page, by the word of who wrote them or of an administrator. The post itself
- * is untouched (docs/internals/home-issues.md, "On this day").
+ * The posts left out of the review of a year, by the word of who wrote them or of an administrator. The post itself
+ * is untouched (docs/internals/home-issues.md, "The year in review").
  */
-final class OnThisDayOmissions
+final class LookBackOmissions
 {
-    private const TABLE = 'on_this_day_omissions';
+    private const TABLE = 'look_back_omissions';
 
     public static function mayOmit(Member $viewer, Diary|TimelinePost|GroupTopic|GroupEvent $source): bool
     {
