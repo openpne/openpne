@@ -17,6 +17,7 @@ use App\Features\Home\Queries\RecentPosts;
 use App\Features\Home\Queries\ShowHomeIssue;
 use App\Features\Home\Serializers\HomeIssueSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
+use App\Features\Polls\Queries\ListPolls;
 use App\Features\Profile\Queries\BirthdaysOn;
 use App\Features\Timeline\Queries\HomeFeed;
 use App\Http\Controllers\Controller;
@@ -139,6 +140,7 @@ class HomeController extends Controller
         DiaryCommentHistory $commented,
         UnreadCounts $unread,
         PendingJoinRequestCounts $pendingApprovals,
+        ListPolls $polls,
     ): Response {
         /** @var Member $viewer */
         $viewer = $request->user();
@@ -165,6 +167,7 @@ class HomeController extends Controller
             ($friendOn || $groupOn)
                 && ! ($friendOn && $viewer->friendships()->exists())
                 && ! ($groupOn && $viewer->groupMemberships()->exists()),
+            $groupOn && Feature::Polls->enabled() ? $polls->awaiting($viewer, self::PREVIEW) : [collect(), 0],
         ), 'firstSteps' => app(FirstSteps::class)($viewer, CarbonImmutable::now()), 'notice' => $this->notice(ModernHome::WhatsNew), 'blocks' => HomeBlocks::of(ModernHome::WhatsNew)]);
     }
 

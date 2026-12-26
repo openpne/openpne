@@ -4,6 +4,7 @@ namespace App\Features\Home\Serializers;
 
 use App\Features\Diary\Serializers\DiarySerializer;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Polls\PollHost;
 use App\Features\Profile\Data\BirthdayMembers;
 use App\Features\Timeline\Serializers\TimelinePostSerializer;
 use App\Models\Diary;
@@ -11,6 +12,7 @@ use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupTopic;
 use App\Models\Member;
+use App\Models\Poll;
 use App\Models\TimelinePost;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -34,6 +36,7 @@ class HomeSerializer
      * @param  Collection<int, Group>  $pendingApprovals  admin groups with applicants_count
      * @param  Collection<int, Group>  $adminTransfers  groups whose administration the viewer is asked to take over
      * @param  bool  $newcomer  the viewer has no friend and has joined no group
+     * @param  array{Collection<int, Poll>, int}  $polls  the polls that wait for the viewer's vote, and how many more there are
      * @return array{announcements: array, newcomer: bool, friendDiaries: list<array>, diaries: list<array>, commentedDiaries: list<array>, timeline: list<array>, groupActivity: list<array>, myDiaries: list<array>}
      */
     public static function dashboard(
@@ -47,7 +50,10 @@ class HomeSerializer
         Collection $pendingApprovals,
         Collection $adminTransfers,
         bool $newcomer,
+        array $polls,
     ): array {
+        [$awaiting, $morePolls] = $polls;
+
         return [
             'announcements' => [
                 'friendRequests' => $unread['friendRequests'],
@@ -61,6 +67,14 @@ class HomeSerializer
                     'groupId' => $group->getKey(),
                     'groupName' => $group->name,
                 ])->all(),
+                'polls' => $awaiting->map(fn (Poll $poll): array => [
+                    'id' => $poll->getKey(),
+                    'question' => $poll->question,
+                    'groupName' => PollHost::group($poll->pollable)->name,
+                    'closesAt' => $poll->closes_at->toIso8601String(),
+                    'url' => PollHost::url($poll),
+                ])->all(),
+                'morePolls' => $morePolls,
             ],
             'newcomer' => $newcomer,
             'friendDiaries' => $friendDiaries->map([DiarySerializer::class, 'summary'])->all(),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Polls\Queries;
 
 use App\Features\Diary\DiaryVisibilityScope;
+use App\Features\Polls\PollHost;
 use App\Features\Polls\PollListStatus;
 use App\Features\Timeline\TimelineFeedScope;
 use App\LinkCard\CardContext;
@@ -49,11 +50,10 @@ class ListPolls
 
         $query = Poll::query()->with(PollReader::withPosts());
         $this->during($query, $status);
-        $this->askedIn($query, $group === null ? [...self::IN_A_GROUP, ...self::OUTSIDE] : self::IN_A_GROUP, $viewer, $groups, $mine);
+        $this->askedIn($query, $group === null ? [...self::IN_A_GROUP, ...self::OUTSIDE] : self::IN_A_GROUP, $viewer, $groups, $mine ?: null);
 
         if ($unanswered) {
-            $query->whereNotExists(fn ($votes) => $votes->from('poll_votes')
-                ->whereColumn('poll_votes.poll_id', 'polls.id')->where('poll_votes.member_id', $viewer->getKey()));
+            $this->withoutVoteOf($query, $viewer);
         }
         if ($before !== null) {
             $query->where('polls.id', '<', $before);
@@ -62,6 +62,38 @@ class ListPolls
         $polls = $query->orderByDesc('polls.id')->limit(self::PER_PAGE + 1)->get();
 
         return [$polls->take(self::PER_PAGE), $polls->count() > self::PER_PAGE];
+    }
+
+    /**
+     * The polls of the viewer's groups that wait for their vote by a set time, the first to end first: not their
+     * own, and not one without a deadline, which would wait for good on whoever leaves it.
+     *
+     * @return array{Collection<int, Poll>, int} the first of them, and how many more there are
+     */
+    public function awaiting(Member $viewer, int $limit): array
+    {
+        $groups = DB::table('group_members')->where('member_id', $viewer->getKey())->pluck('group_id')->all();
+        if ($groups === []) {
+            return [new Collection, 0];
+        }
+
+        $query = Poll::query()->whereNotNull('closes_at');
+        $this->during($query, PollListStatus::Open);
+        $this->askedIn($query, self::IN_A_GROUP, $viewer, $groups, mine: false);
+        $this->withoutVoteOf($query, $viewer);
+
+        $polls = $query->clone()->with(PollReader::withPosts())->orderBy('closes_at')->orderBy('polls.id')->limit($limit + 1)->get();
+        $more = $polls->count() > $limit ? $query->count() - $limit : 0;
+
+        // A post may have been deleted since its poll was read.
+        return [$polls->take($limit)->filter(static fn (Poll $poll): bool => PollHost::canVote($poll, $viewer))->values(), max(0, $more)];
+    }
+
+    /** @param  Builder<Poll>  $query */
+    private function withoutVoteOf(Builder $query, Member $viewer): void
+    {
+        $query->whereNotExists(fn ($votes) => $votes->from('poll_votes')
+            ->whereColumn('poll_votes.poll_id', 'polls.id')->where('poll_votes.member_id', $viewer->getKey()));
     }
 
     /**
@@ -84,8 +116,9 @@ class ListPolls
      * @param  Builder<Poll>  $query
      * @param  list<class-string<Model>>  $kinds
      * @param  list<int>  $groups
+     * @param  bool|null  $mine  true for the viewer's own alone, false for everybody else's, null for both
      */
-    private function askedIn(Builder $query, array $kinds, Member $viewer, array $groups, bool $mine): void
+    private function askedIn(Builder $query, array $kinds, Member $viewer, array $groups, ?bool $mine): void
     {
         $query->where(function (Builder $any) use ($kinds, $viewer, $groups, $mine): void {
             // With every kind switched off nothing would narrow the list.
@@ -99,8 +132,11 @@ class ListPolls
 
                 [$readable, $asked] = $this->readable($kind, $viewer, $groups);
                 $readable->whereColumn("{$asked}.id", 'polls.pollable_id');
-                if ($mine) {
+                if ($mine === true) {
                     $readable->where("{$asked}.member_id", $viewer->getKey());
+                } elseif ($mine === false) {
+                    // One whose author left has none.
+                    $readable->where(fn (Builder $by) => $by->whereNull("{$asked}.member_id")->orWhere("{$asked}.member_id", '!=', $viewer->getKey()));
                 }
 
                 $any->orWhere(fn (Builder $q) => $q->where('polls.pollable_type', $post->getMorphClass())->whereExists($readable));

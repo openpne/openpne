@@ -15,12 +15,16 @@ use App\Models\GroupEvent;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\GroupTopic;
+use App\Models\GroupTopicComment;
 use App\Models\LinkCard;
 use App\Models\Member;
+use App\Models\Poll;
 use App\Models\TimelinePost;
 use App\Models\TimelinePostImage;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -356,7 +360,7 @@ class DashboardTest extends TestCase
         $queries = $this->countApplicationQueries(fn () => $this->get('/dashboard')->assertOk());
 
         // Bounded by the feeds and their eager loads, never by the row count (steady state 33).
-        $this->assertLessThan(35, $queries, "dashboard ran {$queries} queries — a per-row avatar/count/image is likely lazy-loading");
+        $this->assertLessThan(37, $queries, "dashboard ran {$queries} queries — a per-row avatar/count/image is likely lazy-loading");
     }
 
     public function test_announcements_are_zeroed_when_nothing_needs_attention(): void
@@ -394,6 +398,79 @@ class DashboardTest extends TestCase
                 ->where('announcements.groupApprovals.0.groupId', $group->getKey())
                 ->where('announcements.groupApprovals.0.count', 1)
             );
+    }
+
+    private function pollIn(Model $post, string $question, mixed ...$draft): Poll
+    {
+        CreatePoll::in($post, new PollDraft(...['question' => $question, 'options' => ['Sat', 'Sun'], 'closesAt' => CarbonImmutable::now()->addDay(), ...$draft]));
+
+        return Poll::query()->with('options')->where('question', $question)->sole();
+    }
+
+    /** @return array{polls: list<array<string, mixed>>, morePolls: int} */
+    private function awaiting(Member $viewer): array
+    {
+        $announcements = [];
+        $this->actingAs($viewer)->get('/dashboard')->assertInertia(function ($page) use (&$announcements): void {
+            $announcements = $page->toArray()['props']['announcements'];
+        });
+
+        return ['polls' => $announcements['polls'], 'morePolls' => $announcements['morePolls']];
+    }
+
+    public function test_polls_of_the_viewers_groups_wait_for_their_answer_by_deadline(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::FeaturePollsEnabled, true);
+        $viewer = Member::factory()->create();
+        $other = Member::factory()->create();
+        $group = Group::factory()->create(['name' => 'Walkers']);
+        foreach ([$viewer, $other] as $member) {
+            GroupMember::factory()->member()->create(['group_id' => $group->getKey(), 'member_id' => $member->getKey()]);
+        }
+        $topic = fn (Member $by, ?Group $in = null): GroupTopic => GroupTopic::factory()->create(['group_id' => ($in ?? $group)->getKey(), 'member_id' => $by->getKey()]);
+        $now = CarbonImmutable::now();
+
+        $later = $this->pollIn($topic($other), 'Later', closesAt: $now->addDays(3));
+        $talk = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $other->getKey()]);
+        $sooner = $this->pollIn($talk, 'Sooner', closesAt: $now->addHour());
+        $comment = GroupTopicComment::factory()->create(['group_topic_id' => $topic($other)->getKey(), 'member_id' => $other->getKey()]);
+        $between = $this->pollIn($comment, 'Between', closesAt: $now->addDays(2));
+
+        $this->pollIn($topic($other), 'No deadline', closesAt: null);
+        $this->pollIn($topic($viewer), 'My own');
+        $this->pollIn($topic($other, Group::factory()->create()), 'A group I am not in');
+        $this->pollIn(Diary::factory()->create(['visibility' => Visibility::Members]), 'In a diary');
+        $this->pollIn($topic($other), 'Closed by hand')->forceFill(['closed_at' => $now])->save();
+        $this->pollIn($topic($other), 'Over')->forceFill(['closes_at' => $now->subMinute()])->save();
+        $voted = $this->pollIn($topic($other), 'Voted');
+        DB::table('poll_votes')->insert(['poll_id' => $voted->getKey(), 'poll_option_id' => $voted->options[0]->getKey(), 'member_id' => $viewer->getKey(), 'created_at' => $now]);
+
+        ['polls' => $polls, 'morePolls' => $more] = $this->awaiting($viewer);
+
+        $this->assertSame([$sooner->getKey(), $between->getKey(), $later->getKey()], array_column($polls, 'id'));
+        $this->assertSame(0, $more);
+        $this->assertSame('Walkers', $polls[0]['groupName']);
+        $this->assertStringContainsString("m={$talk->getKey()}", $polls[0]['url']);
+        $this->assertStringEndsWith("#poll-{$between->getKey()}", $polls[1]['url']);
+
+        $this->setSnsSetting(SnsSettingKey::FeaturePollsEnabled, false);
+        $this->assertSame(['polls' => [], 'morePolls' => 0], $this->awaiting($viewer));
+    }
+
+    public function test_only_the_first_polls_to_end_are_listed_and_the_rest_counted(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::FeaturePollsEnabled, true);
+        $viewer = Member::factory()->create();
+        $group = Group::factory()->create();
+        GroupMember::factory()->member()->create(['group_id' => $group->getKey(), 'member_id' => $viewer->getKey()]);
+        foreach (range(1, 7) as $n) {
+            $this->pollIn(GroupTopic::factory()->create(['group_id' => $group->getKey()]), "Poll {$n}", closesAt: CarbonImmutable::now()->addHours($n));
+        }
+
+        ['polls' => $polls, 'morePolls' => $more] = $this->awaiting($viewer);
+
+        $this->assertSame(['Poll 1', 'Poll 2', 'Poll 3', 'Poll 4', 'Poll 5'], array_column($polls, 'question'));
+        $this->assertSame(2, $more);
     }
 
     public function test_dashboard_renders_inertia_under_modern_only(): void

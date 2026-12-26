@@ -74,9 +74,12 @@ all, so a list costs the same however many polls are in it. The reader lives as 
 ## A list of them
 
 [`ListPolls`](../../app/Features/Polls/Queries/ListPolls.php) gives an AI client the polls of every kind of post at once; no
-screen has such a list. It asks each kind's audience in the query, and has to admit what `PollHost::canView` admits,
+screen has the whole list. It asks each kind's audience in the query, and has to admit what `PollHost::canView` admits,
 narrowed to the groups the member is in unless one is named: `ListPollsToolTest` holds the two against each other for every kind and
 visibility, so a new kind of post that takes polls is added to both. It pages by the poll's id, as polls are made here and never migrated.
+
+The "What's new" digest leads with those that wait for the reader ([home-issues.md](home-issues.md#waiting-for-your-answer)): the same
+query, narrowed to other members' polls in the reader's groups with a deadline (`ListPolls::awaiting`).
 
 ## Modern
 
