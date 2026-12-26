@@ -10,7 +10,7 @@ import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
 import { useSiteDay } from '@/lib/use-site-day';
 import type { PageProps } from '@/types';
-import { addMonths, itemsOf, onDay, weeksBetween } from './days';
+import { addDays, addMonths, daysBetween, itemsOf, onDay, weeksBetween } from './days';
 import { EntryDialog, type Shown } from './entry-dialog';
 import { ItemRow } from './item-row';
 import { QuickAdd } from './quick-add';
@@ -50,6 +50,9 @@ export default function GroupCalendar() {
             heading.current?.scrollIntoView?.({ block: 'nearest' });
         }
     }, [revealed]);
+    // The month of an entry that is on its way. Who goes on to another day or line stays, or that line would go to the entry's day.
+    const following = useRef<{ cancel: () => void } | null>(null);
+    const stay = () => following.current?.cancel();
     const reveal = (day: string) => {
         setPicked(day);
         setRevealed((n) => n + 1);
@@ -70,15 +73,22 @@ export default function GroupCalendar() {
             preserveScroll: true,
             replace: true,
             only: ['window', 'entries', 'events', 'cut', ...(keepsAdded ? [] : ['added'])],
+            onCancelToken: (token) => {
+                following.current = keepsAdded ? token : null;
+            },
+            onFinish: () => {
+                following.current = null;
+            },
             onSuccess: () => (keepsAdded ? reveal(day) : setPicked(day)),
         });
     /** To an entry just added or moved, in its month where the weeks shown do not reach it. */
     const goTo = (day: string) => (day >= from && day <= to ? reveal(day) : show(day.slice(0, 7), day, true));
-    /** One still among the weeks shown is opened there: a repeat edited in March began long before. */
+    /** One that still stands on the open day, or among the weeks shown, is not left for the day it begins on: a repeat may have begun long ago. */
     const goToMoved = (moved: Entry | undefined, start: string) => {
-        const days = (moved?.days ?? []).filter((day) => day >= from && day <= to);
-        if (!days.includes(selected)) {
-            goTo(days.find((day) => day > selected) ?? days.at(-1) ?? start);
+        const more = moved === undefined ? 0 : daysBetween(moved.start, moved.end);
+        const runs = (moved?.days ?? []).map((day) => ({ first: day < from ? from : day, last: addDays(day, more) })).filter(({ first, last }) => last >= from && first <= to);
+        if (!runs.some(({ first, last }) => first <= selected && selected <= last)) {
+            goTo((runs.find(({ first }) => first > selected) ?? runs.at(-1))?.first ?? start);
         }
     };
     const turn = (n: number) => {
@@ -121,7 +131,10 @@ export default function GroupCalendar() {
                         {t('Today')}
                     </Button>
                 </div>
-                <WeekTable weeks={weeksBetween(from, to)} month={month} label={label} items={items} selected={selected} today={today} onSelect={reveal} />
+                <WeekTable weeks={weeksBetween(from, to)} month={month} label={label} items={items} selected={selected} today={today} onSelect={(day) => {
+                    stay();
+                    reveal(day);
+                }} />
                 {cut && <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground sm:px-5">{t('There is more here than fits. Later days may be missing some.')}</p>}
                 <section aria-labelledby="calendar-day" className="space-y-2 border-t border-border px-4 pt-3 pb-4 sm:px-5">
                     <Heading as="h2" variant="minor" id="calendar-day" ref={heading} className="scroll-mb-above-foot-32">
@@ -139,7 +152,7 @@ export default function GroupCalendar() {
                     ) : (
                         writable.length === 0 && <p className="text-sm text-muted-foreground">{t('Nothing planned')}</p>
                     )}
-                    {writable.length > 0 && <QuickAdd groups={writable} day={selected} today={today} onAdded={goTo} onDetails={(draft, groupId, onAdded) => setShown({ kind: 'new', draft, groupId, groupName: group === null ? groupName(groupId) : null, onAdded })} />}
+                    {writable.length > 0 && <QuickAdd groups={writable} day={selected} today={today} onWrite={stay} onAdded={goTo} onDetails={(draft, groupId, onAdded) => setShown({ kind: 'new', draft, groupId, groupName: group === null ? groupName(groupId) : null, onAdded })} />}
                     {added !== null && (
                         <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
                             <span className="min-w-0 wrap-anywhere">{t('Added ":title" on :when.', { title: added.title, when: [when.whole(added), added.repeats !== null && when.rhythm(added.repeats, added.start)].filter(Boolean).join(' ') })}</span>

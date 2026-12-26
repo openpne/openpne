@@ -40,9 +40,9 @@ export function draftFrom(body: string, written: string, today: string): { draft
 /** Longer than a name of something planned. */
 const NAME = 24;
 /** Ends as a noun is written, with no mark in it that a sentence has. */
-const NOUN = /^[\p{L}\p{N}](?:(?![。、,.!?:;→\n]).)*[\p{Script=Han}\p{Script=Katakana}ー]$/u;
+const NOUN = /^(?=[\p{L}\p{N}])(?:(?![。、,.!?:;→\n]).)*(?:[\p{Script=Han}\p{Script=Katakana}ー]|打ち合わせ|待ち合わせ|祭り)$/u;
 /** Nouns that answer and do not name. */
-const ANSWER = /(?:了解|承知|大丈夫|変更|確認|希望|可能|不可|賛成|無理|欠席|遅刻)$|^(?:参加|予定|以降|以前|前後|頃)$/;
+const ANSWER = /(?:了解|承知|大丈夫|変更|確認|希望|可能|不可|賛成|無理|欠席|遅刻|出席|決定|確定|未定|微妙|満席|予約済み?|完了|ダメ|OK|オッケー|サンキュー|予定|仕事中|たい人)$|^(?:\d+人|全員|参加|予定|以降|以前|前後|頃)$/;
 
 /**
  * "1/16 12時 歯医者" names what is planned: a noun set apart after the day and time, with nothing before them. Anything

@@ -95,3 +95,14 @@ for (const [line, want] of [
         assert.equal([repeats, start, time, title].map((part) => part ?? '-').join('|'), want);
     });
 }
+
+test('a 日 or 月 that begins the title is left to it', () => {
+    for (const [line, title] of [
+        ['1/9 日本酒の会', '日本酒の会'], ['1/9 日直', '日直'], ['1/9 月見会', '月見会'], ['1月9日本番', '本番'], ['1月9日 日本酒の会', '日本酒の会'], ['1 月 9 日 練習', '練習'], ['1/10 日 練習', '練習'], ['1/9日 練習', '練習'],
+    ] as const) {
+        const read = readLine(line, '2026-12-26');
+        assert.deepEqual([read.start?.slice(0, 7), read.title], ['2027-01', title], line);
+    }
+    assert.equal(readLine('1月2月は寒い', '2026-12-26').start, null);
+    assert.equal(readLine('1 月 2 月は寒い', '2026-12-26').start, null);
+});

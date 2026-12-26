@@ -171,6 +171,14 @@ test('the day an entry went to is opened once it is made', () => {
     fireEvent.submit(line);
     act((post.mock.calls[1]![2] as { onSuccess: () => void }).onSuccess);
     expect(get).toHaveBeenLastCalledWith('/groups/7/calendar', { month: '2027-03' }, expect.objectContaining({ only: expect.not.arrayContaining(['added']) }));
+
+    // Its month is on its way: a day pressed or a line begun by then keeps the member where they are.
+    const cancel = vi.fn();
+    act(() => (get.mock.lastCall![2] as { onCancelToken: (token: { cancel: () => void }) => void }).onCancelToken({ cancel }));
+    fireEvent.click(dayButton('2027-01-05'));
+    expect(cancel).toHaveBeenCalledTimes(1);
+    fireEvent.change(line, { target: { value: '9:00 Bins' } });
+    expect(cancel).toHaveBeenCalledTimes(2);
 });
 
 test('a slow answer does not take the member from the day they went on to', () => {

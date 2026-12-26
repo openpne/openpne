@@ -42,6 +42,7 @@ for (const [body, title] of [
     ['1月16日 12時におばあちゃんの家', 'おばあちゃんの家'],
     ['1/9 10時 にわとり小屋掃除', 'にわとり小屋掃除'],
     ['1/9 10時 日本酒の会', '日本酒の会'],
+    ['1/9 10時 打ち合わせ', '打ち合わせ'],
     ['1/9 10時', ''],
 ] as const) {
     test(`${JSON.stringify(body)} is named "${title}"`, () => assert.equal(draftFrom(body, TODAY, TODAY).draft.title, title));
@@ -49,7 +50,7 @@ for (const [body, title] of [
 
 test('a sentence, an answer or a part of either is not made a name', () => {
     for (const body of ['1月20日 16時に決まりました', '1/20 19時から飲みに行かない？', '忘年会は1月16日 19時から', '1月9日 10時までに提出', '1/9 10時ごろ 歯医者', '1/9 10時なら行ける', '1月9日はお父さんの誕生日',
-        '1/9 10時 行けない', '1/9 10時 了解', '1/9 10時に変更', '次は1/9 10時', 'おはよう\n1/9 10時', '1/9 10時:歯医者', '1/9 10時 - 歯医者', '1/9 10時\n歯医者\n保険証', 'See you 1/20 7pm', '1/20 at 7pm', "1/20 7pm can't make it", '1/9 10時からでんき点検']) {
+        '1/9 10時 行けない', '1/9 10時 了解', '1/9 10時に変更', '1/9 10時 オッケー', '1/9 10時 3人', '次は1/9 10時', 'おはよう\n1/9 10時', '1/9 10時:歯医者', '1/9 10時 - 歯医者', '1/9 10時\n歯医者\n保険証', 'See you 1/20 7pm', '1/20 at 7pm', "1/20 7pm can't make it", '1/9 10時からでんき点検']) {
         assert.equal(draftFrom(body, TODAY, TODAY).draft.title, '', body);
     }
 });

@@ -111,8 +111,7 @@ export default function GroupEventShow() {
                     <dt className="text-muted-foreground">{t('Number of participants')}</dt>
                     <dd>
                         {event.capacity != null ? headcountPhrase(t, event.participantCount, event.capacity) : event.participantCount}
-                        {' '}
-                        <Link href={`/events/${event.id}/members`} className="text-link hover:underline">
+                        <Link href={`/events/${event.id}/members`} className="block text-link hover:underline">
                             {t('See Member List')}
                         </Link>
                         {canEdit && (

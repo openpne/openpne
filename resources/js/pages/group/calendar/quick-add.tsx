@@ -17,13 +17,14 @@ interface Props {
     /** The day the entry goes to unless the line names another. */
     day: string;
     today: string;
+    onWrite: () => void;
     onAdded: (day: string) => void;
     /** The last is called once the entry is made: until then the line stays. */
     onDetails: (draft: EntryDraft, groupId: number, onAdded: (day: string) => void) => void;
 }
 
 /** One line for the time and what is planned. What was read out of it is said before it is sent. */
-export function QuickAdd({ groups, day, today, onAdded, onDetails }: Props) {
+export function QuickAdd({ groups, day, today, onWrite, onAdded, onDetails }: Props) {
     const t = useT();
     const when = useWhen();
     const id = useId();
@@ -86,7 +87,10 @@ export function QuickAdd({ groups, day, today, onAdded, onDetails }: Props) {
             <div className="flex gap-2">
                 <Input
                     value={line}
-                    onChange={(e) => setLine(e.target.value)}
+                    onChange={(e) => {
+                        onWrite();
+                        setLine(e.target.value);
+                    }}
                     aria-label={t('What is planned on :day', { day: when.day(day) })}
                     aria-describedby={`${id}-read`}
                     aria-invalid={error !== null || undefined}
