@@ -11,7 +11,7 @@ import { useDateFormat } from '@/lib/use-date-format';
 import { useSiteDay } from '@/lib/use-site-day';
 import type { PageProps } from '@/types';
 import { addDays, addMonths, daysBetween, itemsOf, onDay, weeksBetween } from './days';
-import { EntryDialog, type Shown } from './entry-dialog';
+import { EntryDialog, type Moved, type Shown } from './entry-dialog';
 import { ItemRow } from './item-row';
 import { QuickAdd } from './quick-add';
 import type { CalendarEvent, CalendarGroup, CalendarWindow, Entry, Item } from './types';
@@ -84,7 +84,7 @@ export default function GroupCalendar() {
     /** To an entry just added or moved, in its month where the weeks shown do not reach it. */
     const goTo = (day: string) => (day >= from && day <= to ? reveal(day) : show(day.slice(0, 7), day, true));
     /** One that still stands on the open day, or among the weeks shown, is not left for the day it begins on: a repeat may have begun long ago. */
-    const goToMoved = (moved: Entry | undefined, start: string) => {
+    const goToMoved = (moved: Moved | undefined, start: string) => {
         const more = moved === undefined ? 0 : daysBetween(moved.start, moved.end);
         const runs = (moved?.days ?? []).map((day) => ({ first: day < from ? from : day, last: addDays(day, more) })).filter(({ first, last }) => last >= from && first <= to);
         if (!runs.some(({ first, last }) => first <= selected && selected <= last)) {

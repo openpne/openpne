@@ -70,7 +70,7 @@ class GroupEventController extends Controller
                 // Loaded here, not in the shared query: the Classic list draws neither.
                 CountAfterCut::load($events->getCollection()->load('group.image'), ...GroupEvent::HEADS);
 
-                return Inertia::render('group/event/recent', ['events' => HomeSerializer::activityPaginator($events)]);
+                return Inertia::render('group/event/recent', ['events' => HomeSerializer::activityPaginator($events, OwnEventParts::of($this->viewer(), $events->items()))]);
             },
         ]);
     }
@@ -94,7 +94,7 @@ class GroupEventController extends Controller
             },
             SurfaceResolver::MODERN => fn () => Inertia::render('group/event/index', [
                 'group' => GroupSerializer::summary($group),
-                'events' => GroupEventSerializer::paginator($events),
+                'events' => GroupEventSerializer::paginator($events, OwnEventParts::of($viewer, $events->items())),
                 'canPost' => $canPost,
                 'openSections' => GroupPlace::openSections($group, $viewer),
             ]),

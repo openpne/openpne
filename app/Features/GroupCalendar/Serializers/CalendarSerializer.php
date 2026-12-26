@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\GroupCalendar\Serializers;
 
 use App\Features\GroupCalendar\CalendarWindow;
+use App\Features\GroupEvent\OwnEventParts;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Models\GroupCalendarEntry;
 use App\Models\GroupEvent;
@@ -27,13 +28,14 @@ final class CalendarSerializer
 
     /**
      * @param  array{entries: Collection<int, GroupCalendarEntry>, days: array<int, list<string>>, events: Collection<int, GroupEvent>, cut: bool}  $items
+     * @param  array<int, 'in'|'waiting'>  $parts  {@see OwnEventParts}
      * @return array{entries: list<array<string, mixed>>, events: list<array<string, mixed>>}
      */
-    public static function items(array $items): array
+    public static function items(array $items, array $parts): array
     {
         return [
             'entries' => $items['entries']->map(fn (GroupCalendarEntry $entry): array => self::entry($entry, $items['days'][$entry->getKey()]))->values()->all(),
-            'events' => $items['events']->map(self::event(...))->values()->all(),
+            'events' => $items['events']->map(fn (GroupEvent $event): array => self::event($event, $parts[$event->getKey()] ?? null))->values()->all(),
         ];
     }
 
@@ -61,8 +63,8 @@ final class CalendarSerializer
         ];
     }
 
-    /** @return array{id: int, groupId: int, title: string, start: string, time: string|null, place: string|null} */
-    public static function event(GroupEvent $event): array
+    /** @return array{id: int, groupId: int, title: string, start: string, time: string|null, place: string|null, part: 'in'|'waiting'|null} */
+    public static function event(GroupEvent $event, ?string $part): array
     {
         return [
             'id' => $event->getKey(),
@@ -71,6 +73,7 @@ final class CalendarSerializer
             'start' => $event->open_date->format('Y-m-d'),
             'time' => $event->open_time,
             'place' => $event->area,
+            'part' => $part,
         ];
     }
 }

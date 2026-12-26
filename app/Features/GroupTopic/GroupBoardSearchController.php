@@ -6,6 +6,7 @@ use App\Features\Diary\Queries\SearchDiaries;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\GroupEvent\OwnEventParts;
 use App\Features\GroupEvent\Serializers\GroupEventSerializer;
 use App\Features\GroupTopic\Queries\SearchGroupBoards;
 use App\Features\GroupTopic\Serializers\GroupTopicSerializer;
@@ -134,7 +135,7 @@ class GroupBoardSearchController extends Controller
             SurfaceResolver::MODERN => fn () => Inertia::render($type === 'event' ? 'group/event/index' : 'group/topic/index', [
                 'group' => GroupSerializer::summary($group),
                 $type === 'event' ? 'events' : 'topics' => $type === 'event'
-                    ? GroupEventSerializer::paginator($results)
+                    ? GroupEventSerializer::paginator($results, OwnEventParts::of($viewer, $results->items()))
                     : GroupTopicSerializer::paginator($results),
                 'canPost' => $type === 'event' ? GroupEventAccess::canPostEvent($group, $viewer) : GroupTopicAccess::canPostTopic($group, $viewer),
                 'openSections' => GroupPlace::openSections($group, $viewer),

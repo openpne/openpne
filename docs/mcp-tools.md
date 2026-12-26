@@ -247,7 +247,7 @@ Delete an entry of a group's calendar for everyone, whoever added it; one that r
 
 **Change a calendar entry**
 
-Change an entry of a group's calendar, whoever added it: the calendar is the group's. Send only what changes; the rest stays. Nobody is notified. Of an entry that repeats, all its days change, the past ones too, and a new date or rhythm brings back the days taken out. To move a single one of them, take that day out with skip-calendar-day and add an entry for the new day; to go on otherwise from some day, give this one a repeats_until and add another.
+Change an entry of a group's calendar, whoever added it: the calendar is the group's. Send only what changes; the rest stays. Nobody is notified. Of an entry that repeats, all its days change, the past ones too, and a day taken out stays out where the new date or rhythm still comes to it. To change or move a single one of them, send only_day; to go on otherwise from some day, give this one a repeats_until and add another.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupCalendar`
@@ -256,6 +256,7 @@ Change an entry of a group's calendar, whoever added it: the calendar is the gro
 ### Arguments
 
 - `entry_id` (integer, required, at least 1): The entry, as list-calendar-entries reports it in entryId.
+- `only_day` (string, optional): Of an entry that repeats, the one day to change, as YYYY-MM-DD: one of its days in list-calendar-entries. The day is taken out and becomes an entry of its own with a new entryId, which is what is answered; the other days stay. Omitted, all days change.
 - `title` (string, optional): What is planned, in a few words; at most 200 characters.
 - `date` (string, optional): The day, or the first of several, as YYYY-MM-DD on the site's clock. Of an entry that repeats, its first time, which moves all of them. An entry of several days keeps their number unless end_date is sent.
 - `end_date` (string or null, optional): The last day of an entry of several days, as YYYY-MM-DD. Null makes it the one day.
@@ -424,6 +425,8 @@ What is planned on the days from one to another: the entries of the group calend
   - `date` (string)
   - `startTime` (string or null)
   - `place` (string or null)
+  - `participating` (boolean): Whether you take part.
+  - `waiting` (boolean): Whether you are on its waiting list.
 - `incomplete` (boolean): true when there was more than one answer holds: a day may then look free and not be. Ask for fewer days, or for one group.
 
 ### Limits
@@ -2848,7 +2851,7 @@ Say that you take part in an event of a group you belong to, or that you no long
 
 **Take one day out of a repeating entry**
 
-Take one day out of an entry of a group's calendar that repeats, as when practice is off for once; the other days stay. It cannot be put back, only added again as an entry of its own. Where it was the last day left, the entry is deleted.
+Take one day out of an entry of a group's calendar that repeats, as when practice is off for once; the other days stay. To move or change that day instead, use edit-calendar-entry with only_day. It cannot be put back, only added again as an entry of its own. Where it was the last day left, the entry is deleted.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupCalendar`

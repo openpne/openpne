@@ -53,6 +53,7 @@ final class GroupPageSerializer
         int $talkUnread,
         array $about,
         ?array $upcoming,
+        array $eventParts,
     ): array {
         return [
             'group' => self::identity($group),
@@ -67,13 +68,13 @@ final class GroupPageSerializer
             'categoryGroups' => self::categoryGroups($group),
             'recentTopics' => $recentTopics === null ? null : GroupTopicSerializer::summaries($recentTopics),
             'canPostTopic' => $canPostTopic,
-            'recentEvents' => $recentEvents === null ? null : GroupEventSerializer::summaries($recentEvents),
+            'recentEvents' => $recentEvents === null ? null : GroupEventSerializer::summaries($recentEvents, $eventParts),
             'canPostEvent' => $canPostEvent,
             'canViewTalk' => $canViewTalk,
             'talkPreview' => $talkPreview,
             'talkUnread' => $talkUnread,
             'about' => $about,
-            'upcoming' => $upcoming === null ? null : CalendarSerializer::items($upcoming),
+            'upcoming' => $upcoming === null ? null : CalendarSerializer::items($upcoming, $eventParts),
             // The board collections are null exactly when their read gate refused.
             'recentPhotos' => GroupPhotoSerializer::strip($viewer, $group, ['talk' => $canViewTalk, 'topic' => $recentTopics !== null, 'event' => $recentEvents !== null]),
         ];
