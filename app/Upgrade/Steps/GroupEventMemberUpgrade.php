@@ -26,4 +26,10 @@ class GroupEventMemberUpgrade extends UpgradeStep
             'updated_at' => Column::source('updated_at'),
         ];
     }
+
+    /** group_event_slot_id stays null: OpenPNE 3 has no slots. */
+    public function targetDefaults(): array
+    {
+        return ['group_event_slot_id'];
+    }
 }

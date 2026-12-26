@@ -199,6 +199,7 @@ class GroupEventController extends Controller
                     'openDate' => '',
                     'slots' => $source->slots->map(static fn (GroupEventSlot $slot): array => ['id' => null, 'name' => $slot->name, 'capacity' => $slot->capacity])->all(),
                     'applicationDeadline' => null,
+                    'participantCount' => 0,
                     'hasPoll' => false,
                 ],
                 'composeEditor' => $this->viewer()->composeEditor()->value,

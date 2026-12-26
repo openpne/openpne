@@ -39,7 +39,7 @@ export function SlotList({ slots, slotId, waitingSlotId, isParticipant, waitingP
                 return (
                     <li key={slot.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
                         <div className="min-w-0 flex-1 basis-40">
-                            <p id={`slot-${slot.id}`} className="font-medium break-words">
+                            <p id={`slot-${slot.id}`} className="break-words">
                                 {slot.name}
                             </p>
                             <p className="text-muted-foreground">
