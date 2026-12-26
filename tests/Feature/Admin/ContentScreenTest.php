@@ -24,6 +24,8 @@ use App\Models\GroupTopicCommentImage;
 use App\Models\GroupTopicImage;
 use App\Models\Member;
 use App\Models\Poll;
+use App\Models\TimelinePost;
+use App\Models\TimelinePostImage;
 use App\Services\SnsSettingService;
 use App\Support\BodyFormat;
 use App\Support\SnsSettingKey;
@@ -62,7 +64,7 @@ class ContentScreenTest extends TestCase
         }
         $rows = $this->rows($kind);
         $this->assertContains($made->getKey(), array_column($rows, 'id'));
-        $this->assertSame($kind->model()::query()->count(), count($rows));
+        $this->assertSame($kind->query()->count(), count($rows));
 
         $count = $this->queriesOf(fn () => $this->rows($kind));
         for ($i = 0; $i < 3; $i++) {
@@ -124,6 +126,8 @@ class ContentScreenTest extends TestCase
         return [
             'diary' => [ContentKind::Diaries, DiaryImage::class, 'diary_id'],
             'diary comment' => [ContentKind::DiaryComments, DiaryCommentImage::class, 'diary_comment_id'],
+            'timeline post' => [ContentKind::Timeline, TimelinePostImage::class, 'timeline_post_id'],
+            'timeline reply' => [ContentKind::TimelineReplies, TimelinePostImage::class, 'timeline_post_id'],
             'topic' => [ContentKind::Topics, GroupTopicImage::class, 'post_id'],
             'topic comment' => [ContentKind::TopicComments, GroupTopicCommentImage::class, 'post_id'],
             'event' => [ContentKind::Events, GroupEventImage::class, 'post_id'],
@@ -143,7 +147,7 @@ class ContentScreenTest extends TestCase
         $this->getJson($row['readUrl'])->assertOk()
             ->assertHeader('Cache-Control', 'no-store, no-transform, private')
             ->assertJsonPath('body', $body)
-            ->assertJsonPath('title', str_ends_with($kind->value, 'comments') ? null : ($record->title ?? $record->name))
+            ->assertJsonPath('title', $record->title ?? $record->name)
             ->assertJsonPath('pictures', [route('admin.file.raw', ['file' => $image->file_id])]);
     }
 
@@ -211,6 +215,33 @@ class ContentScreenTest extends TestCase
         $this->assertSame([$hiddenComment], $found(ContentKind::DiaryComments, 'WriterPrivate'));
     }
 
+    public function test_a_timeline_post_closed_to_the_administrator_is_read_unless_it_is_its_authors_alone(): void
+    {
+        $friends = TimelinePost::factory()->friends()->create(['body' => 'friends Needle']);
+        $private = TimelinePost::factory()->private()->create(['body' => 'private Needle']);
+        $reply = TimelinePost::factory()->replyTo($friends)->create(['body' => 'a Thread']);
+        $hidden = TimelinePost::factory()->replyTo($private)->create(['body' => 'a hidden Thread']);
+
+        $rows = array_column($this->rows(ContentKind::Timeline), null, 'id');
+        $this->assertSame(['friends Needle', 1, __('%Activity% post'), null], [$rows[$friends->id]['text'], $rows[$friends->id]['comments']['count'], $rows[$private->id]['text'], $rows[$private->id]['readUrl']]);
+        $this->assertSame([$reply->id], array_column($this->rowsAt($rows[$friends->id]['comments']['url']), 'id'));
+        [$row] = $this->rows(ContentKind::TimelineReplies);
+        $this->assertSame([$hidden->id, __('%Activity% reply'), __('%Activity% post'), null], [$row['id'], $row['text'], $row['parent']['name'], $row['readUrl']]);
+
+        $this->assertSame([$friends->id], array_column($this->rows(ContentKind::Timeline, ['q' => 'needle']), 'id'));
+        foreach (['needle', 'thread'] as $word) {
+            $this->assertSame([$reply->id], array_column($this->rows(ContentKind::TimelineReplies, ['q' => $word]), 'id'));
+        }
+        $this->assertSame([$private->id], array_column($this->rows(ContentKind::Timeline, ['visibility' => (string) Visibility::Private->value]), 'id'));
+
+        $this->getJson("/admin/posts/timeline/{$friends->id}")->assertOk()->assertJsonPath('body', 'friends Needle');
+        foreach (["timeline/{$private->id}", "timeline-replies/{$hidden->id}", "timeline/{$reply->id}", "timeline-replies/{$friends->id}"] as $closed) {
+            $this->getJson("/admin/posts/{$closed}")->assertNotFound();
+        }
+        $this->remove(ContentKind::Timeline, $private, url('/admin/posts'))->assertSessionHas('status');
+        $this->assertModelMissing($hidden);
+    }
+
     public function test_a_member_without_the_role_reads_nothing_through_the_panel(): void
     {
         $diary = Diary::factory()->create();
@@ -264,9 +295,7 @@ class ContentScreenTest extends TestCase
     public function test_it_says_what_is_deleted_elsewhere_while_the_site_has_it(): void
     {
         $this->assertStringContainsString('said in talk', $this->props(ContentKind::Diaries)['note']);
-        foreach ([SnsSettingKey::FeatureTimelineEnabled, SnsSettingKey::FeatureGroupTalkEnabled] as $key) {
-            app(SnsSettingService::class)->put($key, false);
-        }
+        app(SnsSettingService::class)->put(SnsSettingKey::FeatureGroupTalkEnabled, false);
         $this->assertNull($this->props(ContentKind::Diaries)['note']);
     }
 
@@ -342,6 +371,17 @@ class ContentScreenTest extends TestCase
 
                 return [$comment, [$file(DiaryCommentImage::factory()->create(['diary_comment_id' => $comment]))]];
             }],
+            'timeline post' => [ContentKind::Timeline, static function () use ($file): array {
+                $post = TimelinePost::factory()->create();
+                $reply = TimelinePost::factory()->replyTo($post)->create();
+
+                return [$post, [$reply, $file(TimelinePostImage::factory()->create(['timeline_post_id' => $post])), $file(TimelinePostImage::factory()->create(['timeline_post_id' => $reply]))]];
+            }],
+            'timeline reply' => [ContentKind::TimelineReplies, static function () use ($file): array {
+                $reply = TimelinePost::factory()->replyTo(TimelinePost::factory()->create())->create();
+
+                return [$reply, [$file(TimelinePostImage::factory()->create(['timeline_post_id' => $reply]))]];
+            }],
             'topic' => [ContentKind::Topics, static function () use ($file): array {
                 $topic = GroupTopic::factory()->create();
                 $comment = GroupTopicComment::factory()->create(['group_topic_id' => $topic]);
@@ -410,7 +450,9 @@ class ContentScreenTest extends TestCase
     /** @param  array<string, mixed>  $attributes */
     private function make(ContentKind $kind, array $attributes = []): Model
     {
-        return $kind->model()::factory()->create($attributes);
+        $factory = $kind->model()::factory();
+
+        return ($kind === ContentKind::TimelineReplies ? $factory->replyTo(TimelinePost::factory()->create()) : $factory)->create($attributes);
     }
 
     private function remove(ContentKind $kind, Model $record, string $from): TestResponse

@@ -26,7 +26,7 @@ final class ContentController extends Controller
 
     public function read(ContentKind $kind, int $id): JsonResponse
     {
-        $record = $kind->model()::query()->find($id);
+        $record = $kind->query()->find($id);
         abort_if($record === null || ! PostReading::allows($record), 404);
 
         return response()->json(PostReading::of($record));
@@ -35,7 +35,7 @@ final class ContentController extends Controller
     public function destroy(Request $request, ContentKind $kind, int $id, PanelOperationRecorder $recorder): RedirectResponse
     {
         $list = redirect(SameOriginReferer::or($request, ContentScreen::urlFor($kind)), 303);
-        $record = $kind->model()::query()->find($id);
+        $record = $kind->query()->find($id);
         if ($record === null) {
             return $list->with('error', __('This has already been deleted.'));
         }
