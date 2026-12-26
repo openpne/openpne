@@ -73,11 +73,10 @@ class AdminAppTest extends TestCase
     {
         $this->actingAsAdmin();
 
+        // The page loaded in full is asked where every screen is opened, below.
         foreach (AdminApp::SCREENS as $screen) {
-            foreach ([[], self::VISIT] as $headers) {
-                $response = $this->get($screen::getUrl(), $headers);
-                $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'), $screen);
-            }
+            $response = $this->get($screen::getUrl(), self::VISIT);
+            $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'), $screen);
         }
     }
 
@@ -136,6 +135,7 @@ class AdminAppTest extends TestCase
         $linked = [];
         foreach (AdminApp::SCREENS as $screen) {
             $response = $this->get($screen::getUrl());
+            $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'), $screen);
             if ($screen::canAccess()) {
                 $props = $response->assertOk()->inertiaProps();
                 $linked = [...$linked, ...array_column($props['links'] ?? [], 'url')];
