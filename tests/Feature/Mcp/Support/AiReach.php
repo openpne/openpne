@@ -246,6 +246,7 @@ final class AiReach
         'diary.update' => ['visibility' => WithoutAi::LeftToThePerson, 'format' => WithoutAi::PartOfAnother],
         // The form of a reply, whose sticker an edit does not read.
         'timeline.update' => ['sticker' => WithoutAi::PartOfAnother],
+        'group.topics.store' => ['talk_from' => 'first_talk_message_id', 'talk_to' => 'last_talk_message_id'],
         'group.topics.update' => ['format' => WithoutAi::PartOfAnother],
         'group.events.update' => ['format' => WithoutAi::PartOfAnother],
     ];
@@ -271,8 +272,6 @@ final class AiReach
         'timeline.update:poll' => 'a poll put into a post that is there',
         'group.topics.update:poll' => 'a poll put into a post that is there',
         'group.events.update:poll' => 'a poll put into a post that is there',
-        'group.topics.store:talk_from' => 'the talk a topic was made from',
-        'group.topics.store:talk_to' => 'the talk a topic was made from',
     ];
 
     /**
@@ -333,9 +332,9 @@ final class AiReach
         ],
         'diary' => ['id' => 'diaryId'],
         // authorId says it.
-        'talk message' => ['isOwn' => WithoutAi::PartOfAnother, 'calendarEntry' => 'calendarEntry'],
+        'talk message' => ['isOwn' => WithoutAi::PartOfAnother, 'calendarEntry' => 'calendarEntry', 'keptTopics' => 'keptTopics'],
         'timeline post' => ['id' => 'timelinePostId'],
-        'topic' => ['id' => 'topicId'],
+        'topic' => ['id' => 'topicId', 'talk' => 'talkMessageId'],
         'event' => ['id' => 'eventId'],
         'member' => [
             'name' => 'name',
@@ -360,10 +359,7 @@ final class AiReach
      *
      * @var array<string, string> kind and key with a colon between => what is missing
      */
-    public const MISSING_SHOWN = [
-        'topic:talk' => 'the talk a topic was made from',
-        'talk message:keptTopics' => 'the topics made from a talk',
-    ];
+    public const MISSING_SHOWN = [];
 
     /**
      * The tool that opens what a notification leads to, by its id. list-notifications gives every kind in words, so a new kind that

@@ -426,6 +426,10 @@ another member. A handle typed into the new body mentions nobody.
 the rules of the form's request, write through its Action and so notify as the screen does, which their descriptions
 say. They take no pictures.
 
+- **`post-topic` can name the stretch of talk it was made from**, by its first and last message, and links the two as the
+  screen does ([group-talk.md](group-talk.md), "Keeping what was said"). A message of another room is refused rather than passed
+  over, since the caller named it. `read-topic` answers `talkMessageId` and `read-talk-messages` `keptTopics`, so an agent sees
+  what has been kept already.
 - **The timeline is never opened to the web from here**, even on a site that allows it: the tool does not list that
   audience. Putting a post before people outside the site is a choice for its screen.
 - **An event is its text and its arrangements.** `edit-post` has the first and `edit-event` the second (day, time, place,
