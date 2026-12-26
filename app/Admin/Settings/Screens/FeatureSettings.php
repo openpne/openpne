@@ -35,7 +35,7 @@ final class FeatureSettings extends SettingsScreen
     {
         return [
             SettingSection::of(...array_map(self::field(...), Feature::cases()))
-                ->described(__('A switched-off feature answers 404 and disappears from navigation and feeds. Nothing is deleted: switching it back on restores the feature as it was.')),
+                ->described(__('The pages of a switched-off feature can no longer be opened, and it disappears from navigation and feeds. Nothing is deleted: switching it back on restores the feature as it was.')),
         ];
     }
 

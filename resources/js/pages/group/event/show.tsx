@@ -15,6 +15,7 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { CivilDate } from '@/components/timestamp';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
+import { headcountPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { rowReactions } from '@/lib/reactions/row';
@@ -109,9 +110,8 @@ export default function GroupEventShow() {
                     )}
                     <dt className="text-muted-foreground">{t('Number of participants')}</dt>
                     <dd>
-                        {event.capacity != null ? `${event.participantCount} / ${event.capacity}` : event.participantCount}
-                        {' '}
-                        <Link href={`/events/${event.id}/members`} className="text-link hover:underline">
+                        {event.capacity != null ? headcountPhrase(t, event.participantCount, event.capacity) : event.participantCount}
+                        <Link href={`/events/${event.id}/members`} className="block text-link hover:underline">
                             {t('See Member List')}
                         </Link>
                         {canEdit && (

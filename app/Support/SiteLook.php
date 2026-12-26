@@ -66,6 +66,9 @@ final class SiteLook
      */
     public static function read(string $source): array
     {
+        if (strlen($source) > self::MAX_BYTES) {
+            return self::refused([__('It is too long. Paste only the JSON object.')]);
+        }
         $start = strpos($source, '{');
         $end = strrpos($source, '}');
         $look = $start === false || $end === false ? null : json_decode(substr($source, $start, max(0, $end - $start + 1)), true, 8);

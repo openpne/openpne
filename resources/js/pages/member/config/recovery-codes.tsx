@@ -6,7 +6,7 @@ import { ReauthDialog } from '@/components/reauth-dialog';
 import { RECOVERY_CODES_PAGE, RecoveryCodesNotice } from '@/components/recovery-codes-notice';
 import { SettingsSubpage } from '@/components/settings-subpage';
 import { ActionLink } from '@/components/ui/action-link';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { FormActions, FormSection } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { recoveryCodesLeftPhrase } from '@/lib/count-phrase';
@@ -19,6 +19,7 @@ interface Props {
     hasPasskey: boolean;
     count: number;
     arrivedFrom: 'passkey' | 'mfa' | null;
+    panelUrl: string | null;
     reauth: ReauthState;
 }
 
@@ -43,7 +44,7 @@ function useOnceShownCodes(): string[] | null {
 }
 
 /** Shown on the one render the codes exist, so it reads as a moment to act on rather than page furniture. */
-function FreshCodes({ codes, hasTotp, hasPasskey, arrivedFrom }: Omit<Props, 'count' | 'reauth'> & { codes: string[] }) {
+function FreshCodes({ codes, hasTotp, hasPasskey, arrivedFrom, panelUrl }: Omit<Props, 'count' | 'reauth'> & { codes: string[] }) {
     const t = useT();
     const savePrompt =
         hasTotp && hasPasskey
@@ -76,7 +77,14 @@ function FreshCodes({ codes, hasTotp, hasPasskey, arrivedFrom }: Omit<Props, 'co
                 ))}
             </ul>
             <FormActions>
-                <ActionLink href={back.href}>{back.label}</ActionLink>
+                {panelUrl !== null && (
+                    <a href={panelUrl} className={buttonVariants()}>
+                        {t('Open the admin panel')}
+                    </a>
+                )}
+                <ActionLink href={back.href} variant={panelUrl === null ? 'default' : 'outline'}>
+                    {back.label}
+                </ActionLink>
             </FormActions>
         </section>
     );
@@ -111,7 +119,7 @@ function MakeCodes({ count, arrivedFrom, reauth }: Pick<Props, 'count' | 'arrive
     );
 }
 
-export default function ConfigRecoveryCodes({ hasTotp, hasPasskey, count, arrivedFrom, reauth }: Props) {
+export default function ConfigRecoveryCodes({ hasTotp, hasPasskey, count, arrivedFrom, panelUrl, reauth }: Props) {
     const t = useT();
     const codes = useOnceShownCodes();
 
@@ -136,7 +144,7 @@ export default function ConfigRecoveryCodes({ hasTotp, hasPasskey, count, arrive
     return (
         <SettingsSubpage title={t('Recovery codes')}>
             {codes ? (
-                <FreshCodes codes={codes} hasTotp={hasTotp} hasPasskey={hasPasskey} arrivedFrom={arrivedFrom} />
+                <FreshCodes codes={codes} hasTotp={hasTotp} hasPasskey={hasPasskey} arrivedFrom={arrivedFrom} panelUrl={panelUrl} />
             ) : (
                 <div className="space-y-6">
                     <div className="space-y-3">

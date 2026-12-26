@@ -6,7 +6,7 @@ import { useT } from '@/lib/i18n';
 import type { OfferedStickers } from '@/lib/stickers/layout';
 
 /** A direct message carries no mentions, so this is a plain field rather than talk's MentionTextarea. */
-function MessageField({ counterpartName, body, onChange }: { counterpartName: string; body: string; onChange: (body: string) => void }) {
+function MessageField({ body, onChange }: { body: string; onChange: (body: string) => void }) {
     const t = useT();
     const field = useRef<HTMLTextAreaElement>(null);
     useAutoGrow(field, body);
@@ -15,7 +15,7 @@ function MessageField({ counterpartName, body, onChange }: { counterpartName: st
         <Textarea
             ref={field}
             aria-label={t('Message')}
-            placeholder={t('Message :name', { name: counterpartName })}
+            placeholder={t('Message')}
             rows={1}
             value={body}
             onChange={(event) => onChange(event.target.value)}
@@ -26,11 +26,9 @@ function MessageField({ counterpartName, body, onChange }: { counterpartName: st
 }
 
 export function ConversationComposer({
-    counterpartName,
     stickers = null,
     onSend,
 }: {
-    counterpartName: string;
     /** Null while the site has stickers switched off. */
     stickers?: OfferedStickers | null;
     /** `sticker` is the look the body is sent in; without one it is ordinary words. */
@@ -41,7 +39,7 @@ export function ConversationComposer({
             onSend={onSend}
             onSendOffered={(words, sticker) => onSend(words, [], sticker)}
             stickers={stickers}
-            field={(body, setBody) => <MessageField counterpartName={counterpartName} body={body} onChange={setBody} />}
+            field={(body, setBody) => <MessageField body={body} onChange={setBody} />}
         />
     );
 }

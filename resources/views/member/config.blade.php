@@ -165,7 +165,7 @@
                             <tr><th colspan="2">{{ $group['caption'] }}</th></tr>
                             @if ($group['key'] === 'group_talk')
                                 <tr>
-                                    <td colspan="2">{{ __('Applies to every %community% you belong to. A %community%\'s talk screen has a choice for that %community% alone.') }}</td>
+                                    <td colspan="2">{{ __('Applies to every %community% you belong to. The bell at the top of a %community%\'s talk is for that %community% alone.') }}</td>
                                 </tr>
                             @endif
                             @foreach ($group['kinds'] as $kind)
@@ -547,6 +547,9 @@
                             </div>
                             @php($back = ['passkey' => [MemberConfigCategory::Passkey, __('Back to passkeys')], 'mfa' => [MemberConfigCategory::Mfa, __('Back to the authenticator app')]][$recoveryCodes['arrivedFrom'] ?? ''] ?? [MemberConfigCategory::RecoveryCodes, __('Done')])
                             <ul>
+                                @if ($recoveryCodes['panelUrl'] !== null)
+                                    <li><a href="{{ $recoveryCodes['panelUrl'] }}">{{ __('Open the admin panel') }}</a></li>
+                                @endif
                                 <li><a href="{{ route('member.config', ['category' => $back[0]->value]) }}">{{ $back[1] }}</a></li>
                             </ul>
                         @else

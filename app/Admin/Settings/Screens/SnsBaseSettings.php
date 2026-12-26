@@ -38,8 +38,9 @@ final class SnsBaseSettings extends SettingsScreen
         return [
             SettingSection::of(
                 SettingField::text(SnsSettingKey::SnsName)->storedByAnySave(),
-                SettingField::text(SnsSettingKey::SnsTitle),
-                SettingField::text(SnsSettingKey::AdminMailAddress),
+                SettingField::text(SnsSettingKey::SnsTitle)->help(__('Shown in the tab of the browser. Left empty, the SNS name is shown.')),
+                SettingField::text(SnsSettingKey::AdminMailAddress)
+                    ->help(__('Receives the notices to the administrator, such as of a withdrawal. The mail of the site is sent from it too, unless the server sets another sender.')),
             ),
         ];
     }

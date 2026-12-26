@@ -276,6 +276,13 @@
             var(--viewport-pan, 0px)
     );
 }
+/* Over the bar a message is written in, however tall its draft, attachments or stickers make it (lib/chat/use-composer-height.ts). */
+@utility bottom-composer-* {
+    bottom: calc(
+        --spacing(--value(number)) + var(--modern-composer, --spacing(15) + var(--modern-bottom-offset)) +
+            max(0px, var(--viewport-keyboard, 0px) - env(safe-area-inset-bottom)) - var(--viewport-pan, 0px)
+    );
+}
 @utility mb-offset-* {
     margin-bottom: calc(--spacing(--value(number)) + var(--modern-bottom-offset));
 }

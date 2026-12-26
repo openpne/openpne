@@ -25,7 +25,7 @@ const filesDrag = (files: File[]) => ({ types: ['Files'], files, getData: () => 
 
 function mount(onSend: (body: string, images: File[]) => Promise<void> = vi.fn(async () => {})) {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:preview', revokeObjectURL: () => {} }));
-    renderWithProviders(<ConversationComposer counterpartName="Rin" onSend={onSend} />);
+    renderWithProviders(<ConversationComposer onSend={onSend} />);
 
     return screen.getByLabelText('Message').closest('form') as HTMLFormElement;
 }

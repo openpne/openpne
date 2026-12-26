@@ -52,7 +52,7 @@ test('before a keyword there is only the form', () => {
 test('nothing in the whole kind is said as such, with nothing to press', () => {
     arrive({});
 
-    expect(screen.getByText('Nothing matched "tea".')).toBeTruthy();
+    expect(screen.getByText('Nothing in %Communities% matched "tea".')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Search older entries' })).toBeNull();
 });
 
@@ -60,8 +60,18 @@ test('nothing so far says how far back it looked and offers to go on', () => {
     arrive({ entries: { data: [], searchedTo: '2025-12-17' } }, true);
 
     expect(screen.getByRole('status').textContent).toContain('December 17, 2025');
-    expect(screen.queryByText('Nothing matched "tea".')).toBeNull();
+    expect(screen.queryByText(/matched "tea"/)).toBeNull();
+    expect(screen.getByText('The tabs above search other kinds of posts.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Search older entries' })).toBeTruthy();
+});
+
+test.each([
+    ['diary', 'Comments are not searched.'],
+    ['timeline', 'Replies are not searched.'],
+])('nothing in the %s says what was not looked at and where else to look', (kind, unread) => {
+    arrive({ kind });
+
+    expect(screen.getByText(`${unread} The tabs above search other kinds of posts.`)).toBeTruthy();
 });
 
 test('a full page offers more rows', () => {

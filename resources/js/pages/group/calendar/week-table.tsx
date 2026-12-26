@@ -60,7 +60,8 @@ export function WeekTable({ weeks, month, label, items, selected, today, onSelec
                                             data-day={day}
                                             aria-pressed={day === selected}
                                             aria-label={name.filter(Boolean).join(', ')}
-                                            onClick={() => onSelect(day)}
+                                            // The table may have moved under the second press of a double one.
+                                            onClick={(e) => e.detail < 2 && onSelect(day)}
                                             className={cn(
                                                 'flex h-full w-full flex-col items-stretch pt-1 pb-1.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                                                 rows.length === 0 ? 'min-h-11' : 'min-h-17 sm:min-h-24',

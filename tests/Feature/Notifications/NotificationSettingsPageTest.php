@@ -359,7 +359,7 @@ class NotificationSettingsPageTest extends TestCase
 
         $this->actingAs($member)->get('/member/config?category=notification')
             ->assertOk()
-            ->assertSee(__('Applies to every %community% you belong to. A %community%\'s talk screen has a choice for that %community% alone.'))
+            ->assertSee(__('Applies to every %community% you belong to. The bell at the top of a %community%\'s talk is for that %community% alone.'))
             ->assertSee(__('%Communities% with their own setting'))
             ->assertSee('Anvil</a> ('.__('Only mentions').')', false)
             ->assertSee(route('group.talk.show', ['group' => $muted->getKey()]), false)

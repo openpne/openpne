@@ -10,6 +10,8 @@ use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationMode;
 use App\Models\InviteLink;
+use App\SiteCheck\SettingsCheck;
+use App\SiteCheck\Verdict;
 use Illuminate\Http\Request;
 
 /** OpenPNE 3 pc_backend member/invite. */
@@ -50,6 +52,8 @@ final class InviteMembers extends Screen
             ...$this->head(),
             'full' => app(MemberCapacity::class)->isFull(),
             'list' => (new PendingRegistrationLinks)->toProps($request),
+            'mailIsSent' => app(SettingsCheck::class)->mail()->verdict === Verdict::Ok,
+            'linkHours' => (int) config('openpne.registration.token_ttl_minutes') / 60,
             'maxSelected' => self::MAX_SELECTED,
             'inviteLinks' => $this->inviteLinks(),
             'unsent' => $request->session()->get(self::UNSENT, []),

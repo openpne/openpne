@@ -1,5 +1,5 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
-import { type FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { BodyField } from '@/components/compose/body-field';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
 import { initialComposeFormat, type ComposeEditorPreference, type RecordFormat } from '@/components/compose/editor-mode';
@@ -50,9 +50,12 @@ interface EditProps extends PageProps {
 
 export default function GroupEventEdit() {
     const t = useT();
-    const { group, event, copyOf, composeEditor } = usePage<EditProps>().props;
+    const page = usePage<EditProps>();
+    const { group, event, copyOf, composeEditor } = page.props;
     const isEdit = event !== null;
     const start = event ?? copyOf;
+    // From the calendar's open day.
+    const [askedDay] = useState(() => /[?&]open_date=(\d{4}-\d{2}-\d{2})(?:&|$)/.exec(page.url)?.[1] ?? '');
     // op3 is a migration-only format with no author-facing editor: initialComposeFormat returns
     // undefined so `format` is omitted from the form, and the update preserves the stored format.
     const recordFormat = start?.format as RecordFormat | undefined;
@@ -61,7 +64,7 @@ export default function GroupEventEdit() {
     const form = useForm({
         name: start?.name ?? '',
         body: start?.body ?? '',
-        open_date: start?.openDate ?? '',
+        open_date: start?.openDate ?? askedDay,
         open_time: start?.openTime ?? '',
         open_date_comment: start?.openDateComment ?? '',
         area: start?.area ?? '',
@@ -75,7 +78,7 @@ export default function GroupEventEdit() {
     });
     const zoneHint = useSiteZoneHint(form.data.open_date && form.data.open_time ? `${form.data.open_date}T${form.data.open_time}` : '');
     // Picking the input method for a new event is a setting, not writing.
-    useUnsavedGuard(start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0)));
+    useUnsavedGuard(start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && !(field === 'open_date' && value === askedDay) && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0)));
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -130,7 +133,7 @@ export default function GroupEventEdit() {
                         </Field>
                     </div>
 
-                    <Field label={t('Note (optional)')} htmlFor="open_date_comment">
+                    <Field label={t('Note on the date (optional)')} htmlFor="open_date_comment">
                         <Input id="open_date_comment" type="text" value={form.data.open_date_comment} onChange={(e) => form.setData('open_date_comment', e.target.value)} />
                     </Field>
 

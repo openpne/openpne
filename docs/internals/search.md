@@ -19,7 +19,7 @@ kind that had none to its own list: the timeline, the joined groups or the mailb
 [`SearchEntries`](../../app/Features/Search/Queries/SearchEntries.php) looks among the rows the kind's
 own site-wide list would show the reader, through the same scopes. Every term must match, each in the
 title or the body where the kind has both; a group is found by its name. Comments and replies are not
-searched. How text compares, and which keywords are refused, is
+searched, which a search that found nothing says, with the way to the other tabs. How text compares, and which keywords are refused, is
 [text-comparison.md](text-comparison.md#search-and-name-order).
 
 **Talk** is that of the groups the reader has joined, the rooms their own list shows: the talk of an open

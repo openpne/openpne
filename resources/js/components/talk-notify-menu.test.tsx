@@ -3,9 +3,16 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { dismissHttpFailure, useHttpFailure } from '@/lib/http-exception';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
-import { TalkNotifyMenu } from './talk-notify-menu';
+import { TalkNotifyInBar, TalkNotifyMenu } from './talk-notify-menu';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
+
+const inertia = vi.hoisted(() => ({ props: {} as Record<string, unknown>, reload: vi.fn() }));
+vi.mock('@inertiajs/react', async (original) => ({
+    ...(await original<object>()),
+    usePage: () => ({ props: inertia.props }),
+    router: { reload: inertia.reload },
+}));
 
 function Failure() {
     return <output>{useHttpFailure()?.status}</output>;
@@ -72,4 +79,19 @@ it.each([
     await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe(status), 2000);
     expect(onSaved).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Notifications' }).getAttribute('aria-busy')).toBeNull();
+});
+
+it.each(['phone', 'desk'] as const)('names the choice of the room it stands over in the %s bar, and saves a new one', async (look) => {
+    const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal('fetch', fetch);
+    inertia.props = { group: { id: 7 }, notifyLevel: 'none', newMessagesNotified: true };
+    renderWithProviders(<TalkNotifyInBar look={look} />);
+
+    open(screen.getByRole('button', { name: 'Notifications: None' }));
+    await act(async () => void fireEvent.click(screen.getByRole('menuitemradio', { name: 'Every message' })));
+
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/groups/7/talk/notify', expect.objectContaining({ body: '{"level":"all"}' }));
+    expect(screen.getByRole('button', { name: 'Notifications: Every message' })).toBeTruthy();
+    expect(screen.getByText('Settings updated.')).toBeTruthy();
+    await vi.waitFor(() => expect(inertia.reload).toHaveBeenCalledWith({ only: ['notifyLevel', 'newMessagesNotified'] }));
 });

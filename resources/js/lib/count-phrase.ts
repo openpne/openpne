@@ -82,3 +82,8 @@ export function newPostsPhrase(t: Translate, count: number, more: boolean): stri
 export function takingPartPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 taking part') : t(':count taking part', { count });
 }
+
+/** How many take part in an event or a slot of it, and out of how many where it has a capacity. */
+export function headcountPhrase(t: Translate, taken: number, capacity: number | null): string {
+    return capacity === null ? takingPartPhrase(t, taken) : t(':taken of :capacity places taken', { taken, capacity });
+}

@@ -261,6 +261,8 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                             brief={lookBrief}
                                             value={draft.look}
                                             problems={text.look?.problems ?? []}
+                                            ready={draft.look !== saved.look && text.look?.of === draft.look && text.look.problems.length === 0}
+                                            onPreview={() => setEditing(false)}
                                             onChange={(look) => change((now) => withLook(now, saved, look), 'look')}
                                             onRemove={() => change((now) => withLook(now, saved, ''))}
                                         />
@@ -327,6 +329,11 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                             key={home}
                                             name="home"
                                             label={home === 'issue' ? t('What happened') : t("What's new")}
+                                            description={
+                                                home === 'issue'
+                                                    ? t('A page a day of what happened on the site, published each morning.')
+                                                    : t('The latest posts of each kind, those of %my_friends% and %communities% first.')
+                                            }
                                             checked={draft.home === home}
                                             onChange={() => {
                                                 change({ home });
@@ -409,13 +416,15 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     );
 }
 
+interface Rendered {
+    notice: SiteNoticeBody | null;
+    loginMessage: SiteNoticeBody | null;
+    look: { css: string; problems: string[] };
+}
+
 /** The two texts as the server prints them, a moment after the last key. */
 function useRendered(notice: string, loginMessage: string, look: string) {
-    const [html, setHtml] = useState<{
-        notice?: SiteNoticeBody | null;
-        loginMessage?: SiteNoticeBody | null;
-        look?: { css: string; problems: string[] };
-    }>({});
+    const [html, setHtml] = useState<Partial<Rendered> & { look?: { /** The text it was read from. */ of: string } }>({});
 
     useEffect(() => {
         const stop = new AbortController();
@@ -430,8 +439,8 @@ function useRendered(notice: string, loginMessage: string, look: string) {
                 body: JSON.stringify({ notice, loginMessage, look }),
                 signal: stop.signal,
             })
-                .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
-                .then(setHtml)
+                .then((response) => (response.ok ? (response.json() as Promise<Rendered>) : Promise.reject(new Error(String(response.status)))))
+                .then((answer: Rendered) => setHtml({ ...answer, look: { ...answer.look, of: look } }))
                 .catch(() => {});
         }, 250);
 
@@ -448,12 +457,17 @@ function AiLookField({
     brief,
     value,
     problems,
+    ready,
+    onPreview,
     onChange,
     onRemove,
 }: {
     brief: string;
     value: string;
     problems: string[];
+    /** Pasted, read and not saved yet. */
+    ready: boolean;
+    onPreview: () => void;
     onChange: (look: string) => void;
     onRemove: () => void;
 }) {
@@ -466,6 +480,12 @@ function AiLookField({
                 <span className="text-xs text-muted-foreground">{t('For your AI')}</span>
                 <CopyButton value={brief} />
             </div>
+            <details className="text-xs">
+                <summary className="flex min-h-6 w-fit cursor-pointer items-center text-muted-foreground underline underline-offset-4">{t('Read it')}</summary>
+                <p tabIndex={0} className="mt-2 max-h-60 overflow-y-auto rounded-field border border-border p-3 whitespace-pre-wrap wrap-anywhere">
+                    {brief}
+                </p>
+            </details>
             <Textarea
                 id={id}
                 rows={value === '' ? 3 : 8}
@@ -487,6 +507,16 @@ function AiLookField({
                     <CopyButton value={problems.join('\n')} />
                 </div>
             )}
+            <div role="status" className={cn('space-y-2 text-xs', !(ready && value !== '') && 'sr-only')}>
+                {ready && value !== '' && (
+                    <>
+                        <p>{t('This look can be used. See it in the preview, then save.')}</p>
+                        <Button type="button" variant="outline" size="sm" className="lg:hidden" onClick={onPreview}>
+                            {t('See the preview')}
+                        </Button>
+                    </>
+                )}
+            </div>
             {value !== '' && (
                 <Button type="button" variant="outline" size="sm" onClick={onRemove}>
                     {t('Back to the standard look')}

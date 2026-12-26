@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { CircleX } from 'lucide-react';
+import { CircleX, TriangleAlert } from 'lucide-react';
 import { useRef } from 'react';
 import { DataList, type Column, type ListProps } from '@/admin/components/data-list';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
@@ -35,6 +35,10 @@ interface InviteLink {
 /** App\Admin\Members\InviteMembers::toProps() */
 interface Props extends ScreenProps {
     full: boolean;
+    /** False where the server only writes mail to a log. */
+    mailIsSent: boolean;
+    /** How long a mailed link works. */
+    linkHours: number;
     list: ListProps<PendingLink>;
     maxSelected: number;
     inviteLinks: InviteLink[];
@@ -42,12 +46,20 @@ interface Props extends ScreenProps {
     unsent: string[];
 }
 
-export default function InviteMembersPage({ title, url, note, links, full, list, maxSelected, inviteLinks, unsent }: Props) {
+export default function InviteMembersPage({ title, url, note, links, full, mailIsSent, linkHours, list, maxSelected, inviteLinks, unsent }: Props) {
+    const t = useT();
+
     return (
         <>
             <ScreenHead title={title} note={note} links={links} />
+            {!mailIsSent && (
+                <p className="flex items-start gap-3 rounded-card border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    {t('This site does not send mail yet, so invitations reach nobody. Ask whoever runs the server to set up the sending of mail.')}
+                </p>
+            )}
             {/* The list stays when no one can be invited: revoking a link is one way to free a seat. */}
-            <InviteForm url={url} full={full} unsent={unsent} />
+            <InviteForm url={url} full={full} linkHours={linkHours} unsent={unsent} />
             <PendingLinks url={url} list={list} maxSelected={maxSelected} />
             {inviteLinks.length > 0 && <InviteLinks url={url} links={inviteLinks} />}
         </>
@@ -66,7 +78,7 @@ function NoSeatLeft() {
 }
 
 /** What is in the box stays while no one can be invited, for when a seat is free again. */
-function InviteForm({ url, full, unsent }: { url: string; full: boolean; unsent: string[] }) {
+function InviteForm({ url, full, linkHours, unsent }: { url: string; full: boolean; linkHours: number; unsent: string[] }) {
     const t = useT();
     const form = useForm({ emails: unsent.join('\n') });
     const formRef = useRef<HTMLFormElement>(null);
@@ -93,7 +105,11 @@ function InviteForm({ url, full, unsent }: { url: string; full: boolean; unsent:
                 {(!full || form.data.emails !== '') && (
                     <Field
                         label={t('Email addresses')}
-                        help={t('Enter one email address per line, or paste a list from a mail program. Each address receives a registration link.')}
+                        help={[
+                            t('Enter one email address per line, or paste a list from a mail program. Each address receives a registration link.'),
+                            // Hours alone: a site that sets minutes knows what it set.
+                            ...(Number.isInteger(linkHours) ? [linkHours === 1 ? t('The link works for 1 hour.') : t('The link works for :hours hours.', { hours: linkHours })] : []),
+                        ].join(' ')}
                         error={form.errors.emails}
                         required
                     >
