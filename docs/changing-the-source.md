@@ -92,7 +92,7 @@ again: ask the class that holds it, under `app/Features/`. The reader is the mem
 | What you show | One thing in hand | A list, a count or a total |
 | --- | --- | --- |
 | A diary | `Diary/DiaryAccess` | `Diary/DiaryVisibilityScope`: `apply` for one member's, `applyReadable` for everyone's |
-| A timeline post | `Timeline/TimelineAccess` | `Timeline/TimelineVisibilityScope`, for one member's |
+| A timeline post | `Timeline/TimelineAccess`: `canViewThread` for a reply | `Timeline/TimelineVisibilityScope`, for one member's, with `whereNull('in_reply_to_id')`: a reply is a row of the same table, and it is as open as the post it answers |
 | Talk | `GroupTalk/GroupTalkAccess` | the same, asked of each group |
 | A topic, an event | `GroupTopic/GroupTopicAccess`, `GroupEvent/GroupEventAccess` | the same, asked of each group |
 | The group's calendar | `GroupCalendar/GroupCalendarAccess` | the same, asked of each group |
@@ -101,7 +101,10 @@ again: ask the class that holds it, under `app/Features/`. The reader is the mem
 | A birthday, an age | `Profile/Queries/VisibleBirthday`, `Profile/Queries/VisibleAge` | the same, asked of each member |
 | A member's friends | `Friend/Queries/ListFriends` | |
 
-- A comment, a picture, a file or a poll is as open as what it hangs on: ask about that.
+- A comment, a reply, a picture, a file or a poll is as open as what it hangs on: ask about that. Show a picture or a file by the
+  address OpenPNE gives it, which asks again: a few of them are closed to more members than their post is.
+- These classes do not ask whether the administrator switched the feature off. Give the route the middleware `EnsureFeatureEnabled`, as in `routes/web.php`,
+  or ask `App\Support\Feature`.
 - Narrow first, then count, sort or take the top ten. A number that includes a diary the reader may not open tells of it.
 - Do not keep one member's answer in a cache that another member reads.
 - The birth year tells the age, so it needs both answers.
