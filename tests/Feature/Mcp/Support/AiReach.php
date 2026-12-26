@@ -80,6 +80,8 @@ final class AiReach
         'group.events.participation.delete' => ['set-event-participation'],
         'group.events.waiting.store' => ['set-event-participation'],
         'group.events.waiting.delete' => ['set-event-participation'],
+        'group.events.non_members.store' => ['set-event-non-member'],
+        'group.events.non_members.delete' => ['set-event-non-member'],
         'group.events.comment.store' => ['post-comment', 'send-sticker', 'post-poll'],
         'group.events.reactions.store' => ['add-reaction'],
         'group.events.reactions.delete' => ['remove-reaction'],

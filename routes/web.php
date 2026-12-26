@@ -44,6 +44,7 @@ use App\Features\Group\GroupPhotoController;
 use App\Features\GroupCalendar\GroupCalendarController;
 use App\Features\GroupEvent\GroupEventCommentController;
 use App\Features\GroupEvent\GroupEventController;
+use App\Features\GroupEvent\GroupEventNonMemberController;
 use App\Features\GroupEvent\GroupEventParticipationController;
 use App\Features\GroupEvent\GroupEventReactionController;
 use App\Features\GroupTalk\GroupTalkController;
@@ -1246,6 +1247,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/events/{event}/participation/delete', 'delete')->whereNumber('event')->middleware('throttle:posting')->name('group.events.participation.delete');
         Route::post('/events/{event}/waiting', 'wait')->whereNumber('event')->middleware('throttle:posting')->name('group.events.waiting.store');
         Route::post('/events/{event}/waiting/delete', 'stopWaiting')->whereNumber('event')->middleware('throttle:posting')->name('group.events.waiting.delete');
+    });
+
+    Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventNonMemberController::class)->group(function () {
+        Route::post('/events/{event}/non-members', 'store')->whereNumber('event')->middleware('throttle:posting')->name('group.events.non_members.store');
+        Route::post('/events/{event}/non-members/{person}/delete', 'delete')->whereNumber(['event', 'person'])->middleware('throttle:posting')->name('group.events.non_members.delete');
     });
 
     // OpenPNE 3 communityEventComment; the post carries the merged RSVP form.

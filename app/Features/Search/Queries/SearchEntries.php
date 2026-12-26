@@ -125,7 +125,7 @@ class SearchEntries
             SearchKind::Diary => Diary::query()->with(['member.avatar.file', 'images.file'])->withCount(['comments', 'pictures']),
             SearchKind::Timeline => TimelinePost::query()->with(['member.avatar.file', 'images.file', 'linkCard.image', 'mentions', 'tags'])->withCount('replies'),
             SearchKind::Topic => GroupTopic::query()->with('group.image')->withCount('comments'),
-            SearchKind::Event => GroupEvent::query()->with('group.image')->withCount(['comments', 'participants']),
+            SearchKind::Event => GroupEvent::query()->with('group.image')->withCount(['comments', ...GroupEvent::HEADS]),
             SearchKind::Group => Group::query()->with(['category', 'image'])->withCount('members'),
             SearchKind::Talk => GroupMessage::query()->with(['author.avatar.file', 'group']),
         };

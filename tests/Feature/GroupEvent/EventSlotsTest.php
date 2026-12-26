@@ -164,7 +164,7 @@ class EventSlotsTest extends TestCase
         $this->join($this->member('Aki'), 'Desk');
         $desk = $this->slot('Desk')->getKey();
 
-        $this->save([['name' => 'Kitchen', 'capacity' => 2]])->assertSessionHasErrors(['slots' => 'Members take part in “Desk”, so it cannot be removed.']);
+        $this->save([['name' => 'Kitchen', 'capacity' => 2]])->assertSessionHasErrors(['slots' => 'Somebody takes part in “Desk”, so it cannot be removed.']);
         $this->save(null)->assertSessionHasErrors('slots');
         $this->save([['name' => 'Garden', 'capacity' => null], ['id' => $desk, 'name' => 'Front desk', 'capacity' => 3]])->assertSessionHasNoErrors();
 

@@ -69,6 +69,7 @@ use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SearchTool;
 use App\Mcp\Tools\SendDirectMessageTool;
 use App\Mcp\Tools\SendStickerTool;
+use App\Mcp\Tools\SetEventNonMemberTool;
 use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\SkipCalendarDayTool;
 use App\Mcp\Tools\VoteInPollTool;
@@ -364,6 +365,7 @@ class ToolDeclarationTest extends McpTestCase
             PostTopicTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Title', 'body' => 'Body'],
             PostEventTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Title', 'body' => 'Body', 'date' => today()->addWeek()->format('Y-m-d'), 'place' => 'Hall'],
             EditEventTool::class => fn (array $f): array => ['event_id' => $f['mine']->getKey(), 'place' => 'Hall'],
+            SetEventNonMemberTool::class => fn (array $f): array => ['event_id' => $f['mine']->getKey(), 'name' => 'Toshi', 'participating' => true],
             SetEventParticipationTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey(), 'participating' => true],
             ListCalendarEntriesTool::class => fn (array $f): array => ['from' => '2026-05-01'],
             ReadCalendarEntryTool::class => fn (array $f): array => ['entry_id' => $f['entry']->getKey()],

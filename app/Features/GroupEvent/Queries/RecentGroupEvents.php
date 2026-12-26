@@ -14,7 +14,7 @@ class RecentGroupEvents
     public function __invoke(Group $group, int $limit = self::LIMIT): Collection
     {
         return $group->events()
-            ->withCount(['comments', 'participants'])
+            ->withCount(['comments', ...GroupEvent::HEADS])
             ->with('member.avatar.file')
             ->orderByDesc('bumped_at')
             ->orderByDesc('id')

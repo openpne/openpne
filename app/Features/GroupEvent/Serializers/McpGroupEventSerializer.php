@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\GroupEvent\Serializers;
 
 use App\Features\Group\Serializers\McpBoardSerializer;
+use App\Features\GroupEvent\EventNonMembers;
 use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\EventWaitingList;
 use App\Features\Polls\Serializers\McpPollSerializer;
@@ -30,7 +31,7 @@ class McpGroupEventSerializer
     public const MAX_PARTICIPANTS = 100;
 
     /**
-     * Callers load `group`, `member`, `comments_count`, `participants_count`, `participating`, `slots_exists` and `waiting` on every row.
+     * Callers load `group`, `member`, `comments_count`, the counts of GroupEvent::HEADS, `participating`, `slots_exists` and `waiting` on every row.
      *
      * @param  LengthAwarePaginator<int, GroupEvent>  $page
      * @return array{events: list<array<string, mixed>>, page: int, hasMore: bool}
@@ -47,7 +48,7 @@ class McpGroupEventSerializer
                 // Free text up to the column's 64 KB each, on every row of a page.
                 'dateNote' => self::shortened($event->open_date_comment),
                 'place' => self::shortened($event->area),
-                'participantCount' => (int) $event->participants_count,
+                'participantCount' => $event->headcount(),
                 'participating' => (bool) $event->getAttribute('participating'),
                 'waiting' => (bool) $event->getAttribute('waiting'),
                 'commentCount' => (int) $event->comments_count,
@@ -71,8 +72,9 @@ class McpGroupEventSerializer
     public static function detail(GroupEvent $event, Collection $participants, Collection $comments, bool $hasMoreComments, ?int $after, Member $viewer, array $reactions, array $commentReactions): array
     {
         $slots = EventSlots::overview($event);
+        $nonMembers = EventNonMembers::shownTo($event, $viewer);
         $waiting = EventWaitingList::everyoneOf($event)->with('member')->when($slots === [], static fn ($query) => $query->whereNull('group_event_slot_id'), static fn ($query) => $query->whereNotNull('group_event_slot_id'))->limit(self::MAX_PARTICIPANTS)->get();
-        $event->loadCount(['comments', 'participants', 'pictures', 'nonPictures']);
+        $event->loadCount(['comments', ...GroupEvent::HEADS, 'pictures', 'nonPictures']);
 
         return [
             'eventId' => (int) $event->getKey(),
@@ -81,13 +83,15 @@ class McpGroupEventSerializer
             'body' => BodyRenderer::plainText($event->body, $event->format),
             'poll' => McpPollSerializer::of($event, $viewer),
             ...self::arrangements($event),
-            'participantCount' => (int) $event->participants_count,
+            'participantCount' => $event->headcount(),
+            'nonMemberCount' => $nonMembers['count'],
             'participating' => $event->isParticipant($viewer),
             'waitingCount' => $slots === [] ? EventWaitingList::countOf($event) : array_sum(array_column($slots, 'waitingCount')),
             'waitingPosition' => EventWaitingList::positionOf($event, $viewer),
             'slots' => self::slots($slots),
             'slotId' => $event->slots->isEmpty() ? null : EventSlots::of($event, $viewer)?->getKey(),
             'participants' => $participants->map(static fn (Member $member): array => self::person($member, $member->pivot->group_event_slot_id))->values()->all(),
+            'nonMembers' => $nonMembers['people'] === null ? null : array_map(static fn (array $person): array => ['name' => $person['name'], 'slotId' => $person['slotId']], $nonMembers['people']),
             'waitingMembers' => $waiting->map(static fn (GroupEventWait $wait): array => self::person($wait->member, $wait->group_event_slot_id))->values()->all(),
             'commentCount' => (int) $event->comments_count,
             'imageCount' => (int) $event->pictures_count,
@@ -191,13 +195,15 @@ class McpGroupEventSerializer
             'body' => $schema->string()->required(),
             'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
             ...self::arrangementsSchema($schema),
-            'participantCount' => $schema->integer()->required(),
+            'participantCount' => $schema->integer()->required()->description('Everybody who takes part, those without an account included.'),
+            'nonMemberCount' => $schema->integer()->required()->description('How many of them have no account and were signed up by the organizer.'),
             'participating' => $schema->boolean()->required()->description('Whether you take part.'),
             'waitingCount' => $schema->integer()->required()->description('How many wait for a place in this full event, in all its slots.'),
             'waitingPosition' => $schema->integer()->nullable()->required()->description('Your turn on that waiting list, or on that of the slot you wait for, from 1; null when you do not wait.'),
             'slots' => self::slotsSchema($schema),
             'slotId' => $schema->integer()->nullable()->required()->description('The slot you take part in; null also for one who joined before there were slots.'),
             'participants' => $schema->array()->items($person)->required()->description('In the order they joined.'),
+            'nonMembers' => $schema->array()->items($schema->object(['name' => $schema->string()->required(), 'slotId' => $schema->integer()->nullable()->required()]))->nullable()->required()->description('Those without an account, by name; null unless you may edit the event, as only its organizers see who they are. Keep the names to the member you act for.'),
             'waitingMembers' => $schema->array()->items($person)->required()->description('Who waits for a place, the next in turn first.'),
             'commentCount' => $schema->integer()->required(),
             'imageCount' => $schema->integer()->required(),

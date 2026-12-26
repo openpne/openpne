@@ -100,7 +100,7 @@ class HomeSerializer
             'name' => $row->name,
             'commentCount' => $row->comments_count ?? $row->loadCount('comments')->comments_count,
             // Topics have no roster; only events carry a participant count (null suppresses the badge).
-            'participantCount' => $row instanceof GroupEvent ? ($row->participants_count ?? 0) : null,
+            'participantCount' => $row instanceof GroupEvent ? $row->headcount() : null,
             'openDate' => $row instanceof GroupEvent ? $row->open_date->format('Y-m-d') : null,
             'openTime' => $row instanceof GroupEvent ? $row->open_time : null,
             'group' => [

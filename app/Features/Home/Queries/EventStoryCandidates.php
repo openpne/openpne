@@ -73,18 +73,19 @@ final class EventStoryCandidates implements StoryCandidates
                 Group::query()->select('topic_read_access')->whereColumn('groups.id', 'group_events.group_id'),
                 TopicReadAccess::Everyone->value,
             )
-            ->withCount(['comments', 'participants']);
+            ->withCount(['comments', ...GroupEvent::HEADS]);
     }
 
     private function item(GroupEvent $event): PlannedItem
     {
         $comments = (int) $event->comments_count;
-        $participants = (int) $event->participants_count;
+        $participants = $event->headcount();
 
         return new PlannedItem(
             $this->alias(),
             (int) $event->getKey(),
-            $comments + $participants,
+            // Not those without an account: one organizer types them, and what ranks is the interest of members.
+            $comments + (int) $event->participants_count,
             ['comments' => $comments, 'participants' => $participants],
             CarbonImmutable::parse($event->created_at),
         );

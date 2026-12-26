@@ -194,6 +194,12 @@ export interface EventSlot {
     waitingCount: number;
 }
 
+/** Those the organizer signed up, who have no account. `people` is null for who may not see their names. */
+export interface NonMembers {
+    count: number;
+    people: { id: number; name: string; slotId: number | null }[] | null;
+}
+
 export interface EventParticipant {
     /** Null where the event has no slots, and for who has not chosen one. */
     slotId: number | null;

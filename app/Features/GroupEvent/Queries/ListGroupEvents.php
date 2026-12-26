@@ -15,7 +15,7 @@ class ListGroupEvents
     public function __invoke(Group $group, int $perPage = self::PER_PAGE, ?int $page = null): LengthAwarePaginator
     {
         return $group->events()
-            ->withCount(['comments', 'participants'])
+            ->withCount(['comments', ...GroupEvent::HEADS])
             ->with('member.avatar.file')
             ->orderByDesc('bumped_at')
             ->orderByDesc('id')
