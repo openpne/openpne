@@ -64,7 +64,8 @@ return [
         'db_unreadable' => 'The tables could not be read: :reason',
         'site_maintenance' => 'The site is closed for maintenance. :php artisan up opens it.',
         'mcp_keys' => 'AI apps can sign in.',
-        'mcp_keys_missing' => 'Members cannot connect their own AI, as the site has no keys for it to sign in with. As the account the site runs as: :php artisan passport:keys',
+        'mcp_keys_missing' => 'Members cannot connect their own AI, as the site has no keys for it to sign in with. As the account the site runs as: :php artisan passport:keys (then :php artisan optimize again, if the site uses it)',
+        'mcp_keys_unusable' => 'This account cannot use the keys an AI app signs in with: oauth-private.key or oauth-public.key in :path is missing, empty, or not readable. If the web runs as another account, run this check as that one. Otherwise put both back from a backup or make them readable to it; new ones (:php artisan passport:keys --force) end every connection.',
         'site_optimized' => 'The settings and the routes are kept ready to use.',
         'site_not_optimized' => 'The settings and the routes are read anew for every page. :php artisan optimize makes every page cheaper. Run it again after a change to .env and after an update.',
         'tree_htaccess' => 'The site\'s top directory has its .htaccess.',
@@ -162,6 +163,7 @@ return [
         'env_mismatch' => '.env was not written: :key did not read back as answered. Run this command again.',
         'env_written' => 'Wrote :path, readable by this account alone.',
         'push_keys_failed' => 'The keys for push notifications could not be made on this host, so the site starts without them. "Push notifications" in docs/installing.md says how to add them later.',
+        'sign_in_keys_failed' => 'The keys an AI app signs in with could not be made, so the site starts without them. Everything else works. "Let AI apps sign in" in docs/installing.md says how to add them later.',
         'run_again' => 'proc_open is disabled on this host, so this command cannot go on with the settings of .env by itself. Run the same command again to continue.',
         'cache_dropped' => 'The settings kept by php artisan optimize were put away, as this command reads .env itself.',
         'cache_left' => ':path cannot be deleted, and this command would go on with the settings it holds instead of those in .env. Delete it as the account it belongs to, then run this command again.',
@@ -278,7 +280,6 @@ return [
     ],
 
     'install' => [
-        'no_keys' => 'The keys an AI app signs in with could not be made, so the site starts without them. Everything else works. "Let AI apps sign in" in docs/installing.md says how to add them later.',
         'db_url' => 'The database server is :server. DB_CONNECTION=:driver in :path matches it, but DB_URL there names the :live driver, which overrides DB_CONNECTION. Begin DB_URL with :driver://, then run this command again.',
         'db_url_other' => 'DB_CONNECTION is :driver in :path, but DB_URL there names the :live driver, which overrides it. Make both name the driver of your database (mysql, mariadb or sqlite), then run this command again.',
     ],

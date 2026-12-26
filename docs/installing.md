@@ -895,6 +895,7 @@ they are missing. Run it as the account the site runs as, since only their owner
 
 ```bash
 php artisan passport:keys
+php artisan optimize        # only where the site uses it
 ```
 
 Until then members are not offered the setting. Members of a site without the keys can still give an AI account an access

@@ -184,20 +184,18 @@ final class InstalledCheck
         return $findings;
     }
 
-    /**
-     * A pair this account may not read is the web server's own.
-     *
-     * @return list<Finding>
-     */
+    /** @return list<Finding> */
     private function signInKeys(): array
     {
         if (! Feature::Mcp->enabled()) {
             return [];
         }
 
-        return [PassportKeys::present() || file_exists(Passport::keyPath('oauth-private.key'))
-            ? Finding::ok('mcp.keys', 'mcp_keys')
-            : Finding::warn('mcp.keys', 'mcp_keys_missing', ['php' => $this->php->word()])];
+        return [match (true) {
+            PassportKeys::present() => Finding::ok('mcp.keys', 'mcp_keys'),
+            PassportKeys::unusable() => Finding::warn('mcp.keys', 'mcp_keys_unusable', ['php' => $this->php->word(), 'path' => dirname(Passport::keyPath('oauth-private.key'))]),
+            default => Finding::warn('mcp.keys', 'mcp_keys_missing', ['php' => $this->php->word()]),
+        }];
     }
 
     private function administrator(): Finding

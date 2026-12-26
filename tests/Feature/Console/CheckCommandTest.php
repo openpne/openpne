@@ -582,7 +582,18 @@ class CheckCommandTest extends TestCase
         Passport::loadKeysFrom(sys_get_temp_dir().'/openpne-check-keys-none');
         $check()->expectsOutputToContain('[WARN] Members cannot connect their own AI');
 
+        $dir = sys_get_temp_dir().'/openpne-check-keys-'.bin2hex(random_bytes(6));
+        mkdir($dir);
+        $this->beforeApplicationDestroyed(fn () => (new Filesystem)->deleteDirectory($dir));
+        Passport::loadKeysFrom($dir);
+        file_put_contents($dir.'/oauth-private.key', 'a key');
+        $check()->expectsOutputToContain('[WARN] This account cannot use the keys');
+        file_put_contents($dir.'/oauth-public.key', '');
+        $check()->expectsOutputToContain('[WARN] This account cannot use the keys');
+
         $this->setSnsSetting(Feature::Mcp->settingKey(), false);
+        $check()->doesntExpectOutputToContain('This account cannot use the keys');
+        Passport::loadKeysFrom($dir.'/none');
         $check()->doesntExpectOutputToContain('Members cannot connect their own AI');
     }
 

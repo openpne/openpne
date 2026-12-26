@@ -64,7 +64,8 @@ return [
         'db_unreadable' => 'データベースのテーブルを読めませんでした: :reason',
         'site_maintenance' => 'サイトはメンテナンス中で、閉じています。:php artisan up で開きます。',
         'mcp_keys' => 'AIのアプリがログインできます。',
-        'mcp_keys_missing' => 'AIのアプリがログインするときに使う鍵がないため、会員は自分のAIをつなげません。サイトを動かしているアカウントで :php artisan passport:keys を実行してください。',
+        'mcp_keys_missing' => 'AIのアプリがログインするときに使う鍵がないため、会員は自分のAIをつなげません。サイトを動かしているアカウントで :php artisan passport:keys を実行してください。:php artisan optimize を使っているサイトでは、そのあとでもう一度実行してください。',
+        'mcp_keys_unusable' => 'AIのアプリがログインするときに使う鍵を、このアカウントでは使えません。:path の oauth-private.key か oauth-public.key が、無いか、空か、読めません。Web が別のアカウントで動いているなら、そのアカウントでこの確認を実行し直してください。そうでなければ、両方をバックアップから戻すか、読めるようにしてください。作り直すと(:php artisan passport:keys --force)、いまの接続はすべて切れます。',
         'site_optimized' => '設定とルートを読み込み済みの形で置いてあります。',
         'site_not_optimized' => '設定とルートを毎回読み直しています。:php artisan optimize を実行すると、どの画面も軽くなります。.env を直したときと更新したときは、もう一度実行してください。',
         'tree_htaccess' => 'サイトの一番上のフォルダに .htaccess があります。',
@@ -162,6 +163,7 @@ return [
         'env_mismatch' => '.env は書いていません。:key が答えたとおりに読み戻せませんでした。もう一度このコマンドを実行してください。',
         'env_written' => ':path を書きました(このアカウントだけが読めます)。',
         'push_keys_failed' => 'このサーバーではプッシュ通知の鍵を作れなかったため、プッシュ通知なしで始めます。後から加える方法は docs/installing.md の「Push notifications」にあります。',
+        'sign_in_keys_failed' => 'AIのアプリがログインするときに使う鍵を作れなかったため、鍵なしで始めます。ほかの機能は使えます。後から加える方法は docs/installing.md の「Let AI apps sign in」にあります。',
         'run_again' => 'このサーバーでは proc_open が無効になっているため、.env の設定を読んで続けられません。同じコマンドをもう一度実行すると続きから始まります。',
         'cache_dropped' => 'php artisan optimize が置いた読み込み済みの設定を片づけました。このコマンドは .env を直に読みます。',
         'cache_left' => ':path を削除できません。このままでは .env ではなく、そこに残る古い設定で続けてしまいます。このファイルの持ち主のアカウントで削除してから、もう一度実行してください。',
@@ -278,7 +280,6 @@ return [
     ],
 
     'install' => [
-        'no_keys' => 'AIのアプリがログインするときに使う鍵を作れなかったため、鍵なしで始めます。ほかの機能は使えます。後から加える方法は docs/installing.md の「Let AI apps sign in」にあります。',
         'db_url' => 'データベースのサーバーは :server です。:path の DB_CONNECTION=:driver は合っていますが、同じファイルの DB_URL は :live で接続する指定で、DB_CONNECTION より優先されます。DB_URL を :driver:// で始めてから、もう一度このコマンドを実行してください。',
         'db_url_other' => ':path の DB_CONNECTION は :driver ですが、同じファイルの DB_URL は :live で接続する指定で、こちらが優先されます。両方を、使うデータベースの driver(mysql、mariadb、sqlite のどれか)にそろえてから、もう一度このコマンドを実行してください。',
     ],

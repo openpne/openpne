@@ -49,14 +49,31 @@ class InstallCommand extends Command
             return self::FAILURE;
         }
 
-        // An AI client signs in only where there are keys. A site works without them, so a host that cannot make them still has one.
-        if (! PassportKeys::present() && $this->call('passport:keys') !== self::SUCCESS) {
-            $this->warn(OutputFormatter::escape(CheckCommand::translate('install.no_keys', [], $this->locale())));
-        }
+        $this->makeSignInKeys();
 
         $this->info('OpenPNE is installed. Next: php artisan openpne:admin:invite <email> prints the registration link for the first administrator.');
 
         return self::SUCCESS;
+    }
+
+    /** An AI client signs in only where there are keys. A site works without them, so a host that cannot make them still has one. */
+    private function makeSignInKeys(): void
+    {
+        // Files it cannot use may be good ones of another account's; openpne:check says what to do about them.
+        if (PassportKeys::present() || PassportKeys::unusable()) {
+            return;
+        }
+
+        try {
+            $made = $this->call('passport:keys') === self::SUCCESS;
+        } catch (Throwable $e) {
+            // A function the host switched off is an Error.
+            $this->error(OutputFormatter::escape($e->getMessage()));
+            $made = PassportKeys::present();
+        }
+        if (! $made) {
+            $this->warn(OutputFormatter::escape(CheckCommand::translate('setup.sign_in_keys_failed', [], $this->locale())));
+        }
     }
 
     /** migrate makes a missing database by clearing the connection's `database`, which a database named in `url` would win over. */
