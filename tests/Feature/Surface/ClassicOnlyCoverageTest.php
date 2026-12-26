@@ -31,7 +31,7 @@ class ClassicOnlyCoverageTest extends TestCase
         'group.recent', 'group.calendar.mine',
         'message.chat.index', 'message.chat.new', 'message.chat.withdrawn',
         'member.config.email.edit', 'member.config.password.edit', 'member.config.withdrawal.edit',
-        'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.devices.edit', 'member.config.notifications.edit',
+        'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.devices.edit', 'member.config.connections.guide', 'member.config.notifications.edit',
     ];
 
     /** Same set as ModernOnlyCoverageTest: fetched by a shell's or a form's own script, not pages. */
@@ -158,6 +158,7 @@ class ClassicOnlyCoverageTest extends TestCase
             'mfa edit' => ['/member/config/mfa'],
             'recovery codes' => ['/member/config/recovery-codes'],
             'devices' => ['/member/config/devices'],
+            'connect an AI' => ['/member/config/connections'],
             'passkeys' => ['/member/config/passkeys'],
             'notifications edit' => ['/member/config/notifications'],
         ];

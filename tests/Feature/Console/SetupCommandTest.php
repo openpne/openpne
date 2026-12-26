@@ -25,14 +25,17 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Env;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\PendingCommand;
+use Laravel\Passport\Passport;
 use Minishlink\WebPush\VAPID;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\Concerns\FakesDatabaseServer;
 use Tests\TestCase;
 
@@ -549,6 +552,28 @@ class SetupCommandTest extends TestCase
         $this->assertArrayNotHasKey('OPENPNE_VAPID_PUBLIC_KEY', $env);
         $this->assertArrayNotHasKey('OPENPNE_VAPID_PRIVATE_KEY', $env);
         $this->assertCount(1, $this->hostState['spawned']);
+    }
+
+    /** With the console mocked, what openpne:install says into setup's buffer would count as said. */
+    public function test_a_host_that_cannot_make_the_keys_ai_apps_sign_in_with_is_told_so(): void
+    {
+        $this->withEnv();
+        $this->fakeWeb();
+        $this->fakeTools();
+        $this->versionedPhp();
+        Member::factory()->create();
+        $before = Passport::$keyPath;
+        Passport::loadKeysFrom($this->layout->base.'/none');
+        $this->withoutMockingConsoleOutput();
+
+        try {
+            $code = Artisan::call('openpne:setup', ['--lang' => 'en'], $output = new BufferedOutput);
+        } finally {
+            Passport::$keyPath = $before;
+        }
+
+        $this->assertSame(0, $code);
+        $this->assertStringContainsString('The keys an AI app signs in with could not be made', $output->fetch());
     }
 
     public function test_the_first_process_fails_when_the_one_it_started_does(): void

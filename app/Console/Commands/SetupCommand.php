@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Auth\PassportKeys;
 use App\Console\Commands\Concerns\RunsWebCheck;
 use App\Database\DatabaseServer;
 use App\Database\DatabaseServerProbe;
@@ -348,6 +349,10 @@ class SetupCommand extends Command
             }
 
             return self::FAILURE;
+        }
+        // It said so itself, into the buffer.
+        if (! PassportKeys::present()) {
+            $this->say('sign_in_keys_failed');
         }
         // Not before: openpne:install seeds in the site's locale.
         $this->laravel->setLocale($this->locale);

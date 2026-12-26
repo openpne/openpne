@@ -14,6 +14,7 @@ use App\SiteCheck\SettingsCheck;
 use App\SiteCheck\SiteLayout;
 use App\SiteCheck\SqliteSupport;
 use App\SiteCheck\WebCheck;
+use App\Support\Feature;
 use App\Support\SnsSettingKey;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\MaintenanceMode;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
+use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Symfony\Component\Process\Process as SymfonyProcess;
@@ -563,6 +565,36 @@ class CheckCommandTest extends TestCase
             ->expectsOutputToContain("[ OK ] The administrator's email address is set.")
             ->doesntExpectOutputToContain('[WARN]')
             ->assertSuccessful();
+    }
+
+    public function test_a_site_without_the_keys_ai_apps_sign_in_with_is_told_unless_its_mcp_server_is_off(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        $before = Passport::$keyPath;
+        $this->beforeApplicationDestroyed(function () use ($before): void {
+            Passport::$keyPath = $before;
+        });
+        $check = fn () => $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en']);
+
+        $check()->expectsOutputToContain('[ OK ] AI apps can sign in.');
+
+        Passport::loadKeysFrom(sys_get_temp_dir().'/openpne-check-keys-none');
+        $check()->expectsOutputToContain('[WARN] Members cannot connect their own AI');
+
+        $dir = sys_get_temp_dir().'/openpne-check-keys-'.bin2hex(random_bytes(6));
+        mkdir($dir);
+        $this->beforeApplicationDestroyed(fn () => (new Filesystem)->deleteDirectory($dir));
+        Passport::loadKeysFrom($dir);
+        file_put_contents($dir.'/oauth-private.key', 'a key');
+        $check()->expectsOutputToContain('[WARN] This account cannot use the keys');
+        file_put_contents($dir.'/oauth-public.key', '');
+        $check()->expectsOutputToContain('[WARN] This account cannot use the keys');
+
+        $this->setSnsSetting(Feature::Mcp->settingKey(), false);
+        $check()->doesntExpectOutputToContain('This account cannot use the keys');
+        Passport::loadKeysFrom($dir.'/none');
+        $check()->doesntExpectOutputToContain('Members cannot connect their own AI');
     }
 
     public function test_an_administrator_who_cannot_sign_in_is_not_counted(): void

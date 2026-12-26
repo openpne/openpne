@@ -111,7 +111,6 @@ php artisan key:generate
 touch database/database.sqlite
 php artisan openpne:install              # schema + the initial data of a new site
 php artisan openpne:admin:invite you@example.com   # prints the registration link of the first member, an administrator
-php artisan passport:keys  # optional: lets AI clients sign in to the MCP server
 
 php artisan serve         # http://localhost:8000
 npm run dev               # Vite dev server on :5173 (HMR)

@@ -258,8 +258,7 @@ A MySQL server shared by many sites needs its table definition cache sized as
 
 ```bash
 php artisan key:generate
-php artisan openpne:install               # the schema and the initial data of a new site
-php artisan passport:keys                 # optional: lets AI clients sign in to the MCP server
+php artisan openpne:install               # the schema, the initial data and the keys AI apps sign in with
 ```
 
 `key:generate` writes `APP_KEY` into `.env`. Sessions and everything the site encrypts depend on
@@ -803,7 +802,7 @@ Go through [Keep the site safe](#keep-the-site-safe) before the first members co
   texts that administrators insert, and `php artisan openpne:clear-html <name>` empties one. It prints what the text held, to be
   corrected and saved again.
 - **Back up** the database, `.env` (it holds `APP_KEY`), `storage/oauth-private.key` and
-  `storage/oauth-public.key` if step 3 made them. The stored files are in the database. For SQLite,
+  `storage/oauth-public.key`, which step 3 made. The stored files are in the database. For SQLite,
   `php artisan openpne:backup-sqlite /path/to/copy.sqlite` in the app root writes a consistent copy
   while the site runs, in place of an earlier copy at that path once it is whole, and leaves
   `copy.sqlite.lock` beside it for the next run; without
@@ -886,6 +885,22 @@ OPENPNE_VAPID_PRIVATE_KEY=
 
 A site that uses [Redis](#redis-optional) also takes `CACHE_STORE=database` and `QUEUE_CONNECTION=database` here:
 on the same Redis, the trial would take the running site's mails and lose them.
+
+## Let AI apps sign in
+
+A member can connect the AI they use to the site, from "Connect your AI" in their settings. The AI signs in with
+their consent, which takes a pair of keys in `storage/`. `openpne:install` and `openpne:setup` make them. A site
+installed before they did, or one where they could not be made, has them made by hand, and `openpne:check` says so while
+they are missing. Run it as the account the site runs as, since only their owner can read them:
+
+```bash
+php artisan passport:keys
+php artisan optimize        # only where the site uses it
+```
+
+Until then members are not offered the setting. Members of a site without the keys can still give an AI account an access
+token. To offer no AI connection at all, switch off "MCP server" in the admin panel (*Settings → Features*). An AI that
+runs on a service of its maker's reaches only a site that is open to the internet.
 
 ## When many people use the site at once
 

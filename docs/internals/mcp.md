@@ -104,6 +104,11 @@ metadata included. A switched-off endpoint still names the metadata URL on its 4
 written outside the gate, like the 401 itself — and the URL then answers 404, so the client stops
 there.
 
+**A member finds the way in from their settings**: Modern's page `/member/config/connections` and Classic's AI
+category, both there only while the sign-in above is ([`ConnectGuide`](../../app/Mcp/OAuth/ConnectGuide.php)). It
+holds the address and a text to hand to the AI, which leads the member through its own setup, so no steps for
+particular products are kept here.
+
 **Registration is open.** Any client may register (RFC 7591), with any name; what it may not do is
 receive the code anywhere but over `https` or on the caller's own machine (`http` on `localhost`,
 `127.0.0.1` or `[::1]`, on any port at registration — and never with a fragment; at authorization

@@ -1,9 +1,8 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { Check, Copy } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useConfirm } from '@/components/confirm-dialog';
-import { canCopyLink } from '@/components/row/row-sheet';
+import { CopyButton } from '@/components/copy-button';
 import { Button } from '@/components/ui/button';
 import { CheckboxField, Field, FormActions } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -14,7 +13,6 @@ import { xsrfHeader } from '@/lib/csrf';
 import { raiseHttpFailure } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { wipeOnPageCache } from '@/lib/page-cache-wipe';
-import { useCopyLink } from '@/lib/use-copy-link';
 import { useDateFormat } from '@/lib/use-date-format';
 
 type Kind = 'claude-task' | 'webhook';
@@ -29,18 +27,6 @@ export interface Calls {
     /** The groups the owner is in too, and whether all they write there calls the account. */
     hearing: { id: number; name: string; on: boolean }[];
     recent: { id: number; place: string; caller: string | null; at: string; outcome: string }[];
-}
-
-function CopyButton({ value }: { value: string }) {
-    const t = useT();
-    const { ack, copy } = useCopyLink();
-
-    return canCopyLink() ? (
-        <Button type="button" variant="outline" size="sm" onClick={() => copy(value)}>
-            {ack === 'copied' ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-            {ack === 'copied' ? t('Copied') : t('Copy')}
-        </Button>
-    ) : null;
 }
 
 export function CallPanel({ accountId, calls }: { accountId: number; calls: Calls }) {

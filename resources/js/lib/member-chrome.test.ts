@@ -338,6 +338,7 @@ const FORM_SCREENS: Record<string, Record<string, unknown>> = {
     'member/config/password': {},
     'member/config/mfa': {},
     'member/config/recovery-codes': {},
+    'member/config/connect-ai': {},
     'member/config/devices': {},
     'member/config/notifications': {},
     'member/config/withdrawal': {},

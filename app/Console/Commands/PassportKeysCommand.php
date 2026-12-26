@@ -88,7 +88,10 @@ class PassportKeysCommand extends KeysCommand
         }
 
         foreach ($files as $path => $contents) {
-            if (! ftruncate($handles[$path], 0) || @fwrite($handles[$path], $contents) !== strlen($contents)) {
+            // Flushed, as a full disk may be known only then.
+            if (! ftruncate($handles[$path], 0) || @fwrite($handles[$path], $contents) !== strlen($contents) || ! @fflush($handles[$path])) {
+                array_map(unlink(...), $made);
+
                 return $path;
             }
         }

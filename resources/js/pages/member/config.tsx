@@ -43,6 +43,8 @@ interface ConfigForm {
     locale: { value: string; options: Option[] };
     // Absent for a member the site neither offers AI accounts to nor has given one already.
     ai?: { count: number };
+    // False while the site has no keys for an AI to sign in with, or its MCP server is switched off.
+    connectAi: boolean;
     // Absent while nothing is connected over OAuth.
     connections?: { items: Connection[] };
     // Absent under modern_only and classic_only — the picker is only served while both surfaces are.
@@ -393,6 +395,22 @@ export default function MemberConfig() {
                             action={
                                 <ActionLink href="/member/config/ai" variant="outline" size="sm">
                                     {t('Manage')}
+                                </ActionLink>
+                            }
+                        />
+                    </GroupItem>
+                </SettingsGroup>
+            )}
+
+            {form.connectAi && (
+                <SettingsGroup title={t('Your own AI')}>
+                    <GroupItem>
+                        <DetailRow
+                            title={t('Connect your AI')}
+                            value={t('Lets the AI you use read this site for you, and post for you if you allow it.')}
+                            action={
+                                <ActionLink href="/member/config/connections" variant="outline" size="sm">
+                                    {t('How to connect')}
                                 </ActionLink>
                             }
                         />
