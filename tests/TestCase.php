@@ -19,7 +19,9 @@ use Illuminate\Foundation\Support\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Testing\CachedState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Foundation\Testing\WithCachedCommands;
 use Illuminate\Foundation\Testing\WithCachedConfig;
+use Illuminate\Foundation\Testing\WithCachedEvents;
 use Illuminate\Foundation\Testing\WithCachedRoutes;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Routing\RouteCollection;
@@ -36,7 +38,9 @@ use Tests\Support\PassportTestKeys;
 abstract class TestCase extends BaseTestCase
 {
     use ActsAsAdmin;
+    use WithCachedCommands;
     use WithCachedConfig;
+    use WithCachedEvents;
     use WithCachedRoutes;
 
     /** What the cached configuration and routes were built from. */
@@ -118,11 +122,13 @@ abstract class TestCase extends BaseTestCase
         // Seeded only for RefreshDatabase tests, which own an isolated per-process database; the others
         // share the base database across parallel processes and none depend on the seed.
         if ($this->usesRefreshDatabase() && Schema::hasTable('sns_settings')) {
-            $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'open');
-            $this->setSnsSetting(SnsSettingKey::CaptchaEnabled, false);
-            // A member's stored Open means a web-public page only under this policy; the shipped
-            // members-only default is pinned by ProfileVisibilityPolicyTest itself.
-            $this->setSnsSetting(SnsSettingKey::ProfileVisibilityPolicy, ProfileVisibilityPolicy::MemberChoice);
+            $this->setSnsSettings([
+                [SnsSettingKey::RegistrationMode, 'open'],
+                [SnsSettingKey::CaptchaEnabled, false],
+                // A member's stored Open means a web-public page only under this policy; the shipped
+                // members-only default is pinned by ProfileVisibilityPolicyTest itself.
+                [SnsSettingKey::ProfileVisibilityPolicy, ProfileVisibilityPolicy::MemberChoice],
+            ]);
         }
     }
 
@@ -333,8 +339,17 @@ abstract class TestCase extends BaseTestCase
     /** Persist a global SNS setting for the test and refresh the cached map. */
     protected function setSnsSetting(SnsSettingKey $key, mixed $value): void
     {
+        $this->setSnsSettings([[$key, $value]]);
+    }
+
+    /** @param  list<array{SnsSettingKey, mixed}>  $settings */
+    private function setSnsSettings(array $settings): void
+    {
         DB::table('sns_settings')->upsert(
-            [['key' => $key->value, 'value' => $key->encode($key->coerce($value))]],
+            array_map(static fn (array $setting): array => [
+                'key' => $setting[0]->value,
+                'value' => $setting[0]->encode($setting[0]->coerce($setting[1])),
+            ], $settings),
             ['key'],
             ['value'],
         );

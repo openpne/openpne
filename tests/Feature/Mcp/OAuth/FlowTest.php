@@ -359,6 +359,7 @@ class FlowTest extends OAuthTestCase
 
     public function test_a_refresh_rotates_the_pair_and_the_old_one_is_spent(): void
     {
+        $this->siteKey = true;
         $viewer = Member::factory()->create();
         $tokens = $this->connect($viewer, ['actor' => 'self']);
 
@@ -395,6 +396,7 @@ class FlowTest extends OAuthTestCase
 
     public function test_an_older_grant_stays_one_and_keeps_the_messages_it_had(): void
     {
+        $this->siteKey = true;
         $tokens = $this->connect(Member::factory()->create(), ['actor' => 'self']);
         // As it was granted before the abilities: the refresh token carries its scopes under the site's key.
         $key = (string) app(Encrypter::class)->getKey();
