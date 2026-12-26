@@ -27,25 +27,52 @@ use Tests\Support\ImageBytes;
 
 class DiaryImageReadToolTest extends DiaryImageToolsTestCase
 {
-    public function test_an_entrys_pictures_come_back_as_thumbnails_with_the_shape_they_were_returned_at(): void
+    public function test_an_entrys_pictures_come_back_as_thumbnails_or_whole_together_or_one_by_number(): void
     {
         $author = Member::factory()->create();
         $diary = $this->diary($author);
         $first = $this->attach($diary, 1, 800, 400);
         $second = $this->attach($diary, 2, 400, 800);
+        $shape = fn (File $file, int $number, int $width, int $height, string $bytes): array => ['number' => $number, 'id' => $this->attachmentId($file), 'width' => $width, 'height' => $height, 'mimeType' => 'image/png', 'byteSize' => strlen($bytes)];
 
-        $this->acting(Member::factory()->create());
+        foreach ([Member::factory()->create(), $author] as $reader) {
+            $this->acting($reader);
 
-        $this->read(['diary_id' => $diary->getKey()])
+            $this->read(['diary_id' => $diary->getKey()])
+                ->assertOk()
+                ->assertSee($this->wire($this->thumbnail($first)))
+                ->assertSee($this->wire($this->thumbnail($second)))
+                ->assertSee("Picture 2 of diary_id {$diary->getKey()} (image_id {$this->attachmentId($second)})")
+                // Fitted into the 640 box, so the reported size is the thumbnail's and not the source's.
+                ->assertStructuredContent(['images' => [$shape($first, 1, 640, 320, $this->thumbnail($first)), $shape($second, 2, 320, 640, $this->thumbnail($second))]]);
+
+            $this->read(['diary_id' => $diary->getKey(), 'size' => 'original'])
+                ->assertOk()
+                ->assertSee($this->wire($this->original($first)))
+                ->assertStructuredContent(['images' => [$shape($first, 1, 800, 400, $this->original($first)), $shape($second, 2, 400, 800, $this->original($second))]]);
+
+            $this->read(['diary_id' => $diary->getKey(), 'size' => 'original', 'number' => 2])
+                ->assertOk()
+                ->assertSee($this->wire($this->original($second)))
+                ->assertDontSee($this->wire($this->original($first)))
+                ->assertStructuredContent(['images' => [$shape($second, 2, 400, 800, $this->original($second))]]);
+        }
+
+        // Recorded sizes only: the stored bytes stay small, so the refusal of more than a call may return can only
+        // come from the preflight, as nothing here is big enough to trip the check on what was actually read.
+        $first->update(['byte_size' => intdiv(self::CAP, 2) + 1]);
+        $second->update(['byte_size' => intdiv(self::CAP, 2) + 1]);
+        $this->read(['diary_id' => $diary->getKey(), 'size' => 'original'])
+            ->assertHasErrors(['8 MB'])
+            ->assertDontSee($this->wire($this->original($first)));
+        // The thumbnails are small whatever they are drawn from, and drawn here anew.
+        app(ImageCache::class)->purge($first);
+        app(ImageCache::class)->purge($second);
+        $this->read(['diary_id' => $diary->getKey()])->assertOk();
+        // One at a time fits, which is what the refusal tells the caller to do.
+        $this->read(['diary_id' => $diary->getKey(), 'size' => 'original', 'number' => 1])
             ->assertOk()
-            ->assertSee($this->wire($this->thumbnail($first)))
-            ->assertSee($this->wire($this->thumbnail($second)))
-            ->assertSee("Picture 2 of diary_id {$diary->getKey()} (image_id {$this->attachmentId($second)})")
-            // Fitted into the 640 box, so the reported size is the thumbnail's and not the source's.
-            ->assertStructuredContent(['images' => [
-                ['number' => 1, 'id' => $this->attachmentId($first), 'width' => 640, 'height' => 320, 'mimeType' => 'image/png', 'byteSize' => strlen($this->thumbnail($first))],
-                ['number' => 2, 'id' => $this->attachmentId($second), 'width' => 320, 'height' => 640, 'mimeType' => 'image/png', 'byteSize' => strlen($this->thumbnail($second))],
-            ]]);
+            ->assertSee($this->wire($this->original($first)));
     }
 
     public function test_two_pictures_in_one_slot_are_told_apart_by_id_and_image_id_names_one(): void
@@ -101,49 +128,6 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
             ->assertStructuredContent(fn ($json) => $json->count('images', 1)->where('images.0.id', $this->attachmentId($picture))->etc());
     }
 
-    public function test_the_original_size_answers_with_the_canonical(): void
-    {
-        $author = Member::factory()->create();
-        $diary = $this->diary($author);
-        $file = $this->attach($diary, 1, 800, 400);
-        $stored = $this->original($file);
-
-        $this->acting($author);
-
-        $this->read(['diary_id' => $diary->getKey(), 'size' => 'original'])
-            ->assertOk()
-            ->assertSee($this->wire($stored))
-            ->assertStructuredContent(['images' => [[
-                'number' => 1,
-                'id' => $this->attachmentId($file),
-                'width' => 800,
-                'height' => 400,
-                'mimeType' => 'image/png',
-                'byteSize' => strlen($stored),
-            ]]]);
-
-    }
-
-    public function test_naming_a_slot_answers_with_that_picture_alone(): void
-    {
-        $author = Member::factory()->create();
-        $diary = $this->diary($author);
-        $first = $this->attach($diary, 1, 800, 400);
-        $second = $this->attach($diary, 2, 400, 800);
-
-        $this->acting(Member::factory()->create());
-
-        $this->read(['diary_id' => $diary->getKey(), 'size' => 'original', 'number' => 2])
-            ->assertOk()
-            ->assertSee($this->wire($this->original($second)))
-            ->assertDontSee($this->wire($this->original($first)))
-            ->assertStructuredContent(fn ($json) => $json
-                ->count('images', 1)
-                ->where('images.0.number', 2)
-                ->where('images.0.width', 400)
-                ->etc());
-    }
-
     public function test_an_entry_without_pictures_answers_with_none_rather_than_a_refusal(): void
     {
         $diary = $this->diary(Member::factory()->create());
@@ -179,6 +163,13 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
 
         // Exactly the drawable two come back as pictures, so skipping the unavailable entry pairs them up.
         $this->assertSame(2, $this->imageBlocks($this->read(['diary_id' => $diary->getKey()])));
+
+        // With nothing to show, named or not, it is an error and not an empty answer.
+        $this->read(['diary_id' => $diary->getKey(), 'number' => 2])->assertHasErrors(['cannot be drawn']);
+        $allBroken = $this->diary($author);
+        $this->attachStoredBytes($allBroken, 1, 'not an image at all');
+        $this->attachStoredBytes($allBroken, 2, 'nor is this');
+        $this->read(['diary_id' => $allBroken->getKey()])->assertHasErrors(['cannot be drawn']);
     }
 
     public function test_a_picture_whose_bytes_are_gone_is_reported_in_its_slot_and_any_other_failure_takes_the_call(): void
@@ -214,17 +205,6 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
         $cache->shouldReceive('bytes')->andThrow(new RuntimeException('the disk failed'));
         $this->app->instance(ImageCache::class, $cache);
         $this->read(['diary_id' => $diary->getKey()])->assertHasErrors(['the disk failed']);
-    }
-
-    public function test_naming_a_refused_picture_is_an_error_not_an_empty_answer(): void
-    {
-        $author = Member::factory()->create();
-        $diary = $this->diary($author);
-        $this->attachStoredBytes($diary, 1, 'not an image at all');
-
-        $this->acting($author);
-
-        $this->read(['diary_id' => $diary->getKey(), 'number' => 1])->assertHasErrors(['cannot be drawn']);
     }
 
     public function test_a_variant_the_processor_refuses_is_reported_in_its_slot_too(): void
@@ -334,6 +314,11 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
                 ->where('images.1.width', 400)
                 ->etc());
 
+        $this->read(['diary_id' => $diary->getKey(), 'comment_id' => $comment->getKey()])
+            ->assertOk()
+            ->assertSee($this->wire($this->thumbnail($first)))
+            ->assertStructuredContent(fn ($json) => $json->where('images.0.width', 640)->where('images.1.width', 320)->etc());
+
         $this->read(['diary_id' => $diary->getKey(), 'comment_id' => $comment->getKey(), 'size' => 'original', 'number' => 1])
             ->assertOk()
             ->assertSee($this->wire($this->original($first)))
@@ -440,33 +425,6 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
                     ->assertHasErrors(['No such diary']);
             }
         }
-    }
-
-    public function test_more_bytes_than_a_call_may_return_is_refused_before_any_are_read(): void
-    {
-        $author = Member::factory()->create();
-        $diary = $this->diary($author);
-        $first = $this->attach($diary, 1, 800, 400);
-        $second = $this->attach($diary, 2, 400, 800);
-
-        // Recorded sizes only: the stored bytes stay small, so the refusal can only come from the
-        // preflight — nothing here is big enough to trip the check on what was actually read.
-        $first->update(['byte_size' => intdiv(self::CAP, 2) + 1]);
-        $second->update(['byte_size' => intdiv(self::CAP, 2) + 1]);
-
-        $this->acting($author);
-
-        $this->read(['diary_id' => $diary->getKey(), 'size' => 'original'])
-            ->assertHasErrors(['8 MB'])
-            ->assertDontSee($this->wire($this->original($first)));
-
-        // The thumbnails are small whatever they are drawn from.
-        $this->read(['diary_id' => $diary->getKey()])->assertOk();
-
-        // One at a time fits, which is what the refusal tells the caller to do.
-        $this->read(['diary_id' => $diary->getKey(), 'size' => 'original', 'number' => 1])
-            ->assertOk()
-            ->assertSee($this->wire($this->original($first)));
     }
 
     public function test_a_thumbnail_is_drawn_from_a_picture_larger_than_one_answer(): void

@@ -40,7 +40,7 @@ class DirectMessageImageToolTest extends McpTestCase
         return $message;
     }
 
-    private function attach(DirectMessage $message, int $number, int $width = 800, int $height = 400): File
+    private function attach(DirectMessage $message, int $number, int $width = 80, int $height = 40): File
     {
         $file = app(FileUploader::class)->store(
             UploadedFile::fake()->image("shot{$number}.png", $width, $height),
@@ -78,7 +78,7 @@ class DirectMessageImageToolTest extends McpTestCase
     {
         [$sender, $recipient] = Member::factory()->count(2)->create();
         $message = $this->deliver($sender, $recipient);
-        $first = $this->attach($message, 1);
+        $first = $this->attach($message, 1, 800, 400);
         $second = $this->attach($message, 2, 400, 800);
         app(BlockMember::class)($sender, $recipient);
 
@@ -125,13 +125,13 @@ class DirectMessageImageToolTest extends McpTestCase
 
         foreach (['deleted_at', 'purged_at'] as $column) {
             $bySender = $this->deliver($sender, $recipient);
-            $picture = $this->attach($bySender, 1);
+            $picture = $this->attach($bySender, 1, 800, 400);
             $bySender->forceFill(["sender_{$column}" => now()])->save();
             $this->assertRefused($this->readAs($sender, $recipient, $bySender), $picture);
             $this->readAs($recipient, $sender, $bySender)->assertSee($this->wire($picture));
 
             $byRecipient = $this->deliver($sender, $recipient);
-            $picture = $this->attach($byRecipient, 1);
+            $picture = $this->attach($byRecipient, 1, 800, 400);
             $byRecipient->recipients()->update(["recipient_{$column}" => now()]);
             $this->assertRefused($this->readAs($recipient, $sender, $byRecipient), $picture);
             $this->readAs($sender, $recipient, $byRecipient)->assertSee($this->wire($picture));

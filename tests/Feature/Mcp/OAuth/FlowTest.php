@@ -403,7 +403,6 @@ class FlowTest extends OAuthTestCase
 
     public function test_a_refresh_rotates_the_pair_and_the_old_one_is_spent(): void
     {
-        $this->siteKey = true;
         $viewer = Member::factory()->create();
         $tokens = $this->connect($viewer, ['actor' => 'self']);
 

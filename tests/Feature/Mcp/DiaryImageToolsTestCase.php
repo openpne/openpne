@@ -53,7 +53,7 @@ abstract class DiaryImageToolsTestCase extends McpTestCase
         ]);
     }
 
-    protected function attach(Diary $diary, int $number, int $width = 800, int $height = 400): File
+    protected function attach(Diary $diary, int $number, int $width = 80, int $height = 40): File
     {
         $file = $this->store('diary', (int) $diary->getKey(), $width, $height);
 
@@ -66,7 +66,7 @@ abstract class DiaryImageToolsTestCase extends McpTestCase
         return $file;
     }
 
-    protected function attachToComment(DiaryComment $comment, int $width = 800, int $height = 400): File
+    protected function attachToComment(DiaryComment $comment, int $width = 80, int $height = 40): File
     {
         return $this->link($comment, $this->store('diaryComment', (int) $comment->getKey(), $width, $height));
     }
