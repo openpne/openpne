@@ -142,6 +142,7 @@ class RequiredSecondFactorTest extends TestCase
         $this->setUpApp($admin);
 
         $this->assertSame('second_factor_setup', $this->assertOneSecurityEvent('admin.entered')['via']);
+        $this->get('/member/config?category=recoveryCodes')->assertOk()->assertSee(__('Open the admin panel'));
         $this->get('/admin')->assertOk();
     }
 
@@ -151,6 +152,9 @@ class RequiredSecondFactorTest extends TestCase
         $this->get('/admin/members');
 
         $this->setUpPasskey();
+        // The passkeys page moves on to the codes, and they lead to the page asked for.
+        $this->followingRedirects()->get('/member/config?category=passkey')->assertOk()
+            ->assertSee('href="'.url('/admin/members').'"', false);
         $this->get('/admin')->assertOk();
 
         $admin->passkeys()->delete();
@@ -178,6 +182,7 @@ class RequiredSecondFactorTest extends TestCase
         $this->setUpApp($admin);
 
         $this->assertNull(session(AdminEntry::SESSION_KEY));
+        $this->get('/member/config?category=recoveryCodes')->assertOk()->assertDontSee(__('Open the admin panel'));
         $this->get('/admin')->assertRedirect(route('member.admin_entry'));
         $this->get(route('member.admin_entry'))->assertOk()->assertDontSee(__(self::LEAD))->assertSee('name="current_password"', false);
     }

@@ -543,6 +543,9 @@
                             </div>
                             @php($back = ['passkey' => [MemberConfigCategory::Passkey, __('Back to passkeys')], 'mfa' => [MemberConfigCategory::Mfa, __('Back to the authenticator app')]][$recoveryCodes['arrivedFrom'] ?? ''] ?? [MemberConfigCategory::RecoveryCodes, __('Done')])
                             <ul>
+                                @if ($recoveryCodes['panelUrl'] !== null)
+                                    <li><a href="{{ $recoveryCodes['panelUrl'] }}">{{ __('Open the admin panel') }}</a></li>
+                                @endif
                                 <li><a href="{{ route('member.config', ['category' => $back[0]->value]) }}">{{ $back[1] }}</a></li>
                             </ul>
                         @else

@@ -256,7 +256,15 @@ function ReadDialog({
                     </Heading>
                 </DialogTitle>
                 <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                    {[row.member?.name, row.createdAt, row.visibility].filter(Boolean).join(' / ')}
+                    {row.member && (
+                        <>
+                            <Link href={row.member.url} className="underline underline-offset-4">
+                                {row.member.name}
+                            </Link>
+                            {' / '}
+                        </>
+                    )}
+                    {[row.createdAt, row.visibility].filter(Boolean).join(' / ')}
                 </p>
                 <div aria-live="polite" aria-busy={post === null} className="my-4 space-y-4 text-sm leading-relaxed">
                     {post === null ? (

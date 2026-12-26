@@ -137,7 +137,7 @@ export default function ProfileFormPage(props: Props) {
                     <Field label={t('Caption (Japanese)')} error={errors.caption_ja} required>
                         <Input {...form.field('caption_ja')} />
                     </Field>
-                    <Field label={t('Caption (English)')} error={errors.caption_en} required>
+                    <Field label={t('Caption (English)')} help={t('Left empty, the Japanese one is shown.')} error={errors.caption_en}>
                         <Input {...form.field('caption_en')} />
                     </Field>
                     <Field label={t('Description (Japanese)')} error={errors.info_ja}>
@@ -170,7 +170,7 @@ export default function ProfileFormPage(props: Props) {
             {!isPreset && !props.locked && (
                 <Section title={t('Field structure')}>
                     <div className="grid gap-6 sm:grid-cols-2">
-                        <Field label={t('Field Name (ASCII)')} error={errors.name} required>
+                        <Field label={t('Field Name (ASCII)')} help={t('A name for the system, such as hobby. Members do not see it.')} error={errors.name} required>
                             <Input autoCapitalize="none" spellCheck={false} {...form.field('name')} />
                         </Field>
                         <Field label={t('Form Type')} error={errors.form_type} required>
@@ -223,11 +223,11 @@ export default function ProfileFormPage(props: Props) {
                 />
             )}
             <Section title={t('Public range')}>
-                <Toggle label={t('Public to Web')} {...toggle('is_public_web')} />
-                <Toggle label={t('Editable Public Flag')} {...toggle('is_edit_public_flag')} />
+                <Toggle label={t('Members may show it to the whole web')} {...toggle('is_public_web')} />
+                <Toggle label={t('Members choose who sees it')} {...toggle('is_edit_public_flag')} />
                 <Field
                     label={t('Default visibility')}
-                    help={t('Used as the forced visibility when "Editable Public Flag" is OFF; otherwise the initial value the member can change.')}
+                    help={t('Where members do not choose, everyone has this. Where they do, it holds until they change it.')}
                     error={errors.default_visibility}
                     required
                 >

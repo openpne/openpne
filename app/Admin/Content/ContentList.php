@@ -36,10 +36,27 @@ final class ContentList extends AdminList
 
     public const string PARENT_FILTER = 'of';
 
+    public const string MEMBER_FILTER = 'member';
+
     /** In display width, where a full-width character counts as two. */
     private const int NAME_WIDTH = 120;
 
     public function __construct(private readonly ContentKind $kind) {}
+
+    /** How many of this kind the member wrote. */
+    public function countBy(string $memberId): int
+    {
+        return self::byMember($this->kind->model()::query(), $memberId)->count();
+    }
+
+    /**
+     * @param  Builder<*>  $query
+     * @return Builder<*>
+     */
+    private static function byMember(Builder $query, string $id): Builder
+    {
+        return $query->whereHas('member', static fn (Builder $of) => IdSearch::exact()($of, $id));
+    }
 
     /** @return list<string> the columns this kind has, in the order they stand */
     public function columns(): array
@@ -127,7 +144,10 @@ final class ContentList extends AdminList
 
     protected function filters(): array
     {
-        $filters = [ListFilter::fromLink(self::ID_FILTER, 'ID', IdSearch::exact())];
+        $filters = [
+            ListFilter::fromLink(self::ID_FILTER, 'ID', IdSearch::exact()),
+            ListFilter::fromLink(self::MEMBER_FILTER, __('Member ID'), self::byMember(...)),
+        ];
         $parent = $this->kind->parent();
         if ($parent !== null) {
             $filters[] = ListFilter::fromLink(

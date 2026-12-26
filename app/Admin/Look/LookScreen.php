@@ -53,7 +53,7 @@ final class LookScreen extends Screen
     {
         return match (true) {
             ! SurfaceResolver::modernAvailable() => __('The header logo is set on the Theme page.'),
-            SurfaceResolver::classicAvailable() => __('For the Modern screens. The site icon is shown on Classic too.'),
+            SurfaceResolver::classicAvailable() => __('For the Modern screens. The site icon is shown on Classic too, whose colors and logo are set as its theme.'),
             default => null,
         };
     }

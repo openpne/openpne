@@ -137,6 +137,15 @@ class InviteMembersTest extends TestCase
         $this->assertDatabaseCount('registration_tokens', 0);
     }
 
+    public function test_it_tells_whether_mail_leaves_the_server_and_how_long_a_link_works(): void
+    {
+        config(['openpne.registration.token_ttl_minutes' => 2880]);
+        foreach (['log' => false, 'smtp' => true] as $mailer => $sent) {
+            config(['mail.default' => $mailer]);
+            $this->withoutVite()->get(InviteMembers::getUrl())->assertInertia(fn (AssertableInertia $page) => $page->where('mailIsSent', $sent)->where('linkHours', 48)->etc());
+        }
+    }
+
     public function test_an_empty_form_is_refused(): void
     {
         $this->from(InviteMembers::getUrl())->post(InviteMembers::getUrl(), ['emails' => " \n"])->assertRedirect(InviteMembers::getUrl())->assertSessionHasErrors('emails');

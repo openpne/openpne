@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Admin\Lists;
 
+use App\Admin\Content\ContentKind;
+use App\Admin\Content\ContentList;
+use App\Admin\Content\ContentScreen;
 use App\Admin\Members\MemberOperation;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\AiProposals\ProposalLeave;
@@ -70,6 +73,8 @@ final class MemberList extends AdminList
             'createdAt' => self::time($record->created_at),
             'lastLoginAt' => self::time($record->last_login_at),
             'inviter' => $record->inviter_id === null ? null : AdminOperationText::member($record->inviter, (int) $record->inviter_id),
+            'profileUrl' => route('member.profile.show', $record),
+            'postsUrl' => ContentScreen::urlFor(ContentKind::Diaries, [ContentList::MEMBER_FILTER => $record->getKey()]),
             'operations' => array_column(MemberOperation::offered($record, $this->actor), 'value'),
         ];
     }
