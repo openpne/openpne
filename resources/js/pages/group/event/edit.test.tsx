@@ -7,13 +7,13 @@ import { renderWithProviders } from '@/lib/test-render';
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 vi.mock('@/components/compose/body-field', () => ({ BodyField: () => null }));
 
-const inertia = vi.hoisted(() => ({ props: {} as Record<string, unknown>, sent: [] as [string, Record<string, unknown>][] }));
+const inertia = vi.hoisted(() => ({ url: '/', props: {} as Record<string, unknown>, sent: [] as [string, Record<string, unknown>][] }));
 
 vi.mock('@inertiajs/react', async () => {
     const { useState } = await import('react');
 
     return {
-        usePage: () => ({ component: 'group/event/edit', url: '/', props: inertia.props }),
+        usePage: () => ({ component: 'group/event/edit', url: inertia.url, props: inertia.props }),
         Head: () => null,
         router: { visit: () => {}, on: () => () => {} },
         useForm: (initial: Record<string, unknown>) => {
@@ -33,6 +33,7 @@ vi.mock('@inertiajs/react', async () => {
 afterEach(() => {
     cleanup();
     inertia.sent = [];
+    inertia.url = '/';
 });
 
 const values = {
@@ -86,4 +87,11 @@ test('taking the last slot away is sent as none, not as a list that a form with 
     fireEvent.click(screen.getByRole('button', { name: 'Remove this slot' }));
     fireEvent.submit(container.querySelector('form')!);
     expect(inertia.sent[1]?.[1]).toMatchObject({ slots: null });
+});
+
+test('a new event begins on the day the calendar had open', () => {
+    inertia.url = '/groups/2/events/new?open_date=2027-01-07';
+    renderForm({});
+
+    expect(screen.getByLabelText<HTMLInputElement>('Open date').value).toBe('2027-01-07');
 });

@@ -1,6 +1,6 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PageTabs } from '@/components/page-tabs';
 import { Button } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
@@ -42,6 +42,18 @@ export default function GroupCalendar() {
     const { from, to, month } = shownWeeks;
     const [picked, setPicked] = useState(shownWeeks.day ?? today);
     const [shown, setShown] = useState<Shown | null>(null);
+    // The day's list stands under the table, often below the fold, where a press would seem to do nothing.
+    const list = useRef<HTMLDivElement>(null);
+    const [revealed, setRevealed] = useState(0);
+    useEffect(() => {
+        if (revealed > 0) {
+            list.current?.scrollIntoView?.({ block: 'nearest' });
+        }
+    }, [revealed]);
+    const reveal = (day: string) => {
+        setPicked(day);
+        setRevealed((n) => n + 1);
+    };
 
     const items = itemsOf(entries, events);
     const selected = picked >= from && picked <= to ? picked : (month === null ? today : `${month}-01`);
@@ -100,25 +112,28 @@ export default function GroupCalendar() {
                         {t('Today')}
                     </Button>
                 </div>
-                <WeekTable weeks={weeksBetween(from, to)} month={month} label={label} items={items} selected={selected} today={today} onSelect={setPicked} />
+                <WeekTable weeks={weeksBetween(from, to)} month={month} label={label} items={items} selected={selected} today={today} onSelect={reveal} />
                 {cut && <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground sm:px-5">{t('There is more here than fits. Later days may be missing some.')}</p>}
                 <section aria-labelledby="calendar-day" className="space-y-2 border-t border-border px-4 pt-3 pb-4 sm:px-5">
-                    <Heading as="h2" variant="minor" id="calendar-day">
-                        {when.day(selected)}
-                        {selected === today && <span className="ml-2 text-sm font-normal text-muted-foreground">{t('Today')}</span>}
-                    </Heading>
-                    {here.length > 0 ? (
-                        <ul className="-mx-2">
-                            {here.map((item) => (
-                                <li key={item.key}>
-                                    <ItemRow item={item} day={selected} groupName={group === null ? groupName(item.groupId) : undefined} onOpen={open} />
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        writable.length === 0 && <p className="text-sm text-muted-foreground">{t('Nothing planned')}</p>
-                    )}
-                    {writable.length > 0 && <QuickAdd groups={writable} day={selected} today={today} onDetails={(draft, groupId, onAdded) => setShown({ kind: 'new', draft, groupId, onAdded })} />}
+                    {/* The margin leaves the line below in sight too. */}
+                    <div ref={list} className="scroll-mb-above-foot-16 space-y-2">
+                        <Heading as="h2" variant="minor" id="calendar-day">
+                            {when.day(selected)}
+                            {selected === today && <span className="ml-2 text-sm font-normal text-muted-foreground">{t('Today')}</span>}
+                        </Heading>
+                        {here.length > 0 ? (
+                            <ul className="-mx-2">
+                                {here.map((item) => (
+                                    <li key={item.key}>
+                                        <ItemRow item={item} day={selected} groupName={group === null ? groupName(item.groupId) : undefined} onOpen={open} />
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            writable.length === 0 && <p className="text-sm text-muted-foreground">{t('Nothing planned')}</p>
+                        )}
+                    </div>
+                    {writable.length > 0 && <QuickAdd groups={writable} day={selected} today={today} onAdded={reveal} onDetails={(draft, groupId, onAdded) => setShown({ kind: 'new', draft, groupId, groupName: group === null ? groupName(groupId) : null, onAdded })} />}
                     {added !== null && (
                         <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
                             <span className="min-w-0 wrap-anywhere">{t('Added ":title" on :when.', { title: added.title, when: [when.whole(added), added.repeats !== null && when.rhythm(added.repeats, added.start)].filter(Boolean).join(' ') })}</span>
@@ -133,7 +148,7 @@ export default function GroupCalendar() {
                     )}
                 </section>
             </Panel>
-            <EntryDialog shown={shown} groupName={groupName} canWrite={(id) => groups.some((one) => one.id === id && one.canWrite)} onClose={() => setShown(null)} />
+            <EntryDialog shown={shown} groupName={groupName} canWrite={(id) => groups.some((one) => one.id === id && one.canWrite)} onMoved={reveal} onClose={() => setShown(null)} />
         </>
     );
 }

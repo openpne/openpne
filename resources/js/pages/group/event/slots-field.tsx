@@ -41,7 +41,7 @@ export function SlotsField({ slots, onChange, errors, someoneIsIn }: { slots: Sl
         <fieldset ref={list} className="space-y-3">
             <legend className="text-sm">{t('Slots, such as jobs or times (optional)')}</legend>
             <p className="text-xs text-muted-foreground">
-                {t('Each takes its own number of people, and a member takes part in one of them.')}
+                {t('Each takes its own number of people, and a member takes part in one of them.')} {t('Without a capacity anyone can join.')}
                 {someoneIsIn && ` ${t('Those taking part already stay in the event and choose a slot themselves.')}`}
             </p>
             {errors.slots && (

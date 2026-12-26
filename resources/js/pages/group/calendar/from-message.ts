@@ -30,10 +30,25 @@ export function draftFrom(body: string, written: string, today: string): { draft
     const near = read.start <= addDays(written, FAR) || /\d{4}\s*[年/]/.test(words);
 
     return {
-        draft: { ...draftOf(read.start), end: read.end ?? (read.overnight ? addDays(read.start, 1) : read.start), time: read.time, endTime: read.endTime, repeats: read.repeats },
+        draft: { ...draftOf(read.start), title: titleIn(words, read.title), end: read.end ?? (read.overnight ? addDays(read.start, 1) : read.start), time: read.time, endTime: read.endTime, repeats: read.repeats },
         offered: read.repeats === null && read.start > today && exact && near && !OFF.test(words),
     };
 }
 
-/** No name is made up from the words: a sentence of a talk seldom is one. */
+/** Longer than a name of something planned. */
+const NAME = 24;
+/** Marks and endings of a sentence, which says something of the plan and does not name it. */
+const SENTENCE = /[。．！!？?\n]|(?:です|ます|でした|ました|ません|だって|らしい|ください|下さい|[てたよね])$/;
+
+/**
+ * "1/16 12時 歯医者" names what is planned, once the day and time are out of it. A sentence of a talk seldom does,
+ * so what is one, or closed over the gap they left, names nothing and the member writes the name.
+ */
+function titleIn(words: string, left: string): string {
+    const name = left.replace(/^[にで]\s*/, '').replace(/\s*[はが]$/, '');
+
+    return name.length <= NAME && words.includes(name) && !SENTENCE.test(name) ? name : '';
+}
+
+
 const draftOf = (day: string): EntryDraft => ({ title: '', start: day, end: day, time: null, endTime: null, place: null, note: null, repeats: null, until: null });

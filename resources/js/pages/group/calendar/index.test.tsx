@@ -32,6 +32,7 @@ const open = (props: Record<string, unknown> = {}) => {
         events: [{ id: 5, groupId: 7, title: 'Hike', start: '2026-12-30', time: '09:00', place: 'Station' }],
         cut: false,
         added: null,
+        enabledFeatures: { groupEvent: true },
         ...props,
     };
     renderWithProviders(
@@ -142,4 +143,37 @@ test('an entry that repeats stands on each of its days, and one of them is skipp
     fireEvent.click(within(dialog).getByRole('button', { name: 'Skip this day' }));
     fireEvent.click(within(await screen.findByRole('alertdialog', { name: /Take Wed, Jan 6, 2027/ })).getByRole('button', { name: 'Skip this day' }));
     await vi.waitFor(() => expect(post).toHaveBeenCalledWith('/groups/7/calendar/1/skip', { day: '2027-01-06' }, expect.anything()));
+});
+
+test('of several groups none is taken for granted, and the one picked is sent to', () => {
+    open({ group: null, groups: [{ id: 3, name: 'Club', canWrite: true }, { id: 7, name: 'Home', canWrite: true }] });
+    const line = screen.getByRole('textbox');
+    fireEvent.change(line, { target: { value: '10:00 Dentist' } });
+    fireEvent.submit(line);
+    expect(post).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toMatch(/^Choose the/);
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '7' } });
+    fireEvent.submit(line);
+    expect(post).toHaveBeenLastCalledWith('/groups/7/calendar', expect.objectContaining({ title: 'Dentist' }), expect.anything());
+});
+
+test('the day an entry went to is opened once it is made', () => {
+    open();
+    const line = screen.getByRole('textbox');
+    fireEvent.change(line, { target: { value: '1/20 16:00 Meeting' } });
+    fireEvent.submit(line);
+    act((post.mock.calls[0]![2] as { onSuccess: () => void }).onSuccess);
+
+    expect(dayButton('2027-01-20').getAttribute('aria-pressed')).toBe('true');
+});
+
+test('an event is begun on the day that is open, where the site has events', () => {
+    open();
+    fireEvent.click(dayButton('2027-01-07'));
+    expect(screen.getByRole('link', { name: /^Create an event/ }).getAttribute('href')).toBe('/groups/7/events/new?open_date=2027-01-07');
+    cleanup();
+
+    open({ enabledFeatures: { groupEvent: false } });
+    expect(screen.queryByRole('link', { name: /^Create an event/ })).toBeNull();
 });

@@ -18,7 +18,7 @@ import { addDays, daysBetween } from './days';
 import type { Entry, EntryDraft, Repeat } from './types';
 import { useWhen } from './when';
 
-export type Shown = { kind: 'entry'; entry: Entry; day: string } | { kind: 'new'; draft: EntryDraft; groupId: number; onAdded: () => void } | FromMessage;
+export type Shown = { kind: 'entry'; entry: Entry; day: string } | { kind: 'new'; draft: EntryDraft; groupId: number; /** Said where the page is not of one group. */ groupName: string | null; onAdded: (day: string) => void } | FromMessage;
 
 /** A talk message being put in the calendar: `onSave` rejects with SendFailed when the server refuses. */
 interface FromMessage {
@@ -32,10 +32,12 @@ interface Props {
     shown: Shown | null;
     groupName: (id: number) => string;
     canWrite: (groupId: number) => boolean;
+    /** An edit put the entry on another day. */
+    onMoved?: (day: string) => void;
     onClose: () => void;
 }
 
-export function EntryDialog({ shown, groupName, canWrite, onClose }: Props) {
+export function EntryDialog({ shown, groupName, canWrite, onMoved, onClose }: Props) {
     const t = useT();
     const [editing, setEditing] = useState<number | null>(null);
     const [unsaved, setUnsaved] = useState(false);
@@ -56,7 +58,7 @@ export function EntryDialog({ shown, groupName, canWrite, onClose }: Props) {
             >
                 {shown !== null &&
                     (shown.kind !== 'entry' || editing === shown.entry.id ? (
-                        <EntryForm shown={shown} onUnsaved={setUnsaved} onDone={close} />
+                        <EntryForm shown={shown} onUnsaved={setUnsaved} onMoved={onMoved} onDone={close} />
                     ) : (
                         <EntryFacts entry={shown.entry} day={shown.day} groupName={groupName(shown.entry.groupId)} canWrite={canWrite(shown.entry.groupId)} onEdit={() => setEditing(shown.entry.id)} onDone={close} />
                     ))}
@@ -130,7 +132,7 @@ function EntryFacts({ entry, day, groupName, canWrite, onEdit, onDone }: { entry
 
 const RHYTHMS: Repeat[] = ['week', 'two_weeks', 'month_day', 'month_weekday', 'year'];
 
-function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (unsaved: boolean) => void; onDone: () => void }) {
+function EntryForm({ shown, onUnsaved, onMoved, onDone }: { shown: Shown; onUnsaved: (unsaved: boolean) => void; onMoved?: (day: string) => void; onDone: () => void }) {
     const t = useT();
     const when = useWhen();
     const from: EntryDraft = shown.kind === 'entry' ? shown.entry : shown.draft;
@@ -198,7 +200,9 @@ function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (uns
             preserveState: true,
             onSuccess: () => {
                 if (shown.kind === 'new') {
-                    shown.onAdded();
+                    shown.onAdded(form.data.start);
+                } else if (form.data.start !== shown.entry.start) {
+                    onMoved?.(form.data.start);
                 }
                 onDone();
             },
@@ -212,6 +216,7 @@ function EntryForm({ shown, onUnsaved, onDone }: { shown: Shown; onUnsaved: (uns
                     {shown.kind === 'entry' ? t('Edit the entry') : t('Add an entry')}
                 </Heading>
             </DialogTitle>
+            {shown.kind === 'new' && shown.groupName !== null && <p className="text-sm text-muted-foreground wrap-anywhere">{shown.groupName}</p>}
             {shown.kind === 'message' && <p className="line-clamp-4 rounded-field bg-muted px-3 py-2 text-sm whitespace-pre-wrap wrap-anywhere">{shown.quote}</p>}
             <Field label={t('What is planned')} required error={form.errors.title}>
                 <Input value={form.data.title} maxLength={200} onChange={(e) => form.setData('title', e.target.value)} />

@@ -17,7 +17,7 @@ test('an event is given a start time, which its page and the calendar file carry
     await expect(page.getByRole('time').filter({ hasText: '19:30' })).toHaveAttribute('datetime', '2099-05-16T19:30');
 
     const download = page.waitForEvent('download');
-    await page.getByRole('link', { name: 'Add to calendar' }).click();
+    await page.getByRole('link', { name: 'Add to your own calendar app' }).click();
     // The site's clock is nine hours ahead of the one a calendar file is written in.
     expect(await readFile(await (await download).path(), 'utf8')).toContain('DTSTART:20990516T103000Z');
 
