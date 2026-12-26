@@ -55,7 +55,6 @@ function ReplyStrip({ replyTo, press, onCancel }: { replyTo: TalkMessage; press?
  */
 export function TalkComposer({
     groupId,
-    groupName,
     replyTo,
     replyPress,
     onCancelReply,
@@ -64,7 +63,6 @@ export function TalkComposer({
     onSend,
 }: {
     groupId: number;
-    groupName: string;
     replyTo: TalkMessage | null;
     /** Changes with every press on Reply, which brings the caret to the field. */
     replyPress?: number;
@@ -101,7 +99,7 @@ export function TalkComposer({
             field={(body, setBody) => (
                 <MentionTextarea
                     aria-label={t('Message')}
-                    placeholder={t('Message :name', { name: groupName })}
+                    placeholder={t('Message')}
                     rows={1}
                     autoGrow
                     // The bar stands at the foot of the screen, with nothing under it to open into.

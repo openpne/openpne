@@ -5,6 +5,7 @@ import { BrandMark } from '@/components/brand-mark';
 import { useComposeExit, useComposeSlotRef } from '@/components/compose/compose-sheet-action';
 import { HeaderName } from '@/components/header-name';
 import { BAR_CONTROL, NavDrawer } from '@/components/nav-drawer';
+import { TalkNotifyInBar } from '@/components/talk-notify-menu';
 import { Tip } from '@/components/ui/tooltip';
 import { backTarget, type BackTarget, backTracker } from '@/lib/back-nav';
 import { useT } from '@/lib/i18n';
@@ -176,6 +177,7 @@ function HeaderBar({ chrome, hidden }: { chrome: Chrome; hidden?: boolean }) {
                 </div>
                 {header.type === 'none' ? <span /> : <HeaderName header={header} variant="phone" />}
                 <div className="flex min-w-11 justify-end">
+                    {!guest && chrome.roomNotify && <TalkNotifyInBar look="phone" />}
                     {find && <FindLink find={find} />}
                     {end}
                 </div>

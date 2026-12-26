@@ -85,7 +85,7 @@ export default function MessageConversation() {
 
     // Built once so the list's bottom rhythm and the pill's offset answer to the same fact: whether
     // the page ends on a bar or on its own last row.
-    const composer = counterpart !== null && canSend ? <ConversationComposer counterpartName={counterpart.name} stickers={stickers} onSend={send} /> : null;
+    const composer = counterpart !== null && canSend ? <ConversationComposer stickers={stickers} onSend={send} /> : null;
 
     return (
         <>

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { MemberFrame } from './member-frame';
@@ -291,4 +291,15 @@ test("a talk's search stands at the end of the bar beside the group's name, and 
 
     arrive('group/talk/search', { group: cyclists });
     expect(screen.queryByRole('link', { name: 'Search the talk' })).toBeNull();
+});
+
+test('a talk has its notifications in the bar for a member of the room, and not for a visitor', () => {
+    const talk = { group: cyclists, notifyLevel: 'mentions', newMessagesNotified: true };
+    arrive('group/talk/index', { ...talk, isMember: true });
+    expect(within(placeBar()!).getByRole('button', { name: 'Notifications: Only mentions' })).toBeTruthy();
+
+    cleanup();
+    arrive('group/talk/index', { ...talk, isMember: false });
+    expect(within(placeBar()!).queryByRole('button', { name: /^Notifications/ })).toBeNull();
+    expect(within(placeBar()!).getByRole('link', { name: 'Search the talk' })).toBeTruthy();
 });

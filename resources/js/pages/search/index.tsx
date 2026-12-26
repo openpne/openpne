@@ -6,7 +6,7 @@ import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { Timestamp } from '@/components/timestamp';
 import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
-import type { SearchKind } from '@/lib/member-chrome';
+import { SEARCH_KIND_LABELS, type SearchKind } from '@/lib/member-chrome';
 import { focused } from '@/lib/return-focus';
 import { useReactions } from '@/lib/reactions/use-reactions';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
@@ -74,7 +74,20 @@ export default function SearchIndex() {
                 placeholder={kind === 'group' ? t('Search by %community% name') : t('Search by keyword')}
             />
             {hasKeyword && (
-                <KeywordResults keyword={keyword} entries={entries} generation={streamGeneration} headUrl={headUrl}>
+                <KeywordResults
+                    keyword={keyword}
+                    entries={entries}
+                    generation={streamGeneration}
+                    headUrl={headUrl}
+                    nothing={t('Nothing in :kind matched ":keyword".', { kind: t(SEARCH_KIND_LABELS[kind].key), keyword })}
+                    elsewhere={
+                        kind === 'diary' || kind === 'topic' || kind === 'event'
+                            ? t('Comments are not searched. The tabs above search other kinds of posts.')
+                            : kind === 'timeline'
+                              ? t('Replies are not searched. The tabs above search other kinds of posts.')
+                              : t('The tabs above search other kinds of posts.')
+                    }
+                >
                     <Rows />
                 </KeywordResults>
             )}

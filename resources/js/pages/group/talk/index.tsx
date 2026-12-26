@@ -1,4 +1,4 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowUp } from 'lucide-react';
 import { Fragment, memo, useCallback, useMemo, useRef, useState } from 'react';
 import { ChatArrivals } from '@/components/chat-arrivals';
@@ -7,7 +7,6 @@ import { ChatSeparators } from '@/components/chat-separators';
 import { ChatScrollDay } from '@/components/chat-scroll-day';
 import { EditBodyDialog } from '@/components/compose/edit-body-dialog';
 import { useConfirm } from '@/components/confirm-dialog';
-import { TalkNotifyMenu, type TalkNotifyLevel } from '@/components/talk-notify-menu';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
 import { chipsWithPending, isPending, noPending, withoutPending, withPending, type PendingReactions, type ReactionOp } from '@/lib/reactions/overlay';
@@ -58,8 +57,6 @@ interface TalkProps extends PageProps {
     canAddToCalendar: boolean;
     isMember: boolean;
     joinPending: boolean;
-    notifyLevel: TalkNotifyLevel | null;
-    newMessagesNotified: boolean;
     talkUnreadSnapshot: TalkUnreadSnapshot | null;
     /** Absent — not null — unless the backlog is large enough to be worth a catch-up card. */
     unreadDigest?: TalkUnreadDigest;
@@ -160,7 +157,7 @@ export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, canAddToCalendar, isMember, joinPending, notifyLevel, newMessagesNotified, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
+    const { group, page, anchor, canPost, canAddToCalendar, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -349,15 +346,6 @@ export default function GroupTalkIndex() {
         <>
             <Head title={`${t('Talk')} - ${group.name}`} />
 
-            {isMember && (
-                <TalkNotifyMenu
-                    groupId={group.id}
-                    level={notifyLevel}
-                    newMessagesNotified={newMessagesNotified}
-                    onSaved={() => router.reload({ only: ['notifyLevel', 'newMessagesNotified'] })}
-                />
-            )}
-
             <ChatArrivals messages={messages} live={atLatest && stream.caughtUp} generation={generation} />
 
             {/* Withheld while the banner has this slot, and at the foot of the live window
@@ -533,7 +521,7 @@ export default function GroupTalkIndex() {
             )}
 
             {canPost ? (
-                <TalkComposer groupId={group.id} groupName={group.name} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} />
+                <TalkComposer groupId={group.id} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} />
             ) : (
                 // With no composer standing on the screen's foot, this takes back both the padding the
                 // frame gives it and the home-indicator strip.

@@ -176,7 +176,8 @@ answered without reading a message. The counted set is the rendered set, per
 ### One room's notifications
 
 `group_members.talk_notify_level` is the member's choice for one room
-([`TalkNotifyLevel`](../../app/Features/GroupTalk/TalkNotifyLevel.php)); null is no choice.
+([`TalkNotifyLevel`](../../app/Features/GroupTalk/TalkNotifyLevel.php)); null is no choice. It is made in the bar over the talk, beside the search, since a
+talk opens at its foot and a control above the messages would be out of sight.
 
 | | A message | A mention | A reaction | Nav badge |
 |---|---|---|---|---|

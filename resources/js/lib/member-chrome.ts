@@ -67,6 +67,8 @@ export interface Chrome {
     action?: ChromeAction;
     /** The search of what this screen lists or holds, a control in the bar at every width: a conversation opens at its foot, away from its heading. */
     find?: ChromeAction;
+    /** The choice of the room's notifications beside it, for a member of the room. */
+    roomNotify?: boolean;
     width: 'standard' | 'narrow';
     gap: '4' | '6' | '8';
     foreground?: boolean;
@@ -305,7 +307,7 @@ const boardUnits = (props: Record<string, unknown>) => ({ topic: enabled(props, 
 
 export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'group' | 'talk' | 'message';
 
-const SEARCH_KIND_LABELS: Record<SearchKind, ChromeLabel> = {
+export const SEARCH_KIND_LABELS: Record<SearchKind, ChromeLabel> = {
     diary: DIARIES,
     timeline: ACTIVITY,
     topic: t('%Topics%'),
@@ -518,6 +520,7 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         scope: groupScope(props, 'talk'),
         conversation: true,
         find: { href: `/groups/${(props as unknown as { group: CommunityRef }).group.id}/talk/search`, label: t('Search the talk'), icon: Search },
+        roomNotify: props.isMember === true,
     }),
     'group/talk/search': (props) => ({ mode: 'contextual', title: t('Search the talk'), scope: groupScope(props, 'talk') }),
     'group/topic/show': (props) => ({ scope: groupScope(props, 'topic') }),

@@ -19,7 +19,7 @@ one column at the middle of the row in one type. Only a place's name can be pres
 [`headerOf`](../../resources/js/lib/member-chrome.ts) chooses that name for both the header and the
 place bar, and [`HeaderName`](../../resources/js/components/header-name.tsx) draws it in both. The
 header ends in the menu, which the search of a talk, of the list of rooms or of the conversations stands
-beside; there a name too long for the middle
+beside, a talk's own notifications too; there a name too long for the middle
 runs toward the site mark. There is no back control: swipe, the browser and the site mark are the ways
 out. A compose sheet keeps its own header and draws no bottom tabs
 ([feature-modules.md](feature-modules.md), "Surface responsibilities").
