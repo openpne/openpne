@@ -129,7 +129,7 @@ class ListPolls
 
         match ($kind) {
             Diary::class, DiaryComment::class => DiaryVisibilityScope::applyReadable($posts, $viewer),
-            TimelinePost::class => TimelineFeedScope::apply($posts, $viewer),
+            TimelinePost::class => TimelineFeedScope::applyReadable($posts, $viewer),
             default => $posts->whereIntegerInRaw($posts->qualifyColumn('group_id'), $groups),
         };
 

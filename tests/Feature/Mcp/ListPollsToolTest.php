@@ -226,6 +226,44 @@ class ListPollsToolTest extends McpTestCase
         $this->list(['group_id' => $this->group->getKey()])->assertHasErrors(['No such group']);
     }
 
+    public function test_with_friends_switched_off_it_still_lists_what_a_friend_may_open(): void
+    {
+        $author = Member::factory()->create();
+        $this->befriend($this->reader, $author);
+        $of = ['member_id' => $author->getKey(), 'visibility' => Visibility::Friends];
+        $polls = [$this->pollIn(Diary::factory()->create($of)), $this->pollIn(TimelinePost::factory()->create($of))];
+        $this->setSnsSetting(Feature::Friend->settingKey(), false);
+
+        $this->assertTrue(PollHost::canView($polls[1], $this->reader));
+        $this->assertSame([$polls[1]->getKey(), $polls[0]->getKey()], $this->ids());
+    }
+
+    public function test_an_argument_left_blank_is_one_left_out(): void
+    {
+        $poll = $this->pollIn($this->say($this->group, $this->reader, 'poll'));
+
+        foreach (['', null] as $blank) {
+            $this->assertSame([$poll->getKey()], $this->ids(array_fill_keys(['status', 'unanswered', 'asked_by_me', 'group_id', 'before'], $blank)));
+        }
+    }
+
+    public function test_a_post_deleted_while_the_list_is_read_costs_its_own_poll_alone(): void
+    {
+        $stays = $this->pollIn($this->say($this->group, $this->reader, 'stays'));
+        $goes = $this->say($this->group, $this->reader, 'goes');
+        $this->pollIn($goes);
+        $gone = false;
+        DB::listen(function ($query) use ($goes, &$gone): void {
+            if (! $gone && str_contains($query->sql, 'poll_options')) {
+                $gone = true;
+                DB::table('group_messages')->where('id', $goes->getKey())->delete();
+            }
+        });
+
+        $this->assertSame([$stays->getKey()], $this->ids());
+        $this->assertTrue($gone);
+    }
+
     public function test_a_page_reads_on_and_costs_the_same_however_full_it_is(): void
     {
         $ask = fn (): Poll => $this->pollIn($this->say($this->group, $this->memberOf($this->group), 'poll'));

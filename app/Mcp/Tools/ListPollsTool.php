@@ -52,6 +52,9 @@ class ListPollsTool extends PollTool
         ]);
         $member = $this->member($request);
 
+        // The rules let a blank by, and some clients send one for what they leave out.
+        $validated = array_filter($validated, filled(...));
+
         $group = null;
         if (isset($validated['group_id'])) {
             $group = Group::query()->find((int) $validated['group_id']);
@@ -67,21 +70,23 @@ class ListPollsTool extends PollTool
 
         [$page, $hasOlder] = $polls(
             $member,
-            // The rules let a blank by, and some clients send one for what they leave out.
-            PollListStatus::tryFrom((string) ($validated['status'] ?? '')) ?? PollListStatus::Open,
+            PollListStatus::from($validated['status'] ?? PollListStatus::Open->value),
             $group,
             mine: (bool) ($validated['asked_by_me'] ?? false),
             unanswered: (bool) ($validated['unanswered'] ?? false),
             before: isset($validated['before']) ? (int) $validated['before'] : null,
         );
 
+        $olderCursor = $hasOlder ? (int) $page->last()->getKey() : null;
+        // A post may have been deleted since its poll was read.
+        $page = $page->filter(static fn (Poll $poll): bool => $poll->pollable !== null);
         // Named first, so the votes of the page are counted together.
         $reader->add($page);
 
         return Response::structured([
             'polls' => $page->map(static fn (Poll $poll): array => McpPollSerializer::listed($poll, $member))->values()->all(),
             'hasOlder' => $hasOlder,
-            'olderCursor' => $hasOlder ? (int) $page->last()->getKey() : null,
+            'olderCursor' => $olderCursor,
         ]);
     }
 
