@@ -67,6 +67,15 @@ class MemberReauthCodeBudgetTest extends TestCase
         }
     }
 
+    /** As that many wrong codes leave it, 13 seconds apart and so within the minute's budget, without sending each. */
+    private function spend(int $count): void
+    {
+        for ($i = 0; $i < $count; $i++) {
+            $this->travel(13)->seconds();
+            app(ReauthCodeBudget::class)->reserve($this->member, app('session.store'));
+        }
+    }
+
     public function test_a_sixth_code_within_a_minute_is_not_compared(): void
     {
         $this->wrongCodes(5);
@@ -138,6 +147,7 @@ class MemberReauthCodeBudgetTest extends TestCase
 
     public function test_codes_are_paused_after_the_consecutive_limit_and_the_member_is_told_once(): void
     {
+        // Each over HTTP, so a limit the route or the session puts before this one shows.
         $this->wrongCodes(ReauthCodeBudget::MAX_CONSECUTIVE, secondsApart: 13);
         Notification::assertNotSentTo($this->member, MfaCodesPausedNotification::class);
 
@@ -153,7 +163,8 @@ class MemberReauthCodeBudgetTest extends TestCase
 
     public function test_a_recovery_code_and_a_passkey_still_work_while_codes_are_paused(): void
     {
-        $this->wrongCodes(ReauthCodeBudget::MAX_CONSECUTIVE + 1, secondsApart: 13);
+        $this->spend(ReauthCodeBudget::MAX_CONSECUTIVE);
+        $this->wrongCodes(1, secondsApart: 13);
 
         $this->post('/member/reauth/email-change', ['current_password' => 'password', 'recovery_code' => $this->member->recoveryCodes()[0]])
             ->assertSessionHasNoErrors();
@@ -185,7 +196,8 @@ class MemberReauthCodeBudgetTest extends TestCase
 
     public function test_the_pause_lifts_a_day_after_the_first_wrong_code(): void
     {
-        $this->wrongCodes(ReauthCodeBudget::MAX_CONSECUTIVE + 1, secondsApart: 13);
+        $this->spend(ReauthCodeBudget::MAX_CONSECUTIVE);
+        $this->wrongCodes(1, secondsApart: 13);
 
         $this->travel(23)->hours();
         $this->post(self::URI, ['current_password' => 'password', 'code' => $this->otp()])->assertSessionHasErrors('code');
@@ -197,13 +209,13 @@ class MemberReauthCodeBudgetTest extends TestCase
     /** Sixty wrong codes twice over would pause the account if the right one between them did not reset the count. */
     public function test_a_right_code_resets_the_consecutive_count(): void
     {
-        $this->wrongCodes(60, secondsApart: 13);
+        $this->spend(60);
 
         $this->travel(61)->seconds();
         $this->post('/member/reauth/email-change', ['current_password' => 'password', 'code' => $this->otp()])
             ->assertSessionHasNoErrors();
 
-        $this->wrongCodes(60, secondsApart: 13);
+        $this->spend(60);
 
         $this->travel(61)->seconds();
         $this->post('/member/reauth/email-change', ['current_password' => 'password', 'code' => $this->otp()])

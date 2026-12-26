@@ -169,7 +169,7 @@ class MemberReauthSessionRotationTest extends TestCase
         config(['session.driver' => 'database']);
         $member = $this->createAdmin();
         $before = Str::random(40);
-        DB::table('sessions')->insert(['id' => $before, 'user_id' => $member->getKey(), 'payload' => base64_encode(serialize([])), 'last_activity' => time()]);
+        DB::table('sessions')->insert(['id' => $before, 'user_id' => $member->getKey(), 'payload' => base64_encode(serialize([])), 'last_activity' => now()->getTimestamp()]);
 
         $this->logInMember($member)
             ->withCookie(config('session.cookie'), $before)
@@ -186,7 +186,7 @@ class MemberReauthSessionRotationTest extends TestCase
         $member = $this->withPasskey(Member::factory()->create());
         $before = Str::random(40);
         foreach ([$before, 'other-device-session'] as $id) {
-            DB::table('sessions')->insert(['id' => $id, 'user_id' => $member->getKey(), 'payload' => base64_encode(serialize([])), 'last_activity' => time()]);
+            DB::table('sessions')->insert(['id' => $id, 'user_id' => $member->getKey(), 'payload' => base64_encode(serialize([])), 'last_activity' => now()->getTimestamp()]);
         }
 
         $this->logInMember($member)
@@ -206,7 +206,7 @@ class MemberReauthSessionRotationTest extends TestCase
         $member = $this->withTotp(Member::factory()->create());
         $before = Str::random(40);
         foreach ([$before, 'other-device-session'] as $id) {
-            DB::table('sessions')->insert(['id' => $id, 'user_id' => $member->getKey(), 'payload' => base64_encode(serialize([])), 'last_activity' => time()]);
+            DB::table('sessions')->insert(['id' => $id, 'user_id' => $member->getKey(), 'payload' => base64_encode(serialize([])), 'last_activity' => now()->getTimestamp()]);
         }
 
         $this->logInMember($member)

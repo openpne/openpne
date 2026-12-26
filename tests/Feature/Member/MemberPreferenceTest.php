@@ -10,145 +10,76 @@ use App\Support\RowActionsHint;
 use App\Support\Surface;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class MemberPreferenceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_an_unset_preference_reads_the_key_default(): void
+    public function test_a_preference_follows_its_default_until_set_and_after_a_reset(): void
     {
         $member = Member::factory()->create();
-
-        $this->assertSame(Visibility::Members, $member->preference(PreferenceKey::DiaryDefaultVisibility));
+        $key = PreferenceKey::DiaryDefaultVisibility;
         $this->assertSame(Visibility::Private, $member->preference(PreferenceKey::AgeVisibility));
+        $this->assertSame(Visibility::Members, $member->preference($key));
+
+        // No fresh() below: a write drops the cached relation, so the next read reloads. The default
+        // is stored too, as OpenPNE 3 recorded an explicit choice equal to it.
+        foreach ([Visibility::Members, Visibility::Friends, Visibility::Private] as $choice) {
+            $member->setPreference($key, $choice);
+            $this->assertSame($choice, $member->preference($key));
+            $this->assertSame([(string) $choice->value], $this->stored($member, 'diary_default_visibility'));
+        }
+
+        $member->setPreference(PreferenceKey::AgeVisibility, Visibility::Friends);
+        $member->resetPreference($key);
+        $this->assertSame(Visibility::Friends, $member->preference(PreferenceKey::AgeVisibility));
+        $this->assertSame(Visibility::Members, $member->preference($key));
+        $this->assertSame([], $this->stored($member, 'diary_default_visibility'));
     }
 
-    public function test_set_persists_and_reads_back_without_a_reload(): void
+    public function test_the_surface_is_null_until_set_and_after_a_reset(): void
     {
         $member = Member::factory()->create();
-
-        $member->setPreference(PreferenceKey::DiaryDefaultVisibility, Visibility::Friends);
-
-        // No fresh(): setPreference invalidates the cached relation, so the next read reloads.
-        $this->assertSame(Visibility::Friends, $member->preference(PreferenceKey::DiaryDefaultVisibility));
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'diary_default_visibility', 'value' => '2',
-        ]);
-    }
-
-    public function test_setting_again_overwrites_the_single_row(): void
-    {
-        $member = Member::factory()->create();
-
-        $member->setPreference(PreferenceKey::DiaryDefaultVisibility, Visibility::Friends);
-        $member->setPreference(PreferenceKey::DiaryDefaultVisibility, Visibility::Private);
-
-        $this->assertSame(1, $member->preferences()->where('key', 'diary_default_visibility')->count());
-        $this->assertSame(Visibility::Private, $member->preference(PreferenceKey::DiaryDefaultVisibility));
-    }
-
-    public function test_setting_the_default_value_stores_an_explicit_row(): void
-    {
-        $member = Member::factory()->create();
-
-        // OpenPNE 3 recorded an explicit choice equal to the default, so it is stored rather than
-        // normalised away.
-        $member->setPreference(PreferenceKey::DiaryDefaultVisibility, Visibility::Members);
-
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'diary_default_visibility', 'value' => '1',
-        ]);
-    }
-
-    public function test_reset_drops_the_row_so_reads_follow_the_default(): void
-    {
-        $member = Member::factory()->create();
-        $member->setPreference(PreferenceKey::DiaryDefaultVisibility, Visibility::Friends);
-
-        $member->resetPreference(PreferenceKey::DiaryDefaultVisibility);
-
-        $this->assertDatabaseMissing('member_preferences', [
-            'member_id' => $member->id, 'key' => 'diary_default_visibility',
-        ]);
-        $this->assertSame(Visibility::Members, $member->preference(PreferenceKey::DiaryDefaultVisibility));
-    }
-
-    public function test_preferred_surface_is_null_until_set_then_persists(): void
-    {
-        $member = Member::factory()->create();
-
         $this->assertNull($member->preferredSurface());
 
-        $member->setPreferredSurface(Surface::Modern);
-
-        $this->assertSame(Surface::Modern, $member->preferredSurface());
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'preferred_surface', 'value' => 'modern',
-        ]);
-    }
-
-    public function test_reset_preferred_surface_drops_the_row_so_it_follows_the_default(): void
-    {
-        $member = Member::factory()->create();
-        $member->setPreferredSurface(Surface::Classic);
+        foreach ([Surface::Modern, Surface::Classic] as $choice) {
+            $member->setPreferredSurface($choice);
+            $this->assertSame($choice, $member->preferredSurface());
+            $this->assertSame([$choice->value], $this->stored($member, 'preferred_surface'));
+        }
 
         $member->resetPreferredSurface();
-
         $this->assertNull($member->preferredSurface());
-        $this->assertDatabaseMissing('member_preferences', [
-            'member_id' => $member->id, 'key' => 'preferred_surface',
-        ]);
+        $this->assertSame([], $this->stored($member, 'preferred_surface'));
     }
 
-    public function test_compose_editor_reads_the_default_until_set_then_persists(): void
+    public function test_the_editor_the_animations_and_the_hint_keep_one_row_each(): void
     {
         $member = Member::factory()->create();
-
-        // Concrete default (Rich), unlike the tri-state surface key.
         $this->assertSame(ComposeEditor::Rich, $member->composeEditor());
-
-        $member->setComposeEditor(ComposeEditor::Markdown);
-
-        // No fresh(): setComposeEditor invalidates the cached relation, so the next read reloads.
-        $this->assertSame(ComposeEditor::Markdown, $member->composeEditor());
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'compose_editor', 'value' => 'markdown',
-        ]);
-    }
-
-    public function test_the_row_actions_hint_is_shown_until_dismissed(): void
-    {
-        $member = Member::factory()->create();
-
-        $this->assertSame(RowActionsHint::Shown, $member->rowActionsHint());
-        $member->dismissRowActionsHint();
-        $this->assertSame(RowActionsHint::Dismissed, $member->fresh()->rowActionsHint());
-        $this->assertSame(1, $member->preferences()->where('key', 'row_actions_hint')->count());
-    }
-
-    public function test_autoplay_animations_reads_on_until_set_then_persists(): void
-    {
-        $member = Member::factory()->create();
-
         $this->assertSame(Autoplay::On, $member->autoplayAnimations());
+        $this->assertSame(RowActionsHint::Shown, $member->rowActionsHint());
+
+        foreach (['markdown' => ComposeEditor::Markdown, 'rich' => ComposeEditor::Rich] as $value => $choice) {
+            $member->setComposeEditor($choice);
+            $this->assertSame($choice, $member->composeEditor());
+            $this->assertSame([$value], $this->stored($member, 'compose_editor'));
+        }
 
         $member->setAutoplayAnimations(Autoplay::Off);
-
         $this->assertSame(Autoplay::Off, $member->autoplayAnimations());
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'autoplay_animations', 'value' => 'off',
-        ]);
+        $this->assertSame(['off'], $this->stored($member, 'autoplay_animations'));
+
+        $member->dismissRowActionsHint();
+        $this->assertSame(RowActionsHint::Dismissed, $member->fresh()->rowActionsHint());
+        $this->assertSame(['dismissed'], $this->stored($member, 'row_actions_hint'));
     }
 
-    public function test_setting_the_compose_editor_again_overwrites_the_single_row(): void
+    /** @return list<string> */
+    private function stored(Member $member, string $key): array
     {
-        $member = Member::factory()->create();
-
-        $member->setComposeEditor(ComposeEditor::Markdown);
-        $member->setComposeEditor(ComposeEditor::Rich);
-
-        $this->assertSame(1, $member->preferences()->where('key', 'compose_editor')->count());
-        $this->assertSame(ComposeEditor::Rich, $member->composeEditor());
+        return DB::table('member_preferences')->where('member_id', $member->id)->where('key', $key)->pluck('value')->all();
     }
 }

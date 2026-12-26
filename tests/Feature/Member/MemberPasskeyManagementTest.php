@@ -108,7 +108,7 @@ class MemberPasskeyManagementTest extends TestCase
         config(['session.driver' => 'database']);
         DB::table('sessions')->insert([
             'id' => 'other-device-session', 'user_id' => $member->getKey(),
-            'payload' => base64_encode('{}'), 'last_activity' => time(),
+            'payload' => base64_encode('{}'), 'last_activity' => now()->getTimestamp(),
         ]);
     }
 
@@ -427,7 +427,7 @@ class MemberPasskeyManagementTest extends TestCase
         config(['session.driver' => 'database']);
         [$thisDevice, $otherDevice] = [Str::random(40), Str::random(40)];
         foreach ([$thisDevice, $otherDevice] as $id) {
-            DB::table('sessions')->insert(['id' => $id, 'user_id' => $member->getKey(), 'payload' => base64_encode('{}'), 'last_activity' => time()]);
+            DB::table('sessions')->insert(['id' => $id, 'user_id' => $member->getKey(), 'payload' => base64_encode('{}'), 'last_activity' => now()->getTimestamp()]);
         }
         $session = app('session.store');
         $session->setId($thisDevice);

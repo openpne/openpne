@@ -75,7 +75,7 @@ class ChangeMemberEmailCommandTest extends TestCase
             'member_id' => $member->getKey(), 'member_session_generation' => 0, 'new_email' => 'pending@example.com',
             'token' => hash('sha256', 'a'), 'cancel_token' => hash('sha256', 'b'), 'created_at' => now(),
         ]);
-        DB::table('sessions')->insert(['id' => 'device', 'user_id' => $member->getKey(), 'payload' => '', 'last_activity' => time()]);
+        DB::table('sessions')->insert(['id' => 'device', 'user_id' => $member->getKey(), 'payload' => '', 'last_activity' => now()->getTimestamp()]);
 
         $this->assertSame(0, $this->change($member->getKey(), 'new@example.com'));
 
