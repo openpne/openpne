@@ -93,6 +93,7 @@ final class AiReach
         'group.calendar.store' => ['add-calendar-entry'],
         'group.calendar.store_from_message' => ['add-calendar-entry'],
         'group.calendar.update' => ['edit-calendar-entry'],
+        'group.calendar.change_day' => ['edit-calendar-entry'],
         'group.calendar.skip' => ['skip-calendar-day'],
         'group.calendar.delete' => ['delete-calendar-entry'],
 
@@ -242,6 +243,7 @@ final class AiReach
         'group.calendar.store' => self::CALENDAR_FIELDS,
         'group.calendar.store_from_message' => self::CALENDAR_FIELDS,
         'group.calendar.update' => self::CALENDAR_FIELDS,
+        'group.calendar.change_day' => self::CALENDAR_FIELDS,
         // An edit changes words. Who may read a post is a choice about people, and a format stays as it is.
         'diary.update' => ['visibility' => WithoutAi::LeftToThePerson, 'format' => WithoutAi::PartOfAnother],
         // The form of a reply, whose sticker an edit does not read.
