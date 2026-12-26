@@ -107,6 +107,7 @@ class FindingToolsTest extends McpTestCase
         $this->assertSame([$november->id], $this->diaries($member, ['month' => '2026-11']));
         $this->assertSame([$december->id, $november->id], $this->diaries($member));
         $this->assertSame([$november->id], $this->diaries($member, ['keyword' => '2026-11-30']));
+        $this->assertSame([$december->id, $november->id], $this->diaries($member, ['month' => '', 'keyword' => '', 'before' => null]));
         $this->assertTrue($this->refuses($member, 'list-member-diaries', ['month' => '2026-13']));
         $this->assertTrue($this->refuses($member, 'list-member-diaries', ['before' => 'x']));
     }
@@ -147,7 +148,9 @@ class FindingToolsTest extends McpTestCase
             Diary::factory()->create(['member_id' => $member->id, 'format' => $format, 'body' => "短い。\n\n二行目。"]);
         }
 
-        $this->assertSame([true, false, true, true, false, true], array_column($this->answer($member, 'list-member-diaries')['diaries'], 'excerptIsWhole'));
+        Diary::factory()->create(['member_id' => $member->id, 'format' => BodyFormat::Markdown, 'body' => '申込は[こちら](https://example.com/form)から']);
+
+        $this->assertSame([false, true, false, true, true, false, true], array_column($this->answer($member, 'list-member-diaries')['diaries'], 'excerptIsWhole'));
     }
 
     public function test_a_group_reads_whole(): void
@@ -186,6 +189,8 @@ class FindingToolsTest extends McpTestCase
         $page = $this->answer($member, 'read-talk-messages', ['group_id' => $group->id, 'mode' => 'around', 'message_id' => $ids[19]]);
 
         $this->assertSame(array_slice($ids, 10, 60), array_column($page['messages'], 'id'));
+        $this->assertSame($page, $this->answer($member, 'read-talk-messages', ['group_id' => $group->id, 'message_id' => $ids[19]]));
+        $this->assertTrue($this->refuses($member, 'read-talk-messages', ['group_id' => $group->id, 'mode' => 'latest', 'message_id' => $ids[19]]));
         $elsewhere = $this->say($this->group(), $member, 'Elsewhere');
         $this->assertTrue($this->refuses($member, 'read-talk-messages', ['group_id' => $group->id, 'mode' => 'around', 'message_id' => $elsewhere->id]));
         $this->assertTrue($this->refuses($member, 'read-talk-messages', ['group_id' => $group->id, 'mode' => 'around']));

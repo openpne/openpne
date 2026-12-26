@@ -56,6 +56,7 @@ class FrontPageToolTest extends McpTestCase
 
         $this->assertSame(['2026-08-25', '2026-08-27', null, false], [$page['date'], $page['nextDate'], $page['notice'], $page['isCurrent']]);
         $this->assertCount(1, $page['stories']);
+        $this->assertSame('2026-08-27', $this->read($viewer, ['date' => ''])['date']);
         foreach (['2026-08-26', '2026-02-30', 'yesterday'] as $date) {
             $this->assertTrue($this->ask($viewer, ['date' => $date])['isError'], $date);
         }

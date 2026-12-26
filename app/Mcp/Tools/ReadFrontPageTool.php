@@ -31,12 +31,12 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('read-front-page')]
 #[Title('Read the front page')]
-#[Description('What has been going on at the site, in one call: the site\'s own daily digest. An issue is made at 06:00 of what was posted in the 24 hours before and dated the day those began, so the newest is normally yesterday\'s. It has the posts most answered, the groups talked in most, events that were ahead when it was made, newcomers and new groups, and with the newest issue today\'s birthdays and the administrators\' notice. Begin here for "What is new?" or "What did I miss?". It is a choice and not all of it, so do not say that nothing else was posted: the lists have the rest, and list-events the events added since. With date, the issue of that day. Only what you may read is in it.')]
+#[Description('What has been going on at the site, in one call: the site\'s own daily digest. An issue is made at 06:00 of what was posted since the one before, and dated the last day it covers, so the newest is normally yesterday\'s. It has the posts most answered, the groups talked in most, events that were ahead when it was made, newcomers and new groups, and with the newest issue today\'s birthdays and the administrators\' notice. Begin here for "What is new?" or "What did I miss?". It is a choice and not all of it, so do not say that nothing else was posted: the lists have the rest, and list-events the events added since. With date, the issue of that day. Only what you may read is in it.')]
 #[IsReadOnly]
 #[AsMember]
 class ReadFrontPageTool extends McpTool
 {
-    protected const REFUSED = 'There is no issue of that day: a day with nothing to tell has none. previousDate and nextDate name those there are.';
+    protected const REFUSED = 'There is no issue of that day. A day with nothing to tell has none, and yesterday\'s is made when the newest is first read. Read without date, then follow previousDate.';
 
     /** The page is one of Modern's alone (docs/internals/feature-modules.md, "Classic only"). */
     protected function hasSomethingToOffer(): bool
@@ -58,8 +58,10 @@ class ReadFrontPageTool extends McpTool
         $viewer = $this->member($request);
         $now = CarbonImmutable::now();
 
-        if (isset($validated['date'])) {
-            $issue = $find(...array_map(intval(...), explode('-', $validated['date'])));
+        // The rules let a blank by, and some clients send one for what they leave out.
+        $date = Str::trim((string) ($validated['date'] ?? ''));
+        if ($date !== '') {
+            $issue = $find(...array_map(intval(...), explode('-', $date)));
             if ($issue === null) {
                 return $this->refused();
             }

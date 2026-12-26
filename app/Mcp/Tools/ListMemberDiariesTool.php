@@ -18,6 +18,7 @@ use App\Support\Stream\StreamCursor;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -73,9 +74,11 @@ class ListMemberDiariesTool extends DiaryTool
             $page = $ofFriends($viewer, $before);
             $page->rows->loadCount('nonPictures');
         } else {
-            [$year, $month] = isset($validated['month']) ? array_map(intval(...), explode('-', $validated['month'])) : [null, null];
+            // The rules let a blank by, and some clients send one for what they leave out.
+            $month = Str::trim((string) ($validated['month'] ?? ''));
+            $period = $month === '' ? null : ArchivePeriod::fromYearMonthDay(...array_map(intval(...), explode('-', $month)));
             try {
-                $page = $diaries($viewer, $owner, $before, $year === null ? null : ArchivePeriod::fromYearMonthDay($year, $month), (string) self::text($request, 'keyword'));
+                $page = $diaries($viewer, $owner, $before, $period, (string) self::text($request, 'keyword'));
             } catch (SearchInputRejected $e) {
                 return Response::error($e->getMessage());
             }

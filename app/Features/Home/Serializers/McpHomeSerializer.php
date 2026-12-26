@@ -37,6 +37,7 @@ class McpHomeSerializer
             'nextDate' => $page['next']['date'] ?? null,
             'notice' => $notice,
             'birthdays' => $birthdays === null || ! ($shown['birthdays'] ?? true) ? [] : $birthdays->members->map(self::member(...))->values()->all(),
+            'moreBirthdays' => $birthdays === null || ! ($shown['birthdays'] ?? true) ? 0 : $birthdays->more,
             'stories' => array_map(self::story(...), $rows('stories', 'stories')),
             'talk' => array_map(self::talk(...), $rows('talk', 'talkBursts')),
             'upcomingEvents' => array_map(self::event(...), $rows('upcomingEvents', 'upcomingEvents')),
@@ -136,11 +137,12 @@ class McpHomeSerializer
         return [
             'date' => $day()->nullable()->required()->description('The day the issue is dated, as YYYY-MM-DD; null on a site without an issue yet, where stories and talk are the newest there are.'),
             'covers' => $schema->object(['from' => $day()->required(), 'to' => $day()->required()])->nullable()->required()->description('The days what is in it was posted on. A day runs from 06:00 to 06:00 on the site\'s clock.'),
-            'isCurrent' => $schema->boolean()->required()->description('false when there has been nothing to tell of since.'),
+            'isCurrent' => $schema->boolean()->required()->description('Whether it is the newest there could be by now. false for an older issue, and for the newest when the days since had nothing to tell.'),
             'previousDate' => $day()->nullable()->required()->description('The issue before this one: hand it back as date.'),
             'nextDate' => $day()->nullable()->required(),
             'notice' => $schema->string()->nullable()->required()->description('What the administrators have put at the top of the site; with the newest issue alone.'),
             'birthdays' => $schema->array()->items($person())->required()->description('Whose birthday is today, of those who show it to everyone; with the newest issue alone.'),
+            'moreBirthdays' => $schema->integer()->required()->description('How many more have their birthday today than are named.'),
             'stories' => $schema->array()->items($schema->object([
                 'kind' => $schema->string()->enum(['diary', 'timeline', 'topic', 'event'])->required(),
                 'id' => $schema->integer()->required()->description('What read-diary, read-timeline-post, read-topic or read-event takes, by its kind.'),

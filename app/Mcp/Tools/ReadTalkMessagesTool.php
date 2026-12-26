@@ -34,7 +34,7 @@ class ReadTalkMessagesTool extends TalkTool
             'group_id' => ['required', 'integer', 'min:1'],
             'mode' => ['sometimes', 'string', 'in:'.implode(',', self::MODES)],
             'cursor' => ['nullable', 'string', 'required_if:mode,before', 'required_if:mode,after'],
-            'message_id' => ['nullable', 'integer', 'min:1', 'required_if:mode,around'],
+            'message_id' => ['nullable', 'integer', 'min:1', 'required_if:mode,around', 'prohibited_if:mode,latest,before,after'],
         ]);
 
         $member = $this->member($request);
@@ -43,7 +43,7 @@ class ReadTalkMessagesTool extends TalkTool
             return $this->refused();
         }
 
-        $mode = $validated['mode'] ?? 'latest';
+        $mode = $validated['mode'] ?? (isset($validated['message_id']) ? 'around' : 'latest');
         $middle = $mode === 'around' ? GroupMessage::query()->where('group_id', $group->getKey())->find((int) $validated['message_id']) : null;
         if ($mode === 'around' && $middle === null) {
             return $this->refused();
@@ -91,7 +91,7 @@ class ReadTalkMessagesTool extends TalkTool
                 ->description('latest: the newest page. before: the page ending just before cursor. after: what has arrived since cursor. around: the '.GroupTalkMessages::CONTEXT.' messages up to and with message_id, and a page of those after it.'),
             'cursor' => $schema->string()
                 ->description('A cursor from an earlier page of this room — previousCursor for mode=before, nextCursor for mode=after. Required for both; ignored otherwise. Opaque: never build one.'),
-            'message_id' => $schema->integer()->min(1)->description('For mode=around alone: a message of this room, by the id search or a notification gave.'),
+            'message_id' => $schema->integer()->min(1)->description('For mode=around alone, which it means when mode is left out: a message of this room, by the id search or a notification gave.'),
         ];
     }
 

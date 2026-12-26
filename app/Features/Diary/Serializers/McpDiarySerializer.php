@@ -13,13 +13,13 @@ use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
 use App\Support\BodyRenderer;
-use App\Support\BodyText;
 use App\Support\Stream\StreamPage;
 use App\Support\Visibility;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\ObjectType;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * What the MCP diary tools put on the wire (docs/internals/mcp.md, "Diaries"). A separate shape from
@@ -37,9 +37,8 @@ class McpDiarySerializer
             'diaryId' => (int) $diary->getKey(),
             'title' => DiaryTitle::own($diary),
             'excerpt' => $excerpt = BodyRenderer::excerpt($diary->body, $diary->format),
-            // Cut without a mark; a little more room shows more where there is more.
-            // A long text is excerpted from its beginning alone, which may be all links.
-            'excerptIsWhole' => strlen((string) $diary->body) < 2000 && $excerpt === BodyRenderer::excerpt($diary->body, $diary->format, BodyText::EXCERPT_WIDTH + 10),
+            // Cut without a mark, and without the addresses of links, which read-diary gives.
+            'excerptIsWhole' => strlen((string) $diary->body) < 2000 && Str::squish($excerpt) === Str::squish(BodyRenderer::plainText($diary->body, $diary->format)),
             // A slug, never the stored int: Open is 0, and a raw 0 reads as "no audience".
             'visibility' => $diary->visibility->slug(),
             ...self::counts($diary),
