@@ -310,7 +310,7 @@ Change the date, the time, the place, the deadline, the capacity or the slots of
 - `place` (string, optional): Where it is held.
 - `application_deadline` (string or null, optional): The last day to join, as YYYY-MM-DD; today or later, and no later than the date. Null takes it away.
 - `capacity` (integer or null, optional, at least 0): How many may take part; without one there is no limit. Not for an event with slots. Null takes it away.
-- `slots` (array of objects, optional, at most 50 of them): Splits the event into jobs or times that each take a number of people, one for each member. Send the whole list, in order: a slot left out is removed, which is refused while somebody takes part in it. An empty list takes them all away.
+- `slots` (array of objects, optional, at most 50 of them): Splits the event into jobs or times that each take a number of people, one for each member. Send the whole list, in order: a slot left out is removed, which is refused while somebody takes part in it, and one without a capacity has no limit. Those taking part are not told. An empty list takes them all away.
   - `slot_id` (integer, optional): An existing slot, as read-event reports it, which keeps those in it; without one the slot is new.
   - `name` (string, required): The job or the time, at most 100 characters.
   - `capacity` (integer or null, optional, at least 0): How many may take part in it; without one there is no limit.
@@ -330,8 +330,14 @@ Change the date, the time, the place, the deadline, the capacity or the slots of
   - `place` (string or null)
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
   - `deadlinePassed` (boolean)
-  - `capacity` (integer or null): How many may take part, null for no limit.
+  - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
+  - `slots` (array of objects): The jobs or times the event is split into, each with a capacity of its own; one takes part in one of them. Empty for most events.
+    - `slotId` (integer)
+    - `name` (string)
+    - `capacity` (integer or null)
+    - `participantCount` (integer)
+    - `waitingCount` (integer)
 
 ## `edit-post`
 
@@ -590,12 +596,13 @@ Group events, with when and where each is held, its deadline, how many take part
   - `place` (string or null)
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
   - `deadlinePassed` (boolean)
-  - `capacity` (integer or null): How many may take part, null for no limit.
+  - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `participantCount` (integer)
   - `participating` (boolean): Whether you take part.
   - `waiting` (boolean): Whether you are on the waiting list of this full event.
   - `commentCount` (integer)
+  - `hasSlots` (boolean): Whether it is split into jobs or times with a capacity each, which read-event shows.
   - `hasPoll` (boolean): Whether a poll goes with it, which read-event shows.
   - `authorId` (integer or null)
   - `authorName` (string or null)
@@ -1347,8 +1354,14 @@ Announce an event in a group you belong to, as you. The group's members are noti
   - `place` (string or null)
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
   - `deadlinePassed` (boolean)
-  - `capacity` (integer or null): How many may take part, null for no limit.
+  - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
+  - `slots` (array of objects): The jobs or times the event is split into, each with a capacity of its own; one takes part in one of them. Empty for most events.
+    - `slotId` (integer)
+    - `name` (string)
+    - `capacity` (integer or null)
+    - `participantCount` (integer)
+    - `waitingCount` (integer)
 
 ## `post-poll`
 
@@ -1904,7 +1917,7 @@ One group event — when and where it is held, its deadline and capacity, its wh
   - `place` (string or null)
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
   - `deadlinePassed` (boolean)
-  - `capacity` (integer or null): How many may take part, null for no limit.
+  - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `participantCount` (integer)
   - `participating` (boolean): Whether you take part.
@@ -2771,7 +2784,7 @@ Send one sticker as you: as a comment on a diary, a topic, an event or a timelin
 
 **Join an event or cancel**
 
-Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there. Asking for what already stands changes nothing.
+Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there, or is refused where that one is full, and then you keep the one you have. To wait for a full slot while you are in another, cancel first. Asking for what already stands changes nothing.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupEvent`

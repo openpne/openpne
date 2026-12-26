@@ -18,7 +18,7 @@ final readonly class SlotData
         return array_map(static fn (array $row): self => new self(
             id: isset($row['id']) ? (int) $row['id'] : null,
             name: trim($row['name']),
-            capacity: isset($row['capacity']) ? (int) $row['capacity'] : null,
+            capacity: isset($row['capacity']) && $row['capacity'] !== '' ? (int) $row['capacity'] : null,
         ), array_values($rows));
     }
 }

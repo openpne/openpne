@@ -30,7 +30,7 @@ class McpGroupEventSerializer
     public const MAX_PARTICIPANTS = 100;
 
     /**
-     * Callers load `group`, `member`, `comments_count`, `participants_count`, `participating` and `waiting` on every row.
+     * Callers load `group`, `member`, `comments_count`, `participants_count`, `participating`, `slots_exists` and `waiting` on every row.
      *
      * @param  LengthAwarePaginator<int, GroupEvent>  $page
      * @return array{events: list<array<string, mixed>>, page: int, hasMore: bool}
@@ -51,6 +51,7 @@ class McpGroupEventSerializer
                 'participating' => (bool) $event->getAttribute('participating'),
                 'waiting' => (bool) $event->getAttribute('waiting'),
                 'commentCount' => (int) $event->comments_count,
+                'hasSlots' => (bool) $event->getAttribute('slots_exists'),
                 'hasPoll' => McpPollSerializer::has($event),
                 ...McpBoardSerializer::author($event->member),
                 ...McpBoardSerializer::times($event),
@@ -84,7 +85,7 @@ class McpGroupEventSerializer
             'participating' => $event->isParticipant($viewer),
             'waitingCount' => $slots === [] ? EventWaitingList::countOf($event) : array_sum(array_column($slots, 'waitingCount')),
             'waitingPosition' => EventWaitingList::positionOf($event, $viewer),
-            'slots' => array_map(static fn (array $slot): array => ['slotId' => $slot['id'], ...array_diff_key($slot, ['id' => 0])], $slots),
+            'slots' => self::slots($slots),
             'slotId' => $event->slots->isEmpty() ? null : EventSlots::of($event, $viewer)?->getKey(),
             'participants' => $participants->map(static fn (Member $member): array => self::person($member, $member->pivot->group_event_slot_id))->values()->all(),
             'waitingMembers' => $waiting->map(static fn (GroupEventWait $wait): array => self::person($wait->member, $wait->group_event_slot_id))->values()->all(),
@@ -110,13 +111,22 @@ class McpGroupEventSerializer
     }
 
     /**
+     * @param  list<array{id: int, name: string, capacity: int|null, participantCount: int, waitingCount: int}>  $slots
+     * @return list<array{slotId: int, name: string, capacity: int|null, participantCount: int, waitingCount: int}>
+     */
+    private static function slots(array $slots): array
+    {
+        return array_map(static fn (array $slot): array => ['slotId' => $slot['id'], ...array_diff_key($slot, ['id' => 0])], $slots);
+    }
+
+    /**
      * What a tool that made or changed an event answers.
      *
      * @return array<string, mixed>
      */
     public static function arranged(GroupEvent $event): array
     {
-        return ['eventId' => (int) $event->getKey(), 'groupId' => (int) $event->group_id, 'title' => $event->name, ...self::arrangements($event)];
+        return ['eventId' => (int) $event->getKey(), 'groupId' => (int) $event->group_id, 'title' => $event->name, ...self::arrangements($event), 'slots' => self::slots(EventSlots::overview($event))];
     }
 
     /** @return array{date: string, startTime: string|null, timezone: string, dateNote: string|null, place: string|null, applicationDeadline: string|null, deadlinePassed: bool, capacity: int|null, ended: bool} */
@@ -160,6 +170,7 @@ class McpGroupEventSerializer
                 'participating' => $schema->boolean()->required()->description('Whether you take part.'),
                 'waiting' => $schema->boolean()->required()->description('Whether you are on the waiting list of this full event.'),
                 'commentCount' => $schema->integer()->required(),
+                'hasSlots' => $schema->boolean()->required()->description('Whether it is split into jobs or times with a capacity each, which read-event shows.'),
                 'hasPoll' => $schema->boolean()->required()->description('Whether a poll goes with it, which read-event shows.'),
                 ...McpBoardSerializer::authorSchema($schema),
                 ...McpBoardSerializer::timesSchema($schema),
@@ -184,13 +195,7 @@ class McpGroupEventSerializer
             'participating' => $schema->boolean()->required()->description('Whether you take part.'),
             'waitingCount' => $schema->integer()->required()->description('How many wait for a place in this full event, in all its slots.'),
             'waitingPosition' => $schema->integer()->nullable()->required()->description('Your turn on that waiting list, or on that of the slot you wait for, from 1; null when you do not wait.'),
-            'slots' => $schema->array()->items($schema->object([
-                'slotId' => $schema->integer()->required(),
-                'name' => $schema->string()->required(),
-                'capacity' => $schema->integer()->nullable()->required(),
-                'participantCount' => $schema->integer()->required(),
-                'waitingCount' => $schema->integer()->required(),
-            ]))->required()->description('The jobs or times the event is split into, each with a capacity of its own; one takes part in one of them. Empty for most events.'),
+            'slots' => self::slotsSchema($schema),
             'slotId' => $schema->integer()->nullable()->required()->description('The slot you take part in; null also for one who joined before there were slots.'),
             'participants' => $schema->array()->items($person)->required()->description('In the order they joined.'),
             'waitingMembers' => $schema->array()->items($person)->required()->description('Who waits for a place, the next in turn first.'),
@@ -206,6 +211,17 @@ class McpGroupEventSerializer
         ]);
     }
 
+    private static function slotsSchema(JsonSchema $schema): Type
+    {
+        return $schema->array()->items($schema->object([
+            'slotId' => $schema->integer()->required(),
+            'name' => $schema->string()->required(),
+            'capacity' => $schema->integer()->nullable()->required(),
+            'participantCount' => $schema->integer()->required(),
+            'waitingCount' => $schema->integer()->required(),
+        ]))->required()->description('The jobs or times the event is split into, each with a capacity of its own; one takes part in one of them. Empty for most events.');
+    }
+
     public static function arrangedSchema(JsonSchema $schema): ObjectType
     {
         return $schema->object([
@@ -213,6 +229,7 @@ class McpGroupEventSerializer
             'groupId' => $schema->integer()->required(),
             'title' => $schema->string()->required(),
             ...self::arrangementsSchema($schema),
+            'slots' => self::slotsSchema($schema),
         ]);
     }
 
@@ -227,7 +244,7 @@ class McpGroupEventSerializer
             'place' => $schema->string()->nullable()->required(),
             'applicationDeadline' => $schema->string()->nullable()->required()->description('The last day to join, as YYYY-MM-DD.'),
             'deadlinePassed' => $schema->boolean()->required(),
-            'capacity' => $schema->integer()->nullable()->required()->description('How many may take part, null for no limit.'),
+            'capacity' => $schema->integer()->nullable()->required()->description('How many may take part, null for no limit or where each slot has its own.'),
             'ended' => $schema->boolean()->required()->description('Whether it is over, as its page says: once its day is.'),
         ];
     }

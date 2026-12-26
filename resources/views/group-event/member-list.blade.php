@@ -26,10 +26,12 @@
     @endif
 
     @foreach ($slots as $slot)
-        @continue($slot['participantCount'] === 0)
+        @php($inSlot = $participants->filter(fn ($member) => $member->pivot->group_event_slot_id === $slot['id']))
+        {{-- Whoever is on another page is listed there. --}}
+        @continue($inSlot->isEmpty())
         <x-classic.parts :id="'communityEventSlot_'.$slot['id']" name="box" :title="$slot['name']">
             <div class="body">
-                @foreach ($participants->filter(fn ($member) => $member->pivot->group_event_slot_id === $slot['id']) as $member)
+                @foreach ($inSlot as $member)
                     <a href="{{ route('member.profile.show', $member) }}">{{ $member->name }}</a><x-classic.ai-mark :is-ai="$member->isAiAccount()" />@if (! $loop->last), @endif
                 @endforeach
             </div>

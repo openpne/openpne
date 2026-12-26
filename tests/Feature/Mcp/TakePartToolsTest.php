@@ -133,7 +133,7 @@ class TakePartToolsTest extends McpTestCase
             ->assertStructuredContent(['event' => [
                 'eventId' => GroupEvent::query()->sole()->getKey(), 'groupId' => $this->group->getKey(), 'title' => 'Picnic',
                 'date' => '2026-06-20', 'startTime' => '10:30', 'timezone' => config('app.timezone'), 'dateNote' => 'to noon', 'place' => 'Park',
-                'applicationDeadline' => '2026-06-18', 'deadlinePassed' => false, 'capacity' => 5, 'ended' => false,
+                'applicationDeadline' => '2026-06-18', 'deadlinePassed' => false, 'capacity' => 5, 'ended' => false, 'slots' => [],
             ]]);
 
         $this->assertSame(0, GroupEvent::query()->sole()->participants()->count());
@@ -387,6 +387,11 @@ class TakePartToolsTest extends McpTestCase
         $say([])->assertHasErrors([__('Choose a slot of this event.').' read-event lists them in slots; name one with slot_id.']);
         $say(['slot_id' => $desk])->assertStructuredContent(fn ($json) => $json->where('slotId', $desk)->etc());
         $say(['slot_id' => $kitchen])->assertStructuredContent(fn ($json) => $json->where('slotId', $kitchen)->where('participantCount', 1)->etc());
+        $say(['slot_id' => $desk, 'wait_if_full' => true])->assertStructuredContent(fn ($json) => $json->where('slotId', $desk)->etc());
+        $event->participants()->attach($this->other, ['group_event_slot_id' => $kitchen]);
+        $say(['slot_id' => $kitchen, 'wait_if_full' => true])->assertHasErrors([__('This slot is full.').' You keep the slot you are in.']);
+        $event->participants()->detach($this->other);
+        $say(['slot_id' => $kitchen])->assertOk();
         OpenPneServer::tool(ReadEventTool::class, ['event_id' => $event->getKey()])->assertStructuredContent(fn ($json) => $json->where('event.slots.1', ['slotId' => $kitchen, 'name' => 'Kitchen', 'capacity' => 1, 'participantCount' => 1, 'waitingCount' => 0])->where('event.slotId', $kitchen)->where('event.participants.0.slotId', $kitchen)->etc());
     }
 
@@ -398,11 +403,20 @@ class TakePartToolsTest extends McpTestCase
         $desk = $event->slots->first()->getKey();
 
         $edit(['capacity' => 5])->assertHasErrors([__('This event has slots, each with a capacity of its own.')]);
-        $edit(['place' => 'Park'])->assertOk();
+        $edit(['place' => 'Park', 'slots' => null])->assertOk();
+        $edit(['slots' => [['slot_id' => $desk, 'name' => 'Desk'], ['name' => 'Desk ']]])->assertHasErrors();
         $this->assertCount(2, $event->fresh()->slots);
         $edit(['slots' => [['slot_id' => $desk, 'name' => 'Front desk', 'capacity' => 2]]])->assertOk();
         $this->assertSame([[$desk, 'Front desk', 2]], $event->fresh()->slots->map(fn (GroupEventSlot $slot): array => [$slot->getKey(), $slot->name, $slot->capacity])->all());
         $edit(['slots' => []])->assertOk();
         $this->assertCount(0, $event->fresh()->slots);
+    }
+
+    public function test_an_event_with_a_capacity_is_split_by_its_slots_alone(): void
+    {
+        $event = $this->announced(['member_id' => $this->me->getKey(), 'capacity' => 5]);
+
+        OpenPneServer::tool(EditEventTool::class, ['event_id' => $event->getKey(), 'slots' => [['name' => 'Desk', 'capacity' => '']]])->assertOk()
+            ->assertStructuredContent(fn ($json) => $json->where('event.capacity', null)->where('event.slots.0.name', 'Desk')->where('event.slots.0.capacity', null)->etc());
     }
 }

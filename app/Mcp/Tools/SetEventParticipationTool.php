@@ -30,7 +30,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('set-event-participation')]
 #[Title('Join an event or cancel')]
-#[Description('Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there. Asking for what already stands changes nothing.')]
+#[Description('Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there, or is refused where that one is full, and then you keep the one you have. To wait for a full slot while you are in another, cancel first. Asking for what already stands changes nothing.')]
 #[IsIdempotent]
 #[IsDestructive(false)]
 #[Writes]
@@ -73,6 +73,7 @@ class SetEventParticipationTool extends GroupEventTool
             return match (true) {
                 $why === null => $this->refused(),
                 $e->reason === GroupEventActionFailure::EventAtCapacity => Response::error($why.' wait_if_full puts you on its waiting list.'),
+                $e->reason === GroupEventActionFailure::SlotAtCapacity => Response::error($why.($event->isParticipant($member) ? ' You keep the slot you are in.' : ' wait_if_full puts you on its waiting list.')),
                 $e->reason === GroupEventActionFailure::NoSuchSlot => Response::error($why.' read-event lists them in slots; name one with slot_id.'),
                 default => Response::error($why),
             };

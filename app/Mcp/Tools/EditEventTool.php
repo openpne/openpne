@@ -77,7 +77,7 @@ class EditEventTool extends GroupEventTool
                 open_time: (string) (array_key_exists('open_time', $form) ? $form['open_time'] : $event->open_time),
                 slots: array_key_exists('slots', $form) ? SlotData::listOf($form['slots'] ?? []) : null,
             );
-            if ($data->capacity !== null && ($data->slots ?? $event->slots->all()) !== []) {
+            if (($form['capacity'] ?? null) !== null && ($data->slots ?? $event->slots->all()) !== []) {
                 throw ValidationException::withMessages(['capacity' => [__('This event has slots, each with a capacity of its own.')]]);
             }
             self::refuseLateDeadline($data->open_date, $data->application_deadline);

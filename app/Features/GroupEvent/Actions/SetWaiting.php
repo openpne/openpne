@@ -37,6 +37,13 @@ class SetWaiting
             return $event->isParticipant($member);
         }
 
+        // Who is in one slot waits for no other: they move there or keep the place they have.
+        if ($slotId !== null && $event->isParticipant($member)) {
+            ($this->participation)($member, $event, true, $slotId);
+
+            return true;
+        }
+
         $this->waiting->fill($id);
         $change = DB::transaction(function () use ($member, $id, $slotId): ?EventParticipationChanged {
             $locked = GroupEvent::whereKey($id)->lockForUpdate()->firstOrFail();

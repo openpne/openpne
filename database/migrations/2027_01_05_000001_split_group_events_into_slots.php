@@ -13,11 +13,22 @@ return new class extends Migration
         if (! Schema::hasTable('group_event_slots')) {
             Schema::create('group_event_slots', function (Blueprint $table): void {
                 $table->id();
-                $table->foreignId('group_event_id')->constrained('group_events')->cascadeOnDelete();
+                $table->unsignedBigInteger('group_event_id');
                 $table->string('name', 100);
                 $table->unsignedInteger('capacity')->nullable();
                 $table->unsignedSmallInteger('position');
                 $table->datetimes();
+            });
+        }
+        // Steps of their own: MySQL makes an index and a key after the table, so a run can be cut off in between.
+        if (! Schema::hasIndex('group_event_slots', ['group_event_id'])) {
+            Schema::table('group_event_slots', function (Blueprint $table): void {
+                $table->index('group_event_id');
+            });
+        }
+        if (! collect(Schema::getForeignKeys('group_event_slots'))->contains('columns', ['group_event_id'])) {
+            Schema::table('group_event_slots', function (Blueprint $table): void {
+                $table->foreign('group_event_id')->references('id')->on('group_events')->cascadeOnDelete();
             });
         }
         foreach (['group_event_members', 'group_event_waits'] as $name) {

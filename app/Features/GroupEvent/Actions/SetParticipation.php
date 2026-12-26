@@ -75,7 +75,7 @@ class SetParticipation
         $slot = $joining ? self::slot($event, $slotId) : null;
 
         if ($joining && EventWaitingList::isFullFor($event, $member, $slot)) {
-            throw new GroupEventActionException(GroupEventActionFailure::EventAtCapacity);
+            throw new GroupEventActionException($slot === null ? GroupEventActionFailure::EventAtCapacity : GroupEventActionFailure::SlotAtCapacity);
         }
 
         $joining ? $event->participants()->attach($member, ['group_event_slot_id' => $slot?->getKey()]) : $event->participants()->detach($member);
@@ -94,7 +94,7 @@ class SetParticipation
         $this->refuseUnlessOpen($event);
         $slot = self::slot($event, $slotId);
         if (EventWaitingList::isFullFor($event, $member, $slot)) {
-            throw new GroupEventActionException(GroupEventActionFailure::EventAtCapacity);
+            throw new GroupEventActionException(GroupEventActionFailure::SlotAtCapacity);
         }
         $event->participants()->updateExistingPivot($member->getKey(), ['group_event_slot_id' => $slot?->getKey()]);
 

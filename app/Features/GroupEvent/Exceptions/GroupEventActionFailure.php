@@ -13,6 +13,7 @@ enum GroupEventActionFailure: string
     case EventClosed = 'event_closed';
     case EventExpired = 'event_expired';
     case EventAtCapacity = 'event_at_capacity';
+    case SlotAtCapacity = 'slot_at_capacity';
     case NoSuchSlot = 'no_such_slot';
     case TooManyImages = 'too_many_images';
 
@@ -23,6 +24,7 @@ enum GroupEventActionFailure: string
             self::EventClosed => __('This event has closed.'),
             self::EventExpired => __('The application deadline has passed.'),
             self::EventAtCapacity => __('This event is full.'),
+            self::SlotAtCapacity => __('This slot is full.'),
             self::NoSuchSlot => __('Choose a slot of this event.'),
             default => null,
         };

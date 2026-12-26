@@ -63,6 +63,12 @@ final class EventWaitingList
         return ($slot ?? $event)->capacity === null ? 0 : self::of($event, $slot)->count();
     }
 
+    /** @return array<int, int> slot => how many wait for it, in one query */
+    public static function countsBySlot(GroupEvent $event): array
+    {
+        return self::everyoneOf($event)->toBase()->reorder()->whereNotNull('group_event_slot_id')->groupBy('group_event_slot_id')->selectRaw('group_event_slot_id, count(*) as n')->pluck('n', 'group_event_slot_id')->map(intval(...))->all();
+    }
+
     /**
      * Whether nobody new gets in: a free place is spoken for while others wait their turn.
      */

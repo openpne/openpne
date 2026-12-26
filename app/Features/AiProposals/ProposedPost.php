@@ -19,6 +19,7 @@ use App\Models\DiaryComment;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
+use App\Models\GroupEventSlot;
 use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
@@ -81,10 +82,14 @@ final readonly class ProposedPost
         $columns = ['title', 'name', 'body', 'format', 'visibility', 'sticker_id', 'open_date', 'open_time', 'open_date_comment', 'area', 'application_deadline', 'capacity'];
         $poll = Poll::query()->with('options')->whereMorphedTo('pollable', $record)->first();
 
+        $slots = $record instanceof GroupEvent ? $record->slots()->get()->map(static fn (GroupEventSlot $slot): array => [$slot->name, $slot->capacity])->all() : [];
+
         return substr(hash('sha256', (string) json_encode([
             array_map(static fn (string $column): ?string => isset($record->getAttributes()[$column]) ? (string) $record->getAttributes()[$column] : null, $columns),
             $record->loadMissing('images')->getRelation('images')->pluck('file_id')->sort()->values()->all(),
             $poll === null ? null : [$poll->question, $poll->options->pluck('label')->all()],
+            // Only where there are any, so that the versions of events made before slots stay.
+            ...($slots === [] ? [] : [$slots]),
         ])), 0, 16);
     }
 

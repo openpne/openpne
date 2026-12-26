@@ -25,7 +25,7 @@ final class EventSlots
             'slots' => ['sometimes', 'nullable', 'array', 'list', 'max:'.self::MAX],
             'slots.*' => ['array:id,name,capacity'],
             'slots.*.id' => ['nullable', 'integer', 'distinct'],
-            'slots.*.name' => ['required', 'string', 'max:'.self::NAME_MAX, 'distinct'],
+            'slots.*.name' => ['required', 'string', 'max:'.self::NAME_MAX, 'distinct:strict'],
             'slots.*.capacity' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
         ];
     }
@@ -74,12 +74,14 @@ final class EventSlots
     {
         $counts = $event->eventMembers()->toBase()->whereNotNull('group_event_slot_id')->groupBy('group_event_slot_id')->selectRaw('group_event_slot_id, count(*) as n')->pluck('n', 'group_event_slot_id');
 
+        $waiting = EventWaitingList::countsBySlot($event);
+
         return $event->slots->map(static fn (GroupEventSlot $slot): array => [
             'id' => (int) $slot->getKey(),
             'name' => $slot->name,
             'capacity' => $slot->capacity,
             'participantCount' => (int) ($counts[$slot->getKey()] ?? 0),
-            'waitingCount' => EventWaitingList::countOf($event, $slot),
+            'waitingCount' => $slot->capacity === null ? 0 : $waiting[$slot->getKey()] ?? 0,
         ])->values()->all();
     }
 

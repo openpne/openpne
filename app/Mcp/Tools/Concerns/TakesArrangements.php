@@ -44,8 +44,14 @@ trait TakesArrangements
             }
         }
 
-        if ($request->has('slots')) {
-            $fields['slots'] = array_map(static fn (mixed $slot): mixed => is_array($slot) ? ['id' => $slot['slot_id'] ?? null, ...array_diff_key($slot, ['slot_id' => 0])] : $slot, (array) $request->get('slots'));
+        // Null, as some clients fill what they leave out, is not the empty list that takes the slots away.
+        if (($slots = $request->get('slots')) !== null) {
+            $fields['slots'] = ! is_array($slots) ? $slots : array_map(static fn (mixed $slot): mixed => is_array($slot) ? [
+                'id' => $slot['slot_id'] ?? null,
+                ...array_diff_key($slot, ['slot_id' => 0]),
+                // The form's fields come trimmed.
+                ...(is_string($slot['name'] ?? null) ? ['name' => trim($slot['name'])] : []),
+            ] : $slot, $slots);
         }
 
         $rules = array_intersect_key($form->rules(), array_flip([...array_keys(EventSlots::rules()), 'name', 'body', 'format', ...array_values(self::ARRANGEMENTS)]));
@@ -84,7 +90,7 @@ trait TakesArrangements
                 ...($creating ? [] : ['slot_id' => $schema->integer()->description('An existing slot, as read-event reports it, which keeps those in it; without one the slot is new.')]),
                 'name' => $schema->string()->required()->description('The job or the time, at most '.EventSlots::NAME_MAX.' characters.'),
                 'capacity' => $schema->integer()->min(0)->nullable()->description('How many may take part in it; without one there is no limit.'),
-            ]))->max(EventSlots::MAX)->description('Splits the event into jobs or times that each take a number of people, one for each member.'.($creating ? '' : ' Send the whole list, in order: a slot left out is removed, which is refused while somebody takes part in it. An empty list takes them all away.')),
+            ]))->max(EventSlots::MAX)->description('Splits the event into jobs or times that each take a number of people, one for each member.'.($creating ? '' : ' Send the whole list, in order: a slot left out is removed, which is refused while somebody takes part in it, and one without a capacity has no limit. Those taking part are not told. An empty list takes them all away.')),
         ];
     }
 }

@@ -109,10 +109,10 @@ class GroupEvent extends Model implements CarriesLinkCards
             && now()->greaterThan($this->application_deadline->copy()->addDay());
     }
 
-    /** OpenPNE 3 `isAtCapacity`. */
+    /** OpenPNE 3 `isAtCapacity`. A capacity beside slots is one that a release without them saved, and counts for nothing. */
     public function isFull(): bool
     {
-        return $this->capacity !== null && $this->participantCount() >= $this->capacity;
+        return $this->capacity !== null && $this->participantCount() >= $this->capacity && $this->slots->isEmpty();
     }
 
     public function isParticipant(Member $member): bool

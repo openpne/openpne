@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Feature\GroupEvent;
 
+use App\Features\AiProposals\ProposedPost;
 use App\Features\GroupEvent\Actions\SetParticipation;
 use App\Features\GroupEvent\Actions\SetWaiting;
 use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\EventWaitingList;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Mcp\PostKind;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventSlot;
 use App\Models\GroupMember;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -91,7 +94,7 @@ class EventSlotsTest extends TestCase
         [$aki, $ben] = [$this->member('Aki'), $this->member('Ben')];
 
         $this->join($aki, 'Desk')->assertSessionHas('status', 'You joined the event.');
-        $this->join($ben, 'Desk')->assertSessionHas('error', 'This event is full.');
+        $this->join($ben, 'Desk')->assertSessionHas('error', 'This slot is full.');
         $this->join($ben, 'Kitchen')->assertSessionHas('status', 'You joined the event.');
 
         $this->assertSame(['Desk' => ['Aki'], 'Kitchen' => ['Ben']], $this->roster());
@@ -121,7 +124,7 @@ class EventSlotsTest extends TestCase
         $this->assertSame(['Kitchen' => ['Aki'], 'Desk' => ['Ben']], $this->roster());
 
         $this->join($cho, 'Kitchen');
-        $this->join($ben, 'Kitchen')->assertSessionHas('error', 'This event is full.');
+        $this->join($ben, 'Kitchen')->assertSessionHas('error', 'This slot is full.');
         $this->assertSame(['Kitchen' => ['Aki', 'Cho'], 'Desk' => ['Ben']], $this->roster());
     }
 
@@ -217,5 +220,55 @@ class EventSlotsTest extends TestCase
         $this->wait($ben, 'Desk');
         $this->get(route('group.events.member_list', $this->event))->assertOk()->assertSeeInOrder(['Desk', 'Aki', 'Waiting list: Desk', 'Ben']);
         $this->actingAs($this->organizer)->get(route('group.events.edit', $this->event))->assertOk()->assertDontSee('name="capacity"', false);
+    }
+
+    public function test_a_press_to_wait_from_another_slot_moves_or_keeps_the_place(): void
+    {
+        [$aki, $ben] = [$this->member('Aki'), $this->member('Ben')];
+        $this->join($ben, 'Desk');
+        $this->join($aki, 'Kitchen');
+
+        $this->wait($aki, 'Desk')->assertSessionHas('error', 'This slot is full.');
+        $this->wait($ben, 'Kitchen')->assertSessionHas('status', 'You are taking part in this event.');
+
+        $this->assertSame(['Desk' => [], 'Kitchen' => ['Ben', 'Aki']], [...['Desk' => []], ...$this->roster()]);
+    }
+
+    public function test_the_pages_ask_no_more_for_more_slots(): void
+    {
+        $count = function (string $route): int {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            $this->withoutVite()->actingAs($this->organizer)->get(route($route, $this->event))->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+        // The first visit after a save warms what later ones find in the cache.
+        $count('group.events.show');
+        $few = array_map($count, ['group.events.show', 'group.events.member_list']);
+        $this->save(array_map(fn (int $n): array => ['name' => "Slot $n", 'capacity' => 1], range(1, 20)))->assertSessionHasNoErrors();
+        $count('group.events.show');
+
+        $this->assertSame($few, array_map($count, ['group.events.show', 'group.events.member_list']));
+    }
+
+    /** As a release without slots saves its form. */
+    public function test_a_capacity_beside_slots_counts_for_nothing(): void
+    {
+        $this->join($this->member('Aki'), 'Desk');
+        GroupEvent::query()->whereKey($this->event->getKey())->update(['capacity' => 1]);
+
+        $this->assertFalse($this->event->fresh()->isFull());
+        $this->join($this->member('Ben'), 'Kitchen')->assertSessionHas('status', 'You joined the event.');
+    }
+
+    public function test_a_change_of_a_slot_is_a_change_of_the_post_and_an_administrator_reads_its_name(): void
+    {
+        $post = ProposedPost::standing(PostKind::Event, $this->event->getKey());
+        $before = $post->version();
+        $this->slot('Desk')->update(['name' => 'Garden']);
+
+        $this->assertNotSame($before, $post->version());
+        $this->assertTrue($post->holds('Garden'));
     }
 }

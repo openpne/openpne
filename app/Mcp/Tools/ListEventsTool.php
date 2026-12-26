@@ -58,7 +58,7 @@ class ListEventsTool extends GroupEventTool
         // The joined list, the web's own, counts the comments alone.
         $rows->first()?->participants_count === null && $rows->loadCount('participants');
 
-        $rows->loadExists(['participants as participating' => fn ($query) => $query->whereKey($member->getKey())]);
+        $rows->loadExists(['slots', 'participants as participating' => fn ($query) => $query->whereKey($member->getKey())]);
         $waitedFor = EventWaitingList::waitedForBy($member, $rows);
         $rows->each(fn (GroupEvent $event) => $event->setAttribute('waiting', in_array($event->getKey(), $waitedFor, true)));
 

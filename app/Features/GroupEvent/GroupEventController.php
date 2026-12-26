@@ -42,6 +42,7 @@ use App\Support\SnsSettingKey;
 use App\Support\Stream\StreamProps;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -319,14 +320,19 @@ class GroupEventController extends Controller
         ];
     }
 
-    /** @return Collection<int, GroupEventWait> in turn, slot by slot, at most EventWaitingList::NAMES of each */
+    /** @return Collection<int, GroupEventWait> in turn, at most EventWaitingList::NAMES in all */
     private function waiting(GroupEvent $event): Collection
     {
-        $lists = $event->slots->isEmpty() ? [null] : $event->slots->filter(static fn (GroupEventSlot $slot): bool => $slot->capacity !== null);
+        $split = $event->slots->isNotEmpty();
+        if (! $split && $event->capacity === null) {
+            return new Collection;
+        }
 
-        return collect($lists)->flatMap(static fn (?GroupEventSlot $slot): Collection => ($slot ?? $event)->capacity === null
-            ? new Collection
-            : EventWaitingList::of($event, $slot)->with('member.avatar.file')->limit(EventWaitingList::NAMES)->get());
+        return EventWaitingList::everyoneOf($event)
+            ->when($split, static fn (Builder $query) => $query->whereIntegerInRaw('group_event_slot_id', $event->slots->whereNotNull('capacity')->modelKeys()), static fn (Builder $query) => $query->whereNull('group_event_slot_id'))
+            ->with('member.avatar.file')
+            ->limit(EventWaitingList::NAMES)
+            ->get();
     }
 
     /** One answer for both surfaces, though only Modern has a button for it. */
