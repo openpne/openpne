@@ -13,7 +13,8 @@ Members see one of two looks, or choose between them, and `php artisan openpne:s
 belong to one look alone:
 
 - **Classic**: themes, custom CSS, gadgets, banners and the menu (Navigation).
-- **Modern**: the site color, the logos and the order of the home blocks. Turning a feature
+- **Modern**: the site color, the logos, the order of the home blocks, and a look of colors, corners and text size that an AI
+  can write ([site-look.md](internals/site-look.md)). Turning a feature
   off takes its entry out of the menu. The rest of the menu and of the look have no setting: change the source.
 - **Inserted HTML** is for Classic, and for Modern too with `OPENPNE_OPERATOR_RAW_HTML=true` in `.env`. Only then does a `<script>` or a
   `<style>` in it work ([security.md](internals/security.md#administrator-content)).
@@ -66,7 +67,7 @@ How a part of OpenPNE works is in [`internals/`](internals): read the page for t
     from it. A link to another site is an `<li>` in [`nav-items.tsx`](../resources/js/components/nav-items.tsx), which draws both.
   - The Classic menu is not in the source: add the page under Navigation in the admin panel.
 - **A screen in the admin panel**: [admin-navigation.md](internals/admin-navigation.md#a-screen-of-the-sites-own).
-- **A look of your own for Modern**: a stylesheet of your own (`resources/css/site.css`) that one line in `resources/css/app.css` imports. Colors are the
+- **A look of your own for Modern**, beyond the colors, corners and text size that a setting takes: a stylesheet of your own (`resources/css/site.css`) that one line in `resources/css/app.css` imports. Colors are the
   variables under `:root` and `.dark` in that file (`--background`, not `--color-background`) and sizes are in `rem`. Set the light ones under
   `html:root:not([data-admin]):not(.dark)` and the dark ones under `html:root:not([data-admin]).dark`, both: the admin panel loads the same file and
   stays as it is, and a shorter selector loses to the release's in one place or wins in dark mode too. Look at a page in each mode.

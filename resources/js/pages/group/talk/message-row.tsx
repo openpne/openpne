@@ -285,7 +285,7 @@ export function TalkMessageRow({
                     <button
                         type="button"
                         onClick={() => onDelete(message.id)}
-                        className={cn(ICON_BUTTON, 'hover:bg-destructive/10 hover:text-destructive')}
+                        className={cn(ICON_BUTTON, 'hover:bg-destructive-tint/10 hover:text-destructive')}
                     >
                         <Trash2 className="size-4" aria-hidden />
                     </button>
@@ -321,7 +321,7 @@ export function TalkMessageRow({
             <span
                 aria-hidden
                 className={cn(
-                    'pointer-events-none absolute inset-0 -z-10 bg-selected/8 transition-opacity motion-reduce:transition-none',
+                    'pointer-events-none absolute inset-0 -z-10 bg-tint/8 transition-opacity motion-reduce:transition-none',
                     highlighted ? 'opacity-100 duration-0' : 'opacity-0 duration-1000',
                 )}
             />

@@ -154,7 +154,7 @@ test('an edited reply changes where it stands and keeps its chips', async () => 
 test('the reply the address asked for is picked out, for a moment', () => {
     vi.useFakeTimers();
     renderShow(true, { replies: { data: [{ ...post, id: 8, body: 'before it' }, { ...post, id: 9, body: 'the one' }] }, landedOn: 9 });
-    const lit = () => [...document.querySelectorAll('li[id^="timeline-"]')].filter((row) => row.classList.contains('bg-selected/8')).map((row) => row.id);
+    const lit = () => [...document.querySelectorAll('li[id^="timeline-"]')].filter((row) => row.classList.contains('bg-tint/8')).map((row) => row.id);
 
     expect(lit()).toEqual(['timeline-9']);
     act(() => {

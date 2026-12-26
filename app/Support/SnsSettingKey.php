@@ -220,6 +220,9 @@ enum SnsSettingKey: string
     /** The order of the Modern home's blocks, and those left out (App\Features\Home\HomeBlocks). */
     case HomeBlocks = 'home_blocks';
 
+    /** The colors, corners and text size an AI wrote for the Modern screens (App\Support\SiteLook). */
+    case SiteLook = 'site_look';
+
     /**
      * A GroupTalkNotifyMode value: the web default of the `group_talk_new_message` kind, which a
      * member's own row overrides.
@@ -272,7 +275,7 @@ enum SnsSettingKey: string
             self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback => SettingGroup::Branding,
             self::LoginMessage => SettingGroup::LoginScreen,
             self::UserAgreement, self::PrivacyPolicy => SettingGroup::SitePolicy,
-            self::ModernHome, self::HomeNotice, self::HomeBlocks => SettingGroup::LandingPage,
+            self::ModernHome, self::HomeNotice, self::HomeBlocks, self::SiteLook => SettingGroup::LandingPage,
             self::GroupTalkNotifyDefault, self::ModernGroupList => SettingGroup::GroupTalk,
             self::GroupTopicCommentReply, self::GroupEventCommentReply => SettingGroup::GroupBoard,
             self::ImageUploadBrowserShrink => SettingGroup::Images,
@@ -351,7 +354,7 @@ enum SnsSettingKey: string
             self::UserAgreement, self::PrivacyPolicy => $this->value,
             self::ModernHome, self::ModernGroupList => null,
             // Filled once by the upgrade from the OpenPNE 3 home's gadgets (HomeNoticeStamp), not from sns_config.
-            self::HomeNotice, self::HomeBlocks => null,
+            self::HomeNotice, self::HomeBlocks, self::SiteLook => null,
             self::GroupTalkNotifyDefault => null,
             self::GroupTopicCommentReply => 'op_community_topic_plugin_community_topic_comment_reply',
             self::GroupEventCommentReply => 'op_community_topic_plugin_community_event_comment_reply',
@@ -500,7 +503,7 @@ enum SnsSettingKey: string
             // What a fresh install has always served; the upgrade stamps the other for its sites.
             self::ModernHome => ModernHome::Issue,
             self::ModernGroupList => ModernGroupList::Talk,
-            self::HomeNotice, self::HomeBlocks => '',
+            self::HomeNotice, self::HomeBlocks, self::SiteLook => '',
             // The quiet end, for the sites that were running before; a new site stores the other
             // (NewSiteSettingsSeeder).
             self::GroupTalkNotifyDefault => GroupTalkNotifyMode::Mentions->value,
@@ -516,7 +519,7 @@ enum SnsSettingKey: string
     {
         // Stored verbatim, no trim: a stylesheet's @charset is only honored at the very start, and a
         // Markdown body may open with an indented code block.
-        if ($this === self::HomeNotice || in_array($this->group(), [SettingGroup::Design, SettingGroup::ModernInsert, SettingGroup::LoginScreen, SettingGroup::SitePolicy], true)) {
+        if (in_array($this, [self::HomeNotice, self::SiteLook], true) || in_array($this->group(), [SettingGroup::Design, SettingGroup::ModernInsert, SettingGroup::LoginScreen, SettingGroup::SitePolicy], true)) {
             return is_string($value) ? $value : (string) $value;
         }
 
@@ -703,6 +706,7 @@ enum SnsSettingKey: string
             self::ModernGroupList => __('Page a joined %community% opens'),
             self::HomeNotice => __('Home notice'),
             self::HomeBlocks => __('Order of the home page'),
+            self::SiteLook => __('Look made by an AI'),
             self::ModernHtmlHead => __('End of <head>'),
             self::ModernHtmlBodyEnd => __('Before </body>'),
             self::ClassicTheme => __('Theme'),
@@ -731,7 +735,7 @@ enum SnsSettingKey: string
             self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
-            self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice, self::HomeBlocks,
+            self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice, self::HomeBlocks, self::SiteLook,
             self::GroupTalkNotifyDefault, self::GroupTopicCommentReply, self::GroupEventCommentReply,
             self::ImageUploadBrowserShrink, self::ClassicTheme, self::StickerWords, self::StickerLooks,
             self::MemberCapacity, self::AiAccountCapacity => false,
@@ -756,6 +760,9 @@ enum SnsSettingKey: string
      */
     public function maxBytes(): int
     {
+        if ($this === self::SiteLook) {
+            return SiteLook::MAX_BYTES;
+        }
         if (in_array($this, [self::HomeNotice, self::HomeBlocks], true)) {
             return 65535;
         }

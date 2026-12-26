@@ -227,6 +227,9 @@ the rest. Class names leave out the leading `App\`.
 - **A member's settings show how to connect their own AI**: `Mcp\OAuth\ConnectGuide`, the page
   `resources/js/pages/member/config/connect-ai.tsx` and a box in `resources/views/member/config.blade.php`, whose `$ai` is now null for a
   member with no AI accounts who is not offered any. `x-member.config-sidemenu` asks `ConnectGuide::categoryOfferedTo()` for the AI category.
+- **A site can have a look made by the administrator's own AI** (`Support\SiteLook`, *Settings → Site look settings*; [site-look.md](internals/site-look.md)).
+  `resources/views/app.blade.php` prints it in `<style id="site-look">` right after the build's stylesheet: a site that changed this view keeps that
+  line. A fill behind text is `bg-tint/…` instead of `bg-selected/…`, which a look keeps readable. Without a saved look nothing changes. With one, its colors win over those of a stylesheet of the site's own under the same selectors.
 
 ## 4.0.0-alpha.5
 

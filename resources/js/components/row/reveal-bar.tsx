@@ -20,7 +20,7 @@ export const REVEAL_ROW = 'group relative hover:z-10 has-[:focus-visible]:z-10 h
 export const SHEET_TARGET = 'data-sheet-target';
 
 /** What a press must not start (the lens and the image menu a held finger raises would land on the sheet). */
-export const PRESS_ROW = 'pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] data-sheet-target:bg-selected/12';
+export const PRESS_ROW = 'pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] data-sheet-target:bg-tint/12';
 
 /**
  * The caller decides whether there is a bar at all: an empty frame over a row with no power over itself is the caller's mistake to avoid.

@@ -48,14 +48,14 @@ export function DiaryCommentRow({
     });
 
     return (
-        <li ref={row} id={`comment-${comment.id}`} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'scroll-mt-below-place-2 px-4 py-4 outline-none transition-colors duration-1000 motion-reduce:transition-none sm:px-5', highlighted && 'bg-selected/8 duration-0')}>
+        <li ref={row} id={`comment-${comment.id}`} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'scroll-mt-below-place-2 px-4 py-4 outline-none transition-colors duration-1000 motion-reduce:transition-none sm:px-5', highlighted && 'bg-tint/8 duration-0')}>
             {((reactions.onToggle !== undefined && reactions.chips.length === 0) || comment.deletable) && (
                 <RevealBar>
                     {/* With chips the add button stands at their end; two of the same name on one row would be one too many. */}
                     {reactions.onToggle !== undefined && reactions.chips.length === 0 && <ReactionAdd chips={reactions.chips} vocabulary={reactions.vocabulary} onPick={reactions.onToggle} />}
                     {comment.deletable && (
                         <Tip label={t('Delete')}>
-                            <button type="button" onClick={() => onDelete(comment.id)} className={cn(ICON_BUTTON, 'hover:bg-destructive/10 hover:text-destructive')}>
+                            <button type="button" onClick={() => onDelete(comment.id)} className={cn(ICON_BUTTON, 'hover:bg-destructive-tint/10 hover:text-destructive')}>
                                 <Trash2 className="size-4" aria-hidden />
                             </button>
                         </Tip>

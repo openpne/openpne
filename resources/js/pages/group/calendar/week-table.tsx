@@ -64,7 +64,7 @@ export function WeekTable({ weeks, month, label, items, selected, today, onSelec
                                             className={cn(
                                                 'flex h-full w-full flex-col items-stretch pt-1 pb-1.5 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                                                 rows.length === 0 ? 'min-h-11' : 'min-h-17 sm:min-h-24',
-                                                day === selected && 'bg-selected/10',
+                                                day === selected && 'bg-tint/10',
                                             )}
                                         >
                                             <span
@@ -106,7 +106,7 @@ function Bar({ item, week, at, faded }: { item: Item | null; week: string[]; at:
         <span
             className={cn(
                 'relative mb-0.5 block h-4 text-left text-2xs leading-4 whitespace-nowrap sm:h-5 sm:text-xs sm:leading-5',
-                item.eventId === null ? 'bg-secondary' : 'bg-selected/20',
+                item.eventId === null ? 'bg-secondary' : 'bg-tint/20',
                 faded && 'text-muted-foreground',
                 first && 'ml-0.5 rounded-l-sm',
                 item.end === week[at] && 'mr-0.5 rounded-r-sm',

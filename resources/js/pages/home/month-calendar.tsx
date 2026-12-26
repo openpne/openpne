@@ -25,7 +25,7 @@ const CHIPS = 3;
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
 const TONE: Record<Chip['tone'], string> = {
-    story: 'bg-selected/15',
+    story: 'bg-tint/15',
     talk: 'bg-secondary',
     name: 'text-muted-foreground',
 };
