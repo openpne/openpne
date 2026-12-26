@@ -84,6 +84,32 @@ How a part of OpenPNE works is in [`internals/`](internals): read the page for t
   copies into an empty database, unless the table is added to `SEEDED` there: put first rows in from the admin panel or with a command.
   Each step looks first whether it is done, so that an update cut off midway can be run again ([runtime.md](internals/runtime.md#migrations-and-maintenance-mode)).
 
+### Before you show what members wrote
+
+A page, a count, a ranking or a file of your own shows a member only what OpenPNE itself would show them. Do not write that rule
+again: ask the class that holds it, under `app/Features/`. The reader is the member signed in, never the one whose page it is.
+
+| What you show | One thing in hand | A list, a count or a total |
+| --- | --- | --- |
+| A diary | `Diary/DiaryAccess` | `Diary/DiaryVisibilityScope`: `apply` for one member's, `applyReadable` for everyone's |
+| A timeline post | `Timeline/TimelineAccess` | `Timeline/TimelineVisibilityScope`, for one member's |
+| Talk | `GroupTalk/GroupTalkAccess` | the same, asked of each group |
+| A topic, an event | `GroupTopic/GroupTopicAccess`, `GroupEvent/GroupEventAccess` | the same, asked of each group |
+| The group's calendar | `GroupCalendar/GroupCalendarAccess` | the same, asked of each group |
+| A direct message | `DirectMessage/DirectMessageAccess` | leave them out |
+| A profile | `Profile/Queries/ShowProfile` | `Member/Queries/VisibleSelfIntroductions` for the introductions |
+| A birthday, an age | `Profile/Queries/VisibleBirthday`, `Profile/Queries/VisibleAge` | the same, asked of each member |
+| A member's friends | `Friend/Queries/ListFriends` | |
+
+- A comment, a picture, a file or a poll is as open as what it hangs on: ask about that.
+- Narrow first, then count, sort or take the top ten. A number that includes a diary the reader may not open tells of it.
+- Do not keep one member's answer in a cache that another member reads.
+- The birth year tells the age, so it needs both answers.
+- A block is part of these answers. In a list of members that you make yourself, add `Block/BlockLookup`.
+
+Why the rules are these is in [feature-modules.md](internals/feature-modules.md#authorization-and-visibility). Try the page as a member who
+is no friend, as one who is blocked and as one outside the group.
+
 ## Try it
 
 In the repository, not on the server: a release's archive has no test tools, nor `php artisan tinker`.
