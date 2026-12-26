@@ -17,6 +17,9 @@ import { quotedBody } from '@/lib/quote';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
+import { KeptAttachments, useKeptFiles } from '@/pages/group/talk/keep/kept-attachments';
+import { KeptNote } from '@/pages/group/talk/keep/kept-note';
+import { useKept } from '@/pages/group/talk/keep/use-kept';
 import type { VisibilityOption } from './types';
 
 export default function DiaryNew({
@@ -31,9 +34,11 @@ export default function DiaryNew({
     const t = useT();
     const quoted = quotedBody(usePage().url);
     const format = initialComposeFormat(composeEditor, undefined);
+    const { kept, body: keptBody } = useKept('diary', format);
+    const keptFiles = useKeptFiles(kept);
     const { data, setData, post, errors, processing } = useForm({
         title: '',
-        body: quoted,
+        body: keptBody || quoted,
         visibility: defaultVisibility,
         images: [] as File[],
         poll: null as PollDraft | null,
@@ -64,6 +69,7 @@ export default function DiaryNew({
                     }}
                     className="space-y-4"
                 >
+                    {kept !== null && <KeptNote kept={kept} />}
                     <Field label={t('Title (optional)')} htmlFor="diary_title" error={errors.title}>
                         <Input id="diary_title" type="text" autoFocus={!hasCoarsePointer()} value={data.title} onChange={(e) => setData('title', e.target.value)} />
                     </Field>
@@ -92,7 +98,9 @@ export default function DiaryNew({
                         </Select>
                     </Field>
 
-                    <ImagesField id="diary_images" label={t('Attachments')} files={data.images} onChange={(files) => setData('images', files)} errors={errors} />
+                    {keptFiles.items.length > 0 && <KeptAttachments kept={keptFiles} files={data.images} onChange={(files) => setData('images', files)} />}
+
+                    <ImagesField shownElsewhere={keptFiles.has} id="diary_images" label={t('Attachments')} files={data.images} onChange={(files) => setData('images', files)} errors={errors} />
 
                     <PollField draft={data.poll} onChange={(poll) => setData('poll', poll)} errors={errors} />
 

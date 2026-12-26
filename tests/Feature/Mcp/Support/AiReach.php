@@ -249,6 +249,7 @@ final class AiReach
         'diary.update' => ['visibility' => WithoutAi::LeftToThePerson, 'format' => WithoutAi::PartOfAnother],
         // The form of a reply, whose sticker an edit does not read.
         'timeline.update' => ['sticker' => WithoutAi::PartOfAnother],
+        'group.topics.store' => ['talk_from' => 'first_talk_message_id', 'talk_to' => 'last_talk_message_id'],
         'group.topics.update' => ['format' => WithoutAi::PartOfAnother],
         'group.events.update' => ['format' => WithoutAi::PartOfAnother],
     ];
@@ -334,9 +335,9 @@ final class AiReach
         ],
         'diary' => ['id' => 'diaryId'],
         // authorId says it.
-        'talk message' => ['isOwn' => WithoutAi::PartOfAnother, 'calendarEntry' => 'calendarEntry'],
+        'talk message' => ['isOwn' => WithoutAi::PartOfAnother, 'calendarEntry' => 'calendarEntry', 'keptTopics' => 'keptTopics'],
         'timeline post' => ['id' => 'timelinePostId'],
-        'topic' => ['id' => 'topicId'],
+        'topic' => ['id' => 'topicId', 'talk' => 'talkMessageId'],
         'event' => ['id' => 'eventId'],
         'member' => [
             'name' => 'name',

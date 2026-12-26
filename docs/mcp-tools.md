@@ -1470,6 +1470,9 @@ Say something in a group talk room you belong to. The message is posted as you, 
     - `entryId` (integer)
     - `title` (string)
     - `day` (string): The first day it is on.
+  - `keptTopics` (array of objects): The topics made from a stretch of talk that ends with this message.
+    - `topicId` (integer)
+    - `title` (string)
   - `inReplyTo` (object or null)
     - `id` (integer)
     - `authorId` (integer or null)
@@ -1511,7 +1514,7 @@ Write a new post on the timeline, as you. Mind the audience: a post for all memb
 
 **Start a topic**
 
-Start a topic on the board of a group you belong to, as you. The group's members are notified. Some groups let only their administrator start one.
+Start a topic on the board of a group you belong to, as you. The group's members are notified. Some groups let only their administrator start one. A stretch of the group's talk can be kept this way: write it up and name its first and last message, and the topic and the talk then link to each other. Keep what others said in talk to a topic of the same group, whose readers are the same.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupTopic`
@@ -1522,6 +1525,8 @@ Start a topic on the board of a group you belong to, as you. The group's members
 - `title` (string, required): The title of the topic.
 - `body` (string, required): What it opens with.
 - `format` (string, optional, one of `plain`, `markdown`, default `plain`): How the body is read: plain leaves it as typed, markdown renders it.
+- `first_talk_message_id` (integer, optional, at least 1): The first message of the talk it was made from, by its id in read-talk-messages; the topic links to it. Goes with last_talk_message_id. Only while the site has talk.
+- `last_talk_message_id` (integer, optional, at least 1): The last one, which then names the topic; the same id for a single message.
 
 ### Answer
 
@@ -2358,6 +2363,9 @@ One page of a group talk room, oldest message first. Read the newest page, then 
     - `entryId` (integer)
     - `title` (string)
     - `day` (string): The first day it is on.
+  - `keptTopics` (array of objects): The topics made from a stretch of talk that ends with this message.
+    - `topicId` (integer)
+    - `title` (string)
   - `inReplyTo` (object or null)
     - `id` (integer)
     - `authorId` (integer or null)
@@ -2539,6 +2547,7 @@ One group board topic — its whole body as plain text and one page of its comme
       - `label` (string)
       - `count` (integer)
       - `mine` (boolean): Whether you chose it.
+  - `talkMessageId` (integer or null): The first message of the group's talk it was made from; null where it was not.
   - `commentCount` (integer)
   - `imageCount` (integer)
   - `fileCount` (integer)

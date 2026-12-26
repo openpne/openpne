@@ -2,6 +2,8 @@
 
 namespace App\Features\GroupTopic\Actions;
 
+use App\Features\GroupTalk\TalkReactionVersion;
+use App\Features\GroupTalk\TalkWriteLock;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionFailure;
@@ -29,7 +31,11 @@ class UpdateTopic
             throw new GroupTopicActionException(GroupTopicActionFailure::CannotEdit);
         }
 
-        $removedFiles = $this->images->compensating(function (callable $store) use ($topic, $data, $images, $poll): array {
+        $said = $topic->name === $data->name ? null : $topic->talkTo()->first();
+
+        $removedFiles = $this->images->compensating(function (callable $store) use ($topic, $data, $images, $poll, $said): array {
+            // Before the topic's own lock, as the deletion of a message goes on to the topics made of it.
+            $named = $said !== null && TalkWriteLock::hold($said);
             // Serialize concurrent edits of this topic: the free-slot read below and the inserts must
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
@@ -52,6 +58,9 @@ class UpdateTopic
             $topic->clearLinkCardIfBodyChanged();
             $topic->save();
             CreatePoll::in($topic, $poll);
+            if ($named) {
+                TalkReactionVersion::bump($said);
+            }
 
             // This topic's images only — an id from another topic is ignored — and their Files are
             // purged after commit.

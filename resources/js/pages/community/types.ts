@@ -113,6 +113,8 @@ export interface TopicDetail extends CarriesCards {
     createdAt: string;
     editedAt: string | null; // set by a name or body edit
     reactions: ReactionChip[];
+    /** Where in the group's talk it was made from. */
+    talk: { messageId: number; at: string } | null;
 }
 
 export interface TopicComment extends MaybeSticker {

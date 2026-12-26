@@ -25,7 +25,7 @@ class GroupTalkMessages
      *
      * @var list<string>
      */
-    public const WITH = ['author.avatar.file', 'mentions', 'images.file', 'linkCard.image', 'pictureSticker.file', 'calendarEntry:id,group_message_id,title,start_date,repeats,repeats_until,skipped_days'];
+    public const WITH = ['author.avatar.file', 'mentions', 'images.file', 'linkCard.image', 'pictureSticker.file', 'calendarEntry:id,group_message_id,title,start_date,repeats,repeats_until,skipped_days', 'keptTopics:id,talk_to_id,name'];
 
     public const CONTEXT = 10;
 
@@ -45,6 +45,18 @@ class GroupTalkMessages
         $page = $this->backwardsFrom($group, $cursor, $limit, inclusive: true);
 
         return new GroupTalkPage($page->messages, $page->hasOlder, hasNewer: $this->newerThan($group, $cursor)->exists());
+    }
+
+    /**
+     * Those of the named messages that are still there, as they read now.
+     *
+     * @param  list<int>  $ids
+     */
+    public function only(Group $group, array $ids): GroupTalkPage
+    {
+        $rows = $this->query($group)->whereKey(array_slice($ids, 0, self::PER_PAGE))->orderBy('created_at')->orderBy('id')->get();
+
+        return new GroupTalkPage($rows->toBase(), hasOlder: false, hasNewer: false);
     }
 
     public function after(Group $group, GroupTalkCursor $cursor): GroupTalkPage
