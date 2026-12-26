@@ -6,6 +6,7 @@ namespace Tests\Feature\Group\Listeners;
 
 use App\Features\Group\Actions\ApproveMember;
 use App\Features\Group\Actions\DeclinePendingMember;
+use App\Features\Group\Actions\DeleteGroup;
 use App\Features\Group\Actions\JoinGroup;
 use App\Features\Group\GroupRole;
 use App\Mail\Template\MailTemplate;
@@ -65,6 +66,20 @@ class NotifyJoinRequestApprovedTest extends TestCase
             $row->data,
         );
         $this->actingAs($applicant)->post("/notifications/{$row->getKey()}/open")->assertRedirect("/groups/{$group->getKey()}");
+    }
+
+    public function test_a_group_deleted_before_delivery_leaves_no_failed_job(): void
+    {
+        config(['queue.default' => 'database']);
+        [$group, $admin, , $applicant] = $this->requested();
+        DB::table('jobs')->delete();
+        app(ApproveMember::class)($admin, $group, $applicant);
+        app(DeleteGroup::class)->purge($group);
+
+        $this->artisan('queue:work', ['--stop-when-empty' => true]);
+
+        $this->assertDatabaseCount('failed_jobs', 0);
+        $this->assertDatabaseMissing('notifications', ['notifiable_id' => $applicant->getKey()]);
     }
 
     public function test_a_disabled_template_drops_the_mail_but_keeps_the_row(): void
