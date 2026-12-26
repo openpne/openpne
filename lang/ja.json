@@ -2219,6 +2219,7 @@
     "The event URL.": "イベントのURL。",
     "The field name cannot start with \"op_preset_\".": "識別名の先頭に「op_preset_」は使えません。",
     "The first post will appear here as soon as it is written.": "投稿があると、すぐにここに載ります",
+    "The formatting buttons could not be loaded. Your text is kept, and you can go on with Markdown.": "編集ツールを読み込めませんでした。書いた文章はそのままで、Markdownで続けられます。",
     "The given data was invalid.": "指定されたデータは無効でした。",
     "The header logo is set on the Theme page.": "ヘッダーのロゴは「テーマ」で設定します。",
     "The home URL.": "ホームURL。",

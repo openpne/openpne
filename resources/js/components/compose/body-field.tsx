@@ -1,4 +1,4 @@
-import { type CSSProperties, lazy, Suspense, useRef, useState } from 'react';
+import { type ComponentProps, type ComponentType, type CSSProperties, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { MarkdownPreview } from '@/components/markdown-preview';
 import { Field } from '@/components/ui/field';
@@ -23,7 +23,17 @@ import { cn } from '@/lib/utils';
 
 // Module scope + lazy: tiptap and its extensions ship in a separate chunk, loaded the first time any
 // compose form opens the rich editor and shared across all of them.
-const RichTextEditor = lazy(() => import('./rich-text-editor'));
+// It may be gone: an update of the site takes the files of the page that is open away. Left to throw, that would empty the
+// page with the text in it.
+const RichTextEditor = lazy<ComponentType<EditorProps>>(() => import('./rich-text-editor').catch(() => ({ default: EditorMissing })));
+
+type EditorProps = ComponentProps<typeof import('./rich-text-editor').default> & { onMissing: () => void };
+
+function EditorMissing({ onMissing }: EditorProps) {
+    useEffect(onMissing, [onMissing]);
+
+    return null;
+}
 
 /**
  * The label's row, then the field and what follows it. The row gap is wider than a plain field's because the
@@ -78,6 +88,12 @@ export function BodyField({
 
     // Set while the place of an editor still loading has the focus, which the editor then takes over.
     const awaited = useRef(false);
+    // The raw field stands in for an editor that could not be loaded, and takes over the focus it was to have.
+    const [missing, setMissing] = useState<{ focus: boolean } | null>(null);
+    const onMissing = useCallback(() => {
+        setMissing({ focus: awaited.current });
+        setMode('raw');
+    }, []);
 
     const errorId = error ? `${id}-error` : undefined;
 
@@ -118,6 +134,7 @@ export function BodyField({
         if (applied.format !== format) {
             onFormatChange?.(applied.format);
         }
+        setMissing(null);
         setMode(applied.mode);
         saveComposeEditor(next);
     };
@@ -184,6 +201,7 @@ export function BodyField({
                             rows={rows}
                             attachmentsId={attachmentsId}
                             awaited={awaited}
+                            onMissing={onMissing}
                             aria-required={required ? 'true' : undefined}
                             aria-invalid={error ? 'true' : undefined}
                             aria-describedby={errorId}
@@ -204,6 +222,7 @@ export function BodyField({
                 required={required}
                 rows={rows}
                 value={value}
+                autoFocus={missing?.focus}
                 onChange={(e) => onChange(e.target.value)}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={errorId}
@@ -211,6 +230,11 @@ export function BodyField({
             />
             {methodNode}
             {errorNode}
+            {missing && (
+                <p role="status" className="col-span-full text-sm text-muted-foreground">
+                    {t('The formatting buttons could not be loaded. Your text is kept, and you can go on with Markdown.')}
+                </p>
+            )}
             <div className="col-span-full min-w-0 empty:hidden">
                 <MarkdownPreview body={value} enabled={format === 'markdown'} />
             </div>
