@@ -6,18 +6,17 @@ namespace Tests\Concerns;
 
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\MigratedDatabase;
 
 /**
  * DatabaseMigrations, a second quicker on SQLite: the migrations run once in a process, and each test gets a
- * file of its own copied from what they made. The other engines migrate for every test as before.
+ * file of its own copied from the one they made. The other engines migrate for every test as before.
  */
 trait MigratesFromACopy
 {
     use DatabaseMigrations {
         runDatabaseMigrations as private migrateForThisTest;
     }
-
-    private static ?string $migratedCopy = null;
 
     public function runDatabaseMigrations(): void
     {
@@ -28,27 +27,34 @@ trait MigratesFromACopy
             return;
         }
 
-        if (self::$migratedCopy === null) {
+        if (MigratedDatabase::$file === null) {
+            $file = $this->newDatabase();
+            $this->connectTo($connection->getName(), $file);
             $this->refreshTestDatabase();
-            $copy = $this->newDatabasePath();
-            DB::statement('VACUUM INTO ?', [$copy]);
-            register_shutdown_function(static fn () => @unlink($copy));
-            self::$migratedCopy = $copy;
+            MigratedDatabase::$file = $file;
         }
 
-        $name = $connection->getName();
-        $file = $this->newDatabasePath();
-        // At the end of the process and not of the test, whose own clearing up may still ask the database.
-        register_shutdown_function(static fn () => @unlink($file));
-        copy(self::$migratedCopy, $file);
-        // Nothing here has to outlive the test, so nothing is waited for to reach the disk.
-        config(["database.connections.{$name}.database" => $file, "database.connections.{$name}.synchronous" => 'OFF']);
-        DB::purge($name);
-
+        $file = $this->newDatabase();
+        // Closed first, so that all of it is in the file.
+        DB::purge($connection->getName());
+        copy(MigratedDatabase::$file, $file);
+        $this->connectTo($connection->getName(), $file);
     }
 
-    private function newDatabasePath(): string
+    private function connectTo(string $connection, string $file): void
     {
-        return sys_get_temp_dir().'/openpne-migrated-'.getmypid().'-'.bin2hex(random_bytes(4)).'.sqlite';
+        // Nothing here has to outlive the process, so nothing is waited for to reach the disk.
+        config(["database.connections.{$connection}.database" => $file, "database.connections.{$connection}.synchronous" => 'OFF']);
+        DB::purge($connection);
+    }
+
+    private function newDatabase(): string
+    {
+        $file = sys_get_temp_dir().'/openpne-migrated-'.getmypid().'-'.bin2hex(random_bytes(4)).'.sqlite';
+        touch($file);
+        // At the end of the process and not of the test, whose own clearing up may still ask the database.
+        register_shutdown_function(static fn () => @unlink($file));
+
+        return $file;
     }
 }
