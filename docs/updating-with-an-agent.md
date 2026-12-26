@@ -11,6 +11,11 @@ To hand the job over, a person gives the agent this:
 > beside the site, not over it, and follow `docs/updating-with-an-agent.md` inside it. Keep the changes
 > made to this site's source.
 
+The newest release may be marked as a pre-release on GitHub, whose "latest" then names an older one or none: take the one at the top of the list.
+
+Before handing it over, know that an agent that runs commands on the server can read the site's database, and what it reads goes to the
+company that runs it. [Another way](ai-help-without-members-data.md#updating-or-changing-the-source) keeps it off the server.
+
 `OLD` is the version the site runs. Everything up to step 6 leaves the site running and unchanged.
 
 **Stop and ask the person** before you stop the site (step 6), when a change of the site and a change

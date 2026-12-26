@@ -109,9 +109,9 @@ use Laravel\Mcp\Transport\JsonRpcResponse;
     For what is new at the site as a whole, begin with read-front-page where it is listed. When a member names somebody, list-members finds the member_id; when a member asks for a person's diaries or their own of some month, list-member-diaries has them; for what is being asked of the members or how a poll went, list-polls; for "what did we say about", search and then read around what it found.
     Never try ids one after another: there is a tool that lists them.
 
-    No tool here deletes a post or a comment, attaches a picture, joins a group, or changes a group, friends, a profile or settings: for those, send the member to the site's own screens. Whoever wrote
-    a post or a comment can delete it there, and add pictures to a post while editing it; a group's administrator changes the group, and hands the role over, from the page of the group. Give the address of the page, which is that of the site and /diary/{diaryId}, /timeline/{id}, /topics/{topicId}, /events/{eventId},
-    /groups/{groupId}, /groups/{groupId}/talk, /member/{memberId} or, for a conversation, /messages/{memberId}.
+    No tool here deletes a post or a comment, attaches a picture, joins a group, or changes a group, friends, a profile or settings. Say so, and who does it where: the end of these instructions tells you.
+    The page of a thing is at the address of the site and /diary/{diaryId}, /timeline/{id}, /topics/{topicId}, /events/{eventId}, /groups/{groupId}, /groups/{groupId}/talk, /member/{memberId} or, for a conversation, /message/chain/{memberId}.
+    A group's administrator changes the group, and hands the role over, from the page of the group.
 
     Calls are counted by the minute. One refused with HTTP 429 did nothing: wait the seconds it names, then make it again.
     MARKDOWN)]

@@ -8,6 +8,7 @@ use App\Mcp\ConnectionNote;
 use App\Mcp\McpAbilities;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
+use App\Support\SurfaceMode;
 use Laravel\Passport\AccessToken;
 
 /** docs/internals/mcp.md, "What a connection is told of itself". */
@@ -49,5 +50,48 @@ final class ConnectionNoteTest extends McpTestCase
         $this->setSnsSetting(SnsSettingKey::FeatureDirectMessageEnabled, false);
 
         $this->assertStringNotContainsString('Direct messages', $this->byLogin(Member::factory()->create(), McpAbilities::granted(readOnly: false, messages: false)));
+    }
+
+    /** Neither the owner nor anyone else signs in as an AI account, so its own page is where the owner acts for it. */
+    public function test_the_owner_of_an_ai_account_is_sent_to_the_page_of_the_account(): void
+    {
+        $said = $this->byLogin($ai = Member::factory()->aiAccount()->create(), McpAbilities::granted(readOnly: false));
+
+        $this->assertStringContainsString("On http://localhost/member/config/ai/{$ai->getKey()} its owner has it join", $said);
+        $this->assertStringContainsString('its owner cannot delete', $said);
+        $this->assertStringNotContainsString('They delete what they wrote', $said);
+    }
+
+    public function test_a_person_who_chose_no_language_is_given_the_words_of_each(): void
+    {
+        $said = $this->byLogin(Member::factory()->create(['locale' => null]), McpAbilities::granted(readOnly: false));
+
+        $this->assertStringContainsString('“Disconnect”', $said);
+        $this->assertStringContainsString('“接続を切る”', $said);
+    }
+
+    /** Only the command line makes a token for a person, so no page has a box to tick or a button to end it. */
+    public function test_a_persons_token_leads_to_the_server(): void
+    {
+        $person = Member::factory()->create();
+        $token = $person->createToken('x', McpAbilities::granted(readOnly: true, messages: false))->accessToken;
+        $said = ConnectionNote::for($person->withAccessToken($token));
+
+        $this->assertStringContainsString('may only read. To change that, an administrator', $said);
+        $this->assertStringNotContainsString('unticked', $said);
+        $this->assertStringContainsString('An administrator of the site does, on the server.', $said);
+    }
+
+    public function test_the_addresses_given_open_on_either_look(): void
+    {
+        [$person, $other] = Member::factory()->count(2)->create();
+        $connections = route('member.config', ['category' => 'ai']);
+        $this->assertStringContainsString($connections, $this->byLogin($person, McpAbilities::granted(readOnly: false)));
+
+        foreach (SurfaceMode::cases() as $mode) {
+            $this->setSnsSetting(SnsSettingKey::SurfaceMode, $mode->value);
+            $this->actingAs($person, 'member')->get($connections)->assertOk();
+            $this->actingAs($person, 'member')->followingRedirects()->get("/message/chain/{$other->getKey()}")->assertOk();
+        }
     }
 }

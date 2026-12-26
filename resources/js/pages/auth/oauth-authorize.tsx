@@ -115,7 +115,7 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
                             checked={kind === 'ai'}
                             onChange={() => setKind('ai')}
                             label={t('As an AI account')}
-                            description={t('A separate account marked as AI takes part. Posts appear under its name, and its profile will name you as the owner. It takes part only in the %communities% you have it join, and cannot join events or vote.')}
+                            description={t('A separate account marked as AI takes part. Posts appear under its name, and its profile will name you as the owner. It takes part only in the %communities% it is put in, and cannot join events or vote.')}
                             ref={firstField}
                         />
                         {kind === 'ai' && (

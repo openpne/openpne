@@ -132,7 +132,8 @@ From here on, the commands without `sudo` are run in that shell, as `www-data`, 
 ### Either: from the release's archive
 
 As the site user, download the [release](https://github.com/openpne/openpne/releases), check it and
-unpack it (`4.0.0-alpha.N` stands for its version in every line; the `.zip` does as well):
+unpack it (`4.0.0-alpha.N` stands for its version in every line; the `.zip` does as well). Take the one at the top of the list, although
+GitHub marks it as a pre-release:
 
 ```bash
 cd /srv/openpne
@@ -791,7 +792,11 @@ the role, in the admin panel's member list or with `php artisan openpne:admin:gr
 
 ## After the install
 
-Go through [Keep the site safe](#keep-the-site-safe) before the first members come.
+Go through [Keep the site safe](#keep-the-site-safe) before the first members come. If an AI helped on the server,
+[take its access away](ai-help-without-members-data.md#installing) first: from then on it could read what members write.
+
+- **When something does not work**, `php artisan openpne:check` says what the site lacks. To ask an AI, or anyone else, give them the output of
+  `php artisan openpne:report` instead, which leaves out what members wrote and the site's addresses; a log does not.
 
 - **A member who can use neither their password nor their mailbox** cannot reset the password by mail.
   Once you are sure who is asking, `php artisan openpne:member:change-email <id or current address> <new address>`
@@ -888,7 +893,7 @@ on the same Redis, the trial would take the running site's mails and lose them.
 
 ## Let AI apps sign in
 
-A member can connect the AI they use to the site, from "Connect your AI" in their settings. The AI signs in with
+This is about members' own AI. Nothing needs switching on: a member can connect the AI they use to the site, from "Connect your AI" in their settings. The AI signs in with
 their consent, which takes a pair of keys in `storage/`. `openpne:install` and `openpne:setup` make them. A site
 installed before they did, or one where they could not be made, has them made by hand, and `openpne:check` says so while
 they are missing. Run it as the account the site runs as, since only their owner can read them:
@@ -899,7 +904,8 @@ php artisan optimize        # only where the site uses it
 ```
 
 Until then members are not offered the setting. Members of a site without the keys can still give an AI account an access
-token. To offer no AI connection at all, switch off "MCP server" in the admin panel (*Settings → Features*). An AI that
+token. What an AI reads is sent to the service it runs on, other members' posts included, as the page of the consent says. AI accounts, which take part
+under a name of their own, are off on a new site (*Settings → AI account settings*). To offer no AI connection at all, switch off "MCP server" in the admin panel (*Settings → Feature settings*). An AI that
 runs on a service of its maker's reaches only a site that is open to the internet.
 
 To have an AI help with the site itself without it reading what members write, see
