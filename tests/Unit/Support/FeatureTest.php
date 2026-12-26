@@ -48,7 +48,7 @@ class FeatureTest extends TestCase
         $this->assertSame(['diary.'], Feature::Diary->routeNamePrefixes());
         $this->assertSame(['group.'], Feature::Group->routeNamePrefixes());
         $this->assertSame(['group.topics.'], Feature::GroupTopic->routeNamePrefixes());
-        $this->assertSame(['group.talk.'], Feature::GroupTalk->routeNamePrefixes());
+        $this->assertSame(['group.talk.', 'admin.talk_imports.'], Feature::GroupTalk->routeNamePrefixes());
     }
 
     public function test_a_route_name_resolves_to_the_unit_that_owns_it(): void

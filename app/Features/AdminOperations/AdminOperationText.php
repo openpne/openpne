@@ -70,6 +70,9 @@ final class AdminOperationText
             AdminOperationType::GroupMadeDefault => __('Made %community% ":name" one that new members start out in', ['name' => $name]),
             AdminOperationType::GroupUnmadeDefault => __('Made %community% ":name" no longer one that new members start out in', ['name' => $name]),
             AdminOperationType::GroupMembersAdded => __('Added every member to %community% ":name" (added: :count)', ['name' => $name, 'count' => $count]),
+            AdminOperationType::TalkImported => __('Imported a conversation from :source into %community% ":name"', ['source' => $details['source'] ?? '', 'name' => $name]),
+            AdminOperationType::ImportedAuthorLinked => __('Made imported messages those of :member', ['member' => $member ?? '']),
+            AdminOperationType::ImportedAuthorUnlinked => __('Took imported messages back from :member', ['member' => $member ?? '']),
             AdminOperationType::SettingsChanged => ($screen = self::screen($details['screen'] ?? null)) === null
                 ? __('Changed settings')
                 : __('Changed ":screen"', ['screen' => $screen]),

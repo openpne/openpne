@@ -46,7 +46,7 @@ class McpTalkSerializer
             'sticker' => StickerKind::of($message)?->value,
             'poll' => McpPollSerializer::of($message, $viewer),
             'authorId' => $message->author?->getKey(),
-            'authorName' => $message->author?->name,
+            'authorName' => $message->speakerName(),
             'authorIsAi' => (bool) $message->author?->isAiAccount(),
             'createdAt' => CarbonImmutable::instance($message->created_at)->toIso8601String(),
             'editedAt' => $message->edited_at?->toIso8601String(),

@@ -14,7 +14,7 @@
     @include('timeline._mention-draft')
     @if ($replyTo !== null)
         <input type="hidden" name="reply_to_message_id" value="{{ $replyTo->getKey() }}">
-        <p class="timeline-post-reply-to">{{ __('Replying to :name', ['name' => \App\Features\Member\MemberDisplayName::of($replyTo->author) ?? __('%Withdrawn_member%')]) }} <a href="{{ route('group.talk.show', $group) }}#timeline-textarea">{{ __('Cancel') }}</a></p>
+        <p class="timeline-post-reply-to">{{ __('Replying to :name', ['name' => \App\Features\Member\MemberDisplayName::of($replyTo->author) ?? $replyTo->speakerName() ?? __('%Withdrawn_member%')]) }} <a href="{{ route('group.talk.show', $group) }}#timeline-textarea">{{ __('Cancel') }}</a></p>
     @endif
     <div class="timeline-postform well">
         <textarea id="timeline-textarea" name="body" class="input-xlarge" rows="1" placeholder="{{ __('What are you doing?') }}" aria-label="{{ __('Message') }}">{{ old('body') }}</textarea>

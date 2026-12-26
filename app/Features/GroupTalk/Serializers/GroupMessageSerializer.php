@@ -5,7 +5,6 @@ namespace App\Features\GroupTalk\Serializers;
 use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\GroupTalkPage;
 use App\Features\GroupTalk\GroupTalkPermissions;
-use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
 use App\Files\FileOwners;
@@ -16,7 +15,6 @@ use App\Models\GroupCalendarEntry;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageImage;
 use App\Models\GroupMessageMention;
-use App\Models\Member;
 use App\Support\ChatPreview;
 use App\Support\Feature;
 use App\Support\SearchExcerpt;
@@ -50,7 +48,7 @@ class GroupMessageSerializer
             'createdAt' => self::instant($message->created_at),
             'editedAt' => $message->edited_at === null ? null : self::instant($message->edited_at),
             'cursor' => (string) GroupTalkCursor::of($message),
-            'author' => self::author($message->author),
+            'author' => $message->speaker(),
             'mentions' => self::mentions($message),
             'images' => PostAttachments::partition($message->images)['images']->map([self::class, 'image'])->values()->all(),
             'files' => PostAttachments::partition($message->images)['files']->map([AttachmentShape::class, 'of'])->values()->all(),
@@ -95,7 +93,7 @@ class GroupMessageSerializer
             'deleted' => false,
             'id' => $parent->getKey(),
             'cursor' => (string) GroupTalkCursor::of($parent),
-            'author' => self::author($parent->author),
+            'author' => $parent->speaker(),
             'excerpt' => ChatPreview::lineOrImages([$parent->body], $parentPictures->isNotEmpty(), $parent->images->isNotEmpty()),
             'thumbnailUrl' => $parentPictures->first()?->file?->thumbnailUrl(120, 120, square: true),
         ];
@@ -147,7 +145,7 @@ class GroupMessageSerializer
             'id' => $message->getKey(),
             'excerpt' => SearchExcerpt::of($message->body, $terms),
             'createdAt' => self::instant($message->created_at),
-            'author' => self::author($message->author),
+            'author' => $message->speaker(),
         ];
     }
 
@@ -199,11 +197,5 @@ class GroupMessageSerializer
         if ($message?->images->isNotEmpty()) {
             app(FileOwners::class)->note($message);
         }
-    }
-
-    /** @return array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null */
-    private static function author(?Member $member): ?array
-    {
-        return $member === null ? null : MemberRefSerializer::ref($member);
     }
 }

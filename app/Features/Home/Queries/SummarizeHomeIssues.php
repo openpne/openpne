@@ -180,7 +180,7 @@ final class SummarizeHomeIssues
         $groups = [...$talk->map(fn (TalkStretch $stretch): Model => $stretch->group)->all(), ...$named->flatMap(fn (HomeIssueSummary $summary): array => $summary->newGroups)->all()];
         EloquentCollection::make($groups)->unique()->load('image');
 
-        EloquentCollection::make($said->all())->load('author');
+        EloquentCollection::make($said->all())->load(['author', 'importedAuthor']);
         $faces = [...$said->map(fn (GroupMessage $message): ?Member => $message->author)->filter()->all(), ...$named->flatMap(fn (HomeIssueSummary $summary): array => $summary->newcomers)->all()];
         // Not deduplicated: a newcomer who spoke last is one row read twice, and each instance is drawn.
         EloquentCollection::make($faces)->load('avatar.file');

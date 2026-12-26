@@ -101,7 +101,9 @@ class McpHomeSerializer
                 'id' => $message['id'],
                 'body' => $message['body'],
                 'imageCount' => count($message['images']),
-                'author' => $message['author'] === null ? null : self::person($message['author']),
+                // A name from an import has a negative id, and no member behind it.
+                'author' => $message['author'] === null || $message['author']['id'] < 1 ? null : self::person($message['author']),
+                'authorName' => $message['author']['name'] ?? null,
                 'createdAt' => $message['createdAt'],
             ], $burst['messages']),
         ];
@@ -162,6 +164,7 @@ class McpHomeSerializer
                     'body' => $schema->string()->required(),
                     'imageCount' => $schema->integer()->required(),
                     'author' => $person()->nullable()->required(),
+                    'authorName' => $schema->string()->nullable()->required()->description('Also given for a message imported from another service, whose author is no member here.'),
                     'createdAt' => $schema->string()->required(),
                 ]))->required(),
             ]))->required()->description('The groups talked in most, each with the end of what was said.'),

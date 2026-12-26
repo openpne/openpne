@@ -187,7 +187,7 @@ class GroupTalkController extends Controller
             return null;
         }
 
-        return GroupMessage::query()->where('group_id', $group->getKey())->with('author')->find((int) $id);
+        return GroupMessage::query()->where('group_id', $group->getKey())->with(['author', 'importedAuthor'])->find((int) $id);
     }
 
     /**
@@ -471,7 +471,7 @@ class GroupTalkController extends Controller
 
         $this->markLocalNavGroup($group);
 
-        return view('group-talk.delete', ['group' => $group, 'message' => $message->load('author.avatar.file', 'mentions', 'images.file', 'pictureSticker.file')]);
+        return view('group-talk.delete', ['group' => $group, 'message' => $message->load('author.avatar.file', 'importedAuthor', 'mentions', 'images.file', 'pictureSticker.file')]);
     }
 
     public function delete(Request $request, Group $group, GroupMessage $message, DeleteGroupMessage $action): JsonResponse|RedirectResponse

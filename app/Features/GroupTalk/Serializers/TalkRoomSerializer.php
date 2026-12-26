@@ -27,7 +27,7 @@ class TalkRoomSerializer
                 'body' => ChatPreview::lineOrImages([$latest->body], (bool) $latest->pictures_exists, (bool) $latest->images_exists),
                 // The preview carries no member reference, so the AI fact travels beside the name
                 // rather than inside it.
-                'authorName' => $latest->author?->name,
+                'authorName' => $latest->speakerName(),
                 'authorIsAi' => (bool) $latest->author?->isAiAccount(),
                 'createdAt' => $latest->created_at->toIso8601String(),
             ],

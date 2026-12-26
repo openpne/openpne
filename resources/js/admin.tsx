@@ -27,6 +27,7 @@ import ProposalsPage from '@/admin/pages/proposals';
 import ReactionFormPage from '@/admin/pages/reaction-form';
 import SettingsPage from '@/admin/pages/settings';
 import StickerFormPage from '@/admin/pages/sticker-form';
+import TalkImportsPage from '@/admin/pages/talk-imports';
 import ThemeSettingsPage from '@/admin/pages/theme-settings';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -68,6 +69,7 @@ const pages = {
     'profile-form': ProfileFormPage,
     'reaction-form': ReactionFormPage,
     'sticker-form': StickerFormPage,
+    'talk-imports': TalkImportsPage,
 };
 
 installUnsavedGuard(router);

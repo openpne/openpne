@@ -52,6 +52,7 @@ final class InstantColumns
         'groups' => ['created_at', 'updated_at'],
         'home_issue_items' => ['created_at', 'updated_at'],
         'home_issues' => ['window_start', 'published_at', 'created_at', 'updated_at'],
+        'imported_authors' => ['linked_at', 'created_at', 'updated_at'],
         'invite_links' => ['expires_at', 'created_at'],
         'link_cards' => ['fetched_at', 'expires_at', 'next_attempt_at', 'created_at', 'updated_at'],
         'mail_template_translations' => ['created_at', 'updated_at'],
@@ -85,6 +86,7 @@ final class InstantColumns
         'second_factor_undos' => ['created_at'],
         'site_reactions' => ['created_at', 'updated_at'],
         'stickers' => ['created_at', 'updated_at'],
+        'talk_imports' => ['created_at', 'updated_at'],
         'timeline_posts' => ['created_at', 'updated_at', 'link_card_synced_at', 'edited_at'],
     ];
 

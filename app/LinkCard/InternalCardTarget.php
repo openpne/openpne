@@ -99,7 +99,7 @@ enum InternalCardTarget: string
             self::TimelinePost => TimelinePost::with(['member', 'parent.member', 'images.file'])->findMany($ids),
             self::Group => Group::with('image')->findMany($ids),
             self::Member => Member::with('avatar.file')->findMany($ids),
-            self::TalkMessage => GroupMessage::with(['group', 'author', 'images.file'])->findMany($ids),
+            self::TalkMessage => GroupMessage::with(['group', 'author', 'importedAuthor', 'images.file'])->findMany($ids),
             self::Poll => Poll::with(PollReader::withPosts())->findMany($ids),
         };
     }
@@ -212,7 +212,7 @@ enum InternalCardTarget: string
                 'image' => $record->avatar?->file,
             ],
             self::TalkMessage => [
-                'title' => __('Message from :name', ['name' => $record->author?->name ?? __('%Withdrawn_member%')]),
+                'title' => __('Message from :name', ['name' => $record->speakerName() ?? __('%Withdrawn_member%')]),
                 // The same line every list previews a message by, so a card of a message and the
                 // room row above it read alike.
                 'description' => ChatPreview::lineOrImages([$record->body], self::firstImage($record) !== null, $record->images->isNotEmpty()),

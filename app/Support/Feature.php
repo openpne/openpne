@@ -126,7 +126,7 @@ enum Feature: string
             self::Group => ['group.'],
             self::GroupTopic => ['group.topics.'],
             self::GroupEvent => ['group.events.'],
-            self::GroupTalk => ['group.talk.'],
+            self::GroupTalk => ['group.talk.', 'admin.talk_imports.'],
             self::GroupCalendar => ['group.calendar.'],
             self::Friend => ['friend.'],
             // The `/mcp` routes come from the package unnamed and carry the gate by hand (routes/ai.php);

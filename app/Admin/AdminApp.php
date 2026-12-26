@@ -9,6 +9,7 @@ use App\Admin\Content\ContentScreen;
 use App\Admin\Dashboard\Dashboard;
 use App\Admin\Files\FileListScreen;
 use App\Admin\Groups\GroupListScreen;
+use App\Admin\Imports\ImportScreen;
 use App\Admin\Items\ItemsScreen;
 use App\Admin\Look\LookScreen;
 use App\Admin\Mail\MailTemplateSettings;
@@ -37,6 +38,7 @@ final class AdminApp
         ContentScreen::class,
         FileListScreen::class,
         GroupListScreen::class,
+        ImportScreen::class,
         ProposalsScreen::class,
         OperationHistoryScreen::class,
         ...self::ITEMS,

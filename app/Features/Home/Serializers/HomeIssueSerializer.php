@@ -142,13 +142,11 @@ final class HomeIssueSerializer
     private static function item(Diary|TimelinePost|GroupTopic|GroupEvent|TalkStretch $item): array
     {
         if ($item instanceof TalkStretch) {
-            $author = $item->last->author;
-
             return [
                 'kind' => 'talk',
                 'href' => "/groups/{$item->group->getKey()}/talk?m={$item->last->getKey()}",
                 'group' => self::scope($item->group),
-                'speaker' => $author === null ? null : MemberRefSerializer::ref($author),
+                'speaker' => $item->last->speaker(),
                 // The picture that came through the gate, never the row's own word that it has one.
                 'line' => ChatPreview::lineOrImages([(string) $item->last->body], $item->picture !== null),
                 'count' => $item->count,

@@ -371,12 +371,12 @@ export function TalkMessageRow({
                     ) : (
                         <>
                             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                {author ? (
+                                {author && author.id > 0 ? (
                                     <Link href={`/member/${author.id}`} className="truncate text-link hover:underline">
                                         {author.name}
                                     </Link>
                                 ) : (
-                                    <span className="truncate">{t('%Withdrawn_member%')}</span>
+                                    <span className="truncate">{author?.name ?? t('%Withdrawn_member%')}</span>
                                 )}
                                 <AiChip isAi={author?.isAi ?? false} />
                                 <Timestamp at={message.createdAt} preset="clockTime" className="shrink-0" />

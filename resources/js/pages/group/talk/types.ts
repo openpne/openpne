@@ -14,7 +14,8 @@ export type TalkReplyReference =
     | { deleted: true };
 
 export interface TalkMessage extends ChatStreamRow, MaybeSticker {
-    author: MemberRef | null; // null → the author has withdrawn from the SNS
+    /** Null once the author has withdrawn. A negative id is a name from an import, with no member behind it. */
+    author: MemberRef | null;
     /** @mention ranges over the body, ascending and non-overlapping. Talk parses no hashtags. */
     mentions: MentionEntity[];
     /** Attached images in slot order — up to MAX_POST_IMAGES from the composer, N from migrated content. */

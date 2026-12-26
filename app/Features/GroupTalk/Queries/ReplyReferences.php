@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
 class ReplyReferences
 {
     /** @var list<string> */
-    public const WITH = ['author.avatar.file', 'images.file'];
+    public const WITH = ['author.avatar.file', 'importedAuthor', 'images.file'];
 
     /**
      * @param  Collection<int, GroupMessage>  $messages

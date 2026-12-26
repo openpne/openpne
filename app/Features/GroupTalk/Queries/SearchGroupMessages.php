@@ -43,6 +43,6 @@ class SearchGroupMessages
             },
         );
 
-        return SearchWindow::hydrate($page, GroupMessage::query()->with('author.avatar.file'));
+        return SearchWindow::hydrate($page, GroupMessage::query()->with(['author.avatar.file', 'importedAuthor']));
     }
 }

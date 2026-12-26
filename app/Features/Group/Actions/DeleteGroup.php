@@ -12,6 +12,7 @@ use App\Models\GroupEventComment;
 use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
+use App\Models\ImportedAuthor;
 use App\Models\Member;
 use Closure;
 use Illuminate\Support\Facades\DB;
@@ -97,5 +98,7 @@ class DeleteGroup
         }, attempts: 3);
 
         BoardSweep::files($fileIds);
+        // Names of people who may never have joined the site go with the last of their words.
+        ImportedAuthor::query()->whereDoesntHave('messages')->delete();
     }
 }

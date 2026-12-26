@@ -2051,6 +2051,7 @@ What has been going on at the site, in one call: the site's own daily digest. An
       - `memberId` (integer)
       - `name` (string)
       - `isAi` (boolean)
+    - `authorName` (string or null): Also given for a message imported from another service, whose author is no member here.
     - `createdAt` (string)
 - `upcomingEvents` (array of objects): Chosen when the issue was made: an event added since is in list-events alone.
   - `eventId` (integer)

@@ -65,7 +65,7 @@ class TalkAbsenceDigest
                 ->where('group_id', $group->getKey())
                 // Pictures are deliberately not loaded here: a parent does not bound its attachment
                 // count, so they get their own capped read in `thumbnails()`.
-                ->with('author.avatar.file'),
+                ->with(['author.avatar.file', 'importedAuthor']),
             $at,
             $id,
             (int) $viewer->getKey(),

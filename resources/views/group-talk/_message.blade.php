@@ -12,7 +12,7 @@
         @if ($author)
             <a href="{{ route('member.profile.show', $author) }}" title="{{ $author->name }}"><x-classic.image :file="$author->avatarFile()" :size="48" :alt="$author->name" /></a>
         @else
-            <x-classic.image :file="null" :size="48" :alt="__('%Withdrawn_member%')" />
+            <x-classic.image :file="null" :size="48" :alt="$message->speakerName() ?? __('%Withdrawn_member%')" />
         @endif
     </div>
     <div class="timeline-post-content">
@@ -20,7 +20,7 @@
             @if ($author)
                 <a class="screen-name" href="{{ route('member.profile.show', $author) }}">{{ $author->name }}</a><x-classic.ai-mark :is-ai="$author->isAiAccount()" />
             @else
-                <span class="screen-name">{{ __('%Withdrawn_member%') }}</span>
+                <span class="screen-name">{{ $message->speakerName() ?? __('%Withdrawn_member%') }}</span>
             @endif
         </div>
         <div class="timeline-post-body" id="timeline-post-body-{{ $message->getKey() }}"><x-group-talk-body :message="$message" /></div>
@@ -35,7 +35,7 @@
             @php($parent = $parents[(int) $message->in_reply_to_id] ?? null)
             <div class="timeline-post-control timeline-post-reply-to">
                 @if ($parent)
-                    &gt; <a href="{{ route('group.talk.show', ['group' => $message->group_id, 'm' => $parent->getKey()]) }}#timeline-{{ $parent->getKey() }}">{{ \App\Features\Member\MemberDisplayName::of($parent->author) ?? __('%Withdrawn_member%') }}: {{ \Illuminate\Support\Str::limit($parent->body, 40) }}</a>
+                    &gt; <a href="{{ route('group.talk.show', ['group' => $message->group_id, 'm' => $parent->getKey()]) }}#timeline-{{ $parent->getKey() }}">{{ \App\Features\Member\MemberDisplayName::of($parent->author) ?? $parent->speakerName() ?? __('%Withdrawn_member%') }}: {{ \Illuminate\Support\Str::limit($parent->body, 40) }}</a>
                 @else
                     &gt; {{ __('Deleted message') }}
                 @endif

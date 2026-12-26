@@ -6,7 +6,6 @@ namespace App\Features\GroupTalk\Queries;
 
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
-use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Files\FileOwners;
 use App\Files\PostAttachments;
 use App\Models\Group;
@@ -53,7 +52,7 @@ final class TalkSampleDigest
         return $this->window($group, $since, $until)
             // Pictures are deliberately not loaded here: a parent does not bound its attachment
             // count, so they get their own capped read in `thumbnails()`.
-            ->with('author.avatar.file')
+            ->with(['author.avatar.file', 'importedAuthor'])
             ->limit($limit)
             ->get();
     }
@@ -103,7 +102,7 @@ final class TalkSampleDigest
         }
 
         EloquentCollection::make(collect($tails)->flatMap(fn (array $tail): Collection => $tail['messages']))
-            ->load(['author.avatar.file', 'images.file', 'mentions']);
+            ->load(['author.avatar.file', 'importedAuthor', 'images.file', 'mentions']);
 
         return $tails;
     }
@@ -120,7 +119,7 @@ final class TalkSampleDigest
         return $messages
             ->map(fn (GroupMessage $message): array => [
                 'id' => (int) $message->getKey(),
-                'author' => $message->author === null ? null : MemberRefSerializer::ref($message->author),
+                'author' => $message->speaker(),
                 'body' => (string) $message->body,
                 'mentions' => GroupMessageSerializer::mentions($message),
                 'createdAt' => GroupMessageSerializer::instant($message->created_at),
@@ -211,18 +210,16 @@ final class TalkSampleDigest
      */
     public function participants(Collection $sample): array
     {
-        /** @var array<int, array{author: Member, said: int}> $spoke keyed by member id, in first-appearance order */
+        /** @var array<int, array{author: GroupMessage, said: int}> $spoke one message of each, keyed by who said it, in first-appearance order */
         $spoke = [];
 
         foreach ($sample as $message) {
-            $author = $message->author;
-
-            if ($author === null) {
+            if ($message->speakerName() === null) {
                 continue;
             }
 
-            $id = (int) $author->getKey();
-            $spoke[$id] ??= ['author' => $author, 'said' => 0];
+            $id = $message->author === null ? -(int) $message->imported_author_id : (int) $message->member_id;
+            $spoke[$id] ??= ['author' => $message, 'said' => 0];
             $spoke[$id]['said']++;
         }
 
@@ -231,7 +228,7 @@ final class TalkSampleDigest
         uasort($spoke, fn (array $a, array $b): int => $b['said'] <=> $a['said']);
 
         return array_map(
-            fn (array $entry): array => MemberRefSerializer::ref($entry['author']),
+            fn (array $entry): array => $entry['author']->speaker(),
             array_slice(array_values($spoke), 0, self::PARTICIPANTS),
         );
     }

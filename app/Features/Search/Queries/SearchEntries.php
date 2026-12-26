@@ -127,7 +127,7 @@ class SearchEntries
             SearchKind::Topic => GroupTopic::query()->with('group.image')->withCount('comments'),
             SearchKind::Event => GroupEvent::query()->with('group.image')->withCount(['comments', 'participants']),
             SearchKind::Group => Group::query()->with(['category', 'image'])->withCount('members'),
-            SearchKind::Talk => GroupMessage::query()->with(['author.avatar.file', 'group']),
+            SearchKind::Talk => GroupMessage::query()->with(['author.avatar.file', 'importedAuthor', 'group']),
         };
     }
 }

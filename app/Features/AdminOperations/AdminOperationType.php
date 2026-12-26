@@ -34,6 +34,9 @@ enum AdminOperationType: string
     case GroupMadeDefault = 'group.made_default';
     case GroupUnmadeDefault = 'group.unmade_default';
     case GroupMembersAdded = 'group.members_added';
+    case TalkImported = 'talk.imported';
+    case ImportedAuthorLinked = 'talk.imported_author_linked';
+    case ImportedAuthorUnlinked = 'talk.imported_author_unlinked';
 
     case SettingsChanged = 'settings.changed';
     case ItemCreated = 'item.created';
@@ -51,7 +54,7 @@ enum AdminOperationType: string
             self::InvitationLinkPrinted, self::InvitationsRevoked, self::InviteLinkStopped => AdminOperationCategory::Members,
             self::ContentDeleted, self::FilesDeleted, self::FileUploaded, self::ParticipantRemoved,
             self::GroupUpdated, self::GroupMadeDefault, self::GroupUnmadeDefault,
-            self::GroupMembersAdded => AdminOperationCategory::Content,
+            self::GroupMembersAdded, self::TalkImported, self::ImportedAuthorLinked, self::ImportedAuthorUnlinked => AdminOperationCategory::Content,
             self::SettingsChanged, self::ItemCreated, self::ItemUpdated, self::ItemDeleted,
             self::ItemsReordered => AdminOperationCategory::Settings,
         };
