@@ -6,16 +6,16 @@ namespace Tests\Feature\Console;
 
 use App\Database\NeedsTheSiteDown;
 use App\Database\RunsAfterTheSwitch;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 class MigrateBeforeSwitchCommandTest extends TestCase
 {
     // Not RefreshDatabase: the DDL commits on MySQL.
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     private string $directory;
 

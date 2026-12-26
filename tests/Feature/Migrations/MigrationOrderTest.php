@@ -6,8 +6,8 @@ namespace Tests\Feature\Migrations;
 
 use App\Database\RunsAfterTheSwitch;
 use Illuminate\Database\Migrations\Migrator;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /**
@@ -17,7 +17,7 @@ use Tests\TestCase;
 class MigrationOrderTest extends TestCase
 {
     // Not RefreshDatabase: the DDL commits on MySQL.
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     public function test_the_marked_migrations_can_all_run_last(): void
     {

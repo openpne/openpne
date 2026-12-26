@@ -156,7 +156,7 @@ class BroadcastCommentToCoCommentersTest extends TestCase
 
         $comment = $this->postComment();
         $this->topic->comments()->whereKey($comment->getKey())->delete();
-        $this->artisan('queue:work', ['--stop-when-empty' => true, '--memory' => 1024]);
+        $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 1024]);
 
         $this->assertDatabaseCount('failed_jobs', 0);
         $this->assertDatabaseCount('jobs', 0);
