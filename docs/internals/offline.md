@@ -69,6 +69,10 @@ eighty small queries for all pages together. A log that gives each change a numb
 place. It saves about a fifth of the time of one short request, and everything that writes has to tell it,
 also deletions made by the database itself. Where one place forgets, what was deleted stays on the device.
 
+A few pages have no stamp and are read each time while they are among those the member opened last: the lists
+of past issues and the review of a year, which is not kept before the member opens it. So is a home of
+digests (`ModernHome::WhatsNew`).
+
 A time is stored by the second. A row of the last two seconds is therefore told as changed once more at the
 next refresh.
 

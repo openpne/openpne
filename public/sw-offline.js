@@ -68,6 +68,8 @@ const roomName = (id) => `room:${id}`;
 const pageName = (url) => `page:${url.pathname}${url.search}`;
 /** What a member reads. Settings, forms and searches are asked of the site or not shown at all. */
 const READ_PAGES = /^\/($|home\/(issues|latest|\d{4}(\/\d+){0,2})$|dashboard$|notifications$|(diary\/)(\d+|list|listFriend)$|(topics|events|timeline|messages)(\/\d+)?$|calendar$|friend\/list$|member\/\d+$|groups\/(mine|recent|\d+(\/(topics|events|calendar|photos))?)$)/;
+/** The posts of a whole year. The site has no stamp for it, so it is kept only for a member who opened it. */
+const YEAR = /^\/home\/\d{4}$/;
 const TAKES_AWAY = /\/(delete|update|edit|quit|unlink|bulk|withdrawn|deleteComplete|delete\w+Message|add|remove|drop|cancel|profile|profile-visibility|withdrawal|linkCardVisibility)(\/|$)/;
 const WITHDRAWAL = '/member/config/withdrawal';
 let withdrawingAt = 0;
@@ -526,7 +528,7 @@ async function readShell(memberId, startedAt) {
 /** Beside what the site names by itself: what the kept home leads to, and the pages the member opened last. */
 async function namedHere() {
     const home = await kept('page:/');
-    const linked = home === undefined ? [] : linksIn(home.props).filter((address) => READ_PAGES.test(address) && address !== '/');
+    const linked = home === undefined ? [] : linksIn(home.props).filter((address) => READ_PAGES.test(address) && address !== '/' && !YEAR.test(address));
     const names = (await store('kept', 'readonly', (rows) => rows.getAllKeys())).filter((name) => name.startsWith('page:') && name !== 'page:/');
     const opened = (await Promise.all(names.map(async (name) => [name.slice(5), (await kept(name))?.openedAt ?? 0]))).filter(([, at]) => at > 0).sort(([, a], [, b]) => b - a).slice(0, KEPT_OPENED);
     return [...new Set([...linked, ...opened.map(([address]) => address)])];
