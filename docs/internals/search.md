@@ -101,7 +101,7 @@ left. Both ends do a part of it:
 
 - A request that carries a cursor reads window after window until its page is full, the end is reached, or a
   second has passed ([`ReadOn`](../../app/Features/Search/Queries/ReadOn.php)). The first request of a search
-  still reads one window alone.
+  still reads one window alone. A page Back restores reads on until it has the rows it held.
 - The page asks again by itself while a request brings no row (`found` of
   [`LoadOlder`](../../resources/js/components/load-older.tsx)), and shows how far back it has come. Stop ends it
   after the request under way. An answer that leaves the cursor where it was brought no page: the site was

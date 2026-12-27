@@ -10,6 +10,7 @@ use App\Features\Diary\DiaryVisibility;
 use App\Features\Diary\Serializers\McpDiarySerializer;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Rules\MaxBytes;
 use App\Support\BodyFormat;
 use App\Support\MemberBudget;
@@ -29,6 +30,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Post a diary')]
 #[Description('Write a diary entry as yourself, visible immediately. Mind the audience: one for all members or for anyone on the web is announced to the members, by mail and on the site. Post at private when it is a note for yourself.')]
 #[Writes]
+#[WritesOnce]
 #[Spends(MemberBudget::Posting)]
 class PostDiaryTool extends DiaryTool
 {

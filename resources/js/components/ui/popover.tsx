@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
+import { ClosesOnBack } from '@/components/ui/closes-on-back';
 import { cn } from '@/lib/utils';
 
 export const Popover = PopoverPrimitive.Root;
@@ -17,6 +18,7 @@ const SHAPES = {
  */
 export function PopoverContent({
     className,
+    children,
     shape = 'card',
     fade = false,
     sideOffset = 6,
@@ -35,7 +37,10 @@ export function PopoverContent({
                     className,
                 )}
                 {...props}
-            />
+            >
+                <ClosesOnBack />
+                {children}
+            </PopoverPrimitive.Content>
         </PopoverPrimitive.Portal>
     );
 }

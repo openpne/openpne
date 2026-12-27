@@ -22,6 +22,7 @@ use App\Support\ClassicOnlyHandoff;
 use App\Support\Feature;
 use App\Support\LayoutHooks;
 use App\Support\ModernMenu;
+use App\Support\ReadOnlySite;
 use App\Support\SnsSettingKey;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -47,6 +48,15 @@ class HandleInertiaRequests extends Middleware
         // redirect with a fragment. Without it a browser going back shows that stored answer as the page.
         if (! in_array(Header::INERTIA, $response->getVary(), true)) {
             $response->setVary(Header::INERTIA, false);
+        }
+
+        // Not compressed (docs/internals/runtime.md), so Japanese and addresses go as they are and not as twice their length in escapes.
+        if ($response instanceof JsonResponse && $response->headers->has(Header::INERTIA)) {
+            // Not setEncodingOptions(), which empties the answer when it cannot read its own data again, as with a key that begins with a NUL.
+            $plain = json_encode(json_decode((string) $response->getContent()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if (is_string($plain) && $plain !== 'null') {
+                $response->setJson($plain);
+            }
         }
 
         return $response;
@@ -103,6 +113,7 @@ class HandleInertiaRequests extends Middleware
                     'status' => fn () => $request->session()->get('status'),
                     'error' => fn () => $request->session()->get('error'),
                 ],
+                'readOnly' => fn () => ReadOnlySite::declared(),
                 'locale' => $locale,
                 'timezone' => config('app.timezone'),
                 'imageUpload' => fn () => ImageUploadPolicy::shared(),
@@ -132,6 +143,7 @@ class HandleInertiaRequests extends Middleware
                     'canAccessAdmin' => $user->canAccessAdmin(),
                 ] : null,
             ],
+            'readOnly' => fn () => ReadOnlySite::declared(),
             'passwordHelpNotice' => fn () => $user === null ? null : PasswordHelpers::notice($user),
             // On the first page alone, as it stays until they do something.
             'passwordUnprepared' => fn () => $user !== null && $request->routeIs('home') && PasswordHelp::unprepared($user),

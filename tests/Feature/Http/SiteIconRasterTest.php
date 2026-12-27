@@ -78,6 +78,20 @@ class SiteIconRasterTest extends TestCase
         $this->assertSame($pngs[512], $this->get(app_icon_url(512))->assertOk()->getContent());
     }
 
+    public function test_a_raster_whose_bytes_a_power_cut_took_is_asked_for_again(): void
+    {
+        $this->send()->assertNoContent();
+        $icon = app(GeneratedIcon::class);
+        $this->assertNull($icon->wantedRaster());
+
+        Storage::disk('image_cache')->put('_site-icon/'.$icon->version().'/192.png', '');
+        $this->assertSame($icon->version(), $icon->wantedRaster()['version']);
+
+        $this->send()->assertNoContent();
+        $this->assertNull($icon->wantedRaster());
+        $this->assertSame($this->pngs()[192], $this->get('/site-icon/192.png')->getContent());
+    }
+
     public function test_only_an_administrator_may_send_one(): void
     {
         $this->send(as: null)->assertRedirect(route('login'));

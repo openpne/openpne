@@ -11,6 +11,7 @@ use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -34,6 +35,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Start a topic')]
 #[Description('Start a topic on the board of a group you belong to, as you. The group\'s members are notified. Some groups let only their administrator start one. A stretch of the group\'s talk can be kept this way: write it up, in the same group, and name its first and last message.')]
 #[Writes]
+#[WritesOnce]
 #[Spends(MemberBudget::Posting)]
 #[AsMember]
 class PostTopicTool extends GroupTopicTool

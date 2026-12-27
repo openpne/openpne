@@ -66,6 +66,7 @@ return [
         'site_unprepared' => 'メールが届かず、パスワード再設定コードも手伝う人もないメンバー: :count人。サイトが本人に準備を促します。準備する前にパスワードを忘れた人には、:php artisan openpne:member:password-page <メンバー> が要ります。',
         'db_unreadable' => 'データベースのテーブルを読めませんでした: :reason',
         'site_maintenance' => 'サイトはメンテナンス中で、閉じています。:php artisan up で開きます。',
+        'site_read_only' => 'サイトは読むことだけができます。:php artisan openpne:read-only off で、また書き込めるようになります。',
         'mcp_keys' => 'AIのアプリがログインできます。',
         'mcp_keys_missing' => 'AIのアプリがログインするときに使う鍵がないため、会員は自分のAIをつなげません。サイトを動かしているアカウントで :php artisan passport:keys を実行してください。:php artisan optimize を使っているサイトでは、そのあとでもう一度実行してください。AIをつながせないサイトなら、管理画面の「設定」→「機能」で「MCPサーバー」をオフにすると、この警告は出なくなります。',
         'mcp_keys_unusable' => 'AIのアプリがログインするときに使う鍵を、このアカウントでは使えません。:path の oauth-private.key か oauth-public.key が、無いか、空か、読めません。Web が別のアカウントで動いているなら、そのアカウントでこの確認を実行し直してください。そうでなければ、両方をバックアップから戻すか、読めるようにしてください。作り直すと(:php artisan passport:keys --force)、いまの接続はすべて切れます。',

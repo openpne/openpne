@@ -17,6 +17,7 @@ use App\Http\Requests\Timeline\StoreReplyRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Mcp\Tools\Concerns\WritesInAPlace;
 use App\Mcp\WritingPlace;
 use App\Rules\MaxBytes;
@@ -38,6 +39,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Ask with a poll')]
 #[Description('Ask a question with choices that members answer by pressing one: as a message in a group talk, or as a comment on a topic, an event, a diary or a timeline post, as you. The same people are notified as of any message or comment, and everyone who may write there may answer. The question and the choices cannot be changed afterwards. read-poll says how it stands.')]
 #[Writes]
+#[WritesOnce]
 #[Spends(MemberBudget::Posting)]
 #[AsMember]
 class PostPollTool extends McpTool

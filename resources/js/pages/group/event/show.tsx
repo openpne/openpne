@@ -17,6 +17,7 @@ import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { headcountPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
@@ -24,7 +25,7 @@ import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { PageProps } from '@/types';
 import { AddToCalendar } from '@/pages/group/event/add-to-calendar';
 import type { SlotChoice } from '@/pages/group/event/slot-list';
-import { Participation, type RosterState } from '@/pages/group/event/participation';
+import { Participation, TakingPart, type RosterState } from '@/pages/group/event/participation';
 import { BoardComments } from '@/pages/group/board-comments';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { eventCommentReactionEndpoints, eventReactionEndpoints } from '@/pages/group/reactions';
@@ -70,7 +71,7 @@ export default function GroupEventShow() {
 
     const deleteEvent = async () => {
         if (await confirm({ title: t('Delete this event?'), description: event.name, confirmLabel: t('Delete'), danger: true })) {
-            router.post(`/events/${event.id}/delete`);
+            router.post(`/events/${event.id}/delete`, {}, spent());
         }
     };
 
@@ -82,6 +83,8 @@ export default function GroupEventShow() {
 
             <Panel bodyClassName="space-y-3">
                 <PostByline author={event.author} at={event.createdAt} edited={Boolean(event.editedAt)} menu={<RowMenu link={`/events/${event.id}`} items={[...(canEdit ? [{ label: t('Edit'), icon: Pencil, href: `/events/${event.id}/edit` }] : []), ...(canCopy ? [{ label: t('Create from this event'), icon: Copy, href: `/groups/${group.id}/events/new?copy_of=${event.id}` }] : []), ...(canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteEvent() }] : [])]} />} />
+
+                {isParticipant && (slots.length === 0 || slotId === null) && <TakingPart />}
 
                 <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
                     <dt className="text-muted-foreground">{t('Open date')}</dt>

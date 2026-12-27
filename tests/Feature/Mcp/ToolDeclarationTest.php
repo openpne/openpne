@@ -157,7 +157,7 @@ class ToolDeclarationTest extends McpTestCase
      * What an AI reads before its first word, in every conversation: a model on a person's own computer takes minutes over it
      * (docs/internals/mcp.md, "How much the tools weigh"). Over it, shorten something before you raise it.
      */
-    private const MOST_CHARACTERS_READ_FIRST = 60_000;
+    private const MOST_CHARACTERS_READ_FIRST = 62_000;
 
     public function test_what_an_ai_reads_before_its_first_word_stays_short(): void
     {

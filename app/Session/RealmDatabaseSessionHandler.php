@@ -2,6 +2,7 @@
 
 namespace App\Session;
 
+use App\Support\ReadOnlySite;
 use Closure;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\ConnectionInterface;
@@ -62,7 +63,7 @@ class RealmDatabaseSessionHandler extends DatabaseSessionHandler
         if ($this->read === null || $this->read['id'] !== $sessionId || $this->read['data'] !== $data) {
             $this->read = null;
 
-            return parent::write($sessionId, $data);
+            return (bool) ReadOnlySite::skip(fn () => parent::write($sessionId, $data), true);
         }
 
         $row = $this->read['row'];
@@ -71,7 +72,7 @@ class RealmDatabaseSessionHandler extends DatabaseSessionHandler
             ->every(fn (mixed $value, string $column): bool => (string) $value === (string) ($row->{$column} ?? ''));
 
         if (! $same || $this->touchAfter($row) <= $about['last_activity'] - (int) $row->last_activity) {
-            $this->performUpdate($sessionId, $about);
+            ReadOnlySite::skip(fn () => $this->performUpdate($sessionId, $about));
         }
 
         return true;
@@ -96,6 +97,11 @@ class RealmDatabaseSessionHandler extends DatabaseSessionHandler
     }
 
     public function gc($lifetime): int
+    {
+        return (int) ReadOnlySite::skip(fn (): int => $this->collect($lifetime), 0);
+    }
+
+    private function collect(int $lifetime): int
     {
         if ($this->memberMinutes === null) {
             return parent::gc($lifetime);

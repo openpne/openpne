@@ -6,6 +6,7 @@ use App\Auth\MemberUserProvider;
 use App\Auth\PassportGuard;
 use App\Auth\PasswordBrokers;
 use App\Auth\SessionGuard;
+use App\Cache\DatabaseStore;
 use App\Captcha\AltchaCaptcha;
 use App\Captcha\Captcha;
 use App\Captcha\ConfigurableCaptcha;
@@ -13,6 +14,7 @@ use App\Database\MariaDbConnection;
 use App\Database\MySqlConnection;
 use App\Database\PatientConnector;
 use App\Database\SQLiteConnection;
+use App\Database\SQLiteConnector;
 use App\Database\TimesToUtc;
 use App\Features\GroupTalk\GroupTalkNotifyDefault;
 use App\Features\Home\Queries\YearReview;
@@ -34,6 +36,7 @@ use App\Mcp\OAuth\ConsentPage;
 use App\Mcp\OAuth\LockedAccessTokenRepository;
 use App\Mcp\OAuth\SingleUseAuthCodeRepository;
 use App\Mcp\OAuth\SingleUseRefreshTokenRepository;
+use App\Mcp\WrittenOnce;
 use App\Models\BannerImage;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -72,6 +75,7 @@ use App\Session\RealmDatabaseSessionHandler;
 use App\Support\BootCaches;
 use App\Support\ClassicOnlyResponseFactory;
 use App\Support\MemberBudget;
+use App\Support\ReadOnlySite;
 use App\Support\SiteMail;
 use App\Support\SiteTimezone;
 use App\Support\ThrottleAddress;
@@ -80,7 +84,11 @@ use App\Translation\TermTranslator;
 use Closure;
 use DateInterval;
 use Illuminate\Auth\Passwords\PasswordBrokerManager;
+use Illuminate\Cache\CacheManager;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Cache\Repository;
+use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -93,6 +101,7 @@ use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Queue\Events\Looping;
 use Illuminate\Queue\QueueManager;
 use Illuminate\Session\Middleware\StartSession as FrameworkStartSession;
 use Illuminate\Session\SessionManager;
@@ -132,6 +141,23 @@ class AppServiceProvider extends ServiceProvider
         Connection::resolverFor('sqlite', fn ($pdo, $database, $prefix, $config) => new SQLiteConnection($pdo, $database, $prefix, $config));
         Connection::resolverFor('mysql', fn ($pdo, $database, $prefix, $config) => new MySqlConnection($pdo, $database, $prefix, $config));
         Connection::resolverFor('mariadb', fn ($pdo, $database, $prefix, $config) => new MariaDbConnection($pdo, $database, $prefix, $config));
+        // Before a package's provider asks for a store.
+        $this->callAfterResolving('cache', function (CacheManager $cache): void {
+            $cache->extend('database', function ($app, array $config): Repository {
+                $store = new DatabaseStore(
+                    $app['db']->connection($config['connection'] ?? null),
+                    $config['table'],
+                    $config['prefix'] ?? $app['config']->get('cache.prefix'),
+                    $config['lock_table'] ?? 'cache_locks',
+                    $config['lock_lottery'] ?? [2, 100],
+                    $config['lock_timeout'] ?? 86400,
+                    $app['config']->get('cache.serializable_classes'),
+                );
+
+                return $app['cache']->repository($store->setLockConnection($app['db']->connection($config['lock_connection'] ?? $config['connection'] ?? null)), $config);
+            });
+        });
+        $this->app->bind('db.connector.sqlite', SQLiteConnector::class);
         $this->app->bind('db.connector.mysql', fn () => new PatientConnector(new MySqlConnector));
         $this->app->bind('db.connector.mariadb', fn () => new PatientConnector(new MariaDbConnector));
 
@@ -182,6 +208,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(InternalCardResolver::class);
         $this->app->scoped(YearReview::class);
         $this->app->scoped(PollReader::class);
+        // One listener for the process; what it knows of a call ends with the call.
+        $this->app->singleton(WrittenOnce::class);
         $this->app->scoped(ClassicPicker::class);
 
         // Scoped for the same reason as LinkCardSettings.
@@ -259,6 +287,17 @@ class AppServiceProvider extends ServiceProvider
         // another, holding no credential of its own — is not retrievable by session id, remember-me
         // cookie or credentials (see MemberUserProvider).
         Auth::provider('member-eloquent', fn ($app, array $config): MemberUserProvider => new MemberUserProvider($app['hash'], $config['model']));
+
+        // The scheduler and a queue worker wait, as in maintenance mode: a copy of the database already taken lacks what
+        // they write. Once the command starts, so that a site's own tasks are among them.
+        Event::listen(CommandStarting::class, function (CommandStarting $event): void {
+            if ($event->command === 'schedule:run') {
+                foreach ($this->app->make(Schedule::class)->events() as $task) {
+                    $task->skip(ReadOnlySite::declared(...));
+                }
+            }
+        });
+        Event::listen(Looping::class, fn (): ?bool => ReadOnlySite::declared() ? false : null);
 
         // Must not ask the guard: it would re-enter the driver being built.
         Session::extend('database', fn ($app): RealmDatabaseSessionHandler => new RealmDatabaseSessionHandler(

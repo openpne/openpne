@@ -18,6 +18,7 @@ use App\Features\Stickers\WordSticker;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Mcp\Tools\Concerns\ChecksWhoMayBeWrittenTo;
 use App\Mcp\Tools\Concerns\WritesInAPlace;
 use App\Mcp\WritingPlace;
@@ -51,6 +52,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Send a sticker')]
 #[Description('Send one sticker as you, as a comment on a post or as a message: a picture from list-stickers (picture_id), or a few words of your own drawn large (words and look). The same people are notified as of any comment or message. On an event it does not say that you will take part.')]
 #[Writes]
+#[WritesOnce]
 #[AsMember]
 class SendStickerTool extends McpTool
 {

@@ -13,6 +13,7 @@ import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { quotedBody } from '@/lib/quote';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
@@ -65,7 +66,7 @@ export default function DiaryNew({
                         // No forceFormData — a fileless save posts JSON, keeping LF byte-stable
                         // (multipart normalizes LF to CRLF); Inertia auto-switches when a File is
                         // attached.
-                        post('/diary/create');
+                        post('/diary/create', spent());
                     }}
                     className="space-y-4"
                 >

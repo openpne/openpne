@@ -13,7 +13,9 @@ use App\Mcp\Attributes\OnlyAsThePerson;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\WithSettingsOnly;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Mcp\McpAbilities;
+use App\Mcp\WrittenOnce;
 use App\Models\Member;
 use App\Support\Feature;
 use App\Support\MemberBudget;
@@ -196,6 +198,30 @@ abstract class McpTool extends Tool
     final public function writes(): bool
     {
         return (new ReflectionClass($this))->getAttributes(Writes::class) !== [];
+    }
+
+    final public function writesOnce(): bool
+    {
+        return (new ReflectionClass($this))->getAttributes(WritesOnce::class) !== [];
+    }
+
+    /** @return array<string, array<string, mixed>> what every tool marked #[WritesOnce] takes besides its own, as JSON Schema */
+    final public function sharedArguments(): array
+    {
+        return $this->writesOnce() ? [WrittenOnce::REPEAT_OF => [
+            'type' => 'integer',
+            'description' => 'Leave it out, also when you call again because no answer came. Only where you are told that this was written already, and it is meant to stand there twice: the id you are told.',
+        ]] : [];
+    }
+
+    public function toArray(): array
+    {
+        $tool = parent::toArray();
+        if ($this->writesOnce()) {
+            $tool['inputSchema']['properties'] = [...(array) $tool['inputSchema']['properties'], ...$this->sharedArguments()];
+        }
+
+        return $tool;
     }
 
     /**

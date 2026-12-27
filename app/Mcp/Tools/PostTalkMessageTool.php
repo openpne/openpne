@@ -12,6 +12,7 @@ use App\Features\GroupTalk\TalkBody;
 use App\Features\Timeline\Actions\ResolveMentions;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -31,6 +32,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Post a talk message')]
 #[Description('Say something in a group\'s talk, as you. To answer a message, send its id in reply_to_message_id: its author is then notified, unless they chose no notifications for the room.'.self::ONLY_AS_SHOWN)]
 #[Writes]
+#[WritesOnce]
 #[Spends(MemberBudget::Posting)]
 class PostTalkMessageTool extends TalkTool
 {

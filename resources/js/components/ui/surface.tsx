@@ -57,7 +57,7 @@ export function List({ children, className, ref }: { children: ReactNode; classN
  * clicks between them.
  */
 export const stretchedLink =
-    'after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring';
+    'stretched-link after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring';
 
 /**
  * For a name that shares a wrapping flex line with a date or a count. The name shortens until about

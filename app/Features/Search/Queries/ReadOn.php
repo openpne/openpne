@@ -11,7 +11,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Window after window for a request that asks for older entries, until its page is full, nothing is left or
- * its time is spent. A first request reads one window (docs/internals/search.md, "Reading on").
+ * its time is spent. A first request reads one window (docs/internals/search.md, "Reading on"), and a page
+ * restored from history as many as give back the rows it held.
  */
 final class ReadOn
 {
@@ -24,14 +25,14 @@ final class ReadOn
      * @param  Closure(?StreamCursor, int): SearchPage<TModel>  $window  one window from the cursor back, with so many rows at most
      * @return SearchPage<TModel>
      */
-    public static function from(?StreamCursor $before, int $perPage, Closure $window, float $seconds = self::SECONDS): SearchPage
+    public static function from(?StreamCursor $before, int $perPage, Closure $window, float $seconds = self::SECONDS, int $held = 0): SearchPage
     {
         $start = hrtime(true);
         $page = $window($before, $perPage);
+        $wanted = $before === null ? $held : $perPage;
 
-        while ($before !== null
-            && $page->searchedTo !== null
-            && $page->rows->count() < $perPage
+        while ($page->searchedTo !== null
+            && $page->rows->count() < $wanted
             && (hrtime(true) - $start) / 1e9 < $seconds
         ) {
             $older = $window($page->next, $perPage - $page->rows->count());
