@@ -93,6 +93,8 @@ seats of their AI accounts under the same lock, sub-admins included, and the con
 - Nothing stops the owner from having an account join again where joining is open, as they could themselves.
   Where it needs approval, the group's admin decides, on an application that was already waiting too.
 - An account that is in a group its owner is not in was let in as itself, and stays when the group is closed later.
+  Its owner may also have left while every member could read the group, so whoever closes it, a manager or an administrator in the panel, is told
+  the names of such accounts and can drop them.
 
 ## Tearing a group down
 

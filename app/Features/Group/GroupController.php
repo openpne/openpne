@@ -346,6 +346,7 @@ class GroupController extends Controller
     {
         $group = $this->optionalGroupFrom($request);
         $created = $group === null;
+        $readBefore = $group?->topic_read_access;
 
         try {
             if ($group === null) {
@@ -359,8 +360,10 @@ class GroupController extends Controller
                 ->withInput()->with('error', $this->messageFor($e->reason));
         }
 
+        $note = $readBefore === null ? null : SeatRemoval::noteOnClosing($group->refresh(), $readBefore);
+
         return $this->redirectToShow($group)
-            ->with('status', $created ? __('%Community% created.') : __('%Community% settings saved.'));
+            ->with('status', $created ? __('%Community% created.') : implode(' ', array_filter([__('%Community% settings saved.'), $note])));
     }
 
     public function showJoin(Request $request): View|RedirectResponse

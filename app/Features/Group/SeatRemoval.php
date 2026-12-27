@@ -54,4 +54,27 @@ final class SeatRemoval
             ->orderBy('id')
             ->get(['id', 'name', 'owner_member_id']);
     }
+
+    /**
+     * What to tell whoever has just closed the group to all but its members: an AI account may be in it whose owner
+     * is not. It stays, as it may have been let in as itself, but whoever closed the group has to know.
+     *
+     * @param  TopicReadAccess  $before  who could read it until then
+     */
+    public static function noteOnClosing(Group $group, TopicReadAccess $before): ?string
+    {
+        if ($before === TopicReadAccess::MembersOnly || $group->topic_read_access !== TopicReadAccess::MembersOnly) {
+            return null;
+        }
+
+        $seated = GroupMember::query()->where('group_id', $group->getKey())->select('member_id');
+        $names = Member::query()
+            ->whereNotNull('owner_member_id')
+            ->whereIn('id', $seated)
+            ->whereNotIn('owner_member_id', $seated)
+            ->orderBy('id')
+            ->pluck('name');
+
+        return $names->isEmpty() ? null : __('These AI accounts are members of this %community%, though the members they belong to are not, and go on reading it: :names. If they should not, whoever manages the %community% can drop them from it.', ['names' => $names->implode(__(', '))]);
+    }
 }
