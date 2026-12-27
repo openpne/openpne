@@ -288,6 +288,7 @@ export function ReactionPickerGrid({
     onPick,
     size = 'picker',
     buttonClassName = 'size-10',
+    byMouseOnly = false,
 }: {
     chips: ReactionChip[];
     vocabulary: ReactionOption[];
@@ -296,6 +297,8 @@ export function ReactionPickerGrid({
     size?: 'chip' | 'picker' | 'sheet';
     /** The tap target: a cursor's bar and popover work at 32–40px, a thumb's sheet wants past the 44 floor. */
     buttonClassName?: string;
+    /** Out of the Tab order and a toolbar's arrows, for a set the caller hides from a screen reader. */
+    byMouseOnly?: boolean;
 }) {
     return (
         <>
@@ -306,6 +309,8 @@ export function ReactionPickerGrid({
                     <button
                         key={emoji}
                         type="button"
+                        tabIndex={byMouseOnly ? -1 : undefined}
+                        data-no-stop={byMouseOnly || undefined}
                         aria-pressed={mine}
                         onClick={() => {
                             if (!mine) {

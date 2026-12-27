@@ -117,6 +117,15 @@ composer hides it.
 - **A button that goes with its item hands the focus on** (`focusAfterRemoval` in
   [`return-focus.ts`](../../resources/js/lib/return-focus.ts)).
 
+## By ear
+
+- **A page that brings a notice says the notice, then its title** ([`page-announcer.tsx`](../../resources/js/components/page-announcer.tsx)).
+  Two live regions that change at once leave some screen readers with the later one alone.
+- **What was sent is said** ([`chat-arrivals.tsx`](../../resources/js/components/chat-arrivals.tsx)): in a conversation the only
+  other sign is the row it adds.
+- **An empty cell of a grid is short or silent.** A day with nothing on it says its date alone, a month with nothing in it
+  is left out, or the few that hold something are looked for among them.
+
 ## The menu drawer
 
 [`NavDrawer`](../../resources/js/components/nav-drawer.tsx) is the header's mirror, and its foot

@@ -260,15 +260,16 @@ export function TalkMessageRow({
         <RevealBar>
             {canReact && (
                 <>
-                    {/* Gone entirely on coarse pointers rather than invisible: a screen reader would
-                        otherwise hear each one beside the same emoji's chip, two same-named toggles
-                        per row. */}
-                    <div className="flex items-center gap-1 pointer-coarse:hidden">
+                    {/* A short way for the mouse alone, so a screen reader and the keyboard are left out: the
+                        button after it offers the same, and each row would say three toggles more, two of
+                        them of one name beside the emoji's own chip. */}
+                    <div aria-hidden className="flex items-center gap-1 pointer-coarse:hidden">
                         <ReactionPickerGrid
                             chips={reactions.chips}
                             vocabulary={quickReactions(reactions.vocabulary)}
                             onPick={reactions.onToggle}
                             size="chip"
+                            byMouseOnly
                             buttonClassName="size-8 text-base"
                         />
                     </div>

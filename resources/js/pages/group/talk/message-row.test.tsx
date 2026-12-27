@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { TalkMessageRow, type TalkRowCalendar } from './message-row';
@@ -157,9 +157,15 @@ test.each([false, true])('a row (grouped: %s) offers reacting, replying and dele
         </ul>,
     );
 
-    // The head of the vocabulary is in the row itself, not only behind the picker the button opens.
-    expect(screen.getByRole('button', { name: '👍' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add a reaction' })).toBeTruthy();
+    // The head of the vocabulary is in the row itself for a mouse, and by name only behind the picker the button opens.
+    expect(screen.queryByRole('button', { name: '👍' })).toBeNull();
+    expect(screen.getByRole('button', { name: '👍', hidden: true }).tabIndex).toBe(-1);
+    // The Tab key stops at the row's controls once, and the arrows go on from there.
+    const add = screen.getByRole('button', { name: 'Add a reaction' });
+    const stops = within(screen.getByRole('toolbar')).getAllByRole('button').filter((button) => button.tabIndex === 0);
+    expect(stops).toEqual([add]);
+    fireEvent.keyDown(add, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reply' }));
     expect(screen.getByRole('button', { name: 'Reply' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete message' })).toBeTruthy();
 });

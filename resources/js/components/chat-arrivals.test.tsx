@@ -25,14 +25,14 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-test('what others write is said once, and what was there or is the reader\'s own is not', () => {
+test('what others write is said once, the reader\'s own only as sent, and what was there not at all', () => {
     const first = message(5, 'Here before');
     const { rerender } = render(<ChatArrivals messages={[first]} live generation={0} />);
     expect(said()).toBe('');
 
     const own = message(6, 'Mine', { isOwn: true });
     rerender(<ChatArrivals messages={[first, own]} live generation={0} />);
-    expect(said()).toBe('');
+    expect(said()).toBe('The message was sent successfully.');
 
     const answers = [message(7, 'Hello'), message(8, '', { author: { name: 'Aide', isAi: true }, images: [{}] })];
     rerender(<ChatArrivals messages={[first, own, ...answers]} live generation={0} />);

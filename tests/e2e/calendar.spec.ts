@@ -72,7 +72,7 @@ test('an entry comes back every week, and one of its days is taken out and anoth
     await page.getByRole('listitem').getByRole('button', { name: /Ringing/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Skip this day' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Skip this day' }).click();
-    await expect(page.locator('[data-day="2027-06-09"]')).toHaveAccessibleName(/Nothing planned/);
+    await expect(page.locator('[data-day="2027-06-09"]')).not.toHaveAccessibleName(/Ringing/);
     await expect(page.locator('[data-day="2027-06-16"]')).toHaveAccessibleName(/Ringing/);
 
     const move = async (day: string, to: string, button = 'Change every day') => {
@@ -85,7 +85,7 @@ test('an entry comes back every week, and one of its days is taken out and anoth
     await move('2027-06-16', '2027-06-17', 'Change this day');
     await expect(page.locator('[data-day="2027-06-17"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-day="2027-06-17"]')).toHaveAccessibleName(/Ringing/);
-    await expect(page.locator('[data-day="2027-06-16"]')).toHaveAccessibleName(/Nothing planned/);
+    await expect(page.locator('[data-day="2027-06-16"]')).not.toHaveAccessibleName(/Ringing/);
     await expect(page.locator('[data-day="2027-06-23"]')).toHaveAccessibleName(/Ringing/);
 
     // Moved to Thursdays from a month it reaches, it is followed there and not to its first day.
