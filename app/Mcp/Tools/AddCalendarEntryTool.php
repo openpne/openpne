@@ -86,11 +86,14 @@ class AddCalendarEntryTool extends GroupCalendarTool
     /** An AI that takes the year wrong writes on a day long past and reports it done. */
     private static function answer(bool $added, GroupCalendarEntry $entry): ResponseFactory
     {
+        $told = McpGroupCalendarSerializer::entry($entry);
+
         return Response::structured([
             'added' => $added,
-            'entry' => McpGroupCalendarSerializer::entry($entry),
-            'note' => $added && $entry->start_date->lessThan(now()->startOfDay())
-                ? 'It begins on '.$entry->start_date->format('Y-m-d').', which is over: today is '.now()->format('Y-m-d').'. If a coming day was meant, set the date right with edit-calendar-entry.'
+            'entry' => $told,
+            // One that repeats may well begin long ago, as a birthday does.
+            'note' => $added && $told['comingDays'] === [] && $entry->end_date->lessThan(now()->startOfDay())
+                ? 'It is on '.$entry->start_date->format('Y-m-d').', which is over: today is '.now()->format('Y-m-d').'. If a coming day was meant, set the date right with edit-calendar-entry.'
                 : null,
         ]);
     }
@@ -128,7 +131,7 @@ class AddCalendarEntryTool extends GroupCalendarTool
         return [
             'added' => $schema->boolean()->required()->description('false where the message had an entry already: entry is that one, not what you sent.'),
             'entry' => McpGroupCalendarSerializer::entrySchema($schema)->required(),
-            'note' => $schema->string()->nullable()->required()->description('Where it begins on a day that is over: that it does.'),
+            'note' => $schema->string()->nullable()->required()->description('Where it is over already: that it is.'),
         ];
     }
 }

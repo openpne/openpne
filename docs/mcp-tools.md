@@ -150,7 +150,7 @@ Put something in your own calendar, which nobody else sees, or with group_id in 
   - `editorId` (integer or null): Who changed it last; null while nobody has, or once they have withdrawn.
   - `editorName` (string or null)
   - `editorIsAi` (boolean or null)
-- `note` (string or null): Where it begins on a day that is over: that it does.
+- `note` (string or null): Where it is over already: that it is.
 
 ## `add-reaction`
 

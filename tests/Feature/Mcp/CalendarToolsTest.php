@@ -402,9 +402,12 @@ class CalendarToolsTest extends McpTestCase
         $this->assertNull($read('2026-12-01', '2026-12-26'));
 
         $add = fn (string $date, array $more = []): ?string => $this->answer($this->calling(AddCalendarEntryTool::class, ['title' => 'Dentist', 'date' => $date, ...$more]))['note'];
-        $this->assertSame('It begins on 2026-01-07, which is over: today is 2026-12-26. If a coming day was meant, set the date right with edit-calendar-entry.', $add('2026-01-07'));
-        $this->assertStringStartsWith('It begins on 2026-01-07', (string) $add('2026-01-07', ['group_id' => $this->group->getKey()]));
+        $this->assertSame('It is on 2026-01-07, which is over: today is 2026-12-26. If a coming day was meant, set the date right with edit-calendar-entry.', $add('2026-01-07'));
+        $this->assertStringStartsWith('It is on 2026-01-07', (string) $add('2026-01-07', ['group_id' => $this->group->getKey()]));
         $this->assertNull($add('2026-12-26'));
+        // Still under way, and one whose next day is ahead.
+        $this->assertNull($add('2026-12-25', ['end_date' => '2026-12-28']));
+        $this->assertNull($add('1980-03-05', ['repeats' => 'year']));
     }
 
     public function test_an_ai_account_keeps_no_entry_of_its_own(): void

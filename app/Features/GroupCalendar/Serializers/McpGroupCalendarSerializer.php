@@ -28,7 +28,7 @@ final class McpGroupCalendarSerializer
      * @param  array<int, list<string>>  $days  by the entry's id
      * @param  Collection<int, GroupEvent>  $events
      * @param  array<int, 'in'|'waiting'>  $parts  {@see OwnEventParts}
-     * @return array{from: string, to: string, today: string, timezone: string, entries: list<array<string, mixed>>, events: list<array<string, mixed>>}
+     * @return array{from: string, to: string, today: string, note: string|null, timezone: string, entries: list<array<string, mixed>>, events: list<array<string, mixed>>}
      */
     public static function window(CalendarWindow $window, Collection $entries, array $days, Collection $events, array $parts): array
     {
