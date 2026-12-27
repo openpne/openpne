@@ -77,11 +77,13 @@ class SearchTool extends McpTool
         $kind = SearchKind::from($validated['kind']);
 
         $page = $search->readOn($member, $kind, $terms, $before);
-        $foundIn = $before === null && $page->rows->isEmpty()
-            ? $elsewhere($member, $terms, array_filter(SearchKind::besides($kind), fn (SearchKind $other): bool => in_array($other->value, self::kinds(), true)))
-            : [];
+        $nothing = $before === null && $page->rows->isEmpty();
+        $others = array_values(array_filter(SearchKind::besides($kind), fn (SearchKind $other): bool => in_array($other->value, self::kinds(), true)));
+        $foundIn = $nothing ? $elsewhere($member, $terms, $others) : [];
+        $words = array_values(array_unique(array_map(mb_strtolower(...), $terms)));
+        $alone = $nothing && $foundIn === [] && $page->next === null && count($words) > 1 ? $elsewhere->eachAlone($member, $words, [$kind, ...$others]) : [];
 
-        return Response::structured(McpSearchSerializer::results($kind, $page, $member, $terms, $foundIn, $before === null));
+        return Response::structured(McpSearchSerializer::results($kind, $page, $member, $terms, $foundIn, $before === null, $alone));
     }
 
     protected function hasSomethingToOffer(): bool
