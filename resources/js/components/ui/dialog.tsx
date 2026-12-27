@@ -1,6 +1,7 @@
 import { type ComponentProps, type RefObject, useRef } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { ClosesOnBack } from '@/components/ui/closes-on-back';
 import { Tip } from '@/components/ui/tooltip';
 import { focused, returnFocus } from '@/lib/return-focus';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
@@ -74,6 +75,7 @@ export function DialogContent({
                 }}
                 {...props}
             >
+                <ClosesOnBack />
                 {children}
                 <Tip label={closeLabel}>
                     <DialogPrimitive.Close className="absolute right-3 top-3 rounded-full p-1 text-muted-foreground transition hover:bg-accent">
@@ -135,6 +137,7 @@ export function SheetContent({
                 )}
                 {...props}
             >
+                <ClosesOnBack />
                 {/* First in the DOM as well as top-right on screen: a 48px labelled control that
                     read after the whole nav would put the tab order at odds with the visual one. */}
                 {side === 'right' && (
