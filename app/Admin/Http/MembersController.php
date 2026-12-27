@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Admin\Http;
 
+use App\Admin\Members\MemberFieldsForm;
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Members\MemberOperation;
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\AiProposals\Actions\LetPropose;
 use App\Features\AiProposals\ProposalLeave;
 use App\Features\Member\Actions\AdministratorMfaResult;
@@ -17,11 +20,15 @@ use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\RevokeAdministrator;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Features\Member\Export\MemberCsv;
+use App\Features\Profile\Actions\EditMemberByAdministrator;
+use App\Features\Profile\AdministratorEdits;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
 use App\Support\SameOriginReferer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,6 +37,71 @@ final class MembersController extends Controller
     public function index(Request $request): Response
     {
         return Inertia::render('members', (new MemberListScreen)->toProps($request, $this->actor($request)));
+    }
+
+    public function edit(Request $request, Member $member): Response|RedirectResponse
+    {
+        return self::refuseEdits() ?? Inertia::render('member-fields', MemberFieldsForm::props($member, (string) $request->getQueryString()));
+    }
+
+    public function update(Request $request, Member $member, EditMemberByAdministrator $edit, RecordAdminOperation $record): RedirectResponse
+    {
+        if (($refused = self::refuseEdits()) !== null) {
+            return $refused;
+        }
+        [$values, $rules, $names] = MemberFieldsForm::read($request->post(), $member);
+        $name = Validator::make($request->post(), $rules, attributes: $names)->validate()['name'] ?? null;
+
+        $actor = $this->actor($request);
+        $changed = $edit($member, $actor, $values, $name);
+        if ($changed !== null) {
+            $record(AdminOperationType::MemberEdited, $actor, (int) $member->getKey(), details: $changed);
+        }
+        $query = (string) $request->getQueryString();
+
+        return redirect(MemberListScreen::getUrl().($query === '' ? '' : '?'.$query), 303)->with('status', $changed === null ? __('Nothing was changed.') : __('Saved'));
+    }
+
+    /** Gives several members the same value in one item. */
+    public function updateSeveral(Request $request, EditMemberByAdministrator $edit, RecordAdminOperation $record): RedirectResponse
+    {
+        if (($refused = self::refuseEdits()) !== null) {
+            return $refused;
+        }
+        [$values, $rules, $names] = MemberFieldsForm::read($request->post(), null);
+        if (count($values) !== 1) {
+            return redirect(self::list($request), 303)->with('error', __('This has already been deleted.')); // the item, since the list was shown
+        }
+        $ids = Validator::make($request->post(), ['ids' => ['required', 'array', 'max:'.MemberCsv::MAX_SELECTED], 'ids.*' => ['integer', 'distinct'], ...$rules], attributes: $names)->validate()['ids'];
+
+        if (function_exists('set_time_limit')) {
+            set_time_limit(0);
+        }
+        $actor = $this->actor($request);
+        $edited = [];
+        $changed = null;
+        try {
+            foreach (Member::query()->with('owner')->whereKey($ids)->orderBy('id')->get() as $member) {
+                $of = $edit($member, $actor, $values);
+                if ($of !== null) {
+                    $edited[] = (int) $member->getKey();
+                    $changed = $of;
+                }
+            }
+        } finally {
+            // Also those that went before one that failed.
+            if ($changed !== null) {
+                $record(AdminOperationType::MembersEdited, $actor, details: [...$changed, 'count' => count($edited), 'member_ids' => $edited]);
+            }
+        }
+
+        return redirect(self::list($request), 303)->with('status', $edited === [] ? __('Nothing was changed.') : __('Changed (members: :count)', ['count' => count($edited)]));
+    }
+
+    /** For a page that was open when the setting was turned off, too. */
+    private static function refuseEdits(): ?RedirectResponse
+    {
+        return AdministratorEdits::allowed() ? null : redirect(MemberListScreen::getUrl(), 303)->with('error', __('Administrators may not edit what members entered. It can be allowed in the member privacy settings.'));
     }
 
     /** Called outside any transaction, which the role changes' own retry needs (docs/internals/administrators.md, "Locks"). */

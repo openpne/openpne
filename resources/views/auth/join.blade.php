@@ -13,6 +13,9 @@
             <div aria-hidden="true" style="position:absolute; left:-9999px;">
                 <input type="text" name="{{ $honeypot }}" value="" tabindex="-1" autocomplete="off">
             </div>
+            @if (\App\Features\Profile\AdministratorEdits::allowed())
+                <p>{{ __('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.') }}</p>
+            @endif
             <x-classic.required-notice />
             <table>
                 <tr>

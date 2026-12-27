@@ -7,11 +7,13 @@ namespace App\Admin\Lists;
 use App\Admin\Content\ContentKind;
 use App\Admin\Content\ContentList;
 use App\Admin\Content\ContentScreen;
+use App\Admin\Members\MemberListScreen;
 use App\Admin\Members\MemberOperation;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\AiProposals\ProposalLeave;
 use App\Features\Block\BlockLookup;
 use App\Features\Member\ListedSecondFactor;
+use App\Features\Profile\AdministratorEdits;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
 use App\Support\ViewerRelations;
@@ -81,6 +83,7 @@ final class MemberList extends AdminList
             'inviter' => $record->inviter_id === null ? null : AdminOperationText::member($record->inviter, (int) $record->inviter_id),
             'profileUrl' => BlockLookup::ownerBlocksViewer($record, $this->actor) ? null : route('member.profile.show', $record),
             'postsUrl' => ContentScreen::urlFor(ContentKind::Diaries, [ContentList::MEMBER_FILTER => $record->getKey()]),
+            'editUrl' => AdministratorEdits::allowed() ? MemberListScreen::getUrl().'/'.$record->getKey().'/edit' : null,
             'operations' => array_column(MemberOperation::offered($record, $this->actor), 'value'),
         ];
     }

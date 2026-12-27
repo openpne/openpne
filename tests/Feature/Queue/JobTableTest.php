@@ -29,11 +29,13 @@ use Illuminate\Support\Facades\Event;
 use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Concerns\FakesWebPushTransport;
 use Tests\TestCase;
 
 /** A broadcast's jobs share a commit where they are rows of a table (docs/internals/notifications.md, "Broadcast fan-out"). */
 class JobTableTest extends TestCase
 {
+    use FakesWebPushTransport;
     use RefreshDatabase;
 
     public function test_a_broadcasts_jobs_are_committed_together_on_the_database_queue(): void
@@ -80,6 +82,26 @@ class JobTableTest extends TestCase
         app(DeferredCallbackCollection::class)->invoke();
 
         $this->assertSame(array_fill(0, 3, $outside), $levels);
+    }
+
+    public function test_the_pushes_of_a_broadcast_are_committed_together_too(): void
+    {
+        $this->configureVapid();
+        $post = $this->newPost();
+        foreach (Member::query()->get() as $member) {
+            $member->setNotificationSetting(NotificationKind::TimelineNewPost, NotificationChannel::Mail, false);
+            $member->updatePushSubscription("https://push.example/{$member->getKey()}", str_repeat('p', 87), str_repeat('a', 22), 'aes128gcm');
+        }
+        config(['queue.default' => 'database']);
+        $outside = DB::transactionLevel();
+        $levels = [];
+        Event::listen(function (JobQueued $event) use (&$levels): void {
+            $levels[] = DB::transactionLevel();
+        });
+
+        $this->broadcast($post);
+
+        $this->assertSame([$outside + 1], array_values(array_unique($levels)));
     }
 
     public function test_a_group_topics_broadcast_is_committed_together_too(): void

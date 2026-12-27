@@ -91,6 +91,18 @@ class SiteWithoutMailTest extends TestCase
         $this->assertDatabaseCount('registration_tokens', 0);
     }
 
+    public function test_the_page_of_a_link_says_that_administrators_may_change_what_is_entered_while_they_may(): void
+    {
+        $link = $this->link(Member::factory()->administrator()->create());
+        $this->get("/invite/{$link->token}")->assertInertia(fn (Assert $page) => $page->component('auth/join')->where('administratorsEdit', false)->etc());
+
+        $this->setSnsSetting(SnsSettingKey::AdministratorsEditMembers, true);
+        $this->get("/invite/{$link->token}")->assertInertia(fn (Assert $page) => $page->where('administratorsEdit', true)->etc());
+
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->get("/invite/{$link->token}")->assertSee('You are told in your notifications when they do.');
+    }
+
     public function test_an_administrator_invites_by_link_where_members_may_not(): void
     {
         $this->mode(RegistrationMode::AdminOnly);

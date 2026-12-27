@@ -206,6 +206,9 @@ One row has no notification class: `ai_owner_shown`, which a migration writes to
 an AI account ([member-profile.md](member-profile.md#the-owner-of-an-ai-account)). It is no catalog
 kind and belongs to no feature unit, so nothing turns it off, and it is never mailed or pushed.
 
+`profile_edited_by_administrator` is no catalog kind either and is `['database']` alone: a member cannot turn off being told that
+an administrator changed their profile ([member-profile.md](member-profile.md#edits-by-an-administrator)).
+
 A mail about the security of an account (a login from a new browser, a changed password, an added or
 removed second factor) becomes a feed row of the kind `account_security` for a member no mail reaches, and besides the mail for one with a login ID
 ([`TellsOnSiteWithoutMail`](../../app/Notifications/Concerns/TellsOnSiteWithoutMail.php)). It carries no
@@ -420,7 +423,8 @@ event filtered to `channel === 'database'`
 written is the eligibility, which means every catalog opt-in, fan-out rule and feature gate above has
 already decided, and a notification added later is pushed without being told about push — unless it
 writes its row in a way of its own: reaction rows are never pushed, and event participation rows and
-[broadcasts](#broadcast-fan-out) call the listener's `push()` themselves.
+[broadcasts](#broadcast-fan-out) call the listener's `push()` themselves. A row written in a transaction is pushed once that
+commits.
 [`NotificationChannel`](../../app/Notifications/Settings/NotificationChannel.php) stays closed at
 web + mail, and the **web** opt-in gates both the row and the push. The nudge sends on
 `WebPushChannel`, so it cannot re-enter the filter. The listener's guards are ordered

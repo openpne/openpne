@@ -30,6 +30,7 @@ enum SnsSettingKey: string
     case RegisterWithoutEmail = 'register_without_email';
 
     case AllowWebPublicAge = 'allow_web_public_age';
+    case AdministratorsEditMembers = 'administrators_edit_members';
 
     /** An App\Features\Profile\ProfileVisibilityPolicy value. */
     case ProfileVisibilityPolicy = 'profile_visibility_policy';
@@ -252,7 +253,7 @@ enum SnsSettingKey: string
             self::SnsName, self::SnsTitle, self::AdminMailAddress => SettingGroup::Base,
             self::SurfaceMode => SettingGroup::Surface,
             self::RegistrationMode, self::CaptchaEnabled, self::RegisterWithoutEmail => SettingGroup::Auth,
-            self::AllowWebPublicAge, self::ProfileVisibilityPolicy => SettingGroup::Privacy,
+            self::AllowWebPublicAge, self::ProfileVisibilityPolicy, self::AdministratorsEditMembers => SettingGroup::Privacy,
             self::TimelinePostingEnabled, self::TimelineNewPostMailDefault,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost => SettingGroup::Timeline,
             self::DiaryAllowWebPublic, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
@@ -337,7 +338,7 @@ enum SnsSettingKey: string
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
             self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled => null,
             self::StickerWords, self::StickerLooks => null,
-            self::AiAccountsEnabled, self::AiAccountLimit => null,
+            self::AiAccountsEnabled, self::AiAccountLimit, self::AdministratorsEditMembers => null,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile => null,
             // Not a copied value: the upgrade stamps `none` for a migrated site (App\Upgrade\Runner\UpgradeRunner).
@@ -457,6 +458,8 @@ enum SnsSettingKey: string
             // Off, matching OpenPNE 3's is_allow_web_public_flag_age default — members may not make
             // their age web-public until an admin opts in.
             self::AllowWebPublicAge => false,
+            // Off: what a member entered is theirs until the site says otherwise.
+            self::AdministratorsEditMembers => false,
             // OpenPNE 3's default 1: every profile page members-only, and no member choice, until an admin opens it.
             self::ProfileVisibilityPolicy => ProfileVisibilityPolicy::Members,
             // On, as OpenPNE 3 shipped it: the switch offers members an audience rather than publishing anything itself.
@@ -518,7 +521,7 @@ enum SnsSettingKey: string
         }
 
         return match ($this) {
-            self::CaptchaEnabled, self::RegisterWithoutEmail, self::AllowWebPublicAge,
+            self::CaptchaEnabled, self::RegisterWithoutEmail, self::AllowWebPublicAge, self::AdministratorsEditMembers,
             self::DiaryAllowWebPublic, self::GroupTopicCommentReply, self::GroupEventCommentReply,
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
@@ -547,7 +550,7 @@ enum SnsSettingKey: string
     public function encode(mixed $value): string
     {
         return match ($this) {
-            self::CaptchaEnabled, self::RegisterWithoutEmail, self::AllowWebPublicAge,
+            self::CaptchaEnabled, self::RegisterWithoutEmail, self::AllowWebPublicAge, self::AdministratorsEditMembers,
             self::DiaryAllowWebPublic, self::GroupTopicCommentReply, self::GroupEventCommentReply,
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
@@ -593,7 +596,7 @@ enum SnsSettingKey: string
             // and an absent row already returned the default above.
             self::AllowWebPublicAge, self::DiaryAllowWebPublic,
             // Fail closed, like the other opt-in switches: only an explicit '1' turns it on.
-            self::RegisterWithoutEmail, self::LinkCardEnabled, self::AiAccountsEnabled, self::FeatureUploadFileEnabled,
+            self::RegisterWithoutEmail, self::LinkCardEnabled, self::AiAccountsEnabled, self::FeatureUploadFileEnabled, self::AdministratorsEditMembers,
             self::GroupTopicCommentReply, self::GroupEventCommentReply => $value === '1',
             // A non-numeric stored value is corruption and reads as the shipped cap; a negative one
             // clamps to 0 rather than inverting the comparison it feeds.
@@ -637,6 +640,7 @@ enum SnsSettingKey: string
             self::CaptchaEnabled => __('Require CAPTCHA'),
             self::RegisterWithoutEmail => __('Let people register without an email address'),
             self::AllowWebPublicAge => __('Allow members to make their age public to the web'),
+            self::AdministratorsEditMembers => __('Let administrators edit what members entered'),
             self::ProfileVisibilityPolicy => __('Who can see a member\'s profile page'),
             self::TimelinePostingEnabled => __('Allow members to post %activity%'),
             self::TimelineNewPostMailDefault => __('Mail members about new %activity% posts by default'),
@@ -713,7 +717,7 @@ enum SnsSettingKey: string
     {
         return match ($this) {
             self::SnsName, self::AdminMailAddress, self::ModernHome, self::ModernGroupList => true,
-            self::SnsTitle, self::SurfaceMode, self::RegistrationMode, self::CaptchaEnabled, self::RegisterWithoutEmail, self::AllowWebPublicAge, self::ProfileVisibilityPolicy,
+            self::SnsTitle, self::SurfaceMode, self::RegistrationMode, self::CaptchaEnabled, self::RegisterWithoutEmail, self::AllowWebPublicAge, self::ProfileVisibilityPolicy, self::AdministratorsEditMembers,
             self::TimelinePostingEnabled, self::DiaryAllowWebPublic, self::DiarySearchEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::DiarySearchPeriodEnabled, self::DiarySearchPeriodDays, self::LinkCardEnabled, self::YoutubeEmbedEnabled,

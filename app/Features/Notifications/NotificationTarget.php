@@ -40,6 +40,7 @@ use App\Notifications\Member\NewBrowserLoginNotification;
 use App\Notifications\Member\PasskeyRegisteredNotification;
 use App\Notifications\Member\PasskeyRemovedNotification;
 use App\Notifications\Member\PasswordChangedNotification;
+use App\Notifications\Member\ProfileEditedByAdministratorNotification;
 use App\Notifications\Member\SecondStepFailedNotification;
 use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Notifications\Timeline\TimelineMentionedNotification;
@@ -79,6 +80,7 @@ final class NotificationTarget
             'timeline_mentioned', 'timeline_posted', 'timeline_replied' => self::at(NotificationTargetType::TimelinePost, $data['post_id'] ?? null),
             ReactionReceivedNotification::KIND => self::reacted($data),
             OwnerDisclosure::NOTIFICATION => self::aiAccounts(),
+            ProfileEditedByAdministratorNotification::KIND => ($data['ai_account_id'] ?? null) === null ? new self(NotificationTargetType::OwnProfileForm, 0) : self::aiAccounts(),
             'account_security' => self::accountSecurity(),
             AdministratorNoticeNotification::KIND => new self(NotificationTargetType::AdminPanel, 0),
             default => null,
@@ -176,7 +178,8 @@ final class NotificationTarget
             NotificationTargetType::TalkMessage => [GroupTalkMentionedNotification::class],
             NotificationTargetType::TalkRoom => [GroupTalkMessagePostedNotification::class],
             NotificationTargetType::TimelinePost => [TimelineMentionedNotification::class, TimelinePostedNotification::class, TimelineReactedNotification::class, TimelineRepliedNotification::class],
-            NotificationTargetType::AiAccounts => [OwnerDisclosure::NOTIFICATION],
+            NotificationTargetType::AiAccounts => [OwnerDisclosure::NOTIFICATION, ProfileEditedByAdministratorNotification::class],
+            NotificationTargetType::OwnProfileForm => [ProfileEditedByAdministratorNotification::class],
             NotificationTargetType::AdminPanel => [AdministratorNoticeNotification::class],
             NotificationTargetType::Settings => [AccountSecurityNotification::class, MfaCodesPausedNotification::class, MfaDisabledNotification::class, MfaEnabledNotification::class, MfaLoginCodesPausedNotification::class, NewBrowserLoginNotification::class, PasskeyRegisteredNotification::class, PasskeyRemovedNotification::class, PasswordChangedNotification::class, SecondStepFailedNotification::class],
         };

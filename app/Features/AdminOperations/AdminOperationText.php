@@ -6,6 +6,7 @@ namespace App\Features\AdminOperations;
 
 use App\Admin\AdminApp;
 use App\Admin\Look\LookScreen;
+use App\Features\Profile\AdministratorEdits;
 use App\Mail\Template\MailTemplate;
 use App\Models\AdminOperation;
 use App\Models\Member;
@@ -16,6 +17,9 @@ use Illuminate\Support\Carbon;
 /** A recorded operation in the reader's language; plain text, for the caller to escape. */
 final class AdminOperationText
 {
+    /** Of a bulk edit; the row in the database holds them all. */
+    private const int IDS_SHOWN = 50;
+
     public static function actor(AdminOperation $operation): string
     {
         return $operation->actor_id === null
@@ -46,6 +50,8 @@ final class AdminOperationText
             AdminOperationType::PasswordPagePrinted => __('Printed a page where :member sets a new password', ['member' => $member]),
             AdminOperationType::MemberMfaDisabled => __('Removed the two-factor authentication of :member', ['member' => $member]),
             AdminOperationType::MemberEmailChanged => __('Changed the email address of :member', ['member' => $member]),
+            AdminOperationType::MemberEdited => __('Edited what :member entered', ['member' => $member]),
+            AdminOperationType::MembersEdited => __('Edited what members entered (members: :count)', ['count' => $count]),
             AdminOperationType::AdministratorGranted => __('Made :member an administrator', ['member' => $member]),
             AdminOperationType::AdministratorRevoked => __('Removed the administrator role from :member', ['member' => $member]),
             AdminOperationType::TokenIssued => __('Issued an access token for :member', ['member' => $member]),
@@ -98,6 +104,13 @@ final class AdminOperationText
                 static fn (string $item): ?string => self::item($item),
                 $details['items'],
             ))));
+        }
+        if (isset($details['fields'])) {
+            $parts[] = AdministratorEdits::names($details);
+        }
+        if (isset($details['member_ids'])) {
+            $ids = $details['member_ids'];
+            $parts[] = 'ID: '.implode(', ', array_slice($ids, 0, self::IDS_SHOWN)).(count($ids) > self::IDS_SHOWN ? ' …' : '');
         }
         if (isset($details['group'])) {
             $parts[] = __('%Community%: :name', ['name' => $details['group']]);

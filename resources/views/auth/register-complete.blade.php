@@ -9,6 +9,9 @@
     <x-classic.parts id="RegisterForm" name="form" :title="__('Register')">
         <form method="POST" action="{{ route('register.complete', ['token' => $token]) }}">
             @csrf
+            @if (\App\Features\Profile\AdministratorEdits::allowed())
+                <p>{{ __('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.') }}</p>
+            @endif
             <x-classic.required-notice />
             <table>
                 <tr>

@@ -767,7 +767,7 @@ What the site has told you, the newest first: comments, replies, mentions, react
   - `text` (string): What happened, in the words the member reads.
   - `excerpt` (string or null): A little of what it is about; null when there is nothing to quote, or you may no longer read it.
   - `read` (boolean)
-  - `about` (string, one of `friend-requests`, `member`, `direct-message`, `diary`, `topic`, `event`, `group`, `group-join-requests`, `talk-message`, `talk-room`, `timeline-post`, `ai-accounts`, `settings`, `admin-panel`, `none`): What it leads to.
+  - `about` (string, one of `friend-requests`, `member`, `direct-message`, `diary`, `topic`, `event`, `group`, `group-join-requests`, `talk-message`, `talk-room`, `timeline-post`, `ai-accounts`, `own-profile`, `settings`, `admin-panel`, `none`): What it leads to.
   - `aboutId` (integer or null): The id of that. For a talk-room it is the group's, and a direct-message is read by memberId.
   - `groupId` (integer or null): The group it happened in, where it names one; read-talk-messages takes it with a talk-message.
   - `memberId` (integer or null): Who did it, the latest one where there are several.

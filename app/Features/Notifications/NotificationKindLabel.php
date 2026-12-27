@@ -7,10 +7,12 @@ namespace App\Features\Notifications;
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\GroupEvent\EventArrangementChange;
 use App\Features\GroupEvent\Notifications\EventParticipationNews;
+use App\Features\Profile\AdministratorEdits;
 use App\Notifications\CommentReason;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventPlaceGivenNotification;
 use App\Support\LocalizedDate;
+use Illuminate\Support\Str;
 
 /**
  * Resolved server-side so both surfaces print one sentence from one source; an unknown kind still gets a
@@ -191,6 +193,20 @@ final class NotificationKindLabel
     public static function aiOwnerShown(string $shownFrom): string
     {
         return __('From :date, your name is shown as the owner on your AI accounts\' profiles.', ['date' => LocalizedDate::date(OwnerDisclosure::day($shownFrom))]);
+    }
+
+    /**
+     * Names no administrator: it is the site's act.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function profileEdited(array $data, ?string $account): string
+    {
+        $items = Str::limit(AdministratorEdits::names($data), 100, '…');
+
+        return ($data['ai_account_id'] ?? null) === null
+            ? __('An administrator changed your profile: :items', ['items' => $items])
+            : __('An administrator changed the profile of your AI account :name: :items', ['name' => $account ?? __('%Withdrawn_member%'), 'items' => $items]);
     }
 
     /** A hidden reactor (a block between the two) leaves a sentence without a name. */
