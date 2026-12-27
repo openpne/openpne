@@ -130,3 +130,19 @@ test("a member's own entry stands beside the group's and the others do not see i
     await expect(theirs.getByRole('listitem').getByText('Weeding')).toBeVisible();
     await expect(theirs.getByText('Dentist')).toHaveCount(0);
 });
+
+test('a month of another year is picked from the name of the month', async ({ newMember }) => {
+    const { page, ...vera } = await newMember('Vera');
+    const group = newGroup('Orchard club', vera);
+    const year = new Date().getFullYear() + 1;
+
+    await page.goto(`/groups/${group}`);
+    await page.goto(`/groups/${group}/calendar`);
+    await page.getByRole('button', { name: /Jump to a month/ }).click();
+    await page.getByRole('link', { name: `May ${year}` }).click();
+    await expect(page.locator(`[data-day="${year}-05-15"]`)).toBeVisible();
+    await expect(page.getByRole('link', { name: `May ${year}` })).toBeHidden();
+    // As with the steps beside it, Back leaves the calendar.
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/groups/${group}$`));
+});

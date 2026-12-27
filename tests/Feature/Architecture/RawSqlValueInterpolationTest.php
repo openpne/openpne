@@ -24,6 +24,9 @@ class RawSqlValueInterpolationTest extends TestCase
             '"UPDATE {$table} SET bumped_at = ".self::definition($table, $comments, $fk));' => 'the board\'s table and column names come from a class constant',
             '"SELECT COUNT(*) FROM {$table} WHERE bumped_at <> ".self::definition($table, $comments, $fk));' => 'the board\'s table and column names come from a class constant',
         ],
+        'app/Features/Group/Queries/GroupPhotoMonths.php' => [
+            '"{$month} as ym, count(*) as total")' => 'the month expression is chosen per driver by the code',
+        ],
         'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php' => [
             '"{$ym} as ym, count(*) as total")' => 'the month expression is chosen per driver by the code',
         ],

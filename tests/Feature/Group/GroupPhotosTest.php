@@ -6,6 +6,7 @@ use App\Features\Group\GroupPhotoSource;
 use App\Features\Group\Queries\GroupPhotos;
 use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\File;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -226,6 +227,78 @@ class GroupPhotosTest extends TestCase
             $this->assertCount(1, $this->hrefs($this->open(before: $before)), $before);
         }
         $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}/photos?before[]=x")->assertOk();
+    }
+
+    /** @return array<string, int>|null null where the page was handed none */
+    private function months(string $query = ''): ?array
+    {
+        $months = $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}/photos{$query}", [
+            'X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+            'X-Inertia-Partial-Component' => 'group/photos', 'X-Inertia-Partial-Data' => 'months',
+        ])->assertOk()->json('props.months');
+
+        return $months === null ? null : array_column(array_map(fn (array $m): array => ["{$m['year']}-{$m['month']}", $m['count']], $months), 1, 0);
+    }
+
+    public function test_the_months_count_the_pictures_of_every_open_section_on_the_sites_clock(): void
+    {
+        date_default_timezone_set('Asia/Tokyo');
+        try {
+            $topic = $this->write(GroupTopic::class, '2026-05-10 10:00:00', pictures: 2);
+            $event = $this->write(GroupEvent::class, '2026-05-11 10:00:00');
+            // The first hours of June and the last of May, all of them May in UTC.
+            $june = $this->write(GroupMessage::class, '2026-06-01 00:00:00');
+            $may = $this->write(GroupMessage::class, '2026-05-31 23:59:59');
+            $this->write(GroupTopicComment::class, '2026-06-01 08:00:00', ['group_topic_id' => $topic->getKey()]);
+            $this->write(GroupEventComment::class, '2027-01-01 00:00:00', ['group_event_id' => $event->getKey()]);
+            $this->write(GroupMessage::class, '2026-07-01 10:00:00', pictures: 0);
+            $this->write(GroupMessage::class, '2026-08-01 10:00:00', ['group_id' => Group::factory()->create()->getKey()]);
+
+            $this->assertSame(['2027-1' => 1, '2026-6' => 2, '2026-5' => 4], $this->months());
+            $this->assertNull($this->open()->inertiaProps('months'));
+
+            $hrefs = $this->hrefs($this->month('2026-05'));
+            $this->assertCount(4, $hrefs);
+            $this->assertStringEndsWith("m={$may->getKey()}", $hrefs[0]);
+            $this->assertStringEndsWith("m={$june->getKey()}", $this->hrefs($this->month('2026-06'))[1]);
+
+            $this->setSnsSetting(SnsSettingKey::FeatureGroupTalkEnabled, false);
+            $this->assertSame(['2027-1' => 1, '2026-6' => 1, '2026-5' => 3], $this->months());
+        } finally {
+            date_default_timezone_set('UTC');
+        }
+    }
+
+    public function test_a_group_without_a_post_has_no_month(): void
+    {
+        $this->assertSame([], $this->months());
+    }
+
+    public function test_a_month_opens_the_list_at_its_end_and_goes_on_to_older_ones(): void
+    {
+        $this->write(GroupMessage::class, '2026-04-01 10:00:00');
+        for ($i = 1; $i <= 31; $i++) {
+            $this->write(GroupMessage::class, sprintf('2026-05-%02d 10:00:00', $i));
+        }
+        $this->write(GroupMessage::class, '2026-07-01 10:00:00');
+
+        $first = $this->month('2026-05');
+        $this->assertCount(30, $this->hrefs($first));
+        $this->assertStringStartsWith('2026-05-31', $first->inertiaProps('photos.data.0.at'));
+        $rest = $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}/photos?month=2026-05&before=".urlencode($this->older($first)));
+        $this->assertSame(['2026-05-01', '2026-04-01'], array_map(fn (string $at): string => substr($at, 0, 10), array_column($rest->inertiaProps('photos.data'), 'at')));
+
+        // One without a picture opens at the older ones, and one before them all, or none at all, at the newest.
+        $this->assertStringStartsWith('2026-05-31', $this->month('2026-06')->inertiaProps('photos.data.0.at'));
+        foreach (['2026-03', '2026-13', 'x', '', '9999-12'] as $month) {
+            $this->assertStringStartsWith('2026-07-01', $this->month($month)->inertiaProps('photos.data.0.at'), $month);
+        }
+        $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}/photos?month[]=2026-05")->assertOk();
+    }
+
+    private function month(string $month): TestResponse
+    {
+        return $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}/photos?month={$month}");
     }
 
     public function test_the_number_of_queries_does_not_follow_the_number_of_posts(): void

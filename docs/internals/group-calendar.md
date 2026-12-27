@@ -52,6 +52,9 @@ The page opens on five weeks from this one ([`CalendarWindow`](../../app/Feature
 as a month's table is nearly all past days by its end. `?month=` turns to a whole month. At most 500 entries
 and 500 events are read, and the page says when some are missing.
 
+The name of the month opens the grid of months, from the year of the first thing planned to the end of next year. What comes back every
+year does not count as first: a birthday is often written down for the day of birth. No month says how much it holds, since what repeats fills them all.
+
 An entry just added, or moved by an edit, is shown: its day is opened, and where the weeks shown do not reach it the page
 turns to its month, unless the member has gone on to another day or line meanwhile. A repeat is followed only to its nearest day shown. A press on a day scrolls the day's list into view, as it stands under the table.
 On the calendar of every group the member picks where an entry goes, a group or their own, with none chosen beforehand: a family's plan would

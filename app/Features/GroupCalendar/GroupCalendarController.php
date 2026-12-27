@@ -164,6 +164,7 @@ class GroupCalendarController extends Controller
             'canKeepOwn' => $own !== null && GroupCalendarAccess::canKeepOwn($viewer),
             'window' => CalendarSerializer::window($window),
             ...CalendarSerializer::items($items, OwnEventParts::of($viewer, $items['events'])),
+            'firstYear' => fn () => $this->items->firstYear($groups->modelKeys(), $own),
             'cut' => $items['cut'],
             'added' => $added === null ? null : CalendarSerializer::entry($added, [$added->start_date->format('Y-m-d')]),
             ...($group === null ? [] : ['openSections' => GroupPlace::openSections($group, $viewer)]),

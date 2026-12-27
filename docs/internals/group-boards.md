@@ -296,6 +296,11 @@ for it. Modern only: OpenPNE 3 had no such page, and Classic is sent to the grou
   from the pictures: at worst all comment pictures of the site, about 300 ms for 100,000 of them on
   MySQL, also in a group without one. Ids come first and the full rows after the cut.
 
+The name of the first month opens the grid of months, as on the month page of the home issues. They are counted
+([`GroupPhotoMonths`](../../app/Features/Group/Queries/GroupPhotoMonths.php)) only when it is pressed, since that
+reads every picture of the group. `?month=2029-05` begins the list at the end of that month on the site's clock and goes on
+to older ones; the newer are reached through the grid.
+
 A page, measured on a site of a million messages, 20,000 topics and half a million comments
 (MySQL 8.4 / MariaDB 10.11 / SQLite):
 

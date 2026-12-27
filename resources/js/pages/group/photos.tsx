@@ -1,12 +1,16 @@
-import { Head, usePage } from '@inertiajs/react';
-import { useRef, useState } from 'react';
+import { Head, router, usePage } from '@inertiajs/react';
+import { useId, useRef, useState } from 'react';
 import { Lightbox } from '@/components/lightbox';
 import { LoadOlder } from '@/components/load-older';
+import { MonthGridBody } from '@/components/month-grid';
+import { MonthNameButton } from '@/components/month-name-button';
 import { type HomePhoto, photoLinkNames } from '@/components/sections/photo-grid';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
+import { photosPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { fitFallbackUrl, fitSrcSet } from '@/lib/image-sources';
+import { type Bucket, buildMonthRows, type MonthlyCount } from '@/lib/month-grid';
 import { useDateFormat } from '@/lib/use-date-format';
 import type { CommunitySummary } from '@/pages/community/types';
 import type { PageProps } from '@/types';
@@ -17,6 +21,8 @@ interface PhotosProps extends PageProps {
     group: CommunitySummary;
     photos: { data: GroupPhoto[] };
     streamGeneration: string;
+    /** Every month with a picture, handed over only when it is asked for. */
+    months?: MonthlyCount[];
 }
 
 const TILE_SIZES = '(min-width: 40rem) 10rem, 31vw';
@@ -26,6 +32,14 @@ interface Month {
     key: string;
     first: number;
     photos: GroupPhoto[];
+}
+
+function photoBucket(count: number): Bucket {
+    if (count <= 0) return 0;
+    if (count <= 5) return 1;
+    if (count <= 15) return 2;
+    if (count <= 40) return 3;
+    return 4;
 }
 
 function byMonth(photos: GroupPhoto[], day: (iso: string) => string | null): Month[] {
@@ -46,7 +60,7 @@ function byMonth(photos: GroupPhoto[], day: (iso: string) => string | null): Mon
 export default function GroupPhotos() {
     const t = useT();
     const date = useDateFormat();
-    const { group, photos, streamGeneration } = usePage<PhotosProps>().props;
+    const { group, photos, streamGeneration, months } = usePage<PhotosProps>().props;
     const [open, setOpen] = useState<number | null>(null);
     const tiles = useRef<(HTMLButtonElement | null)[]>([]);
     // Closing puts the focus on the picture last looked at, which a swipe may have moved from the one pressed.
@@ -56,6 +70,18 @@ export default function GroupPhotos() {
         setOpen(index);
     };
     const names = photoLinkNames(t);
+    const grid = useId();
+    const [choosing, setChoosing] = useState(false);
+    const [asking, setAsking] = useState(false);
+    const gridShown = choosing && months !== undefined;
+    const choose = () => {
+        if (months !== undefined) {
+            setChoosing(!gridShown);
+        } else if (!asking) {
+            router.reload({ only: ['months'], onStart: () => setAsking(true), onSuccess: () => setChoosing(true), onFinish: () => setAsking(false) });
+        }
+    };
+    const monthHref = (year: number, month: number) => `/groups/${group.id}/photos?month=${year}-${String(month).padStart(2, '0')}`;
 
     return (
         <>
@@ -67,12 +93,34 @@ export default function GroupPhotos() {
                     </Panel>
                 ) : (
                     <div className="space-y-6">
-                        {byMonth(photos.data, date.siteDay).map((month) => {
+                        {byMonth(photos.data, date.siteDay).map((month, place) => {
                             const [year, number] = month.key.split('-').map(Number);
+                            const name = date.civilMonth(year!, number!);
 
                             return (
                                 <section key={month.key} className="space-y-2">
-                                    <Heading as="h2" variant="section">{date.civilMonth(year!, number!)}</Heading>
+                                    {/* The button is taller than the name: it takes its room from the gaps around. */}
+                                    <Heading as="h2" variant="section" className={place === 0 ? '-mx-1 -my-2' : undefined}>
+                                        {place === 0 ? (
+                                            <MonthNameButton open={gridShown} controls={grid} busy={asking} onPress={choose}>
+                                                {name}
+                                            </MonthNameButton>
+                                        ) : (
+                                            name
+                                        )}
+                                    </Heading>
+                                    {place === 0 && gridShown && (
+                                        <div id={grid}>
+                                            <Panel>
+                                                <MonthGridBody
+                                                    rows={buildMonthRows(months, date.currentYear(), monthHref, { year: year! })}
+                                                    selected={{ year: year!, month: number! }}
+                                                    bucket={photoBucket}
+                                                    countPhrase={(count) => photosPhrase(t, count)}
+                                                />
+                                            </Panel>
+                                        </div>
+                                    )}
                                     <ul className="grid grid-cols-3 gap-1 sm:grid-cols-4">
                                         {month.photos.map(({ source, image }, i) => {
                                             const index = month.first + i;

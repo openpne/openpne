@@ -1,21 +1,22 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import GroupPhotos from './photos';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { fakeT } from '@/lib/test-i18n';
 
-const inertia = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
+const inertia = vi.hoisted(() => ({ props: {} as Record<string, unknown>, reload: vi.fn() }));
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 vi.mock('@/lib/use-date-format', () => ({
-    useDateFormat: () => ({ siteDay: (iso: string) => iso.slice(0, 10), civilMonth: (year: number, month: number) => `${year}/${month}` }),
+    useDateFormat: () => ({ siteDay: (iso: string) => iso.slice(0, 10), civilMonth: (year: number, month: number) => `${year}/${month}`, civilMonthShort: String, currentYear: () => 2026 }),
 }));
 vi.mock('@/components/load-older', () => ({ LoadOlder: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     Link: ({ children, ...props }: { children: ReactNode; href: string }) => <a {...props}>{children}</a>,
     usePage: () => ({ props: inertia.props }),
+    router: { reload: inertia.reload },
 }));
 
 afterEach(cleanup);
@@ -40,7 +41,7 @@ test('the pictures stand under their months, and the viewer pages across them wi
         photo(2, '2026-07-30T00:00:00Z', 'event', '/events/9'),
     ]);
 
-    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['2026/8', '2026/7']);
+    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['2026/8Jump to a month', '2026/7']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Open photo 2' }));
     const viewer = within(screen.getByRole('dialog'));
@@ -56,4 +57,24 @@ test('a group without a picture says so', () => {
 
     expect(screen.getByText('No photos to show.')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+});
+
+test('the name of the first month asks for the months once and opens them, each a link', () => {
+    show([photo(3, '2026-08-05T00:00:00Z', 'talk', '/groups/7/talk?m=3')]);
+    fireEvent.click(screen.getByRole('button', { name: /^2026\/8/ }));
+    expect(inertia.reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['months'] }));
+
+    act(() => {
+        inertia.props = { ...inertia.props, months: [{ year: 2026, month: 8, count: 1 }, { year: 2024, month: 5, count: 12 }] };
+        inertia.reload.mock.lastCall![0].onSuccess();
+    });
+    expect(screen.getByRole('link', { name: '2026/8, 1 photo' }).getAttribute('aria-current')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Show earlier years' }));
+    expect(screen.getByRole('link', { name: '2024/5, 12 photos' }).getAttribute('href')).toBe('/groups/7/photos?month=2024-05');
+
+    fireEvent.click(screen.getByRole('button', { name: /^2026\/8/ }));
+    expect(screen.queryByRole('link')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^2026\/8/ }));
+    expect(screen.getAllByRole('link')).not.toHaveLength(0);
+    expect(inertia.reload).toHaveBeenCalledTimes(1);
 });

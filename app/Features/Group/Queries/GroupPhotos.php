@@ -74,7 +74,7 @@ class GroupPhotos
     }
 
     /** @return Builder<covariant Model> every post of the source */
-    private function of(Group $group, GroupPhotoSource $source): Builder
+    public function of(Group $group, GroupPhotoSource $source): Builder
     {
         return match ($source) {
             GroupPhotoSource::Talk => $group->messages()->getQuery(),

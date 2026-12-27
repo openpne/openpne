@@ -17,6 +17,8 @@ interface Props {
     /** What a cell prints under its month; the bare count when absent. */
     countText?: (count: number) => string;
     title?: string;
+    /** Takes the place of this page in the history, as the steps beside the grid do. */
+    replace?: boolean;
     /** Drawn beside the fold toggle, at the end of the row. */
     footer?: ReactNode;
 }
@@ -40,7 +42,7 @@ export function MonthGrid({ title, ...grid }: Props) {
 }
 
 /** The grid with no surface of its own, for a caller that draws it inside one. */
-export function MonthGridBody({ rows, selected, bucket, countPhrase, countText = String, footer }: Omit<Props, 'title'>) {
+export function MonthGridBody({ rows, selected, bucket, countPhrase, countText = String, replace, footer }: Omit<Props, 'title'>) {
     const t = useT();
     const date = useDateFormat();
     const [showEarlier, setShowEarlier] = useState(false);
@@ -53,6 +55,7 @@ export function MonthGridBody({ rows, selected, bucket, countPhrase, countText =
     const forceEarlier = selectedBeyondRecentYears(rows, selected, RECENT_YEARS);
     const expanded = showEarlier || forceEarlier;
     const hasEarlier = rows.length > RECENT_YEARS;
+    const counted = rows.some((row) => row.months.some((cell) => cell.count > 0));
     const visibleRows = expanded ? rows : rows.slice(0, RECENT_YEARS);
 
     return (
@@ -81,13 +84,14 @@ export function MonthGridBody({ rows, selected, bucket, countPhrase, countText =
                                         {/* The count line is always reserved (nbsp on empty months) so month labels sit
                                             at the same height, and it inherits the cell foreground because muted text
                                             fails contrast on the heavier fills. */}
-                                        <span className="text-3xs leading-none">{cell.count > 0 ? countText(cell.count) : ' '}</span>
+                                        {counted && <span className="text-3xs leading-none">{cell.count > 0 ? countText(cell.count) : ' '}</span>}
                                     </>
                                 );
                                 return cell.href ? (
                                     <Link
                                         key={cell.month}
                                         href={cell.href}
+                                        replace={replace}
                                         aria-label={label}
                                         aria-current={isSelected ? 'true' : undefined}
                                         className={cn(cellClass, 'transition-colors hover:bg-tint/60')}

@@ -225,6 +225,25 @@ class GroupCalendarTest extends TestCase
         $this->get($this->url())->assertNotFound();
     }
 
+    public function test_the_page_says_the_year_of_the_first_thing_planned_whose_calendar_it_is(): void
+    {
+        $first = fn (string $url): ?int => $this->actingAs($this->member)->get($url)->assertOk()->inertiaProps('firstYear');
+        $this->entry(['start_date' => '1951-09-14', 'end_date' => '1951-09-14', 'repeats' => Repeat::Year]);
+        $this->assertNull($first($this->url()));
+
+        $this->entry(['start_date' => '2024-03-01', 'end_date' => '2024-03-01']);
+        $this->entry(['start_date' => '2023-03-01', 'end_date' => '2023-03-01', 'repeats' => Repeat::Week]);
+        GroupCalendarEntry::factory()->create(['group_id' => null, 'owner_id' => $this->member->getKey(), 'member_id' => $this->member->getKey(), 'start_date' => '2021-01-01', 'end_date' => '2021-01-01']);
+        GroupCalendarEntry::factory()->create(['group_id' => Group::factory()->create()->getKey(), 'start_date' => '2019-01-01', 'end_date' => '2019-01-01']);
+        $this->assertSame(2023, $first($this->url()));
+        $this->assertSame(2021, $first('/calendar'));
+
+        GroupEvent::factory()->create(['group_id' => $this->group->getKey(), 'open_date' => '2020-05-05']);
+        $this->assertSame(2020, $first($this->url()));
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupEventEnabled, false);
+        $this->assertSame(2023, $first($this->url()));
+    }
+
     public function test_a_guest_is_sent_to_sign_in(): void
     {
         $this->get($this->url())->assertRedirect('/login');

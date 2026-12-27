@@ -1,6 +1,8 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { MonthGridBody } from '@/components/month-grid';
+import { MonthNameButton } from '@/components/month-name-button';
 import { PageTabs } from '@/components/page-tabs';
 import { derivedIdentityColor } from '@/components/sections/identity-visual';
 import { Button } from '@/components/ui/button';
@@ -8,6 +10,7 @@ import { Heading } from '@/components/ui/heading';
 import { List, Panel } from '@/components/ui/surface';
 import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
+import { everyMonth } from '@/lib/month-grid';
 import { useDateFormat } from '@/lib/use-date-format';
 import { useSiteDay } from '@/lib/use-site-day';
 import { cn } from '@/lib/utils';
@@ -29,6 +32,8 @@ interface Props extends PageProps {
     window: CalendarWindow;
     entries: Entry[];
     events: CalendarEvent[];
+    /** The year of the first thing planned, but for what comes back every year; null with none. */
+    firstYear: number | null;
     /** There are more in these weeks than the page was handed. */
     cut: boolean;
     /** The entry the member just added. */
@@ -40,7 +45,7 @@ export default function GroupCalendar() {
     const t = useT();
     const date = useDateFormat();
     const when = useWhen();
-    const { group, groups, canKeepOwn, window: shownWeeks, entries, events, cut, added, timezone } = usePage<Props>().props;
+    const { group, groups, canKeepOwn, window: shownWeeks, entries, events, firstYear, cut, added, timezone } = usePage<Props>().props;
     useSiteDay(timezone);
     const today = date.siteDay(new Date().toISOString())!;
     const { from, to, month } = shownWeeks;
@@ -48,6 +53,8 @@ export default function GroupCalendar() {
     const [shown, setShown] = useState<Shown | null>(null);
     // The day's list stands under the table, often below the fold, where a press would seem to do nothing.
     const heading = useRef<HTMLDivElement>(null);
+    const grid = useId();
+    const [choosing, setChoosing] = useState(false);
     const [revealed, setRevealed] = useState(0);
     // Before the heading, which has the last word where both do not fit.
     const notice = useRef<HTMLParagraphElement>(null);
@@ -77,6 +84,14 @@ export default function GroupCalendar() {
     const span = date.civilDaySpan(from, to);
     const label = month === null ? t(':from to :to', span) : date.civilMonth(Number(month.slice(0, 4)), Number(month.slice(5)));
     const path = calendarPath(group?.id ?? null);
+    const shownMonth = month === null ? null : { year: Number(month.slice(0, 4)), month: Number(month.slice(5)) };
+    const thisYear = Number(today.slice(0, 4));
+    const months = () =>
+        everyMonth(
+            Math.min(firstYear ?? thisYear, thisYear, shownMonth?.year ?? thisYear),
+            Math.max(thisYear + 1, shownMonth?.year ?? thisYear),
+            (y, m) => `${path}?month=${y}-${String(m).padStart(2, '0')}`,
+        );
 
     const show = (next: string | null, day: string, keepsAdded = false) =>
         router.get(path, next === null ? {} : { month: next }, {
@@ -122,15 +137,17 @@ export default function GroupCalendar() {
                 />
             )}
             <Panel flush>
-                <div className="flex flex-wrap items-center gap-1 px-2 py-2">
-                    <div className="flex min-w-0 items-center gap-1">
+                <div className="flex flex-wrap items-center px-2 py-2">
+                    <div className="flex min-w-0 items-center">
                         <Tip label={t('Previous month')}>
                             <Button variant="ghost" size="icon" onClick={() => turn(-1)}>
                                 <ChevronLeft className="size-5" aria-hidden />
                             </Button>
                         </Tip>
-                        <Heading as="h2" variant="minor" className="mx-1 break-keep text-center" aria-live="polite">
-                            {label}
+                        <Heading as="h2" variant="minor" className="break-keep text-center">
+                            <MonthNameButton open={choosing} controls={grid} onPress={() => setChoosing(!choosing)}>
+                                <span aria-live="polite">{label}</span>
+                            </MonthNameButton>
                         </Heading>
                         <Tip label={t('Next month')}>
                             <Button variant="ghost" size="icon" onClick={() => turn(1)}>
@@ -138,10 +155,15 @@ export default function GroupCalendar() {
                             </Button>
                         </Tip>
                     </div>
-                    <Button variant="outline" size="sm" className="mr-2 ml-auto shrink-0" onClick={() => show(null, today)}>
+                    <Button variant="outline" size="sm" className="mr-1 ml-auto shrink-0" onClick={() => show(null, today)}>
                         {t('Today')}
                     </Button>
                 </div>
+                {choosing && (
+                    <div id={grid} className="border-y border-border px-4 py-4 sm:px-5">
+                        <MonthGridBody rows={months()} selected={shownMonth} bucket={() => 1} countPhrase={String} replace />
+                    </div>
+                )}
                 <WeekTable weeks={weeksBetween(from, to)} month={month} label={label} items={items} selected={selected} today={today} onSelect={(day) => {
                     stay();
                     reveal(day);
