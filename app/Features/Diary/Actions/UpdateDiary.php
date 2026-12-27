@@ -13,6 +13,7 @@ use App\Jobs\SyncLinkCard;
 use App\Models\Diary;
 use App\Models\Member;
 use App\Support\BodyFormat;
+use Closure;
 
 class UpdateDiary
 {
@@ -21,8 +22,11 @@ class UpdateDiary
     /**
      * Image bytes are rollback-safe: new uploads are compensated if the transaction fails, and
      * removed images' bytes are purged only after commit.
+     *
+     * @param  DiaryFormData|Closure(Diary): DiaryFormData  $data  the whole form, or, for a change of a part of it, what
+     *                                                             makes the whole from the diary as it is under the lock
      */
-    public function __invoke(Member $actor, Diary $diary, DiaryFormData $data, ImageEdit $images, ?PollDraft $poll = null): void
+    public function __invoke(Member $actor, Diary $diary, DiaryFormData|Closure $data, ImageEdit $images, ?PollDraft $poll = null): void
     {
         if (! $actor->is($diary->member)) {
             throw new DiaryActionException(DiaryActionFailure::NotAuthor);
@@ -32,7 +36,11 @@ class UpdateDiary
             // Serialize concurrent edits of this diary: the free-slot read below and the inserts must
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
-            Diary::whereKey($diary->getKey())->lockForUpdate()->firstOrFail();
+            // From the locked row: a save writes only what differs from the model, and the one loaded before the lock can be older than another save.
+            $diary->setRawAttributes(Diary::whereKey($diary->getKey())->lockForUpdate()->firstOrFail()->getAttributes(), sync: true);
+            if ($data instanceof Closure) {
+                $data = $data($diary);
+            }
 
             $attributes = [
                 'title' => $data->title,

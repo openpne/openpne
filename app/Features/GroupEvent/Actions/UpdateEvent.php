@@ -43,6 +43,8 @@ class UpdateEvent
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
             $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
+            // A save writes only what differs from the model, and the one loaded before the lock can be older than another save.
+            $event->setRawAttributes($locked->getAttributes(), sync: true);
             if ($data instanceof Closure) {
                 $data = $data($locked);
             }
