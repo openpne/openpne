@@ -67,7 +67,8 @@ jobs:
       ref: ${{ needs.validate.outputs.sha }}
 
   # ci.yml's mysql shards again on the servers CI does not run: the oldest docs/installing.md supports,
-  # patch included, and MariaDB 11.8, whose defaults differ from 10.11's.
+  # patch included, and the long-term releases after the ones CI runs, whose defaults differ: MySQL 9.7
+  # and MariaDB 11.8.
   other-databases:
     name: ${{ matrix.server.name }} shard ${{ matrix.shard }}
     needs: validate
@@ -83,6 +84,11 @@ jobs:
             image: mysql:8.0.17@sha256:6d95fa56e008425121e24d2c01b76ebbf51ca1df0bafb1edbe1a46937f4a149d
             admin: mysqladmin
             oldest: true
+          - name: MySQL 9.7
+            driver: mysql
+            image: mysql:9.7@sha256:5f4a2cb7e07ec00c119d129fea05b4f6013017ff1967eec9754c33dbb076be96 # 9.7.4
+            admin: mysqladmin
+            oldest: false
           # 10.11.0 and 10.11.1 were a preview and a release candidate.
           - name: MariaDB 10.11.2
             driver: mariadb
