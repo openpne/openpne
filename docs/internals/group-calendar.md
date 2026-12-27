@@ -60,6 +60,12 @@ it. Japanese dates and times are read in the forms people write in chat, and num
 day. "毎週水曜" and its like are read as a repeat; a rhythm of two days ("毎週火曜・木曜") is left in the title, as one entry
 cannot stand for both, and so is one with a date beside it ("1/13から毎週水曜").
 
+## The form
+
+It opens on the name and the days, with "All day" ticked: unticked, it is an hour from the next full one on. The end goes along when the start is
+moved. The repeats, a place and a
+note are each a button until wanted, and those an entry has are open when it is edited. Taking one off the form empties it.
+
 ## Repeats
 
 An entry may come back every week or other week, every month by its date or its weekday, or every year

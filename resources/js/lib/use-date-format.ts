@@ -18,6 +18,7 @@ import {
     siteCurrentYear,
     siteDay,
     siteDayOffset,
+    siteHour,
     siteZoneName,
 } from '@/lib/date';
 import { useT } from '@/lib/i18n';
@@ -36,6 +37,7 @@ export function useDateFormat(): {
     relativeDeadline: (iso: string, now?: Date) => number | null;
     /** The site's calendar day for an instant, as `Y-m-d`; null when the value is not a date. */
     siteDay: (iso: string) => string | null;
+    siteHour: (at: Date) => number;
     dayHeading: (iso: string, now?: Date) => string;
     dayHeadingTitle: (iso: string) => string;
     civilDate: (value: string, weekday?: boolean) => string;
@@ -63,6 +65,7 @@ export function useDateFormat(): {
         relative: (iso, now) => relativeLabel(iso, context, t, now),
         relativeDeadline: (iso, now) => relativeDeadline(iso, context.timeZone, now),
         siteDay: (iso) => siteDay(iso, context.timeZone),
+        siteHour: (at) => siteHour(at, context.timeZone),
         dayHeading: (iso, now) => dayHeadingLabel(iso, context, t, now),
         // Through the civil-date formatter rather than a shape of its own, year included: a title
         // exists to say what the visible text left out.

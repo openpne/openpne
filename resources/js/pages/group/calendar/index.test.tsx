@@ -126,7 +126,8 @@ test('a dialog holding changes is not put away by Escape', () => {
     open();
     fireEvent.click(screen.getByRole('button', { name: 'Add a place, a note, more days or repeats' }));
     const dialog = screen.getByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('Note (optional)'), { target: { value: 'Bring a mat.' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Note' }));
+    fireEvent.change(within(dialog).getByLabelText('Note'), { target: { value: 'Bring a mat.' } });
     fireEvent.keyDown(dialog, { key: 'Escape' });
 
     expect(screen.queryByRole('dialog')).not.toBeNull();
