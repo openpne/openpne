@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, newGroup, test } from './fixtures';
 
 test('an administrator corrects a group, makes everyone join it and deletes it', async ({ newAdministrator, newMember }) => {
     const { page: member } = await newMember('Paula');
@@ -26,4 +26,24 @@ test('an administrator corrects a group, makes everyone join it and deletes it',
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByText('Deleted.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Hikers' })).toHaveCount(0);
+});
+
+test('a short name stays on one line in the list, beside a long one', async ({ newAdministrator, newMember }) => {
+    const hana = await newMember('森下 はな');
+    newGroup('川沿いの道をゆっくり歩いて季節の花と鳥を見つける朝の散歩の会', hana);
+    newGroup('ベランダ菜園', hana);
+
+    const { page } = await newAdministrator('Oscar');
+    await page.goto('/admin/groups');
+    for (const name of ['森下 はな', 'ベランダ菜園']) {
+        const shown = page.getByRole('table').getByText(name, { exact: true }).first();
+        await expect(shown).toBeVisible();
+        const lines = await shown.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+
+            return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+        });
+        expect(lines, name).toBe(1);
+    }
 });
