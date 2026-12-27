@@ -68,8 +68,10 @@ test('the box is put back to a place on a return in the history or a reload, and
             navigate = (type) => listener({ detail: { type } });
         },
     } as unknown as Parameters<typeof installPlaceReturn>[0]);
-    const scrollTo = vi.fn();
-    box.scrollTo = scrollTo;
+    const scrollTo = vi.fn((left: ScrollToOptions | number, top?: number) => {
+        box.scrollTop = typeof left === 'number' ? top! : left.top!;
+    });
+    box.scrollTo = scrollTo as unknown as typeof box.scrollTo;
     keepFromBeingPutBack(box);
     const told = vi.fn();
     box.addEventListener(PUT_BACK_EVENT, told);
@@ -90,7 +92,8 @@ test('the box is put back to a place on a return in the history or a reload, and
     expect(placed('initial')).toBe(true);
     expect(placed('visit')).toBe(false);
 
-    expect(told).toHaveBeenCalledTimes(2);
+    // The second return found the box in its place already.
+    expect(told).toHaveBeenCalledTimes(1);
     scrollTo.mockClear();
     for (const top of [300, 500]) {
         frames.push(() => box.scrollTo(0, top));

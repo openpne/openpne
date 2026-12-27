@@ -91,7 +91,7 @@ export function installPlaceReturn(router: Pick<typeof inertiaRouter, 'on'>): vo
 }
 
 /**
- * Fired on the box as it is put back. The `scroll` of that comes a frame later, and what is drawn before it would
+ * Fired on the box as it is put back to another place. The `scroll` of that comes a frame later, and what is drawn before it would
  * find the reader where the page opened.
  */
 export const PUT_BACK_EVENT = 'openpne:put-back';
@@ -105,10 +105,11 @@ export const PUT_BACK_EVENT = 'openpne:put-back';
 export function keepFromBeingPutBack(box: HTMLElement): void {
     const scrollTo = box.scrollTo.bind(box) as (...to: unknown[]) => void;
     box.scrollTo = (...to: [ScrollToOptions?] | [number, number]) => {
+        const { scrollTop } = box;
         if (to.length < 2 || returning > 0) {
             scrollTo(...to);
         }
-        if (to.length === 2 && returning > 0) {
+        if (to.length === 2 && box.scrollTop !== scrollTop) {
             box.dispatchEvent(new Event(PUT_BACK_EVENT));
         }
     };
