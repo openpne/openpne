@@ -1,7 +1,7 @@
-import { Link } from '@inertiajs/react';
-import { ChevronRight, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Heading } from '@/components/ui/heading';
+import { ViewAllLink } from '@/components/view-all-link';
 import { cn } from '@/lib/utils';
 
 /**
@@ -41,13 +41,7 @@ export function HomeSection({
                     <span className="ml-auto flex shrink-0 items-center gap-2">
                         {right}
                         {viewAll && (
-                            <Link
-                                href={viewAll.href}
-                                className="touch-room-3 flex shrink-0 items-center gap-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-                            >
-                                {viewAll.label}
-                                <ChevronRight className="size-4" aria-hidden />
-                            </Link>
+                            <ViewAllLink {...viewAll} />
                         )}
                     </span>
                 )}

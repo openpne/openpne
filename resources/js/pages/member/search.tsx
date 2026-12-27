@@ -153,12 +153,7 @@ export default function MemberSearch() {
                     ) : (
                         <List>
                             {members.data.map((member) => (
-                                <ListRow
-                                    key={member.id}
-                                    rowLink
-                                    chevron
-                                    className="items-start"
-                                >
+                                <ListRow key={member.id} rowLink chevron>
                                     <Avatar id={member.id} name={member.name} src={member.imageUrl} color={member.avatarColor} isAi={member.isAi} size="md" decorative />
                                     <div className="min-w-0 flex-1">
                                         <div className="flex min-w-0 items-center gap-1.5">

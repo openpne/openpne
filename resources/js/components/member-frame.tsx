@@ -20,7 +20,6 @@ import type { PageProps } from '@/types';
 
 const GAP: Record<Chrome['gap'], string> = {
     '4': 'space-y-4',
-    '6': 'space-y-6',
     '8': 'space-y-8',
 };
 
@@ -64,7 +63,7 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
                 'outline-none',
                 // 12px below sm only: the frame is the outermost of three paddings on the same line
                 // (frame → card body → field box) and gives up 4px of the usual 16 to the inner two.
-                'mx-auto px-3 py-8 sm:px-4',
+                'mx-auto px-3 py-8 max-lg:pt-4 sm:px-4',
                 hasPlaceBar(header) && 'lg:pt-(--modern-top-offset)',
                 chrome.width === 'narrow' ? 'max-w-md' : STANDARD_COLUMN,
                 GAP[chrome.gap],

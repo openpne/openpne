@@ -34,11 +34,11 @@ export function MemberActions({ profile }: { profile: MemberActionsProfile }) {
     if (profile.isSelf) {
         return (
             <Row>
-                <ActionLink href="/member/edit/profile" size="sm" shape="pill">
+                <ActionLink href="/member/edit/profile">
                     <Pencil className="size-4" strokeWidth={2.25} aria-hidden />
                     {t('Edit Profile')}
                 </ActionLink>
-                <ActionLink href="/member/avatar" variant="outline" size="sm" shape="pill">
+                <ActionLink href="/member/avatar" variant="outline">
                     <Camera className="size-4" strokeWidth={2.25} aria-hidden />
                     {t('Edit images')}
                 </ActionLink>
@@ -60,7 +60,7 @@ export function MemberActions({ profile }: { profile: MemberActionsProfile }) {
             {friendEntry && (
                 <>
                     {profile.friendStatus === 'none' && (
-                        <ActionLink href={`/friend/link?id=${profile.id}`} size="sm" shape="pill">
+                        <ActionLink href={`/friend/link?id=${profile.id}`}>
                             <UserPlus className="size-4" strokeWidth={2.25} aria-hidden />
                             {t('Send a %friend% request')}
                         </ActionLink>
@@ -68,26 +68,26 @@ export function MemberActions({ profile }: { profile: MemberActionsProfile }) {
                     {/* A request already sent is a state, not an errand; one received is the
                         errand. */}
                     {profile.friendStatus === 'sent' && (
-                        <ActionLink href="/friend/requests" variant="outline" size="sm" shape="pill" className={SENTENCE}>
+                        <ActionLink href="/friend/requests" variant="outline" className={SENTENCE}>
                             {t('%Friend% request pending.')}
                         </ActionLink>
                     )}
                     {profile.friendStatus === 'received' && (
-                        <ActionLink href="/friend/requests" size="sm" shape="pill" className={SENTENCE}>
+                        <ActionLink href="/friend/requests" className={SENTENCE}>
                             {t(':name sent you a %friend% request.', { name: profile.name })}
                         </ActionLink>
                     )}
                 </>
             )}
             {messageEntry && (
-                <ActionLink href={`/messages/${profile.id}`} variant="outline" size="sm" shape="pill">
+                <ActionLink href={`/messages/${profile.id}`} variant="outline">
                     <Mail className="size-4" strokeWidth={2.25} aria-hidden />
                     {t('Send a message')}
                 </ActionLink>
             )}
             {profile.adminUrl !== null && (
                 // A plain anchor: the panel is not an Inertia page.
-                <a href={profile.adminUrl} className={buttonVariants({ variant: 'outline', size: 'sm', shape: 'pill' })}>
+                <a href={profile.adminUrl} className={buttonVariants({ variant: 'outline' })}>
                     <ShieldCheck className="size-4" strokeWidth={2.25} aria-hidden />
                     {t('Open in the admin panel')}
                 </a>
