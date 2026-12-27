@@ -29,6 +29,9 @@ class GroupMessage extends Model
     use HasSticker;
     use StoresTimesInUtc;
 
+    /** A talk by time, its author behind the order (docs/internals/ordering.md, "The index of a deep page"). */
+    public const TIME_AXIS_INDEX = 'group_messages_group_id_created_at_id_member_id_index';
+
     protected function casts(): array
     {
         return ['link_card_synced_at' => 'datetime', 'edited_at' => 'datetime', 'written_at' => 'datetime'];
