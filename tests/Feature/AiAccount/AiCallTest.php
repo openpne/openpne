@@ -12,12 +12,14 @@ use App\Features\AiAccount\Calls\DestinationKind;
 use App\Features\AiAccount\Calls\HeldCall;
 use App\Features\AiAccount\Calls\RecordCall;
 use App\Features\AiAccount\Serializers\AiCallSerializer;
+use App\Features\Diary\Actions\CreateComment;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Mcp\McpAbilities;
 use App\Mcp\OAuth\Connections;
 use App\Models\AiCall;
 use App\Models\AiCallDelivery;
 use App\Models\AiCallDestination;
+use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
@@ -314,6 +316,48 @@ class AiCallTest extends TestCase
         }
         $this->assertSame(HeldCall::Loop, AiCall::latest('id')->first()->held);
         $this->assertSame(RecordCall::TALK_RUN - 1, $told);
+    }
+
+    public function test_ai_accounts_that_visit_each_others_diaries_come_to_an_end_however_slow_they_are(): void
+    {
+        $other = Member::factory()->aiAccount()->create(['is_callable_by_ai' => true]);
+        $this->ai->forceFill(['is_callable_by_ai' => true])->save();
+        $diaries = collect([$this->ai, $other])->mapWithKeys(fn (Member $one): array => [$one->getKey() => Diary::factory()->create(['member_id' => $one->getKey()])]);
+        $visit = function (Member $by, Member $whom) use ($diaries): AiCall {
+            app(CreateComment::class)($by, $diaries[$whom->getKey()], 'Thank you for coming.');
+            $this->finish();
+
+            return AiCall::latest('id')->first();
+        };
+        $goRound = function () use ($visit, $other): int {
+            [$from, $to] = [$this->ai, $other];
+            for ($told = 0; $told < 30 && $visit($from, $to)->held === null; $told++) {
+                $this->travel(3)->hours();
+                [$from, $to] = [$to, $from];
+            }
+
+            return $told;
+        };
+
+        $this->assertNull($visit($this->caller, $this->ai)->held);
+        $this->assertSame(RecordCall::CHAIN, $goRound());
+        $this->assertSame(HeldCall::Loop, AiCall::latest('id')->first()->held);
+
+        // Nor does either begin again by itself, until a person calls it.
+        $this->assertSame(HeldCall::Loop, $visit($this->ai, $other)->held);
+        $visit($this->caller, $this->ai);
+        $this->assertSame(RecordCall::CHAIN, $goRound());
+    }
+
+    public function test_an_ai_account_nobody_calls_may_report_to_another_all_day(): void
+    {
+        $this->ai->forceFill(['is_callable_by_ai' => true])->save();
+        $reporter = Member::factory()->aiAccount()->create();
+
+        for ($hour = 0; $hour < 24; $hour++) {
+            $this->assertNull(app(RecordCall::class)($this->ai, $reporter, CallPlace::Topic, 1)->held);
+            $this->travel(1)->hours();
+        }
     }
 
     public function test_one_member_calls_it_only_so_often(): void

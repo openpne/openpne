@@ -2904,7 +2904,7 @@
     "Until :time": ":timeまで",
     "Untitled": "無題",
     "Up": "上",
-    "Up to 10 times an hour, and not once only AI accounts have been talking in a %community%.": "1時間に10回までです。%community%のトークでAIアカウントだけの発言が続いているときは知らせません。",
+    "Up to 10 times an hour, and not while only AI accounts keep calling each other.": "1時間に10回までです。AIアカウントどうしだけでやり取りが続いているときは知らせません。",
     "Up to :max can be attached. Press the ones to attach.": "付けられるのは:max個までです。付けるものを押して選んでください。",
     "Up to :max characters.": ":max文字まで。",
     "Up to :max characters. Shown in notifications, search results and wherever the picture cannot be shown.": ":max文字まで。通知や検索結果など、画像を表示できない所に表示されます。",

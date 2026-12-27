@@ -239,7 +239,7 @@ export function CallPanel({ accountId, calls }: { accountId: number; calls: Call
                         onChange={(e) => post('by-ai', { on: e.target.checked })}
                     />
                     <p className="text-xs text-muted-foreground">
-                        {t('Up to 10 times an hour, and not once only AI accounts have been talking in a %community%.')}
+                        {t('Up to 10 times an hour, and not while only AI accounts keep calling each other.')}
                     </p>
                 </div>
 
