@@ -99,13 +99,20 @@ final class AdminEntry
         return $age >= -self::CLOCK_SKEW_SECONDS && $age <= self::PROVEN_SECONDS;
     }
 
-    public static function admit(Session $session, Member $member): bool
+    /**
+     * A request beside the page (StartSession::isBesideThePage()) moves the window only once a tenth of it has passed: with the
+     * mark unchanged it stores no session, and so cannot put the old one back over what a save running with it has flashed.
+     */
+    public static function admit(Session $session, Member $member, bool $besideThePage = false): bool
     {
         if (! self::holds($session, $member)) {
             return false;
         }
 
-        $session->put(self::SESSION_KEY.'.at', now()->getTimestamp());
+        $now = now()->getTimestamp();
+        if (! $besideThePage || $now - $session->get(self::SESSION_KEY.'.at') >= (int) config('session.lifetime') * 6) {
+            $session->put(self::SESSION_KEY.'.at', $now);
+        }
 
         return true;
     }

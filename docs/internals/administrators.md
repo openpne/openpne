@@ -59,7 +59,9 @@ decide on arrival as for any URL.
 A member session alone does not open the panel: it must also hold the entry mark
 (`App\Auth\AdminEntry`), which lasts `SESSION_LIFETIME` minutes (120 by default) from the last
 admin-realm request. `EnsureAdministrator` checks it after the role on every
-route it gates, and each request it lets through starts the period again.
+route it gates, and each request it lets through starts the period again. One made beside the page, such as the look
+editor's `render`, does so only once a tenth of the period has passed, so that it stores no session while a save is running
+([sessions.md](sessions.md), "What is flashed for the next page").
 
 - **A proof stamps it.** The entry screen (`/member/admin-entry`, Classic and Modern) asks for a
   member re-authentication proof under the purpose `admin-entry` ([security.md](security.md),
