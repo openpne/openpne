@@ -152,7 +152,7 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   as 0, the column's default, so adding the column signs no one out.
 - **Revoking raises it.** `SessionRevocation::revokeMember()` raises the value on the row its caller
   holds locked, which ends every session signed in before it on any driver; lifting a ban brings none
-  back. A caller that keeps the current device passes its session, which is handed the new value once
+  back. A ban leaves the password and the second factors as they are, and the panel says so where it is lifted. A caller that keeps the current device passes its session, which is handed the new value once
   the transaction commits, so a rollback leaves it unchanged. Deleting the member's `database` rows
   is housekeeping, done inside that transaction; a `session.connection` other than the caller's keeps
   its rows until they expire, since a delete there after the commit would also take a sign-in made

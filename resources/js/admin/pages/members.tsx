@@ -196,7 +196,22 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
             danger: true,
         },
         'reject-login': { label: t('Reject login'), description: t('The member is signed out everywhere and cannot log in until an administrator allows it again. The posts stay.'), danger: true },
-        'allow-login': { label: t('Allow login'), description: t('The member will be able to log in again.'), danger: false },
+        'allow-login': {
+            label: t('Allow login'),
+            description: [
+                t('The member will be able to log in again.'),
+                row.aiOwner === null &&
+                    (row.isMailed
+                        ? t(
+                              'The password is still the one from before. If somebody else got into the account, first make sure that the email address is the member\'s own, and have the member set a new password by the reset mail from the login page.',
+                          )
+                        : t('The password is still the one from before. If somebody else got into the account, have the member set a new one right away.')),
+                row.aiOwner === null && row.hasTwoFactor && t('The two-factor authentication is as it was too, passkeys included. In that case remove it before you allow the login.'),
+            ]
+                .filter((line) => line !== false)
+                .join('\n'),
+            danger: false,
+        },
         'let-propose': {
             label: t('Let it propose about posts and logins'),
             description: t(
