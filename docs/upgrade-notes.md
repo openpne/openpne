@@ -230,6 +230,10 @@ the rest. Class names leave out the leading `App\`.
 - **A site can have a look made by the administrator's own AI** (`Support\SiteLook`, *Settings → Site look settings*; [site-look.md](internals/site-look.md)).
   `resources/views/app.blade.php` prints it in `<style id="site-look">` right after the build's stylesheet: a site that changed this view keeps that
   line. A fill behind text is `bg-tint/…` instead of `bg-selected/…`, which a look keeps readable. Without a saved look nothing changes. With one, its colors win over those of a stylesheet of the site's own under the same selectors.
+- **An administrator arranges the menu and the bottom tabs of Modern** (`Support\ModernMenu`, *Settings → Site look settings*;
+  [look-editor.md](internals/look-editor.md)). A section a site added to `resources/js/lib/member-chrome.ts` needs an `id`; it
+  stands at the end of the menu until `ModernMenu::SECTIONS` names it too. `BOTTOM_NAV_HREFS` is `BOTTOM_NAV_IDS`, and
+  `visibleNavSections()` and `bottomNavSections()` take the site's menu as a third argument.
 - **Several files left the top directory**: `Dockerfile` is in `docker/` and builds from there (its `COPY` paths no longer start with
   `docker/`, and `.dockerignore` is gone), `eslint.config.js` and `vitest.config.ts` in `tests/js/`, `playwright.config.ts` in
   `tests/e2e/`, `components.json` in `resources/js/`, `tools/git-hooks/pre-commit` in `bin/` (run `composer install-hooks` again),

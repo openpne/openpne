@@ -64,7 +64,8 @@ How a part of OpenPNE works is in [`internals/`](internals): read the page for t
     looks nowhere else. Its title, and where it stands, go in
     [`member-chrome.ts`](../resources/js/lib/member-chrome.ts), in `HUB_CHROME` and, for a page inside no other, in `NO_CONTEXT_COMPONENTS`.
   - The Modern menu is the list `UNIT_SECTIONS` in the same file. The sidebar of a wide screen and the menu of a phone are both drawn
-    from it. A link to another site is an `<li>` in [`nav-items.tsx`](../resources/js/components/nav-items.tsx), which draws both.
+    from it. Give the section an `id` of its own; it stands at the end until `App\Support\ModernMenu::SECTIONS` names it. A link, to a
+    page of yours or to another site, needs no source: an administrator adds it in *Settings → Site look settings*, under *Menu*.
   - The Classic menu is not in the source: add the page under Navigation in the admin panel.
 - **A screen in the admin panel**: [admin-navigation.md](internals/admin-navigation.md#a-screen-of-the-sites-own).
 - **A look of your own for Modern**, beyond the colors, corners and text size that a setting takes: a stylesheet of your own (`resources/css/site.css`) that one line in `resources/css/app.css` imports. Colors are the

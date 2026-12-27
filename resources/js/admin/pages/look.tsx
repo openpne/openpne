@@ -2,6 +2,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Eye, EyeOff, ImagePlus, Monitor, Moon, Palette, Redo2, Smartphone, Sun, Undo2, X } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { IconLooks } from '@/admin/components/icon-looks';
+import { MenuFields, type MenuRules } from '@/admin/components/menu-fields';
 import type { ScreenProps } from '@/admin/components/screen-head';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { SortableList } from '@/admin/components/sortable-list';
@@ -25,7 +26,7 @@ import type { HomeBlock } from '@/pages/home/home-blocks';
 import type { SiteNoticeBody } from '@/pages/home/site-notice';
 import type { PageProps } from '@/types';
 
-type Tab = 'brand' | 'home' | 'login';
+type Tab = 'brand' | 'menu' | 'home' | 'login';
 
 /** App\Admin\Look\LookScreen::toProps(). */
 interface Props extends ScreenProps {
@@ -34,6 +35,9 @@ interface Props extends ScreenProps {
     defaultColor: string;
     /** What the home and login tabs say where Classic is shown too, which has its own. */
     elsewhere: { note: string; link: ScreenRow } | null;
+    /** The same for the menu tab. */
+    classicMenu: { note: string; link: ScreenRow } | null;
+    menuRules: MenuRules;
     /** For the administrator to hand to their AI. */
     lookBrief: string;
     saved: Saved;
@@ -67,7 +71,7 @@ const BLOCK_NAMES: Record<string, string> = {
     timeline: '%Activity%',
 };
 
-export default function LookPage({ title, url, note, links, modern, defaultColor, elsewhere, lookBrief, saved: savedProps }: Props) {
+export default function LookPage({ title, url, note, links, modern, defaultColor, elsewhere, classicMenu, menuRules, lookBrief, saved: savedProps }: Props) {
     const t = useT();
     const { flash, imageUpload } = usePage<PageProps>().props;
     const [{ saved, past, draft, future }, dispatch] = useReducer(step, savedProps, (props) => {
@@ -124,7 +128,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     const open = useCallback((id: string) => {
         setActive(id);
         setWideLogo(false);
-        setTab(id === 'loginMessage' ? 'login' : id === 'notice' || id.startsWith('block:') ? 'home' : 'brand');
+        setTab(/^(menu|bar):/.test(id) ? 'menu' : id === 'loginMessage' ? 'login' : id === 'notice' || id.startsWith('block:') ? 'home' : 'brand');
         setEditing(true);
     }, []);
 
@@ -140,6 +144,8 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
             darkUrl: draft.logos.wideDark?.url ?? null,
         },
         blocks: tab === 'login' ? null : draft.blocks[draft.home],
+        menu: draft.menu,
+        menuOpen: tab === 'menu' && phone && !active?.startsWith('bar:'),
         notice: tab === 'login' ? undefined : text.notice,
         loginMessage: tab === 'login' ? text.loginMessage : undefined,
         css: text.look?.css,
@@ -166,7 +172,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                 }),
             onError: (errors) => {
                 const field = Object.keys(errors)[0] ?? '';
-                setTab(field === 'loginMessage' ? 'login' : /^(home|notice|blocks)/.test(field) ? 'home' : 'brand');
+                setTab(field === 'menu' ? 'menu' : field === 'loginMessage' ? 'login' : /^(home|notice|blocks)/.test(field) ? 'home' : 'brand');
                 setEditing(true);
                 panel.current?.scrollTo({ top: 0 });
             },
@@ -224,6 +230,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                         <Tabs
                             tabs={[
                                 ['brand', t('Logo & color')],
+                                ['menu', t('Menu')],
                                 ['home', t('Home')],
                                 ['login', t('Login screen')],
                             ]}
@@ -304,14 +311,21 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                             </>
                         )}
 
-                        {tab !== 'brand' && elsewhere && (
-                            <p className="text-xs text-muted-foreground">
-                                {elsewhere.note}
-                                <ScreenLink screen={elsewhere.link} className="ml-2 text-primary underline underline-offset-4">
-                                    {elsewhere.link.label}
-                                </ScreenLink>
-                            </p>
+                        {tab === 'menu' && (
+                            <>
+                                {classicMenu && <Elsewhere {...classicMenu} />}
+                                <MenuFields
+                                    menu={draft.menu}
+                                    rules={menuRules}
+                                    home={draft.home}
+                                    active={active}
+                                    onActive={setActive}
+                                    onChange={(menu, what) => change({ menu }, what ?? null)}
+                                />
+                            </>
                         )}
+
+                        {(tab === 'home' || tab === 'login') && elsewhere && <Elsewhere {...elsewhere} />}
 
                         {tab === 'home' && (
                             <>
@@ -414,6 +428,17 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
             )}
             <ConfirmDialogHost />
         </div>
+    );
+}
+
+function Elsewhere({ note, link }: { note: string; link: ScreenRow }) {
+    return (
+        <p className="text-xs text-muted-foreground">
+            {note}
+            <ScreenLink screen={link} className="ml-2 text-primary underline underline-offset-4">
+                {link.label}
+            </ScreenLink>
+        </p>
     );
 }
 

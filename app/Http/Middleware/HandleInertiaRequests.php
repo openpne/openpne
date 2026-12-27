@@ -21,6 +21,7 @@ use App\Support\BrandColor;
 use App\Support\ClassicOnlyHandoff;
 use App\Support\Feature;
 use App\Support\LayoutHooks;
+use App\Support\ModernMenu;
 use App\Support\SnsSettingKey;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -140,6 +141,8 @@ class HandleInertiaRequests extends Middleware
                 ? Feature::enabledMap()
                 : array_fill_keys(array_column(Feature::cases(), 'value'), false),
             'modernHome' => fn () => app(SnsSettingService::class)->get(SnsSettingKey::ModernHome)->value,
+            // Null for a guest, who has no menu.
+            'menu' => fn () => $user ? ModernMenu::forPages() : null,
             'groupList' => fn () => app(SnsSettingService::class)->get(SnsSettingKey::ModernGroupList)->value,
             // False for a guest, who cannot reach the switch that stops it (docs/internals/images.md,
             // "Which placements animate"); a closure, so a partial reload that leaves it out reads no row.
