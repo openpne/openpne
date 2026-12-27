@@ -91,6 +91,13 @@ const PAGE_WIDTH_RESTRICTIONS = [
     { selector: 'TemplateElement[value.raw=/(^|[\\s:])(max-)?lg:/]', message: PAGE_WIDTH_MESSAGE },
 ];
 
+// What a file writes itself; a card that a component of its own draws inside another is for the reviewer.
+const CARD = 'JSXElement[openingElement.name.name=/^(Card|Panel|HomeSection)$/]';
+const NESTED_CARD_RESTRICTION = {
+    selector: `${CARD} ${CARD}`,
+    message: 'A card does not stand in a card: put a heading over it, or rows with lines between them on it (docs/internals/modern-look.md).',
+};
+
 const APPEARANCE = ['color', 'typography', 'spacing', 'shape', 'effects', 'motion'];
 // The margin and position utilities app.css declares are layout the grammar cannot place; a
 // contract that writes its own allow inherits nothing, so each one spreads this too.
@@ -187,6 +194,7 @@ export default tseslint.config(
                 JSX_LINE_COMMENT_RESTRICTION,
                 ...GLOB_RESTRICTIONS,
                 COUNT_PHRASE_RESTRICTION,
+                NESTED_CARD_RESTRICTION,
             ],
         },
     },
@@ -200,6 +208,7 @@ export default tseslint.config(
                 JSX_LINE_COMMENT_RESTRICTION,
                 ...GLOB_RESTRICTIONS,
                 COUNT_PHRASE_RESTRICTION,
+                NESTED_CARD_RESTRICTION,
                 ...PAGE_WIDTH_RESTRICTIONS,
             ],
         },
@@ -293,6 +302,7 @@ export default tseslint.config(
                 JSX_LINE_COMMENT_RESTRICTION,
                 ...GLOB_RESTRICTIONS,
                 COUNT_PHRASE_RESTRICTION,
+                NESTED_CARD_RESTRICTION,
             ],
         },
     },

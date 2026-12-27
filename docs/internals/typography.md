@@ -1,5 +1,7 @@
 # Typography: emphasis on the Modern surface
 
+How the screens look otherwise: [modern-look.md](modern-look.md).
+
 Font weight has three jobs and no others:
 
 1. **Naming a region** — page titles, the top bar's label, group and card-band headings. Weight 600, through [`headingVariants`](../../resources/js/components/ui/heading.tsx).

@@ -210,7 +210,9 @@ the rest. Class names leave out the leading `App\`.
   `post-timeline-post`, `post-topic`, `post-event`, `edit-event`, `set-event-participation`, `vote-in-poll`, `search`,
   `list-calendar-entries`, `read-calendar-entry`, `add-calendar-entry`, `edit-calendar-entry`, `skip-calendar-day`, `delete-calendar-entry`,
   `list-notifications`, `mark-notifications-read`, `list-stickers`, `send-sticker`, `list-timeline-posts`, `read-timeline-post`,
-  `read-timeline-post-images`, `read-topic-images`, `read-event-images` and `read-direct-message-images` are now tools of OpenPNE: rename one of the site's that has such a name.
+  `read-timeline-post-images`, `read-topic-images`, `read-event-images`, `read-direct-message-images`, `list-groups`, `read-group`,
+  `list-members`, `list-member-diaries`, `read-front-page`, `list-polls`, `post-poll`, `set-event-non-member`, `read-how-to`, `list-settings`, `list-proposals`,
+  `propose-post-deletion`, `propose-stopping-login` and `propose-setting-change` are now tools of OpenPNE: rename one of the site's that has such a name.
   `refuseImages()` moved from `Mcp\Tools\DiaryTool` up to `McpTool`, so a class of the site's that extends `McpTool` and has a `private` method of that name stops with a fatal error:
   delete the copy. A tool of the site's own needs no `#[AsMember]`, which would hide it from every token made before; add its name to
   `BEFORE_MEMBER` in `ToolDeclarationTest`. One that reads direct messages and does not extend `DirectMessageTool` has to return

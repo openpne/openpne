@@ -93,6 +93,7 @@ export default function PostsPage({ title, note, links, url, kind, kindLabel, ta
         group: { label: t('%Community%'), cell: (row) => row.group && <Clamped>{row.group}</Clamped> },
         member: {
             label: t('Member'),
+            isName: true,
             phone: kind === 'participants' ? 'title' : undefined,
             cell: (row) => row.member && <Inner url={row.member.url}>{row.member.name}</Inner>,
         },

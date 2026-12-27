@@ -126,3 +126,12 @@ test('what the keyboard stands on is not hidden on a phone, going on or back', a
         expect.soft(await coveredStops(page, 40, 'Shift+Tab'), `${screen}, going back`).toEqual([]);
     }
 });
+
+test('every kind of search fits in one row on a computer', async ({ newVisitor }) => {
+    const page = await newVisitor();
+    await signIn(page, await longNames());
+    await page.goto('/search');
+    const tabs = page.getByRole('navigation', { name: '検索', exact: true }).getByRole('link');
+    await expect(tabs).toHaveCount(9);
+    expect(new Set(await tabs.evaluateAll((all) => all.map((tab) => tab.getBoundingClientRect().top))).size).toBe(1);
+});
