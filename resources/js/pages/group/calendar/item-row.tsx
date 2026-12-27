@@ -10,9 +10,6 @@ import type { Item } from './types';
 import { useWhen } from './when';
 
 const ROW =
-    'flex min-h-11 w-full items-start gap-3 rounded-field px-2 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring';
-
-const DATED_ROW =
     'flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5';
 
 /** One line of a day. An event opens its page, an entry what the group wrote of it. `dated` leads with the day, for a list that no day stands over, and `isToday` then says so of it. */
@@ -69,11 +66,11 @@ export function ItemRow({ item, day, dated = false, isToday = false, groupName, 
     );
 
     return item.eventId === null ? (
-        <button type="button" className={dated ? DATED_ROW : ROW} onClick={() => onOpen(item)}>
+        <button type="button" className={ROW} onClick={() => onOpen(item)}>
             {inner}
         </button>
     ) : (
-        <Link href={`/events/${item.eventId}`} className={dated ? DATED_ROW : ROW}>
+        <Link href={`/events/${item.eventId}`} className={ROW}>
             {inner}
         </Link>
     );
