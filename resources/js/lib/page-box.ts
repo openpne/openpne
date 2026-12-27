@@ -1,3 +1,5 @@
+import type { router as inertiaRouter } from '@inertiajs/react';
+
 /**
  * A conversation scrolls in a box of its own, laid over the part of the screen that is seen (AppShell,
  * `page-box` in app.css); every other page scrolls the window.
@@ -70,6 +72,37 @@ export function scrollByKey(event: KeyboardEvent): void {
         event.preventDefault();
         box.scrollTo({ top: Math.min(Math.max(box.scrollTop + by, 0), box.scrollHeight) });
     }
+}
+
+/** A count, not a flag: a second return may come before the frame of the first. */
+let returning = 0;
+
+/** Told of right after Inertia has asked for the next frame to put a place back, so that this one's comes after it. */
+export function installPlaceReturn(router: Pick<typeof inertiaRouter, 'on'>): void {
+    router.on('navigate', ({ detail: { type } }) => {
+        if (type === 'visit') {
+            return;
+        }
+        returning++;
+        requestAnimationFrame(() => {
+            returning--;
+        });
+    });
+}
+
+/**
+ * Inertia notes the place of every scroll region as it draws a page and puts it back a frame or more later, not only
+ * on a return in the history but after each read in the background too, such as the unread counts. A reader who
+ * moved in between would be taken back.
+ * It alone scrolls by two numbers.
+ */
+export function keepFromBeingPutBack(box: HTMLElement): void {
+    const scrollTo = box.scrollTo.bind(box) as (...to: unknown[]) => void;
+    box.scrollTo = (...to: [ScrollToOptions?] | [number, number]) => {
+        if (to.length < 2 || returning > 0) {
+            scrollTo(...to);
+        }
+    };
 }
 
 /**
