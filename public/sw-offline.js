@@ -808,15 +808,19 @@ const ANSWERS = new Map(
     }),
 );
 
+const reply = async (port, answer, data) => {
+    try {
+        port.postMessage({ value: await answer(data) });
+    } catch (error) {
+        port.postMessage({ error: String(error) });
+    }
+};
+
 self.addEventListener('message', (event) => {
     const answer = ANSWERS.get(event.data?.type);
     const port = event.ports[0];
-    if (answer === undefined || port === undefined) {
+    if (typeof answer !== 'function' || port === undefined) {
         return;
     }
-    event.waitUntil(
-        Promise.resolve()
-            .then(() => answer(event.data))
-            .then((value) => port.postMessage({ value }), (error) => port.postMessage({ error: String(error) })),
-    );
+    event.waitUntil(reply(port, answer, event.data));
 });
