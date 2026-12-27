@@ -7,6 +7,7 @@ namespace App\Features\PasswordHelp;
 use App\Auth\MemberSessions;
 use App\Auth\PasswordAuthority;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Models\InviteLink;
 use App\Models\Member;
 use App\Models\PasswordCode;
 use App\Models\PasswordHelper;
@@ -93,6 +94,9 @@ final class PasswordHelpers
         // One query, as this is asked on every page.
         $rows = PasswordHelpRequest::with('helper')->where('member_id', $member->getKey())->where('approved_at', '>', now()->subDays(PasswordHelpRequest::HOLD_DAYS + 3))->latest('id')->get();
         $asked = self::mayHave($member) ? $rows->first(static fn (PasswordHelpRequest $row): bool => in_array($row->state(), ['waiting', 'ready'], true)) : null;
+        if ($asked !== null) {
+            self::waitForDevices($asked, $member);
+        }
         $hold = $rows->filter->holds()->sortBy('used_at')->last();
         $held = $hold === null ? [] : ['heldUntil' => $hold->used_at?->addDays(PasswordHelpRequest::HOLD_DAYS)->toIso8601String(), 'refuses' => ReauthPurpose::heldValues()];
         if ($asked !== null && $asked->helper_id !== null && self::helps($asked->helper_id, $member)) {
@@ -207,9 +211,22 @@ final class PasswordHelpers
             return null;
         }
         $waits = ! MemberSessions::listable() || MemberSessions::of($member) !== [];
-        $request->update(['helper_id' => $helper->getKey(), 'approved_at' => now(), 'usable_at' => $waits ? now()->addHours(PasswordHelpRequest::WAIT_HOURS) : now()]);
+        $request->update(['helper_id' => $helper->getKey(), 'approved_at' => now(), 'usable_at' => $waits ? now()->addHours(PasswordHelpRequest::WAIT_HOURS) : now()->subSecond()]);
 
         return $request;
+    }
+
+    /**
+     * One let through at once waits after all when a device is signed in by the time it is used. A sign-in may have come
+     * since, and a request under way that moves its session to a new id leaves no row for a moment.
+     */
+    public static function waitForDevices(PasswordHelpRequest $asked, Member $member): void
+    {
+        if ($asked->skippedWait() && MemberSessions::of($member) !== []) {
+            PasswordHelpRequest::whereKey($asked->getKey())->whereColumn('usable_at', '<', 'approved_at')->whereNull('used_at')->whereNull('stopped_at')
+                ->update(['usable_at' => $asked->approved_at?->addHours(PasswordHelpRequest::WAIT_HOURS)]);
+            $asked->refresh();
+        }
     }
 
     /** Friends only, and never one who could not agree. */
@@ -266,9 +283,16 @@ final class PasswordHelpers
         DB::afterCommit(static fn () => $helpers->each(static fn (PasswordHelper $row) => self::tell($row->helper, 'help_ended', $locked)));
     }
 
-    /** Whoever was in this account may have given its word to someone. After the commit, as the members who asked are not locked. */
-    public static function takeBackGiven(int $helperId): void
+    /**
+     * Whoever was in this account may have given its word to someone, or have made a link that lets somebody in and makes
+     * them its friend. After the commit, as neither the members who asked nor the links are locked; tried again when another
+     * request is in the way, and never a failure of the change that has been made.
+     */
+    public static function takeBackGiven(int $memberId): void
     {
-        DB::afterCommit(static fn () => PasswordHelpRequest::where('helper_id', $helperId)->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]));
+        DB::afterCommit(static function () use ($memberId): void {
+            rescue(static fn () => DB::transaction(static fn () => PasswordHelpRequest::where('helper_id', $memberId)->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]), attempts: 5));
+            rescue(static fn () => DB::transaction(static fn () => InviteLink::where('member_id', $memberId)->where('without_email', true)->delete(), attempts: 5));
+        });
     }
 }

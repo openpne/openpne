@@ -20,6 +20,7 @@ use App\Features\Auth\PasskeyLoginController;
 use App\Http\Requests\Auth\PasskeyLoginRequest;
 use App\Http\Requests\Auth\SendPasswordResetLinkRequest;
 use App\Models\Member;
+use App\Rules\NewLoginId;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
 use App\Support\Database\IdentifierCollation;
@@ -259,7 +260,7 @@ class FortifyServiceProvider extends ServiceProvider
         // Per name as well as per address: a code cannot be guessed, but a login ID can be asked for by anyone.
         RateLimiter::for('password-help', fn (Request $request) => [
             Limit::perMinute(10)->by('password-help|'.ThrottleAddress::of($request)),
-            Limit::perHour(20)->by('password-help-name|'.Str::lower(is_string($request->input('login')) ? $request->input('login') : '').'|'.ThrottleAddress::of($request)),
+            Limit::perHour(20)->by('password-help-name|'.IdentifierCollation::key(DB::connection(), (string) NewLoginId::normalized($request->input('login'))).'|'.ThrottleAddress::of($request)),
         ]);
         RateLimiter::for('password-page', fn (Request $request) => Limit::perMinute(10)->by('password-page|'.ThrottleAddress::of($request)));
 

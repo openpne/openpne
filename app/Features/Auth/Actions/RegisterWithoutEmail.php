@@ -65,6 +65,10 @@ class RegisterWithoutEmail
 
         // The code is nowhere else, so nothing after the commit may keep it from the member.
         rescue(fn () => MemberRegistered::dispatch($member));
+        // Whoever holds the maker's phone for a moment can make a link, and a friend reads what is for friends.
+        if ($opened->max_uses === 1 && Feature::Friend->enabled()) {
+            PasswordHelpers::tell($opened->member, 'joined_by_link', $member);
+        }
         if ($asked) {
             PasswordHelpers::tell($opened->member, 'help_wanted', $member);
         }

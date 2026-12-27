@@ -29,6 +29,18 @@ enum Repeat: string
         };
     }
 
+    /** The most days from one time to the next. */
+    public function furthest(): int
+    {
+        return match ($this) {
+            self::Week => 7,
+            self::TwoWeeks => 14,
+            self::MonthDay => 31,
+            self::MonthWeekday => 35,
+            self::Year => 366,
+        };
+    }
+
     /**
      * The days from $from to $to on which it begins, both counted in, none before $first.
      *

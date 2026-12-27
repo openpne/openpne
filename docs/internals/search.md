@@ -28,7 +28,7 @@ are what the reader's conversations show, so neither their own trash nor a draft
 screens they lead to, neither hides an author who has blocked the reader. A result of either is quoted
 from just before the term and is a `?m=` link, which opens the conversation on that message.
 
-**Calendar entries** are those of the groups the reader has joined, as on the [calendar of every group](group-calendar.md),
+**Calendar entries** are those of the groups the reader has joined and the reader's own, as on the [calendar of every group](group-calendar.md),
 by title, place or note. They come by the day, the latest first: what is planned, then what goes on repeating, which stands at today, then what is over. A result
 opens the calendar on its day, of one that repeats on its next, or its last once it has ended. A reader still paging at midnight may miss some of
 those that repeat, as they move on with today. A day is compared as written, which is why

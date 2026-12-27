@@ -60,7 +60,7 @@ class ChangeMemberPassword
             MemberTokens::deleteOAuth($locked);
 
             return $locked;
-        });
+        }, attempts: 3);
 
         $this->syncCaller($member, $fresh);
     }

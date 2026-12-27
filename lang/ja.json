@@ -241,6 +241,7 @@
     ":name reacted to :object.": ":nameさんが:objectにリアクションしました。",
     ":name replied to your message in %community% talk.": ":nameさんが%community%のトークであなたのメッセージに返信しました。",
     ":name replied to your message in the talk of :group.": ":nameさんが「:group」のトークであなたのメッセージに返信しました。",
+    ":name registered with the invite link you made for one person, and is now your %friend%. If you did not make one, end the %friend% link and change your password.": ":nameさんが、あなたの作った1人用の招待リンクから登録し、%friend%になりました。リンクを作った覚えがない場合は、その人を%friend%から外し、パスワードを変更してください。",
     ":name sent you a %friend% request.": ":nameさんから%friend%申請が届いています。",
     ":name sent you a message.": ":nameさんからメッセージが届きました。",
     ":name talk": ":nameのトーク",

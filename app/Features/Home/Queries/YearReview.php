@@ -18,6 +18,7 @@ use App\Models\File;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupMessage;
+use App\Models\GroupTopic;
 use App\Models\HomeIssueItem;
 use App\Models\Member;
 use App\Models\TimelinePost;
@@ -196,7 +197,8 @@ final class YearReview
             ...$counts,
             ...(Feature::Diary->enabled() ? [] : ['diaries' => 0]),
             ...(Feature::GroupTalk->enabled() ? [] : ['talk' => 0]),
-            ...(Feature::Group->enabled() ? [] : ['events' => 0, 'newGroups' => 0]),
+            ...(Feature::GroupEvent->enabled() ? [] : ['events' => 0]),
+            ...(Feature::Group->enabled() ? [] : ['newGroups' => 0]),
         ];
     }
 
@@ -394,6 +396,11 @@ final class YearReview
         $query = $kind->readableByEveryMember();
         $model = $query->getModel();
         $query = $this->byWilling($query, $model->qualifyColumn('member_id'));
+
+        // One kept from talk holds the words of others, who may each be unwilling or blocked, and the talk itself is asked about each.
+        if ($model instanceof GroupTopic) {
+            $query->whereNull($model->qualifyColumn('talk_from_id'))->whereNull($model->qualifyColumn('talk_to_id'));
+        }
 
         // A line in passing that nobody answered is not worth coming back.
         if ($model instanceof TimelinePost) {

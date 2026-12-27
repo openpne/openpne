@@ -11,7 +11,9 @@ use App\Auth\SessionGuard;
 use App\Features\Block\Actions\BlockMember;
 use App\Features\Friend\Actions\Unfriend;
 use App\Features\Member\Actions\AdministratorRoleResult;
+use App\Features\Member\Actions\AllowMemberLogin;
 use App\Features\Member\Actions\GrantAdministrator;
+use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Notifications\NotificationKindLabel;
 use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\PasswordHelp\PasswordHelpers;
@@ -152,6 +154,27 @@ class PasswordHelpersTest extends TestCase
         $this->post($url, $this->newPassword(self::THIRD));
         $this->assertPasswordIs(self::NEW);
         $this->get($url)->assertOk()->assertDontSee($digits);
+    }
+
+    /** The row of a session is gone for a moment while a request moves it to a new id, which is when the word may be given. */
+    public function test_a_device_seen_only_after_the_word_was_given_is_still_asked(): void
+    {
+        $this->helped();
+        $url = $this->ask('taro');
+        $this->give($this->digits());
+        $this->assertSame('ready', PasswordHelpRequest::sole()->state());
+        $this->signedInElsewhere($this->taro);
+        $this->guest()->post($url, $this->newPassword())->assertRedirect($url);
+        $this->assertPasswordIs(self::PASSWORD);
+        $this->assertSame('ready', PasswordHelpRequest::sole()->state(), 'the refused save keeps nothing');
+
+        $this->get($url)->assertOk()->assertDontSee('name="password"', false);
+        $this->assertSame('waiting', PasswordHelpRequest::sole()->state());
+        $this->assertFalse(PasswordHelpers::notice($this->taro)['usable'] ?? null);
+        // Said there to be them, it is not held back again.
+        $this->as($this->taro)->answer('mine');
+        $this->guest()->post($url, $this->newPassword())->assertRedirect(route('login'));
+        $this->assertPasswordIs(self::NEW);
     }
 
     #[DataProvider('surfaces')]
@@ -466,6 +489,24 @@ class PasswordHelpersTest extends TestCase
         $this->assertNull(PasswordHelpRequest::sole()->approved_at);
     }
 
+    /** Of either of the two, and nothing comes back when it is lifted. */
+    public function test_a_login_stopped_by_an_administrator_ends_what_was_confirmed(): void
+    {
+        $this->helped();
+        $this->signedInElsewhere($this->taro);
+        $administrator = Member::factory()->create();
+        foreach ([$this->hanako, $this->taro] as $stopped) {
+            $url = $this->ask('taro');
+            $this->give($this->digits());
+            app(RejectMemberLogin::class)($stopped->fresh(), $administrator);
+            app(AllowMemberLogin::class)($stopped->fresh(), $administrator);
+            $this->travel(25)->hours();
+            $this->guest()->post($url, $this->newPassword());
+            $this->assertPasswordIs(self::PASSWORD);
+            $this->signedInElsewhere($this->taro);
+        }
+    }
+
     /** Whoever was in the helper's account may have given the word. */
     public function test_a_helper_who_changes_their_password_takes_back_what_they_confirmed(): void
     {
@@ -587,7 +628,14 @@ class PasswordHelpersTest extends TestCase
             $new = Member::where('login_id', $login)->sole();
             $this->assertSame($rows, PasswordHelper::where('member_id', $new->id)->whereNull('accepted_at')->count(), $login);
         }
-        $this->assertSame(['help_wanted'], $this->told($this->hanako));
+        // A friend made by a link is told of, since whoever held the phone for a moment may have made the link.
+        $this->assertSame(['help_wanted', 'joined_by_link', 'joined_by_link'], $this->told($this->hanako));
+        $this->assertStringContainsString('one', NotificationKindLabel::accountSecurity(['reason' => 'joined_by_link', 'name' => 'one']));
+
+        InviteLink::create(['member_id' => $this->taro->id, 'token' => Str::random(24), 'without_email' => true, 'max_uses' => 1, 'expires_at' => now()->addDay(), 'created_at' => now()]);
+        InviteLink::create(['member_id' => $this->hanako->id, 'token' => Str::random(24), 'expires_at' => now()->addDay(), 'created_at' => now()]);
+        $this->as($this->hanako)->changePassword(self::PASSWORD, self::THIRD);
+        $this->assertSame([[$this->taro->id, true], [$this->hanako->id, false]], InviteLink::orderBy('id')->get()->map(fn (InviteLink $link): array => [$link->member_id, $link->without_email])->all());
     }
 
     public function test_no_help_is_offered_where_friends_are_off(): void

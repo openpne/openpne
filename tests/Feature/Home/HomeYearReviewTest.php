@@ -403,6 +403,15 @@ class HomeYearReviewTest extends TestCase
         $this->assertSame(["8 topic {$topic->getKey()}"], $this->told(Member::factory()->create()));
     }
 
+    /** What others said is in it, and each of them is asked in the talk itself. */
+    public function test_a_topic_kept_from_talk_is_not_there(): void
+    {
+        $topic = GroupTopic::factory()->create(['group_id' => $this->group()->getKey(), 'created_at' => '2026-04-01']);
+        $this->assertCount(1, $this->told());
+        $topic->forceFill(['talk_from_id' => GroupMessage::factory()->create(['group_id' => $topic->group_id])->getKey()])->save();
+        $this->assertSame([], $this->told());
+    }
+
     public function test_a_switched_off_unit_brings_nothing(): void
     {
         $this->diary('2026-08-28');
