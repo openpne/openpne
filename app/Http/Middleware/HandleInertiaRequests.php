@@ -22,6 +22,7 @@ use App\Support\ClassicOnlyHandoff;
 use App\Support\Feature;
 use App\Support\LayoutHooks;
 use App\Support\ModernMenu;
+use App\Support\ReadOnlySite;
 use App\Support\SnsSettingKey;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -132,6 +133,7 @@ class HandleInertiaRequests extends Middleware
                     'canAccessAdmin' => $user->canAccessAdmin(),
                 ] : null,
             ],
+            'readOnly' => fn () => ReadOnlySite::declared(),
             'passwordHelpNotice' => fn () => $user === null ? null : PasswordHelpers::notice($user),
             // On the first page alone, as it stays until they do something.
             'passwordUnprepared' => fn () => $user !== null && $request->routeIs('home') && PasswordHelp::unprepared($user),

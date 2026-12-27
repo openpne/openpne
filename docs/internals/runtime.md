@@ -70,6 +70,30 @@ and a new release that cannot wait for step 3 shows in its own, run without the 
 test. A site that skips releases runs the unmarked migrations of all of them first, so a marked one can come after a
 later one without a mark: `MigrationOrderTest` holds that both orders end in the same schema.
 
+## While nothing can be written
+
+A page view needs no write: what it writes is only beside the page. So the site goes on being read when its database takes
+no write, whether declared or found out ([`ReadOnlySite`](../../app/Support/ReadOnlySite.php)).
+
+- **Declared**: `php artisan openpne:read-only on` leaves a file in `storage/framework`, and `off` removes it. Every
+  request but a page view answers 503 with the header `X-OpenPNE-Read-Only`, before anything reads the database; the
+  pages show a notice. New connections are made read-only in the database itself (`query_only`, or
+  `SET SESSION TRANSACTION READ ONLY`), so a write that was forgotten is refused and cannot slip into a copy already
+  taken. The scheduler, the queue worker and housekeeping wait. Commands still write.
+- **Found out**: a full disk, a file or a server made read-only. The write's own error is what tells
+  (`ReadOnlySite::caused()` has the codes), and it is logged as critical. A lock that was waited for in vain is not one
+  of them.
+
+1. **A write that a page can do without goes through `ReadOnlySite::skip()`**: the session row, a cache entry, a read
+   mark, the start of a link card. A new one on a `GET` does too, or that page answers 503.
+2. **`skip()` skips on a page view only.** The limits on guesses are counted in the cache, and one that cannot be
+   counted must refuse. So nobody can sign in meanwhile.
+3. **SQLite in WAL cannot even be read where the `-shm` file cannot be made.** With no `-wal` file left, or an empty
+   one, [`SQLiteConnector`](../../app/Database/SQLiteConnector.php) opens the database as a file that does not change.
+4. Pages on a full disk need their views compiled before (`php artisan optimize`).
+
+[updating.md](../updating.md#keeping-the-site-open-for-reading) uses the declared state for an update.
+
 ## OAuth signing keys
 
 An AI client that signs in rather than pasting a token ([mcp.md](mcp.md), "Signing in from a

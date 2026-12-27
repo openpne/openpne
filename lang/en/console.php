@@ -66,6 +66,7 @@ return [
         'site_unprepared' => 'Members whom no mail reaches and who have neither a password reset code nor a helper: :count. The site asks them to prepare; until they do, one who forgets their password needs :php artisan openpne:member:password-page <member>.',
         'db_unreadable' => 'The tables could not be read: :reason',
         'site_maintenance' => 'The site is closed for maintenance. :php artisan up opens it.',
+        'site_read_only' => 'The site can only be read. :php artisan openpne:read-only off lets members write again.',
         'mcp_keys' => 'AI apps can sign in.',
         'mcp_keys_missing' => 'Members cannot connect their own AI, as the site has no keys for it to sign in with. As the account the site runs as: :php artisan passport:keys (then :php artisan optimize again, if the site uses it). If no AI is to connect to this site, turn off MCP server under Settings > Features in the admin panel, and this warning ends.',
         'mcp_keys_unusable' => 'This account cannot use the keys an AI app signs in with: oauth-private.key or oauth-public.key in :path is missing, empty, or not readable. If the web runs as another account, run this check as that one. Otherwise put both back from a backup or make them readable to it; new ones (:php artisan passport:keys --force) end every connection.',

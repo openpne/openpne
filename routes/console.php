@@ -3,6 +3,7 @@
 use App\Console\ScheduleOffset;
 use App\Features\Home\Actions\PublishHomeIssue;
 use App\Support\Housekeeping;
+use App\Support\ReadOnlySite;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schedule;
@@ -36,4 +37,9 @@ if ($offset !== null) {
     // Foreground and unguarded against a double run: it costs seconds, and the unique on `issue_date`
     // makes an overlapping second run write nothing.
     Schedule::command('openpne:publish-home-issue')->cron(ScheduleOffset::daily(PublishHomeIssue::TIME, $offset));
+
+    // Else a copy of the database already taken, as in an update, lacks what they wrote.
+    foreach (Schedule::events() as $event) {
+        $event->skip(ReadOnlySite::declared(...));
+    }
 }

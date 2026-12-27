@@ -116,6 +116,11 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
                     })}
                 />
             )}
+            {props.readOnly && (
+                <p role="status" className="rounded-md border border-border bg-card px-4 py-3 text-sm text-foreground">
+                    {t('You can read everything, but nothing can be posted or saved just now. Try again later.')}
+                </p>
+            )}
             <PasswordHelpNotice />
             <PasswordUnprepared />
             {props.flash.status && <FlashMessage>{props.flash.status}</FlashMessage>}

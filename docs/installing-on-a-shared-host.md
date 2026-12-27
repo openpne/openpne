@@ -236,6 +236,9 @@ To hand the update to an AI agent, give it the text at the top of
   that nothing opens the database, and start them again once the site is open. A queue worker of
   your own stops and starts with them.
 
+- **Members can go on reading during the update** where the release the site runs has `php artisan openpne:read-only`:
+  the steps are in [updating.md](updating.md#keeping-the-site-open-for-reading), with the paths of this guide.
+
 `4.0.0-alpha.N` below is the release you are moving to.
 
 ### 1. Download the release
