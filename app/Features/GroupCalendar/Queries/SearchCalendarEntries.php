@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The entries of the viewer's own groups that hold every term in the title, the place or the note, as the calendar of
+ * The entries of the groups the viewer is in, and those of their own, that hold every term in the title, the place or the note, as the calendar of
  * every group shows them. By the day and not by when they were written, the latest first: what is planned, then what goes on
  * repeating, which stands at today, then what is over.
  */
@@ -31,7 +31,8 @@ class SearchCalendarEntries
         $today = CivilDate::format(CarbonImmutable::now()->startOfDay());
         $entries = GroupCalendarEntry::query()->fromSub(
             GroupCalendarEntry::query()->toBase()
-                ->whereIn('group_id', DB::table('group_members')->where('member_id', $viewer->getKey())->pluck('group_id'))
+                ->where(fn ($q) => $q->whereIn('group_id', DB::table('group_members')->where('member_id', $viewer->getKey())->pluck('group_id'))
+                    ->orWhere('owner_id', $viewer->getKey()))
                 // The day an entry is listed by: a repeat that goes on, today, so that it stands neither at the day it once began nor above every plan.
                 ->select('*')->selectRaw('case when repeats is null or start_date > ? then start_date when repeats_until < ? then repeats_until else ? end as place_day', [$today, $today, $today]),
             'group_calendar_entries',
@@ -52,7 +53,7 @@ class SearchCalendarEntries
             });
         }
 
-        $found = $entries->with('group.image')->limit($perPage + 1)->get();
+        $found = $entries->with(['group.image', 'member.avatar.file'])->limit($perPage + 1)->get();
         $full = $found->count() > $perPage;
         $found = $found->take($perPage);
 

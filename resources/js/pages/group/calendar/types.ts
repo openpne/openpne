@@ -18,9 +18,14 @@ export interface EntryDraft {
     until: string | null;
 }
 
+/** Where an entry is kept: a group's calendar, or null for the member's own, which nobody else sees. */
+export type Place = number | null;
+
+export const calendarPath = (place: Place): string => (place === null ? '/calendar' : `/groups/${place}/calendar`);
+
 export interface Entry extends EntryDraft {
     id: number;
-    groupId: number;
+    groupId: Place;
     /** Those it begins on, of the days shown. */
     days: string[];
     /** null once they have withdrawn. */
@@ -57,7 +62,7 @@ export interface CalendarWindow {
 /** An entry or an event, as the table and the lists draw both. */
 export interface Item {
     key: string;
-    groupId: number;
+    groupId: Place;
     title: string;
     start: string;
     end: string;

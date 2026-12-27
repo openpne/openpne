@@ -17,7 +17,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
-/** One entry of a group's calendar, new or changed. */
+/** One entry of a group's calendar or of the member's own, new or changed. */
 class CalendarEntryRequest extends FormRequest
 {
     /** Before validation, whose answer would tell someone who may not write here that they reached a form. */
@@ -25,7 +25,11 @@ class CalendarEntryRequest extends FormRequest
     {
         $group = $this->route('group');
         $viewer = $this->user();
-        abort_unless($group instanceof Group && $viewer instanceof Member && GroupCalendarAccess::canWrite($group, $viewer), 404);
+        abort_unless($viewer instanceof Member && match (true) {
+            $group instanceof Group => GroupCalendarAccess::canWrite($group, $viewer),
+            // Which entry is theirs, the controller finds out.
+            default => $this->routeIs('group.calendar.own.*') && GroupCalendarAccess::canKeepOwn($viewer),
+        }, 404);
 
         return true;
     }

@@ -14,7 +14,7 @@ import { addDays, addMonths, daysBetween, itemsOf, onDay, weeksBetween } from '.
 import { EntryDialog, type Moved, type Shown } from './entry-dialog';
 import { ItemRow } from './item-row';
 import { QuickAdd } from './quick-add';
-import type { CalendarEvent, CalendarGroup, CalendarWindow, Entry, Item } from './types';
+import { calendarPath, type CalendarEvent, type CalendarGroup, type CalendarWindow, type Entry, type Item, type Place } from './types';
 import { WeekTable } from './week-table';
 import { useWhen } from './when';
 
@@ -22,6 +22,8 @@ interface Props extends PageProps {
     /** null on the calendar of every group the member is in. */
     group: { id: number; name: string } | null;
     groups: CalendarGroup[];
+    /** On the calendar of every group: whether the member may add entries of their own. */
+    canKeepOwn: boolean;
     window: CalendarWindow;
     entries: Entry[];
     events: CalendarEvent[];
@@ -36,7 +38,7 @@ export default function GroupCalendar() {
     const t = useT();
     const date = useDateFormat();
     const when = useWhen();
-    const { group, groups, window: shownWeeks, entries, events, cut, added, timezone } = usePage<Props>().props;
+    const { group, groups, canKeepOwn, window: shownWeeks, entries, events, cut, added, timezone } = usePage<Props>().props;
     useSiteDay(timezone);
     const today = date.siteDay(new Date().toISOString())!;
     const { from, to, month } = shownWeeks;
@@ -63,9 +65,11 @@ export default function GroupCalendar() {
     const here = onDay(items, selected);
     const groupName = (id: number) => groups.find((one) => one.id === id)?.name ?? '';
     const writable = groups.filter((one) => one.canWrite);
+    const canAdd = canKeepOwn || writable.length > 0;
+    const placeName = (place: Place) => (place === null ? t('An entry only you see') : groupName(place));
     const span = date.civilDaySpan(from, to);
     const label = month === null ? t(':from to :to', span) : date.civilMonth(Number(month.slice(0, 4)), Number(month.slice(5)));
-    const path = group === null ? '/calendar' : `/groups/${group.id}/calendar`;
+    const path = calendarPath(group?.id ?? null);
 
     const show = (next: string | null, day: string, keepsAdded = false) =>
         router.get(path, next === null ? {} : { month: next }, {
@@ -106,7 +110,7 @@ export default function GroupCalendar() {
                     ariaLabel={t('Calendar')}
                     items={[
                         { href: path, label: group.name, active: true },
-                        { href: '/calendar', label: t('All joined %communities%'), active: false },
+                        { href: '/calendar', label: t('All calendars'), active: false },
                     ]}
                 />
             )}
@@ -145,21 +149,21 @@ export default function GroupCalendar() {
                         <ul className="-mx-2">
                             {here.map((item) => (
                                 <li key={item.key}>
-                                    <ItemRow item={item} day={selected} groupName={group === null ? groupName(item.groupId) : undefined} onOpen={open} />
+                                    <ItemRow item={item} day={selected} groupName={group === null && item.groupId !== null ? groupName(item.groupId) : undefined} onOpen={open} />
                                 </li>
                             ))}
                         </ul>
                     ) : (
-                        writable.length === 0 && <p className="text-sm text-muted-foreground">{t('Nothing planned')}</p>
+                        !canAdd && <p className="text-sm text-muted-foreground">{t('Nothing planned')}</p>
                     )}
-                    {writable.length > 0 && <QuickAdd groups={writable} day={selected} today={today} onWrite={stay} onAdded={goTo} onDetails={(draft, groupId, onAdded) => setShown({ kind: 'new', draft, groupId, groupName: group === null ? groupName(groupId) : null, onAdded })} />}
+                    {canAdd && <QuickAdd groups={writable} canKeepOwn={canKeepOwn} day={selected} today={today} onWrite={stay} onAdded={goTo} onDetails={(draft, groupId, onAdded) => setShown({ kind: 'new', draft, groupId, groupName: group === null ? placeName(groupId) : null, onAdded })} />}
                     {added !== null && (
                         <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
                             <span className="min-w-0 wrap-anywhere">{t('Added ":title" on :when.', { title: added.title, when: [when.whole(added), added.repeats !== null && when.rhythm(added.repeats, added.start)].filter(Boolean).join(' ') })}</span>
                             <button
                                 type="button"
                                 className="min-h-9 text-link hover:underline"
-                                onClick={() => router.post(`/groups/${added.groupId}/calendar/${added.id}/delete`, {}, { preserveScroll: true, preserveState: true })}
+                                onClick={() => router.post(`${calendarPath(added.groupId)}/${added.id}/delete`, {}, { preserveScroll: true, preserveState: true })}
                             >
                                 {t('Undo')}
                             </button>
@@ -167,7 +171,7 @@ export default function GroupCalendar() {
                     )}
                 </section>
             </Panel>
-            <EntryDialog shown={shown} groupName={groupName} canWrite={(id) => groups.some((one) => one.id === id && one.canWrite)} onMoved={goToMoved} onClose={() => setShown(null)} />
+            <EntryDialog shown={shown} groupName={groupName} canWrite={(place) => (place === null ? canKeepOwn : groups.some((one) => one.id === place && one.canWrite))} onMoved={goToMoved} onClose={() => setShown(null)} />
         </>
     );
 }

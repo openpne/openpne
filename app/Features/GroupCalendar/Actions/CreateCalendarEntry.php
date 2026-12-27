@@ -13,12 +13,18 @@ use Illuminate\Auth\Access\AuthorizationException;
 
 class CreateCalendarEntry
 {
-    public function __invoke(Member $author, Group $group, CalendarEntryData $data): GroupCalendarEntry
+    /** @param  Group|null  $group  null for an entry that is the author's own */
+    public function __invoke(Member $author, ?Group $group, CalendarEntryData $data): GroupCalendarEntry
     {
-        if (! GroupCalendarAccess::canWrite($group, $author)) {
+        if (! ($group === null ? GroupCalendarAccess::canKeepOwn($author) : GroupCalendarAccess::canWrite($group, $author))) {
             throw new AuthorizationException;
         }
 
-        return $group->calendarEntries()->create(['member_id' => $author->getKey(), ...$data->columns()]);
+        return GroupCalendarEntry::query()->create([
+            'group_id' => $group?->getKey(),
+            'owner_id' => $group === null ? $author->getKey() : null,
+            'member_id' => $author->getKey(),
+            ...$data->columns(),
+        ]);
     }
 }

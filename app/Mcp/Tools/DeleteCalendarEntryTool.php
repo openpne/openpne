@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
 #[Name('delete-calendar-entry')]
 #[Title('Delete a calendar entry')]
-#[Description('Delete an entry of a group\'s calendar for everyone, whoever added it; one that repeats goes with all its days, for which skip-calendar-day takes out one. Nobody is notified and it cannot be undone, so do it only when a member has asked for it. The answer is the entry as it was, from which it can be added again.')]
+#[Description('Delete an entry of a group\'s calendar for everyone, whoever added it, or one of your own; one that repeats goes with all its days, for which skip-calendar-day takes out one. Nobody is notified and it cannot be undone, so do it only when a member has asked for it. The answer is the entry as it was, from which it can be added again.')]
 #[IsDestructive]
 #[Writes]
 #[Spends(MemberBudget::Posting)]

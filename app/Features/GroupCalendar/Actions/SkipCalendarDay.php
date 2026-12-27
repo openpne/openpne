@@ -22,7 +22,7 @@ class SkipCalendarDay
      */
     public function __invoke(Member $actor, GroupCalendarEntry $entry, Carbon $day): ?GroupCalendarEntry
     {
-        if (! GroupCalendarAccess::canWrite($entry->group, $actor)) {
+        if (! GroupCalendarAccess::canChangeEntry($entry, $actor)) {
             throw new AuthorizationException;
         }
 

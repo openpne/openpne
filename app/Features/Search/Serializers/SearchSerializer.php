@@ -10,6 +10,7 @@ use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupCalendar\Serializers\CalendarSerializer;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
+use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Timeline\Serializers\TimelinePostSerializer;
 use App\Models\Diary;
 use App\Models\DirectMessage;
@@ -48,7 +49,7 @@ class SearchSerializer
      * Days are Y-m-d and the time H:i as written ({@see CalendarSerializer}).
      *
      * @param  list<string>  $terms
-     * @return array{id: int, title: string, day: string, time: string|null, start: string, repeats: string|null, place: string|null, excerpt: string|null, group: array{id: int, name: string, imageUrl: string|null}}
+     * @return array{id: int, title: string, day: string, time: string|null, start: string, repeats: string|null, place: string|null, excerpt: string|null, group: array{id: int, name: string, imageUrl: string|null}|null, author: array<string, mixed>|null}
      */
     private static function calendarEntry(GroupCalendarEntry $entry, array $terms): array
     {
@@ -61,7 +62,9 @@ class SearchSerializer
             'repeats' => $entry->repeats?->value,
             'place' => $entry->place,
             'excerpt' => $entry->note === null ? null : SearchExcerpt::of($entry->note, $terms),
-            'group' => ['id' => $entry->group->getKey(), 'name' => $entry->group->name, 'imageUrl' => $entry->group->image?->thumbnailUrl(180, 180, square: true)],
+            // Null where it is the viewer's own.
+            'group' => $entry->group === null ? null : ['id' => $entry->group->getKey(), 'name' => $entry->group->name, 'imageUrl' => $entry->group->image?->thumbnailUrl(180, 180, square: true)],
+            'author' => $entry->group === null && $entry->member !== null ? MemberRefSerializer::ref($entry->member) : null,
         ];
     }
 }

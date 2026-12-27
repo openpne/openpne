@@ -365,4 +365,31 @@ class CalendarToolsTest extends McpTestCase
         $this->assertSame('New', app(DeleteCalendarEntry::class)($this->member, $stale)?->title);
         $this->assertNull(app(DeleteCalendarEntry::class)($this->member, $stale));
     }
+
+    public function test_an_entry_without_a_group_is_the_members_own_and_reaches_nobody_else(): void
+    {
+        $added = $this->answer($this->calling(AddCalendarEntryTool::class, ['title' => 'Dentist', 'date' => '2027-01-07']))['entry'];
+        $this->assertNull($added['groupId']);
+        $id = $added['entryId'];
+
+        $other = $this->memberOf($this->group);
+        $this->assertSame([$id], array_column($this->answer($this->calling(ListCalendarEntriesTool::class))['entries'], 'entryId'));
+        $this->assertSame([], $this->answer($this->calling(ListCalendarEntriesTool::class, ['group_id' => $this->group->getKey()]))['entries']);
+        $this->assertSame([], $this->answer($this->calling(ListCalendarEntriesTool::class, as: $other))['entries']);
+        foreach ([[ReadCalendarEntryTool::class, []], [EditCalendarEntryTool::class, ['title' => 'Mine']], [SkipCalendarDayTool::class, ['day' => '2027-01-07']], [DeleteCalendarEntryTool::class, []]] as [$tool, $more]) {
+            $this->calling($tool, ['entry_id' => $id, ...$more], $other)->assertHasErrors([self::REFUSED]);
+        }
+
+        $this->answer($this->calling(EditCalendarEntryTool::class, ['entry_id' => $id, 'title' => 'Dentist, noon']));
+        $this->answer($this->calling(DeleteCalendarEntryTool::class, ['entry_id' => $id]));
+        $this->assertDatabaseCount('group_calendar_entries', 0);
+    }
+
+    public function test_an_ai_account_keeps_no_entry_of_its_own(): void
+    {
+        $ai = Member::factory()->aiAccount($this->member)->create();
+
+        $this->calling(AddCalendarEntryTool::class, ['title' => 'Dentist', 'date' => '2027-01-07'], $ai)->assertHasErrors(['Send group_id']);
+        $this->assertDatabaseCount('group_calendar_entries', 0);
+    }
 }

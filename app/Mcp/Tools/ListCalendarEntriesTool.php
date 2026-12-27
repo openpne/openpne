@@ -28,7 +28,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-calendar-entries')]
 #[Title('Read the calendar')]
-#[Description('What is planned on the days from one to another: the entries of the group calendar, and the events of the same groups. Without group_id, the calendars of every group you have joined, which shows on what days those groups have nothing yet; with it, that one group\'s, joined or not, if you may read it. An entry that repeats is named once, with the days it begins on.')]
+#[Description('What is planned on the days from one to another: the entries of the group calendar, and the events of the same groups. Without group_id, the calendars of every group you have joined, which shows on what days those groups have nothing yet, and your own entries, whose groupId is null and which nobody else sees: do not tell of them where others read, unless you are asked to; with it, that one group\'s, joined or not, if you may read it. An entry that repeats is named once, with the days it begins on.')]
 #[IsReadOnly]
 #[AsMember]
 class ListCalendarEntriesTool extends GroupCalendarTool
@@ -65,7 +65,7 @@ class ListCalendarEntriesTool extends GroupCalendarTool
         }
 
         $window = CalendarWindow::between($from, $to);
-        $found = $items($groups->modelKeys(), $window);
+        $found = $items($groups->modelKeys(), $window, isset($validated['group_id']) ? null : $member);
 
         return Response::structured([
             'groups' => $groups->map(fn (Group $group): array => [
@@ -89,7 +89,7 @@ class ListCalendarEntriesTool extends GroupCalendarTool
     {
         return [
             'group_id' => $schema->integer()->min(1)
-                ->description('A group whose calendar to read, as list-groups or list-talk-rooms reports it in groupId; omit for every group you have joined.'),
+                ->description('A group whose calendar to read, as list-groups or list-talk-rooms reports it in groupId; omit for every group you have joined and your own entries.'),
             'from' => $schema->string()->description('The first day, as YYYY-MM-DD on the site\'s clock; omitted, today.'),
             'to' => $schema->string()->description('The last day, counted in; omitted, '.self::DAYS.' days are read. At most '.self::MAX_DAYS.' at once.'),
         ];

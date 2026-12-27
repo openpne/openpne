@@ -24,7 +24,7 @@ class UpdateCalendarEntry
      */
     public function __invoke(Member $actor, GroupCalendarEntry $entry, CalendarEntryData|Closure $data): ?GroupCalendarEntry
     {
-        if (! GroupCalendarAccess::canWrite($entry->group, $actor)) {
+        if (! GroupCalendarAccess::canChangeEntry($entry, $actor)) {
             throw new AuthorizationException;
         }
 

@@ -99,7 +99,7 @@ class McpSearchSerializer
                 'title' => $schema->string()->nullable()->required()->description('Null for a kind that has none.'),
                 'excerpt' => $schema->string()->required()->description('A few words of the text around what was looked for.'),
                 ...McpBoardSerializer::authorSchema($schema),
-                'groupId' => $schema->integer()->nullable()->required(),
+                'groupId' => $schema->integer()->nullable()->required()->description('Null on a calendar entry that is your own and no group\'s.'),
                 'groupName' => $schema->string()->nullable()->required(),
                 'day' => $schema->string()->nullable()->required()->description('For a calendar entry, the day it stands on as YYYY-MM-DD; of one that repeats, the next, or the last once it has ended.'),
                 'conversationMemberId' => $schema->integer()->nullable()->required()->description('For a direct message, the other member of its conversation.'),
