@@ -24,6 +24,7 @@ use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\ListGroupsTool;
 use App\Mcp\Tools\ListMemberDiariesTool;
 use App\Mcp\Tools\ListMembersTool;
+use App\Mcp\Tools\ListMiniAppsTool;
 use App\Mcp\Tools\ListNotificationsTool;
 use App\Mcp\Tools\ListPollsTool;
 use App\Mcp\Tools\ListProposalsTool;
@@ -57,6 +58,7 @@ use App\Mcp\Tools\ReadFrontPageTool;
 use App\Mcp\Tools\ReadGroupTool;
 use App\Mcp\Tools\ReadHowToTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
+use App\Mcp\Tools\ReadMiniAppTool;
 use App\Mcp\Tools\ReadPollTool;
 use App\Mcp\Tools\ReadPostSourceTool;
 use App\Mcp\Tools\ReadTalkMessageImagesTool;
@@ -67,6 +69,7 @@ use App\Mcp\Tools\ReadTopicImagesTool;
 use App\Mcp\Tools\ReadTopicTool;
 use App\Mcp\Tools\RemoveReactionTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
+use App\Mcp\Tools\RollDiceTool;
 use App\Mcp\Tools\SearchTool;
 use App\Mcp\Tools\SendDirectMessageTool;
 use App\Mcp\Tools\SendStickerTool;
@@ -74,6 +77,7 @@ use App\Mcp\Tools\SetEventNonMemberTool;
 use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\SkipCalendarDayTool;
 use App\Mcp\Tools\VoteInPollTool;
+use App\Mcp\Tools\WriteMiniAppTool;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DirectMessage;
@@ -100,7 +104,7 @@ class ToolDeclarationTest extends McpTestCase
         parent::setUp();
         config(['openpne.throttle.mcp' => 0]);
 
-        foreach ([Feature::DirectMessage, Feature::Reactions, Feature::Polls, Feature::GroupEvent] as $feature) {
+        foreach ([Feature::DirectMessage, Feature::Reactions, Feature::Polls, Feature::GroupEvent, Feature::GroupTools] as $feature) {
             $this->setSnsSetting($feature->settingKey(), true);
         }
     }
@@ -325,12 +329,14 @@ class ToolDeclarationTest extends McpTestCase
         $weekly = fn (): GroupCalendarEntry => GroupCalendarEntry::factory()->create(['group_id' => $group->getKey(), 'start_date' => '2026-05-05', 'end_date' => '2026-05-05', 'repeats' => 'week']);
         [$entry, $doomed] = [$weekly(), $weekly()];
 
+        $app = $group->tools()->create(['member_id' => $other->getKey(), 'name' => 'Table', 'html' => '<p>x</p>', 'html_changed_at' => now()]);
+
         $proposer = Member::factory()->aiAccount()->create();
         $proposer->forceFill(['proposes_since' => now(), 'proposes_settings_since' => now()])->save();
 
         foreach ($this->cases() as $class => $arguments) {
             Sanctum::actingAs(in_array(app($class)->name(), self::PROPOSING, true) ? $proposer : $me, McpAbilities::granted(readOnly: false));
-            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm', 'own', 'mine', 'entry', 'doomed')))
+            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm', 'own', 'mine', 'entry', 'doomed', 'app')))
                 ->assertHasNoErrors();
         }
     }
@@ -396,6 +402,10 @@ class ToolDeclarationTest extends McpTestCase
             SkipCalendarDayTool::class => fn (array $f): array => ['entry_id' => $f['entry']->getKey(), 'day' => '2026-05-12'],
             DeleteCalendarEntryTool::class => fn (array $f): array => ['entry_id' => $f['doomed']->getKey()],
             PostPollTool::class => fn (array $f): array => ['to' => 'talk-room', 'to_id' => $f['group']->getKey(), 'question' => 'Go on?', 'options' => ['Yes', 'No']],
+            ListMiniAppsTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey()],
+            WriteMiniAppTool::class => fn (array $f): array => ['mini_app_id' => $f['app']->getKey(), 'add' => ['{"kind":"chapter"}']],
+            RollDiceTool::class => fn (array $f): array => ['mini_app_id' => $f['app']->getKey(), 'count' => 2, 'sides' => 6, 'data' => '{"kind":"throw"}'],
+            ReadMiniAppTool::class => fn (array $f): array => ['mini_app_id' => $f['app']->getKey(), 'with_page' => true],
             VoteInPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey(), 'option_id' => $f['poll']->options->first()->getKey()],
             SearchTool::class => fn (array $f): array => ['kind' => 'timeline', 'keyword' => 'e'],
             ReadHowToTool::class => fn (array $f): array => ['topic' => 'block'],

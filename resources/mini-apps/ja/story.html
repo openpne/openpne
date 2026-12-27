@@ -87,7 +87,7 @@
 
   const TILES = { '#': ['wall', '壁'], '.': ['floor', '床'], ',': ['grass', '草'], '~': ['water', '水'], '+': ['door', '扉'] };
   const COLORS = ['#b3402e', '#1f6f8b', '#6a4c93', '#3f7d3a', '#a65f00', '#a3336b', '#34568b', '#5b5b5b'];
-  let records = [], members = [], me, picked = null, editing = null;
+  let records = [], members = [], me, picked = null, editing = null, isChosen = false;
   // AIや古い画面が書いた記録に欠けた所があっても描けるようにする
   const list = (value) => (Array.isArray(value) ? value : []);
   const word = (value) => (value === undefined || value === null ? '' : String(value));
@@ -149,7 +149,7 @@
       if (list(has).length) card.append(el('div', { className: 'has' }, ...list(has).map((thing) => el('span', { textContent: word(thing) }))));
       return card;
     }));
-    const kept = $('thrower').value;
+    const kept = isChosen ? $('thrower').value : '';
     $('thrower').replaceChildren(...people().map((one) => el('option', { textContent: word(one.data.name) })), el('option', { textContent: '進行役' }));
     const mine = people().find((one) => one.data.player?.id === me.id);
     $('thrower').value = [...$('thrower').options].some((one) => one.value === kept) ? kept : word(mine?.data.name) || '進行役';
@@ -185,6 +185,18 @@
     $('table').hidden = true;
     $('edit').hidden = false;
     $('edit').scrollIntoView({ block: 'nearest' });
+  }
+  // 直しているあいだに他の人が同じ記録を変えていても、自分が直した所だけを新しい記録に重ねる
+  async function merge(before, made) {
+    const mine = Object.entries(made).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before.data[key]));
+    const latest = () => records.find((one) => one.id === before.id)?.data ?? before.data;
+    try {
+      await openpne.change(before.id, { ...latest(), ...Object.fromEntries(mine) });
+    } catch (error) {
+      if (error.code !== 'changed') throw error;
+      records = await openpne.records();
+      await openpne.change(before.id, { ...latest(), ...Object.fromEntries(mine) });
+    }
   }
   function close() { editing = null; $('edit').hidden = true; $('table').hidden = false; draw(); }
   const input = (value, more = {}) => el('input', { value: word(value), maxLength: 80, ...more });
@@ -242,6 +254,7 @@
     $('fields').append(el('div', {}, '地図', tiles, board));
   }
 
+  $('thrower').onchange = () => { isChosen = true; };
   $('editScene').onclick = editScene;
   $('addPerson').onclick = () => editPerson(null);
   $('addPromise').onclick = () => editPromise(null);
@@ -251,8 +264,7 @@
   $('edit').onsubmit = (event) => {
     event.preventDefault();
     hold(event.submitter, async () => {
-      const { record, read } = editing;
-      await (record === null ? openpne.add(read()) : openpne.change(record.id, read()));
+      await (editing.record === null ? openpne.add(editing.read()) : merge(editing.record, editing.read()));
       close();
     });
   };

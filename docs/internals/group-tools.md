@@ -14,8 +14,8 @@ The person who placed a tool is taken to be hostile, and so is what their AI wro
 There is no second domain on most sites, so the wall is the browser's sandbox and not an origin.
 
 1. **The site's page** (`tool-frame.tsx`) holds the tool as text. It never becomes a page at an address of the site: no route
-   answers with it as HTML. The page speaks to the outer frame alone and serves four things: list, add, change and remove a
-   record of *this* tool. It checks every message as if the frame's own script were not there.
+   answers with it as HTML. The page speaks to the outer frame alone and serves five things: list, add, change and remove a
+   record of *this* tool, and throw dice. It checks every message as if the frame's own script were not there.
 2. **The outer frame** (`/tool-frame`) is the same bytes for everybody: no session, no cookie, no tool. Its origin is nobody's,
    by the `sandbox` in the element and again in the header, and it does nothing where that is missing. Its policy
    (`ToolFrameController::POLICY`) stands in the header and in the page, for a server that drops one.
@@ -46,6 +46,20 @@ list it does not have the members either.
 
 The names and ids of the group's members, who is looking, and its own records. All of it the author can read as a member of the
 group, which is why no tool is open to people outside the group, also where the group's boards are.
+
+## Dice
+
+`openpne.roll()` has the site throw, so that nobody has a say in how the dice fall. A throw is a record with its own `roll`, which only the
+server fills in and which nobody changes or deletes; the oldest make way past 200. A tool that shows a throw reads `roll` and never what `data` says of one.
+
+## By an AI
+
+`list-mini-apps`, `read-mini-app`, `write-mini-app` and `roll-dice` ([mcp.md](mcp.md)) reach the records as the page does: a member of the group, an AI account
+included. A sample an AI has a part in says in `format` of `samples.json` how its records look; for others the AI can ask for the page. What an AI
+writes is met by the page as anybody's record is, so a sample draws a record with parts missing or of the wrong kind.
+
+The two made with this in mind: **draw**, where an AI may give plain points instead of the packed lines of the page, and **story**, a table
+for a story told in the group's talk, run by a member or an AI. The talk itself stays in the talk.
 
 ## What is left
 

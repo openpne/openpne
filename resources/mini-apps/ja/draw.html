@@ -125,8 +125,10 @@
   const small = new Map();
   const pictures = () => records.filter((one) => one.data?.kind === 'picture');
   const find = (id) => pictures().find((one) => one.id === id);
+  // AIや古い画面が書いた記録に欠けた所があっても描けるようにする
+  const parts = (picture) => (Array.isArray(picture.data.parts) ? picture.data.parts : []);
   const own = (picture) => picture.data.lines ? plain(picture.data.lines)
-    : unpack((picture.data.parts ?? []).map((id) => records.find((one) => one.id === id)?.data?.s ?? '').join(''));
+    : unpack(parts(picture).map((id) => records.find((one) => one.id === id)?.data?.s ?? '').join(''));
   // 最初の絵から順に。元の絵をたどって輪になっている記録があっても止まる
   function line(picture) {
     const found = [];
@@ -172,12 +174,12 @@
     const day = new Date(picture.at);
     $('about').replaceChildren(el('p', {}, el('strong', { textContent: title(picture) })), el('p', { className: 'muted', textContent: `${[...new Set(line(picture).map(name))].join('、')}　${day.getMonth() + 1}月${day.getDate()}日` }));
   }
-  // 長い絵も短い絵も、3秒から15秒で描き終わる速さにする
+  // 長い絵も短い絵も、4秒から15秒で描き終わる速さにする
   function play(picture) {
     cancelAnimationFrame(playing);
     const canvas = $('shown'), all = line(picture).flatMap((one) => own(one).map((stroke) => ({ stroke, who: name(one) })));
     const total = all.reduce((sum, { stroke }) => sum + stroke.points.length / 2 + 6, 0);
-    const speed = total / Math.min(15000, Math.max(3000, total * 6));
+    const speed = total / Math.min(15000, Math.max(4000, total * 12));
     let at = 0, done = 0, last = performance.now(), due = 0;
     clear(canvas);
     const frame = (now) => {
@@ -263,7 +265,7 @@
   };
   // 送る途中で画面を閉じると、どの絵のものでもない線が残る。1日たったものを片付ける
   async function sweep() {
-    const used = new Set(pictures().flatMap((one) => one.data.parts ?? []));
+    const used = new Set(pictures().flatMap(parts));
     for (const one of records.filter((one) => one.data?.kind === 'part' && !used.has(one.id) && Date.now() - new Date(one.at) > 86400000).slice(0, 10)) await openpne.remove(one.id);
   }
   function choice(into, items, chosen, pick) {
@@ -288,7 +290,7 @@
     if (!await openpne.confirm(isGoneOn ? 'この絵を消しますか？続きの絵は残ります。' : 'この絵を消しますか？')) return;
     hold(target, async () => {
       if (isGoneOn) await openpne.change(picture.id, { ...picture.data, gone: true });
-      else { await openpne.remove(picture.id); for (const id of picture.data.parts ?? []) await openpne.remove(id); }
+      else { await openpne.remove(picture.id); for (const id of parts(picture)) await openpne.remove(id); }
       shown = null;
       list();
       open('list');

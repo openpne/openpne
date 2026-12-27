@@ -75,6 +75,7 @@ class WriteThrottleRoutesTest extends TestCase
             'group.tools.restore' => ['group.tools.restore', 'throttle:posting'],
             'group.tools.records' => ['group.tools.records', 'throttle:reaction-read'],
             'group.tools.records.add' => ['group.tools.records.add', 'throttle:reaction'],
+            'group.tools.rolls.add' => ['group.tools.rolls.add', 'throttle:reaction'],
             'group.tools.records.change' => ['group.tools.records.change', 'throttle:reaction'],
             'group.tools.records.delete' => ['group.tools.records.delete', 'throttle:reaction'],
             'group.talk.reactions.store' => ['group.talk.reactions.store', 'throttle:reaction'],

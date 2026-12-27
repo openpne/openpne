@@ -115,6 +115,38 @@ class GroupToolTest extends TestCase
         $this->actingAs($this->other)->postJson($path, ['data' => '4', 'version' => 2])->assertConflict()->assertJson(['refused' => 'gone']);
     }
 
+    public function test_dice_fall_as_the_site_throws_them_and_stay_so(): void
+    {
+        $thrown = $this->actingAs($this->author)->postJson($this->ofTool('/rolls'), ['count' => 3, 'sides' => 6, 'data' => '{"why":"x"}', 'roll' => ['faces' => [6, 6, 6]], 'faces' => [6, 6, 6]])->assertOk()->json('record');
+        $this->assertSame(6, $thrown['roll']['sides']);
+        $this->assertCount(3, $thrown['roll']['faces']);
+        $this->assertSame([], array_filter($thrown['roll']['faces'], fn (int $face): bool => $face < 1 || $face > 6));
+
+        $path = $this->ofTool("/records/{$thrown['id']}");
+        $this->actingAs($this->admin)->postJson($path, ['data' => '1', 'version' => 1])->assertConflict()->assertJson(['refused' => 'rolled']);
+        $this->actingAs($this->admin)->postJson("{$path}/delete")->assertConflict()->assertJson(['refused' => 'rolled']);
+        $this->actingAs($this->other)->getJson($this->ofTool('/records'))->assertJsonPath('records.0.roll', $thrown['roll']);
+        // A record that says it is a throw is none.
+        $this->actingAs($this->author)->postJson($this->ofTool('/records'), ['data' => '{"roll":{"sides":6,"faces":[6]}}', 'roll' => '6:6'])->assertOk()->assertJsonPath('record.roll', null);
+
+        foreach ([['count' => 0], ['count' => WriteToolRecord::MOST_DICE + 1], ['sides' => 1], ['sides' => WriteToolRecord::MOST_SIDES + 1]] as $wrong) {
+            $this->actingAs($this->author)->postJson($this->ofTool('/rolls'), ['count' => 1, 'sides' => 6, 'data' => '1', ...$wrong])->assertUnprocessable();
+        }
+    }
+
+    public function test_the_oldest_throws_make_way_and_no_other_record_does(): void
+    {
+        $kept = $this->tool->records()->create(['data' => '1', 'version' => 1]);
+        $first = $this->tool->records()->create(['data' => '1', 'roll' => '6:1', 'version' => 1]);
+        for ($i = 1; $i < WriteToolRecord::MOST_ROLLS; $i++) {
+            $this->tool->records()->create(['data' => '1', 'roll' => '6:1', 'version' => 1]);
+        }
+        $this->actingAs($this->author)->postJson($this->ofTool('/rolls'), ['count' => 1, 'sides' => 6, 'data' => '1'])->assertOk();
+        $this->assertModelMissing($first);
+        $this->assertModelExists($kept);
+        $this->assertSame(WriteToolRecord::MOST_ROLLS, $this->tool->records()->whereNotNull('roll')->count());
+    }
+
     public function test_what_is_too_long_or_no_json_is_not_kept(): void
     {
         foreach ([json_encode(str_repeat('a', WriteToolRecord::MOST_BYTES_OF_ONE)), '{', ['a' => 1]] as $data) {
@@ -178,6 +210,8 @@ class GroupToolTest extends TestCase
             $this->actingAs($this->author)->post($this->at(), ['name' => $name, 'html' => $sample['html'], 'sample' => $key])->assertSessionHasNoErrors();
             $placed = $this->group->tools()->where('sample', $key)->sole();
             $this->assertTrue($placed->is_as_shipped);
+            // Past the limit of posts a minute, which all of them together would meet.
+            $this->travel(61)->seconds();
 
             $at = $this->at("/{$placed->getKey()}");
             $this->post("{$at}/edit", ['name' => $name, 'html' => $sample['html'].'<p>mine</p>', 'sample' => null])->assertSessionHasNoErrors();

@@ -67,6 +67,13 @@
         waiting.splice(0).forEach(function (message) { port.postMessage(message); });
         given(event.data);
     });
+    var pressed = 0;
+    ['pointerdown', 'keydown'].forEach(function (name) {
+        window.addEventListener(name, function (event) {
+            var at = event.target instanceof Element ? event.target.getBoundingClientRect() : { top: 0, height: 0 };
+            pressed = name === 'pointerdown' ? event.clientY : at.top + at.height / 2;
+        }, true);
+    });
     function say(text, asks) {
         return new Promise(function (resolve) {
             var box = document.createElement('dialog');
@@ -89,6 +96,8 @@
             box.append(line, row);
             document.body.appendChild(box);
             box.showModal();
+            // The frame is as tall as the tool, so its middle can be far off the screen: the box goes where was pressed.
+            box.style.marginTop = Math.max(16, Math.min(pressed - box.offsetHeight / 2, window.innerHeight - box.offsetHeight - 16)) + 'px';
             yes.focus();
         });
     }

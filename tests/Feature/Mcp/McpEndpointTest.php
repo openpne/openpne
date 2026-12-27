@@ -70,6 +70,7 @@ class McpEndpointTest extends McpTestCase
 
     public function test_the_tool_list_is_one_page(): void
     {
+        $this->setSnsSetting(Feature::GroupTools->settingKey(), true);
         $registered = (new ReflectionProperty(OpenPneServer::class, 'tools'))->getDefaultValue();
         // No account has every tool: this one lacks those only a person answers for.
         $ai = Member::factory()->aiAccount()->create();
