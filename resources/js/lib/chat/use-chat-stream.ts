@@ -375,8 +375,13 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
     const returnToLatest = useCallback(() => readLatest(fetchPressed), [readLatest, fetchPressed]);
 
-    // The last message whose answer never came, which may have been written all the same.
-    const unanswered = useRef<{ content: Entry[]; key: string } | null>(null);
+    // Messages whose answer never came, which may have been written all the same.
+    const unanswered = useRef<Unanswered[]>([]);
+
+    /** What is sent next from there is a message of its own, even in the same words. */
+    const startOver = useCallback((from: 'field' | 'stickers') => {
+        unanswered.current = unanswered.current.filter(({ content }) => content.some(([name]) => name === 'sticker') !== (from === 'stickers'));
+    }, []);
 
     /** Null for one that was written before and has been deleted since. */
     const send = useCallback(
@@ -393,12 +398,14 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             // Appended in pick order: the slot numbers the server writes are that order.
             images.forEach((image) => form.append('images[]', image));
             const content: Entry[] = [...[...form].filter(([name]) => name !== 'images[]'), ...images.map((image): Entry => ['images[]', image])];
-            const last = unanswered.current;
-            const key = last !== null && sameContent(last.content, content) ? last.key : newSendKey();
+            const attempt = unanswered.current.find((one) => sameContent(one.content, content)) ?? { content, key: newSendKey() };
+            const settled = () => {
+                unanswered.current = unanswered.current.filter((one) => one !== attempt);
+            };
             if (endpoints.sendsOnce) {
-                form.append('send_key', key);
-                // Until an answer says otherwise.
-                unanswered.current = { content, key };
+                form.append('send_key', attempt.key);
+                settled();
+                unanswered.current.push(attempt);
             }
 
             const response = await fetch(endpoints.send, {
@@ -414,9 +421,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             }
 
             const message = response.status === 204 ? null : ((await response.json()) as M);
-            if (unanswered.current?.key === key) {
-                unanswered.current = null;
-            }
+            settled();
             if (message === null) {
                 return null;
             }
@@ -519,6 +524,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         openDay,
         returnToLatest,
         send,
+        startOver,
         remove,
         edited,
         react,
@@ -527,6 +533,11 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 }
 
 type Entry = [name: string, value: FormDataEntryValue];
+
+interface Unanswered {
+    content: Entry[];
+    key: string;
+}
 
 /** Pictures by identity: the composer hands over the same ones when the same message is sent again. */
 function sameContent(one: Entry[], other: Entry[]): boolean {

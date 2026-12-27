@@ -69,6 +69,7 @@ export function ChatComposer({
     stickers = null,
     takesPoll = false,
     onPutBack,
+    onStartOver,
     above,
     initialBody = '',
     field,
@@ -85,6 +86,8 @@ export function ChatComposer({
     takesPoll?: boolean;
     /** The refused text is back in the field, and what was typed since stands `offset` further on. */
     onPutBack?: (offset: number) => void;
+    /** Pressing send again there is no longer the refused message tried once more: the field was written in, or the panel closed. */
+    onStartOver?: (from: 'field' | 'stickers') => void;
     /** Between the refusal and the attachments. */
     above?: ReactNode;
     /** What the field holds at first. */
@@ -139,6 +142,12 @@ export function ChatComposer({
 
         return () => urls.forEach((url) => url !== '' && URL.revokeObjectURL(url));
     }, [images, upload.accept]);
+
+    useEffect(() => {
+        if (!panelOpen) {
+            onStartOver?.('stickers');
+        }
+    }, [panelOpen, onStartOver]);
 
     const attach = (event: ChangeEvent<HTMLInputElement>) => {
         const picked = Array.from(event.target.files ?? []);
@@ -516,6 +525,7 @@ export function ChatComposer({
                 >
                     {field(body, (next) => {
                         setBody(next);
+                        onStartOver?.('field');
                         setPicked(null);
                         setWriting(true);
                     })}

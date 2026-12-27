@@ -63,6 +63,7 @@ export function TalkComposer({
     stickers = null,
     takesPoll = false,
     onSend,
+    onStartOver,
 }: {
     groupId: number;
     replyTo: TalkMessage | null;
@@ -74,6 +75,7 @@ export function TalkComposer({
     takesPoll?: boolean;
     /** `sticker` is the look the body is sent in; without one it is ordinary words. */
     onSend: (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string, poll?: PollDraft) => Promise<void>;
+    onStartOver?: (from: 'field' | 'stickers') => void;
 }) {
     const t = useT();
     const [quoted] = useState(quotedBody(usePage().url).replace(/^\n\n/, '\n'));
@@ -105,6 +107,7 @@ export function TalkComposer({
             stickers={stickers}
             takesPoll={takesPoll}
             onPutBack={putBack}
+            onStartOver={onStartOver}
             above={replyTo !== null && <ReplyStrip replyTo={replyTo} press={replyPress} onCancel={onCancelReply} />}
             field={(body, setBody) => (
                 <MentionTextarea
