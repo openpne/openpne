@@ -53,7 +53,7 @@ class EditCalendarEntryTool extends GroupCalendarTool
 
         $sent = self::sentFields($request, ['entry_id', 'only_day']);
         if ($sent === []) {
-            return Response::error('Nothing to change was sent.');
+            return Response::error('Nothing to change was sent.'.(in_array(self::text($request, 'only_day'), [null, ''], true) ? '' : ' To leave that day out, use skip-calendar-day.'));
         }
 
         $onlyDay = self::text($request, 'only_day');

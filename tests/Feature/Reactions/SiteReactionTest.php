@@ -17,6 +17,7 @@ use App\Models\Reaction;
 use App\Models\SiteReaction;
 use App\Models\TimelinePost;
 use App\Policies\FilePolicy;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -80,6 +81,28 @@ class SiteReactionTest extends TestCase
         $this->assertModelMissing($gone);
         $this->assertModelExists($keep);
         $this->assertNull(File::query()->find($file));
+    }
+
+    public function test_a_picture_replaced_during_the_deletion_leaves_no_file(): void
+    {
+        $picture = SiteReaction::factory()->picture()->create();
+        $this->give(Member::factory()->create(), TimelinePost::factory()->create(), $picture->token());
+        $replacement = null;
+
+        DB::listen(function (QueryExecuted $query) use (&$replacement, $picture): void {
+            if ($replacement === null && str_starts_with($query->sql, 'delete from') && str_contains($query->sql, 'reactions')) {
+                $replacement = File::factory()->create(['related_entity_type' => 'siteReaction', 'related_entity_id' => $picture->getKey()]);
+                $old = $picture->file_id;
+                SiteReaction::query()->whereKey($picture->getKey())->update(['file_id' => $replacement->getKey()]);
+                File::query()->findOrFail($old)->delete();
+            }
+        });
+
+        app(DeleteSiteReaction::class)($picture);
+
+        $this->assertNotNull($replacement);
+        $this->assertModelMissing($picture);
+        $this->assertModelMissing($replacement);
     }
 
     public function test_an_emoji_cannot_be_deleted(): void

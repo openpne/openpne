@@ -23,6 +23,13 @@ it):
 composer test-frontend
 ```
 
+Most rules of the project that a change breaks without its author knowing are held by a few quick tests.
+They take about half a minute, so run them before handing over any change:
+
+```bash
+docker compose exec app vendor/bin/phpunit tests/Unit tests/Feature/Architecture tests/Feature/I18nCoverageTest.php tests/Feature/Mcp/AiReachTest.php
+```
+
 `ReleasedNamesTest` fails when something the last release had is gone: a page's address, an AI tool or one of its
 arguments, an id or class of Classic, a command or option, a setting read from `.env`. Members' links, sites' CSS and
 other programs may hold those names. The message says how to remove one on purpose.
