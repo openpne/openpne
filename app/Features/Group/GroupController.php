@@ -157,6 +157,7 @@ class GroupController extends Controller
                     canManage: $canManage,
                     canJoin: $canJoin,
                     canLeave: $canLeave,
+                    leavingAiAccounts: $canLeave ? $this->leavingAiAccounts($found, $viewer) : [],
                     members: $sidebarMembers,
                     recentTopics: $topics,
                     canPostTopic: $canPostTopic,
@@ -441,7 +442,13 @@ class GroupController extends Controller
             return redirect()->route('group.show', $group);
         }
 
-        return $this->classic('group.quit', ['group' => $group]);
+        return $this->classic('group.quit', ['group' => $group, 'leavingAiAccounts' => $this->leavingAiAccounts($group, $viewer)]);
+    }
+
+    /** @return list<string> */
+    private function leavingAiAccounts(Group $group, Member $viewer): array
+    {
+        return SeatRemoval::aiAccountsLeavingWith($group, [(int) $viewer->getKey()])->pluck('name')->all();
     }
 
     public function quit(Request $request, QuitGroup $action): RedirectResponse

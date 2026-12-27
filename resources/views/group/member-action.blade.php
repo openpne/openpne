@@ -11,6 +11,9 @@
     <x-classic.parts :id="$boxId" :name="$boxKind" :title="$title">
         @if ($boxKind === 'yesNo')
             <div class="block">{{ $message }}</div>
+            @if ($detail !== null)
+                <div class="block">{{ $detail }}</div>
+            @endif
             <div class="operation">
                 <ul class="moreInfo button">
                     <li>
