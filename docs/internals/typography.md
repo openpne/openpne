@@ -1,13 +1,18 @@
 # Typography: emphasis on the Modern surface
 
-Font weight has two jobs and no others:
+Font weight has three jobs and no others:
 
 1. **Naming a region** — page titles, the top bar's label, group and card-band headings. Weight 600, through [`headingVariants`](../../resources/js/components/ui/heading.tsx).
 2. **Marking unread state.** Weight 600.
+3. **Naming who speaks**: the name over a message, a comment, a reply or a post that stands in full.
+   Weight 600 in the text color, through [`speakerName`](../../resources/js/components/speaker-name.ts).
+   It tells where one voice ends and the next begins, which the link color did before. What stands in
+   for a withdrawn member is no name and stays muted at 400. The name in a row of a list stays at 400
+   as well, since the title leads there.
 
 Everything else is 400. A row's hierarchy comes from size and color instead: the line that identifies
 the entry is the largest text in it, the context line above it is smaller, and metadata is smaller
-still and muted. Weight is not a third axis on top of that — spend it on the two jobs and it keeps
+still and muted. Weight is not a third axis on top of that — spend it on these jobs and it keeps
 meaning something.
 
 ## Why emphasis is binary
@@ -57,8 +62,8 @@ a region" — and the rank is the size.
 
 [`FontWeightGuardTest`](../../tests/Feature/Frontend/FontWeightGuardTest.php) fails a weight class in
 a `.ts`/`.tsx` file under `resources/js` that holds no budget, or a count off its budget. When it
-does, there are two honest answers — the text names a region or marks unread and belongs in the
-recipe that owns that role, or it does not and the weight comes out. A component that genuinely
+does, there are two honest answers — the text names a region, marks unread or names a speaker and
+belongs in the recipe that owns that role, or it does not and the weight comes out. A component that genuinely
 needs to keep weight earns an `EARNED_EXCEPTIONS` entry through the on-device check, judged in light
 and dark, including hover, focus and disabled.
 

@@ -1,6 +1,8 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { EditedMark } from '@/components/edited-mark';
+import { AiChip } from '@/components/ai-chip';
+import { speakerName } from '@/components/speaker-name';
 import { EntityText } from '@/components/entity-text';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
@@ -69,9 +71,12 @@ export function TimelineReplyRow({
                 </RevealBar>
             )}
             <div className="flex flex-wrap items-center gap-x-2 text-sm">
-                <Link href={`/member/${reply.author.id}/timeline`} className={cn(yieldingName, 'wrap-anywhere text-link hover:underline')}>
-                    {reply.author.name}
-                </Link>
+                <span className={cn(yieldingName, 'flex items-center gap-2')}>
+                    <Link href={`/member/${reply.author.id}/timeline`} className={cn(speakerName, 'min-w-0 wrap-anywhere hover:underline')}>
+                        {reply.author.name}
+                    </Link>
+                    <AiChip isAi={reply.author.isAi} />
+                </span>
                 <span className="ml-auto flex shrink-0 items-center gap-2 text-muted-foreground">
                     <Timestamp at={reply.createdAt} preset="relative" />
                     <EditedMark at={reply.editedAt} />
