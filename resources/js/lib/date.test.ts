@@ -19,6 +19,7 @@ import {
     relativeParts,
     siteCurrentYear,
     siteDay,
+    siteHour,
     siteDayOffset,
     siteZoneName,
 } from './date.ts';
@@ -361,4 +362,9 @@ test('a wall-clock time is compared on the device it is read on', () => {
             process.env.TZ = before;
         }
     }
+});
+
+test('siteHour reads the site clock, midnight as 0', () => {
+    assert.equal(siteHour(new Date('2027-01-10T05:30:00Z'), 'Asia/Tokyo'), 14);
+    assert.equal(siteHour(new Date('2027-01-10T15:10:00Z'), 'Asia/Tokyo'), 0);
 });

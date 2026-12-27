@@ -1,20 +1,23 @@
 import { router, useForm } from '@inertiajs/react';
-import { Lock, MapPin } from 'lucide-react';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Lock, MapPin, Plus, X } from 'lucide-react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
-import { Field } from '@/components/ui/field';
+import { CheckboxField, Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { Tip } from '@/components/ui/tooltip';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
 import { raiseHttpFailure } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { markedName } from '@/lib/identity-mark';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { addDays, daysBetween } from './days';
+import { isOvernight, isWritten, moveStart, wholeDays, withTimes } from './span';
 import { calendarPath, type Entry, type EntryDraft, type Place, type Repeat } from './types';
 import { useWhen } from './when';
 
@@ -150,6 +153,10 @@ function EntryFacts({ entry, day, groupName, canWrite, onEdit, onDone }: { entry
     );
 }
 
+/** What an entry may do without: each is a button until it is asked for. */
+const PARTS = ['repeats', 'place', 'note'] as const;
+type Part = (typeof PARTS)[number];
+
 const RHYTHMS: Repeat[] = ['week', 'two_weeks', 'month_day', 'month_weekday', 'year'];
 
 function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Shown; onlyDay: string | null; onUnsaved: (unsaved: boolean) => void; onMoved?: (entry: Moved | undefined, start: string) => void; onDone: () => void }) {
@@ -170,6 +177,66 @@ function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Show
     });
 
     const { isDirty } = form;
+    const [opened, setOpened] = useState<Part[]>(() => PARTS.filter((part) => from[part] !== null));
+    const [allDay, setAllDay] = useState(from.time === null);
+    // The start last written in full: a field being typed in is empty in between, and the end is not to lose its distance.
+    const started = useRef({ start: from.start, time: from.time ?? '' });
+    const changeAllDay = (on: boolean) => {
+        setAllDay(on);
+        const { start, end } = form.data;
+        const span = on ? wholeDays(form.data) : isWritten(start) && isWritten(end) ? withTimes(form.data, when.hourNow()) : form.data;
+        form.setData((now) => ({ ...now, time: span.time, end: span.end, endTime: span.endTime }));
+        started.current.time = span.time;
+        form.clearErrors('time', 'endTime');
+    };
+    const changeStart = (to: { start: string } | { time: string }) => {
+        const next = { ...started.current, ...to };
+        if (!isWritten(next.start) || ('time' in to && to.time === '')) {
+            form.setData((now) => ({ ...now, ...to }));
+
+            return;
+        }
+        const { end, endTime } = moveStart({ ...form.data, ...started.current }, next);
+        form.setData((now) => ({ ...now, ...to, end, endTime }));
+        started.current = next;
+    };
+    // Emptied, the end takes the day it had only for the night along, and brings it back when it is written again.
+    const overnight = useRef(false);
+    const changeEndTime = (endTime: string) => {
+        const { start, time, end } = form.data;
+        if (endTime === '' && isOvernight(form.data)) {
+            overnight.current = true;
+            form.setData((now) => ({ ...now, endTime, end: start }));
+        } else if (endTime !== '' && overnight.current) {
+            overnight.current = false;
+            form.setData((now) => ({ ...now, endTime, end: end === start && endTime <= time ? addDays(start, 1) : end }));
+        } else {
+            form.setData('endTime', endTime);
+        }
+    };
+    const parts = useRef<HTMLDivElement>(null);
+    const add = (part: Part) => {
+        // At once, as a phone brings its keyboard up only for a focus given within the press.
+        flushSync(() => {
+            setOpened((now) => [...now, part]);
+            if (part === 'repeats' && form.data.start !== '') {
+                form.setData('repeats', 'week');
+            }
+        });
+        parts.current?.querySelector<HTMLElement>(`[data-part="${part}"] :is(input, select, textarea)`)?.focus();
+    };
+    const remove = (part: Part) => {
+        const emptied: Partial<typeof form.data> = { repeats: { repeats: '' as const, until: '' }, place: { place: '' }, note: { note: '' } }[part];
+        flushSync(() => {
+            setOpened((now) => now.filter((one) => one !== part));
+            form.setData((now) => ({ ...now, ...emptied }));
+            form.clearErrors(...(Object.keys(emptied) as (keyof typeof form.data)[]));
+        });
+        parts.current?.querySelector<HTMLElement>(`[data-add="${part}"]`)?.focus();
+    };
+    const has = (part: Part) => opened.includes(part);
+    const names: Record<Part, string> = { repeats: t('Repeats'), place: t('Place'), note: t('Note') };
+    const offered = PARTS.filter((part) => !has(part) && !(part === 'repeats' && onlyDay !== null));
     useUnsavedGuard(isDirty);
     useEffect(() => {
         onUnsaved(isDirty);
@@ -211,6 +278,11 @@ function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Show
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        if (!allDay && form.data.time === '') {
+            form.setError('time', t('Enter a start time, or tick "All day".'));
+
+            return;
+        }
         if (shown.kind === 'message') {
             void save(shown);
 
@@ -253,59 +325,121 @@ function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Show
             <Field label={t('What is planned')} required error={form.errors.title}>
                 <Input value={form.data.title} maxLength={200} onChange={(e) => form.setData('title', e.target.value)} />
             </Field>
-            {/* Two beside each other where a date and its icon fit, which also hangs on the size of the text; never three. */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(max(9.125rem,34%),1fr))] items-start gap-3">
-                <Field label={t('Date')} required error={form.errors.start} className="min-w-0">
-                    <Input
-                        type="date"
-                        value={form.data.start}
-                        // The last day goes along, so that one day stays one day.
-                        onChange={(e) => form.setData((now) => ({ ...now, start: e.target.value, end: now.end === now.start || now.end < e.target.value ? e.target.value : now.end }))}
-                    />
-                </Field>
-                <Field label={t('Last day')} required error={form.errors.end} className="min-w-0">
-                    <Input type="date" value={form.data.end} min={form.data.start} onChange={(e) => form.setData('end', e.target.value)} />
-                </Field>
-                <Field label={t('Start time (optional)')} error={form.errors.time} className="min-w-0">
-                    <Input type="time" value={form.data.time} onChange={(e) => form.setData((now) => ({ ...now, time: e.target.value, endTime: e.target.value === '' ? '' : now.endTime }))} />
-                </Field>
-                <Field label={t('End time (optional)')} error={form.errors.endTime} className="min-w-0">
-                    <Input type="time" value={form.data.endTime} disabled={form.data.time === ''} onChange={(e) => form.setData('endTime', e.target.value)} />
-                </Field>
-            </div>
-            {onlyDay !== null ? (
-                <p className="text-sm text-muted-foreground">{t('The other days stay as they are. This one leaves the repeats, and later changes to every day do not reach it.')}</p>
-            ) : (
-                <div className="space-y-3">
-                    <Field label={t('Repeats')} error={form.errors.repeats}>
-                        <Select value={form.data.repeats} onChange={(e) => form.setData('repeats', e.target.value as Repeat | '')}>
-                            <option value="">{t('Does not repeat')}</option>
-                            {/* Without a day there is nothing to name them by. */}
-                            {form.data.start !== '' &&
-                                RHYTHMS.map((one) => (
-                                    <option key={one} value={one}>
-                                        {when.rhythm(one, form.data.start)}
-                                    </option>
-                                ))}
-                        </Select>
-                    </Field>
-                    {form.data.repeats !== '' && (
-                        <Field label={t('Repeats until (optional)')} error={form.errors.until}>
-                            <Input type="date" value={form.data.until} min={form.data.start} onChange={(e) => form.setData('until', e.target.value)} />
+            <div ref={parts} className="space-y-4">
+                <div className="space-y-2">
+                    <CheckboxField className="[&>label]:min-h-9" label={t('All day')} checked={allDay} onChange={(e) => changeAllDay(e.target.checked)} />
+                    <WhenRow label={t('Start')}>
+                        <Field error={form.errors.start} required className={DAY}>
+                            <Input
+                                type="date"
+                                aria-label={t('First day')}
+                                value={form.data.start}
+                                onChange={(e) => changeStart({ start: e.target.value })}
+                            />
                         </Field>
-                    )}
-                    {shown.kind === 'entry' && shown.entry.repeats !== null && <p className="text-sm text-muted-foreground">{t('What you change here changes on every day it repeats on, past ones too.')}</p>}
+                        {!allDay && (
+                            <Field error={form.errors.time} required className={TIME}>
+                                <Input type="time" aria-label={t('Start time')} value={form.data.time} onChange={(e) => changeStart({ time: e.target.value })} />
+                            </Field>
+                        )}
+                    </WhenRow>
+                    <WhenRow label={t('End')}>
+                        <Field error={form.errors.end} required className={DAY}>
+                            <Input type="date" aria-label={t('Last day')} value={form.data.end} min={form.data.start} onChange={(e) => form.setData('end', e.target.value)} />
+                        </Field>
+                        {!allDay && (
+                            <Field error={form.errors.endTime} className={TIME}>
+                                <Input type="time" aria-label={t('End time (optional)')} emptiable={t('End time (optional)')} value={form.data.endTime} onChange={(e) => changeEndTime(e.target.value)} />
+                            </Field>
+                        )}
+                    </WhenRow>
                 </div>
-            )}
-            <Field label={t('Place (optional)')} error={form.errors.place}>
-                <Input value={form.data.place} maxLength={200} onChange={(e) => form.setData('place', e.target.value)} />
-            </Field>
-            <Field label={t('Note (optional)')} error={form.errors.note}>
-                <Textarea rows={3} value={form.data.note} maxLength={2000} onChange={(e) => form.setData('note', e.target.value)} />
-            </Field>
+                {onlyDay !== null && <p className="text-sm text-muted-foreground">{t('The other days stay as they are. This one leaves the repeats, and later changes to every day do not reach it.')}</p>}
+                {onlyDay === null && has('repeats') && (
+                    <Removable part="repeats" name={names.repeats} onRemove={remove}>
+                        <div className="space-y-3">
+                            <Field label={t('Repeats')} error={form.errors.repeats}>
+                                <Select value={form.data.repeats} onChange={(e) => form.setData('repeats', e.target.value as Repeat | '')}>
+                                    {form.data.repeats === '' && <option value="">{t('Does not repeat')}</option>}
+                                    {/* Without a day there is nothing to name them by. */}
+                                    {form.data.start !== '' &&
+                                        RHYTHMS.map((one) => (
+                                            <option key={one} value={one}>
+                                                {when.rhythm(one, form.data.start)}
+                                            </option>
+                                        ))}
+                                </Select>
+                            </Field>
+                            {form.data.repeats !== '' && (
+                                <Field label={t('Repeats until (optional)')} error={form.errors.until}>
+                                    <Input type="date" emptiable={t('Repeats until (optional)')} value={form.data.until} min={form.data.start} onChange={(e) => form.setData('until', e.target.value)} />
+                                </Field>
+                            )}
+                        </div>
+                    </Removable>
+                )}
+                {shown.kind === 'entry' && onlyDay === null && shown.entry.repeats !== null && <p className="text-sm text-muted-foreground">{t('What you change here changes on every day it repeats on, past ones too.')}</p>}
+                {has('place') && (
+                    <Removable part="place" name={names.place} onRemove={remove}>
+                        <Field label={t('Place')} error={form.errors.place}>
+                            <Input value={form.data.place} maxLength={200} onChange={(e) => form.setData('place', e.target.value)} />
+                        </Field>
+                    </Removable>
+                )}
+                {has('note') && (
+                    <Removable part="note" name={names.note} onRemove={remove}>
+                        <Field label={t('Note')} error={form.errors.note}>
+                            <Textarea rows={3} value={form.data.note} maxLength={2000} onChange={(e) => form.setData('note', e.target.value)} />
+                        </Field>
+                    </Removable>
+                )}
+                {offered.length > 0 && (
+                    <div role="group" aria-label={t('Add details')} className="flex flex-wrap gap-2">
+                        {offered.map((part) => (
+                            <Button key={part} variant="outline" size="sm" shape="pill" data-add={part} onClick={() => add(part)}>
+                                <Plus className="size-4" aria-hidden />
+                                {names[part]}
+                            </Button>
+                        ))}
+                    </div>
+                )}
+            </div>
             <Button type="submit" loading={form.processing || saving}>
                 {shown.kind === 'entry' ? t('Save') : t('Add')}
             </Button>
         </form>
+    );
+}
+
+/** Where a day and a time do not fit beside each other, as with large text, the time goes below. */
+const DAY = 'min-w-0 flex-[1_1_8.375rem]';
+// "03:00 PM" and its icon.
+const TIME = 'min-w-0 flex-[1_1_7.875rem]';
+
+function WhenRow({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div className="flex items-start gap-2">
+            {/* Each field says which end it is of by its own name. */}
+            <span className="flex min-h-11 w-8 shrink-0 items-center text-sm" aria-hidden>
+                {label}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2">{children}</div>
+        </div>
+    );
+}
+
+/** A part of the form that was asked for, with the way to be rid of it. */
+function Removable({ part, name, onRemove, children }: { part: Part; name: string; onRemove: (part: Part) => void; children: ReactNode }) {
+    const t = useT();
+
+    return (
+        <div data-part={part} className="relative min-w-0">
+            {children}
+            <Tip label={t('Remove :name', { name })}>
+                <button type="button" onClick={() => onRemove(part)} className="absolute -top-2 -right-1.5 flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <X className="size-4" />
+                </button>
+            </Tip>
+        </div>
     );
 }

@@ -6,7 +6,7 @@ import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
-vi.mock('./when', () => ({ useWhen: () => ({ rhythm: (repeats: string) => repeats, day: (day: string) => day, whole: () => '' }) }));
+vi.mock('./when', () => ({ useWhen: () => ({ rhythm: (repeats: string) => repeats, day: (day: string) => day, whole: () => '', hourNow: () => 14 }) }));
 
 afterEach(cleanup);
 
@@ -40,9 +40,10 @@ test('one day of a repeat is changed by its own form, which starts from that day
     fireEvent.click(screen.getByRole('button', { name: 'Change this day' }));
 
     expect(screen.getByRole('heading', { name: 'Change 2027-01-12 only' })).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>(/^Date/).value).toBe('2027-01-12');
+    expect(screen.getByLabelText<HTMLInputElement>(/^First day/).value).toBe('2027-01-12');
     expect(screen.getByLabelText<HTMLInputElement>(/^Last day/).value).toBe('2027-01-13');
     expect(screen.queryByLabelText('Repeats')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Repeats' })).toBeNull();
     const post = vi.spyOn(router, 'post').mockImplementation(() => {});
     fireEvent.change(screen.getByLabelText(/^What is planned/), { target: { value: 'Day trip' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -65,6 +66,79 @@ test('every day of a repeat is changed by the form of its first time', () => {
     renderWithProviders(<EntryDialog shown={{ kind: 'entry', entry: weekly, day: '2027-01-12' }} groupName={() => 'Home'} canWrite={() => true} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Change every day' }));
 
-    expect(screen.getByLabelText<HTMLInputElement>(/^Date/).value).toBe('2027-01-05');
+    expect(screen.getByLabelText<HTMLInputElement>(/^First day/).value).toBe('2027-01-05');
     expect(screen.getByLabelText<HTMLSelectElement>('Repeats').value).toBe('week');
+});
+
+const added = () => {
+    const draft = { title: 'Hike', start: '2027-01-20', end: '2027-01-20', time: null, endTime: null, place: null, note: null, repeats: null, until: null };
+    renderWithProviders(<EntryDialog shown={{ kind: 'new', draft, groupId: 3, groupName: null, onAdded: vi.fn() }} groupName={() => 'Home'} canWrite={() => true} onClose={vi.fn()} />);
+
+    return vi.spyOn(router, 'post').mockClear().mockImplementation(() => {});
+};
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+test('unticked, "All day" gives way to an hour, whose end goes along with its start', () => {
+    const post = added();
+    expect(screen.queryByLabelText('Start time')).toBeNull();
+    fireEvent.click(screen.getByLabelText('All day'));
+    const time = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+    expect([time('Start time').value, time('End time (optional)').value]).toEqual(['15:00', '16:00']);
+
+    fireEvent.change(time('Start time'), { target: { value: '' } });
+    press('Add');
+    expect(post).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('Enter a start time, or tick "All day".');
+    fireEvent.change(time('Start time'), { target: { value: '19:00' } });
+    press('Add');
+    expect(post.mock.calls[0]![1]).toMatchObject({ start: '2027-01-20', time: '19:00', end: '2027-01-20', endTime: '20:00' });
+
+    fireEvent.click(screen.getByLabelText('All day'));
+    press('Add');
+    expect(post.mock.calls[1]![1]).toMatchObject({ start: '2027-01-20', time: '', end: '2027-01-20', endTime: '' });
+});
+
+test('the repeats, a place and a note are asked for once wanted, and what is taken off is not sent', () => {
+    const post = added();
+    expect(screen.queryByLabelText('Place')).toBeNull();
+    press('Place');
+    expect(document.activeElement).toBe(screen.getByLabelText('Place'));
+    fireEvent.change(screen.getByLabelText('Place'), { target: { value: 'The hill' } });
+    press('Repeats');
+    press('Add');
+    expect(post.mock.calls[0]![1]).toMatchObject({ place: 'The hill', repeats: 'week' });
+
+    for (const part of ['Repeats', 'Place']) {
+        press(`Remove ${part}`);
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: part }));
+    }
+    press('Add');
+    expect(post.mock.calls[1]![1]).toMatchObject({ place: '', repeats: '', until: '' });
+});
+
+test('the end left without a time gives up the day it had for the night, and takes it back', () => {
+    added();
+    fireEvent.click(screen.getByLabelText('All day'));
+    const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+    fireEvent.change(field('Start time'), { target: { value: '23:30' } });
+    expect(field('Last day').value).toBe('2027-01-21');
+    const until = field('End time (optional)').value;
+    fireEvent.change(field('End time (optional)'), { target: { value: '' } });
+    expect(field('Last day').value).toBe('2027-01-20');
+    fireEvent.change(field('End time (optional)'), { target: { value: until } });
+    expect(field('Last day').value).toBe('2027-01-21');
+});
+
+test('days emptied while they are changed do not lose what is typed', () => {
+    const post = added();
+    const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+    fireEvent.change(field('Last day'), { target: { value: '' } });
+    fireEvent.change(field('First day'), { target: { value: '2027-01-25' } });
+    fireEvent.change(field('First day'), { target: { value: '' } });
+    fireEvent.click(screen.getByLabelText('All day'));
+    fireEvent.change(field('First day'), { target: { value: '2027-01-26' } });
+    fireEvent.change(field('Start time'), { target: { value: '19:00' } });
+    fireEvent.change(field('Last day'), { target: { value: '2027-01-26' } });
+    press('Add');
+    expect(post.mock.calls[0]![1]).toMatchObject({ start: '2027-01-26', time: '19:00', end: '2027-01-26' });
 });

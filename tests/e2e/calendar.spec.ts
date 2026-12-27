@@ -18,7 +18,8 @@ test('a line put in the calendar is seen and changed by another member', async (
     const dialog = theirs.getByRole('dialog');
     await expect(dialog.getByText('Added by Uma')).toBeVisible();
     await dialog.getByRole('button', { name: 'Edit' }).click();
-    await dialog.getByLabel('Place').fill('The small hall');
+    await dialog.getByRole('button', { name: 'Place' }).click();
+    await dialog.getByLabel('Place', { exact: true }).fill('The small hall');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toBeHidden();
     await expect(theirs.getByRole('listitem').getByText('The small hall')).toBeVisible();
@@ -62,6 +63,7 @@ test('an entry comes back every week, and one of its days is taken out and anoth
     await page.getByRole('button', { name: 'Add a place, a note, more days or repeats' }).click();
     const form = page.getByRole('dialog');
     await form.getByLabel('What is planned').fill('Ringing');
+    await form.getByRole('button', { name: 'Repeats' }).click();
     await form.getByLabel('Repeats', { exact: true }).selectOption({ label: 'Every week on Wednesday' });
     await form.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.locator('[data-day="2027-06-30"]')).toHaveAccessibleName(/Ringing/);
@@ -77,7 +79,7 @@ test('an entry comes back every week, and one of its days is taken out and anoth
         await page.locator(`[data-day="${day}"]`).click();
         await page.getByRole('listitem').getByRole('button', { name: /Ringing/ }).click();
         await page.getByRole('dialog').getByRole('button', { name: button }).click();
-        await page.getByRole('dialog').getByLabel('Date').fill(to);
+        await page.getByRole('dialog').getByLabel('First day').fill(to);
         await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     };
     await move('2027-06-16', '2027-06-17', 'Change this day');
@@ -94,4 +96,37 @@ test('an entry comes back every week, and one of its days is taken out and anoth
     // Out of the weeks shown, it is followed to its month.
     await move('2027-08-05', '2027-10-07');
     await expect(page.locator('[data-day="2027-10-07"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test("a member's own entry stands beside the group's and the others do not see it", async ({ newMember }) => {
+    const { page, ...iris } = await newMember('Iris');
+    const { page: theirs, ...paul } = await newMember('Paul');
+    newGroup('Garden club', iris, paul);
+
+    await page.goto('/calendar?day=2027-06-02');
+    const line = page.getByRole('textbox', { name: /What is planned/ });
+    const add = page.getByRole('button', { name: 'Add', exact: true });
+    await line.fill('10:00 Dentist');
+    await add.click();
+    // Nothing is taken for granted: where it goes is asked for.
+    await expect(page.getByRole('alert')).toHaveText('Choose the calendar to add it to.');
+    await page.getByLabel('Add it to').selectOption('An entry only you see');
+    await add.click();
+    await expect(page.getByRole('status').getByText(/Added "Dentist"/)).toBeVisible();
+    await page.getByLabel('Add it to').selectOption('Garden club');
+    await line.fill('15:00 Weeding');
+    await add.click();
+    await expect(page.getByRole('status').getByText(/Added "Weeding"/)).toBeVisible();
+
+    await page.getByRole('listitem').getByRole('button', { name: /Dentist/ }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Only you see this entry.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Edit' }).click();
+    await dialog.getByLabel('What is planned').fill('Dentist and shopping');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('listitem').getByText('Dentist and shopping')).toBeVisible();
+
+    await theirs.goto('/calendar?day=2027-06-02');
+    await expect(theirs.getByRole('listitem').getByText('Weeding')).toBeVisible();
+    await expect(theirs.getByText('Dentist')).toHaveCount(0);
 });

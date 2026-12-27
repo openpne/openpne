@@ -79,6 +79,11 @@ export function formatClockTime(iso: string, { locale, timeZone }: DateFormatCon
     return render(new Date(iso), iso, locale, { ...HOUR_MINUTE, timeZone });
 }
 
+/** The hour on the site's clock, 0 to 23, for times that are written on it. */
+export function siteHour(at: Date, timeZone: string): number {
+    return Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }).format(at));
+}
+
 /**
  * The site's zone by name ("Japan Standard Time"), or null where the reader's device keeps the same clock at that
  * moment (docs/internals/datetime.md, "Naming the zone"). `at` is an instant, or a wall-clock time without
