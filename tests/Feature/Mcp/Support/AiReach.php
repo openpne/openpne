@@ -385,6 +385,7 @@ final class AiReach
         'FriendRequests' => WithoutAi::LeftToThePerson,
         'GroupJoinRequests' => WithoutAi::LeftToThePerson,
         'AiAccounts' => WithoutAi::NeverAnAis,
+        'OwnProfileForm' => WithoutAi::NeverAnAis,
         // An administrator's own screens.
         'AdminPanel' => WithoutAi::NeverAnAis,
         // The account's own security, which only the person looks after.

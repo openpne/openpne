@@ -6,7 +6,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
-import { ProfileFieldInput } from '@/pages/member/profile-field-input';
+import { ProfileFieldInput, profileFieldError } from '@/pages/member/profile-field-input';
 import type { ProfileFormField } from '@/pages/member/types';
 import { VisibilitySelect } from '@/pages/member/visibility-select';
 import type { PageProps } from '@/types';
@@ -18,11 +18,13 @@ interface Props extends PageProps {
     honeypot: string;
     captcha: boolean;
     challengeUrl: string;
+    /** The site lets administrators change the nickname and the profile items. */
+    administratorsEdit: boolean;
 }
 
 export default function Join() {
     const t = useT();
-    const { action, inviter, fields, honeypot, captcha, challengeUrl } = usePage<Props>().props;
+    const { action, inviter, fields, honeypot, captcha, challengeUrl, administratorsEdit } = usePage<Props>().props;
     const [trap, setTrap] = useState('');
     const { data, setData, transform, post, processing, errors, reset } = useForm({
         name: '',
@@ -67,6 +69,9 @@ export default function Join() {
                     aria-hidden="true"
                     className="absolute -left-[9999px]"
                 />
+                {administratorsEdit && (
+                    <p className="text-sm text-muted-foreground">{t('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.')}</p>
+                )}
                 <div className="divide-y divide-border">
                     <div className="pb-5">
                         <Field label={t('%nickname%')} htmlFor="name" error={errorOf.name} required>
@@ -94,7 +99,7 @@ export default function Join() {
                                 field={field}
                                 value={data.profile[field.id] ?? ''}
                                 onChange={(next) => setData('profile', { ...data.profile, [field.id]: next })}
-                                error={errorOf[`profile.${field.id}`]}
+                                error={profileFieldError(errors, `profile.${field.id}`)}
                                 labelRight={
                                     field.is_edit_public_flag ? (
                                         <VisibilitySelect

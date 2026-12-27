@@ -8,6 +8,7 @@ use App\Models\MemberProfile;
 use App\Models\Profile;
 use App\Services\PresetProfileService;
 use App\Support\Visibility;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class EditProfileFields
@@ -17,14 +18,22 @@ class EditProfileFields
     /** @return Collection<int, EditableField> */
     public function __invoke(Member $member): Collection
     {
-        $current = $member->memberProfiles()->orderBy('id')->get()->groupBy('profile_id');
-
-        return Profile::query()
+        return $this->of($member, Profile::query()
             ->with(['translations', 'options.translations'])
             ->where('is_disp_config', true)
             ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get()
+            ->orderBy('id'));
+    }
+
+    /**
+     * @param  Builder<Profile>  $profiles
+     * @return Collection<int, EditableField>
+     */
+    public function of(Member $member, Builder $profiles): Collection
+    {
+        $current = $member->memberProfiles()->orderBy('id')->get()->groupBy('profile_id');
+
+        return $profiles->get()
             ->map(fn (Profile $profile): EditableField => new EditableField(
                 $profile,
                 $this->currentValue($profile, $current->get($profile->getKey())),

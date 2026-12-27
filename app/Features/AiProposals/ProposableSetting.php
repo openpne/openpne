@@ -45,7 +45,7 @@ final readonly class ProposableSetting
     private function __construct(public SnsSettingKey $key, public string $screen, private SettingField $field) {}
 
     /**
-     * Every key decides here. Null is for what holds or guards a way in (the mail address of the administrators, the CAPTCHA), what
+     * Every key decides here. Null is for what holds or guards a way in (the mail address of the administrators, the CAPTCHA), what administrators may change of members', what
      * AI may do on the site, a limit the host sets, HTML and CSS, and what is chosen by looking at it.
      *
      * @return class-string<Screen>|null
@@ -72,7 +72,7 @@ final readonly class ProposableSetting
             SnsSettingKey::FeatureUploadFileEnabled => FeatureSettings::class,
             SnsSettingKey::UserAgreement, SnsSettingKey::PrivacyPolicy => SitePolicySettings::class,
             SnsSettingKey::LoginMessage, SnsSettingKey::HomeNotice => LookScreen::class,
-            SnsSettingKey::AdminMailAddress, SnsSettingKey::CaptchaEnabled, SnsSettingKey::RegisterWithoutEmail,
+            SnsSettingKey::AdminMailAddress, SnsSettingKey::CaptchaEnabled, SnsSettingKey::RegisterWithoutEmail, SnsSettingKey::AdministratorsEditMembers,
             SnsSettingKey::FeatureMcpEnabled, SnsSettingKey::AiAccountsEnabled, SnsSettingKey::AiAccountLimit,
             SnsSettingKey::MemberCapacity, SnsSettingKey::AiAccountCapacity,
             SnsSettingKey::CustomCss, SnsSettingKey::PcHtmlHead, SnsSettingKey::PcHtmlTop2, SnsSettingKey::PcHtmlTop,

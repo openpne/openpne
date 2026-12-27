@@ -106,6 +106,7 @@ class ProfileController extends Controller
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('member/edit-profile', [
                 'form' => ProfileFormSerializer::form($viewer->name, $fields, $lang, $this->ageBlock($viewer, $birthdayExists)),
+                'administratorsEdit' => AdministratorEdits::allowed(),
             ]),
         ]);
     }

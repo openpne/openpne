@@ -8,6 +8,7 @@ use App\Captcha\Captcha;
 use App\Compat\RouteParityRegistry;
 use App\Features\Auth\Actions\RegisterWithoutEmail;
 use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\Profile\AdministratorEdits;
 use App\Features\Profile\Queries\RegistrationFields;
 use App\Features\Profile\Serializers\ProfileFormSerializer;
 use App\Http\Controllers\Controller;
@@ -46,7 +47,7 @@ class JoinWithoutEmailController extends Controller
                 ->with('pageClass', 'insecure_page');
         }
 
-        return Inertia::render('auth/join', [...$data, 'fields' => ProfileFormSerializer::fields($fields, $lang)]);
+        return Inertia::render('auth/join', [...$data, 'fields' => ProfileFormSerializer::fields($fields, $lang), 'administratorsEdit' => AdministratorEdits::allowed()]);
     }
 
     public function store(Request $request, string $token, RegisterWithoutEmail $register): RedirectResponse

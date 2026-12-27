@@ -202,6 +202,9 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
     Route::prefix('/admin/members')->name('admin.members')->group(function () {
         Route::get('/', [MembersController::class, 'index']);
         Route::post('/proof', FreshProof::class)->name('.proof');
+        Route::post('/fields', [MembersController::class, 'updateSeveral'])->name('.fields');
+        Route::get('/{member}/edit', [MembersController::class, 'edit'])->whereNumber('member')->name('.edit')->missing(fn (Request $request) => MembersController::gone($request));
+        Route::post('/{member}/fields', [MembersController::class, 'update'])->whereNumber('member')->name('.update')->missing(fn (Request $request) => MembersController::gone($request));
         Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->whereIn('operation', MemberOperation::cases())->name('.operate')
             ->missing(fn (Request $request) => MembersController::gone($request));
     });
