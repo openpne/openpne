@@ -51,7 +51,7 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
         </ActionLink>
     );
     const heading = chrome.mode !== 'embedded' && chrome.title && (
-        <PageHeading title={label(chrome.title)} className={hub ? 'sr-only' : undefined} action={hub ? undefined : actionLink} />
+        <PageHeading title={label(chrome.title)} className={hub ? 'sr-only' : 'lg:min-h-11'} action={hub ? undefined : actionLink} />
     );
     const tabs = props.auth.user ? chrome.tabs : chrome.tabs?.filter((tab) => tab.openToGuest);
 
