@@ -25,6 +25,8 @@ test('one is said in the singular, everything else with its count', () => {
     assert.equal(badgePhrase(t, badge, 2), '2 unread notifications');
     assert.equal(unreadMessagesPhrase(t, 1), '1 unread message');
     assert.equal(unreadMessagesPhrase(t, 12), '12 unread messages');
+    assert.equal(unreadMessagesPhrase(t, 99), '99 unread messages');
+    assert.equal(unreadMessagesPhrase(t, 100), '99+ unread messages');
     assert.equal(jumpToUnreadPhrase(t, 1), 'Jump to 1 unread message');
     assert.equal(jumpToUnreadPhrase(t, 3), 'Jump to 3 unread messages');
 });

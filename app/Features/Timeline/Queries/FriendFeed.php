@@ -132,6 +132,14 @@ class FriendFeed
      */
     private function newestAuthors(Member $viewer, int $limit, ?Closure $older): array
     {
+        $friends = DB::table('friendships')
+            ->where('friendships.member_id', $viewer->getKey())
+            ->select('friendships.friend_id');
+        BlockLookup::excludeOwnersBlockingViewer($friends, $viewer, 'friendships.friend_id');
+        if ($older !== null) {
+            return $this->newestAuthorsBefore($friends->pluck('friend_id')->map(fn (mixed $id): int => (int) $id)->all(), $limit, $older);
+        }
+
         $newest = $this->friendPosts()
             ->select('timeline_posts.id')
             ->whereColumn('timeline_posts.member_id', 'friendships.friend_id')
@@ -141,15 +149,7 @@ class FriendFeed
             ->orderByDesc('timeline_posts.created_at')
             ->orderByDesc('timeline_posts.id')
             ->limit(1);
-        if ($older !== null) {
-            $older($newest);
-        }
-
-        $friends = DB::table('friendships')
-            ->where('friendships.member_id', $viewer->getKey())
-            ->select('friendships.friend_id')
-            ->selectSub($newest, 'newest_id');
-        BlockLookup::excludeOwnersBlockingViewer($friends, $viewer, 'friendships.friend_id');
+        $friends->selectSub($newest, 'newest_id');
 
         return DB::query()
             ->fromSub($friends, 'friends')
@@ -160,6 +160,37 @@ class FriendFeed
             ->pluck('friends.friend_id')
             ->map(fn (mixed $id): int => (int) $id)
             ->all();
+    }
+
+    /**
+     * newestAuthors() of the posts before a cursor. Each friend is named as a value: correlated, MySQL and
+     * MariaDB read all their posts after the cursor first (docs/internals/ordering.md, "Correlated reads").
+     *
+     * @param  list<int>  $friendIds
+     * @param  Closure(QueryBuilder): mixed  $older
+     * @return list<int>
+     */
+    private function newestAuthorsBefore(array $friendIds, int $limit, Closure $older): array
+    {
+        $newest = [];
+        // SQLite takes no more than 500 selects in one union.
+        foreach (array_chunk($friendIds, 100) as $chunk) {
+            $posts = null;
+            foreach ($chunk as $friendId) {
+                $one = $this->friendPosts()
+                    ->where('member_id', $friendId)
+                    ->tap($older)
+                    ->select('member_id', 'created_at', 'id')
+                    ->orderByDesc('created_at')
+                    ->orderByDesc('id')
+                    ->limit(1);
+                $posts = $posts === null ? DB::query()->fromSub($one, 'first') : $posts->unionAll($one);
+            }
+            array_push($newest, ...$posts->get()->all());
+        }
+        usort($newest, fn (object $a, object $b): int => [$b->created_at, (int) $b->id] <=> [$a->created_at, (int) $a->id]);
+
+        return array_map(fn (object $post): int => (int) $post->member_id, array_slice($newest, 0, $limit));
     }
 
     /**

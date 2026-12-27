@@ -129,6 +129,17 @@ talk room list sorts on a correlated latest-message subquery that reads the `(gr
 index of `group_messages`; the conversation list ranks the viewer's mailbox rows with a window function;
 in both the outer sort over the computed column is the engine's.
 
+### The index of a deep page
+
+MySQL 8.4 and MariaDB 10.11 plan a scoped page behind a cursor (`group_id = ? AND created_at <= ? ...
+LIMIT 51`) by the equality alone, since the index then also gives the order: they start at the newest row
+of the group and read down to the cursor. Neither fresh statistics nor the scope in the `ORDER BY` changes
+that; naming the index does. The middle of a talk of 45,000 messages: 22,552 rows and 40 ms, 51 rows
+and 0.5 ms with it named. A talk's reads name `GroupMessage::TIME_AXIS_INDEX`.
+
+[`RowsReadPastACursorTest`](../../tests/Feature/Database/RowsReadPastACursorTest.php) counts the rows such
+reads touch: a page and a clock look the same either way until there is a lot of data.
+
 ## A window of the axis
 
 A condition that may match nothing, read along the axis, reads the whole site. The remedy is to cut the
@@ -185,7 +196,9 @@ the parent's values, and each engine misses something it would use for a bound o
   MySQL and MariaDB sort.
 - **A range from a per-parent boundary** (a read cursor) is not correlated. MySQL and MariaDB read the
   whole parent and filter; with the boundary bound as a value they read from it. `UnreadTalkCounts`
-  counts the rooms already chosen that way, one statement holding a subselect a room.
+  counts the rooms already chosen that way, one statement holding a subselect a room. The friends'
+  feed names its authors before a cursor that way too: 20 friends with 270 newer posts each, 27,000 rows
+  and 46 ms correlated on MariaDB, 62 rows and 2 ms with each friend a value in one union.
 - **"Is there anything after the boundary"** asks for the newest matching row and compares it, rather
   than `EXISTS`, which reads a parent whole to answer no: `CountGroupsWithUnreadTalk` went from 405 ms
   to 1 ms on SQLite, 297 ms to 1 ms on MariaDB and 35 ms to 5 ms on MySQL.
@@ -195,6 +208,9 @@ the parent's values, and each engine misses something it would use for a bound o
 
 A count that depends on the row still waits until the page is cut (above): the room list's unread
 counts were evaluated for every joined room, 167 ms of the sidebar on MySQL against 14 ms.
+
+A count shown as a pill stops at 100, since the pill says 99+ from there. A member long away from a busy talk had
+every message since counted on every page: 22,000 rows and 50 ms on MySQL.
 
 ## SQLite foreign-key indexes
 

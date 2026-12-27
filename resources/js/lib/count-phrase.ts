@@ -10,7 +10,12 @@ export function badgePhrase(t: Translate, badge: CountBadge, count: number): str
     return count === 1 ? t(badge.one.key, badge.one.replacements) : t(badge.label.key, { ...badge.label.replacements, count });
 }
 
+/** A talk's count stops at 100, and the pill beside it says 99+ from there. */
 export function unreadMessagesPhrase(t: Translate, count: number): string {
+    if (count > 99) {
+        return t(':count+ unread messages', { count: 99 });
+    }
+
     return count === 1 ? t('1 unread message') : t(':count unread messages', { count });
 }
 
