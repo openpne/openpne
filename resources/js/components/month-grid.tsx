@@ -95,9 +95,10 @@ export function MonthGridBody({ rows, selected, bucket, countPhrase, countText =
                                         {inner}
                                     </Link>
                                 ) : (
-                                    // Its name is text, since an element with no role may not be labelled.
+                                    // Empty months say nothing, or the few that lead somewhere are looked for among them. The one
+                                    // shown does, as text, since an element with no role may not be labelled.
                                     <span key={cell.month} aria-current={isSelected ? 'true' : undefined} className={cn(cellClass, 'relative')}>
-                                        <span className="sr-only">{label}</span>
+                                        {isSelected && <span className="sr-only">{label}</span>}
                                         <span aria-hidden className="contents">
                                             {inner}
                                         </span>

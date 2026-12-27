@@ -27,7 +27,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-members')]
 #[Title('Find members')]
-#[Description('Find a member by name, or list your friends, a member\'s friends or the members of a group. This is where the member_id the other tools take comes from when a person names somebody: "Write to Tanaka" begins here. name matches any part of the name a member shows, and goes together with friends, friends_of or group_id. Several members can have one name: when more than one fits, ask which is meant before you write to anybody. When none fits, try a shorter part or another spelling, since members choose how their names are written.')]
+#[Description('Find a member by name, or list your friends, a member\'s friends or the members of a group. When a person names somebody, their member_id comes from here: "Write to Tanaka" begins here. When more than one fits, ask which is meant before you write to anybody. When none fits, try a shorter part or another spelling.')]
 #[IsReadOnly]
 #[Spends(MemberBudget::Search)]
 #[AsMember]

@@ -174,3 +174,22 @@ test('a page of newer messages does not run past its reader, though the keyboard
     change({ seen: 260 });
     expect(below()).toBe(0);
 });
+
+test('what the Tab key reaches stays where the browser brings it, though the bar above the tabs changes height then', () => {
+    scroll(1346);
+    const link = box.firstElementChild!.appendChild(document.createElement('button'));
+    link.focus();
+    top = 1390;
+    length = 1999;
+    fireEvent.scroll(box);
+    observer();
+    expect(top).toBe(1390);
+});
+
+test('while a field the Tab key reaches keeps the foot in sight above its keyboard', () => {
+    box.firstElementChild!.appendChild(document.createElement('textarea')).focus();
+    top = 1390;
+    [seen, length] = [260, 1990];
+    fireEvent.scroll(box);
+    expect(below()).toBe(0);
+});

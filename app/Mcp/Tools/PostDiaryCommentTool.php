@@ -9,6 +9,7 @@ use App\Features\Diary\Queries\ShowDiary;
 use App\Features\Diary\Serializers\McpDiarySerializer;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Rules\MaxBytes;
 use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -26,6 +27,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Comment on a diary')]
 #[Description('Add a comment to a diary you can read, as yourself. The entry\'s author is notified, as is everyone who has already commented on it. Comments cannot be edited afterwards.'.self::ONLY_AS_SHOWN)]
 #[Writes]
+#[WritesOnce]
 #[Spends(MemberBudget::Posting)]
 class PostDiaryCommentTool extends DiaryTool
 {
@@ -84,7 +86,7 @@ class PostDiaryCommentTool extends DiaryTool
             'diary_id' => $schema->integer()->min(1)->required()
                 ->description('The diary to comment on, as list-diaries reports it in diaryId.'),
             'body' => $schema->string()->required()
-                ->description('The comment text, at most '.self::BODY_MAX_BYTES.' bytes — bytes, not characters, so a Japanese one costs about three each.'),
+                ->description('The comment, at most '.self::BODY_MAX_BYTES.' bytes.'),
         ];
     }
 

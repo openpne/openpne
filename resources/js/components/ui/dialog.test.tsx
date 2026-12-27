@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useRef, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './dialog';
 import { renderWithProviders } from '@/lib/test-render';
+import { armUnsavedGuard } from '@/lib/unsaved-guard';
 
 afterEach(() => {
     cleanup();
@@ -127,4 +128,66 @@ test('a field that is also the place to go next stays without the focus under a 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(document.activeElement).toBe(document.body);
+});
+
+/** Android's Back, as the browser tells of it: the newest watcher left, once. */
+function stubBack() {
+    const watchers: EventTarget[] = [];
+    vi.stubGlobal(
+        'CloseWatcher',
+        class extends EventTarget {
+            constructor() {
+                super();
+                watchers.push(this);
+            }
+            destroy() {
+                watchers.splice(watchers.indexOf(this), 1);
+            }
+        },
+    );
+
+    return {
+        left: () => watchers.length,
+        press: () =>
+            act(async () => {
+                watchers.pop()?.dispatchEvent(new Event('close'));
+                await new Promise((resolve) => setTimeout(resolve, 80));
+            }),
+    };
+}
+
+test("the device's Back closes a dialog", async () => {
+    const back = stubBack();
+    renderWithProviders(<Page />);
+    expect(back.left()).toBe(0);
+    await openFrom(screen.getByRole('button', { name: 'Attach' }));
+    expect(back.left()).toBe(1);
+
+    await back.press();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(back.left()).toBe(0);
+});
+
+test("a dialog that keeps what is written hears the device's next Back as well, and the page is left by way of its guard", async () => {
+    const back = stubBack();
+    const leave = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    const disarm = armUnsavedGuard(() => Promise.resolve(false));
+    renderWithProviders(
+        <Dialog open>
+            <DialogContent aria-describedby={undefined} onEscapeKeyDown={(event) => event.preventDefault()}>
+                <DialogTitle>Edit</DialogTitle>
+            </DialogContent>
+        </Dialog>,
+    );
+
+    await back.press();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(leave).toHaveBeenCalledOnce();
+    expect(back.left()).toBe(1);
+
+    await back.press();
+    expect(leave).toHaveBeenCalledTimes(2);
+    disarm();
+    leave.mockRestore();
 });

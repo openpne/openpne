@@ -131,6 +131,15 @@ visit: it shows its own state, or calls `showOnItsWay()`.
 - **A button that goes with its item hands the focus on** (`focusAfterRemoval` in
   [`return-focus.ts`](../../resources/js/lib/return-focus.ts)).
 
+## By ear
+
+- **A page that brings a notice says the notice, then its title** ([`page-announcer.tsx`](../../resources/js/components/page-announcer.tsx)).
+  Two live regions that change at once leave some screen readers with the later one alone.
+- **What was sent is said** ([`chat-arrivals.tsx`](../../resources/js/components/chat-arrivals.tsx)): in a conversation the only
+  other sign is the row it adds.
+- **An empty cell of a grid is short or silent.** A day with nothing on it says its date alone, a month with nothing in it
+  is left out, or the few that hold something are looked for among them.
+
 ## The menu drawer
 
 [`NavDrawer`](../../resources/js/components/nav-drawer.tsx) is the header's mirror, and its foot
@@ -155,6 +164,14 @@ settings, an invitation, the friend request page, the note sent with a request a
   `confirmLeave()` first.
 - Classic asks nothing: its pages are whole documents, so the browser's Back returns to one with
   its text still there.
+
+## Back over an open layer
+
+On Android Back closes what is open over the page, one layer at a time, and only then leaves the page.
+[`ClosesOnBack`](../../resources/js/components/ui/closes-on-back.tsx) stands inside the dialog, sheet, menu and popover of
+`components/ui` and the confirmation, listens to the browser's `CloseWatcher` and passes Back on as Escape. A layer built
+on Radix directly needs one of its own. A dialog that refuses Escape for what is written in it has the page's guard ask.
+An iPhone's swipe tells the page nothing, and leaves it.
 
 ## Back after a write
 

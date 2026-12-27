@@ -62,7 +62,7 @@ test('not one with a modifier, nor one pressed on something', () => {
 test('the box is put back to a place on a return in the history or a reload, and not after a visit or a read', () => {
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
-    let navigate = (_type: string): void => {};
+    let navigate: (type: string) => void = () => {};
     installPlaceReturn({
         on: (_name: string, listener: (event: { detail: { type: string } }) => void) => {
             navigate = (type) => listener({ detail: { type } });

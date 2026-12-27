@@ -47,7 +47,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('edit-post')]
 #[Title('Edit your own post')]
-#[Description('Change the words of a diary, a timeline post or reply, a talk message, a topic or an event that you wrote. What you send takes the place of the whole title or body, so start from read-post-source: the body the other tools give has lost its formatting. Who may read it, its pictures and its poll stay as they are, and nobody is notified; when and where an event is, edit-event changes. A member the body mentions stays mentioned while that @name stands in it as before; an @name you add is only text.')]
+#[Description('Change the words of a diary, a timeline post or reply, a talk message, a topic or an event that you wrote. What you send takes the place of the whole title or body, so start from read-post-source: the body the other tools give has lost its formatting. Who may read it, its pictures and its poll stay, and nobody is notified. When and where an event is, edit-event changes. An @name you add is only text.')]
 #[IsIdempotent]
 #[Writes]
 #[Spends(MemberBudget::Posting)]

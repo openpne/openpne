@@ -98,12 +98,12 @@ export function useFootHeld(live: RefObject<boolean>): void {
                 onTaken();
             }
         };
-        // The browser brings what a Tab goes to into sight, often as the tabs come back for a composer just left. The composer
-        // is in sight as it is, and with it comes the keyboard.
+        // The browser brings what a Tab goes to into sight, often as the tabs come back for a composer just left. A tap moves
+        // nothing, and with a field, or a button of the composer beside one, it is the keyboard that changes the height.
         const onFocus = ({ target }: FocusEvent) => {
-            if (target instanceof Element && target.closest(COMPOSER) !== null) {
+            if (target instanceof Element && target.closest(`${COMPOSER}, input, textarea, [contenteditable]`) !== null) {
                 taken = -Infinity;
-            } else {
+            } else if (target instanceof Element && target.matches(':focus-visible')) {
                 taken = performance.now();
             }
         };

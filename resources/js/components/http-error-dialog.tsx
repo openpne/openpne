@@ -5,7 +5,6 @@ import { Heading } from '@/components/ui/heading';
 import { lookUp } from '@/lib/dictionary';
 import { dismissHttpFailure, raiseHttpFailure, useHttpFailure } from '@/lib/http-exception';
 import { returnFocus } from '@/lib/return-focus';
-import { useCloseWatcher } from '@/lib/use-close-watcher';
 
 type Action = 'close' | 'reload' | 'sign-in';
 
@@ -64,8 +63,6 @@ export function HttpErrorDialog() {
     const copy = copyFor(failure?.status ?? 500, failure?.readOnly);
     // The failure is already cleared when the dialog hands focus back.
     const returnTo = useRef<HTMLElement | null>(null);
-    // It may stand over an open photo, which closes on the same Back.
-    useCloseWatcher(failure !== null, dismissHttpFailure);
 
     return (
         <Dialog
