@@ -18,7 +18,10 @@ export function behindComposer(composer: Element): number {
 export function outOfSightWhileTyping(): number | null {
     const viewport = window.visualViewport;
     const composer = document.activeElement?.closest(COMPOSER) ?? null;
-    if (!viewport || composer === null || viewport.scale > 1.01 || document.documentElement.clientHeight - viewport.height < KEYBOARD_PX) {
+    const root = document.documentElement;
+    // What lib/viewport-pan.ts has measured counts however low it is, since the page is longer by it.
+    const keyboard = root.style.getPropertyValue('--viewport-keyboard') !== '' || root.clientHeight - (viewport?.height ?? 0) >= KEYBOARD_PX;
+    if (!viewport || composer === null || viewport.scale > 1.01 || !keyboard) {
         return null;
     }
 

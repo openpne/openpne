@@ -180,3 +180,26 @@ test('the page holds still while the field is typed in, and follows once it is l
     settle();
     expect(fromFoot()).toBe(0);
 });
+
+test('the room for the iPhone keyboard going from under the page is no choice of the reader', () => {
+    page += 300;
+    y = page - SCREEN;
+    render(<Bar />);
+    scrollTo(y);
+
+    // The room goes while the tabs are still coming back.
+    resizeBar(20);
+    page -= 300;
+    y = page - SCREEN;
+    // Told a frame late, with the bar taller by then.
+    bar += 9;
+    page += 9;
+    fireEvent.scroll(window);
+    resizeBar(TABS - 29);
+    settle();
+    expect(fromFoot()).toBe(0);
+
+    resizeBar(STRIP);
+    settle();
+    expect(fromFoot()).toBe(0);
+});
