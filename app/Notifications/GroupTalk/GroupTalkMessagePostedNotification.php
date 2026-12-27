@@ -29,9 +29,6 @@ class GroupTalkMessagePostedNotification extends Notification implements Feature
     use Queueable;
     use RendersMailTemplate;
 
-    /** An author who withdrew before delivery takes the notification with them: the queued job cannot restore the serialized Member. */
-    public bool $deleteWhenMissingModels = true;
-
     /** @param list<string> $channels */
     public function __construct(
         public readonly Member $author,

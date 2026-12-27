@@ -18,8 +18,8 @@ conversation are many and the ones that go wrong are the ones nobody remembered 
 (`ConversationScrollRegistryTest`). It declines with `preserveScroll` rather than undoing the move on
 the next frame, which would show a frame at the top of the history first: under `preserveScroll`
 Inertia restores `[scroll-region]` elements rather than the document. A conversation's own box is one
-([modern-frame.md](modern-frame.md)), so that going back finds its place, and the mark is taken off it for
-the visit that opens a conversation: Inertia would otherwise set the box to where the one before it stood.
+([modern-frame.md](modern-frame.md)), so that going back finds its place, and it lets itself be placed then
+only: Inertia would otherwise set it to where the conversation before it stood.
 
 ## The Classic screen
 
@@ -80,6 +80,24 @@ composer's own message is held to the live window instead.
 The generation moves only when a read is applied, so it cannot order the reads that *ask* for a move.
 A second count does: the last intent wins, and a send retires an outstanding jump, because writing puts
 the reader at the live end, which a page fetched for an abandoned jump must not undo.
+
+### A long way back
+
+Every message loaded stays in the document, so that a search in the page, a screen reader and a selection reach it.
+What a thousand of them cost is kept down in two ways:
+
+- The list is cut into stretches of about 20 ([`stretches.ts`](../../resources/js/lib/chat/stretches.ts)), and only
+  the ones in which something changed are rendered again. So a stretch takes from the page what is its own, and
+  nothing built anew in each render.
+- A stretch further than one screen from what is seen rests
+  ([`chat-list.tsx`](../../resources/js/components/chat-list.tsx)): the browser does not draw it
+  (`content-visibility`), and its rows go without their action bar, which is most of their elements. It is given
+  the height it had when it was last drawn, so a stretch is drawn once before it rests, once more when its content
+  changes, and all of them when the width does. The last one never rests, since Shift+Tab from the composer
+  goes to the buttons of its rows.
+
+Asking for the place of anything inside a stretch at rest makes the browser lay that stretch out. Code that runs as the
+page scrolls or as the reader writes asks after the stretches (`data-chat-part`) first, then after the rows of one.
 
 ### Sent once
 

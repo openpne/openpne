@@ -37,7 +37,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('post-poll')]
 #[Title('Ask with a poll')]
-#[Description('Ask a question with choices that members answer by pressing one: as a message in a group talk, or as a comment on a topic, an event, a diary or a timeline post, as you. It counts as an ordinary message or comment, so the same people are notified. Everyone who may write there may answer, not only the one you ask, so where one person decides, say in body who that is. The question and the choices cannot be changed afterwards. read-poll says how it stands.')]
+#[Description('Ask a question with choices that members answer by pressing one: as a message in a group talk, or as a comment on a topic, an event, a diary or a timeline post, as you. The same people are notified as of any message or comment, and everyone who may write there may answer. The question and the choices cannot be changed afterwards. read-poll says how it stands.')]
 #[Writes]
 #[WritesOnce]
 #[Spends(MemberBudget::Posting)]
@@ -170,11 +170,11 @@ class PostPollTool extends McpTool
             'to_id' => $schema->integer()->min(1)->required()->description(self::idDescription($places)),
             'question' => $schema->string()->required()->max(PollDraft::MAX_QUESTION),
             'options' => $schema->array()->items($schema->string()->max(PollDraft::MAX_LABEL))->min(PollDraft::MIN_OPTIONS)->max(PollDraft::MAX_OPTIONS)->required()
-                ->description('The choices, each different. Nobody can add one, so where none may fit, add a choice that says so.'),
-            'body' => $schema->string()->description('What to say above the question, in plain text: what it is about and what follows from each choice. Without it the question stands alone. On a timeline post at most '.StoreReplyRequest::BODY_MAX.' characters.'),
+                ->description('The choices, each different.'),
+            'body' => $schema->string()->description('What to say above the question, in plain text. On a timeline post at most '.StoreReplyRequest::BODY_MAX.' characters.'),
             'multiple' => $schema->boolean()->default(false)->description('Whether a member may choose more than one.'),
             'names' => $schema->boolean()->default(true)->description('Whether members see who chose what. Without names you do not learn it either.'),
-            'closes_at' => $schema->string()->description('When answers stop being taken, in ISO 8601 with an offset. Without it the poll stays open until its author, or the owner of the AI account that asked, ends it on the site; in a group that owner cannot see into, nobody but the group\'s administrators can take it away, so give a time there.'),
+            'closes_at' => $schema->string()->description('When answers stop being taken, in ISO 8601 with an offset. Without it the poll stays open until its author, or the owner of the AI account that asked, ends it on the site; an AI account gives a time in a group its owner is not in.'),
         ];
     }
 

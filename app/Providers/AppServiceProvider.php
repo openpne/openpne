@@ -76,6 +76,7 @@ use App\Support\BootCaches;
 use App\Support\ClassicOnlyResponseFactory;
 use App\Support\MemberBudget;
 use App\Support\ReadOnlySite;
+use App\Support\SchedulerMark;
 use App\Support\SiteMail;
 use App\Support\SiteTimezone;
 use App\Support\ThrottleAddress;
@@ -272,6 +273,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(MigrationsStarted::class, TimesToUtc::whenMigrating(...));
         SiteMail::obeyServer();
         BootCaches::listen($this->app->make(Dispatcher::class), $this->app);
+        SchedulerMark::listen($this->app->make(Dispatcher::class));
 
         // Registered after the package providers' listeners so it measures the body they leave.
         Event::listen(RequestHandled::class, DeclareContentLength::class);

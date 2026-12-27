@@ -28,9 +28,6 @@ abstract class ReactionReceivedNotification extends Notification implements Feat
 
     public const KIND = 'reaction_received';
 
-    /** A recipient who withdrew before delivery takes the notification with them: the queued job cannot restore the serialized Member. */
-    public bool $deleteWhenMissingModels = true;
-
     final public function __construct(
         public readonly int $reactionId,
         public readonly string $reactableType,

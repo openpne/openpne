@@ -190,6 +190,7 @@
 @if (app(\App\LinkCard\LinkCardSettings::class)->youtubeEmbedEnabled())
     @vite('resources/js/youtube-player-classic.ts')
 @endif
+@vite('resources/js/retry-images-classic.ts')
 <script src="{{ versioned_asset('js/classic-submit-once.js') }}" defer></script>
 @stack('scripts')
 {!! layout_hook(LayoutHook::ClassicBodyEnd) !!}

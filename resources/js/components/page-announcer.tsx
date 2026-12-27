@@ -6,6 +6,9 @@ import type { PageProps } from '@/types';
 /** Past the commit, when the head manager has written the new page's title. */
 const TITLE_WRITTEN_MS = 100;
 
+/** Where the page brings a notice, which is a live region of its own: two that change at once leave a screen reader with the later one alone. */
+const NOTICE_SPOKEN_MS = 1_000;
+
 /** Then it goes, so that nobody reading on meets it at the foot of the page. */
 const STANDS_MS = 5_000;
 
@@ -29,10 +32,11 @@ export function PageAnnouncer() {
             clearTimeout(timer);
             // Emptied first, so that a page of the same name is said again.
             setTitle('');
+            const { flash, unread } = page.props as unknown as PageProps;
             timer = setTimeout(() => {
-                setTitle(withoutUnreadPrefix(document.title, (page.props as unknown as PageProps).unread?.notifications ?? 0));
+                setTitle(withoutUnreadPrefix(document.title, unread?.notifications ?? 0));
                 timer = setTimeout(() => setTitle(''), STANDS_MS);
-            }, TITLE_WRITTEN_MS);
+            }, flash?.status || flash?.error ? NOTICE_SPOKEN_MS : TITLE_WRITTEN_MS);
         });
 
         return () => {

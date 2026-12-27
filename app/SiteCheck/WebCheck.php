@@ -28,6 +28,8 @@ final class WebCheck
 
     public const LOCK_FILE = 'openpne-check.lock';
 
+    private const CERTIFICATE_DAYS = 14;
+
     private ?LockableFile $lock = null;
 
     /** @var list<string> */
@@ -39,6 +41,7 @@ final class WebCheck
     public function __construct(
         private readonly SiteLayout $layout,
         private readonly SiteFetcher $fetcher,
+        private readonly PhpCommand $phpCommand,
     ) {}
 
     /** @return list<Finding> */
@@ -121,6 +124,7 @@ final class WebCheck
         }
         $findings = [
             $root,
+            ...$this->certificate($page),
             match (true) {
                 $served !== [] => Finding::fail('web.tree', 'web_tree_served', ['list' => implode(', ', $served), 'public' => $this->layout->public]),
                 // Only a fetch that reached public/ shows where the rest of the site sits from APP_URL.
@@ -130,7 +134,9 @@ final class WebCheck
         ];
 
         if ($root->verdict === Verdict::Ok) {
-            array_push($findings, $this->up($url), ...$this->php($url, $name));
+            $up = $this->up($url);
+            // What stops /up stops every page.
+            array_push($findings, $up, ...$up->verdict === Verdict::Ok ? $this->screen($url) : [], ...$this->php($url, $name));
             if (config('openpne.live.url') !== '') {
                 $findings[] = $this->live($url);
             }
@@ -156,7 +162,11 @@ final class WebCheck
             return Finding::fail('web.root', 'web_root_release', $replace);
         }
         if ($page->status === null) {
-            return Finding::fail('web.root', 'web_unreachable', [...$replace, 'reason' => $page->reason()]);
+            return Finding::fail('web.root', match (true) {
+                $page->failedWith(7) => 'web_refused',
+                $page->failedWith(35, 51, 58, 60) => 'web_certificate',
+                default => 'web_unreachable',
+            }, [...$replace, 'reason' => $page->reason()]);
         }
         if ($page->status >= 300 && $page->status < 400) {
             return Finding::fail('web.root', 'web_redirect', [...$replace, 'location' => (string) $page->location]);
@@ -185,8 +195,50 @@ final class WebCheck
             // The words of vendor/composer/platform_check.php, which runs before the app can answer.
             str_contains($page->body, 'Composer detected issues in your platform') => Finding::fail('web.up', 'web_up_platform'),
             $page->status === null => Finding::fail('web.up', 'web_up_unreachable', ['reason' => $page->reason()]),
+            $page->status === 404 && ! is_file($this->layout->public.'/.htaccess') => Finding::fail('web.up', 'web_up_404_htaccess', ['public' => $this->layout->public]),
+            // public/ is served, so what is missing is the rule that sends the rest to index.php.
+            $page->status === 404 => Finding::fail('web.up', 'web_up_404', ['path' => $this->layout->public.'/.htaccess']),
+            in_array($page->status, [502, 503, 504], true) => Finding::fail('web.up', 'web_up_gateway', ['status' => $page->status]),
             default => Finding::fail('web.up', 'web_up_status', ['status' => $page->status]),
         };
+    }
+
+    /**
+     * What a visitor gets, as /up needs neither the built files nor a template.
+     *
+     * @return list<Finding>
+     */
+    private function screen(string $url): array
+    {
+        if (! is_file($this->layout->public.'/build/manifest.json') && ! is_file($this->layout->public.'/hot')) {
+            return [Finding::fail('web.screen', 'web_build_missing', ['public' => $this->layout->public])];
+        }
+        if (rescue(fn (): bool => app()->isDownForMaintenance(), true, false)) {
+            return [];
+        }
+        $page = $this->fetcher->get("{$url}/login");
+
+        return [match (true) {
+            $page->status === null => Finding::fail('web.screen', 'web_screen_unreachable', ['reason' => $page->reason()]),
+            $page->status >= 400 => Finding::fail('web.screen', 'web_screen_status', ['status' => $page->status]),
+            $page->status === 200 && trim($page->body) === '' => Finding::fail('web.screen', 'web_screen_empty', ['php' => $this->phpCommand->word()]),
+            default => Finding::ok('web.screen', 'web_screen'),
+        }];
+    }
+
+    /** @return list<Finding> */
+    private function certificate(FetchedPage $page): array
+    {
+        if ($page->certificate === null) {
+            return [];
+        }
+        ['from' => $from, 'to' => $to] = $page->certificate;
+        $left = $to - time();
+
+        // One made for six days is renewed when a few are left, one for ninety when thirty are.
+        return $left < min(self::CERTIFICATE_DAYS * 86_400, intdiv($to - $from, 6))
+            ? [Finding::warn('web.certificate', 'web_certificate_ending', ['days' => max(0, intdiv($left, 86_400))])]
+            : [];
     }
 
     /** Both ways to the hub: from PHP, which tells it of a change, and from the web, where the pages listen. */
@@ -227,6 +279,7 @@ final class WebCheck
                 : Finding::fail('web.php', 'web_php_failed', ['status' => $page->status ?? $page->reason()])];
         }
 
+        $large = $this->largeBody("{$url}/{$name}.php", $token);
         $version = (string) ($data['version'] ?? '');
         $sapi = (string) ($data['sapi'] ?? '');
         $ini = is_array($data['ini'] ?? null) ? $data['ini'] : [];
@@ -246,6 +299,8 @@ final class WebCheck
                 ($data['gd_bundled'] ?? true) !== false,
             ),
             $this->upload((string) ($ini['upload_max_filesize'] ?? ''), (string) ($ini['post_max_size'] ?? '')),
+            $large,
+            ($data['stores_uploads'] ?? null) === false ? Finding::fail('web.upload_tmp', 'web_upload_tmp') : null,
             match (true) {
                 str_starts_with($sapi, 'cgi') && ($ini['opcache.file_cache'] ?? '') === '' => Finding::warn('web.opcache', 'web_cgi_opcache', ['sapi' => $sapi]),
                 ! filter_var($ini['opcache.enable'] ?? true, FILTER_VALIDATE_BOOLEAN) => Finding::warn('web.opcache', 'web_opcache_off'),
@@ -323,6 +378,18 @@ final class WebCheck
         return $enough
             ? Finding::ok('web.upload', 'web_upload', $replace)
             : Finding::warn('web.upload', 'web_upload_low', $replace);
+    }
+
+    /** The web server has a limit of its own, which PHP does not know of. */
+    private function largeBody(string $url, string $token): ?Finding
+    {
+        $bytes = max(UploadLimit::bytes(), AttachmentLimit::bytes()) + 1048576;
+        $page = $this->fetcher->post($url, $bytes, [self::HEADER => $token]);
+
+        // Any other answer may be about something else in front, such as a filter that takes no such request.
+        return $page->status === 413
+            ? Finding::warn('web.body', 'web_body_refused', ['needed' => intdiv(PostImages::MAX_IMAGES * max(UploadLimit::bytes(), AttachmentLimit::bytes()), 1048576) + 1 .'M', 'size' => intdiv($bytes, 1048576).'M'])
+            : null;
     }
 
     /** The variable set for one PHP and not for the other leaves half the site mailing. */

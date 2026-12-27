@@ -31,13 +31,6 @@ class DirectMessageReceivedNotification extends Notification implements FeatureN
     use Queueable;
     use RendersMailTemplate;
 
-    /**
-     * A sender who withdrew between the send and its delivery takes the notification with them, and
-     * so does a purged message: the queued job cannot restore either model, and "Withdrawn member
-     * sent you a message" announces something nobody can open.
-     */
-    public bool $deleteWhenMissingModels = true;
-
     public function __construct(
         public readonly Member $sender,
         public readonly DirectMessage $message,

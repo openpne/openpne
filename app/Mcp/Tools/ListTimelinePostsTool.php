@@ -29,7 +29,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-timeline-posts')]
 #[Title('List timeline posts')]
-#[Description('The timeline as you see it, the newest post first: posts for all members, your friends\' posts for friends, and your own. With member_id, one member\'s posts; with tag, the posts carrying that hashtag. Replies are not listed: replyCount says how many a post has, and read-timeline-post reads them. To get only the posts made since, hand afterTimelinePostId of an answer without member_id and tag back as after_timeline_post_id: they then come in id order, which is roughly oldest first, at most '.SettledFeed::SIZE.' at a time, and you call again at once while hasNewer is true, each time with the afterTimelinePostId of the answer before. Start from that field, not from the highest timelinePostId you saw, so a few of the posts you saw may come again; it is null while there is nothing to start from, so ask again later. '.SettledFeed::WAIT.' Edits and replies are not sent, and a walk never goes back below its position, so a post there that becomes readable to you only later (someone you become friends with) is not sent.')]
+#[Description('The timeline as you see it, the newest post first. With member_id, one member\'s posts; with tag, those carrying that hashtag. read-timeline-post has the replies, which are only counted here (replyCount). To follow what is posted from now on, hand afterTimelinePostId of an answer without member_id and tag back as after_timeline_post_id, again at once while hasNewer is true. '.SettledFeed::WAIT)]
 #[IsReadOnly]
 #[AsMember]
 class ListTimelinePostsTool extends TimelineTool
@@ -108,7 +108,7 @@ class ListTimelinePostsTool extends TimelineTool
             'before' => $schema->string()
                 ->description('The olderCursor of an earlier answer with the same member_id or tag, to read the '.RowsPage::DEFAULT.' posts before it; omit for the newest.'),
             'after_timeline_post_id' => $schema->integer()->min(0)
-                ->description('The afterTimelinePostId of your previous answer, to read the posts made after it; not with before, member_id or tag.'),
+                ->description('The afterTimelinePostId of your previous answer, not a timelinePostId; not with before, member_id or tag.'),
         ];
     }
 

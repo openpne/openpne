@@ -1,30 +1,28 @@
 import { Head, usePage } from '@inertiajs/react';
 import { ArrowUp } from 'lucide-react';
-import { Fragment, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { ChatArrivals } from '@/components/chat-arrivals';
 import { ChatJumpToLatest } from '@/components/chat-jump-to-latest';
-import { ChatSeparators } from '@/components/chat-separators';
+import { ChatList } from '@/components/chat-list';
 import { ChatScrollDay } from '@/components/chat-scroll-day';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
-import { foldsInto } from '@/lib/chat/message-grouping';
 import { atFoot, useChatPosition } from '@/lib/chat/use-chat-position';
 import { useChatStream } from '@/lib/chat/use-chat-stream';
+import { useStretches } from '@/lib/chat/use-stretches';
 import { useScrollDay } from '@/lib/chat/use-scroll-day';
 import { useMarkRead } from '@/lib/chat/use-mark-read';
 import type { LiveTicket } from '@/lib/live';
-import { separatorsAbove } from '@/lib/chat/separators';
 import { dividerBeforeId, firstUnreadBoundary } from '@/lib/chat/unread';
 import { jumpToUnreadPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
-import { useDateFormat } from '@/lib/use-date-format';
 import { cn } from '@/lib/utils';
 import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { PageProps } from '@/types';
 import type { MessageMember } from '../types';
 import { ConversationComposer } from './composer';
 import { DeleteConversation } from './delete-conversation';
-import { ConversationMessageRow } from './message-row';
+import { ConversationStretch } from './stretch';
 import type { ConversationPage, ConversationUnreadSnapshot } from './types';
 
 interface ConversationProps extends PageProps {
@@ -44,7 +42,6 @@ interface ConversationProps extends PageProps {
 
 export default function MessageConversation() {
     const t = useT();
-    const date = useDateFormat();
     const { counterpart, page, anchor, unreadSnapshot, canSend, stickers, live } = usePage<ConversationProps>().props;
     // A departed member leaves no id to key a conversation by, so every one of them is addressed by
     // the bucket's own literal.
@@ -57,6 +54,7 @@ export default function MessageConversation() {
     );
     const stream = useChatStream(endpoints, page, undefined, live);
     const messages = stream.messages;
+    const stretches = useStretches(messages);
     const streamSend = stream.send;
     const generation = stream.generation;
     const position = useChatPosition(stream, 'data-conversation-message-id', anchor);
@@ -67,12 +65,12 @@ export default function MessageConversation() {
 
     // The line and the banner below come off the render-time snapshot, which only the reload after a
     // history restore rewrites (docs/internals/direct-messages.md, "Unread").
-    const dividerId = dividerBeforeId(messages, firstUnreadBoundary(unreadSnapshot), stream.hasOlder);
+    const dividerId = useMemo(() => dividerBeforeId(messages, firstUnreadBoundary(unreadSnapshot), stream.hasOlder), [messages, unreadSnapshot, stream.hasOlder]);
     const backlog = dividerId === null && unreadSnapshot !== null ? unreadSnapshot : null;
     // Where the reading area begins, handed to the hook so the offset stays in the class that sets it.
     const scrollDayLine = useRef<HTMLDivElement>(null);
-    const scrollDay = useScrollDay('[data-conversation-message-id]', scrollDayLine, backlog !== null, () => atFoot() && atLatest);
-    const scrollDayAt = scrollDay.index === null ? null : (messages[scrollDay.index]?.createdAt ?? null);
+    const scrollDay = useScrollDay('data-conversation-message-id', scrollDayLine, backlog !== null, () => atFoot() && atLatest);
+    const scrollDayAt = scrollDay.id === null ? null : (messages.find((message) => message.id === scrollDay.id)?.createdAt ?? null);
 
     const send = async (body: string, images: File[], sticker?: string) => {
         const id = await streamSend(body, images, (form) => {
@@ -95,7 +93,7 @@ export default function MessageConversation() {
                 conversation whose only remaining action is clearing it out. */}
             <DeleteConversation path={path} />
 
-            <ChatArrivals messages={messages} live={atLatest && stream.caughtUp} generation={generation} />
+            <ChatArrivals messages={messages} live={atLatest && stream.caughtUp} generation={generation} sent={stream.sent} />
 
             {/* Withheld while the banner has this slot, and at the foot of the live window
                 (docs/internals/group-talk.md, "Date headings, and what stands above a row"). */}
@@ -135,27 +133,17 @@ export default function MessageConversation() {
                 ) : (
                     // Not the shared List: nothing rules between these rows
                     // (docs/internals/group-talk.md, "Date headings, and what stands above a row").
-                    <ul className="pb-3">
-                        {messages.map((message, index) => {
-                            const previous = messages[index - 1];
-                            const opensDay =
-                                previous === undefined || date.siteDay(message.createdAt) !== date.siteDay(previous.createdAt);
-                            const above = separatorsAbove({ opensDay, isUnreadBoundary: message.id === dividerId });
-                            const restartsHere = above.length > 0;
-
-                            return (
-                            <Fragment key={message.id}>
-                                <ChatSeparators above={above} at={message.createdAt} />
-                                <ConversationMessageRow
-                                    message={message}
-                                    highlighted={message.id === highlightId}
-                                    grouped={foldsInto(previous, message, restartsHere)}
-                                    separatorAbove={restartsHere}
-                                />
-                            </Fragment>
-                            );
-                        })}
-                    </ul>
+                    <ChatList>
+                        {stretches.map((stretch) => (
+                            <ConversationStretch
+                                key={stretch.key}
+                                stretch={stretch}
+                                last={stretch === stretches.at(-1)}
+                                dividerId={stretch.messages.some((message) => message.id === dividerId) ? dividerId : null}
+                                highlightId={stretch.messages.some((message) => message.id === highlightId) ? highlightId : null}
+                            />
+                        ))}
+                    </ChatList>
                 )}
 
                 {!atLatest && (

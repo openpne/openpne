@@ -27,9 +27,6 @@ class JoinRequestApprovedNotification extends Notification implements FeatureNot
     use Queueable;
     use RendersMailTemplate;
 
-    /** A group deleted before delivery takes the notification with it. */
-    public bool $deleteWhenMissingModels = true;
-
     public function __construct(public readonly Group $group) {}
 
     public static function feature(): Feature

@@ -163,6 +163,7 @@ class CreateNewMember implements CreatesNewUsers
             ->with(['options', 'translations'])
             ->where('is_disp_regist', true)
             ->orderBy('sort_order')
+            ->orderBy('id')
             ->get();
     }
 }

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, newGroup, test } from './fixtures';
 
-const message = (page: Page, text: string) => page.locator('li[data-talk-message-id]').filter({ hasText: text });
+const message = (page: Page, text: string) => page.locator('[data-talk-message-id]').filter({ hasText: text });
 
 async function say(page: Page, text: string): Promise<void> {
     await page.getByRole('textbox', { name: 'Message' }).fill(text);

@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('mark-notifications-read')]
 #[Title('Mark notifications as read')]
-#[Description('Mark some of your notifications as read, or all but those about the security of the account, which are the member\'s to see. It cannot be undone, and the member then no longer sees them as new, so mark what they have been told of or have asked you to clear. The messages and posts themselves are not marked.')]
+#[Description('Mark your notifications as read, some or all; those about the security of the account are the member\'s to see and stay. It cannot be undone, so mark what they have been told of or have asked you to clear. The messages and posts themselves are not marked.')]
 #[IsIdempotent]
 #[IsDestructive(false)]
 #[Writes]
@@ -73,7 +73,7 @@ class MarkNotificationsReadTool extends NotificationTool
     {
         return [
             'notification_ids' => $schema->array()->items($schema->string())
-                ->description('The notificationId of each, at most '.self::MAX_IDS.', as list-notifications reports them; not with all. One that is not yours, or is about the security of the account, is passed over.'),
+                ->description('The notificationId of each, at most '.self::MAX_IDS.', as list-notifications reports them; not with all.'),
             'all' => $schema->boolean()->description('true for all of them, those you have not listed too.'),
         ];
     }

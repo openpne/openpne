@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { pageScroll } from '../page-box.ts';
+import { pageScroll, PUT_BACK_EVENT } from '../page-box.ts';
 import { arrivalsAfter, type ChatSeenMark } from './arrivals.ts';
 import type { ChatStreamRow } from './types';
 import type { useChatStream } from './use-chat-stream.ts';
@@ -71,7 +71,7 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
     // row), and what someone wrote just before the reader's own message lands above it.
     const height = useRef(0);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const onScroll = () => {
             pinned.current = atFoot();
             // Mirrored into state because the pill and the mark-read follow it; the ref stays because
@@ -80,8 +80,12 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
         };
         const { source } = pageScroll();
         source.addEventListener('scroll', onScroll, { passive: true });
+        source.addEventListener(PUT_BACK_EVENT, onScroll);
 
-        return () => source.removeEventListener('scroll', onScroll);
+        return () => {
+            source.removeEventListener('scroll', onScroll);
+            source.removeEventListener(PUT_BACK_EVENT, onScroll);
+        };
     }, []);
 
     useLayoutEffect(() => {

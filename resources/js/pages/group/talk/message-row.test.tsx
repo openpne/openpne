@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { TalkMessageRow, type TalkRowCalendar } from './message-row';
@@ -50,7 +50,7 @@ function renderRow(
     props: { calendar?: TalkRowCalendar; canReply?: boolean; onReply?: () => void; onJumpToReply?: (parent: { id: number; cursor: string }) => void; onOpenActions?: (row: HTMLElement) => void } = {},
 ) {
     return renderWithProviders(
-        <ul>
+        <div role="list">
             <TalkMessageRow
                 groupId={7}
                 calendar={props.calendar ?? null}
@@ -63,14 +63,14 @@ function renderRow(
                 canReply={props.canReply ?? true}
                 reactions={{ chips: [], vocabulary: offering('👍'), canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
-        </ul>,
+        </div>,
     );
 }
 
 /** A row with nothing a press could open — no react, reply, delete, chip, clipboard, or words to select. */
 function renderInertRow(onOpenActions: (row: HTMLElement) => void = vi.fn()) {
     return renderWithProviders(
-        <ul>
+        <div role="list">
             <TalkMessageRow groupId={7} calendar={null}
                 message={{ ...message, body: '', canDelete: false }}
                 onEdit={vi.fn()}
@@ -81,7 +81,7 @@ function renderInertRow(onOpenActions: (row: HTMLElement) => void = vi.fn()) {
                 canReply={false}
                 reactions={{ chips: [], vocabulary: offering('\u{1F44D}'), canReact: false, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
-        </ul>,
+        </div>,
     );
 }
 
@@ -142,7 +142,7 @@ const liveReply = {
  *  names exist to be reached at all. */
 test.each([false, true])('a row (grouped: %s) offers reacting, replying and deleting by name', (grouped) => {
     renderWithProviders(
-        <ul>
+        <div role="list">
             <TalkMessageRow groupId={7} calendar={null}
                 message={message}
                 onEdit={vi.fn()}
@@ -154,19 +154,25 @@ test.each([false, true])('a row (grouped: %s) offers reacting, replying and dele
                 grouped={grouped}
                 reactions={{ chips: [], vocabulary: offering('👍'), canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
-        </ul>,
+        </div>,
     );
 
-    // The head of the vocabulary is in the row itself, not only behind the picker the button opens.
-    expect(screen.getByRole('button', { name: '👍' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add a reaction' })).toBeTruthy();
+    // The head of the vocabulary is in the row itself for a mouse, and by name only behind the picker the button opens.
+    expect(screen.queryByRole('button', { name: '👍' })).toBeNull();
+    expect(screen.getByRole('button', { name: '👍', hidden: true }).tabIndex).toBe(-1);
+    // The Tab key stops at the row's controls once, and the arrows go on from there.
+    const add = screen.getByRole('button', { name: 'Add a reaction' });
+    const stops = within(screen.getByRole('toolbar')).getAllByRole('button').filter((button) => button.tabIndex === 0);
+    expect(stops).toEqual([add]);
+    fireEvent.keyDown(add, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reply' }));
     expect(screen.getByRole('button', { name: 'Reply' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete message' })).toBeTruthy();
 });
 
 test('an empty vocabulary (reactions switched off) takes the reaction controls out of a row its reader may post in', () => {
     const { container } = renderWithProviders(
-        <ul>
+        <div role="list">
             <TalkMessageRow groupId={7} calendar={null}
                 message={message}
                 onEdit={vi.fn()}
@@ -177,7 +183,7 @@ test('an empty vocabulary (reactions switched off) takes the reaction controls o
                 canReply={true}
                 reactions={{ chips: [], vocabulary: [], canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
-        </ul>,
+        </div>,
     );
 
     expect(screen.queryByRole('button', { name: '👍' })).toBeNull();
@@ -245,7 +251,7 @@ test('the row carries the time alone, beside the author rather than at the far e
 
 test('a folded row keeps its time in the gutter, spoken as well as drawn', () => {
     const { container } = renderWithProviders(
-        <ul>
+        <div role="list">
             <TalkMessageRow groupId={7} calendar={null}
                 message={message}
                 onEdit={vi.fn()}
@@ -257,7 +263,7 @@ test('a folded row keeps its time in the gutter, spoken as well as drawn', () =>
                 grouped
                 reactions={{ chips: [], vocabulary: offering('👍'), canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
-        </ul>,
+        </div>,
     );
 
     // Counted rather than located: a selector down the row's boxes resolves to the gutter only by
@@ -449,7 +455,7 @@ test('the bar offers editing only where the server allows it', () => {
 
 test('a folded row by an AI account speaks the AI mark, in words no copy picks up', () => {
     const { container } = renderWithProviders(
-        <ul>
+        <div role="list">
             <TalkMessageRow groupId={7} calendar={null}
                 message={{ ...message, author: { ...message.author!, isAi: true } }}
                 onEdit={vi.fn()}
@@ -461,7 +467,7 @@ test('a folded row by an AI account speaks the AI mark, in words no copy picks u
                 grouped
                 reactions={{ chips: [], vocabulary: offering('👍'), canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
             />
-        </ul>,
+        </div>,
     );
 
     const stamps = [...container.querySelectorAll('time')];

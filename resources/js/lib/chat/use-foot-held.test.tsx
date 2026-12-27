@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { PUT_BACK_EVENT } from '../page-box';
 import { useFootHeld } from './use-foot-held';
 
 let box: HTMLElement;
@@ -34,7 +35,7 @@ const scroll = (to: number) => {
 beforeEach(() => {
     vi.useFakeTimers();
     [seen, length, top, live.current] = [600, 2000, 1400, true];
-    document.body.innerHTML = '<div data-page-box><div></div></div>';
+    document.body.innerHTML = '<div data-page-box><div><a href="#">link</a><form data-composer><textarea></textarea></form></div></div>';
     box = document.querySelector('[data-page-box]')!;
     vi.spyOn(box, 'clientHeight', 'get').mockImplementation(() => seen);
     vi.spyOn(box, 'scrollHeight', 'get').mockImplementation(() => length);
@@ -63,6 +64,16 @@ afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+});
+
+test('a reader put further up by Back, as a message lands before the scroll is told of, is left there', () => {
+    top = 700;
+    fireEvent(box, new Event(PUT_BACK_EVENT));
+
+    length = 2100;
+    fireEvent.scroll(box);
+    observer();
+    expect(top).toBe(700);
 });
 
 test('a reader at the foot stays there as the keyboard comes and goes, time after time', () => {
@@ -100,13 +111,44 @@ test('a scroll the browser makes as the heights change is no choice of the reade
     expect(below()).toBe(0);
 });
 
-test('one the reader makes at that moment is', () => {
-    fireEvent.wheel(box);
+const link = () => document.querySelector('a')!;
+const field = () => document.querySelector('textarea')!;
+
+test.each([
+    ['a turn of the wheel', () => void fireEvent.wheel(box)],
+    ['a Tab to a link', () => link().focus()],
+    ['a scroll key', () => void fireEvent.keyDown(document.body, { key: 'PageUp' })],
+])('one the reader makes at that moment is: %s', (_, act) => {
+    act();
     top = 1000;
     length = 2060;
     fireEvent.scroll(box);
     observer();
     expect(top).toBe(1000);
+});
+
+test('what is typed is no such key, and the field once turned to brings its keyboard', () => {
+    link().focus();
+    field().focus();
+    fireEvent.keyDown(field(), { key: ' ' });
+    [top, length, seen] = [1390, 1990, 260];
+    fireEvent.scroll(box);
+    expect(below()).toBe(0);
+});
+
+test('a foot that goes on moving after a move of the focus is followed all the way', () => {
+    vi.mocked(box.scrollTo).mockImplementation(((to: ScrollToOptions) => {
+        top = to.top ?? 0;
+    }) as typeof box.scrollTo);
+    link().focus();
+    // Each frame, the scroll made in the last one is told of with the page grown again.
+    for (let frame = 0; frame < 5; frame++) {
+        length += 12;
+        observer();
+        length += 3;
+        fireEvent.scroll(box);
+    }
+    expect(below()).toBe(0);
 });
 
 test('a place taken up before the observer first speaks is left alone', () => {
@@ -141,5 +183,24 @@ test('a page of newer messages does not run past its reader, though the keyboard
     expect(top).toBe(1400);
     scroll(2400);
     change({ seen: 260 });
+    expect(below()).toBe(0);
+});
+
+test('what the Tab key reaches stays where the browser brings it, though the bar above the tabs changes height then', () => {
+    scroll(1346);
+    const link = box.firstElementChild!.appendChild(document.createElement('button'));
+    link.focus();
+    top = 1390;
+    length = 1999;
+    fireEvent.scroll(box);
+    observer();
+    expect(top).toBe(1390);
+});
+
+test('while a field the Tab key reaches keeps the foot in sight above its keyboard', () => {
+    box.firstElementChild!.appendChild(document.createElement('textarea')).focus();
+    top = 1390;
+    [seen, length] = [260, 1990];
+    fireEvent.scroll(box);
     expect(below()).toBe(0);
 });

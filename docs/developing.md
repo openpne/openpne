@@ -68,7 +68,10 @@ stands in the check with its reason. A rule only a reader can keep is the last r
 | A migration cut off midway can be run again | `SQLiteSchemaBuilder` runs a Blueprint whole or not at all; `InterruptedMigrationTest` |
 | An AI account's name is marked | the `isAi` prop of `Avatar` on Modern; `ClassicAiMarkTest` |
 | What people wrote is trimmed with `Str::trim()` | `MembersTextTrimTest` |
-| Rows in order of a time have a second key | `TimeOrderTiebreakTest` |
+| Rows in order of a time, or of a place someone gave them, have a second key | `TimeOrderTiebreakTest` |
+| A notice of something deleted meanwhile is dropped, not left as a failed job | `GatedByFeature`; `FeatureNotificationCoverageTest` |
+| A new way to write is given a limit, or is said to need none | `WriteThrottleRoutesTest` |
+| A posted picture on Classic has a text | `ClassicPictureAltTest` |
 | A unique row is written in one statement, not with `updateOrInsert()` | `UpdateOrInsertTest` |
 | No redirect to an unchecked `Referer` | `RefererRedirectTest` |
 | A time is stored as `DATETIME`, never `TIMESTAMP` | `DateTimeColumnTypeTest` |

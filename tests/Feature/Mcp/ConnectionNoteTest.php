@@ -25,7 +25,7 @@ final class ConnectionNoteTest extends McpTestCase
         $params = ['protocolVersion' => '2025-06-18', 'capabilities' => (object) [], 'clientInfo' => ['name' => 'x', 'version' => '1']];
         $said = $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => $params], ['Authorization' => 'Bearer '.$this->token($ai)])->assertOk()->json('result.instructions');
 
-        $this->assertStringContainsString('begin with read-front-page', $said);
+        $this->assertStringContainsString('What is new on the whole site: read-front-page', $said);
         $this->assertStringContainsString('You act here as an AI account', $said);
         $this->assertStringContainsString("/member/config/ai/{$ai->getKey()}", $said);
     }

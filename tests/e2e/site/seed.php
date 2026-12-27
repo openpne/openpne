@@ -7,6 +7,7 @@ declare(strict_types=1);
 //   seed.php admin <name>              one who can also open the admin panel
 //   seed.php group <name> <id> [<id>…]  a group, run by the first member and joined by the others
 //   seed.php thread <id> <count>       a member's timeline post with so many replies: [the post, its replies]
+//   seed.php talk <group> <id> <count>  so many messages of a member in a group's talk, numbered from 1
 //   seed.php link-card <url> <title>  the preview of a page elsewhere, as if it had been fetched
 //   seed.php diary <id>                a member's diary
 //   seed.php diaries <name>            a member and five diaries of another's to read, and one of their own: long, untitled, decorated, with a card within its text, with a picture
@@ -110,6 +111,8 @@ if (($argv[1] ?? '') === 'diaries') {
     $url = "https://hills.example/{$reader->id}";
     app(SnsSettingService::class)->put(SnsSettingKey::LinkCardEnabled, true);
     LinkCard::create(['url_hash' => LinkUrl::hash($url), 'url' => $url, 'title' => 'The hills', 'status' => LinkCardStatus::Ok, 'fetched_at' => now(), 'expires_at' => now()->addWeek()]);
+    // Long ago, so that they do not push another test's entries off the lists.
+    Date::setTestNow(now()->subMonths(30));
     echo json_encode($signIn($reader) + ['diaries' => [
         'long' => $write($other, 'A long walk in the hills, 山の一日とそのあとの長い帰り道のこと', $walk.implode("\n", array_map(static fn (int $n): string => "Line {$n}", range(1, 60)))),
         'untitled' => $write($other, '', $walk),
@@ -174,6 +177,13 @@ if (($argv[1] ?? '') === 'talks') {
         $run(MarkTalkRead::class, $reader, $in, $last?->id);
     }
     echo json_encode($signIn($reader) + ['talks' => ['short' => $short->id, 'long' => $long->id, 'behind' => $behind->id, 'away' => $away->id, 'dated' => $dated->id]]);
+    exit(0);
+}
+
+if (($argv[1] ?? '') === 'talk') {
+    $group = Group::findOrFail($argv[2]);
+    $author = Member::findOrFail($argv[3]);
+    echo json_encode(array_map(static fn (int $n): int => $run(CreateGroupMessage::class, $author, $group, "Message no. $n".str_repeat(' and what the harbour looked like', $n % 9))->id, range(1, (int) $argv[4])));
     exit(0);
 }
 

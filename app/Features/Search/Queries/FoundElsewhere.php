@@ -32,6 +32,30 @@ class FoundElsewhere
             && ($this->entries)($viewer, $kind, $terms, perPage: 1)->rows->isNotEmpty()));
     }
 
+    /**
+     * Of words that were not found together, the kinds that hold each alone, the most telling word first: the one fewest kinds have, then the longest.
+     * Each word has its share of the time, so that a common one does not use up that of the rest.
+     *
+     * @param  non-empty-list<string>  $terms
+     * @param  list<SearchKind>  $kinds
+     * @return list<array{term: string, kinds: non-empty-list<SearchKind>}>
+     */
+    public function eachAlone(Member $viewer, array $terms, array $kinds, float $seconds = self::SECONDS): array
+    {
+        $end = hrtime(true) / 1e9 + $seconds;
+        $left = count($terms);
+        $found = [];
+        foreach ($terms as $term) {
+            $in = $this($viewer, [$term], $kinds, ($end - hrtime(true) / 1e9) / $left--);
+            if ($in !== []) {
+                $found[] = ['term' => $term, 'kinds' => $in];
+            }
+        }
+        usort($found, static fn (array $a, array $b): int => [count($a['kinds']), -mb_strlen($a['term'])] <=> [count($b['kinds']), -mb_strlen($b['term'])]);
+
+        return $found;
+    }
+
     /** Members are a tab beside the kinds, searched by the name alone. */
     public function member(Member $viewer, string $keyword): bool
     {

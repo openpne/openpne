@@ -22,7 +22,8 @@ class RowsReadPastACursorTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const int ROWS = 600;
+    /** Far more than what a page loads beside its rows, which is a few lookups a row or none as the server's statistics stand. */
+    private const int ROWS = 3000;
 
     protected function setUp(): void
     {
