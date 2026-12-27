@@ -1279,6 +1279,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->whereNumber(['group', 'tool', 'record'])->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/new', 'create')->name('new');
+            Route::get('/new/own', 'make')->name('make');
+            Route::get('/new/{sample}', 'sample')->where('sample', '[a-z]+')->name('sample');
             Route::post('/', 'store')->middleware('throttle:posting')->name('store');
             Route::get('/{tool}', 'show')->name('show');
             Route::get('/{tool}/edit', 'edit')->name('edit');

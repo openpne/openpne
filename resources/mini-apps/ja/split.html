@@ -1,0 +1,143 @@
+<style>
+  .field { display: block; margin: 12px 0; }
+  .field select, .field input { display: block; width: 100%; }
+  .checks { display: flex; flex-wrap: wrap; gap: 0 20px; }
+  .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+  .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .row > div { min-width: 0; }
+  .row > button { flex: none; }
+  .yen { font-weight: 700; white-space: nowrap; }
+  .open { margin-top: 16px; }
+  .buttons { display: flex; gap: 8px; }
+  .guest { display: flex; gap: 8px; margin: 8px 0 16px; }
+  .guest input { flex: 1; min-width: 0; }
+</style>
+
+<h2>渡す金額</h2>
+<div id="settle"></div>
+
+<div class="open"><button type="button" id="open">支払いを入れる</button></div>
+<form id="form" hidden>
+  <h2>支払いを入れる</h2>
+  <label class="field">何に払ったか <input id="what" maxlength="60" required placeholder="例: 夕食"></label>
+  <label class="field">金額（円） <input id="yen" inputmode="numeric" maxlength="9" required placeholder="例: 12000"></label>
+  <label class="field">払った人 <select id="payer"></select></label>
+  <div>割る人</div>
+  <div class="checks" id="among"></div>
+  <div class="guest"><input id="guest" maxlength="40" aria-label="グループにいない人の名前" placeholder="グループにいない人"><button type="button" class="secondary" id="addGuest">入れる</button></div>
+  <div class="buttons"><button>追加</button><button type="button" class="secondary" id="cancel">やめる</button></div>
+</form>
+
+<h2>支払いの一覧</h2>
+<div id="list"></div>
+
+<script>
+  // 1件の記録が1回の支払い: { what, yen, payer: { id, name }, among: [{ id, name }], returned: 渡した記録なら true }
+  const $ = (id) => document.getElementById(id);
+  function el(tag, props = {}, ...children) {
+    const made = Object.assign(document.createElement(tag), props);
+    made.append(...children);
+    return made;
+  }
+  // 保存が終わるまで、もう一度押せないようにする
+  async function hold(button, work) {
+    button.disabled = true;
+    try { await work(); } finally { button.disabled = false; }
+  }
+
+  let records = [], people = [], me, guests = [];
+  const money = (yen) => `${yen.toLocaleString('ja-JP')}円`;
+  const nameOf = (one) => people.find((person) => person.id === one.id)?.name ?? one.name;
+
+  // 一人ずつの差し引き。割り切れない分は、割る人の前から1円ずつ足す
+  function balances() {
+    const sums = new Map();
+    const add = (one, yen) => sums.set(one.id, { id: one.id, name: nameOf(one), yen: (sums.get(one.id)?.yen ?? 0) + yen });
+    for (const { data } of records) {
+      const each = Math.floor(data.yen / data.among.length), rest = data.yen % data.among.length;
+      add(data.payer, data.yen);
+      data.among.forEach((one, i) => add(one, -each - (i < rest ? 1 : 0)));
+    }
+    return [...sums.values()];
+  }
+  // 多く払う人から多く受け取る人へ、順に組み合わせる
+  function transfers() {
+    const all = balances().map((one) => ({ ...one }));
+    const list = [];
+    for (;;) {
+      const from = all.reduce((a, b) => (b.yen < a.yen ? b : a), { yen: 0 });
+      const to = all.reduce((a, b) => (b.yen > a.yen ? b : a), { yen: 0 });
+      if (from.yen === 0 || to.yen === 0) return list;
+      const yen = Math.min(-from.yen, to.yen);
+      from.yen += yen;
+      to.yen -= yen;
+      list.push({ from: { id: from.id, name: from.name }, to: { id: to.id, name: to.name }, yen });
+    }
+  }
+
+  function draw() {
+    const list = transfers();
+    $('settle').replaceChildren(...(list.length ? list.map(({ from, to, yen }) => el('div', { className: 'row' },
+      el('div', {}, `${from.name} から ${to.name} へ `, el('span', { className: 'yen', textContent: money(yen) })),
+      el('button', {
+        className: 'secondary', textContent: '渡した',
+        onclick: async ({ target }) => {
+          if (await openpne.confirm(`${from.name}から${to.name}へ${money(yen)}を渡したことにしますか？`)) {
+            hold(target, () => openpne.add({ what: '渡したお金', yen, payer: from, among: [to], returned: true }));
+          }
+        },
+      }))) : [el('p', { className: 'muted', textContent: records.length ? '渡すお金はもうありません。' : '支払いを入れると、誰が誰にいくら渡すかがここに出ます。' })]));
+
+    $('list').replaceChildren(...(records.length ? [...records].reverse().map(({ id, data }) => el('div', { className: 'row' },
+      el('div', {}, data.what, ' ', el('span', { className: 'yen', textContent: money(data.yen) }),
+        el('div', { className: 'muted', textContent: data.returned ? `${nameOf(data.payer)}から${nameOf(data.among[0])}へ` : `${nameOf(data.payer)}が払った。割る人: ${data.among.map(nameOf).join('、')}` })),
+      el('button', {
+        className: 'secondary', textContent: '消す',
+        onclick: async ({ target }) => { if (await openpne.confirm(`「${data.what}」を消しますか？`)) hold(target, () => openpne.remove(id)); },
+      }))) : [el('p', { className: 'muted', textContent: 'まだありません。' })]));
+  }
+
+  function drawPeople() {
+    const payer = $('payer').value, off = new Set([...$('among').querySelectorAll('input')].filter((one) => !one.checked).map((one) => one.value));
+    const all = [...people, ...guests];
+    $('payer').replaceChildren(...all.map((one) => el('option', { value: String(one.id), textContent: one.name })));
+    $('payer').value = payer || String(me.id);
+    $('among').replaceChildren(...all.map((one) => el('label', { className: 'check' }, el('input', { type: 'checkbox', value: String(one.id), checked: !off.has(String(one.id)) }), one.name)));
+  }
+  $('addGuest').onclick = () => {
+    const name = $('guest').value.trim();
+    if (name === '') return $('guest').focus();
+    if (!guests.some((one) => one.name === name)) guests.push({ id: `guest:${name}`, name });
+    $('guest').value = '';
+    drawPeople();
+  };
+  function show(isOpen) {
+    $('form').hidden = !isOpen;
+    $('open').hidden = isOpen;
+  }
+  $('open').onclick = () => { show(true); $('form').scrollIntoView({ block: 'nearest' }); $('what').focus(); };
+  $('cancel').onclick = () => show(false);
+  $('form').onsubmit = (event) => {
+    event.preventDefault();
+    const all = [...people, ...guests].map(({ id, name }) => ({ id, name }));
+    // 全角の数字や「,」が入っていても読む
+    const yen = Number($('yen').value.normalize('NFKC').replace(/[,円\s]/g, ''));
+    const among = [...$('among').querySelectorAll('input:checked')].map((box) => all.find((one) => String(one.id) === box.value));
+    if (!Number.isInteger(yen) || yen < 1) return void openpne.alert('金額は数字で入れてください。');
+    if (among.length === 0) return void openpne.alert('割る人を選んでください。');
+    hold(event.submitter, async () => {
+      await openpne.add({ what: $('what').value.trim(), yen, payer: all.find((one) => String(one.id) === $('payer').value), among });
+      $('what').value = $('yen').value = '';
+      show(false);
+    });
+  };
+
+  openpne.onChange((list) => { records = list; draw(); });
+  Promise.all([openpne.records(), openpne.people(), openpne.me()]).then((all) => {
+    [records, people, me] = all;
+    // 前に入れた、グループにいない人も選べるようにする
+    for (const { data } of records) for (const one of [data.payer, ...data.among]) if (![...people, ...guests].some((known) => known.id === one.id)) guests.push(one);
+    drawPeople();
+    draw();
+  });
+</script>

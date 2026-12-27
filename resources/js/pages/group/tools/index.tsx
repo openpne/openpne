@@ -22,7 +22,7 @@ export default function GroupTools() {
             <Head title={`${t('Mini apps')} - ${group.name}`} />
             <Panel flush>
                 <List>
-                    {tools.length === 0 && <li className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('No mini apps yet. A duty roster, a bill to split or a match table can be made by the AI you use and added here for everyone in the %community%.')}</li>}
+                    {tools.length === 0 && <li className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('No mini apps yet. Add a duty roster, a bill to split or a shopping list for everyone in the %community% to use.')}</li>}
                     <ToolRows groupId={group.id} tools={tools} managed />
                     {canPlace && <AddRow href={`/groups/${group.id}/tools/new`}>{t('Add a mini app')}</AddRow>}
                 </List>

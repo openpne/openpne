@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\GroupTools;
 
+use App\Features\GroupTools\MiniAppSamples;
 use App\Rules\MaxBytes;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class GroupToolRequest extends FormRequest
 {
@@ -16,6 +18,7 @@ class GroupToolRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100'],
+            'sample' => ['nullable', 'string', Rule::in(MiniAppSamples::keys())],
             'html' => ['required', 'string', new MaxBytes(self::HTML_MAX_BYTES)],
         ];
     }
@@ -23,6 +26,6 @@ class GroupToolRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['name' => __('Name'), 'html' => __("The AI's answer")];
+        return ['name' => __('Name'), 'html' => __('The HTML')];
     }
 }

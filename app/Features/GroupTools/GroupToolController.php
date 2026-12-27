@@ -57,7 +57,7 @@ class GroupToolController extends Controller
 
         return Inertia::render('group/tools/show', [
             ...$this->place($group),
-            'tool' => [...GroupToolSerializer::row($found), 'html' => $found->html],
+            'tool' => [...GroupToolSerializer::row($found), 'html' => $found->html, 'isAsShipped' => $found->is_as_shipped],
             'recordCount' => $found->records()->count(),
             'canChange' => GroupToolAccess::canChange($found, $viewer),
             'canDelete' => GroupToolAccess::canDelete($found, $viewer),
@@ -65,11 +65,29 @@ class GroupToolController extends Controller
         ]);
     }
 
+    /** The shipped ones to choose from; in a language that has none, making one is all there is. */
     public function create(Group $group): Response
     {
         abort_unless(GroupToolAccess::canPlace($group, $this->viewer()), 404);
+        $samples = MiniAppSamples::list();
 
-        return Inertia::render('group/tools/form', [...$this->place($group), 'tool' => null, 'brief' => $this->brief(), ...$this->people($group)]);
+        return $samples === [] ? $this->make($group) : Inertia::render('group/tools/choose', [...$this->place($group), 'samples' => $samples]);
+    }
+
+    public function sample(Group $group, string $sample): Response
+    {
+        abort_unless(GroupToolAccess::canPlace($group, $this->viewer()), 404);
+        $found = MiniAppSamples::find($sample);
+        abort_if($found === null, 404);
+
+        return Inertia::render('group/tools/sample', [...$this->place($group), 'sample' => $found, 'me' => $this->me()]);
+    }
+
+    public function make(Group $group): Response
+    {
+        abort_unless(GroupToolAccess::canPlace($group, $this->viewer()), 404);
+
+        return Inertia::render('group/tools/form', [...$this->place($group), 'tool' => null, 'wishes' => [], 'brief' => $this->brief(), ...$this->people($group)]);
     }
 
     public function edit(Group $group, int $tool): Response
@@ -79,7 +97,8 @@ class GroupToolController extends Controller
 
         return Inertia::render('group/tools/form', [
             ...$this->place($group),
-            'tool' => [...GroupToolSerializer::row($found), 'html' => $found->html, 'hasPrevious' => $found->previous_html !== null],
+            'tool' => [...GroupToolSerializer::row($found), 'html' => $found->html, 'hasPrevious' => $found->previous_html !== null, 'canBeAsShipped' => ! $found->is_as_shipped && $found->sample !== null && MiniAppSamples::find($found->sample) !== null],
+            'wishes' => $found->sample === null ? [] : (MiniAppSamples::find($found->sample)['wishes'] ?? []),
             'brief' => $this->brief(),
             ...$this->people($group),
         ]);
@@ -99,9 +118,9 @@ class GroupToolController extends Controller
         $viewer = $this->viewer();
         $found = $this->find($group, $tool);
         abort_unless(GroupToolAccess::canChange($found, $viewer), 404);
-        $found->fill($request->validated());
+        $found->fill($request->safe()->only(['name', 'html']));
         if ($found->isDirty('html')) {
-            $found->fill(['previous_html' => $found->getOriginal('html'), 'html_changed_at' => now()]);
+            $found->fill(['previous_html' => $found->getOriginal('html'), 'html_changed_at' => now(), 'is_as_shipped' => MiniAppSamples::ships($found->sample, $found->html)]);
         }
         if ($found->isDirty()) {
             $found->fill(['editor_id' => $viewer->getKey()])->save();
@@ -110,17 +129,18 @@ class GroupToolController extends Controller
         return redirect()->route('group.tools.show', [$group, $found])->with('status', __('The mini app was changed.'));
     }
 
-    /** Pressed again it goes forward again, as the two change places. */
-    public function restore(Group $group, int $tool): RedirectResponse
+    /** To before the last change, where pressing again goes forward again, or to how it shipped. */
+    public function restore(Request $request, Group $group, int $tool): RedirectResponse
     {
         $viewer = $this->viewer();
         $found = $this->find($group, $tool);
         abort_unless(GroupToolAccess::canChange($found, $viewer), 404);
-        if ($found->previous_html !== null) {
-            $found->update(['html' => $found->previous_html, 'previous_html' => $found->html, 'html_changed_at' => now(), 'editor_id' => $viewer->getKey()]);
+        $html = $request->boolean('shipped') ? (MiniAppSamples::find((string) $found->sample)['html'] ?? null) : $found->previous_html;
+        if ($html !== null) {
+            $found->update(['html' => $html, 'previous_html' => $found->html, 'html_changed_at' => now(), 'editor_id' => $viewer->getKey(), 'is_as_shipped' => MiniAppSamples::ships($found->sample, $html)]);
         }
 
-        return redirect()->route('group.tools.show', [$group, $found])->with('status', __('The mini app is as it was before the last change.'));
+        return redirect()->route('group.tools.show', [$group, $found])->with('status', $request->boolean('shipped') ? __('The mini app is as it was at first.') : __('The mini app is as it was before the last change.'));
     }
 
     public function delete(Group $group, int $tool): RedirectResponse
@@ -216,13 +236,19 @@ class GroupToolController extends Controller
      */
     private function people(Group $group): array
     {
-        $viewer = $this->viewer();
-
         return [
-            'me' => ['id' => (int) $viewer->getKey(), 'name' => $viewer->name],
+            'me' => $this->me(),
             'people' => $group->members()->with('member')->orderBy('id')->limit(self::MOST_MEMBERS)->get()
                 ->map(fn (GroupMember $one): array => ['id' => (int) $one->member_id, 'name' => $one->member->name])->all(),
         ];
+    }
+
+    /** @return array{id: int, name: string} */
+    private function me(): array
+    {
+        $viewer = $this->viewer();
+
+        return ['id' => (int) $viewer->getKey(), 'name' => $viewer->name];
     }
 
     private function brief(): string

@@ -43,9 +43,9 @@ export function siteStore(base: string): ToolStore {
         }).catch(() => {
             throw new Refused('failed');
         });
-        const answer = await response.json().catch(() => null);
+        const answer = (await response.json().catch(() => null)) as unknown;
         if (!response.ok || answer === null) {
-            throw new Refused(response.status === 409 ? answer.refused : response.status === 422 ? 'too-large' : response.status === 429 ? 'too-many' : 'failed');
+            throw new Refused(response.status === 409 ? (answer as { refused: Refusal }).refused : response.status === 422 ? 'too-large' : response.status === 429 ? 'too-many' : 'failed');
         }
 
         return answer;
@@ -61,7 +61,7 @@ export function siteStore(base: string): ToolStore {
     };
     const write = async (path: string, body: Record<string, unknown>) => {
         try {
-            return (await call(path, body)).record as ToolRecord;
+            return ((await call(path, body)) as { record: ToolRecord }).record;
         } finally {
             // Also after a refusal: what another member did first is then on the screen.
             void refresh().catch(() => {});
@@ -88,17 +88,28 @@ export function siteStore(base: string): ToolStore {
     };
 }
 
-/** For trying a tool before it is placed: nothing leaves the page. */
-export function tryingStore(me: { id: number; name: string }): ToolStore {
+/** For trying a tool, with what `first` brings where it brings anything: nothing leaves the page. */
+export function tryingStore(me: { id: number; name: string }, first: () => Promise<ToolRecord[]> = () => Promise.resolve([])): ToolStore {
     let records: ToolRecord[] = [];
     let next = 1;
+    let begun: Promise<void> | null = null;
+    const begin = () =>
+        (begun ??= first().then((brought) => {
+            records = brought;
+            next = Math.max(0, ...brought.map((one) => one.id)) + 1;
+        }));
     const listeners = new Set<(records: ToolRecord[]) => void>();
     const tell = () => listeners.forEach((told) => told(records));
     const made = (id: number, data: string, version: number): ToolRecord => ({ id, data, by: me, at: new Date().toISOString(), version });
 
     return {
-        list: async () => records,
+        list: async () => {
+            await begin();
+
+            return records;
+        },
         add: async (data) => {
+            await begin();
             const record = made(next++, data, 1);
             records = [...records, record];
             tell();
@@ -106,6 +117,7 @@ export function tryingStore(me: { id: number; name: string }): ToolStore {
             return record;
         },
         change: async (id, data, version) => {
+            await begin();
             if (!records.some((one) => one.id === id)) {
                 throw new Refused('gone');
             }
@@ -116,6 +128,7 @@ export function tryingStore(me: { id: number; name: string }): ToolStore {
             return record;
         },
         remove: async (id) => {
+            await begin();
             records = records.filter((one) => one.id !== id);
             tell();
         },

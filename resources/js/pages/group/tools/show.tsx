@@ -15,7 +15,7 @@ import { useDeleteTool } from './use-delete-tool';
 
 interface ShowProps extends PageProps {
     group: CommunitySummary;
-    tool: ToolRow & { html: string };
+    tool: ToolRow & { html: string; isAsShipped: boolean };
     recordCount: number;
     canChange: boolean;
     canDelete: boolean;
@@ -36,10 +36,10 @@ export default function GroupToolShow() {
             <Head title={`${tool.name} - ${group.name}`} />
             <Heading variant="page">{tool.name}</Heading>
             <Card>
-                {/* Above the tool and outside its frame, so that what is asked in there is read after this. */}
-                <p className="border-b border-border bg-muted px-4 py-2.5 text-sm text-muted-foreground">
-                    {t(':name had an AI make this mini app.', { name: tool.placedBy?.name ?? t('%Withdrawn_member%') })} {t('Do not enter a password or a card number.')}
-                </p>
+                {/* Above the tool and outside its frame, so that what is asked in there is read after this. What shipped asks for nothing of the kind. */}
+                {!tool.isAsShipped && <p className="border-b border-border bg-muted px-4 py-2.5 text-sm text-muted-foreground">
+                    {t(':name added this mini app.', { name: tool.placedBy?.name ?? t('%Withdrawn_member%') })} {t('Do not enter a password or a card number.')}
+                </p>}
                 <ToolFrame key={`${tool.id}-${tool.html.length}-${tool.changedAt}`} name={tool.name} html={tool.html} store={store} me={me} people={people} onFault={() => setFaulty(true)} />
             </Card>
             <div className="space-y-3 px-1 text-sm text-muted-foreground">
@@ -60,12 +60,12 @@ export default function GroupToolShow() {
                     <div className="flex flex-wrap gap-3 pt-1">
                         {canChange && (
                             <ActionLink href={`${base}/edit`} variant="secondary">
-                                {t('Change this mini app')}
+                                {t('Customize')}
                             </ActionLink>
                         )}
                         {canDelete && (
-                            <Button variant="ghost" className="text-destructive" onClick={() => void remove(tool)}>
-                                {t('Delete this mini app')}
+                            <Button variant="ghost" onClick={() => void remove(tool)}>
+                                <span className="text-destructive">{t('Delete this mini app')}</span>
                             </Button>
                         )}
                     </div>

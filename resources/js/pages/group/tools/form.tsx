@@ -15,14 +15,15 @@ import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { CommunitySummary } from '@/pages/community/types';
 import type { PageProps } from '@/types';
 import { type Finding, findings, takeHtml } from './check';
-import { tryingStore } from './store';
+import { siteStore, tryingStore } from './store';
 import { type Person, ToolFrame } from './tool-frame';
 import type { ToolRow } from './types';
 
 interface FormProps extends PageProps {
     group: CommunitySummary;
-    tool: (ToolRow & { html: string; hasPrevious: boolean }) | null; // null = placing a new one
+    tool: (ToolRow & { html: string; hasPrevious: boolean; canBeAsShipped: boolean }) | null; // null = placing a new one
     brief: string;
+    wishes: string[]; // of the shipped one it began as
     me: Person;
     people: Person[];
 }
@@ -30,13 +31,14 @@ interface FormProps extends PageProps {
 export default function GroupToolForm() {
     const t = useT();
     const confirm = useConfirm();
-    const { group, tool, brief, me, people } = usePage<FormProps>().props;
+    const { group, tool, brief, wishes, me, people } = usePage<FormProps>().props;
     const [wish, setWish] = useState('');
     const [answer, setAnswer] = useState('');
     const [faults, setFaults] = useState<string[]>([]);
     const form = useForm({ name: tool?.name ?? '', html: tool?.html ?? '' });
     useUnsavedGuard(form.isDirty || wish !== '');
-    const store = useMemo(() => tryingStore(me), [me, form.data.html]); // eslint-disable-line react-hooks/exhaustive-deps
+    // A change is tried on a copy of what the group has written, as it has to go on working with that.
+    const store = useMemo(() => tryingStore(me, tool === null ? undefined : () => siteStore(`/groups/${group.id}/tools/${tool.id}`).list()), [me, form.data.html]); // eslint-disable-line react-hooks/exhaustive-deps
     const found = form.data.html === '' ? [] : findings(form.data.html);
     const isPage = form.data.html !== '' && !found.includes('not-html');
 
@@ -59,13 +61,14 @@ export default function GroupToolForm() {
         event.preventDefault();
         form.post(tool === null ? `/groups/${group.id}/tools` : `/groups/${group.id}/tools/${tool.id}/edit`);
     };
-    const restore = async () => {
-        if (await confirm({ title: t('Go back to how the mini app was before the last change?'), description: t('What everyone has written in it stays.'), confirmLabel: t('Go back') })) {
-            router.post(`/groups/${group.id}/tools/${tool!.id}/restore`);
+    const restore = async (shipped: boolean) => {
+        if (await confirm({ title: shipped ? t('Go back to how the mini app was at first?') : t('Go back to how the mini app was before the last change?'), description: t('What everyone has written in it stays.'), confirmLabel: t('Go back') })) {
+            router.post(`/groups/${group.id}/tools/${tool!.id}/restore`, { shipped });
         }
     };
     const forAi = tool === null ? `${brief}${wish.trim()}\n` : `${brief}${t('Change the page below as follows, and give the whole of it again. Keep the shape of the records, as people have already written some.')}\n\n${wish.trim()}\n\n\`\`\`html\n${tool.html}\n\`\`\`\n`;
 
+    const title = tool === null ? t('Make your own mini app') : t('Customize ":name"', { name: tool.name });
     const nameAndSend = (
         <>
             <Field label={t('Name of the mini app')} error={form.errors.name}>
@@ -76,8 +79,13 @@ export default function GroupToolForm() {
                     {tool === null ? t('Add it to :name', { name: group.name }) : t('Save')}
                 </Button>
                 {tool?.hasPrevious === true && (
-                    <Button variant="ghost" onClick={() => void restore()}>
+                    <Button variant="ghost" onClick={() => void restore(false)}>
                         {t('Go back to before the last change')}
+                    </Button>
+                )}
+                {tool?.canBeAsShipped === true && (
+                    <Button variant="ghost" onClick={() => void restore(true)}>
+                        {t('Go back to how it was at first')}
                     </Button>
                 )}
             </FormActions>
@@ -86,20 +94,32 @@ export default function GroupToolForm() {
 
     return (
         <>
-            <Head title={`${tool === null ? t('Add a mini app') : t('Change this mini app')} - ${group.name}`} />
-            <Heading variant="page">{tool === null ? t('Add a mini app') : t('Change this mini app')}</Heading>
-            {tool === null && <p className="px-1 text-sm text-muted-foreground">{t('Have the AI you use, such as ChatGPT, Claude or Gemini, make a mini app, such as a duty roster or a bill to split, and add it here for everyone in the %community%.')}</p>}
+            <Head title={`${title} - ${group.name}`} />
+            <Heading variant="page">{title}</Heading>
+            <p className="px-1 text-sm text-muted-foreground">{tool === null ? t('The AI you use, such as ChatGPT, Claude or Gemini, makes it, and you add it here.') : t('The AI you use, such as ChatGPT, Claude or Gemini, changes it. What everyone has written stays.')}</p>
 
             <Step number={1} title={tool === null ? t('Write what you want') : t('Write what to change')}>
                 <Field label={tool === null ? t('What the mini app is for') : t('What to change')} help={tool === null ? t('For example: who cleans the hall each week, in turn, with a mark when it is done.') : undefined}>
                     <Textarea rows={3} maxLength={2000} value={wish} onChange={(event) => setWish(event.target.value)} />
                 </Field>
+                {wishes.length > 0 && (
+                    <div className="space-y-2">
+                        <p className="text-sm text-muted-foreground">{t('For example:')}</p>
+                        <div className="flex flex-wrap gap-2">
+                            {wishes.map((one) => (
+                                <Button key={one} variant="outline" onClick={() => setWish(one)}>
+                                    <span className="text-left whitespace-normal">{one}</span>
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
+                )}
                 <CopyForAi text={forAi} disabled={wish.trim() === ''} />
             </Step>
 
-            <Step number={2} title={t('Paste what the AI answered')}>
-                <Field label={t("The AI's answer")} error={form.errors.html} help={tool === null ? undefined : t('Leave it empty to change the name alone.')}>
-                    <Textarea rows={6} className="font-mono text-base md:text-xs" spellCheck={false} autoCapitalize="off" value={answer} onChange={(event) => (event.target.value === '' ? (setAnswer(''), setFaults([]), form.setData('html', tool?.html ?? '')) : paste(event.target.value))} />
+            <Step number={2} title={t('Paste what was made')}>
+                <Field label={t("The AI's answer, or HTML you wrote")} error={form.errors.html} help={tool === null ? undefined : t('Leave it empty to change the name alone.')}>
+                    <Textarea rows={6} spellCheck={false} autoCapitalize="off" value={answer} onChange={(event) => (event.target.value === '' ? (setAnswer(''), setFaults([]), form.setData('html', tool?.html ?? '')) : paste(event.target.value))} />
                 </Field>
                 {answer !== '' && problems.length > 0 && (
                     <div role="status" className="space-y-2 rounded-field border border-border bg-muted p-3 text-sm">
@@ -122,8 +142,8 @@ export default function GroupToolForm() {
             )}
 
             {isPage && answer !== '' && (
-                <Step number={3} title={t('Try it and add it')}>
-                    <p className="text-sm text-muted-foreground">{t('Nothing you enter here is kept or seen by anyone.')}</p>
+                <Step number={3} title={tool === null ? t('Try it and add it') : t('Try it and save it')}>
+                    <p className="text-sm text-muted-foreground">{tool === null ? t('Nothing you enter here is kept or seen by anyone.') : t('You are trying it on a copy of what everyone has written. Nothing you enter here is kept.')}</p>
                     <Card>
                         <ToolFrame key={form.data.html} name={t('Trying the mini app')} html={form.data.html} store={store} me={me} people={people} onFault={(text) => setFaults((before) => (before.includes(text) || before.length >= 5 ? before : [...before, text]))} />
                     </Card>

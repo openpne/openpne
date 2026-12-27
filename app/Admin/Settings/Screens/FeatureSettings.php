@@ -62,7 +62,7 @@ final class FeatureSettings extends SettingsScreen
         }
 
         $help = match (true) {
-            $feature === Feature::GroupTools => __('Off until switched on. Members add mini apps their AI made, such as a duty roster, in a %community%. A mini app runs shut off from the rest of the site and sees nothing but its own records and the names of the members of the %community%.'),
+            $feature === Feature::GroupTools => __('Off until switched on. Members add small screens such as a duty roster or a bill to split to a %community%, and can have their own AI change them or make new ones. A mini app runs shut off from the rest of the site and sees nothing but its own records and the names of the members of the %community%.'),
             $parent !== null => __('Part of :parent. This switch has no effect while :parent is off.', ['parent' => $parent->label()]),
             $feature === Feature::Block => __('Switching it off stops new blocks. Blocks already made stay in effect, and members can still lift their own.'),
             $feature === Feature::UploadFile => __('Off until switched on. Switching it off hides the Files page; URLs already pasted into posts keep working.'),

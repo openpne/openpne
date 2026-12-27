@@ -1,0 +1,96 @@
+<style>
+  .add { display: flex; gap: 8px; margin-top: 20px; }
+  .add input { flex: 1; min-width: 0; }
+  .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .row > div { min-width: 0; }
+  .row > button { flex: none; }
+  .late { color: var(--destructive); font-weight: 700; }
+  .drop { background: none; border: 0; padding: 4px 0; min-height: 32px; color: var(--muted-foreground); text-decoration: underline; font-size: 14px; }
+  .field { display: block; margin: 12px 0; }
+  .field select, .field input { display: block; width: 100%; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>
+
+<div id="list"></div>
+
+<form id="lend" hidden>
+  <h2 id="lendTitle"></h2>
+  <label class="field">借りる人 <select id="who"></select></label>
+  <label class="field">返す日（決まっていれば） <input type="date" id="until"></label>
+  <div class="buttons"><button>借りる</button><button type="button" class="secondary" id="cancel">やめる</button></div>
+</form>
+
+<form id="form" class="add"><input id="what" maxlength="60" required aria-label="貸し出すもの" placeholder="貸し出すもの（例: テント）"><button>追加</button></form>
+
+<script>
+  // 1件の記録が1つの品物: { what, who: 借りている人 { id, name } か null, since: 借りた日, until: 返す日か '' }
+  const $ = (id) => document.getElementById(id);
+  function el(tag, props = {}, ...children) {
+    const made = Object.assign(document.createElement(tag), props);
+    made.append(...children);
+    return made;
+  }
+  // 保存が終わるまで、もう一度押せないようにする
+  async function hold(button, work) {
+    button.disabled = true;
+    try { await work(); } finally { button.disabled = false; }
+  }
+
+  let records = [], people = [], me, lending = null;
+  const pad = (n) => String(n).padStart(2, '0');
+  const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
+  const short = (value) => { const [, month, day] = value.split('-').map(Number); return `${month}月${day}日`; };
+
+  function draw() {
+    $('list').replaceChildren(...records.map(({ id, data }) => {
+      const about = el('div', {}, el('strong', { textContent: data.what }));
+      if (data.who) {
+        const isLate = data.until !== '' && data.until < today();
+        about.append(el('div', { textContent: `${data.who.name}が${short(data.since)}から借りています` }));
+        if (data.until !== '') about.append(el('div', { className: isLate ? 'late' : 'muted', textContent: isLate ? `${short(data.until)}に返す予定を過ぎています` : `${short(data.until)}に返す予定` }));
+      } else {
+        about.append(el('div', { className: 'muted', textContent: '借りられます' }),
+          el('button', { className: 'drop', textContent: '一覧から消す', onclick: async ({ target }) => { if (await openpne.confirm(`「${data.what}」を一覧から消しますか？`)) hold(target, () => openpne.remove(id)); } }));
+      }
+      return el('div', { className: 'row' }, about, data.who
+        ? el('button', { className: 'secondary', textContent: '返した', onclick: async ({ target }) => { if (await openpne.confirm(`「${data.what}」は返ってきましたか？`)) hold(target, () => openpne.change(id, { what: data.what, who: null, since: '', until: '' })); } })
+        : el('button', { textContent: '借りる', onclick: () => open(id, data) }));
+    }));
+    if (records.length === 0) $('list').append(el('p', { className: 'muted', textContent: '貸し出すものを入れると、いま誰が借りているかが分かるようになります。' }));
+    if (lending && !records.some((one) => one.id === lending.id && !one.data.who)) close();
+  }
+  function open(id, data) {
+    lending = { id, data };
+    $('lendTitle').textContent = `「${data.what}」を借りる`;
+    $('who').value = String(me.id);
+    $('until').value = '';
+    $('until').min = today();
+    $('lend').hidden = false;
+    $('lend').scrollIntoView({ block: 'nearest' });
+    $('who').focus();
+  }
+  function close() { lending = null; $('lend').hidden = true; }
+
+  $('cancel').onclick = close;
+  $('lend').onsubmit = (event) => {
+    event.preventDefault();
+    const { id, name } = people.find((one) => String(one.id) === $('who').value);
+    hold(event.submitter, () => openpne.change(lending.id, { what: lending.data.what, who: { id, name }, since: today(), until: $('until').value }));
+  };
+  $('form').onsubmit = (event) => {
+    event.preventDefault();
+    const what = $('what').value.trim();
+    if (what === '') return;
+    hold(event.submitter, async () => {
+      await openpne.add({ what, who: null, since: '', until: '' });
+      $('what').value = '';
+    });
+  };
+
+  openpne.onChange((list) => { records = list; draw(); });
+  Promise.all([openpne.records(), openpne.people(), openpne.me()]).then((all) => {
+    [records, people, me] = all;
+    $('who').append(...people.map((one) => el('option', { value: String(one.id), textContent: one.name })));
+    draw();
+  });
+</script>

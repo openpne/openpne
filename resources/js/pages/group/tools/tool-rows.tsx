@@ -2,9 +2,9 @@ import { Link } from '@inertiajs/react';
 import { SectionRow } from '@/components/sections/section-row';
 import { Timestamp } from '@/components/timestamp';
 import { dangerActionClass } from '@/components/ui/danger-link';
-import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { ToolIcon } from './tool-icon';
 import type { ListedTool } from './types';
 import { useDeleteTool } from './use-delete-tool';
 
@@ -17,11 +17,7 @@ export function ToolRows({ groupId, tools, managed = false }: { groupId: number;
         <SectionRow
             key={tool.id}
             href={`/groups/${groupId}/tools/${tool.id}`}
-            lead={
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-muted text-muted-foreground">
-                    <CONTENT_KINDS.tool.icon className="size-5" aria-hidden />
-                </span>
-            }
+            lead={<ToolIcon sample={tool.sample} />}
             title={tool.name}
             meta={
                 <>

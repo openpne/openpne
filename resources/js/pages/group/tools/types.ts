@@ -3,6 +3,7 @@ import type { MemberRef } from '@/pages/community/types';
 export interface ToolRow {
     id: number;
     name: string;
+    sample: string | null;
     placedBy: MemberRef | null;
     placedAt: string;
     changedBy: string | null;

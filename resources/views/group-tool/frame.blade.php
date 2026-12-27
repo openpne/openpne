@@ -15,13 +15,14 @@
 <script type="text/plain" id="kit">
 (function () {
     var outer = window.parent, port = null, waiting = [], asked = new Map(), next = 1, heard = [], versions = new Map(), words = {};
-    var given;
+    var given, listing = 0, held = null;
     var started = new Promise(function (resolve) { given = resolve; });
     function send(message) { port ? port.postMessage(message) : waiting.push(message); }
     function ask(op, body) {
         return new Promise(function (resolve, reject) {
             var id = next++;
-            asked.set(id, { resolve: resolve, reject: reject });
+            if (op === 'list') { listing++; }
+            asked.set(id, { op: op, resolve: resolve, reject: reject });
             send(Object.assign({ id: id, op: op }, body));
         });
     }
@@ -39,17 +40,23 @@
         if (text === undefined) { throw new TypeError('openpne: data must be a value JSON can hold'); }
         return text;
     }
+    function tell(list) {
+        var records = list.map(open);
+        heard.forEach(function (listener) { listener(records); });
+    }
     function hear(event) {
         var message = event.data;
         if (message.op === 'records') {
-            var records = message.records.map(open);
-            heard.forEach(function (listener) { listener(records); });
+            // Held while the tool waits for its list: it is not ready to draw before that.
+            if (listing > 0) { held = message.records; return; }
+            tell(message.records);
             return;
         }
         var call = asked.get(message.id);
         if (!call) { return; }
         asked.delete(message.id);
         message.refused ? call.reject(failure(message.refused)) : call.resolve(message.answer);
+        if (call.op === 'list' && --listing === 0 && held) { setTimeout(tell, 0, held); held = null; }
     }
     window.addEventListener('message', function start(event) {
         if (event.source !== outer || !event.ports[0]) { return; }
@@ -77,7 +84,7 @@
                 return one;
             }
             if (asks) { button(words.cancel || 'Cancel', false, true); }
-            var yes = button(words.ok || 'OK', true);
+            var yes = button(asks ? words.ok || 'OK' : words.close || 'Close', true);
             box.addEventListener('close', function () { box.remove(); resolve(false); });
             box.append(line, row);
             document.body.appendChild(box);
@@ -140,7 +147,7 @@
 body { margin: 0; padding: 16px; background: var(--card); color: var(--foreground); font: 16px/1.6 var(--font); overflow-wrap: anywhere }
 h1, h2, h3 { line-height: 1.35; margin: 1.2em 0 .5em; font-weight: 700 }
 h1 { font-size: 20px } h2 { font-size: 18px } h3 { font-size: 16px }
-body > :first-child { margin-top: 0 } body > :last-child { margin-bottom: 0 }
+body > :first-child, style + *, body > style + * > :first-child { margin-top: 0 } body > :last-child { margin-bottom: 0 }
 button { font: inherit; min-height: 44px; padding: 8px 16px; border: 1px solid transparent; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); cursor: pointer }
 button.secondary { background: var(--secondary); color: var(--secondary-foreground) }
 button.danger { background: var(--destructive); color: var(--destructive-foreground) }

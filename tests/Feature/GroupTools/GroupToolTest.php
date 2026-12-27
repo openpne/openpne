@@ -7,6 +7,7 @@ namespace Tests\Feature\GroupTools;
 use App\Features\Group\GroupRole;
 use App\Features\GroupTools\Actions\PlaceTool;
 use App\Features\GroupTools\Actions\WriteToolRecord;
+use App\Features\GroupTools\MiniAppSamples;
 use App\Features\GroupTools\ToolPlacement;
 use App\Models\Group;
 use App\Models\GroupTool;
@@ -165,5 +166,49 @@ class GroupToolTest extends TestCase
         }
         $this->actingAs($this->author)->post($this->at(), ['name' => 'One more', 'html' => '<p>x</p>'])->assertSessionHasErrors('name');
         $this->assertSame(PlaceTool::MOST_TOOLS, $this->group->tools()->count());
+    }
+
+    public function test_a_shipped_one_is_placed_as_it_is_and_told_apart_once_changed(): void
+    {
+        app()->setLocale('ja');
+        $this->withSession(['locale' => 'ja']);
+        foreach (MiniAppSamples::list() as ['key' => $key, 'name' => $name]) {
+            $sample = MiniAppSamples::find($key);
+            $this->assertNotNull($sample);
+            $this->actingAs($this->author)->post($this->at(), ['name' => $name, 'html' => $sample['html'], 'sample' => $key])->assertSessionHasNoErrors();
+            $placed = $this->group->tools()->where('sample', $key)->sole();
+            $this->assertTrue($placed->is_as_shipped);
+
+            $at = $this->at("/{$placed->getKey()}");
+            $this->post("{$at}/edit", ['name' => $name, 'html' => $sample['html'].'<p>mine</p>', 'sample' => null])->assertSessionHasNoErrors();
+            $this->assertFalse($placed->refresh()->is_as_shipped);
+            $this->assertSame($key, $placed->sample);
+
+            $this->post("{$at}/restore", ['shipped' => true]);
+            $this->assertTrue($placed->refresh()->is_as_shipped);
+            $this->post("{$at}/restore");
+            $this->assertFalse($placed->refresh()->is_as_shipped);
+        }
+    }
+
+    public function test_a_program_of_ones_own_does_not_pass_for_a_shipped_one(): void
+    {
+        app()->setLocale('ja');
+        $this->actingAs($this->author)->post($this->at(), ['name' => 'x', 'html' => '<p>mine</p>', 'sample' => 'duty'])->assertSessionHasNoErrors();
+        $this->assertFalse($this->group->tools()->where('name', 'x')->sole()->is_as_shipped);
+        $this->post($this->at(), ['name' => 'y', 'html' => '<p>mine</p>', 'sample' => '../ja/duty'])->assertSessionHasErrors('sample');
+        $this->post($this->at(), ['name' => 'z', 'html' => '<p>mine</p>', 'is_as_shipped' => true]);
+        $this->assertFalse($this->group->tools()->where('name', 'z')->sole()->is_as_shipped);
+    }
+
+    public function test_the_ways_to_add_one_are_for_who_may_add(): void
+    {
+        $outsider = Member::factory()->create();
+        app()->setLocale('ja');
+        foreach (['/new', '/new/duty', '/new/own'] as $path) {
+            $this->actingAs($this->author)->withSession(['locale' => 'ja'])->get($this->at($path))->assertOk();
+            $this->actingAs($outsider)->get($this->at($path))->assertNotFound();
+        }
+        $this->actingAs($this->author)->get($this->at('/new/nothing'))->assertNotFound();
     }
 }

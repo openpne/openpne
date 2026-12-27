@@ -1,0 +1,59 @@
+<style>
+  form { display: flex; gap: 8px; margin-bottom: 8px; }
+  form input { flex: 1; min-width: 0; }
+  .item { display: flex; gap: 12px; align-items: center; min-height: 52px; border-bottom: 1px solid var(--border); }
+  .item label { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; min-height: 52px; }
+  .item input { width: 24px; height: 24px; flex: none; }
+  .got { text-decoration: line-through; color: var(--muted-foreground); }
+  #clear { margin-top: 16px; }
+</style>
+
+<form id="form"><input id="what" maxlength="80" required aria-label="買うもの" placeholder="買うもの"><button>追加</button></form>
+<div id="list"></div>
+<button type="button" class="secondary" id="clear" hidden>買ったものを消す</button>
+
+<script>
+  // 1件の記録が1つの品物: { what, got: 買ったら true }
+  const $ = (id) => document.getElementById(id);
+  function el(tag, props = {}, ...children) {
+    const made = Object.assign(document.createElement(tag), props);
+    made.append(...children);
+    return made;
+  }
+  // 保存が終わるまで、もう一度押せないようにする
+  async function hold(button, work) {
+    button.disabled = true;
+    try { await work(); } finally { button.disabled = false; }
+  }
+
+  let records = [];
+  function draw() {
+    // まだ買っていないものを上に出す
+    const sorted = [...records.filter((one) => !one.data.got), ...records.filter((one) => one.data.got)];
+    $('list').replaceChildren(...sorted.map(({ id, data, by }) => el('div', { className: 'item' },
+      el('label', {},
+        el('input', { type: 'checkbox', checked: data.got, onchange: ({ target }) => hold(target, () => openpne.change(id, { ...data, got: target.checked })).catch((error) => { draw(); throw error; }) }),
+        el('span', { className: data.got ? 'got' : '', textContent: data.what })),
+      el('span', { className: 'muted', textContent: data.got && by ? `${by.name}が購入` : '' }))));
+    if (records.length === 0) $('list').append(el('p', { className: 'muted', textContent: '買うものを入れると、みんなの画面に出ます。買った人が印を付けます。' }));
+    $('clear').hidden = !records.some((one) => one.data.got);
+  }
+
+  $('form').onsubmit = (event) => {
+    event.preventDefault();
+    const what = $('what').value.trim();
+    if (what === '') return;
+    hold(event.submitter, async () => {
+      await openpne.add({ what, got: false });
+      $('what').value = '';
+      $('what').focus();
+    });
+  };
+  $('clear').onclick = async ({ target }) => {
+    const got = records.filter((one) => one.data.got);
+    if (await openpne.confirm(`買ったもの${got.length}個を、一覧から消しますか？`)) hold(target, async () => { for (const one of got) await openpne.remove(one.id); });
+  };
+
+  openpne.onChange((list) => { records = list; draw(); });
+  openpne.records().then((list) => { records = list; draw(); });
+</script>

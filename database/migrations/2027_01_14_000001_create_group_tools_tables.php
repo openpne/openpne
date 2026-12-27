@@ -22,6 +22,9 @@ return new class extends Migration
             $table->mediumText('html');
             $table->mediumText('previous_html')->nullable();
             $table->dateTime('html_changed_at');
+            // Which of the shipped ones it began as, and whether it is still that word for word.
+            $table->string('sample', 40)->nullable();
+            $table->boolean('is_as_shipped')->default(false);
             // Goes up with every write of a record, for a page that is open to ask whether anything is new.
             $table->unsignedBigInteger('records_version')->default(0);
             $table->datetimes();

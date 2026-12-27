@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { Refused, type ToolStore } from './store';
 
@@ -31,6 +31,7 @@ export function ToolFrame({ name, html, store, me, people, onFault }: { name: st
     const [height, setHeight] = useState(LEAST_HEIGHT);
     const words = {
         ok: t('OK'),
+        close: t('Close'),
         cancel: t('Cancel'),
         changed: t('Someone else changed this first. The latest is shown now.'),
         gone: t('Someone has deleted this.'),
@@ -118,8 +119,8 @@ export function ToolFrame({ name, html, store, me, people, onFault }: { name: st
             title={name}
             sandbox="allow-scripts allow-forms"
             referrerPolicy="no-referrer"
-            style={{ height }}
-            className="block w-full border-0"
+            style={{ '--tool-height': `${height}px` } as CSSProperties}
+            className="block h-(--tool-height) w-full border-0"
         />
     );
 }

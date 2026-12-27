@@ -15,7 +15,7 @@ final class GroupToolSerializer
     /** @return list<array<string, mixed>> for the group's page as well */
     public static function rows(Group $group, Member $viewer): array
     {
-        return array_values($group->tools()->select(['id', 'group_id', 'member_id', 'editor_id', 'name', 'html_changed_at', 'created_at'])
+        return array_values($group->tools()->select(['id', 'group_id', 'member_id', 'editor_id', 'name', 'sample', 'html_changed_at', 'created_at'])
             ->with(['member.avatar.file', 'editor'])->orderBy('id')->get()->map(fn (GroupTool $tool): array => [
                 ...self::row($tool->setRelation('group', $group)),
                 'canChange' => GroupToolAccess::canChange($tool, $viewer),
@@ -29,6 +29,7 @@ final class GroupToolSerializer
         return [
             'id' => (int) $tool->getKey(),
             'name' => $tool->name,
+            'sample' => $tool->sample,
             'placedBy' => $tool->member === null ? null : MemberRefSerializer::ref($tool->member),
             'placedAt' => $tool->created_at->toIso8601String(),
             'changedBy' => $tool->editor?->name,

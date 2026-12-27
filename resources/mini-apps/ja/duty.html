@@ -1,0 +1,225 @@
+<style>
+  .now { border: 2px solid var(--link); border-radius: 12px; padding: 16px; }
+  .who { font-size: 22px; font-weight: 700; margin: 4px 0 12px; }
+  .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .row > div { min-width: 0; }
+  .row > button { flex: none; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .field { display: block; margin: 14px 0; }
+  .field select, .field input { display: block; width: 100%; }
+  .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+  .done { color: var(--success); font-weight: 700; }
+</style>
+
+<div id="board"></div>
+
+<form id="swap" hidden>
+  <h2 id="swapTitle"></h2>
+  <div id="swapPeople"></div>
+  <div class="buttons"><button>この人に変える</button><button type="button" class="secondary" id="swapCancel">やめる</button></div>
+</form>
+
+<form id="plan" hidden>
+  <h2>当番の決め方</h2>
+  <label class="field">何の当番 <input id="what" maxlength="40" required placeholder="例: 集会所の掃除"></label>
+  <label class="field">交代するのは
+    <select id="every"><option value="week">1週間ごと</option><option value="day">毎日</option><option value="month">1か月ごと</option></select>
+  </label>
+  <label class="field">1回の人数
+    <select id="size"><option value="1">1人</option><option value="2">2人</option><option value="3">3人</option><option value="4">4人</option></select>
+  </label>
+  <h3>当番をする人</h3>
+  <p class="muted">選んだ順に回ります。最初の人が、いまの当番です。</p>
+  <div id="members"></div>
+  <label class="field">グループにいない人の名前 <input id="guest" maxlength="40"></label>
+  <button type="button" class="secondary" id="addGuest">この人も入れる</button>
+  <p>順番: <strong id="order"></strong></p>
+  <div class="buttons"><button>決める</button><button type="button" class="secondary" id="planCancel">やめる</button></div>
+</form>
+
+<script>
+  // 記録は3種類: 決め方 { kind: 'plan' }、交代した回 { kind: 'turn' }、終わった回 { kind: 'done' }
+  const HOW_MANY_AHEAD = 5;
+
+  const $ = (id) => document.getElementById(id);
+  function el(tag, props = {}, ...children) {
+    const made = Object.assign(document.createElement(tag), props);
+    made.append(...children);
+    return made;
+  }
+  // 保存が終わるまで、もう一度押せないようにする
+  async function hold(button, work) {
+    button.disabled = true;
+    try { await work(); } finally { button.disabled = false; }
+  }
+
+  let records = [], people = [], me, chosen = [], swapping = null;
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const text = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const day = (value) => { const [y, m, d] = value.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+  const short = (date) => `${date.getMonth() + 1}月${date.getDate()}日`;
+
+  // その日が入る回の最初の日(週は月曜から)
+  function startOf(date, every) {
+    const first = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+    if (every === 'week') first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+    if (every === 'month') first.setDate(1);
+    return first;
+  }
+  function move(date, every, count) {
+    const moved = new Date(date);
+    if (every === 'month') moved.setMonth(moved.getMonth() + count);
+    else moved.setDate(moved.getDate() + count * (every === 'week' ? 7 : 1));
+    return moved;
+  }
+  function between(from, to, every) {
+    if (every === 'month') return (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth();
+    return Math.round((to - from) / 86400000 / (every === 'week' ? 7 : 1));
+  }
+  function label(start, every) {
+    if (every === 'day') return `${short(start)}（${'日月火水木金土'[start.getDay()]}）`;
+    if (every === 'month') return `${start.getMonth() + 1}月`;
+    const last = move(start, 'day', 6);
+    return `${short(start)}〜${short(last)}`;
+  }
+
+  const plan = () => records.filter((one) => one.data.kind === 'plan').at(-1);
+  const find = (kind, date) => records.filter((one) => one.data.kind === kind && one.data.date === date).at(-1);
+  const names = (list) => list.map((one) => people.find((person) => person.id === one.id)?.name ?? one.name).join('、');
+
+  // ある回の当番: 交代していればその人、していなければ順番の人
+  function onDuty(start) {
+    const { order, size, every, from } = plan().data;
+    const turn = find('turn', text(start));
+    if (turn) return turn.data.people;
+    const first = between(day(from), start, every) * size;
+    const count = Math.min(size, order.length);
+    return Array.from({ length: count }, (_, i) => order[(((first + i) % order.length) + order.length) % order.length]);
+  }
+
+  function draw() {
+    const board = $('board');
+    board.replaceChildren();
+    if (!plan()) {
+      if ($('plan').hidden) board.append(el('p', { textContent: '当番をする人と順番を決めると、ここに当番表が出ます。' }), el('button', { textContent: '当番を決める', onclick: openPlan }));
+      return;
+    }
+    const { what, every } = plan().data;
+    const today = startOf(new Date(), every);
+    const done = find('done', text(today));
+    const now = onDuty(today);
+    const box = el('div', { className: 'now' },
+      el('div', { className: 'muted', textContent: `${what} ${label(today, every)}` }),
+      el('div', { className: 'who', textContent: names(now) }));
+    if (now.some((one) => one.id === me.id) && !done) box.append(el('p', { textContent: 'あなたの当番です。' }));
+    if (done) {
+      box.append(el('p', { className: 'done', textContent: `✓ 終わりました${done.by ? `（${done.by.name}）` : ''}` }));
+      box.append(el('button', { className: 'secondary', textContent: '取り消す', onclick: (event) => hold(event.target, () => openpne.remove(done.id)) }));
+    } else {
+      box.append(el('div', { className: 'buttons' },
+        el('button', { textContent: '終わった', onclick: (event) => hold(event.target, () => openpne.add({ kind: 'done', date: text(today) })) }),
+        el('button', { className: 'secondary', textContent: '代わる', onclick: () => openSwap(today) })));
+    }
+    board.append(box, el('h2', { textContent: 'このあとの当番' }));
+    for (let i = 1; i <= HOW_MANY_AHEAD; i++) {
+      const start = move(today, every, i);
+      board.append(el('div', { className: 'row' },
+        el('div', {}, el('div', { className: 'muted', textContent: label(start, every) }), names(onDuty(start))),
+        el('button', { className: 'secondary', textContent: '代わる', onclick: () => openSwap(start) })));
+    }
+    board.append(el('div', { className: 'buttons' }, el('button', { className: 'secondary', textContent: '人や順番を変える', onclick: openPlan })));
+  }
+
+  // 代わる
+  function everyone() {
+    const extra = (plan()?.data.order ?? []).filter((one) => !people.some((person) => person.id === one.id));
+    return [...people, ...extra];
+  }
+  function openSwap(start) {
+    swapping = start;
+    $('plan').hidden = true;
+    $('swapTitle').textContent = `${label(start, plan().data.every)}の当番を代わる`;
+    $('swapPeople').replaceChildren(...onDuty(start).map((one) => {
+      const list = everyone().some((person) => person.id === one.id) ? everyone() : [...everyone(), one];
+      const select = el('select', {}, ...list.map((person) => el('option', { value: String(person.id), textContent: person.name })));
+      select.value = String(one.id);
+      return el('label', { className: 'field' }, `${names([one])} の代わり`, select);
+    }));
+    $('swap').hidden = false;
+    $('swap').scrollIntoView({ block: 'nearest' });
+    $('swap').querySelector('select').focus();
+  }
+  $('swapCancel').onclick = () => { $('swap').hidden = true; };
+  $('swap').onsubmit = (event) => {
+    event.preventDefault();
+    const list = [...everyone(), ...onDuty(swapping)];
+    const now = [...$('swapPeople').querySelectorAll('select')].map((select) => list.find((person) => String(person.id) === select.value));
+    if (new Set(now.map((one) => one.id)).size < now.length) return void openpne.alert('同じ人が2回選ばれています。');
+    hold(event.submitter, async () => {
+      const date = text(swapping), turn = find('turn', date), data = { kind: 'turn', date, people: now };
+      await (turn ? openpne.change(turn.id, data) : openpne.add(data));
+      $('swap').hidden = true;
+    });
+  };
+
+  // 決め方
+  function drawOrder() {
+    $('order').textContent = chosen.length ? chosen.map((one) => one.name).join(' → ') : 'まだ選んでいません';
+  }
+  function drawMembers() {
+    const list = [...people, ...chosen.filter((one) => !people.some((person) => person.id === one.id))];
+    $('members').replaceChildren(...list.map((person) => el('label', { className: 'check' },
+      el('input', {
+        type: 'checkbox',
+        checked: chosen.some((one) => one.id === person.id),
+        onchange: (event) => {
+          chosen = chosen.filter((one) => one.id !== person.id);
+          if (event.target.checked) chosen.push({ id: person.id, name: person.name });
+          drawOrder();
+        },
+      }), person.name)));
+    drawOrder();
+  }
+  function openPlan() {
+    const now = plan()?.data;
+    chosen = [];
+    if (now) {
+      // いまの当番の人から始まるように並べ直す
+      const count = between(day(now.from), startOf(new Date(), now.every), now.every) * now.size;
+      const at = ((count % now.order.length) + now.order.length) % now.order.length;
+      chosen = [...now.order.slice(at), ...now.order.slice(0, at)];
+      $('what').value = now.what;
+      $('every').value = now.every;
+      $('size').value = String(now.size);
+    }
+    drawMembers();
+    $('swap').hidden = true;
+    $('plan').hidden = false;
+    draw();
+    $('plan').scrollIntoView({ block: 'nearest' });
+  }
+  $('planCancel').onclick = () => { $('plan').hidden = true; draw(); };
+  $('addGuest').onclick = () => {
+    const name = $('guest').value.trim();
+    if (name === '') return $('guest').focus();
+    if (!chosen.some((one) => one.name === name)) chosen.push({ id: `guest:${name}`, name });
+    $('guest').value = '';
+    drawMembers();
+  };
+  $('plan').onsubmit = (event) => {
+    event.preventDefault();
+    if (chosen.length === 0) return void openpne.alert('当番をする人を選んでください。');
+    const every = $('every').value;
+    const data = { kind: 'plan', what: $('what').value.trim(), every, size: Number($('size').value), order: chosen, from: text(startOf(new Date(), every)) };
+    hold(event.submitter, async () => {
+      const before = plan();
+      await (before ? openpne.change(before.id, data) : openpne.add(data));
+      $('plan').hidden = true;
+      draw();
+    });
+  };
+
+  openpne.onChange((list) => { records = list; draw(); });
+  Promise.all([openpne.records(), openpne.people(), openpne.me()]).then((all) => { [records, people, me] = all; draw(); });
+</script>

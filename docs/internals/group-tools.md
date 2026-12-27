@@ -1,8 +1,11 @@
 # Tools placed in a group
 
-A member has the AI they use make a small program, one HTML page such as a duty roster, and places it in a group. Everyone in
-the group opens it and works on the same records. The screens call it a mini app (ミニアプリ), and the code a tool. Modern only. The site gives no AI anything: the member copies a request
-([`resources/tool-brief`](../../resources/tool-brief)) to their AI and pastes its answer back.
+A tool is a small program, one HTML page such as a duty roster, that a member places in a group. Everyone in the group opens it
+and works on the same records. The screens call it a mini app (ミニアプリ), and the code a tool. Modern only.
+
+OpenPNE ships samples to start from, and a member can change one or make their own. The site gives no AI anything: the member
+copies a request ([`resources/tool-brief`](../../resources/tool-brief)) to the AI they use and pastes its answer back. A page
+written by hand does as well.
 
 The person who placed a tool is taken to be hostile, and so is what their AI wrote after reading somebody else's text.
 
@@ -26,6 +29,18 @@ it, so it is changed and deleted from the list, and the form does not run it as 
 **Opening writes nothing.** The outer frame passes a write on only once somebody has pressed something in it
 (`navigator.userActivation` of a window the tool cannot reach). After that a tool can write what it likes in that member's name,
 in its own records only. So `by` says in whose browser it was written, not what they meant.
+
+## The samples
+
+`resources/mini-apps/<locale>` holds a page for each sample and `samples.json`: names, wishes to suggest when customizing, and
+made-up records for the preview, which keeps nothing. A locale without a folder has no samples, and adding goes straight to
+making one's own; only Japanese has them now. A sample runs in the same frames as any other tool, with no rights of its own.
+
+`is_as_shipped` is found by comparing the text with the file, never taken from the request. Only then is the line about
+passwords above the frame left out.
+
+A notice of changed records waits while the tool is still asking for its list. A tool draws in its listener, and before the
+list it does not have the members either.
 
 ## What a tool is told
 

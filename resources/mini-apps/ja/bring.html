@@ -1,0 +1,71 @@
+<style>
+  form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 16px; }
+  form label:first-child { flex: 1 1 160px; }
+  form input, form select { display: block; width: 100%; }
+  .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .row > div { min-width: 0; }
+  .row button { flex: none; }
+  .short { color: var(--destructive); font-weight: 700; }
+  .enough { color: var(--success); font-weight: 700; }
+  .drop { background: none; border: 0; padding: 4px 0; min-height: 32px; color: var(--muted-foreground); text-decoration: underline; font-size: 14px; }
+</style>
+
+<form id="form">
+  <label>必要なもの <input id="what" maxlength="60" required placeholder="例: ブルーシート"></label>
+  <label>人数 <select id="need"></select></label>
+  <button>追加</button>
+</form>
+<div id="list"></div>
+
+<script>
+  // 1件の記録が1つの持ち物: { what, need: 何人必要か, who: 持っていく人 [{ id, name }] }
+  const MOST_PEOPLE = 10;
+
+  const $ = (id) => document.getElementById(id);
+  function el(tag, props = {}, ...children) {
+    const made = Object.assign(document.createElement(tag), props);
+    made.append(...children);
+    return made;
+  }
+  // 保存が終わるまで、もう一度押せないようにする
+  async function hold(button, work) {
+    button.disabled = true;
+    try { await work(); } finally { button.disabled = false; }
+  }
+
+  let records = [], me;
+  function draw() {
+    const left = ({ data }) => Math.max(0, data.need - data.who.length);
+    // 足りないものを上に出す
+    const sorted = [...records.filter((one) => left(one) > 0), ...records.filter((one) => left(one) === 0)];
+    $('list').replaceChildren(...sorted.map((one) => {
+      const { id, data } = one, mine = data.who.some((person) => person.id === me.id);
+      return el('div', { className: 'row' },
+        el('div', {}, el('strong', { textContent: data.what }), ' ',
+          el('span', left(one) > 0 ? { className: 'short', textContent: `あと${left(one)}人` } : { className: 'enough', textContent: '揃いました' }),
+          el('div', { className: 'muted', textContent: data.who.length ? data.who.map((person) => person.name).join('、') : 'まだ誰も持っていきません' }),
+          el('button', { className: 'drop', textContent: 'この持ち物を消す', onclick: async ({ target }) => { if (await openpne.confirm(`「${data.what}」を消しますか？`)) hold(target, () => openpne.remove(id)); } })),
+        el('button', {
+          className: mine || left(one) === 0 ? 'secondary' : '', textContent: mine ? 'やめる' : '持っていく',
+          onclick: ({ target }) => hold(target, () => openpne.change(id, { ...data, who: mine ? data.who.filter((person) => person.id !== me.id) : [...data.who, { id: me.id, name: me.name }] })),
+        }));
+    }));
+    if (records.length === 0) $('list').append(el('p', { className: 'muted', textContent: '必要なものを入れると、持っていける人が手を挙げられます。' }));
+  }
+
+  for (let i = 1; i <= MOST_PEOPLE; i++) $('need').append(el('option', { value: String(i), textContent: `${i}人` }));
+  $('form').onsubmit = (event) => {
+    event.preventDefault();
+    const what = $('what').value.trim();
+    if (what === '') return;
+    hold(event.submitter, async () => {
+      await openpne.add({ what, need: Number($('need').value), who: [] });
+      $('what').value = '';
+      $('need').value = '1';
+      $('what').focus();
+    });
+  };
+
+  openpne.onChange((list) => { records = list; draw(); });
+  Promise.all([openpne.records(), openpne.me()]).then((all) => { [records, me] = all; draw(); });
+</script>

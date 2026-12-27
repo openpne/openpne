@@ -196,7 +196,7 @@ final class AiReach
             'group.edit', 'group.delete.show', 'group.join.show', 'group.quit.show', 'group.board_search.form', 'group.board_search.topics', 'group.board_search.events',
             'group.topics.new', 'group.topics.edit', 'group.topics.delete.show', 'group.topics.comment.delete.show',
             'group.events.new', 'group.events.edit', 'group.events.delete.show', 'group.events.comment.delete.show', 'group.events.calendar',
-            'group.tools.new', 'group.tools.edit', 'tool_frame',
+            'group.tools.new', 'group.tools.make', 'group.tools.sample', 'group.tools.edit', 'tool_frame',
             'group.talk.edit', 'group.talk.delete.show', 'group.talk.messages', 'group.talk.rows', 'group.talk.mention_candidates',
             'friend.link.show', 'friend.link.compat', 'friend.unlink.show', 'friend.manage',
             'message.chat.new', 'message.chat.messages', 'message.chat.withdrawn.messages',

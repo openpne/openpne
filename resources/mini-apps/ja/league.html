@@ -1,0 +1,179 @@
+<style>
+  .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .row > div { min-width: 0; }
+  .row button { flex: none; }
+  .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+  .score { display: flex; gap: 12px; margin: 12px 0; }
+  .score label { flex: 1; min-width: 0; }
+  .score input { display: block; width: 100%; font-size: 22px; text-align: center; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .guest { display: flex; gap: 8px; margin: 8px 0; }
+  .guest input { flex: 1; min-width: 0; }
+  .won { font-weight: 700; }
+  td.number, th.number { text-align: center; }
+</style>
+
+<div id="board"></div>
+
+<form id="scoring" hidden>
+  <h2>結果を入れる</h2>
+  <div class="score">
+    <label><span id="nameA"></span> <input id="scoreA" inputmode="numeric" maxlength="3" required></label>
+    <label><span id="nameB"></span> <input id="scoreB" inputmode="numeric" maxlength="3" required></label>
+  </div>
+  <div class="buttons"><button>保存</button><button type="button" class="secondary" id="scoreCancel">やめる</button><button type="button" class="danger" id="scoreClear">結果を消す</button></div>
+</form>
+
+<form id="joining" hidden>
+  <h2>出る人やチーム</h2>
+  <div id="members"></div>
+  <div class="guest"><input id="guest" maxlength="40" aria-label="ほかの人やチームの名前" placeholder="ほかの人やチームの名前"><button type="button" class="secondary" id="addGuest">入れる</button></div>
+  <div class="buttons"><button>決める</button><button type="button" class="secondary" id="joinCancel">やめる</button></div>
+</form>
+
+<script>
+  // 記録は2種類: 出る人 { kind: 'players', players: [{ id, name }] }、試合の結果 { kind: 'game', a, b, scoreA, scoreB }(a と b は出る人の id)
+  const $ = (id) => document.getElementById(id);
+  function el(tag, props = {}, ...children) {
+    const made = Object.assign(document.createElement(tag), props);
+    made.append(...children);
+    return made;
+  }
+  // 保存が終わるまで、もう一度押せないようにする
+  async function hold(button, work) {
+    button.disabled = true;
+    try { await work(); } finally { button.disabled = false; }
+  }
+
+  let records = [], people = [], chosen = [], scoring = null;
+  const joined = () => records.filter((one) => one.data.kind === 'players').at(-1);
+  const players = () => joined()?.data.players ?? [];
+  const nameOf = (one) => people.find((person) => person.id === one.id)?.name ?? one.name;
+  // 同じ2人なら、a と b がどちら向きでも同じ試合
+  const result = (a, b) => records.filter((one) => one.data.kind === 'game' && ((one.data.a === a.id && one.data.b === b.id) || (one.data.a === b.id && one.data.b === a.id))).at(-1);
+  function scores(a, b) {
+    const found = result(a, b);
+    if (!found) return null;
+    return found.data.a === a.id ? [found.data.scoreA, found.data.scoreB] : [found.data.scoreB, found.data.scoreA];
+  }
+
+  // 全員が続けて試合をしなくて済むように、回ごとに組み合わせる
+  function rounds() {
+    const list = [...players()];
+    if (list.length % 2) list.push(null);
+    const all = [];
+    for (let i = 0; i < list.length - 1; i++) {
+      all.push(Array.from({ length: list.length / 2 }, (_, j) => [list[j], list[list.length - 1 - j]]).filter(([a, b]) => a && b));
+      list.splice(1, 0, list.pop());
+    }
+    return all;
+  }
+  // 勝った数、得失点の差、取った点の順に並べる
+  function table() {
+    return players().map((one) => {
+      const line = { one, win: 0, lose: 0, draw: 0, diff: 0, got: 0 };
+      for (const other of players()) {
+        const score = other.id === one.id ? null : scores(one, other);
+        if (!score) continue;
+        line[score[0] > score[1] ? 'win' : score[0] < score[1] ? 'lose' : 'draw']++;
+        line.diff += score[0] - score[1];
+        line.got += score[0];
+      }
+      return line;
+    }).sort((a, b) => b.win - a.win || b.diff - a.diff || b.got - a.got);
+  }
+  const isLevel = (a, b) => a.win === b.win && a.diff === b.diff && a.got === b.got;
+
+  function draw() {
+    const board = $('board');
+    board.replaceChildren();
+    if (players().length < 2) {
+      if ($('joining').hidden) board.append(el('p', { textContent: '出る人を決めると、全員と1回ずつ当たる対戦表ができます。' }), el('button', { textContent: '出る人を決める', onclick: openJoining }));
+      return;
+    }
+    const lines = table();
+    const cell = (tag, textContent, className = 'number') => el(tag, { textContent, className });
+    board.append(el('h2', { textContent: '順位' }), el('table', {},
+      el('thead', {}, el('tr', {}, cell('th', '順位'), cell('th', '名前', ''), cell('th', '勝'), cell('th', '負'), cell('th', '分'), cell('th', '得失点'))),
+      el('tbody', {}, ...lines.map((line) => el('tr', {},
+        cell('td', String(lines.findIndex((other) => isLevel(other, line)) + 1)), cell('td', nameOf(line.one), ''),
+        cell('td', String(line.win)), cell('td', String(line.lose)), cell('td', String(line.draw)), cell('td', `${line.diff > 0 ? '+' : ''}${line.diff}`))))));
+    rounds().forEach((games, i) => {
+      board.append(el('h3', { textContent: `${i + 1}回戦` }), ...games.map(([a, b]) => {
+        const score = scores(a, b);
+        return el('div', { className: 'row' },
+          el('div', {}, el('span', { className: score && score[0] > score[1] ? 'won' : '', textContent: nameOf(a) }), score ? ` ${score[0]} - ${score[1]} ` : ' 対 ', el('span', { className: score && score[1] > score[0] ? 'won' : '', textContent: nameOf(b) })),
+          el('button', { className: score ? 'secondary' : '', textContent: score ? '直す' : '結果を入れる', onclick: () => openScoring(a, b) }));
+      }));
+    });
+    board.append(el('div', { className: 'buttons' }, el('button', { className: 'secondary', textContent: '出る人を変える', onclick: openJoining })));
+  }
+
+  function openScoring(a, b) {
+    scoring = [a, b];
+    const score = scores(a, b);
+    $('nameA').textContent = nameOf(a);
+    $('nameB').textContent = nameOf(b);
+    $('scoreA').value = score?.[0] ?? '';
+    $('scoreB').value = score?.[1] ?? '';
+    $('scoreClear').hidden = !score;
+    $('joining').hidden = true;
+    $('scoring').hidden = false;
+    $('scoring').scrollIntoView({ block: 'nearest' });
+    $('scoreA').focus();
+  }
+  $('scoreCancel').onclick = () => { $('scoring').hidden = true; };
+  $('scoreClear').onclick = async ({ target }) => {
+    if (await openpne.confirm('この試合の結果を消しますか？')) hold(target, async () => { await openpne.remove(result(...scoring).id); $('scoring').hidden = true; });
+  };
+  $('scoring').onsubmit = (event) => {
+    event.preventDefault();
+    const [scoreA, scoreB] = [$('scoreA'), $('scoreB')].map((input) => Number(input.value.normalize('NFKC')));
+    if (![scoreA, scoreB].every((one) => Number.isInteger(one) && one >= 0)) return void openpne.alert('点は数字で入れてください。');
+    hold(event.submitter, async () => {
+      const [a, b] = scoring, before = result(a, b), data = { kind: 'game', a: a.id, b: b.id, scoreA, scoreB };
+      await (before ? openpne.change(before.id, data) : openpne.add(data));
+      $('scoring').hidden = true;
+    });
+  };
+
+  function drawMembers() {
+    const list = [...people, ...chosen.filter((one) => !people.some((person) => person.id === one.id))];
+    $('members').replaceChildren(...list.map((person) => el('label', { className: 'check' }, el('input', {
+      type: 'checkbox', checked: chosen.some((one) => one.id === person.id),
+      onchange: (event) => {
+        chosen = chosen.filter((one) => one.id !== person.id);
+        if (event.target.checked) chosen.push({ id: person.id, name: person.name });
+      },
+    }), person.name)));
+  }
+  function openJoining() {
+    chosen = [...players()];
+    drawMembers();
+    $('scoring').hidden = true;
+    $('joining').hidden = false;
+    draw();
+    $('joining').scrollIntoView({ block: 'nearest' });
+  }
+  $('joinCancel').onclick = () => { $('joining').hidden = true; draw(); };
+  $('addGuest').onclick = () => {
+    const name = $('guest').value.trim();
+    if (name === '') return $('guest').focus();
+    if (!chosen.some((one) => one.name === name)) chosen.push({ id: `guest:${name}`, name });
+    $('guest').value = '';
+    drawMembers();
+  };
+  $('joining').onsubmit = (event) => {
+    event.preventDefault();
+    if (chosen.length < 2) return void openpne.alert('2人以上を選んでください。');
+    hold(event.submitter, async () => {
+      const before = joined(), data = { kind: 'players', players: chosen };
+      await (before ? openpne.change(before.id, data) : openpne.add(data));
+      $('joining').hidden = true;
+      draw();
+    });
+  };
+
+  openpne.onChange((list) => { records = list; draw(); });
+  Promise.all([openpne.records(), openpne.people()]).then((all) => { [records, people] = all; draw(); });
+</script>

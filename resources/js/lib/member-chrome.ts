@@ -586,6 +586,14 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
     'community/members': (props) => ({ mode: 'contextual', title: t('Members'), scope: groupScope(props, 'members') }),
     'group/tools/index': (props) => ({ mode: 'contextual', title: t('Mini apps'), scope: groupScope(props, 'tool') }),
     'group/tools/show': (props) => ({ scope: groupScope(props, 'tool') }),
+    'group/tools/choose': (props) => {
+        const { group } = props as unknown as { group: CommunityRef };
+        return { form: true, context: [...communityContext(group)!, { href: `/groups/${group.id}/tools`, label: t('Mini apps') }] };
+    },
+    'group/tools/sample': (props) => {
+        const { group } = props as unknown as { group: CommunityRef };
+        return { form: true, context: [...communityContext(group)!, { href: `/groups/${group.id}/tools`, label: t('Mini apps') }, { href: `/groups/${group.id}/tools/new`, label: t('Add a mini app') }] };
+    },
     'group/tools/form': (props) => {
         const { group, tool } = props as unknown as { group: CommunityRef; tool: { id: number; name: string } | null };
         const tools = [...communityContext(group)!, { href: `/groups/${group.id}/tools`, label: t('Mini apps') }];
