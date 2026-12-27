@@ -40,7 +40,7 @@ A search that found nothing, of members too, names the other tabs that do hold t
 ([`FoundElsewhere`](../../app/Features/Search/Queries/FoundElsewhere.php)), talk first: the search opens on diaries, and on a small site most of what is looked
 for was said in talk. Each kind is asked for one row out of one window, and none is begun after half a second, so on a
 large site some may go unnamed; the page therefore says where something is and never that a kind has nothing. Members, one short query, are always asked.
-The MCP tool answers the same in `foundIn`, without the members.
+The MCP tool answers the same in `foundIn`, without the members, and says in `tryNext` what to do: read on, look in those kinds, or for one word alone.
 
 ## One window per request
 

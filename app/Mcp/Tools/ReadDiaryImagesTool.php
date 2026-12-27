@@ -81,9 +81,9 @@ class ReadDiaryImagesTool extends DiaryTool
                 ->description('A comment of that entry, as read-diary reports it in comments[].id: its pictures rather than the entry\'s own. Omit it for the entry\'s.'),
             'size' => $this->sizeArgument($schema),
             'number' => $schema->integer()->min(1)
-                ->description('The pictures in one slot rather than all of them. On the entry it is the slot the picture was attached in, which nothing keeps to one picture; on a comment, whose pictures have no slots, it is their position in the comment, counting from 1. Omit it for every picture, which is also the way to learn the numbers and ids.'),
+                ->description('Only the pictures with this number in the answer. Omit it for all of them.'),
             'image_id' => $schema->integer()->min(1)
-                ->description('One picture exactly, by the id the answer reports beside its number; an id is an entry picture\'s or a comment picture\'s as the answer that reported it was, so pass the same comment_id with it.'),
+                ->description('Only the picture with this id in the answer, with the same comment_id.'),
         ];
     }
 }

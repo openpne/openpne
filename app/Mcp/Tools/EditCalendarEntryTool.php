@@ -29,7 +29,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('edit-calendar-entry')]
 #[Title('Change a calendar entry')]
-#[Description('Change an entry of a group\'s calendar, whoever added it: the calendar is the group\'s; or one of your own. It stays where it is: a group\'s does not become your own, nor the other way round. Send only what changes; the rest stays. Nobody is notified. Of an entry that repeats, all its days change, the past ones too, and a day taken out stays out where the new date or rhythm still comes to it. To change or move a single one of them, send only_day; to go on otherwise from some day, give this one a repeats_until and add another.')]
+#[Description('Change an entry of a group\'s calendar, whoever added it, or one of your own. Send only what changes. Nobody is notified. Of an entry that repeats, all its days change, the past ones too: for a single one, send only_day; to go on otherwise from some day, give this one a repeats_until and add another. To cancel one day, use skip-calendar-day.')]
 #[IsIdempotent]
 #[Writes]
 #[Spends(MemberBudget::Posting)]
@@ -74,7 +74,7 @@ class EditCalendarEntryTool extends GroupCalendarTool
     {
         return [
             'entry_id' => $schema->integer()->min(1)->required()->description('The entry, as list-calendar-entries reports it in entryId.'),
-            'only_day' => $schema->string()->description('Of an entry that repeats, the one day to change, as YYYY-MM-DD: one of its days in list-calendar-entries. The day is taken out and becomes an entry of its own with a new entryId, which is what is answered; the other days stay. Omitted, all days change.'),
+            'only_day' => $schema->string()->description('Of an entry that repeats, the one day to change, as YYYY-MM-DD: one of its days in list-calendar-entries. It becomes an entry of its own with a new entryId.'),
             ...self::entryArguments($schema, creating: false),
         ];
     }
