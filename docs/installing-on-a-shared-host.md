@@ -395,6 +395,11 @@ To ask an AI, or anyone else, give them the output of `php artisan openpne:repor
 - **Every page answers 500**: `php artisan openpne:check` says why where it can, and
   `site/storage/logs/` holds the error. A web PHP older than 8.5 is one cause: choose 8.5 or 8.6 in
   the control panel.
+- **Every page answers 404, while `/robots.txt` comes**: the web server does not apply `site/public/.htaccess`.
+  Some servers read it only when they start, and a new site waits for that restart: restart the web server where the
+  control panel can, or ask the host.
+- **Every picture sent is refused**: `openpne:check` says so where PHP has no directory to put an upload in. Set
+  `upload_tmp_dir` in the host's PHP settings.
 - **A command stops with `Killed`**: the host limits how long one may run. Run it again with `nice`
   in front (`nice php artisan openpne:setup`); setup goes on from where it stopped.
 - **Setup says setting up the database failed**: put right the cause it shows first and run it

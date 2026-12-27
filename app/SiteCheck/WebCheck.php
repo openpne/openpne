@@ -185,6 +185,8 @@ final class WebCheck
             // The words of vendor/composer/platform_check.php, which runs before the app can answer.
             str_contains($page->body, 'Composer detected issues in your platform') => Finding::fail('web.up', 'web_up_platform'),
             $page->status === null => Finding::fail('web.up', 'web_up_unreachable', ['reason' => $page->reason()]),
+            // public/ is served, so what is missing is the rule that sends the rest to index.php.
+            $page->status === 404 => Finding::fail('web.up', 'web_up_404', ['path' => $this->layout->public.'/.htaccess']),
             default => Finding::fail('web.up', 'web_up_status', ['status' => $page->status]),
         };
     }
@@ -246,6 +248,7 @@ final class WebCheck
                 ($data['gd_bundled'] ?? true) !== false,
             ),
             $this->upload((string) ($ini['upload_max_filesize'] ?? ''), (string) ($ini['post_max_size'] ?? '')),
+            ($data['stores_uploads'] ?? null) === false ? Finding::fail('web.upload_tmp', 'web_upload_tmp') : null,
             match (true) {
                 str_starts_with($sapi, 'cgi') && ($ini['opcache.file_cache'] ?? '') === '' => Finding::warn('web.opcache', 'web_cgi_opcache', ['sapi' => $sapi]),
                 ! filter_var($ini['opcache.enable'] ?? true, FILTER_VALIDATE_BOOLEAN) => Finding::warn('web.opcache', 'web_opcache_off'),

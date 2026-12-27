@@ -960,6 +960,20 @@ class CheckCommandTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_a_web_php_with_nowhere_to_put_an_upload_fails(): void
+    {
+        $this->installEnv();
+        $this->fakeHost(['php' => ['stores_uploads' => false]]);
+        $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
+            ->expectsOutputToContain('[FAIL] The web\'s PHP has no directory to put an upload in')
+            ->assertFailed();
+
+        $this->fakeHost(['php' => ['stores_uploads' => null]]);
+        $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
+            ->doesntExpectOutputToContain('[FAIL]')
+            ->assertSuccessful();
+    }
+
     public function test_the_web_heading_does_not_repeat_a_url_with_a_user_in_it(): void
     {
         $this->installEnv();
@@ -1051,6 +1065,11 @@ class CheckCommandTest extends TestCase
         $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
             ->expectsOutputToContain('[FAIL] /up came back as the source of index.php')
             ->expectsOutputToContain('[FAIL] PHP is not run for .php files')
+            ->assertFailed();
+
+        $this->fakeHost(['up' => [404, 'Not Found']]);
+        $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
+            ->expectsOutputToContain('[FAIL] /up answers 404: the web server does not apply the rules in '.$this->layout->public.'/.htaccess')
             ->assertFailed();
 
         // A warning printed before the answer is PHP that ran, not its source come back.
@@ -1258,6 +1277,14 @@ class CheckCommandTest extends TestCase
         $this->assertSame(defined('GD_BUNDLED') ? (bool) constant('GD_BUNDLED') : null, $answer['gd_bundled']);
         $this->assertTrue($answer['wrote']);
         $this->assertFileExists($owner);
+        $this->assertTrue($answer['stores_uploads']);
+        $this->assertFileDoesNotExist(sys_get_temp_dir().'/probe.owner.upload');
+
+        $here = ['-d', 'open_basedir='.$this->layout->base, '-d', 'sys_temp_dir=/nowhere'];
+        $storesUploads = fn (string ...$ini): ?bool => json_decode($this->runProbe($probe, $token, [...$here, ...$ini])[1], true)['stores_uploads'];
+        $this->assertFalse($storesUploads());
+        $this->assertTrue($storesUploads('-d', 'upload_tmp_dir='.$this->layout->storage));
+        $this->assertNull($storesUploads('-d', 'upload_tmp_dir=/tmp'), 'PHP itself may use it, and a script cannot see it');
     }
 
     public function test_the_probe_carries_a_path_with_quotes_intact(): void
@@ -1354,10 +1381,13 @@ class CheckCommandTest extends TestCase
         $this->app->instance(MaintenanceMode::class, $mode);
     }
 
-    /** @return array{string, string} the status and the body */
-    private function runProbe(string $probe, string $token): array
+    /**
+     * @param  list<string>  $options
+     * @return array{string, string} the status and the body
+     */
+    private function runProbe(string $probe, string $token, array $options = []): array
     {
-        $process = new SymfonyProcess([PHP_BINARY, '-r',
+        $process = new SymfonyProcess([PHP_BINARY, ...$options, '-r',
             '$_SERVER["HTTP_X_OPENPNE_CHECK"] = $argv[1]; register_shutdown_function(function () { fwrite(STDERR, (string) http_response_code()); }); include $argv[2];',
             '--', $token, $probe]);
         $process->mustRun();
@@ -1447,7 +1477,7 @@ class CheckCommandTest extends TestCase
             return Http::response('', 404);
         }
 
-        $php += ['version' => '8.5.0', 'sapi' => 'fpm-fcgi', 'missing' => [], 'extra' => [], 'ini' => [], 'gd_bundled' => true, 'wrote' => true, 'proxy_headers' => [], 'peer' => '127.0.0.1', 'prefix' => '', 'mail_enabled' => null];
+        $php += ['version' => '8.5.0', 'sapi' => 'fpm-fcgi', 'missing' => [], 'extra' => [], 'ini' => [], 'gd_bundled' => true, 'wrote' => true, 'stores_uploads' => true, 'proxy_headers' => [], 'peer' => '127.0.0.1', 'prefix' => '', 'mail_enabled' => null];
         if ($php['wrote'] === 'another user') {
             // fileowner() follows the link to root's directory, and unlink() removes the link alone.
             symlink('/', $owner[1]);
@@ -1464,6 +1494,7 @@ class CheckCommandTest extends TestCase
             'ini' => $php['ini'] + ['memory_limit' => '256M', 'upload_max_filesize' => '16M', 'post_max_size' => '32M', 'max_execution_time' => '30', 'opcache.enable' => '1', 'opcache.file_cache' => ''],
             'gd_bundled' => $php['gd_bundled'],
             'wrote' => (bool) $php['wrote'],
+            'stores_uploads' => $php['stores_uploads'],
             'proxy_headers' => $php['proxy_headers'],
             'peer' => $php['peer'],
         ]), 200);

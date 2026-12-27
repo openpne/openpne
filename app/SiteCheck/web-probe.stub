@@ -18,6 +18,21 @@ foreach (array('memory_limit', 'upload_max_filesize', 'post_max_size', 'max_exec
     $ini[$name] = $value === false ? null : (string) $value;
 }
 
+// Where an upload can be put, as PHP looks for it: upload_tmp_dir, then the system's. The first need not be inside
+// open_basedir for PHP itself, so there this script cannot tell.
+$uploadDir = (string) ini_get('upload_tmp_dir');
+$storesUploads = null;
+foreach (array_filter(array($uploadDir, sys_get_temp_dir())) as $dir) {
+    $file = $dir . '/' . basename($ownerFile) . '.upload';
+    if (@file_put_contents($file, 'x') === 1) {
+        $storesUploads = true;
+    }
+    @unlink($file);
+}
+if ($storesUploads === null && ($uploadDir === '' || (string) ini_get('open_basedir') === '')) {
+    $storesUploads = false;
+}
+
 $proxyHeaders = array();
 $names = array(
     'HTTP_X_FORWARDED_FOR' => 'X-Forwarded-For',
@@ -50,6 +65,7 @@ echo json_encode(array(
     'ini' => $ini,
     'gd_bundled' => defined('GD_BUNDLED') ? (bool) constant('GD_BUNDLED') : null,
     'wrote' => $wrote,
+    'stores_uploads' => $storesUploads,
     'mail_enabled' => $mail,
     'proxy_headers' => $proxyHeaders,
     'peer' => isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : null,
