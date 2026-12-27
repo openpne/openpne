@@ -64,7 +64,7 @@ final class EventStoryCandidates implements StoryCandidates
     }
 
     /** @return Builder<GroupEvent> */
-    private function readableByEveryMember(): Builder
+    public function readableByEveryMember(): Builder
     {
         return GroupEvent::query()
             // A scalar read, not whereHas: MySQL flattens that into a join led by `groups`, and recent()

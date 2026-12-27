@@ -325,6 +325,36 @@ imported with its year withheld ([member-profile.md](member-profile.md#storage-m
 profile and is not listed. Every member's birthday is looked at on each visit, in an index that holds
 all the date and the visibility need; the member's own row is read only for those born that day.
 
+## The year in review
+
+`/home/{y}` tells a whole year on one page, January first: up to three posts of each month
+([`YearReview`](../../app/Features/Home/Queries/YearReview.php)), a diary, a topic, an event on the day it was held, or a
+timeline post with a picture or an answer. The page of a year opens on December 26 and stays. The front page leads there
+from that day to January 7, above the band and without a card around it, as it is no standing part of the page. A year with
+fewer than three posts is not led to. Leaving its block out in the look editor turns the whole of it off: the page is not
+found, its links are drawn as no card, nothing is chosen, and the members' setting is not there.
+
+**The same for everybody.** Which posts they are is chosen once a day, and once a month for a year that is over, and
+kept in the cache. A post with a picture goes first, then the most answered: answers alone would favour the saddest news a
+community has had. Every member's first goes before anybody's second. Any page but the review itself leaves the choice to
+after its answer and does without until then, since a large site takes seconds to go through a year.
+
+**What may be there is less than what may be read.** It is open to every member, as a story of an issue is, and its
+author is still a member, is no AI account, may sign in, and has not turned it off in the settings. It is left out for a
+reader when either of the two blocks the other, on a board too, where a block otherwise hides nothing. All of this is
+asked at every reading, and the next post of the month takes the place: a dozen of each month are kept, picked by the same
+turns, so that they are of as many members as there are.
+
+The author and an administrator can take a post off for everyone on the page itself (`look_back_omissions`); the post is
+untouched. It stays in the choice, and the page is sent it for those two alone, to be put back. The counts at the top are of
+what every member may read.
+
+**Thoughts on it are ordinary posts that quote it.** The page and each month lead to writing a diary, a timeline post or a
+talk message that starts with the link, `/home/{y}` or `/home/{y}?month={m}`, passed as `quote` and accepted in that shape
+alone. The link is drawn as an [internal card](link-cards.md#links-to-this-site-are-never-fetched), which has no
+record: `internal_record_id` is `year * 100 + month`, and what it says is the reader's own view of the review. The cards of a
+page read a year once, however many of its months they name.
+
 ## The month page
 
 `/home/{y}/{m}` draws one month of issues, newest first: each day as its date and the first few

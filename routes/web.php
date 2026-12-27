@@ -58,6 +58,7 @@ use App\Features\GroupTopic\GroupTopicReactionController;
 use App\Features\Home\FirstStepsController;
 use App\Features\Home\HomeController;
 use App\Features\Home\HomeIssueController;
+use App\Features\Home\LookBackController;
 use App\Features\Home\UnreadCountsController;
 use App\Features\Member\ClassicAdminBarController;
 use App\Features\Member\EmailChangeLinkController;
@@ -612,6 +613,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // (docs/internals/home-issues.md).
     Route::get('/home/issues', [HomeIssueController::class, 'index'])->name('home.issues');
     Route::get('/home/latest', [HomeController::class, 'latest'])->name('home.latest');
+    Route::post('/home/look-back/{type}/{id}/omit', [LookBackController::class, 'omit'])->whereNumber('id')->name('home.look_back.omit');
+    Route::post('/home/look-back/{type}/{id}/restore', [LookBackController::class, 'restore'])->whereNumber('id')->name('home.look_back.restore');
+    Route::get('/home/{year}', [HomeIssueController::class, 'year'])
+        ->where('year', '[12][0-9]{3}')
+        ->name('home.year');
     Route::get('/home/{year}/{month}', [HomeIssueController::class, 'month'])
         ->where(['year' => '[12][0-9]{3}', 'month' => '0?[1-9]|1[0-2]'])
         ->name('home.month');
@@ -826,6 +832,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/member/config/profile-visibility', [MemberConfigController::class, 'updateProfileVisibility'])->name('member.config.profile_visibility');
     Route::post('/member/config/surface', [MemberConfigController::class, 'updateSurface'])->name('member.config.surface');
     Route::post('/member/config/autoplay', [MemberConfigController::class, 'updateAutoplayAnimations'])->name('member.config.autoplay');
+    Route::post('/member/config/look-back', [MemberConfigController::class, 'updateLookBack'])->name('member.config.look_back');
     Route::post('/member/config/admin-bar/hide', [ClassicAdminBarController::class, 'hide'])->name('member.config.admin_bar.hide');
     Route::post('/member/config/admin-bar/show', [ClassicAdminBarController::class, 'show'])->name('member.config.admin_bar.show');
     // Unthrottled and bodyless, like /compose/editor: the first-use hint, dismissed once per member.

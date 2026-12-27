@@ -128,6 +128,7 @@ final class AiReach
      */
     public const MISSING = [
         'home.issues' => 'which days have an issue of the front page: read-front-page goes from one to the one before',
+        'home.year' => 'the posts of a year, month by month: each is open to the tool of its kind',
         'home.month' => 'the issues of a month in one list',
         'diary.comment.history' => 'the diaries the caller commented on',
         'timeline.friend' => 'the posts of friends alone, which list-timeline-posts mixes with everyone\'s',
@@ -168,6 +169,8 @@ final class AiReach
             // The member's own page and settings.
             'member.profile.edit', 'member.profile.update', 'member.avatar.*', 'member.cover.*', 'member.config*', 'compose.editor', 'locale.switch',
             'group.talk.notify', 'push.subscriptions.*', 'linkCard.visibility',
+            // Taking one's old post off the front page.
+            'home.look_back.*',
             // A member's own box of files, handed out by address.
             'upload_file.*',
         ]],

@@ -70,6 +70,7 @@ export function ChatComposer({
     takesPoll = false,
     onPutBack,
     above,
+    initialBody = '',
     field,
 }: {
     /** `sticker` is the look the body is sent in, or names a picture (pictureToken); without one it is ordinary words. */
@@ -86,6 +87,8 @@ export function ChatComposer({
     onPutBack?: (offset: number) => void;
     /** Between the refusal and the attachments. */
     above?: ReactNode;
+    /** What the field holds at first. */
+    initialBody?: string;
     /** With no HTML maxlength: it counts UTF-16 units while the server's cap counts code points, so it would cut astral-heavy text off early. */
     field: (body: string, setBody: (body: string) => void) => ReactNode;
 }) {
@@ -93,7 +96,7 @@ export function ChatComposer({
     const upload = useImageUpload();
     const form = useComposerEngaged();
     useFootKept(form);
-    const [body, setBody] = useState('');
+    const [body, setBody] = useState(initialBody);
     const [images, setImages] = useState<File[]>([]);
     const [previews, setPreviews] = useState<string[]>([]);
     const [poll, setPoll] = useState<PollDraft | null>(null);
@@ -108,7 +111,7 @@ export function ChatComposer({
     // Stands until the field is written in: whichever was touched last, a word or the field, is what the looks show.
     const [picked, setPicked] = useState<string | null>(null);
     // What was used last: the field, or the buttons before it.
-    const [writing, setWriting] = useState(false);
+    const [writing, setWriting] = useState(initialBody !== '');
     const [inField, setInField] = useState(false);
     const panelId = useId();
     const panelButton = useRef<HTMLButtonElement>(null);
@@ -198,7 +201,8 @@ export function ChatComposer({
     const dragging = useDropTarget(form, { onFiles: add, enabled: !sending && images.length < MAX_POST_IMAGES, paste: true });
 
     const nothingToSend = body.trim() === '' && images.length === 0 && poll === null;
-    useUnsavedGuard(sending || !nothingToSend);
+    const untouched = body === initialBody && images.length === 0 && poll === null;
+    useUnsavedGuard(sending || !(nothingToSend || untouched));
 
     const putBack = (unsent: string) => {
         const field = form.current?.querySelector('textarea');
