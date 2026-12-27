@@ -46,6 +46,7 @@ class GroupTalkSearchController extends Controller
             $before,
             StreamRequest::rows($request, SearchGroupMessages::PER_PAGE),
             fn (?StreamCursor $from, int $rows): SearchPage => $query($group, $terms, $from, perPage: $rows),
+            held: StreamRequest::held($request),
         );
 
         return Inertia::render('group/talk/search', [

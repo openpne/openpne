@@ -125,13 +125,14 @@ export function installHttpExceptionHandling(): () => void {
         event.preventDefault();
         raiseHttpFailure(event.detail.response.status);
     });
-    // It was said of a page that is gone from the screen.
+    const forget = () => window.clearTimeout(unanswered);
+    // It is about a page that is gone from the screen.
     const offNavigate = router.on('navigate', () => {
+        forget();
         if (current !== null) {
             dismissHttpFailure();
         }
     });
-    const forget = () => window.clearTimeout(unanswered);
     window.addEventListener('pagehide', forget);
 
     return () => {

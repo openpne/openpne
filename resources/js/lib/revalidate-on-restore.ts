@@ -63,7 +63,7 @@ export interface RestoreReload {
 }
 
 interface RevalidateRouter {
-    on(type: 'navigate', callback: (event: { detail: { page: RevalidatedPage } }) => void): () => void;
+    on(type: 'navigate' | 'success', callback: (event: { detail: { page: RevalidatedPage } }) => void): () => void;
     reload(options: RestoreReload): void;
 }
 
@@ -130,5 +130,9 @@ export function installRevalidateOnRestore(router: RevalidateRouter): void {
     router.on('navigate', (event) => {
         page = event.detail.page;
         revalidator.handleNavigate();
+    });
+    // "Load more" adds rows without a navigate, and a browser that kept the page whole restores it without one too.
+    router.on('success', (event) => {
+        page = event.detail.page;
     });
 }

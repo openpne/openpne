@@ -25,11 +25,13 @@ final class StreamRequest
     /** As many rows as the reader had open, so that Back does not shorten the list under them; a page further down is a page. */
     public static function rows(Request $request, int $perPage): int
     {
-        if (self::before($request) !== null) {
-            return $perPage;
-        }
+        return max($perPage, self::held($request));
+    }
 
-        return max($perPage, min((int) $request->header(self::HELD_ROWS), self::MOST_HELD_ROWS));
+    /** The rows a restored page held; 0 for any other request. */
+    public static function held(Request $request): int
+    {
+        return $request->query(self::PARAM) === null ? max(0, min((int) $request->header(self::HELD_ROWS), self::MOST_HELD_ROWS)) : 0;
     }
 
     /** A bookmarked `?page=N` from before the list became a stream is sent on without `page`; `?page=1` is left alone. */

@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dismissHttpFailure, installHttpExceptionHandling, raiseHttpFailure, useHttpFailure } from '@/lib/http-exception';
+import { dismissHttpFailure, installHttpExceptionHandling, raiseHttpFailure, raiseUnanswered, useHttpFailure } from '@/lib/http-exception';
 
 function fire(status: number, headers: Record<string, string> = {}): CustomEvent {
     const event = new CustomEvent('inertia:httpException', { cancelable: true, detail: { response: { status, data: '', headers } } });
@@ -53,6 +53,19 @@ describe('installHttpExceptionHandling', () => {
         });
         act(() => {
             document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: {} } }));
+        });
+
+        expect(result.current).toBeNull();
+    });
+
+    it('nor is a lost connection, whose word comes a second late', () => {
+        vi.useFakeTimers();
+        off = installHttpExceptionHandling();
+        const { result } = renderHook(() => useHttpFailure());
+        raiseUnanswered();
+        document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: {} } }));
+        act(() => {
+            vi.advanceTimersByTime(5000);
         });
 
         expect(result.current).toBeNull();

@@ -64,9 +64,9 @@ class SearchEntries
      * @param  non-empty-list<string>  $terms
      * @return SearchPage<Model>
      */
-    public function readOn(Member $viewer, SearchKind $kind, array $terms, ?StreamCursor $before, int $perPage = self::PER_PAGE): SearchPage
+    public function readOn(Member $viewer, SearchKind $kind, array $terms, ?StreamCursor $before, int $held = 0): SearchPage
     {
-        return ReadOn::from($before, $perPage, fn (?StreamCursor $from, int $rows): SearchPage => $this($viewer, $kind, $terms, $from, perPage: $rows));
+        return ReadOn::from($before, max(self::PER_PAGE, $held), fn (?StreamCursor $from, int $rows): SearchPage => $this($viewer, $kind, $terms, $from, perPage: $rows), held: $held);
     }
 
     private static function timeColumn(SearchKind $kind): string
