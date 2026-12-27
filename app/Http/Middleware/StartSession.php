@@ -113,6 +113,9 @@ class StartSession extends FrameworkStartSession
         if (! Auth::guard('member')->check()) {
             GuestFlashLimit::apply($request->session());
         }
+        if (self::isBesideThePage($request)) {
+            $request->session()->reflash();
+        }
 
         parent::saveSession($request);
     }
@@ -136,6 +139,19 @@ class StartSession extends FrameworkStartSession
         $switches = $response->headers->get('Referrer-Policy') === 'no-referrer' ? 0 : substr_count($html, ' data-language-switch>');
 
         return substr_count($html, 'name="_token"') <= $switches;
+    }
+
+    /**
+     * A request a page makes in the background, or for a part of it. What is flashed for the next page (the errors of
+     * a refused form, "Saved") has to outlive it: it may run between the form's answer and the page that answer leads
+     * to (docs/internals/sessions.md, "What is flashed for the next page").
+     */
+    public static function isBesideThePage(Request $request): bool
+    {
+        return ! $request->hasHeader('X-Inertia')
+            && ($request->ajax()
+                || $request->wantsJson()
+                || ! in_array($request->headers->get('Sec-Fetch-Dest'), [null, 'document', 'empty'], true));
     }
 
     public static function isPageNavigation(Request $request): bool
