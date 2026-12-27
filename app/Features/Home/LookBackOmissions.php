@@ -36,12 +36,21 @@ final class LookBackOmissions
         DB::table(self::TABLE)->where('source_type', $source->type)->where('source_id', $source->id)->delete();
     }
 
-    /** @param  string  $idColumn  qualified id column on the query's table */
-    public static function exclude(Builder $query, string $sourceType, string $idColumn): void
+    /**
+     * @param  array<string, list<int>>  $ids  by source type
+     * @return array<string, true> those of them taken off, as `type:id`
+     */
+    public static function among(array $ids): array
     {
-        $query->whereNotExists(fn (Builder $sub) => $sub->select(DB::raw(1))
-            ->from(self::TABLE)
-            ->where('source_type', $sourceType)
-            ->whereColumn('source_id', $idColumn));
+        if ($ids === []) {
+            return [];
+        }
+
+        $query = DB::table(self::TABLE);
+        foreach ($ids as $type => $of) {
+            $query->orWhere(fn (Builder $q) => $q->where('source_type', $type)->whereIn('source_id', $of));
+        }
+
+        return $query->get()->mapWithKeys(fn (object $row): array => [new SourceRef($row->source_type, (int) $row->source_id)->key() => true])->all();
     }
 }

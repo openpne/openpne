@@ -54,7 +54,8 @@ export default function HomeYear() {
                 </dl>
             </div>
 
-            {months.map(({ month, stories }) => (
+            {/* One taken off is met while choosing alone, and with it a month that has no other. */}
+            {months.filter(({ stories }) => choosing || stories.some((story) => !story.omitted)).map(({ month, stories }) => (
                 <section key={month} id={`month-${month}`} className="scroll-mt-20 space-y-1">
                     <div className="flex items-center justify-between gap-2 px-1">
                         <Heading as="h2" variant="group">
@@ -64,7 +65,7 @@ export default function HomeYear() {
                     </div>
                     <Card>
                         <List>
-                            {stories.map((story) => (
+                            {stories.filter((story) => choosing || !story.omitted).map((story) => (
                                 <Entry key={`${story.source}-${story.id}`} story={story} choosing={choosing} />
                             ))}
                         </List>
@@ -92,7 +93,7 @@ export default function HomeYear() {
 function Entry({ story, choosing }: { story: YearStory; choosing: boolean }) {
     const t = useT();
     const { civilMonthDay } = useDateFormat();
-    const [omitted, setOmitted] = useState(false);
+    const [omitted, setOmitted] = useState(story.omitted);
     const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle');
     const name = story.author?.name ?? t('%Withdrawn_member%');
     const wide = story.leads && story.image !== null;

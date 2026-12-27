@@ -12,6 +12,7 @@ use App\Features\Home\HomeIssueSection;
 use App\Features\Home\LookBackOmissions;
 use App\Features\Home\Serializers\HomeIssueSerializer;
 use App\Files\PostAttachments;
+use App\Models\Diary;
 use App\Models\File;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -22,9 +23,11 @@ use App\Support\Feature;
 use App\Support\LookBackPosts;
 use App\Support\ModernHome;
 use App\Support\PreferenceKey;
+use App\Support\SurfaceResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -44,12 +47,12 @@ final class YearReview
     private const SHOWN = 3;
 
     /** More than are shown, so that one left out for a reader has another in its place. */
-    private const KEPT = 8;
+    private const KEPT = 12;
 
     /** Fewer in the whole year make no review worth leading to. */
     private const FEWEST = 3;
 
-    /** @var array<string, array{title: string, description: string|null, image: File|null}> */
+    /** @var array<string, array<int, list<HydratedItem>>> */
     private array $quoted = [];
 
     /** @var list<StoryCandidates> */
@@ -81,16 +84,12 @@ final class YearReview
         if ($choice === null) {
             return null;
         }
-        if (array_sum(array_map('count', $choice['months'])) < self::FEWEST) {
-            return null;
-        }
+        $months = $this->shown($viewer, $choice['months']);
 
-        $items = $this->items($viewer, array_map(fn (array $refs): array => array_slice($refs, 0, 2), $choice['months']), 1);
-
-        return $items === [] ? null : [
+        return array_sum(array_map(count(...), $months)) < self::FEWEST ? null : [
             'year' => $year,
             'href' => "/home/$year",
-            'images' => array_values(array_filter(array_map(fn (array $month): ?array => HomeIssueSerializer::storyOf($month[0])['image'], $items))),
+            'images' => array_values(array_filter(array_map(fn (array $month): ?array => HomeIssueSerializer::storyOf($month[0])['image'], $months))),
         ];
     }
 
@@ -102,51 +101,71 @@ final class YearReview
         }
 
         $choice = $this->chosen($year, $now);
-        $items = $this->items($viewer, $choice['months'], self::SHOWN);
+        [$items, $omitted] = $this->items($viewer, $choice['months'], putBack: true);
         $months = [];
-        foreach ($items as $month => $stories) {
-            $stories = array_map(fn (HydratedItem $item): array => $this->story($viewer, $item), $stories);
+        foreach ($items as $month => $all) {
             // The first in rank leads by its size; the reading order is the calendar's.
-            $stories[0]['leads'] = true;
+            $first = array_key_first(array_diff_key($all, $omitted));
+            $stories = [];
+            foreach ($all as $ref => $item) {
+                $stories[] = $this->story($viewer, $item, leads: $ref === $first, omitted: isset($omitted[$ref]));
+            }
             usort($stories, fn (array $a, array $b): int => $a['day'] <=> $b['day']);
-            $months[] = ['month' => $month, 'stories' => $stories];
+            if ($stories !== []) {
+                $months[] = ['month' => $month, 'stories' => $stories];
+            }
         }
 
-        return $months === [] ? null : ['year' => $year, 'counts' => $choice['counts'], 'months' => $months];
+        return $months === [] ? null : ['year' => $year, 'counts' => $this->countsNow($choice['counts']), 'months' => $months];
     }
 
     /**
-     * What a link to the review says, `$month` 0 for the whole year; null where the page itself is not open.
+     * What a link to the review says, `$month` 0 for the whole year; null where the page itself has nothing to open, or where the
+     * choice is still to be made.
      *
      * @return array{title: string, description: string|null, image: File|null}|null
      */
     public function quoted(Member $viewer, int $year, int $month, CarbonImmutable $now): ?array
     {
-        if ($year >= $now->year && ! self::open($year, $now)) {
+        if (! SurfaceResolver::modernAvailable() || ($year >= $now->year && ! self::open($year, $now))) {
             return null;
         }
 
-        // A page of a conversation can hold many links to the same year.
-        return $this->quoted["{$viewer->getKey()}:$year:$month"] ??= (function () use ($viewer, $year, $month, $now): array {
-            $months = $this->ready($year, $now)['months'] ?? [];
-            $items = array_merge(...array_values($this->items(
-                $viewer,
-                $month === 0 ? array_map(fn (array $refs): array => array_slice($refs, 0, 1), $months) : array_intersect_key($months, [$month => true]),
-                self::SHOWN,
-            )));
-            $pictures = array_filter(array_map(
-                fn (HydratedItem $item): ?File => PostAttachments::partition($item->source->getRelationValue('images'))['images']->first()?->file,
-                $items,
-            ));
+        // A page of a conversation can hold links to every month of a year.
+        $months = $this->quoted["{$viewer->getKey()}:$year"] ??= $this->shown($viewer, $this->ready($year, $now)['months'] ?? []);
+        if ($months === []) {
+            return null;
+        }
 
-            return [
-                'title' => $month === 0
-                    ? __('Looking back on :year', ['year' => $year])
-                    : __('Looking back on :month', ['month' => CarbonImmutable::create($year, $month)->locale(app()->getLocale())->isoFormat(app()->getLocale() === 'ja' ? 'YYYY年M月' : 'MMMM YYYY')]),
-                'description' => $month === 0 || $items === [] ? null : implode(' / ', array_map(fn (HydratedItem $item): string => HomeIssueSerializer::storyOf($item)['headline'], $items)),
-                'image' => array_first($pictures),
-            ];
-        })();
+        $items = $month === 0 ? array_merge(...array_map(fn (array $of): array => array_slice($of, 0, 1), array_values($months))) : ($months[$month] ?? []);
+        $pictures = array_filter(array_map(
+            fn (HydratedItem $item): ?File => PostAttachments::partition($item->source->getRelationValue('images'))['images']->first()?->file,
+            $items,
+        ));
+        $japanese = app()->getLocale() === 'ja';
+
+        return [
+            'title' => $month === 0
+                ? __('Looking back on :year', ['year' => $year])
+                : __('Looking back on :month', ['month' => CarbonImmutable::create($year, $month)->locale(app()->getLocale())->isoFormat($japanese ? 'YYYY年M月' : 'MMMM YYYY')]),
+            'description' => $month === 0 || $items === [] ? null : implode(' / ', array_map(fn (HydratedItem $item): string => HomeIssueSerializer::storyOf($item)['headline'], $items)),
+            'image' => array_first($pictures),
+        ];
+    }
+
+    /**
+     * Without the feature, its count goes too, however long ago the choice was made.
+     *
+     * @param  array{diaries: int, events: int, newMembers: int, newGroups: int}  $counts
+     * @return array{diaries: int, events: int, newMembers: int, newGroups: int}
+     */
+    private function countsNow(array $counts): array
+    {
+        return [
+            ...$counts,
+            ...(Feature::Diary->enabled() ? [] : ['diaries' => 0]),
+            ...(Feature::Group->enabled() ? [] : ['events' => 0, 'newGroups' => 0]),
+        ];
     }
 
     /**
@@ -200,7 +219,7 @@ final class YearReview
     {
         $from = $now->setDate($year, 1, 1)->startOfDay();
         $until = $from->addYear()->min($now->addDay()->startOfDay());
-        $kinds = array_filter($this->kinds, fn (StoryCandidates $kind): bool => HomeIssueSection::Stories->unit($kind->alias())?->enabled() ?? true);
+        $kinds = $this->enabledKinds();
 
         $months = [];
         for ($start = $from; $start < $until; $start = $start->addMonth()) {
@@ -208,7 +227,7 @@ final class YearReview
             foreach ($kinds as $kind) {
                 foreach ($this->bestOf($kind, $start, $start->addMonth()->min($until)) as $row) {
                     // A picture says the most at a glance. Answers alone would favour the saddest news a community has had.
-                    $rows[] = [(int) $row->getAttribute('pictures_count') > 0, (int) $row->getAttribute('comments_count') + (int) $row->getAttribute('replies_count'), $row];
+                    $rows[] = [(int) $row->pictures_count > 0, (int) $row->answers, (int) $row->member_id, new SourceRef($kind->alias(), (int) $row->id)->key()];
                 }
             }
             usort($rows, fn (array $a, array $b): int => [$b[0], $b[1]] <=> [$a[0], $a[1]]);
@@ -216,10 +235,9 @@ final class YearReview
             // Everybody's first before anybody's second, so that a month is not one member's.
             $turn = [];
             $refs = [];
-            foreach ($rows as $n => [, , $row]) {
-                $author = (int) $row->getAttribute('member_id');
+            foreach ($rows as $n => [, , $author, $ref]) {
                 $turn[$author] = ($turn[$author] ?? 0) + 1;
-                $refs[] = [$turn[$author], $n, SourceRef::of($row)->key()];
+                $refs[] = [$turn[$author], $n, $ref];
             }
             sort($refs);
             if ($refs !== []) {
@@ -230,24 +248,45 @@ final class YearReview
         [$diaries, $events] = $this->kinds;
 
         return ['months' => $months, 'counts' => [
-            'diaries' => Feature::Diary->enabled() ? self::within($diaries->readableByEveryMember(), $from, $until)->toBase()->getCountForPagination() : 0,
-            'events' => Feature::Group->enabled() ? self::within($events->readableByEveryMember(), $from, $until)->toBase()->getCountForPagination() : 0,
+            'diaries' => self::within($diaries->readableByEveryMember(), $from, $until)->toBase()->getCountForPagination(),
+            'events' => self::within($events->readableByEveryMember(), $from, $until)->toBase()->getCountForPagination(),
             'newMembers' => Member::query()->whereNull('owner_member_id')->where('created_at', '>=', $from)->where('created_at', '<', $until)->count(),
-            'newGroups' => Feature::Group->enabled() ? Group::query()->where('created_at', '>=', $from)->where('created_at', '<', $until)->count() : 0,
+            'newGroups' => Group::query()->where('created_at', '>=', $from)->where('created_at', '<', $until)->count(),
         ]];
     }
 
-    /** @return iterable<Model> */
-    private function bestOf(StoryCandidates $kind, CarbonImmutable $from, CarbonImmutable $until): iterable
+    /**
+     * Ranked with every member's best first already here: cut by rank alone, one member's many pictures would leave no room for anyone else.
+     *
+     * @return Collection<int, object{id: int, member_id: int, pictures_count: int, answers: int}>
+     */
+    private function bestOf(StoryCandidates $kind, CarbonImmutable $from, CarbonImmutable $until): Collection
     {
-        $query = $this->eligible($kind)->withCount('pictures');
+        $query = self::within($this->eligible($kind), $from, $until);
         $model = $query->getModel();
+        if (! $model instanceof Diary) {
+            $query->withCount('pictures');
+        }
+        $rows = $query->toBase();
+        // The counts alone, not the bodies.
+        $rows->columns = [
+            $model->getQualifiedKeyName(),
+            $model->qualifyColumn('member_id'),
+            $model->qualifyColumn(self::dayColumn($model)).' as told_on',
+            ...array_filter($rows->columns ?? [], fn (mixed $column): bool => ! is_string($column)),
+        ];
+        $answers = $model instanceof TimelinePost ? 'replies_count' : 'comments_count';
+        $rows = DB::query()->fromSub($rows, 'counted')->select(['id', 'member_id', 'pictures_count', 'told_on', "$answers as answers"]);
 
-        return self::within($query, $from, $until)
+        return DB::query()
+            ->fromSub($rows, 'posts')
+            ->select(['id', 'member_id', 'pictures_count', 'answers'])
+            ->selectRaw('row_number() over (partition by member_id order by case when pictures_count > 0 then 1 else 0 end desc, answers desc, told_on desc, id desc) as turn')
+            ->orderBy('turn')
             ->orderByRaw('case when pictures_count > 0 then 1 else 0 end desc')
-            ->orderByDesc($model instanceof TimelinePost ? 'replies_count' : 'comments_count')
-            ->orderByDesc($model->qualifyColumn(self::dayColumn($model)))
-            ->orderByDesc($model->getQualifiedKeyName())
+            ->orderByDesc('answers')
+            ->orderByDesc('told_on')
+            ->orderByDesc('id')
             ->limit(self::KEPT)
             ->get();
     }
@@ -268,7 +307,7 @@ final class YearReview
 
     /**
      * What may be in a review at all, whoever reads: open to every member as a story of an issue is, and its author still here,
-     * a person, able to sign in, and not unwilling.
+     * a person, able to sign in, and not unwilling. One taken off is among them, to be put back.
      *
      * @return Builder<covariant Model>
      */
@@ -287,7 +326,6 @@ final class YearReview
             ->whereColumn('member_preferences.member_id', $author)
             ->where('member_preferences.key', PreferenceKey::LookBack->value)
             ->where('member_preferences.value', LookBackPosts::LeftOut->value));
-        LookBackOmissions::exclude($query->getQuery(), $kind->alias(), $model->getQualifiedKeyName());
 
         // A line in passing that nobody answered is not worth coming back.
         if ($model instanceof TimelinePost) {
@@ -298,57 +336,77 @@ final class YearReview
     }
 
     /**
-     * The posts as $viewer may read them, a month without any left out.
+     * The posts of each month that are on the page for $viewer, best first; a month without any is left out.
      *
      * @param  array<int, list<string>>  $months
      * @return array<int, list<HydratedItem>>
      */
-    private function items(Member $viewer, array $months, int $shown): array
+    private function shown(Member $viewer, array $months): array
+    {
+        [$items, $omitted] = $this->items($viewer, $months, putBack: false);
+
+        return array_filter(array_map(fn (array $of): array => array_values(array_diff_key($of, $omitted)), $items));
+    }
+
+    /**
+     * The posts of each month on the page for $viewer, best first, and with $putBack those taken off that $viewer may put back;
+     * the second part says which those are.
+     *
+     * @param  array<int, list<string>>  $months
+     * @return array{array<int, array<string, HydratedItem>>, array<string, true>}
+     */
+    private function items(Member $viewer, array $months, bool $putBack): array
     {
         $ids = [];
         foreach (array_merge(...array_values($months)) as $ref) {
             [$type, $id] = explode(':', $ref);
             $ids[$type][] = (int) $id;
         }
-        $still = [];
-        foreach ($this->kinds as $kind) {
-            foreach (isset($ids[$kind->alias()]) ? $this->eligible($kind)->whereKey($ids[$kind->alias()])->pluck($this->eligible($kind)->getModel()->getQualifiedKeyName()) : [] as $id) {
-                $still[$kind->alias().':'.$id] = true;
+        $authors = [];
+        foreach ($this->enabledKinds() as $kind) {
+            if (isset($ids[$kind->alias()])) {
+                $query = $this->eligible($kind)->whereKey($ids[$kind->alias()]);
+                $model = $query->getModel();
+                foreach ($query->toBase()->pluck($model->qualifyColumn('member_id'), $model->getQualifiedKeyName()) as $id => $author) {
+                    $authors[$kind->alias().':'.$id] = (int) $author;
+                }
             }
         }
+        // Either way round, and on a board too: nobody is reminded of a person one of the two has blocked.
+        $authors = array_diff($authors, BlockLookup::idsBlockedBetween($viewer));
+        $omitted = LookBackOmissions::among($ids);
+        $mayPutBack = fn (string $ref): bool => $putBack && ($authors[$ref] === (int) $viewer->getKey() || $viewer->canAccessAdmin());
 
-        $hydrated = $this->show->resolve($viewer, collect(array_keys($still))->map(function (string $ref): HomeIssueItem {
+        // Cut before the rows are read whole: far more are kept than shown.
+        $told = [];
+        foreach ($months as $month => $refs) {
+            $refs = array_filter($refs, fn (string $ref): bool => isset($authors[$ref]));
+            $on = array_filter($refs, fn (string $ref): bool => ! isset($omitted[$ref]));
+            $told[$month] = [...array_slice($on, 0, self::SHOWN), ...array_filter(array_diff($refs, $on), $mayPutBack)];
+        }
+
+        $hydrated = [];
+        foreach ($this->show->resolve($viewer, collect(array_merge(...array_values($told)))->map(function (string $ref): HomeIssueItem {
             [$type, $id] = explode(':', $ref);
 
             return new HomeIssueItem(['section' => HomeIssueSection::Stories, 'source_type' => $type, 'source_id' => (int) $id]);
-        }))->items(HomeIssueSection::Stories);
-
-        // Either way round, and on a board too: nobody is reminded of a person one of the two has blocked.
-        $blocked = array_flip(array_map(intval(...), BlockLookup::idsBlockedBetween($viewer)));
-        $items = [];
-        foreach ($hydrated as $item) {
-            if (! isset($blocked[(int) $item->source->getAttribute('member_id')])) {
-                $items[SourceRef::of($item->source)->key()] = $item;
-            }
+        }))->items(HomeIssueSection::Stories) as $item) {
+            $hydrated[SourceRef::of($item->source)->key()] = $item;
         }
 
-        $told = [];
-        foreach ($months as $month => $refs) {
-            $stories = [];
-            foreach ($refs as $ref) {
-                if (isset($items[$ref]) && count($stories) < $shown) {
-                    $stories[] = $items[$ref];
-                }
-            }
-            if ($stories !== []) {
-                $told[$month] = $stories;
-            }
-        }
-
-        return $told;
+        return [
+            array_map(fn (array $refs): array => array_filter(array_combine($refs, array_map(fn (string $ref): ?HydratedItem => $hydrated[$ref] ?? null, $refs))), $told),
+            $omitted,
+        ];
     }
 
-    private function story(Member $viewer, HydratedItem $item): array
+    /** @return array<int, StoryCandidates> */
+    private function enabledKinds(): array
+    {
+        return array_filter($this->kinds, fn (StoryCandidates $kind): bool => HomeIssueSection::Stories->unit($kind->alias())?->enabled() ?? true);
+    }
+
+    private function story(Member $viewer, HydratedItem $item, bool $leads, bool $omitted): array
     {
         $source = $item->source;
 
@@ -356,7 +414,8 @@ final class YearReview
             ...HomeIssueSerializer::storyOf($item),
             'day' => CarbonImmutable::parse($source->getAttribute(self::dayColumn($source)))->toDateString(),
             'source' => $source->getMorphClass(),
-            'leads' => false,
+            'leads' => $leads,
+            'omitted' => $omitted,
             'mayOmit' => LookBackOmissions::mayOmit($viewer, $source),
         ];
     }

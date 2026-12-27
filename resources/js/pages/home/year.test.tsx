@@ -39,6 +39,7 @@ const story = (over: Partial<YearStory> = {}): YearStory => ({
     source: 'diary',
     leads: true,
     mayOmit: false,
+    omitted: false,
     ...over,
 });
 
@@ -94,4 +95,18 @@ test('a post is taken off and put back, and a refusal leaves it as it was', asyn
     fireEvent.click(box);
     await screen.findByRole('alert');
     expect(box.checked).toBe(true);
+});
+
+test('a post taken off earlier is met while choosing alone, to be put back', () => {
+    draw({
+        months: [
+            { month: 5, stories: [story({ mayOmit: true })] },
+            { month: 6, stories: [story({ id: 9, href: '/diary/9', headline: 'In the rain', day: '2026-06-10', mayOmit: true, omitted: true })] },
+        ],
+    });
+    expect(screen.queryByText('In the rain')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose which posts are here' }));
+    expect(screen.getByText('In the rain')).toBeTruthy();
+    expect(screen.getAllByRole<HTMLInputElement>('checkbox', { name: 'Have it on this page' }).map((box) => box.checked)).toEqual([true, false]);
 });

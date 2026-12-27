@@ -13,6 +13,7 @@ use App\Features\Timeline\Data\TimelinePostFormData;
 use App\LinkCard\LinkCardSerializer;
 use App\Models\Diary;
 use App\Models\DiaryComment;
+use App\Models\DiaryImage;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupTopic;
@@ -104,6 +105,25 @@ class HomeYearReviewTest extends TestCase
         ], $this->told());
     }
 
+    public function test_one_members_many_pictures_leave_room_for_the_others(): void
+    {
+        $photographer = Member::factory()->create();
+        foreach (range(1, 14) as $day) {
+            DiaryImage::factory()->create(['diary_id' => $this->diary("2026-05-$day", $photographer)->getKey()]);
+        }
+        $answered = $this->diary('2026-05-21');
+        DiaryComment::factory()->create(['diary_id' => $answered->getKey()]);
+        $quiet = $this->diary('2026-05-20');
+
+        $told = $this->told();
+        $this->assertCount(3, $told);
+        $this->assertSame(["5 diary {$quiet->getKey()}", "5 diary {$answered->getKey()}"], array_slice($told, 1));
+
+        // And when that member would rather not, the month is still the others'.
+        $photographer->setLookBackPosts(LookBackPosts::LeftOut);
+        $this->assertSame(["5 diary {$quiet->getKey()}", "5 diary {$answered->getKey()}"], $this->told(fresh: false));
+    }
+
     public function test_an_event_is_told_in_the_month_it_was_held_and_not_before(): void
     {
         $event = GroupEvent::factory()->create(['group_id' => $this->group()->getKey(), 'open_date' => '2026-08-28', 'created_at' => '2026-07-01 12:00:00']);
@@ -132,8 +152,13 @@ class HomeYearReviewTest extends TestCase
         $this->diary('2026-08-28', $this->viewer, Visibility::Friends);
         $this->diary('2025-08-28', $this->viewer);
 
-        $this->actingAs($this->viewer)->get('/home/2026')
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('counts', ['diaries' => 1, 'events' => 0, 'newMembers' => 1, 'newGroups' => 0]));
+        GroupEvent::factory()->create(['group_id' => $this->group()->getKey(), 'member_id' => $this->viewer->getKey(), 'open_date' => '2026-08-28']);
+        $counts = fn (): array => $this->actingAs($this->viewer)->get('/home/2026')->viewData('page')['props']['counts'];
+        $this->assertSame(['diaries' => 1, 'events' => 1, 'newMembers' => 1, 'newGroups' => 1], $counts());
+
+        $this->setSnsSetting(Feature::Diary->settingKey(), false);
+        $this->freshRequestState();
+        $this->assertSame(['diaries' => 0, 'events' => 1, 'newMembers' => 1, 'newGroups' => 1], $counts());
     }
 
     /** @return array<string, array{callable(self): Model}> */
@@ -222,6 +247,57 @@ class HomeYearReviewTest extends TestCase
         $this->assertModelExists($diary);
     }
 
+    public function test_a_post_taken_off_is_met_again_only_by_who_may_put_it_back(): void
+    {
+        $diary = $this->diary('2026-08-28');
+        $this->diary('2026-08-01');
+        $address = "/home/look-back/diary/{$diary->getKey()}";
+        $this->actingAs($diary->member)->post("$address/omit")->assertNoContent();
+
+        // Also in a choice made while it is off, which for a year that is over stands for a month.
+        Carbon::setTestNow('2027-02-01 09:00:00');
+        $this->assertCount(1, $this->told());
+        $this->actingAs($this->viewer)->get('/home/2026')->assertInertia(fn (AssertableInertia $page) => $page->has('months.0.stories', 1)->where('months.0.stories.0.omitted', false));
+        $this->actingAs($diary->member)->get('/home/2026')->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('months.0.stories', 2)->where('months.0.stories.1.id', $diary->getKey())->where('months.0.stories.1.omitted', true)->where('months.0.stories.0.leads', true));
+
+        $this->actingAs($diary->member)->post("$address/restore")->assertNoContent();
+        $this->assertCount(2, $this->told(fresh: false));
+    }
+
+    public function test_a_member_on_classic_can_keep_their_posts_out(): void
+    {
+        config(['openpne.surface_mode' => 'classic_default']);
+
+        $this->actingAs($this->viewer)->get('/member/config?category=general')->assertOk()->assertSee('name="look_back" value="left_out"', false);
+        $this->post('/member/config/look-back', ['look_back' => 'left_out'])->assertRedirect('/member/config?category=general');
+        $this->assertSame(LookBackPosts::LeftOut, $this->viewer->fresh()->lookBackPosts());
+    }
+
+    public function test_cards_of_many_months_ask_no_more_than_the_card_of_one(): void
+    {
+        config(['app.url' => 'https://sns.example.com']);
+        foreach (range(1, 6) as $month) {
+            $this->diary("2026-0$month-05");
+        }
+        app(YearReview::class)->page($this->viewer, 2026, CarbonImmutable::now());
+        $asked = function (int $links): int {
+            TimelinePost::query()->delete();
+            foreach (range(1, $links) as $month) {
+                app(CreateTimelinePost::class)($this->viewer, new TimelinePostFormData("Well.\n\nhttps://sns.example.com/home/2026?month=$month", Visibility::Members));
+            }
+            $this->freshRequestState();
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs($this->viewer)->get('/timeline')->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+
+        $asked(1);
+        $this->assertSame($asked(1), $asked(6));
+    }
+
     public function test_a_link_to_the_review_is_drawn_as_a_card_of_the_year_or_of_its_month(): void
     {
         config(['app.url' => 'https://sns.example.com']);
@@ -235,11 +311,23 @@ class HomeYearReviewTest extends TestCase
         // A month with nothing to read is named all the same; a year that is not open yet is not.
         $this->assertNull($this->card('/home/2026?month=6')['description'] ?? null);
         $this->assertNull($this->card('/home/2027'));
+        // Nor is one with nothing in it, whose page is not found.
+        $this->assertNull($this->card('/home/2024'));
+        app(YearReview::class)->page($this->viewer, 2024, CarbonImmutable::now());
+        $this->freshRequestState();
+        $this->assertNull($this->card('/home/2024?month=3'));
 
         // What a card says is the reader's own view.
+        $this->diary('2026-06-10');
+        Cache::flush();
+        app(YearReview::class)->page($this->viewer, 2026, CarbonImmutable::now());
         $this->block($author, $this->viewer);
         $this->freshRequestState();
-        $this->assertNull($this->card('/home/2026?month=5')['description'] ?? null);
+        $may = $this->card('/home/2026?month=5');
+        $this->assertSame(['2026年5月を振り返る', null], [$may['title'] ?? null, $may['description'] ?? null]);
+
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->assertNull($this->card('/home/2026'));
     }
 
     /** @return array<string, mixed>|null as the viewer sees the card of a post holding the link */

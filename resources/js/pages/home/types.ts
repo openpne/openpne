@@ -195,6 +195,8 @@ export interface YearStory extends IssueStory {
     /** The one of its month that is drawn large. */
     leads: boolean;
     mayOmit: boolean;
+    /** Taken off the page; sent only to who may put it back. */
+    omitted: boolean;
 }
 
 export interface YearPageProps extends PageProps {

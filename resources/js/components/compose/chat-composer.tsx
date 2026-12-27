@@ -201,7 +201,8 @@ export function ChatComposer({
     const dragging = useDropTarget(form, { onFiles: add, enabled: !sending && images.length < MAX_POST_IMAGES, paste: true });
 
     const nothingToSend = body.trim() === '' && images.length === 0 && poll === null;
-    useUnsavedGuard(sending || !nothingToSend);
+    const untouched = body === initialBody && images.length === 0 && poll === null;
+    useUnsavedGuard(sending || !(nothingToSend || untouched));
 
     const putBack = (unsent: string) => {
         const field = form.current?.querySelector('textarea');

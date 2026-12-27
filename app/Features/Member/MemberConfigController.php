@@ -170,6 +170,7 @@ class MemberConfigController extends Controller
                     'ageOptions' => AgeVisibility::optionsFor($viewer),
                     'locale' => app()->getLocale(),
                     'currentSurface' => $currentSurface,
+                    'lookBack' => $viewer->lookBackPosts(),
                     'email' => $viewer->email,
                     'emailGrant' => $category === MemberConfigCategory::Email
                         ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::EmailChange)?->id

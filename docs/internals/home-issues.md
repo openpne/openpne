@@ -341,14 +341,18 @@ after its answer and does without until then, since a large site takes seconds t
 **What may be there is less than what may be read.** It is open to every member, as a story of an issue is, and its
 author is still a member, is no AI account, may sign in, and has not turned it off in the settings. It is left out for a
 reader when either of the two blocks the other, on a board too, where a block otherwise hides nothing. All of this is
-asked at every reading, and the next post of the month takes the place. The author and an administrator can take a post
-off for everyone on the page itself (`look_back_omissions`); the post is untouched. The counts at the top are of what
-every member may read.
+asked at every reading, and the next post of the month takes the place: a dozen of each month are kept, picked by the same
+turns, so that they are of as many members as there are.
+
+The author and an administrator can take a post off for everyone on the page itself (`look_back_omissions`); the post is
+untouched. It stays in the choice, and the page is sent it for those two alone, to be put back. The counts at the top are of
+what every member may read.
 
 **Thoughts on it are ordinary posts that quote it.** The page and each month lead to writing a diary, a timeline post or a
 talk message that starts with the link, `/home/{y}` or `/home/{y}?month={m}`, passed as `quote` and accepted in that shape
 alone. The link is drawn as an [internal card](link-cards.md#links-to-this-site-are-never-fetched), which has no
-record: `internal_record_id` is `year * 100 + month`, and what it says is the reader's own view of the review.
+record: `internal_record_id` is `year * 100 + month`, and what it says is the reader's own view of the review. The cards of a
+page read a year once, however many of its months they name.
 
 ## The month page
 
