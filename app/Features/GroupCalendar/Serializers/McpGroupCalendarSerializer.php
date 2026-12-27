@@ -36,6 +36,7 @@ final class McpGroupCalendarSerializer
             'from' => $window->from->format('Y-m-d'),
             'to' => $window->to->format('Y-m-d'),
             'today' => now()->format('Y-m-d'),
+            'note' => $window->to->lessThan(now()->startOfDay()) ? 'These days are over: today is '.now()->format('Y-m-d').'. If the coming ones were meant, read those.' : null,
             'timezone' => config('app.timezone'),
             'entries' => $entries->toBase()
                 ->map(fn (GroupCalendarEntry $entry): array => [
@@ -110,6 +111,7 @@ final class McpGroupCalendarSerializer
             'from' => $schema->string()->required(),
             'to' => $schema->string()->required(),
             'today' => $schema->string()->required()->description('The day it is on the site\'s clock.'),
+            'note' => $schema->string()->nullable()->required()->description('Where all of these days are over: that they are.'),
             'timezone' => $schema->string()->required()->description('The zone the days and times are in.'),
             'entries' => $schema->array()->required()->description('By the first of the days they begin on.')->items($schema->object([
                 ...self::lineSchema($schema),

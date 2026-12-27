@@ -45,6 +45,9 @@ class FindingToolsTest extends McpTestCase
 
         $this->assertSame([[$ichiro->id, false], [$taro->id, true]], array_map(fn (array $row): array => [$row['memberId'], $row['isFriend']], $answer['members']));
         $this->assertSame([2, false, null], [$answer['total'], $answer['hasMore'], $answer['members'][0]['role']]);
+        $this->assertStringContainsString('ask the person you act for whom they mean', $answer['note']);
+        $this->assertNull($this->answer($viewer, 'list-members', ['name' => '田中太'])['note']);
+        $this->assertNull($this->answer($viewer, 'list-members')['note']);
         $this->assertSame([$taro->id], $this->ids($viewer, ['name' => '田中', 'friends' => true]));
         $this->assertCount(3, $this->ids($viewer, []));
     }

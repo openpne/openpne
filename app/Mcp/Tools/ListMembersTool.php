@@ -92,6 +92,9 @@ class ListMembersTool extends MemberTool
             'total' => $page->total(),
             'page' => $page->currentPage(),
             'hasMore' => $page->hasMorePages() && $page->currentPage() < self::MAX_PAGE,
+            'note' => $page->total() > 1 && (string) self::text($request, 'name') !== ''
+                ? 'More than one member has this in their name. Before you write to one of them, ask the person you act for whom they mean, unless they said it.'
+                : null,
         ]);
     }
 
@@ -147,6 +150,7 @@ class ListMembersTool extends MemberTool
             'total' => $schema->integer()->required()->description('How many there are on all the pages.'),
             'page' => $schema->integer()->required(),
             'hasMore' => $schema->boolean()->required(),
+            'note' => $schema->string()->nullable()->required()->description('Where a name fits more than one: what to do.'),
         ];
     }
 }

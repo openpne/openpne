@@ -61,7 +61,7 @@ class AddCalendarEntryTool extends GroupCalendarTool
 
             $data = self::newEntry(self::sentFields($request, ['group_id', 'talk_message_id']));
 
-            return Response::structured(['added' => true, 'entry' => McpGroupCalendarSerializer::entry(DB::transaction(static fn (): GroupCalendarEntry => $create($member, null, $data)))]);
+            return self::answer(true, DB::transaction(static fn (): GroupCalendarEntry => $create($member, null, $data)));
         }
         $group = Group::find((int) $where['group_id']);
         if ($group === null || ! GroupCalendarAccess::canWrite($group, $member)) {
@@ -80,7 +80,19 @@ class AddCalendarEntryTool extends GroupCalendarTool
             return Group::whereKey($group->getKey())->exists() ? throw $e : $this->refused();
         }
 
-        return Response::structured(['added' => true, 'entry' => McpGroupCalendarSerializer::entry($entry)]);
+        return self::answer(true, $entry);
+    }
+
+    /** An AI that takes the year wrong writes on a day long past and reports it done. */
+    private static function answer(bool $added, GroupCalendarEntry $entry): ResponseFactory
+    {
+        return Response::structured([
+            'added' => $added,
+            'entry' => McpGroupCalendarSerializer::entry($entry),
+            'note' => $added && $entry->start_date->lessThan(now()->startOfDay())
+                ? 'It begins on '.$entry->start_date->format('Y-m-d').', which is over: today is '.now()->format('Y-m-d').'. If a coming day was meant, set the date right with edit-calendar-entry.'
+                : null,
+        ]);
     }
 
     private function fromMessage(Member $member, Group $group, int $messageId, CalendarEntryData $data, AddMessageToCalendar $add): Response|ResponseFactory
@@ -91,10 +103,7 @@ class AddCalendarEntryTool extends GroupCalendarTool
         }
         $entry = $add($member, $message->setRelation('group', $group), $data)?->calendarEntry;
 
-        return $entry === null ? $this->refused() : Response::structured([
-            'added' => $entry->wasRecentlyCreated,
-            'entry' => McpGroupCalendarSerializer::entry($entry),
-        ]);
+        return $entry === null ? $this->refused() : self::answer($entry->wasRecentlyCreated, $entry);
     }
 
     /** @return array<string, Type> */
@@ -119,6 +128,7 @@ class AddCalendarEntryTool extends GroupCalendarTool
         return [
             'added' => $schema->boolean()->required()->description('false where the message had an entry already: entry is that one, not what you sent.'),
             'entry' => McpGroupCalendarSerializer::entrySchema($schema)->required(),
+            'note' => $schema->string()->nullable()->required()->description('Where it begins on a day that is over: that it does.'),
         ];
     }
 }
