@@ -511,12 +511,12 @@ The lines came out of breaking a site in 57 ways, one at a time, and asking of e
 reading settings:
 
 - It **writes**: a file in `storage/framework` and beside an SQLite database, as free space tells neither of inodes nor of a quota, and a
-  row in `cache` that is rolled back, which finds a database user without rights, a read-only file and a lock another program keeps
+  row in `cache` that is rolled back, which finds a database user without rights, a read-only file and a lock another program keeps, waiting five seconds for it
   ([`DatabaseHealth`](../../app/SiteCheck/DatabaseHealth.php)).
 - It **signs in to the SMTP server** and names the sender, without a mail. A mailer that is not SMTP is not asked.
 - It **fetches the login page** where `/up` answers, as `/up` needs neither `public/build` nor a template, and posts a body larger than one
   picture to the probe file, as a web server's own limit shows nowhere else.
-- It reads an SQLite file through (`integrity_check`), up to 1 GB, and looks for every table of
+- It reads an SQLite file through (`integrity_check`), up to 1 GB in WAL mode and 100 MB without it, as the site's writes wait meanwhile, and looks for every table of
   [`InstantColumns`](../../app/Database/InstantColumns.php) once no migration is pending.
 - It says that the scheduler has stopped only where it once ran: `schedule:run` touches `storage/framework/schedule-ran`
   ([`SchedulerMark`](../../app/Support/SchedulerMark.php)), and a host without cron has no such file.

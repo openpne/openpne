@@ -26,16 +26,52 @@ final class DatabaseHealth
     /** Listed in InstantColumns for the sites that still have them. */
     private const GONE_TABLES = [];
 
-    private const LOCK_WAIT_MS = 5000;
+    private const LOCK_WAIT_SECONDS = 5;
 
-    /** Reading more takes minutes, which the site's writes wait for where the database is not in WAL. */
-    public const READ_THROUGH_BYTES = 1024 ** 3;
+    /** About ten seconds of reading. */
+    private const READ_THROUGH_BYTES = 1024 ** 3;
+
+    /** Without WAL the site's writes wait until it is read. */
+    private const READ_THROUGH_BYTES_LOCKED = 100 * 1024 ** 2;
 
     private const SECRETS_TRIED = 50;
+
+    /** Before the first connection: SQLite may wait a minute for each statement, and MySQL a year for a table. */
+    public static function waitBriefly(string $name): void
+    {
+        if (config("database.connections.{$name}.driver") === 'sqlite' && ! array_key_exists($name, DB::getConnections())) {
+            config(["database.connections.{$name}.busy_timeout" => self::LOCK_WAIT_SECONDS * 1000]);
+        }
+    }
+
+    public static function waitBrieflyOn(Connection $connection): void
+    {
+        if ($connection->getDriverName() !== 'sqlite') {
+            $connection->statement('SET SESSION lock_wait_timeout = '.self::LOCK_WAIT_SECONDS.', SESSION innodb_lock_wait_timeout = '.self::LOCK_WAIT_SECONDS);
+        }
+    }
+
+    /** What another program's lock is called, or null where $e says something else. */
+    public static function locked(Throwable $e): ?Finding
+    {
+        $name = (string) config('database.default');
+        $replace = ['seconds' => self::LOCK_WAIT_SECONDS];
+
+        // The number of a SQLite error is that of no lock in MySQL.
+        return match (true) {
+            config("database.connections.{$name}.driver") === 'sqlite' => in_array(self::number($e), [5, 6], true)
+                ? Finding::fail('db.writes', 'db_locked', [...$replace, 'path' => (string) config("database.connections.{$name}.database")])
+                : null,
+            default => self::number($e) === 1205 ? Finding::fail('db.writes', 'db_locked_server', $replace) : null,
+        };
+    }
 
     /** The connection's own refusal, with what to do about it where its number says. */
     public static function refusal(Throwable $e): Finding
     {
+        if (($locked = self::locked($e)) !== null) {
+            return $locked;
+        }
         $message = match (self::number($e)) {
             1044, 1045 => 'db_connect_password',
             2002, 2003 => 'db_connect_unreached',
@@ -55,25 +91,16 @@ final class DatabaseHealth
         $connection = DB::connection();
         $sqlite = $connection->getDriverName() === 'sqlite';
         $path = $sqlite ? (string) $connection->getConfig('database') : '';
-        $waits = $sqlite ? (int) $connection->selectOne('PRAGMA busy_timeout')->timeout : 0;
 
         try {
-            if ($sqlite) {
-                $connection->statement('PRAGMA busy_timeout = '.self::LOCK_WAIT_MS);
-            }
             self::tryAWrite($connection);
 
             return Finding::ok('db.writes', 'db_writes');
         } catch (QueryException|PDOException $e) {
-            return match (true) {
-                $sqlite && in_array(self::number($e), [5, 6], true) => Finding::fail('db.writes', 'db_locked', ['seconds' => intdiv(self::LOCK_WAIT_MS, 1000), 'path' => $path]),
+            return self::locked($e) ?? match (true) {
                 $sqlite => Finding::fail('db.writes', 'db_writes_refused_sqlite', ['reason' => self::said($e), 'path' => $path]),
                 default => Finding::fail('db.writes', 'db_writes_refused', ['reason' => self::said($e)]),
             };
-        } finally {
-            if ($sqlite) {
-                rescue(fn () => $connection->statement('PRAGMA busy_timeout = '.$waits), report: false);
-            }
         }
     }
 
@@ -107,13 +134,17 @@ final class DatabaseHealth
             return null;
         }
         $path = (string) $connection->getConfig('database');
-        if ((int) @filesize($path) > self::READ_THROUGH_BYTES) {
+        $wal = strtolower((string) $connection->scalar('PRAGMA journal_mode')) === 'wal';
+        if ((int) @filesize($path) > ($wal ? self::READ_THROUGH_BYTES : self::READ_THROUGH_BYTES_LOCKED)) {
             return Finding::unknown('db.whole', 'db_whole_large', ['path' => $path]);
         }
 
         try {
             $said = (string) (((array) $connection->selectOne('PRAGMA integrity_check(1)'))['integrity_check'] ?? '');
         } catch (QueryException $e) {
+            if (($locked = self::locked($e)) !== null) {
+                return $locked;
+            }
             $said = self::said($e);
         }
 
@@ -127,6 +158,9 @@ final class DatabaseHealth
     /** The members' second factors are what the site keeps encrypted. */
     public function key(): ?Finding
     {
+        if (blank(config('app.key'))) {
+            return null;
+        }
         $secrets = Member::query()->whereNotNull('two_factor_secret')->orderBy('id')->limit(self::SECRETS_TRIED)->toBase()->pluck('two_factor_secret');
         try {
             foreach ($secrets as $secret) {

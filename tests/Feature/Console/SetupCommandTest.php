@@ -1596,6 +1596,9 @@ class SetupCommandTest extends TestCase
             if (in_array($path, ['/up', '/login'], true)) {
                 return Http::response('{}', 200);
             }
+            if ($request->method() === 'POST') {
+                return Http::response('', 200);
+            }
             $file = $layout->public.$path;
             if (! str_ends_with($path, '.php')) {
                 return is_file($file) ? Http::response((string) file_get_contents($file), 200) : Http::response('', 404);

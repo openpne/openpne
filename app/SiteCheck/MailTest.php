@@ -78,14 +78,22 @@ final class MailTest
     public function refusal(string $mailer): ?string
     {
         try {
+            $sender = (new Address(MailFromAddress::sender()))->getEncodedAddress();
+        } catch (Throwable) {
+            // It can be a setting in the database, which then does not answer: no fault of the mail server.
+            $sender = null;
+        }
+        try {
             $transport = $this->mailer($mailer)->getSymfonyTransport();
             if (! $transport instanceof SmtpTransport) {
                 return null;
             }
             $transport->start();
             try {
-                $transport->executeCommand(sprintf("MAIL FROM:<%s>\r\n", (new Address(MailFromAddress::sender()))->getEncodedAddress()), [250]);
-                $transport->executeCommand("RSET\r\n", [250]);
+                if ($sender !== null) {
+                    $transport->executeCommand("MAIL FROM:<{$sender}>\r\n", [250]);
+                    $transport->executeCommand("RSET\r\n", [250]);
+                }
             } finally {
                 $transport->stop();
             }

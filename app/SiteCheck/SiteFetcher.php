@@ -10,6 +10,7 @@ use GuzzleHttp\Exception\NetworkException;
 use GuzzleHttp\Exception\ResponseException;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Psr7\PumpStream;
 use GuzzleHttp\Psr7\Utils;
 use GuzzleHttp\RequestOptions;
 use Illuminate\Http\Client\ConnectionException;
@@ -37,9 +38,22 @@ final class SiteFetcher
         return $this->fetch($headers, self::TIMEOUT_SECONDS, fn (PendingRequest $request): Response => $request->get($url));
     }
 
-    /** @param array<string, string> $headers */
-    public function post(string $url, string $body, array $headers = []): FetchedPage
+    /**
+     * Sends $bytes of nothing in particular.
+     *
+     * @param  array<string, string>  $headers
+     */
+    public function post(string $url, int $bytes, array $headers = []): FetchedPage
     {
+        // Made as it is sent, as a site may take uploads larger than the command line's memory_limit.
+        $left = $bytes;
+        $body = new PumpStream(static function (int $length) use (&$left): string|false {
+            $piece = str_repeat('0', min($length, $left));
+            $left -= strlen($piece);
+
+            return $piece === '' ? false : $piece;
+        }, ['size' => $bytes]);
+
         return $this->fetch($headers, self::UPLOAD_TIMEOUT_SECONDS, fn (PendingRequest $request): Response => $request->withBody($body, 'application/octet-stream')->post($url));
     }
 

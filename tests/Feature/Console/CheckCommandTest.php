@@ -316,7 +316,7 @@ class CheckCommandTest extends TestCase
 
         chmod($log, 0o400);
         $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
-            ->expectsOutputToContain('[FAIL] Files or directories in storage/ that this account cannot write to: 1, '.$log.' among them.')
+            ->expectsOutputToContain('[FAIL] Files or directories in storage/ that this account cannot write to: 1, the first of them in '.dirname($log).'.')
             ->assertFailed();
     }
 
@@ -356,6 +356,32 @@ class CheckCommandTest extends TestCase
 
         config(['logging.channels.stack.channels' => ['daily', 'stderr']]);
         $this->assertStringNotContainsString('LOG_STACK', $this->runCheck(['--only' => 'installed']));
+
+        config(['logging.default' => null]);
+        $this->assertStringNotContainsString('LOG_STACK', $this->runCheck(['--only' => 'installed']));
+    }
+
+    public function test_a_site_without_its_key_is_told_so_and_nothing_else_is_lost(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        Member::factory()->create()->forceFill(['two_factor_secret' => encrypt('secret')])->save();
+        config(['app.key' => '']);
+
+        $output = $this->runCheck(['--only' => 'installed']);
+        $this->assertStringContainsString('[FAIL] APP_KEY is empty.', $output);
+        $this->assertStringContainsString('A site that has members needs the key it had', $output);
+        $this->assertStringNotContainsString('could not be read', $output);
+    }
+
+    public function test_a_database_that_is_down_is_not_laid_on_the_mail_server(): void
+    {
+        $this->installEnv();
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp' => ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 1], 'mail.from.address' => null]);
+        $this->useUnreachableMysql('x');
+        config(['cache.default' => 'array']);
+
+        $this->assertStringContainsString('[FAIL] The mail server does not take mail from this site: Connection could not be', $this->runCheck(['--only' => 'installed']));
     }
 
     public function test_redis_that_does_not_answer_is_named_by_the_settings_that_ask_for_it(): void
@@ -421,16 +447,18 @@ class CheckCommandTest extends TestCase
         $other = $open();
         $other->exec('create table cache (key text primary key, value text, expiration integer)');
         $other->exec("insert into cache values ('a', '', 0), ('b', '', 0)");
-        config(['database.connections.check_sqlite' => ['driver' => 'sqlite', 'database' => $file, 'prefix' => '', 'busy_timeout' => 1234], 'database.default' => 'check_sqlite']);
+        config(['database.connections.check_sqlite' => ['driver' => 'sqlite', 'database' => $file, 'prefix' => '', 'busy_timeout' => 200], 'database.default' => 'check_sqlite']);
         $health = new DatabaseHealth;
 
         $this->assertSame('db_whole', $health->whole()?->message);
         $this->assertSame('db_writes', $health->writes()?->message);
-        $this->assertSame(1234, (int) DB::selectOne('PRAGMA busy_timeout')->timeout);
         $this->assertSame(2, DB::table('cache')->count());
 
         $other->exec('begin immediate');
         $this->assertSame('db_locked', $health->writes()?->message);
+        $other->exec('rollback');
+        $other->exec('begin exclusive');
+        $this->assertSame('db_locked', $health->whole()?->message);
         $other->exec('rollback');
 
         // An index made to leave a row out, and then declared as one that leaves none.
@@ -556,7 +584,7 @@ class CheckCommandTest extends TestCase
         $this->installEnv();
         config(['app.key' => '']);
         $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
-            ->expectsOutputToContain('APP_KEY is empty: '.$php.' artisan key:generate')
+            ->expectsOutputToContain('For a new site: '.$php.' artisan key:generate')
             ->expectsOutputToContain('The initial data is missing: '.$php.' artisan openpne:install')
             ->expectsOutputToContain($this->sqlite() ? 'The database is backed up with '.$php.' artisan openpne:backup-sqlite.' : '[ OK ] The database is backed up with')
             ->assertFailed();

@@ -382,7 +382,7 @@ final class WebCheck
     private function largeBody(string $url, string $token): ?Finding
     {
         $bytes = max(UploadLimit::bytes(), AttachmentLimit::bytes()) + 1048576;
-        $page = $this->fetcher->post($url, str_repeat('0', $bytes), [self::HEADER => $token]);
+        $page = $this->fetcher->post($url, $bytes, [self::HEADER => $token]);
 
         // Any other answer may be about something else in front, such as a filter that takes no such request.
         return $page->status === 413

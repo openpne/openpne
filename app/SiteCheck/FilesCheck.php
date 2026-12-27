@@ -60,7 +60,8 @@ final class FilesCheck
 
                 continue;
             }
-            $free = @disk_free_space($directory);
+            // Some hosts switch it off.
+            $free = function_exists('disk_free_space') ? @disk_free_space($directory) : false;
             if ($free !== false && $free < self::LOW_BYTES) {
                 $findings[] = Finding::warn('disk.room', 'disk_low', ['path' => $directory, 'free' => (int) floor($free / 1048576).'M']);
             }
@@ -83,7 +84,7 @@ final class FilesCheck
     /** What a command run as another user left behind. */
     private function others(): ?Finding
     {
-        $found = [];
+        $where = null;
         $count = 0;
         $seen = 0;
         // The sign-in keys lie in storage/ itself and may be closed even to their owner's writing.
@@ -108,7 +109,8 @@ final class FilesCheck
                     // Gone since it was listed, as a session or a cached value is.
                     if (! $file->isWritable() && file_exists($file->getPathname())) {
                         $count++;
-                        $found[] = $file->getPathname();
+                        // The name of a session's file is its ID.
+                        $where ??= $file->isDir() ? $file->getPathname() : $file->getPath();
                     }
                 }
             } catch (Throwable) {
@@ -118,7 +120,7 @@ final class FilesCheck
 
         return $count === 0
             ? null
-            : Finding::fail('files.others', 'files_others', ['count' => $count, 'path' => $found[0], 'base' => $this->layout->storage]);
+            : Finding::fail('files.others', 'files_others', ['count' => $count, 'path' => $where, 'base' => $this->layout->storage]);
     }
 
     /** Only where it once ran: a host without cron needs none. */

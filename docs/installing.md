@@ -906,8 +906,9 @@ members wrote; a log does not. `.env` holds keys and passwords, so do not print 
 - **Large pictures are refused**: one of the limits of [step 4](#4-serve-it), of which the web server's is separate from PHP's.
 - **Pictures show as broken**: `php artisan openpne:image-cache rebuild` draws the smaller copies again.
 - **Mail does not arrive**: the check signs in to the mail server and says what it answers. What failed on the way is listed by
-  `php artisan queue:failed`. Once the cause is gone, `php artisan queue:retry all` sends it again; a link for a new password in it may have
-  ended by then, and the member asks for another. After a change to the `MAIL_` lines, restart the queue worker.
+  `php artisan queue:failed`. Once the cause is gone, `php artisan queue:flush --hours=168` drops what is older than a
+  week, and then `php artisan queue:retry all` sends the rest again. A link for a new password in it may have ended by then, and the member asks
+  for another. After a change to the `MAIL_` lines, restart the queue worker.
 - **Nothing is sent at all, notifications included**: the queue worker does not run (`systemctl status openpne-worker`, and
   `journalctl -u openpne-worker` for the reason).
 - **The database refuses the site**: a password that was changed on the server is changed in `.env` too, and in the file a backup reads it from.

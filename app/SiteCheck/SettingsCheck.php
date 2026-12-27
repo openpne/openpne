@@ -62,7 +62,7 @@ final class SettingsCheck
     /** The framework goes on without a log of that name, and what goes wrong is written elsewhere or nowhere. */
     public function log(): ?Finding
     {
-        $unknown = self::unknownLogs((string) config('logging.default'));
+        $unknown = array_filter(self::unknownLogs((string) config('logging.default')), static fn (string $name): bool => $name !== '');
 
         return $unknown === [] ? null : Finding::warn('log', 'log_unknown', ['value' => implode(', ', $unknown)]);
     }

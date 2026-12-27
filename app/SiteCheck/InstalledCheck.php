@@ -179,10 +179,12 @@ final class InstalledCheck
         }
 
         $server = $live = null;
+        DatabaseHealth::waitBriefly($name);
         try {
             $live = DB::connection($name)->getDriverName();
             $server = $this->servers->behind($name);
             DB::connection()->getPdo();
+            DatabaseHealth::waitBrieflyOn(DB::connection());
         } catch (Throwable $e) {
             return [DatabaseHealth::refusal($e), ...self::server($server, $driver, $live), ...$findings];
         }
@@ -209,8 +211,9 @@ final class InstalledCheck
                 $findings[] = Finding::ok('db.migrations', 'db_migrations');
                 $findings[] = $health->tables();
             }
-            $findings[] = $health->whole();
-            $findings[] = $health->writes();
+            $whole = $health->whole();
+            $findings[] = $whole;
+            $findings[] = $whole?->message === 'db_locked' ? null : $health->writes();
 
             $seeded = false;
             foreach (InstallSeeder::GUARD_TABLES as $table) {
@@ -224,7 +227,7 @@ final class InstalledCheck
                 $findings = [...$findings, $this->settings->siteName(), $this->settings->administratorAddress(), $this->administrator(), $health->key(), ...$this->signInKeys(), $this->unprepared()];
             }
         } catch (Throwable $e) {
-            $findings[] = Finding::unknown('db.migrations', 'db_unreadable', ['reason' => self::reason($e)]);
+            $findings[] = DatabaseHealth::locked($e) ?? Finding::unknown('db.migrations', 'db_unreadable', ['reason' => self::reason($e)]);
         }
 
         return array_values(array_filter($findings));
