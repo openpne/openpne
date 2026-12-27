@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { BodyLink } from '@/components/body-link';
 import { linkify } from '@/lib/linkify';
 
@@ -6,7 +6,7 @@ import { linkify } from '@/lib/linkify';
  * Matches the Classic <x-user-text> / App\Support\BodyText output. The parent element supplies
  * `whitespace-pre-wrap`, so newlines render as line breaks.
  */
-export function UserText({ text }: { text: string | null | undefined }) {
+export function UserText({ text, draw }: { text: string | null | undefined; /** Draws what is no link, where the page has something to say of it. */ draw?: (text: string) => ReactNode }) {
     return (
         <>
             {linkify(text).map((segment, i) =>
@@ -17,7 +17,7 @@ export function UserText({ text }: { text: string | null | undefined }) {
                         {segment.visible}
                     </BodyLink>
                 ) : (
-                    <Fragment key={i}>{segment.value}</Fragment>
+                    <Fragment key={i}>{draw?.(segment.value) ?? segment.value}</Fragment>
                 ),
             )}
         </>

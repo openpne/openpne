@@ -16,7 +16,7 @@ const group = (section: 'talk' | 'topic' | 'event' | 'photo' | 'members', open =
     open,
 });
 
-test("a group's sections run top, talk, calendar, topics, events, photos, members, each to its own list", () => {
+test("a group's sections run top, talk, calendar, topics, events, photos, words, members, each to its own list", () => {
     assert.deepEqual(
         placeSections(group('talk'), 'group/talk/index', allOn).map(({ key, href }) => [key, href]),
         [
@@ -26,6 +26,7 @@ test("a group's sections run top, talk, calendar, topics, events, photos, member
             ['topic', '/groups/7/topics'],
             ['event', '/groups/7/events'],
             ['photo', '/groups/7/photos'],
+            ['words', '/groups/7/words'],
             ['members', '/groups/7/members'],
         ],
     );
@@ -40,7 +41,7 @@ test('a board the viewer may not open is not offered, while the top and the memb
     );
     assert.deepEqual(
         placeSections(group('members', { talk: true, calendar: true, topic: false, event: true }), 'community/members', allOn).map(({ key }) => key),
-        ['top', 'talk', 'calendar', 'event', 'photo', 'members'],
+        ['top', 'talk', 'calendar', 'event', 'photo', 'words', 'members'],
     );
 });
 
@@ -110,7 +111,7 @@ test("a member's lists and the screens under them mark their section, and a conv
 test('every tile names itself in words, and the top is the same word in every place', () => {
     assert.deepEqual(
         placeSections(group('talk'), 'group/talk/index', allOn).map(({ label }) => label.key),
-        ['Top page', 'Talk', 'Calendar', '%Topics%', 'Events', 'Photos', 'Members'],
+        ['Top page', 'Talk', 'Calendar', '%Topics%', 'Events', 'Photos', '%Community% words', 'Members'],
     );
     assert.deepEqual(
         placeSections(member('diary'), 'diary/show', allOn).map(({ label }) => label.key),

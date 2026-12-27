@@ -82,6 +82,7 @@ beforeEach(() => {
         canPost: true,
         isMember: true,
         talkUnreadSnapshot: null,
+        words: [],
         reactionsVersion: 0,
         reactionVocabulary: offering('👍'),
         rowActionsHint: 'seen',

@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import type { ReactNode } from 'react';
 import { UserText } from '@/components/user-text';
 import { splitEntities, type MentionEntity, type TagEntity } from '@/lib/entity-split';
 
@@ -12,10 +13,12 @@ export function EntityText({
     text,
     mentions,
     tags = [],
+    draw,
 }: {
     text: string | null | undefined;
     mentions: MentionEntity[];
     tags?: TagEntity[];
+    draw?: (text: string) => ReactNode;
 }) {
     return (
         <>
@@ -36,7 +39,7 @@ export function EntityText({
                         </Link>
                     );
                 }
-                return <UserText key={i} text={segment.text} />;
+                return <UserText key={i} text={segment.text} draw={draw} />;
             })}
         </>
     );

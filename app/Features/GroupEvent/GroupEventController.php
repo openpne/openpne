@@ -162,6 +162,8 @@ class GroupEventController extends Controller
                     'canEdit' => GroupEventAccess::canEditEvent($found, $viewer),
                     'canCopy' => GroupEventAccess::canPostEvent($found->group, $viewer),
                     'canDelete' => GroupEventAccess::canDeleteEvent($found, $viewer),
+                    'years' => EventYears::beside($found),
+                    'yearCandidates' => GroupEventAccess::canPostEvent($found->group, $viewer) ? EventYears::candidates($found) : [],
                     'joinPending' => ! $canComment && GroupMembership::isPending($found->group, $viewer),
                     'isParticipant' => $found->isParticipant($viewer),
                     'roster' => match (true) {
@@ -203,6 +205,7 @@ class GroupEventController extends Controller
                     'applicationDeadline' => null,
                     'participantCount' => 0,
                     'hasPoll' => false,
+                    'heldYearly' => EventYears::looksYearly($source),
                 ],
                 'composeEditor' => $this->viewer()->composeEditor()->value,
             ]),
@@ -215,6 +218,10 @@ class GroupEventController extends Controller
             $event = $action($this->viewer(), $group, $request->toData(), $request->attachments(), $request->pollDraft());
         } catch (GroupEventActionException) {
             abort(404);
+        }
+        $source = $request->boolean('same_occasion') ? GroupEventAccess::copySource($group, $this->viewer(), $request->input('copy_of')) : null;
+        if ($source !== null) {
+            EventYears::link($source, [$event->getKey()]);
         }
 
         return $this->redirectToEvent($request, $event)->with('status', __('Event posted.'));

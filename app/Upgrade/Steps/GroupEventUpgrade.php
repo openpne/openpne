@@ -50,9 +50,10 @@ class GroupEventUpgrade extends UpgradeStep
      * stay null: OpenPNE 3 has no equivalent, and a null link_card_synced_at is the "never examined"
      * state the read path fetches a card for. open_time stays null: OpenPNE 3 has the time only in the free
      * text of open_date_comment, which is carried as written; a time misread out of it would mislead.
+     * group_event_series_id stays null: which events are one held every year is for the members to say.
      */
     public function targetDefaults(): array
     {
-        return ['format', 'link_card_id', 'link_card_synced_at', 'hidden_link_card_id', 'edited_at', 'open_time', 'accepts_waiting'];
+        return ['format', 'link_card_id', 'link_card_synced_at', 'hidden_link_card_id', 'edited_at', 'open_time', 'accepts_waiting', 'group_event_series_id'];
     }
 }

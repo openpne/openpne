@@ -22,6 +22,7 @@ use App\Features\GroupTalk\Queries\TouchedGroupMessages;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\GroupWord\GroupWords;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
@@ -173,6 +174,7 @@ class GroupTalkController extends Controller
             // The set travels with the page so that nothing in the bundle holds a copy of it.
             'reactionVocabulary' => ReactionVocabulary::offered(),
             'stickers' => WordSticker::offeredIn($group, $viewer),
+            'words' => GroupWords::of($group, $viewer),
             'openSections' => GroupPlace::openSections($group, $viewer),
             // Sent whether or not reactions are on: a late link card is reported through it too.
             'reactionsVersion' => $reactionsVersion,

@@ -21,6 +21,7 @@ import { useMarkRead } from '@/lib/chat/use-mark-read';
 import type { LiveTicket } from '@/lib/live';
 import { jumpToUnreadPhrase } from '@/lib/count-phrase';
 import { xsrfHeader } from '@/lib/csrf';
+import { type GroupWord, wordsIn, wordsLook } from '@/lib/group-words';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
 import { postEdit, postJson } from '@/lib/post-edit';
@@ -43,6 +44,7 @@ import { TalkMessageRow } from './message-row';
 import { OpenDayButton } from './open-day';
 import { TalkMessageSheet } from './message-sheet';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
+import { type ShownWord, WordCard, WordMarks } from '@/components/words';
 import { FirstUseHint } from '@/components/row/first-use-hint';
 import { SelectTextSheet } from '@/components/row/select-text-sheet';
 import { useRowSheet } from '@/components/row/use-row-sheet';
@@ -77,6 +79,8 @@ interface TalkProps extends PageProps {
     reactionVocabulary: ReactionOption[];
     /** What a sticker may be made of; null while the site has them switched off. */
     stickers: OfferedStickers | null;
+    /** What the group's own words mean. */
+    words: GroupWord[];
 }
 
 const appendMentions =
@@ -89,6 +93,7 @@ const appendMentions =
         });
     };
 
+const NO_WORDS: GroupWord[] = [];
 const NO_CHIPS: ChatReactionChip[] = [];
 
 interface RowHandlers {
@@ -172,7 +177,7 @@ export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, canAddToCalendar, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
+    const { group, page, anchor, canPost, canAddToCalendar, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, words, enabledFeatures } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -457,6 +462,39 @@ export default function GroupTalkIndex() {
     );
     const days = messages.map((message) => date.siteDay(message.createdAt));
 
+    const [look] = useState(wordsLook);
+    const [shownWord, setShownWord] = useState<ShownWord | null>(null);
+    // A new object draws every row again, so it stands on what is said and not on the render.
+    const saidKey = messages.map((message) => `${message.id}:${message.body.length}`).join();
+    const wordMarks = useMemo(() => {
+        const marked = new Map<number, GroupWord[]>();
+        if (look !== 'picked' && look !== 'page') {
+            const said = new Set<string>();
+            for (const [at, message] of messages.entries()) {
+                const fresh = wordsIn(message.body, words).filter((word) => (look !== 'newcomer' || word.before) && (look === 'every' || !said.has(`${days[at]}:${word.id}`)));
+                fresh.forEach((word) => said.add(`${days[at]}:${word.id}`));
+                if (fresh.length > 0) {
+                    marked.set(message.id, fresh);
+                }
+            }
+        }
+
+        return { marked: (id: number) => marked.get(id) ?? NO_WORDS, open: (word: GroupWord, at: DOMRect, opener: HTMLElement | null) => setShownWord({ word, at, opener }) };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [look, words, saidKey]);
+    // A stretch of text chosen with a mouse says what it means, if it is one of the words.
+    const openSelected = () => {
+        const selection = window.getSelection();
+        const picked = selection?.toString().trim() ?? '';
+        if (look === 'page' || selection === null || selection.rangeCount === 0 || picked === '' || picked.length > 40) {
+            return;
+        }
+        const word = words.find((one) => one.word === picked) ?? wordsIn(picked, words)[0];
+        if (word !== undefined) {
+            setShownWord({ word, at: selection.getRangeAt(0).getBoundingClientRect(), opener: null });
+        }
+    };
+
     return (
         <>
             <Head title={`${t('Talk')} - ${group.name}`} />
@@ -491,6 +529,7 @@ export default function GroupTalkIndex() {
             {canPost && messages.length > 0 && <FirstUseHint visible={hint.visible && reactionVocabulary.length > 0} onDismiss={hint.dismiss} />}
             {/* The composer under this list is not a Card and imports the same edge constant, so the
                 two cannot end on different lines (components/card.tsx). */}
+            <WordMarks value={wordMarks}>
             <PostHere value={canPost ? postHere : null}>
                 <Panel flush variant="bleed" className="mb-0 lg:mb-4">
                     {(stream.hasOlder || openedDay !== null || !atLatest) && <OpenDayButton onOpen={openDay} />}
@@ -515,7 +554,7 @@ export default function GroupTalkIndex() {
                     ) : (
                         // Not the shared List: nothing rules between these rows
                         // (docs/internals/group-talk.md, "Date headings, and what stands above a row").
-                        <ul className="pb-3">
+                        <ul className="pb-3" onMouseUp={openSelected}>
                             {messages.map((message, index) => {
                                 const previous = messages[index - 1];
                                 const opensDay = previous === undefined || days[index] !== days[index - 1];
@@ -572,6 +611,8 @@ export default function GroupTalkIndex() {
                     <div data-conversation-end />
                 </Panel>
             </PostHere>
+            </WordMarks>
+            <WordCard shown={shownWord} groupId={group.id} onClose={() => setShownWord(null)} />
 
             {!atBottom && <ChatJumpToLatest arrivals={arrivals} onJump={position.jumpToLatest} className="bottom-composer-2" />}
 
@@ -591,6 +632,7 @@ export default function GroupTalkIndex() {
                     onReply={() => stageReply(sheetMessage)}
                     onAddToCalendar={canAddToCalendar && sheetMessage.calendarEntry === null && sheetMessage.body.trim() !== '' ? () => setArranging(sheetMessage) : undefined}
                     keep={sheetKeepLabel === null || !keepable(sheetMessage) ? undefined : { label: sheetKeepLabel, onKeep: () => toggleChosen(sheetMessage) }}
+                    words={look === 'page' ? undefined : wordsIn(sheetMessage.body, words).map((word) => ({ word: word.word, onOpen: () => setShownWord({ word, at: new DOMRect(), opener: sheet.press?.row ?? null }) }))}
                     onEdit={(opener) => startEdit(sheetMessage, opener)}
                     onDelete={(opener) => void remove(sheetMessage.id, opener)}
                     returnFocusTo={sheet.press?.row ?? null}

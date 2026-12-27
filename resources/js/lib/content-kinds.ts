@@ -1,4 +1,4 @@
-import { Activity, Bell, BookOpen, CalendarDays, CalendarRange, Camera, Mail, MessageSquareText, MessagesSquare, Newspaper, UserCircle2, Users, type LucideIcon } from 'lucide-react';
+import { Activity, Bell, BookA, BookOpen, CalendarDays, CalendarRange, Camera, Mail, MessageSquareText, MessagesSquare, Newspaper, UserCircle2, Users, type LucideIcon } from 'lucide-react';
 
 // Named `t` so the i18n scanner, which recognizes keys wrapped by a `t` call, sees the label keys.
 const t = (key: string): string => key;
@@ -15,7 +15,8 @@ export type ContentKind =
     | 'timeline'
     | 'directMessage'
     | 'notification'
-    | 'photo';
+    | 'photo'
+    | 'words';
 
 export interface ContentKindEntry {
     icon: LucideIcon;
@@ -37,4 +38,5 @@ export const CONTENT_KINDS: Record<ContentKind, ContentKindEntry> = {
     directMessage: { icon: Mail, label: t('Message') },
     notification: { icon: Bell, label: t('Notification') },
     photo: { icon: Camera, label: t('Photo') },
+    words: { icon: BookA, label: t('Word') },
 };

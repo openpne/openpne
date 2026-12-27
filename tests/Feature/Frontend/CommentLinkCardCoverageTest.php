@@ -30,6 +30,9 @@ class CommentLinkCardCoverageTest extends TestCase
         'group-topic/comment-delete.blade.php',
     ];
 
+    /** A page that lays the words of many years side by side, and leads to the event each was said under. */
+    private const MODERN_QUOTES_ONLY = ['group/event/years.tsx'];
+
     public function test_a_modern_screen_that_draws_such_a_body_draws_its_card(): void
     {
         $missing = [];
@@ -38,7 +41,7 @@ class CommentLinkCardCoverageTest extends TestCase
             foreach (self::ROWS as $row) {
                 // A page hands the row's words to its sheet as `body: row.body`; the words drawn on screen are the row component's.
                 $drawn = str_replace("body: {$row}.body", '', $source);
-                if (str_contains($drawn, "{$row}.body") && ! str_contains($drawn, "{$row}.linkCard")) {
+                if (! in_array($path, self::MODERN_QUOTES_ONLY, true) && str_contains($drawn, "{$row}.body") && ! str_contains($drawn, "{$row}.linkCard")) {
                     $missing[] = "{$path} ({$row})";
                 }
             }

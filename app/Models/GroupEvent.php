@@ -60,6 +60,12 @@ class GroupEvent extends Model implements CarriesLinkCards
         return $this->belongsTo(Member::class);
     }
 
+    /** @return BelongsTo<GroupEventSeries, $this> the same occasion in other years, or null */
+    public function series(): BelongsTo
+    {
+        return $this->belongsTo(GroupEventSeries::class, 'group_event_series_id');
+    }
+
     /** @return HasMany<GroupEventComment, $this> */
     public function comments(): HasMany
     {

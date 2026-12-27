@@ -11,6 +11,7 @@ import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { LinkCard } from '@/components/link-card';
 import { isSticker, SentSticker } from '@/components/stickers/sent-sticker';
+import { useWordMarks } from '@/components/words';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Polls } from '@/components/polls/poll';
 import { Button } from '@/components/ui/button';
@@ -185,6 +186,7 @@ export function TalkMessageRow({
     const author = message.author;
     const hasBody = message.body.trim() !== '';
     const asSticker = isSticker(message);
+    const drawWords = useWordMarks(message.id);
     const row = useRef<HTMLLIElement>(null);
     // An empty vocabulary is reactions switched off: no way to add, wherever the row offers one.
     const canReact = reactions.canReact && reactions.vocabulary.length > 0;
@@ -206,7 +208,7 @@ export function TalkMessageRow({
             {asSticker && <SentSticker of={message} className={cn(!grouped && 'mt-1')} />}
             {hasBody && !asSticker && (
                 <p className={cn('whitespace-pre-wrap break-words', !grouped && 'mt-1')}>
-                    <EntityText text={message.body} mentions={message.mentions} />
+                    <EntityText text={message.body} mentions={message.mentions} draw={drawWords} />
                     <EditedMark at={message.editedAt} className="ml-1" />
                 </p>
             )}

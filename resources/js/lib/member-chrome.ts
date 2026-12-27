@@ -585,6 +585,8 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
     },
     'community/members': (props) => ({ mode: 'contextual', title: t('Members'), scope: groupScope(props, 'members') }),
     'group/photos': (props) => ({ mode: 'contextual', title: t('Photos'), scope: groupScope(props, 'photo') }),
+    'group/words': (props) => ({ scope: groupScope(props, 'words') }),
+    'group/event/years': (props) => ({ scope: groupScope(props, 'event') }),
     'community/stickers': (props) => ({ mode: 'contextual', title: t('Stickers'), scope: groupScope(props, 'talk') }),
     'community/manage': (props) => ({ mode: 'contextual', title: t('Manage members'), scope: groupScope(props, 'members') }),
     'group/event/members': (props) => ({ mode: 'contextual', title: t('Participants'), scope: groupScope(props, 'event') }),

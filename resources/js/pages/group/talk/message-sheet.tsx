@@ -32,6 +32,7 @@ export function TalkMessageSheet({
     onReply,
     onAddToCalendar,
     keep,
+    words,
     onEdit,
     onDelete,
     returnFocusTo,
@@ -50,6 +51,7 @@ export function TalkMessageSheet({
     onReply: () => void;
     onAddToCalendar?: () => void;
     keep?: { label: string; onKeep: () => void };
+    words?: { word: string; onOpen: () => void }[];
     onEdit: (returnFocusTo: HTMLElement | null) => void;
     onDelete: (returnFocusTo: HTMLElement | null) => void;
     returnFocusTo: HTMLElement | null;
@@ -73,6 +75,7 @@ export function TalkMessageSheet({
             onReply={canReply ? onReply : undefined}
             onAddToCalendar={onAddToCalendar}
             keep={keep}
+            meanings={words}
             onEdit={message.canEdit ? onEdit : undefined}
             onDelete={message.canDelete ? onDelete : undefined}
             link={() => messageLink(message.id)}

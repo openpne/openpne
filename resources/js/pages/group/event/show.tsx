@@ -5,7 +5,7 @@ import { ImageGrid } from '@/components/image-grid';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { UserText } from '@/components/user-text';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Copy, Pencil, Trash2 } from 'lucide-react';
+import { CalendarRange, Copy, Pencil, Trash2 } from 'lucide-react';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
@@ -23,6 +23,7 @@ import { useReactions } from '@/lib/reactions/use-reactions';
 import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { PageProps } from '@/types';
 import { AddToCalendar } from '@/pages/group/event/add-to-calendar';
+import { LinkYears, type YearCandidate } from '@/pages/group/event/link-years';
 import type { SlotChoice } from '@/pages/group/event/slot-list';
 import { Participation, type RosterState } from '@/pages/group/event/participation';
 import { BoardComments } from '@/pages/group/board-comments';
@@ -40,6 +41,9 @@ interface ShowProps extends PageProps, SlotChoice {
     canEdit: boolean;
     canCopy: boolean;
     canDelete: boolean;
+    /** How many times the occasion has been held, this one included; 0 for one held once. */
+    years: number;
+    yearCandidates: YearCandidate[];
     joinPending: boolean;
     isParticipant: boolean;
     roster: RosterState;
@@ -57,7 +61,7 @@ interface ShowProps extends PageProps, SlotChoice {
 export default function GroupEventShow() {
     const t = useT();
     const confirm = useConfirm();
-    const { group, event, thread, canComment, canEdit, canCopy, canDelete, joinPending, isParticipant, roster, isFull, acceptsWaiting, waitingCount, waitingPosition, slots, slotId, waitingSlotId, stickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { group, event, thread, canComment, canEdit, canCopy, canDelete, years, yearCandidates, joinPending, isParticipant, roster, isFull, acceptsWaiting, waitingCount, waitingPosition, slots, slotId, waitingSlotId, stickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const eventReactions = useReactions(eventReactionEndpoints, renderGeneration);
     const bodyReactions = rowReactions(event.id, event.reactions, reactionVocabulary, canComment ? eventReactions : null);
 
@@ -66,6 +70,7 @@ export default function GroupEventShow() {
     const commentExtra = { comment: '1' };
     const commentForm = useCommentForm(commentUrl, stickers, commentExtra);
     const { rows, sending: commentSending } = commentForm;
+    const [linking, setLinking] = useState(false);
     const [rsvpSending, setRsvpSending] = useState(false);
 
     const deleteEvent = async () => {
@@ -81,7 +86,7 @@ export default function GroupEventShow() {
             <Heading variant="page">{event.name}</Heading>
 
             <Panel bodyClassName="space-y-3">
-                <PostByline author={event.author} at={event.createdAt} edited={Boolean(event.editedAt)} menu={<RowMenu link={`/events/${event.id}`} items={[...(canEdit ? [{ label: t('Edit'), icon: Pencil, href: `/events/${event.id}/edit` }] : []), ...(canCopy ? [{ label: t('Create from this event'), icon: Copy, href: `/groups/${group.id}/events/new?copy_of=${event.id}` }] : []), ...(canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteEvent() }] : [])]} />} />
+                <PostByline author={event.author} at={event.createdAt} edited={Boolean(event.editedAt)} menu={<RowMenu link={`/events/${event.id}`} items={[...(canEdit ? [{ label: t('Edit'), icon: Pencil, href: `/events/${event.id}/edit` }] : []), ...(canCopy ? [{ label: t('Create from this event'), icon: Copy, href: `/groups/${group.id}/events/new?copy_of=${event.id}` }] : []), ...(yearCandidates.length > 0 ? [{ label: t('Put together with other years'), icon: CalendarRange, onSelect: () => setLinking(true) }] : []), ...(canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteEvent() }] : [])]} />} />
 
                 <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
                     <dt className="text-muted-foreground">{t('Open date')}</dt>
@@ -89,6 +94,16 @@ export default function GroupEventShow() {
                         <CivilDate value={event.openDate} time={event.openTime} weekday />
                         {event.openDateComment && <span className="text-muted-foreground"> ({event.openDateComment})</span>}
                     </dd>
+                    {years > 1 && (
+                        <>
+                            <dt className="text-muted-foreground">{t('Year by year')}</dt>
+                            <dd>
+                                <Link href={`/events/${event.id}/years`} className="text-link hover:underline">
+                                    {t('See the other years')}
+                                </Link>
+                            </dd>
+                        </>
+                    )}
                     {event.area && (
                         <>
                             <dt className="text-muted-foreground">{t('Area')}</dt>
@@ -149,6 +164,8 @@ export default function GroupEventShow() {
                     </Panel>
                 )}
             </BoardComments>
+
+            {yearCandidates.length > 0 && <LinkYears eventId={event.id} candidates={yearCandidates} open={linking} onClose={() => setLinking(false)} />}
 
             {eventReactions.reactorsFor !== null && <ReactorsDialog url={eventReactions.reactorsUrl(eventReactions.reactorsFor)} emoji={eventReactions.reactorsEmoji} returnFocusTo={eventReactions.reactorsOpener} onClose={eventReactions.closeReactors} />}
         </PostHere>

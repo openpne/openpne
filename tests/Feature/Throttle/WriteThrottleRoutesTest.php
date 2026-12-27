@@ -49,6 +49,10 @@ class WriteThrottleRoutesTest extends TestCase
             'upload_file.store' => ['upload_file.store', 'throttle:posting'],
             'timeline.reply.store' => ['timeline.reply.store', 'throttle:posting'],
             'timeline.update' => ['timeline.update', 'throttle:posting'],
+            'group.events.years.store' => ['group.events.years.store', 'throttle:posting'],
+            'group.events.years.delete' => ['group.events.years.delete', 'throttle:posting'],
+            'group.words.store' => ['group.words.store', 'throttle:posting'],
+            'group.words.update' => ['group.words.update', 'throttle:posting'],
             'group.talk.update' => ['group.talk.update', 'throttle:posting'],
             'group.talk.store' => ['group.talk.store', 'throttle:posting'],
             'compose.preview' => ['compose.preview', 'throttle:preview'],
@@ -113,6 +117,7 @@ class WriteThrottleRoutesTest extends TestCase
             'group.board_search.form' => ['group.board_search.form', 'throttle:search'],
             'group.topics.search' => ['group.topics.search', 'throttle:search'],
             'group.events.search' => ['group.events.search', 'throttle:search'],
+            'group.words.said' => ['group.words.said', 'throttle:search'],
             'group.talk.search' => ['group.talk.search', 'throttle:search'],
         ];
     }

@@ -33,6 +33,7 @@ class TextCollationTest extends TestCase
         'failed_jobs(uuid)' => 'machine',
         'files(name)' => 'machine',
         'group_message_sends(member_id,send_key)' => 'machine',
+        'group_words(group_id,word)' => 'name',
         'groups(name)' => 'name',
         'home_issue_items(home_issue_id,section,rank)' => 'constant',
         'home_issue_items(home_issue_id,section,source_type,source_id)' => 'constant',

@@ -11,7 +11,7 @@ import { useSiteZoneHint } from '@/components/timestamp';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
-import { Field } from '@/components/ui/field';
+import { CheckboxField, Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
@@ -46,7 +46,7 @@ interface EditEvent {
 interface EditProps extends PageProps {
     group: CommunitySummary;
     event: EditEvent | null; // null = create mode
-    copyOf: EditEvent | null; // create mode only: the earlier event the new one starts from
+    copyOf: (EditEvent & { heldYearly: boolean }) | null; // create mode only: the earlier event the new one starts from
     composeEditor: ComposeEditorPreference;
 }
 
@@ -77,11 +77,12 @@ export default function GroupEventEdit() {
         images: [] as File[],
         poll: null as PollDraft | null,
         remove_images: [] as number[],
+        same_occasion: copyOf?.heldYearly ?? false,
         ...(format === undefined ? {} : { format }),
     });
     const zoneHint = useSiteZoneHint(form.data.open_date && form.data.open_time ? `${form.data.open_date}T${form.data.open_time}` : '');
     // Picking the input method for a new event is a setting, not writing.
-    useUnsavedGuard(start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && field !== 'accepts_waiting' && !(field === 'open_date' && value === askedDay) && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0)));
+    useUnsavedGuard(start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && field !== 'accepts_waiting' && field !== 'same_occasion' && !(field === 'open_date' && value === askedDay) && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0)));
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -125,6 +126,10 @@ export default function GroupEventEdit() {
                     <Field label={t('Title')} htmlFor="name" error={form.errors.name}>
                         <Input id="name" type="text" autoFocus={!isEdit && !hasCoarsePointer()} required value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
                     </Field>
+
+                    {copyOf !== null && (
+                        <CheckboxField id="same_occasion" label={t('Held every year: put it together with the earlier ones')} checked={form.data.same_occasion} onChange={(e) => form.setData('same_occasion', e.target.checked)} />
+                    )}
 
                     <div className="flex flex-wrap gap-4">
                         <Field label={t('Open date')} htmlFor="open_date" error={form.errors.open_date} className="min-w-0 flex-1 basis-41">

@@ -78,6 +78,8 @@ function renderShow(canComment: boolean, reactions = event.reactions, comments: 
             group: { id: 2, name: 'A group', description: '', memberCount: 1, imageUrl: null, category: null },
             event: { ...event, reactions },
             thread: { ...thread, comments, total: comments.length },
+            years: 0,
+            yearCandidates: [],
             canComment,
             canEdit,
             canDelete,

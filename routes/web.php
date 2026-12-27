@@ -50,6 +50,7 @@ use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupEvent\GroupEventNonMemberController;
 use App\Features\GroupEvent\GroupEventParticipationController;
 use App\Features\GroupEvent\GroupEventReactionController;
+use App\Features\GroupEvent\GroupEventYearsController;
 use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTalk\GroupTalkReactionController;
 use App\Features\GroupTalk\GroupTalkSearchController;
@@ -57,6 +58,7 @@ use App\Features\GroupTopic\GroupBoardSearchController;
 use App\Features\GroupTopic\GroupTopicCommentController;
 use App\Features\GroupTopic\GroupTopicController;
 use App\Features\GroupTopic\GroupTopicReactionController;
+use App\Features\GroupWord\GroupWordController;
 use App\Features\Home\FirstStepsController;
 use App\Features\Home\HomeController;
 use App\Features\Home\HomeIssueController;
@@ -1269,6 +1271,14 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             ->whereNumber(['group', 'message'])->middleware('throttle:reaction-read')->name('group.talk.reactions.index');
     });
 
+    Route::middleware(EnsureFeatureEnabled::class.':groupTalk')->controller(GroupWordController::class)->name('group.words.')->group(function () {
+        Route::get('/groups/{group}/words', 'index')->whereNumber('group')->name('index');
+        Route::get('/groups/{group}/words/said', 'said')->whereNumber('group')->middleware('throttle:search')->name('said');
+        Route::post('/groups/{group}/words', 'store')->whereNumber('group')->middleware('throttle:posting')->name('store');
+        Route::post('/groups/{group}/words/{word}/edit', 'update')->whereNumber(['group', 'word'])->middleware('throttle:posting')->name('update');
+        Route::post('/groups/{group}/words/{word}/delete', 'delete')->whereNumber(['group', 'word'])->name('delete');
+    });
+
     Route::middleware(EnsureFeatureEnabled::class.':groupCalendar')->controller(GroupCalendarController::class)->group(function () {
         Route::get('/calendar', 'mine')->name('group.calendar.mine');
         Route::controller(OwnCalendarController::class)->name('group.calendar.own.')->group(function () {
@@ -1301,6 +1311,12 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/events/{event}/members', 'memberList')->whereNumber('event')->name('group.events.member_list');
         Route::get('/events/{event}/calendar', 'calendar')->whereNumber('event')->name('group.events.calendar');
         Route::get('/events/{event}', 'show')->whereNumber('event')->name('group.events.show');
+    });
+
+    Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventYearsController::class)->name('group.events.years.')->group(function () {
+        Route::get('/events/{event}/years', 'show')->whereNumber('event')->name('show');
+        Route::post('/events/{event}/years', 'store')->whereNumber('event')->middleware('throttle:posting')->name('store');
+        Route::post('/events/{event}/years/delete', 'delete')->whereNumber('event')->middleware('throttle:posting')->name('delete');
     });
 
     Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventParticipationController::class)->group(function () {
