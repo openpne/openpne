@@ -293,6 +293,7 @@ its own: it asks the rule of what it hangs on. A new feature picks a kind and ca
 One that seems to need a rule of its own is a reason to look at the design again. The exceptions there are:
 
 - An avatar is shown to guests, and to every member its owner does not block.
+- A group's top image is shown to every signed-in member, as the group's page is.
 - A file from the upload box follows its owner's blocks, not the post its address is pasted into
   ([attachments.md](attachments.md#upload-box)).
 - A picture on a timeline reply is also refused to a member the replier blocks.
@@ -365,7 +366,9 @@ use**, because a block is one-directional. [`BlockLookup`](../../app/Features/Bl
 distinguishes the unary boolean by direction:
 `ownerBlocksViewer($owner, $viewer)` (one-directional visibility) vs
 `hasAnyBlockBetween($a, $b)` (bidirectional interaction gate). A direction-ambiguous
-name like `isBlocked` is avoided.
+name like `isBlocked` is avoided. The second refuses a direct message and a friend request whichever of the two
+made the block. A comment, a reply, a reaction and a vote ask only whether the reader may read the post, so someone
+may still comment on a diary of a member they block.
 
 ## Side effects
 
