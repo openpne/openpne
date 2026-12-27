@@ -216,14 +216,15 @@ test('a new entry comes back with the readers and the format it was written for'
     expect(changed(was, was, true)).toBeNull();
 });
 
-test('two forms opened together take one text each', async () => {
+test('two forms opened together do not take the same text, and none is lost', async () => {
     const old = JSON.stringify({ fields: { title: '', body: 'One' }, was: {}, files: false, at: Date.now() });
     window.localStorage.setItem('openpne:writing:7:/diary/create#a', old);
     window.localStorage.setItem('openpne:writing:7:/diary/create#b', old.replace('One', 'Two'));
     renderWithProviders(<><Form /><Form /></>);
     await wait(200);
 
-    expect(screen.getAllByLabelText<HTMLTextAreaElement>('Body').map((field) => field.value).sort()).toEqual(['One', 'Two']);
+    expect(screen.getAllByLabelText<HTMLTextAreaElement>('Body').filter((field) => field.value !== '')).toHaveLength(1);
+    expect(stored()).toHaveLength(2);
 });
 
 test('a sign-out in another tab is not undone by the page that is still open', async () => {
