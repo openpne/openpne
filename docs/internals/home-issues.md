@@ -331,7 +331,8 @@ all the date and the visibility need; the member's own row is read only for thos
 `/home/{y}` tells a whole year on one page, January first: up to three posts of each month
 ([`YearReview`](../../app/Features/Home/Queries/YearReview.php)), a diary, a topic, an event on the day it was held, or a
 timeline post with a picture or an answer. The page of a year opens on December 26 and stays. The front page leads there
-from that day to January 7, above the band and without a card around it, as it is no standing part of the page. A year with
+from that day to January 7, above the band and without a card around it, as it is no standing part of the page. With fewer than
+four pictures it is one row with one of them, since a strip of one would fill half a phone's screen. A year with
 fewer than three posts is not led to. Leaving its block out in the look editor turns the whole of it off: the page is not
 found, its links are drawn as no card, nothing is chosen, and the members' setting is not there.
 

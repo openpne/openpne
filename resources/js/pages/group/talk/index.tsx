@@ -569,7 +569,6 @@ export default function GroupTalkIndex() {
                             {t('Load newer messages')}
                         </Button>
                     )}
-                    <div data-conversation-end />
                 </Panel>
             </PostHere>
 

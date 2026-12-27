@@ -120,6 +120,8 @@ export interface PageProps {
     auth: {
         user: AuthUser | null;
     };
+    /** The site takes no write for now (App\Support\ReadOnlySite). */
+    readOnly?: boolean;
     /** On the first page alone: a forgotten password would leave this member to whoever runs the server. */
     passwordUnprepared?: boolean;
     /** On every page: someone is setting this member's password with a helper's word, or has. */
