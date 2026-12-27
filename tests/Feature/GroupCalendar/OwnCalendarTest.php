@@ -144,7 +144,10 @@ class OwnCalendarTest extends TestCase
     {
         $this->own(['repeats' => 'week']);
         $row = GroupCalendarEntry::factory()->make(['group_id' => $this->group->getKey(), 'member_id' => $this->member->getKey(), 'title' => 'Practice', 'start_date' => '2027-01-08', 'end_date' => '2027-01-08', 'repeats' => 'week'])->getAttributes();
-        GroupCalendarEntry::query()->insert(array_fill(0, CalendarItems::MOST, $row));
+        // In parts: SQLite before 3.32 takes 999 values at once.
+        foreach (array_chunk(array_fill(0, CalendarItems::MOST, $row), 100) as $rows) {
+            GroupCalendarEntry::query()->insert($rows);
+        }
 
         $this->assertContains('Dentist', $this->titles($this->member, '/calendar'));
     }
