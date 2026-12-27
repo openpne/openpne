@@ -58,6 +58,7 @@ class OutboundEgressBoundaryTest extends TestCase
         'Console/Commands/CheckTranslationsCommand.php',
         'Console/Commands/PassportKeysCommand.php',
         'Database/SqliteBackup.php',
+        'Features/Offline/OfflineFiles.php',
         'Files/DbBlobFileStorage.php',
         'Files/FileUploader.php',
         'Files/GdImageProcessor.php',

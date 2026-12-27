@@ -15,7 +15,11 @@ import { raiseHttpFailure } from '@/lib/http-exception';
 import { separatorsAbove } from '@/lib/chat/separators';
 import { digestPlacement, dividerBeforeId, readThroughBoundary } from '@/lib/chat/unread';
 import { atFoot, useChatPosition } from '@/lib/chat/use-chat-position';
-import { useChatStream } from '@/lib/chat/use-chat-stream';
+import { newSendKey, SendFailed, useChatStream } from '@/lib/chat/use-chat-stream';
+import { ask, keepingMember, onOffline } from '@/lib/offline/device';
+import { sendByOutbox, useOnline, useOutbox } from '@/lib/offline/outbox';
+import { OfflineLine } from '@/components/offline/offline-notice';
+import { WaitingMessage } from '@/components/offline/waiting-message';
 import { useScrollDay } from '@/lib/chat/use-scroll-day';
 import { useMarkRead } from '@/lib/chat/use-mark-read';
 import type { LiveTicket } from '@/lib/live';
@@ -79,15 +83,12 @@ interface TalkProps extends PageProps {
     stickers: OfferedStickers | null;
 }
 
-const appendMentions =
-    (mentions: MentionPayloadRow[]) =>
-    (form: FormData): void => {
-        mentions.forEach((mention, index) => {
-            form.append(`mentions[${index}][member_id]`, String(mention.member_id));
-            form.append(`mentions[${index}][offset]`, String(mention.offset));
-            form.append(`mentions[${index}][length]`, String(mention.length));
-        });
-    };
+const mentionFields = (mentions: MentionPayloadRow[]): [string, string][] =>
+    mentions.flatMap((mention, index): [string, string][] => [
+        [`mentions[${index}][member_id]`, String(mention.member_id)],
+        [`mentions[${index}][offset]`, String(mention.offset)],
+        [`mentions[${index}][length]`, String(mention.length)],
+    ]);
 
 const NO_CHIPS: ChatReactionChip[] = [];
 
@@ -168,12 +169,27 @@ const TalkRow = memo(function TalkRow({
     );
 });
 
+/** A burst of messages is kept once. */
+const KEEP_AFTER_MS = 1000;
+
+/** What of the page is the talk's own, for the device to keep; the frame's comes from the home. */
+function roomProps({ group, canPost, canAddToCalendar, canPostTopic, membersOnly, isMember, joinPending, notifyLevel, newMessagesNotified, reactionVocabulary, stickers, openSections }: TalkProps) {
+    // The unread line has been seen, and a ticket for the hub lasts minutes.
+    return { group, canPost, canAddToCalendar, canPostTopic, membersOnly, isMember, joinPending, notifyLevel, newMessagesNotified, reactionVocabulary, stickers, openSections, anchor: null, talkUnreadSnapshot: null, live: null };
+}
+
 export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, canAddToCalendar, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
-        usePage<TalkProps>().props;
+    const allProps = usePage<TalkProps>().props;
+    const { group, page, anchor, canPost, canAddToCalendar, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures, auth, keptAt } =
+        allProps;
+    const online = useOnline();
+    const outboxItems = useOutbox();
+    const waiting = outboxItems.filter((item) => item.groupId === group.id);
+    // The member's id where talk is kept on this device, which is the worker's to know until the page has settled.
+    const keeper = isMember && enabledFeatures.offline && keepingMember() === auth.user?.id ? (auth.user?.id ?? null) : null;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
     const endpoints = useMemo(
@@ -193,7 +209,7 @@ export default function GroupTalkIndex() {
         }),
         [group.id, reactionsVersion],
     );
-    const stream = useChatStream(endpoints, page, reactionEndpoints, live);
+    const stream = useChatStream(endpoints, page, reactionEndpoints, live, keptAt !== undefined);
     const messages = stream.messages;
     const streamSend = stream.send;
     const generation = stream.generation;
@@ -261,20 +277,48 @@ export default function GroupTalkIndex() {
 
     const send = async (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string, poll?: PollDraft) => {
         const parent = replyTo;
-        const id = await streamSend(body, images, (form) => {
-            appendMentions(mentions)(form);
-            if (sticker !== undefined) {
-                form.append('sticker', sticker);
-            }
-            if (poll !== undefined) {
-                appendPoll(form, poll);
-            }
+        const fields: [string, string][] = [
+            ...mentionFields(mentions),
+            ...(sticker === undefined ? [] : ([['sticker', sticker]] as [string, string][])),
             // Only when answering something — a present-but-empty reply_to_message_id 422s by design.
-            if (parent !== null) {
-                form.append('reply_to_message_id', String(parent.message.id));
+            ...(parent === null ? [] : ([['reply_to_message_id', String(parent.message.id)]] as [string, string][])),
+        ];
+        const key = keeper === null ? null : newSendKey();
+        // A poll is made on the site: it is never kept waiting.
+        const outcome =
+            keeper === null || key === null || poll !== undefined
+                ? null
+                : await sendByOutbox({
+                      key,
+                      memberId: keeper,
+                      groupId: group.id,
+                      groupName: group.name,
+                      body,
+                      fields,
+                      images,
+                      replyTo: parent === null ? null : { name: parent.message.author?.name ?? null, excerpt: parent.message.body.slice(0, 100) },
+                  });
+        if (outcome?.type === 'refused') {
+            throw new SendFailed(outcome.errors, outcome.status);
+        }
+        if (outcome?.type === 'waiting' || (outcome?.type === 'sent' && outcome.message === null)) {
+            if (atLatest) {
+                position.jumpToLatest();
             }
-        });
-        landOn(id);
+        } else if (outcome !== null) {
+            landOn(await stream.take(outcome.message as TalkMessage));
+        } else {
+            const id = await streamSend(body, images, (form) => {
+                fields.forEach(([name, value]) => form.append(name, value));
+                if (poll !== undefined) {
+                    appendPoll(form, poll);
+                } else if (key !== null) {
+                    // The outbox may hold it after all, and send it once more.
+                    form.append('send_key', key);
+                }
+            });
+            landOn(id);
+        }
         // Reached only when the write lands, and cleared only if it is still the reply just sent: a
         // refusal leaves the staged reply standing, and one staged mid-flight survives.
         setReplyTo((current) => (current?.message.id === parent?.message.id && current?.press === parent?.press ? null : current));
@@ -404,6 +448,7 @@ export default function GroupTalkIndex() {
             setMaking(false);
         }
     };
+    const heardAt = stream.heardAt.current === null ? (keptAt ?? null) : new Date(stream.heardAt.current).toISOString();
     const today = date.siteDay(new Date().toISOString())!;
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
@@ -423,6 +468,33 @@ export default function GroupTalkIndex() {
         const settle = () => setPendingReactions((current) => withoutPending(current, messageId, emoji));
         void stream.react(messageId, emoji, op).then(settle, settle);
     };
+
+    const takeQuietly = stream.takeQuietly;
+    useEffect(
+        () =>
+            onOffline((message) => {
+                if (message.type === 'outbox-sent' && message.groupId === group.id) {
+                    takeQuietly(message.message as TalkMessage | null);
+                }
+            }),
+        [group.id, takeQuietly],
+    );
+    const toKeep = {
+        ...roomProps(allProps),
+        page: { messages, hasOlder: stream.hasOlder, hasNewer: false },
+        reactionsVersion: stream.reactionsVersion ?? reactionsVersion,
+    };
+    const latestToKeep = useRef(toKeep);
+    latestToKeep.current = toKeep;
+    useEffect(() => {
+        // Not what came from the device itself, before the site has answered.
+        if (keeper === null || !atLatest || !stream.reached) {
+            return;
+        }
+        const timer = setTimeout(() => void ask({ type: 'keep-room', memberId: keeper, props: latestToKeep.current }).catch(() => {}), KEEP_AFTER_MS);
+
+        return () => clearTimeout(timer);
+    }, [keeper, atLatest, messages, stream.reached]);
 
     const latest = useRef<RowHandlers>(null!);
     latest.current = {
@@ -564,6 +636,15 @@ export default function GroupTalkIndex() {
                         </ul>
                     )}
 
+                    {atLatest && waiting.length > 0 && (
+                        <ul aria-label={t('Messages not sent yet')} className="space-y-4 border-t border-dashed border-border py-3">
+                            {waiting.map((item) => (
+                                <li key={item.key} className="px-4 pl-16 sm:px-5 sm:pl-17">
+                                    <WaitingMessage item={item} />
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                     {!atLatest && (
                         <Button variant="row" size="row" edge="top" loading={stream.loadingNewer} onClick={() => void stream.loadNewer()}>
                             {t('Load newer messages')}
@@ -659,7 +740,7 @@ export default function GroupTalkIndex() {
             {canPost ? (
                 // Kept while messages are chosen, with what is written in it.
                 <div className={choosing === null ? 'contents' : 'hidden'}>
-                    <TalkComposer groupId={group.id} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} onStartOver={stream.startOver} />
+                    <TalkComposer groupId={group.id} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} takesPoll={enabledFeatures.polls} notice={keeper !== null && (!online || !stream.reached) && <OfflineLine at={heardAt} />} onSend={send} onStartOver={stream.startOver} />
                 </div>
             ) : (
                 // With no composer standing on the screen's foot, this takes back both the padding the

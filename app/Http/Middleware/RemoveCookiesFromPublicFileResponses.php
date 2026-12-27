@@ -27,6 +27,10 @@ class RemoveCookiesFromPublicFileResponses
             && in_array($request->route()?->getName(), self::ROUTES, true)) {
             $response->headers->remove('Set-Cookie');
         }
+        // One that names the session as it was before the member confirmed their password meanwhile would sign them out.
+        if (KeepPageForDevice::asked()) {
+            $response->headers->remove('Set-Cookie');
+        }
 
         return $response;
     }

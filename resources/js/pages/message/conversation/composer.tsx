@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { ChatComposer } from '@/components/compose/chat-composer';
 import { Textarea } from '@/components/ui/textarea';
 import { useAutoGrow } from '@/lib/auto-grow';
@@ -27,10 +27,12 @@ function MessageField({ body, onChange }: { body: string; onChange: (body: strin
 
 export function ConversationComposer({
     stickers = null,
+    notice,
     onSend,
 }: {
     /** Null while the site has stickers switched off. */
     stickers?: OfferedStickers | null;
+    notice?: ReactNode;
     /** `sticker` is the look the body is sent in; without one it is ordinary words. */
     onSend: (body: string, images: File[], sticker?: string) => Promise<void>;
 }) {
@@ -39,6 +41,7 @@ export function ConversationComposer({
             onSend={onSend}
             onSendOffered={(words, sticker) => onSend(words, [], sticker)}
             stickers={stickers}
+            above={notice}
             field={(body, setBody) => <MessageField body={body} onChange={setBody} />}
         />
     );

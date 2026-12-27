@@ -28,6 +28,9 @@ enum Feature: string
 
     case GroupCalendar = 'groupCalendar';
 
+    /** What a member reads kept on their own device, by their choice there (docs/internals/offline.md). */
+    case Offline = 'offline';
+
     case Friend = 'friend';
 
     /** The MCP endpoint — not a screen, so it owns no route name and no navigation. */
@@ -59,6 +62,7 @@ enum Feature: string
             self::GroupEvent => SnsSettingKey::FeatureGroupEventEnabled,
             self::GroupTalk => SnsSettingKey::FeatureGroupTalkEnabled,
             self::GroupCalendar => SnsSettingKey::FeatureGroupCalendarEnabled,
+            self::Offline => SnsSettingKey::FeatureOfflineEnabled,
             self::Friend => SnsSettingKey::FeatureFriendEnabled,
             self::Mcp => SnsSettingKey::FeatureMcpEnabled,
             self::Reactions => SnsSettingKey::FeatureReactionsEnabled,
@@ -128,6 +132,7 @@ enum Feature: string
             self::GroupEvent => ['group.events.'],
             self::GroupTalk => ['group.talk.'],
             self::GroupCalendar => ['group.calendar.'],
+            self::Offline => ['offline.'],
             self::Friend => ['friend.'],
             // The `/mcp` routes come from the package unnamed and carry the gate by hand (routes/ai.php);
             // the named ones are the OAuth sign-in surface.

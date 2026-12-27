@@ -5,7 +5,7 @@ import { placeSections } from './place-sections.ts';
 
 const allOpen = { talk: true, calendar: true, topic: true, event: true };
 
-const allOn = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, groupCalendar: true, friend: true, mcp: true, reactions: true, block: true, uploadFile: true, stickers: true, polls: true };
+const allOn = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, groupCalendar: true, offline: true, friend: true, mcp: true, reactions: true, block: true, uploadFile: true, stickers: true, polls: true };
 
 const group = (section: 'talk' | 'topic' | 'event' | 'photo' | 'members', open = allOpen): ChromeScope => ({
     kind: 'group',

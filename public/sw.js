@@ -1,8 +1,13 @@
 // Web push service worker, served from the site root so its scope is '/' and it controls every page
 // (a worker under /js/ could only control /js/*). Three responsibilities and nothing else: keep
 // itself current (install/activate), turn a push message into a notification, and route a
-// notification click to the feed. No fetch handler and no caching — this is not an offline shell, so
+// notification click to the feed. No fetch handler and no caching: those are in sw-offline.js, loaded only
+// on a device whose member chose to use the site without a connection (docs/internals/offline.md), so for everyone else
 // it stays off the request path of an app it has no reason to serve.
+
+if (new URL(self.location.href).searchParams.has('offline')) {
+    importScripts('/sw-offline.js');
+}
 
 self.addEventListener('install', () => self.skipWaiting());
 

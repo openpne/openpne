@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { Reply, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { ChatComposer } from '@/components/compose/chat-composer';
 import { MentionTextarea } from '@/components/compose/mention-textarea';
@@ -62,6 +62,7 @@ export function TalkComposer({
     onCancelReply,
     stickers = null,
     takesPoll = false,
+    notice = null,
     onSend,
     onStartOver,
 }: {
@@ -73,6 +74,8 @@ export function TalkComposer({
     /** Null while the site has stickers switched off. */
     stickers?: OfferedStickers | null;
     takesPoll?: boolean;
+    /** What stands over the field, above a reply. */
+    notice?: ReactNode;
     /** `sticker` is the look the body is sent in; without one it is ordinary words. */
     onSend: (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string, poll?: PollDraft) => Promise<void>;
     onStartOver?: (from: 'field' | 'stickers') => void;
@@ -108,7 +111,12 @@ export function TalkComposer({
             takesPoll={takesPoll}
             onPutBack={putBack}
             onStartOver={onStartOver}
-            above={replyTo !== null && <ReplyStrip replyTo={replyTo} press={replyPress} onCancel={onCancelReply} />}
+            above={
+                <>
+                    {notice}
+                    {replyTo !== null && <ReplyStrip replyTo={replyTo} press={replyPress} onCancel={onCancelReply} />}
+                </>
+            }
             field={(body, setBody) => (
                 <MentionTextarea
                     aria-label={t('Message')}

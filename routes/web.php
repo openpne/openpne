@@ -81,6 +81,7 @@ use App\Features\Notifications\NotificationCenterController;
 use App\Features\Notifications\NotificationFeedController;
 use App\Features\Notifications\NotificationSettingsController;
 use App\Features\Notifications\PushSubscriptionController;
+use App\Features\Offline\OfflinePagesController;
 use App\Features\PasswordHelp\PasswordCodeController;
 use App\Features\PasswordHelp\PasswordHelpController;
 use App\Features\PasswordHelp\PasswordHelpersController;
@@ -1229,6 +1230,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->whereNumber('group')->middleware('throttle:search')->name('group.topics.search');
     Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->get('/groups/{group}/events/search', [GroupBoardSearchController::class, 'modernEvents'])
         ->whereNumber('group')->middleware('throttle:search')->name('group.events.search');
+
+    Route::middleware(EnsureFeatureEnabled::class.':offline')->get('/offline/talk', [GroupTalkController::class, 'offline'])->name('offline.talk');
+    Route::middleware(EnsureFeatureEnabled::class.':offline')->get('/offline/pages', OfflinePagesController::class)->name('offline.pages');
 
     // The OpenPNE 3 community timeline URLs reach this screen through the compat redirects above.
     Route::middleware(EnsureFeatureEnabled::class.':groupTalk')->controller(GroupTalkController::class)->group(function () {

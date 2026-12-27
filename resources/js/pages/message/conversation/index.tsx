@@ -5,6 +5,7 @@ import { ChatArrivals } from '@/components/chat-arrivals';
 import { ChatJumpToLatest } from '@/components/chat-jump-to-latest';
 import { ChatSeparators } from '@/components/chat-separators';
 import { ChatScrollDay } from '@/components/chat-scroll-day';
+import { OfflineLine } from '@/components/offline/offline-notice';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
 import { foldsInto } from '@/lib/chat/message-grouping';
@@ -45,7 +46,7 @@ interface ConversationProps extends PageProps {
 export default function MessageConversation() {
     const t = useT();
     const date = useDateFormat();
-    const { counterpart, page, anchor, unreadSnapshot, canSend, stickers, live } = usePage<ConversationProps>().props;
+    const { counterpart, page, anchor, unreadSnapshot, canSend, stickers, live, keptAt } = usePage<ConversationProps>().props;
     // A departed member leaves no id to key a conversation by, so every one of them is addressed by
     // the bucket's own literal.
     const path = `/messages/${counterpart?.id ?? 'withdrawn'}`;
@@ -55,7 +56,7 @@ export default function MessageConversation() {
         () => ({ messages: (query: string) => `${path}/messages${query}`, send: canSend ? path : undefined }),
         [path, canSend],
     );
-    const stream = useChatStream(endpoints, page, undefined, live);
+    const stream = useChatStream(endpoints, page, undefined, live, keptAt !== undefined);
     const messages = stream.messages;
     const streamSend = stream.send;
     const generation = stream.generation;
@@ -83,9 +84,10 @@ export default function MessageConversation() {
         position.landOn(id);
     };
 
+    const notice = keptAt !== undefined && !stream.reached && <OfflineLine at={keptAt} sendsLater={false} />;
     // Built once so the list's bottom rhythm and the pill's offset answer to the same fact: whether
     // the page ends on a bar or on its own last row.
-    const composer = counterpart !== null && canSend ? <ConversationComposer stickers={stickers} onSend={send} /> : null;
+    const composer = counterpart !== null && canSend ? <ConversationComposer stickers={stickers} notice={notice} onSend={send} /> : null;
 
     return (
         <>

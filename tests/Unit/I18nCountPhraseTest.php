@@ -28,6 +28,8 @@ class I18nCountPhraseTest extends TestCase
         'Digit :number of :count' => null,
         'Exported the member list (members: :count)' => null,
         'Change (members: :count)' => null,
+        'Sign out and delete the unsent messages (:count)?' => null,
+        'Turn off and delete the unsent messages (:count)?' => null,
         'Changed (members: :count)' => null,
         'Edited what members entered (members: :count)' => null,
         'Sent invitations (addresses: :count)' => null,

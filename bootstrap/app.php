@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureAdministrator;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsureTimelinePostingEnabled;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\KeepPageForDevice;
 use App\Http\Middleware\LandOnDownloadPage;
 use App\Http\Middleware\LoadAdminRealmInFull;
 use App\Http\Middleware\NoReferrer;
@@ -109,6 +110,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             SecurityHeaders::class,
         ], append: [
             SetLocale::class,
+            KeepPageForDevice::class,
             HandleInertiaRequests::class,
             EnsureAdministrator::class,
             RefuseOversizedIds::class,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications;
 
+use App\Http\Middleware\KeepPageForDevice;
 use App\Models\Member;
 use App\Models\Vendor\DatabaseNotification;
 use App\Support\ReadOnlySite;
@@ -102,7 +103,7 @@ class ConsumeNotificationRows
 
     public function markRead(string ...$ids): void
     {
-        if ($ids === []) {
+        if ($ids === [] || KeepPageForDevice::asked()) {
             return;
         }
 

@@ -17,7 +17,7 @@ const FILES_ID = 'comment_images';
 /** The comment form of a diary, a topic or an event. */
 export function CommentForm({ of, title, note, held = false }: { of: CommentFormState; title: string; note?: string; held?: boolean }) {
     const t = useT();
-    const { form, stickers, sending, setShrinking, submit } = of;
+    const { form, stickers, sending, kept, setShrinking, submit } = of;
     const { body, images, poll } = form.data;
     const field = useRef<HTMLTextAreaElement>(null);
     useAutoGrow(field, body);
@@ -27,6 +27,7 @@ export function CommentForm({ of, title, note, held = false }: { of: CommentForm
         <Panel title={title}>
             <form onSubmit={submit} className="space-y-2">
                 {note !== undefined && <p className="text-sm text-muted-foreground">{note}</p>}
+                {kept && <p role="status" className="text-sm text-muted-foreground">{t('No connection. What you write here stays on this device. Post it once you are connected.')}</p>}
                 <Field htmlFor="comment_body" error={form.errors.body}>
                     <Textarea ref={field} aria-label={t('Comment')} placeholder={t('Comment')} required={poll === null} rows={3} variant="growing" value={body} onChange={(e) => form.setData('body', e.target.value)} />
                 </Field>

@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { type FormEvent, type RefObject, useRef, useState } from 'react';
 import { focusAfterSend } from '@/lib/keep-focus';
+import { useOfflineDraft } from '@/lib/offline/draft';
 import type { PollDraft } from '@/lib/polls/types';
 import type { OfferedStickers } from '@/lib/stickers/layout';
 import { type CommentStickers, useCommentStickers } from '@/lib/stickers/use-comment-stickers';
@@ -21,6 +22,8 @@ export interface CommentForm {
     stickers: CommentStickers | null;
     /** A comment is on its way, or will be as soon as its pictures are ready. */
     sending: boolean;
+    /** No connection, and this device keeps what is written until there is one. */
+    kept: boolean;
     setShrinking: (busy: boolean) => void;
     submit: (event: FormEvent) => void;
 }
@@ -31,7 +34,8 @@ export interface CommentForm {
  */
 export function useCommentForm(url: string, offered: OfferedStickers | null, extra: Record<string, string> = {}): CommentForm {
     const form = useForm<CommentFields>({ body: '', images: [], poll: null });
-    useUnsavedGuard(form.isDirty);
+    const kept = useOfflineDraft(url, form.data.body, (body) => form.setData('body', body));
+    useUnsavedGuard(form.isDirty && !(kept && form.data.images.length === 0 && form.data.poll === null));
     const rows = useRef<HTMLUListElement>(null);
     const toOwnComment = useOwnComment(rows);
     const [shrinking, setShrinking] = useState(false);
@@ -54,6 +58,7 @@ export function useCommentForm(url: string, offered: OfferedStickers | null, ext
         stickers,
         // From the pick on: a comment sent during the shrink goes by itself when that ends, a question asked meanwhile still open.
         sending: form.processing || shrinking || (stickers?.sending ?? false),
+        kept,
         setShrinking,
         submit: (event) => {
             event.preventDefault();

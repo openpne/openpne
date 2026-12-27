@@ -27,8 +27,8 @@ class GroupMessageSend extends Model
 
     public const UPDATED_AT = null;
 
-    /** The key lives in the open page, so this is how long a page may stand between the two presses. */
-    public const KEPT_DAYS = 7;
+    /** Longer than a device keeps an unsent message (KEEP_DAYS in public/sw-offline.js). */
+    public const KEPT_DAYS = 60;
 
     protected $fillable = ['member_id', 'send_key', 'group_message_id'];
 
