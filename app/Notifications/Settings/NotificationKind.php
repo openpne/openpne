@@ -43,6 +43,7 @@ enum NotificationKind: string
     case GroupEventPlaceGiven = 'group_event_place_given';
 
     case GroupTalkMention = 'group_talk_mention';
+    case GroupTalkReply = 'group_talk_reply';
     case GroupTalkNewMessage = 'group_talk_new_message';
 
     case FriendLinkConfirm = 'friend_link_confirm';
@@ -190,7 +191,12 @@ enum NotificationKind: string
             // OpenPNE 3 had no group chat, so there is no stored preference to import.
             self::GroupTalkMention => new NotificationKindDefinition(
                 category: NotificationCategory::GroupTalk,
-                caption: 'When you are mentioned or replied to in %community% talk (except in a %community% whose talk notifications you set to none)',
+                caption: 'When you are mentioned in a %community% talk message (except in a %community% whose talk notifications you set to none)',
+                isWired: true,
+            ),
+            self::GroupTalkReply => new NotificationKindDefinition(
+                category: NotificationCategory::GroupTalk,
+                caption: 'When your message in %community% talk is replied to (except in a %community% whose talk notifications you set to none)',
                 isWired: true,
             ),
             self::GroupTalkNewMessage => new NotificationKindDefinition(
@@ -284,8 +290,8 @@ enum NotificationKind: string
         return match ($this) {
             self::GroupTalkNewMessage => $channel === NotificationChannel::Web
                 && app(GroupTalkNotifyDefault::class)->mode() === GroupTalkNotifyMode::All,
-            // One mail per member would fill the organizer's mailbox.
-            self::GroupEventParticipation => $channel === NotificationChannel::Web,
+            // One mail per member would fill the organizer's mailbox, and one per line that of whoever talks.
+            self::GroupEventParticipation, self::GroupTalkReply => $channel === NotificationChannel::Web,
             default => true,
         };
     }

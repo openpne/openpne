@@ -280,8 +280,9 @@ comes from the foot of the live window.
 ### What talk notifies
 
 `group_talk_mention` is sent by every site, for a message addressed to one member: it names them, or it
-replies to theirs (`reason: reply` in the row, and a mail template of its own). A message that does both
-is one mention. Whoever answers often has the other in front of them, so a reply waits
+replies to theirs (`reason: reply` in the row). A reply has a setting of its own, `group_talk_reply`, whose
+mail is off by default, since people reply far more often than they mention, and a mail template of its own. A
+message that does both is one mention. Whoever answers often has the other in front of them, so a reply waits
 `BroadcastGroupMessagePosted::GRACE_SECONDS` and is dropped on every channel once it is read; a mention
 is sent at once, and mails even so.
 `group_talk_new_message` — one per message to the room — only where asked for:

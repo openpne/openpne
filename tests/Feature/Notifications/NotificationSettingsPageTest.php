@@ -60,13 +60,16 @@ class NotificationSettingsPageTest extends TestCase
                 ->where('form.groups.3.kinds.0.kind', 'group_event_new_post')
                 ->where('form.groups.3.kinds.4.kind', 'group_event_arrangements_changed')
                 ->where('form.groups.4.key', 'group_talk')
-                ->has('form.groups.4.kinds', 2)
+                ->has('form.groups.4.kinds', 3)
                 ->where('form.groups.4.kinds.0.kind', 'group_talk_mention')
-                ->where('form.groups.4.kinds.0.caption', __('When you are mentioned or replied to in %community% talk (except in a %community% whose talk notifications you set to none)'))
-                // Its web toggle reads the site default, which an OSS install leaves at mentions-only.
-                ->where('form.groups.4.kinds.1.kind', 'group_talk_new_message')
-                ->where('form.groups.4.kinds.1.web', false)
+                ->where('form.groups.4.kinds.0.caption', __('When you are mentioned in a %community% talk message (except in a %community% whose talk notifications you set to none)'))
+                ->where('form.groups.4.kinds.1.kind', 'group_talk_reply')
+                ->where('form.groups.4.kinds.1.web', true)
                 ->where('form.groups.4.kinds.1.mail', false)
+                // Its web toggle reads the site default, which an OSS install leaves at mentions-only.
+                ->where('form.groups.4.kinds.2.kind', 'group_talk_new_message')
+                ->where('form.groups.4.kinds.2.web', false)
+                ->where('form.groups.4.kinds.2.mail', false)
                 ->where('form.groups.5.key', 'friend_link')
                 ->has('form.groups.5.kinds', 2)
                 ->where('form.groups.5.kinds.0.kind', 'friend_link_confirm')
@@ -90,9 +93,9 @@ class NotificationSettingsPageTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 // All four are false: the overridden web channel is the member's own, mail's default is
                 // fixed off, and a kind with no site default is never labelled, row or no row.
-                ->where('form.groups.4.kinds.1.kind', 'group_talk_new_message')
-                ->where('form.groups.4.kinds.1.siteDefault.web', false)
-                ->where('form.groups.4.kinds.1.siteDefault.mail', false)
+                ->where('form.groups.4.kinds.2.kind', 'group_talk_new_message')
+                ->where('form.groups.4.kinds.2.siteDefault.web', false)
+                ->where('form.groups.4.kinds.2.siteDefault.mail', false)
                 ->where('form.groups.4.kinds.0.kind', 'group_talk_mention')
                 ->where('form.groups.4.kinds.0.siteDefault.web', false)
                 ->where('form.groups.4.kinds.0.siteDefault.mail', false),

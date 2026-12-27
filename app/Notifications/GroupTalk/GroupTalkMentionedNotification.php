@@ -92,7 +92,7 @@ class GroupTalkMentionedNotification extends Notification implements FeatureNoti
     /** @return list<string> */
     public function via(Member $notifiable): array
     {
-        $channels = $this->templateChannelsFor($this->ownTemplate(), NotificationKind::GroupTalkMention, $notifiable, ['database']);
+        $channels = $this->templateChannelsFor($this->ownTemplate(), $this->isReply ? NotificationKind::GroupTalkReply : NotificationKind::GroupTalkMention, $notifiable, ['database']);
         $level = GroupTalkPermissions::notifyLevel($this->group(), $notifiable);
         if ($level?->isQuiet()) {
             return $channels;

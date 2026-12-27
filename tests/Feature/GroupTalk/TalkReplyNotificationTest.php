@@ -41,6 +41,7 @@ class TalkReplyNotificationTest extends TalkTestCase
         $this->asker = $this->memberOf($this->group);
         $this->replier = $this->memberOf($this->group);
         $this->question = $this->say($this->asker, 'Shall we meet?');
+        $this->asker->setNotificationSetting(NotificationKind::GroupTalkReply, NotificationChannel::Mail, true);
     }
 
     /** @param array<string, mixed> $with */
@@ -88,6 +89,14 @@ class TalkReplyNotificationTest extends TalkTestCase
         $this->assertStringContainsString('replied to you', $mail->getSubject());
         $this->assertStringContainsString('replied to your message', $mail->getTextBody());
         $this->assertStringContainsString("talk?m={$reply->getKey()}", $mail->getTextBody());
+    }
+
+    public function test_a_member_who_chose_nothing_gets_no_mail(): void
+    {
+        $this->say($this->replier, 'And you?', $this->say($this->memberOf($this->group), 'I am in'));
+
+        $this->assertDatabaseCount('notifications', 1);
+        $this->assertSame(0, $this->mails());
     }
 
     public function test_replying_to_oneself_or_to_a_withdrawn_member_tells_nobody(): void
@@ -146,7 +155,7 @@ class TalkReplyNotificationTest extends TalkTestCase
     public function test_who_turned_these_off_but_wants_every_message_still_hears_of_it(bool $reply): void
     {
         foreach (NotificationChannel::cases() as $channel) {
-            $this->asker->setNotificationSetting(NotificationKind::GroupTalkMention, $channel, false);
+            $this->asker->setNotificationSetting($reply ? NotificationKind::GroupTalkReply : NotificationKind::GroupTalkMention, $channel, false);
         }
         $send = fn () => $reply ? $this->say($this->replier, 'Yes', $this->question) : $this->say($this->replier, '@'.$this->asker->name, null, [
             'mentions' => [['member_id' => $this->asker->getKey(), 'offset' => 0, 'length' => mb_strlen($this->asker->name) + 1]],
@@ -204,7 +213,7 @@ class TalkReplyNotificationTest extends TalkTestCase
     #[DataProvider('templates')]
     public function test_who_is_mailed_every_message_only_is_mailed_by_that_template(MailTemplate $off, string $subject): void
     {
-        $this->asker->setNotificationSetting(NotificationKind::GroupTalkMention, NotificationChannel::Mail, false);
+        $this->asker->setNotificationSetting(NotificationKind::GroupTalkReply, NotificationChannel::Mail, false);
         $this->asker->setNotificationSetting(NotificationKind::GroupTalkNewMessage, NotificationChannel::Mail, true);
         DB::table('mail_templates')->insert(['key' => $off->value, 'is_enabled' => false]);
         app(MailTemplateService::class)->clearCache();
