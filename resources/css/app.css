@@ -260,14 +260,21 @@
 @utility inset-screen {
     inset: var(--viewport-pan, 0px) 0 calc(-1 * var(--viewport-pan, 0px));
 }
-/* The upper edge of the phone's keyboard while a conversation's composer is written in, and the screen's edge otherwise.
-   The home indicator's strip, which a bar at the foot pads for, goes behind the keyboard. */
-@utility bottom-keyboard {
-    bottom: calc(max(0px, var(--viewport-keyboard, 0px) - env(safe-area-inset-bottom)) - var(--viewport-pan, 0px));
-}
-/* Room to scroll the end of the page out from behind that keyboard: on iOS a script may not reach into the pan. It goes as iOS pans. */
-body {
-    padding-bottom: max(0px, var(--viewport-keyboard, 0px) - env(safe-area-inset-bottom));
+/* What a conversation scrolls in: the seen part of the screen, which ends at the phone's keyboard while its composer is
+   written in (lib/viewport-pan.ts). The page around it has no height, so no browser moves it to show the field. */
+@utility page-box {
+    position: fixed;
+    inset: var(--seen-top, var(--viewport-pan, 0px)) 0 calc(-1 * var(--viewport-pan, 0px));
+    height: var(--seen-height, auto);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    /* Paper takes the conversation whole. */
+    @media print {
+        position: static;
+        height: auto;
+        overflow: visible;
+    }
 }
 /* Room for a finger around a small link or label, outside its box: nothing moves and nothing is drawn. `touch-room-3` adds
    12px above and below, and 8px at the sides whatever the number; two of them one above the other must not overlap. */
@@ -296,15 +303,13 @@ body {
 }
 @utility bottom-offset-* {
     bottom: calc(
-        --spacing(--value(number)) + var(--modern-bottom-offset) + max(0px, var(--viewport-keyboard, 0px) - env(safe-area-inset-bottom)) -
-            var(--viewport-pan, 0px)
+        --spacing(--value(number)) + var(--modern-bottom-offset) - var(--viewport-pan, 0px)
     );
 }
 /* Over the bar a message is written in, however tall its draft, attachments or stickers make it (lib/chat/use-composer-height.ts). */
 @utility bottom-composer-* {
     bottom: calc(
-        --spacing(--value(number)) + var(--modern-composer, --spacing(15) + var(--modern-bottom-offset)) +
-            max(0px, var(--viewport-keyboard, 0px) - env(safe-area-inset-bottom)) - var(--viewport-pan, 0px)
+        --spacing(--value(number)) + var(--modern-composer, --spacing(15) + var(--modern-bottom-offset)) - var(--viewport-pan, 0px)
     );
 }
 @utility mb-offset-* {
@@ -434,8 +439,9 @@ html {
     scrollbar-gutter: stable;
 }
 
-/* The look editor fills the window and never scrolls it. */
-html:has([data-fills-window]) {
+/* The look editor fills the window and never scrolls it; a conversation scrolls in a box with a gutter of its own. */
+html:has([data-fills-window]),
+html:has([data-page-box]) {
     scrollbar-gutter: auto;
 }
 
@@ -680,4 +686,69 @@ html.member-ground:not(.dark) {
 [data-admin].dark {
     --primary: #fbbf24;
     --primary-foreground: #1c1917;
+}
+
+/* What was pressed, until the page it asked for is there (lib/visit-mark.ts). The shade lies over the element's own
+   background, and a link stretched over its row shades the row. At once, whatever the element animates otherwise. */
+[data-visiting],
+[data-visiting]::after {
+    transition: none;
+}
+[data-visiting]:not(.stretched-link, :disabled) {
+    box-shadow: inset 0 0 0 100vmax color-mix(in oklab, currentcolor 12%, transparent);
+}
+/* A picture or a tile in the link lies over that shade. */
+a[data-visiting]:not(.stretched-link) > * {
+    opacity: 0.65;
+}
+[data-visiting].stretched-link::after {
+    background-color: color-mix(in oklab, currentcolor 12%, transparent);
+}
+@media (forced-colors: active) {
+    [data-visiting] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+}
+#visit-bar {
+    position: fixed;
+    inset: calc(var(--viewport-pan, 0px) + env(safe-area-inset-top)) 0 auto;
+    width: 100%;
+    max-width: none;
+    height: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    pointer-events: none;
+    /* Over the site-color line: the line empties and fills again. */
+    background: color-mix(in oklab, var(--site-color, var(--primary)) 25%, var(--background));
+    animation: visit-bar-in 1ms linear 100ms backwards;
+}
+@media (min-width: 64rem) {
+    #visit-bar {
+        top: var(--viewport-pan, 0px);
+    }
+}
+#visit-bar > div {
+    height: 100%;
+    background: var(--site-color, var(--primary));
+    transform-origin: left;
+    transform: scaleX(0.95);
+    animation: visit-bar-fill 12s cubic-bezier(0.1, 0.7, 0.2, 1) 100ms backwards;
+}
+#visit-bar.uploading > div {
+    transform: scaleX(var(--sent));
+    animation: none;
+    transition: transform 200ms linear;
+}
+@keyframes visit-bar-in {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes visit-bar-fill {
+    from {
+        transform: scaleX(0.08);
+    }
 }

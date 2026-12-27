@@ -140,7 +140,7 @@ test('a row that grows where it stands keeps a reader at the foot there, and lea
     };
 
     redraw(1300);
-    expect(window.scrollTo).toHaveBeenCalledWith({ top: 1300 });
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 1300 - window.innerHeight });
 
     // Re-sent rows that moved nothing are not worth a scroll.
     redraw(1300);
@@ -153,18 +153,21 @@ test('a row that grows where it stands keeps a reader at the foot there, and lea
 });
 
 test('a poll that lands while older messages are loading does not spend the place held for them', async () => {
-    vi.stubGlobal('scrollBy', vi.fn());
+    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(5000);
     world.stream = { ...world.stream, hasOlder: true, loadOlder: vi.fn(async () => undefined) };
     const { rerender } = renderWithProviders(<GroupTalkIndex />);
+    // Away from the foot, where nothing but the held place moves the page.
+    fireEvent.scroll(window);
     fireEvent.click(screen.getByRole('button', { name: 'Load older messages' }));
+    vi.mocked(window.scrollTo).mockClear();
 
     world.stream = { ...world.stream, messages: [message(1), message(2), message(3), message(4)] };
     rerender(<GroupTalkIndex />);
-    expect(window.scrollBy).not.toHaveBeenCalled();
+    expect(window.scrollTo).not.toHaveBeenCalled();
 
     world.stream = { ...world.stream, messages: [message(0), message(1), message(2), message(3), message(4)] };
     rerender(<GroupTalkIndex />);
-    expect(window.scrollBy).toHaveBeenCalledTimes(1);
+    expect(window.scrollTo).toHaveBeenCalledTimes(1);
 });
 
 test('a staged reply shows its message as edited since, and as last seen once it is no longer on the page', () => {

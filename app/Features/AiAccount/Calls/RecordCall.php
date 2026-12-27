@@ -22,6 +22,12 @@ class RecordCall
     /** The last messages of a room: with only AI accounts among their authors, a call from one more is not passed on. */
     public const TALK_RUN = 6;
 
+    /** As many calls may follow from one another among AI accounts, wherever they are made: the next is not passed on. */
+    public const CHAIN = 10;
+
+    /** What an AI account writes later than this after a call is its own doing: one that reports by the hour is not answering. */
+    public const CHAIN_MINUTES = 30;
+
     public const PER_HOUR = 60;
 
     public const PER_CALLER_AN_HOUR = 20;
@@ -35,6 +41,7 @@ class RecordCall
             return null;
         }
 
+        $chain = $caller?->isAiAccount() === true ? self::chain($caller) : 0;
         $call = AiCall::create([
             'member_id' => $aiAccount->getKey(),
             'caller_id' => $namesCaller ? $caller?->getKey() : null,
@@ -44,7 +51,8 @@ class RecordCall
             'group_id' => $groupId,
             'comment_id' => $commentId,
             'poll_id' => $pollId,
-            'held' => $this->held($aiAccount, $caller, $place, $groupId),
+            'chain' => $chain,
+            'held' => $this->held($aiAccount, $caller, $place, $groupId, $chain),
         ]);
 
         if ($call->held === null) {
@@ -57,14 +65,14 @@ class RecordCall
         return $call;
     }
 
-    private function held(Member $aiAccount, ?Member $caller, CallPlace $place, ?int $groupId): ?HeldCall
+    private function held(Member $aiAccount, ?Member $caller, CallPlace $place, ?int $groupId, int $chain): ?HeldCall
     {
         $byAi = $caller?->isAiAccount() === true;
 
         if ($byAi && ! $aiAccount->is_callable_by_ai) {
             return HeldCall::ByAi;
         }
-        if ($byAi && $place === CallPlace::TalkMessage && $this->onlyAiHasTalked((int) $groupId)) {
+        if ($chain > self::CHAIN || ($byAi && $place === CallPlace::TalkMessage && $this->onlyAiHasTalked((int) $groupId))) {
             return HeldCall::Loop;
         }
 
@@ -75,6 +83,18 @@ class RecordCall
             || AtomicCounter::spend($key, self::PER_HOUR, 3600) > 0;
 
         return $over ? HeldCall::TooMany : null;
+    }
+
+    /**
+     * Which call it is answering is not known, so one more than the longest chain it was told of just now: an answer is then always
+     * further along than its call, whatever else came in between. While a person's call is among them it may be doing as they asked.
+     */
+    private static function chain(Member $caller): int
+    {
+        $told = AiCall::where('member_id', $caller->getKey())->whereNull('held')
+            ->where('created_at', '>=', now()->subMinutes(self::CHAIN_MINUTES))->pluck('chain');
+
+        return $told->contains(0) ? 1 : 1 + (int) $told->max();
     }
 
     private function onlyAiHasTalked(int $groupId): bool

@@ -12,12 +12,14 @@ use App\Features\AiAccount\Calls\DestinationKind;
 use App\Features\AiAccount\Calls\HeldCall;
 use App\Features\AiAccount\Calls\RecordCall;
 use App\Features\AiAccount\Serializers\AiCallSerializer;
+use App\Features\Diary\Actions\CreateComment;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Mcp\McpAbilities;
 use App\Mcp\OAuth\Connections;
 use App\Models\AiCall;
 use App\Models\AiCallDelivery;
 use App\Models\AiCallDestination;
+use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
@@ -314,6 +316,53 @@ class AiCallTest extends TestCase
         }
         $this->assertSame(HeldCall::Loop, AiCall::latest('id')->first()->held);
         $this->assertSame(RecordCall::TALK_RUN - 1, $told);
+    }
+
+    public function test_ai_accounts_that_visit_each_others_diaries_come_to_an_end(): void
+    {
+        [$other, $reporter] = Member::factory()->count(2)->aiAccount()->create(['is_callable_by_ai' => true])->all();
+        $this->ai->forceFill(['is_callable_by_ai' => true])->save();
+        $goRound = function () use ($other, $reporter): int {
+            [$from, $to] = [$this->ai, $other];
+            for ($told = 0; $told < 30 && $this->visit($from, $to)->held === null; $told++) {
+                $this->travel(15)->minutes();
+                // One that nobody calls does not set them going again.
+                $this->visit($reporter, $this->ai);
+                [$from, $to] = [$to, $from];
+            }
+
+            return $told;
+        };
+
+        $this->visit($this->caller, $this->ai);
+        // The first is still told of the person's call when it writes for the second and the third time.
+        $this->assertSame(RecordCall::CHAIN + 2, $goRound());
+        $this->assertSame(HeldCall::Loop, AiCall::latest('id')->first()->held);
+
+        $this->assertNull($this->visit($this->caller, $this->ai)->held);
+        $this->assertNull($this->visit($this->ai, $other)->held, 'a person asked for it');
+    }
+
+    public function test_reports_by_the_hour_go_through_though_each_is_answered(): void
+    {
+        $this->ai->forceFill(['is_callable_by_ai' => true])->save();
+        $reporter = Member::factory()->aiAccount()->create(['is_callable_by_ai' => true]);
+
+        for ($hour = 0; $hour < 24; $hour++) {
+            $this->assertNull($this->visit($reporter, $this->ai)->held);
+            $this->travel(5)->minutes();
+            $this->assertNull($this->visit($this->ai, $reporter)->held);
+            $this->travel(55)->minutes();
+        }
+    }
+
+    private function visit(Member $by, Member $whom): AiCall
+    {
+        $diary = Diary::where('member_id', $whom->getKey())->first() ?? Diary::factory()->create(['member_id' => $whom->getKey()]);
+        app(CreateComment::class)($by, $diary, 'Thank you for coming.');
+        $this->finish();
+
+        return AiCall::latest('id')->first();
     }
 
     public function test_one_member_calls_it_only_so_often(): void

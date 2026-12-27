@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { pageScroll } from '../page-box.ts';
 import { rowAtLine } from './scroll-day.ts';
 
 /** How long after the last scroll the indicator stays up. */
@@ -38,6 +39,7 @@ export function useScrollDay(
 
     useEffect(() => {
         const wrapper = line.current;
+        const page = pageScroll();
         const show = (state: 'up' | 'idle' | 'aside') => {
             if (wrapper !== null) {
                 wrapper.dataset.day = state;
@@ -60,7 +62,7 @@ export function useScrollDay(
 
             // The band is the distance the page moved since the last frame plus the strip, so the lag
             // is measured rather than guessed at.
-            const y = window.scrollY;
+            const y = page.top();
             const reach = Math.abs(y - seen.current) + STRIP_PX;
             seen.current = y;
 
@@ -93,12 +95,12 @@ export function useScrollDay(
             armed.current = true;
             // Taken at arming, not at mount: the page scrolls itself to the foot in between, and a
             // distance measured from where it started would read as one enormous frame of travel.
-            seen.current = window.scrollY;
+            seen.current = page.top();
         }, ARM_MS);
-        window.addEventListener('scroll', onScroll, { passive: true });
+        page.source.addEventListener('scroll', onScroll, { passive: true });
 
         return () => {
-            window.removeEventListener('scroll', onScroll);
+            page.source.removeEventListener('scroll', onScroll);
             clearTimeout(arm);
             // Cleared and forgotten: a frame id left behind makes the `=== null` test above false for
             // good, since only `measure` clears it and booking it is what the test guards.

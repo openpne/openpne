@@ -11,6 +11,7 @@ use App\Database\DatabaseServerProbe;
 use App\Features\PasswordHelp\PasswordHelp;
 use App\Models\Member;
 use App\Support\Feature;
+use App\Support\ReadOnlySite;
 use App\Support\SiteMail;
 use Database\Seeders\InstallSeeder;
 use Illuminate\Database\Migrations\Migrator;
@@ -47,6 +48,7 @@ final class InstalledCheck
             $this->settings->appUrl(),
             ...$this->database(),
             $this->maintenance(),
+            ReadOnlySite::declared() ? Finding::warn('site.read_only', 'site_read_only', ['php' => $this->php->word()]) : null,
             file_exists($this->layout->base.'/.htaccess')
                 ? Finding::ok('tree.htaccess', 'tree_htaccess')
                 : Finding::fail('tree.htaccess', 'tree_htaccess_missing', ['path' => $this->layout->base]),

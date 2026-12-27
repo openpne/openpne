@@ -9,6 +9,7 @@ use App\Features\Notifications\Serializers\NotificationFeedSerializer;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Models\Vendor\DatabaseNotification;
+use App\Support\ReadOnlySite;
 use App\Support\SameOriginReferer;
 use App\Support\Stream\StreamProps;
 use App\Support\Stream\StreamQuery;
@@ -69,7 +70,7 @@ class NotificationFeedController extends Controller
         }
         abort_if(VisibleNotifications::hides($row), 404);
 
-        $row->markAsRead();
+        ReadOnlySite::skip(fn () => $row->markAsRead());
 
         return redirect(NotificationFeedSerializer::targetUrl($row) ?? route('notifications.index'));
     }
