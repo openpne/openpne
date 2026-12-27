@@ -6,8 +6,6 @@ export default defineConfig({
     testDir: '.',
     outputDir: RESULTS_DIR,
     timeout: 60_000,
-    // A runner of CI is now and then several times slower than it usually is, above all as the site has just started.
-    expect: { timeout: 15_000 },
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     // A test that needs a second try is a fault to look into, in it or in the site.
