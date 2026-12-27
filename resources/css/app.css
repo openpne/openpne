@@ -681,3 +681,64 @@ html.member-ground:not(.dark) {
     --primary: #fbbf24;
     --primary-foreground: #1c1917;
 }
+
+/* What was pressed, until the page it asked for is there (lib/visit-mark.ts). The shade lies over the element's own
+   background, and a link stretched over its row shades the row. At once, whatever the element animates otherwise. */
+[data-visiting],
+[data-visiting]::after {
+    transition: none;
+}
+[data-visiting]:not(.stretched-link, :disabled) {
+    box-shadow: inset 0 0 0 100vmax color-mix(in oklab, currentcolor 12%, transparent);
+}
+[data-visiting].stretched-link::after {
+    background-color: color-mix(in oklab, currentcolor 12%, transparent);
+}
+@media (forced-colors: active) {
+    [data-visiting] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+}
+#visit-bar {
+    position: fixed;
+    inset: calc(var(--viewport-pan, 0px) + env(safe-area-inset-top)) 0 auto;
+    width: 100%;
+    max-width: none;
+    height: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    pointer-events: none;
+    /* Over the site-color line: the line empties and fills again. */
+    background: color-mix(in oklab, var(--site-color, var(--primary)) 25%, var(--background));
+    animation: visit-bar-in 1ms linear 100ms backwards;
+}
+@media (min-width: 64rem) {
+    #visit-bar {
+        top: var(--viewport-pan, 0px);
+    }
+}
+#visit-bar > div {
+    height: 100%;
+    background: var(--site-color, var(--primary));
+    transform-origin: left;
+    transform: scaleX(0.95);
+    animation: visit-bar-fill 12s cubic-bezier(0.1, 0.7, 0.2, 1) 100ms backwards;
+}
+#visit-bar.uploading > div {
+    transform: scaleX(var(--sent));
+    animation: none;
+    transition: transform 200ms linear;
+}
+@keyframes visit-bar-in {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes visit-bar-fill {
+    from {
+        transform: scaleX(0.08);
+    }
+}

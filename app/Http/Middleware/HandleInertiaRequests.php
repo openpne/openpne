@@ -49,6 +49,11 @@ class HandleInertiaRequests extends Middleware
             $response->setVary(Header::INERTIA, false);
         }
 
+        // Not compressed (docs/internals/runtime.md), so Japanese and addresses go as they are and not as twice their length in escapes.
+        if ($response instanceof JsonResponse && $response->headers->has(Header::INERTIA)) {
+            $response->setEncodingOptions($response->getEncodingOptions() | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+
         return $response;
     }
 

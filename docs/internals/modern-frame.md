@@ -98,6 +98,14 @@ composer hides it.
 - A text link or a checkbox that stands by itself takes `touch-room-*` (`app.css`), which widens where it can
   be pressed and moves nothing. One inside a running text does not.
 
+## While a page is on its way
+
+What was pressed is shaded at once and stays so until the page it asked for is there, and from a tenth of a second on the
+site-color line empties and fills again ([`visit-mark.ts`](../../resources/js/lib/visit-mark.ts)). It hears every visit that is
+not in the background, so a new link or button needs nothing for it. A link pressed again within five seconds
+is not asked for again, which would throw away the answer on its way. A write by `fetch`, as in a conversation, is no
+visit: it shows its own state, or calls `showOnItsWay()`.
+
 ## With a keyboard
 
 - **Tab follows the writing.** What is written comes first and what sets it after, wherever that is drawn: the
