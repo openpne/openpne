@@ -38,6 +38,10 @@ class ReauthController extends Controller
         $subject = is_string($raw) ? $raw : null;
         abort_unless($purpose->hasCheckPage(), 404);
         if (! $purpose->admits($viewer, $subject)) {
+            $why = $purpose->refusedBecause($viewer);
+            if ($why !== null) {
+                return redirect()->to($purpose->classicReturnUrl($subject))->with('error', $why);
+            }
             throw $purpose->runsOnCheck() && $purpose->takesSubject() ? new ReauthTargetGone : new NotFoundHttpException;
         }
 

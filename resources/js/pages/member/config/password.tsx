@@ -10,12 +10,12 @@ import type { ReauthState } from '@/lib/reauth-methods';
 
 interface Props {
     loginName: string;
-    hasCode: boolean;
+    endsPrepared: boolean;
     byMail: boolean;
     reauth: ReauthState;
 }
 
-export default function ConfigPassword({ loginName, hasCode, byMail, reauth }: Props) {
+export default function ConfigPassword({ loginName, endsPrepared, byMail, reauth }: Props) {
     const t = useT();
     const form = useForm({ password: '', password_confirmation: '', reauth_grant: '' });
     const [grant, setGrant] = useState<ReauthGrant | null>(null);
@@ -51,11 +51,11 @@ export default function ConfigPassword({ loginName, hasCode, byMail, reauth }: P
 
     return (
         <SettingsSubpage title={t('Change password')}>
-            {hasCode && (
+            {endsPrepared && (
                 <p className="text-sm text-muted-foreground">
                     {byMail
                         ? t('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.')
-                        : t('When you change your password, the password reset code you have stops working. You can make a new one in the settings.')}
+                        : t('When you change your password, any password reset code you have stops working, and anyone who helps with your password no longer does. You can prepare them again in the settings.')}
                 </p>
             )}
             {!formShown ? (

@@ -6,6 +6,7 @@ use App\Features\Friend\Exceptions\FriendActionException;
 use App\Features\Friend\Exceptions\FriendActionFailure;
 use App\Features\Friend\FriendRequestLock;
 use App\Models\Member;
+use App\Models\PasswordHelper;
 use App\Support\ViewerRelations;
 use Illuminate\Support\Facades\DB;
 
@@ -36,6 +37,7 @@ class Unfriend
             if ($deleted === 0) {
                 throw new FriendActionException(FriendActionFailure::NotFriends);
             }
+            PasswordHelper::sever((int) $aId, (int) $bId);
         }, attempts: FriendRequestLock::ATTEMPTS);
 
         ViewerRelations::flush();

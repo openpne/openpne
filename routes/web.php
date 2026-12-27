@@ -82,6 +82,8 @@ use App\Features\Notifications\NotificationSettingsController;
 use App\Features\Notifications\PushSubscriptionController;
 use App\Features\PasswordHelp\PasswordCodeController;
 use App\Features\PasswordHelp\PasswordHelpController;
+use App\Features\PasswordHelp\PasswordHelpersController;
+use App\Features\PasswordHelp\PasswordHelpRequestController;
 use App\Features\Polls\PollController;
 use App\Features\Profile\ProfileController;
 use App\Features\Search\SearchController;
@@ -348,6 +350,9 @@ Route::middleware([NoReferrer::class, NoStore::class])->prefix('/password-help')
     Route::get('/', 'start')->name('password_help');
     Route::post('/code', 'useCode')->middleware('throttle:password-help')->name('password_help.code');
     Route::get('/done', 'done')->name('password_help.done');
+    Route::post('/ask', [PasswordHelpRequestController::class, 'ask'])->middleware('throttle:password-help')->name('password_help.ask');
+    Route::get('/asked/{token}', [PasswordHelpRequestController::class, 'show'])->where('token', '[a-f0-9]{8}[A-Za-z0-9]{32}')->middleware('throttle:60,1')->name('password_help.asked');
+    Route::post('/asked/{token}', [PasswordHelpRequestController::class, 'setPassword'])->where('token', '[a-f0-9]{8}[A-Za-z0-9]{32}')->middleware('throttle:password-page')->name('password_help.asked.set');
     Route::get('/{token}', 'show')->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('password_help.show');
     Route::post('/{token}', 'setPassword')->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:password-page')->name('password_help.set');
 });
@@ -873,6 +878,18 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->middleware(NoStore::class.':recorded')->name('member.config.password-help');
     Route::post('/member/config/password-help/code', [PasswordCodeController::class, 'newCode'])
         ->middleware('throttle:member-credential-write')->name('member.config.password-help.code');
+    Route::controller(PasswordHelpersController::class)->prefix('/member/config/password-help')->name('member.config.password-help.')->group(function () {
+        Route::get('/give', 'giveCheck')->name('give.check');
+        Route::middleware('throttle:member-credential-write')->group(function () {
+            Route::post('/helpers/{subject}', 'add')->whereNumber('subject')->name('helper.add');
+            Route::post('/helpers/{subject}/remove', 'remove')->whereNumber('subject')->name('helper.remove');
+            Route::post('/give/{subject}', 'give')->where('subject', '[0-9]+-[0-9]{6}')->name('give');
+            Route::post('/helping/{member}/accept', 'accept')->whereNumber('member')->name('helping.accept');
+            Route::post('/helping/{member}/leave', 'leave')->whereNumber('member')->name('helping.leave');
+        });
+        // Beside no other write, so that nothing keeps a member from stopping a request.
+        Route::post('/requests/{id}', 'answer')->whereNumber('id')->middleware('throttle:60,1')->name('request.answer');
+    });
 
     // Modern-only detail pages with no Classic twin, so no surface default and no `.modern.` name.
     Route::get('/member/config/connections', [MemberConfigController::class, 'connectAi'])->name('member.config.connections.guide');

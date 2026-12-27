@@ -36,6 +36,7 @@ class TimeOrderTiebreakTest extends TestCase
         'app/Features/Group/Queries/ListPendingMembers.php' => '/->orderByPivot\(\'member_id\'/',
         'app/Features/DirectMessage/Queries/ListDirectMessages.php' => '/->orderByDesc\(\'role\'\)->orderByDesc\(\'row_id\'\)/',
         'app/Features/DirectMessage/Queries/ShowDirectMessage.php' => '/->orderBy\(\'role\',[^)]*\)\s*->orderBy\(\'row_id\'/',
+        'app/Features/PasswordHelp/PasswordHelpers.php' => ['/->orderBy\(\'helper_id\'\)/', '/->orderBy\(\'member_id\'\)/'],
         'app/Features/DirectMessage/Queries/ConversationList.php' => '/->orderByDesc\(\'heads\.counterpart_id\'\)/',
     ];
 

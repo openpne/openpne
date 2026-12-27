@@ -27,6 +27,7 @@ class GrantAdministratorCommand extends Command
             AdministratorRoleResult::AlreadyAdministrator => "Member [{$name}] is already an administrator; nothing changed.",
             AdministratorRoleResult::MemberGone => "Member [{$name}] not found.",
             AdministratorRoleResult::AiAccount => "Member [{$name}] is an AI account, which cannot be an administrator.",
+            AdministratorRoleResult::PasswordHeld => "Member [{$name}] had their password set with a helper's word in the last seven days. Ask them whether it was them, print a page with openpne:member:password-page for them to set another, and run this again.",
             AdministratorRoleResult::Withdrawing => "Member [{$name}] is being withdrawn.",
             AdministratorRoleResult::LoginRejected => "Member [{$name}] has login rejected; allow their login first.",
             default => "Member [{$name}] was not made an administrator ({$result->name}).",

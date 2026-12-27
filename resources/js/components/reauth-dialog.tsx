@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { OtpInput } from '@/components/ui/otp-input';
 import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
+import { useDateFormat } from '@/lib/use-date-format';
 import { wipeOnPageCache } from '@/lib/page-cache-wipe';
 import { PASSKEY_ROUTES, passkeyErrorKey, withConsentToken } from '@/lib/passkeys';
 import { noMethodReason, usableMethods, type ReauthMethod, type ReauthPurpose, type ReauthState } from '@/lib/reauth-methods';
@@ -82,6 +83,9 @@ const RELOGIN_URL = '/login';
 export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed, onStale, action, codeHelp, opening, onGone, onClose, initialMethod, initialErrors }: PanelProps) {
     const t = useT();
     const { user } = usePage<PageProps>().props.auth;
+    const hold = usePage<PageProps>().props.passwordHelpNotice;
+    const held = (hold?.refuses?.includes(purpose) && hold.heldUntil) || null;
+    const { absolute } = useDateFormat();
     const supported = useMemo(() => Passkeys.isSupported(), []);
     const usable = usableMethods(state, supported, purpose);
     // New recovery codes take an authenticator code whichever way the member proves themselves.
@@ -303,7 +307,7 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
 
     const others = usable.filter((method) => method !== view);
     const switcher =
-        others.length > 0 && view !== 'chooser' && view !== 'none' && view !== 'gone' ? (
+        held === null && others.length > 0 && view !== 'chooser' && view !== 'none' && view !== 'gone' ? (
             <p className="text-sm">
                 <button type="button" className="text-link hover:underline" onClick={() => switchTo(others.length === 1 ? (others[0] ?? 'chooser') : 'chooser')}>
                     {t('Confirm another way')}
@@ -348,7 +352,18 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
     ) : null;
 
     let body: ReactNode;
-    if (view === 'gone') {
+    if (held) {
+        body = (
+            <div className="space-y-4">
+                <p className="text-sm text-foreground">{t('Your password was set with the help of another member, so this cannot be done until :time.', { time: absolute(held) })}</p>
+                {onClose && (
+                    <Button variant="outline" className="w-full" onClick={onClose}>
+                        {t('Close')}
+                    </Button>
+                )}
+            </div>
+        );
+    } else if (view === 'gone') {
         body = (
             <div className="space-y-4">
                 <p className="text-sm text-foreground" role="status">

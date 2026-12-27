@@ -25,6 +25,7 @@ use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\Serializers\NotificationSettingsSerializer;
 use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Features\Profile\AgeVisibility;
 use App\Features\Profile\ProfilePageVisibility;
 use App\Features\Profile\Queries\BirthdayFieldExists;
@@ -142,7 +143,7 @@ class MemberConfigController extends Controller
                     $category = null;
                 }
 
-                if ($category === MemberConfigCategory::PasswordHelp && ! PasswordHelp::offeredTo($viewer)) {
+                if ($category === MemberConfigCategory::PasswordHelp && ! PasswordHelp::hasPage($viewer)) {
                     $category = null;
                 }
 
@@ -182,9 +183,11 @@ class MemberConfigController extends Controller
                     'email' => $viewer->email,
                     'loginId' => $viewer->login_id,
                     'passwordCode' => $category === MemberConfigCategory::PasswordHelp
-                        ? ['madeAt' => PasswordCode::find($viewer->getKey())?->created_at, 'shown' => PasswordHelp::shown(), 'joined' => $request->boolean('joined')]
+                        ? ['offered' => PasswordHelp::offeredTo($viewer), 'madeAt' => PasswordCode::usable()->find($viewer->getKey())?->created_at, 'expired' => PasswordCode::where('expires_at', '<=', now())->whereKey($viewer->getKey())->exists(), 'shown' => PasswordHelp::shown(), 'joined' => $request->boolean('joined')]
                         : null,
-                    'codeWillEnd' => $category === MemberConfigCategory::Password && PasswordHelp::hasCode($viewer)
+                    'passwordHelpers' => $category === MemberConfigCategory::PasswordHelp ? PasswordHelpers::page($viewer, classic: true) : null,
+                    'passwordHelpNotice' => PasswordHelpers::notice($viewer),
+                    'codeWillEnd' => $category === MemberConfigCategory::Password && PasswordHelp::endsWithPassword($viewer)
                         ? ($viewer->isReachedByMail() ? 'mail' : 'code')
                         : null,
                     'emailGrant' => $category === MemberConfigCategory::Email
@@ -197,6 +200,7 @@ class MemberConfigController extends Controller
                         ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::Withdrawal)?->id
                         : null,
                     'ownsAiAccounts' => $category === MemberConfigCategory::Withdrawal && $viewer->aiAccounts()->exists(),
+                    'heldBecause' => $category === MemberConfigCategory::Withdrawal ? ReauthPurpose::Withdrawal->refusedBecause($viewer) : null,
                     'withdrawable' => ReauthPurpose::Withdrawal->admits($viewer, null),
                     'withdrawalStarted' => $viewer->withdrawal_started_at !== null,
                     'mfa' => $category === MemberConfigCategory::Mfa
@@ -261,7 +265,7 @@ class MemberConfigController extends Controller
     {
         $viewer = $this->viewer();
 
-        return Inertia::render('member/config/password', ['loginName' => $viewer->email ?? $viewer->login_id ?? '', 'hasCode' => PasswordHelp::hasCode($viewer), 'byMail' => $viewer->isReachedByMail(), 'reauth' => ReauthMethods::of($viewer)]);
+        return Inertia::render('member/config/password', ['loginName' => $viewer->email ?? $viewer->login_id ?? '', 'endsPrepared' => PasswordHelp::endsWithPassword($viewer), 'byMail' => $viewer->isReachedByMail(), 'reauth' => ReauthMethods::of($viewer)]);
     }
 
     public function editWithdrawal(): InertiaResponse
@@ -271,6 +275,7 @@ class MemberConfigController extends Controller
         return Inertia::render('member/config/withdrawal', [
             'reauth' => ReauthMethods::of($viewer),
             'ownsAiAccounts' => $viewer->aiAccounts()->exists(),
+            'heldBecause' => ReauthPurpose::Withdrawal->refusedBecause($viewer),
             'withdrawable' => ReauthPurpose::Withdrawal->admits($viewer, null),
             'withdrawalStarted' => $viewer->withdrawal_started_at !== null,
         ]);
@@ -331,7 +336,7 @@ class MemberConfigController extends Controller
     public function updatePassword(UpdatePasswordRequest $request, ChangeMemberPassword $change): RedirectResponse
     {
         $viewer = $this->viewer();
-        $hadCode = PasswordHelp::hasCode($viewer);
+        $prepared = PasswordHelp::endsWithPassword($viewer);
 
         try {
             // This device keeps its session: auth.session reads the committed hash synced onto $viewer.
@@ -355,9 +360,9 @@ class MemberConfigController extends Controller
             $viewer->locale ?? SiteLocale::default(), now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()),
         ))->sentTo($viewer->email)));
 
-        if ($hadCode && PasswordHelp::unprepared($viewer)) {
+        if ($prepared && PasswordHelp::unprepared($viewer)) {
             return redirect()->to(PasswordHelp::settingsUrl())
-                ->with('status', __('Your password was changed. The password reset code you had no longer works, so please make a new one.'));
+                ->with('status', __('Your password was changed. What you had prepared for a forgotten password no longer works, so please prepare again.'));
         }
 
         return $this->savedRedirect($request, MemberConfigCategory::Password);

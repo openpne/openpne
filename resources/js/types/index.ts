@@ -85,6 +85,21 @@ export interface AttachmentFile {
     type: string;
 }
 
+export interface PasswordHelpNoticeProps {
+    kind: 'asked' | 'held';
+    id: number;
+    helper: string | null;
+    device: string | null;
+    at: string;
+    /** From when the password can be set, or until when the account stays as it is. */
+    until: string;
+    usable: boolean;
+    /** After a helper's reset: until when these identity checks are refused. */
+    heldUntil?: string;
+    refuses?: string[];
+    codeMadeAt?: string | null;
+}
+
 export interface PageProps {
     name: string;
     auth: {
@@ -92,6 +107,8 @@ export interface PageProps {
     };
     /** On the first page alone: a forgotten password would leave this member to whoever runs the server. */
     passwordUnprepared?: boolean;
+    /** On every page: someone is setting this member's password with a helper's word, or has. */
+    passwordHelpNotice?: PasswordHelpNoticeProps | null;
     snsLogo: SnsLogo;
     /** Dependencies already resolved server-side. Hiding here is presentation only — a switched-off
      *  unit's rows never reach the payload. */

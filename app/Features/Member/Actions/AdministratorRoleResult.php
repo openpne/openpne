@@ -14,6 +14,9 @@ enum AdministratorRoleResult
     case Withdrawing;
     case LoginRejected;
 
+    /** A helper set the password in the last days, and may be the one signed in (docs/internals/security.md, "A helper"). */
+    case PasswordHeld;
+
     /** Revoking would leave no administrator. */
     case LastAdministrator;
 

@@ -63,7 +63,7 @@ return [
         'site_administrator' => 'The site has an administrator.',
         'site_administrator_missing' => 'Nobody can open the admin panel, as no member who can sign in is an administrator: :php artisan openpne:admin:invite <email or login ID> for someone not yet registered, :php artisan openpne:admin:grant <email or login ID> for a member.',
         'site_prepared' => 'Every member can set a new password without the operator.',
-        'site_unprepared' => 'Members whom no mail reaches and who have no password reset code: :count. The site asks them to make one; until they do, one who forgets their password needs :php artisan openpne:member:password-page <member>.',
+        'site_unprepared' => 'Members whom no mail reaches and who have neither a password reset code nor a helper: :count. The site asks them to prepare; until they do, one who forgets their password needs :php artisan openpne:member:password-page <member>.',
         'db_unreadable' => 'The tables could not be read: :reason',
         'site_maintenance' => 'The site is closed for maintenance. :php artisan up opens it.',
         'mcp_keys' => 'AI apps can sign in.',

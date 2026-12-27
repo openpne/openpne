@@ -746,7 +746,7 @@ cron or a worker.
 **On a site already in use**, let the queue run empty first, since a worker sends what was queued until it is started again.
 Then change the setting, restart PHP-FPM and the workers, and where the site uses `php artisan optimize`, run it again.
 Members go on signing in with their address, which is then no more than a name. Each is asked on the home page to make a
-password reset code, and `php artisan openpne:check` counts those who have not. Links already mailed work until they expire.
+password reset code or choose someone who helps, and `php artisan openpne:check` counts those who have not. Links already mailed work until they expire.
 
 What is different on such a site:
 
@@ -755,7 +755,8 @@ What is different on such a site:
   the links.
 - **A forgotten password**: the member sets a new one with the password reset code, which the site shows once, at
   registration, and shows anew whenever they make another in the settings. Changing the password ends the code, and the site asks
-  for a new one. A member without the code needs you: once you
+  for a new one. A member can also choose a friend who helps: the member reads a number on their screen to them, and the friend
+  enters it. A member with neither needs you: once you
   are sure who is asking, `php artisan openpne:member:password-page <ID, login ID or address>` prints a page where they set
   a new one, within 24 hours. This goes for administrators too, so whoever runs the server is the last resort.
 - **The first administrator** (step 9) can be invited by a login ID: `php artisan openpne:admin:invite hanako`. The first
@@ -857,7 +858,7 @@ Go through [Keep the site safe](#keep-the-site-safe) before the first members co
   second factor as well, an administrator removes it in the admin panel's member list. The admin panel
   cannot change an address, so that an administrator cannot take over a member's account.
 - **A member no mail reaches**, on a site that sends none or registered without an address, and who lost their password reset code
-  as well: once you are sure who is asking, `php artisan openpne:member:password-page <ID, login ID or address>` prints a page where
+  as well and has nobody who helps: once you are sure who is asking, `php artisan openpne:member:password-page <ID, login ID or address>` prints a page where
   they set a new password. Whoever opens it can take the account, so give it to nobody else.
 - **When inserted HTML or CSS breaks every page**, the login screen included, `php artisan openpne:clear-html` lists the
   texts that administrators insert, and `php artisan openpne:clear-html <name>` empties one. It prints what the text held, to be

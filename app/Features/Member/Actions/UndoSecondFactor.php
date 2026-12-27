@@ -9,8 +9,11 @@ use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
 use App\Features\Member\UndoableRegistration;
 use App\Features\Member\UndoableRegistrations;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Models\Member;
 use App\Models\PasswordCode;
+use App\Models\PasswordHelper;
+use App\Models\PasswordHelpRequest;
 use App\Models\PasswordPage;
 use App\Models\SecondFactorUndo;
 use Illuminate\Support\Collection;
@@ -63,6 +66,9 @@ class UndoSecondFactor
             $member->forceFill(['two_factor_recovery_codes' => null, 'password' => $unusable])->save();
             PasswordPage::whereKey($member->getKey())->delete();
             PasswordCode::whereKey($member->getKey())->delete();
+            PasswordHelper::where('member_id', $member->getKey())->delete();
+            PasswordHelpRequest::where('member_id', $member->getKey())->whereNull('used_at')->update(['stopped_at' => now()]);
+            PasswordHelpers::takeBackGiven((int) $member->getKey());
 
             SessionRevocation::revokeMember($member);
             AiAccountTokens::revokeOwnedBy($member);

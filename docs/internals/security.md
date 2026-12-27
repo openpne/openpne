@@ -539,8 +539,8 @@ an address is what the filters against mass registration rest on, so here someon
 - **It lasts a day and serves one person unless the maker chooses more**, up to a limit: unlike the other kind, there is no
   mailbox between the link and the account. A link for one names its maker and makes the two friends, as a mailed invitation does.
 - **The login ID** ([`NewLoginId`](../../app/Rules/NewLoginId.php)) holds no `@`, so that a login ID and an address are told apart by
-  what was typed. It may not be one a stored address without `@` or a live administrator invite uses. Only the member and
-  administrators see it. The registration page does tell whether one is taken, to someone who holds a live link.
+  what was typed. It may not be one a stored address without `@` or a live administrator invite uses. Only the member, their
+  [helpers](#a-helper) and administrators see it. The registration page does tell whether one is taken, to someone who holds a live link.
 - **The seat is taken under the capacity lock** with the live registration links counted
   ([capacity.md](capacity.md#where-a-seat-is-taken)).
 - **An administrator invited by a login ID** (`openpne:admin:invite hanako`) gets a registration link as for an address. The
@@ -548,23 +548,59 @@ an address is what the filters against mass registration rest on, so here someon
 
 ### A forgotten password without mail
 
-A member is reached by mail when they have an address and the site sends mail. The others have two ways
+A member is reached by mail when they have an address and the site sends mail. The others have three ways
 to a new password ([`PasswordHelp`](../../app/Features/PasswordHelp/PasswordHelp.php)):
 
 - **Their password reset code**, 80 random bits shown once: at registration, and when they make a new one in the settings after an
   identity check. It is stored as a hash, works once, and the reset shows the next one. It goes on working after
   an address is added. Any other change of the password ends it, since whoever knew the old password may have made it; the settings say
   so before the change and then lead anyone no mail reaches to a new one. [Taking back a registration](#taking-back-a-registration) ends it as well. A new code takes the place of the old and is told in the notifications.
+- **A helper**, a friend they chose before ([below](#a-helper)).
 - **A page the operator prints** with `openpne:member:password-page`, once, for 24 hours. A newer page and any change of the password
   end it (`password_pages`). The command says whose account it is, and the history of operations keeps that it ran.
 
-Both change the password through `ChangeMemberPassword`, as a [reset link](#password-reset-links) does, so every session ends, and
-both leave the second factors. An address or login ID that does not exist gets the answer a wrong code gets.
+All change the password through `ChangeMemberPassword`, as a [reset link](#password-reset-links) does, so every session ends, and
+all leave the second factors. An address or login ID that does not exist gets the answer a wrong code gets.
 
 The panel names the command to no administrator and has no counterpart: whoever holds the page can sign in as the member, and an
 administrator must not be able to.
 
-A member with neither is asked on the home page to make a code, and `openpne:check` counts them.
+A member with neither a code nor a helper is asked on the home page to prepare one, and `openpne:check` counts them.
+
+### A helper
+
+A member no mail reaches can choose friends who may let them set a new password
+([`PasswordHelpers`](../../app/Features/PasswordHelp/PasswordHelpers.php), `password_helpers`). An administrator cannot, since their
+helper would hold the site too. A person who registers by a link for one person can ask its maker on the same page.
+Asking and removing take an [identity check](#member-re-authentication), and the helper has to agree. Each is
+told in the notifications what the other did. The help ends with the friendship and with a block, of which nobody is told, and
+with any change of the password that is not a helper's, since whoever knew the old password may have chosen them. It is asked for
+again when a password is set. A helper sees the login ID of the member, or the address without one.
+
+1. The person who cannot sign in gives their login ID, and their page shows six digits for 15 minutes (`password_help_requests`). A
+   name nobody has, or one without a helper, gets the same page, and nothing is stored for it. The page repeats the name, since nobody else
+   can say that it was mistyped.
+2. They read the digits to the helper, who enters them after an identity check of their own. The proof is bound to that member and those digits.
+3. With no device signed in, the new password can be set at once, on the page that showed the digits, for 24 hours. While one is, every
+   page there asks and it takes 24 hours, or "It is me" pressed there. "Not me, stop it" ends every request that waits. Where the session driver cannot
+   list devices, it always takes the 24 hours.
+
+A helper could do all this for themselves, so for seven days after it the ways into the account **hold**: no second factor or
+passkey added, no address change, no new code, no new or removed helper, no help given to
+others, no deletion of an AI account, no administrator's role and no withdrawal (`ReauthPurpose::admits()`, `GrantAdministrator`). The code the member had goes on
+working for those seven days and no longer, so with it they take the account back. Using the code, or the operator's page, ends the hold
+and the help. A password changed from inside ends neither the hold nor the code during it.
+
+Any change of the password stops the requests that wait, both the member's own and those they confirmed as a helper.
+
+What this does not cover:
+
+- Someone in a hold can still end a friendship, and the help with it, as the member does to be rid of a helper.
+- Whoever is signed in as the member on a device can press "Stop" as well. The way left is the code or the operator's page.
+- A helper who misuses it when no device is signed in is not stopped, only undone: by the code within seven days, or by the operator's page.
+- The code that goes on working may be one that somebody who knew the old password had made. The member is shown when it was made, and
+  the operator's page ends it.
+- A second factor that an intruder added before stays, as after every reset.
 
 ## Password reset links
 
