@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\GroupCalendar;
 
+use App\Casts\CivilDate;
 use Illuminate\Support\Carbon;
 
 /** The days that are asked for: on the screens whole weeks, from a Sunday to a Saturday. */
@@ -33,7 +34,7 @@ final readonly class CalendarWindow
      */
     public static function of(mixed $month, mixed $day = null): self
     {
-        $day = is_string($day) && preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $day, $part) === 1 && checkdate((int) $part[2], (int) $part[3], (int) $part[1]) ? $day : null;
+        $day = CivilDate::named($day);
         $month = $day === null ? $month : substr($day, 0, 7);
         if (is_string($month) && preg_match('/\A(?:19|20|21)\d{2}-(?:0[1-9]|1[0-2])\z/', $month) === 1) {
             $first = Carbon::parse("{$month}-01")->startOfDay();

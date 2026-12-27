@@ -24,6 +24,8 @@ export interface ChatPage<M extends ChatStreamRow> {
      * Present only when one was sent, so a poll that asks nothing is answered as it always was.
      */
     touched?: M[];
+    /** The message a day that was asked for opens on. */
+    opensOn?: number;
     /** The reaction watermark to come back with. */
     reactionsVersion?: number;
     /** Only for a poll that asked for one; null where the site has no hub any more. */

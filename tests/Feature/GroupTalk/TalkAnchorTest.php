@@ -121,6 +121,38 @@ class TalkAnchorTest extends TalkTestCase
                 ->where('page.messages.'.(GroupTalkMessages::PER_PAGE - 1).'.body', 'message 59'));
     }
 
+    /** Messages of 2026-08-14 at 09:00, and of the 16th at 00:00 and 08:00. */
+    public function test_a_day_opens_on_its_first_message_or_the_next_one_there_is(): void
+    {
+        $group = $this->group();
+        $viewer = $this->memberOf($group);
+        $ids = array_map(fn (string $at): int => (int) GroupMessage::factory()->create(['group_id' => $group->getKey(), 'created_at' => $at])->getKey(), ['2026-08-16 08:00:00', '2026-08-14 09:00:00', '2026-08-16 00:00:00']);
+        GroupMessage::factory()->create(['group_id' => $this->group()->getKey(), 'created_at' => '2026-08-15 09:00:00']);
+        $url = "/groups/{$group->getKey()}/talk";
+
+        foreach (['2020-01-01' => $ids[1], '2026-08-14' => $ids[1], '2026-08-15' => $ids[2], '2026-08-16' => $ids[2], '2026-08-17' => $ids[0]] as $day => $id) {
+            $this->actingAs($viewer)->get("{$url}?day={$day}")->assertInertia(fn ($page) => $page->where('anchor', ['messageId' => $id, 'day' => $day])->count('page.messages', 3));
+            $this->getJson("{$url}/messages?day={$day}")->assertJsonPath('opensOn', $id)->assertJsonCount(3, 'messages');
+        }
+
+        // The message wins where a link names both, and what is no day is no day.
+        $this->get("{$url}?m={$ids[1]}&day=2026-08-16")->assertInertia(fn ($page) => $page->where('anchor', ['messageId' => $ids[1], 'day' => null]));
+        foreach (['2026-02-30', '0001-01-01', '2026-8-14', ''] as $none) {
+            $this->get("{$url}?day={$none}")->assertInertia(fn ($page) => $page->where('anchor', null));
+        }
+        $this->get("{$url}?day[]=2026-08-14")->assertInertia(fn ($page) => $page->where('anchor', null));
+        $this->getJson("{$url}/messages")->assertJsonMissingPath('opensOn');
+    }
+
+    public function test_a_day_of_an_empty_talk_opens_it_as_it_is(): void
+    {
+        $group = $this->group();
+        $url = "/groups/{$group->getKey()}/talk";
+
+        $this->actingAs($this->memberOf($group))->get("{$url}?day=2026-08-14")->assertInertia(fn ($page) => $page->where('anchor', null)->where('page.messages', []));
+        $this->getJson("{$url}/messages?day=2026-08-14")->assertOk()->assertJsonPath('messages', [])->assertJsonMissingPath('opensOn');
+    }
+
     /** @return array<string, array{0: string}> */
     public static function unusable(): array
     {

@@ -7,6 +7,7 @@ use App\Features\GroupTalk\GroupTalkPage;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -90,6 +91,18 @@ class GroupTalkMessages
             hasOlder: $read->count() > self::CONTEXT,
             hasNewer: $unread->count() > self::PER_PAGE,
         );
+    }
+
+    /**
+     * Where the talk opens for a day: at the first message of it, or else at the next one after it, or at the
+     * newest where nothing was said since. Null in a talk without a message.
+     *
+     * @param  string  $day  Y-m-d on the site's clock
+     */
+    public function firstFrom(Group $group, string $day): ?GroupMessage
+    {
+        return $this->query($group)->where('created_at', '>=', Carbon::parse($day)->startOfDay())->orderBy('created_at')->orderBy('id')->first()
+            ?? $this->query($group)->orderByDesc('created_at')->orderByDesc('id')->first();
     }
 
     /**

@@ -2315,7 +2315,7 @@ The content is the pictures, as image data; `structuredContent` describes them:
 
 **Read talk messages**
 
-One page of a group talk room, oldest message first. Read the newest page, then walk back with mode=before or forward with mode=after, handing back a cursor the previous page returned. To open the talk at one message that search or a notification named, use mode=around with its message_id: it gives what was said just before it, the message, and what came after. Each message carries its reactions: every emoji on it, how many members hold it, and whether you are one of them (always none while the site has reactions switched off). An author may rewrite a message later, and editedAt says when it was last changed (null when never). A poll in a message comes with its results so far. Neither a reaction, a vote nor an edit moves a cursor, so read the page again to see new ones.
+One page of a group talk room, oldest message first. Read the newest page, then walk back with mode=before or forward with mode=after, handing back a cursor the previous page returned. To open the talk at one message that search or a notification named, use mode=around with its message_id: it gives what was said just before it, the message, and what came after. To read what was said on a day, give the day instead: the page is then around the first message of that day, or of the next day on which something was said. Each message carries its reactions: every emoji on it, how many members hold it, and whether you are one of them (always none while the site has reactions switched off). An author may rewrite a message later, and editedAt says when it was last changed (null when never). A poll in a message comes with its results so far. Neither a reaction, a vote nor an edit moves a cursor, so read the page again to see new ones.
 
 - Abilities: `mcp:read`
 - Feature switches: `group`, `groupTalk`
@@ -2324,9 +2324,10 @@ One page of a group talk room, oldest message first. Read the newest page, then 
 ### Arguments
 
 - `group_id` (integer, required, at least 1): The room to read, as list-talk-rooms reports it in groupId, or list-groups for one you have not joined.
-- `mode` (string, optional, one of `latest`, `before`, `after`, `around`, default `latest`): latest: the newest page. before: the page ending just before cursor. after: what has arrived since cursor. around: the 10 messages up to and with message_id, and a page of those after it.
+- `mode` (string, optional, one of `latest`, `before`, `after`, `around`, default `latest`): latest: the newest page. before: the page ending just before cursor. after: what has arrived since cursor. around: the 10 messages up to and with message_id, or the first of day, and a page of those after it.
 - `cursor` (string, optional): A cursor from an earlier page of this room — previousCursor for mode=before, nextCursor for mode=after. Required for both; ignored otherwise. Opaque: never build one.
 - `message_id` (integer, optional, at least 1): For mode=around alone, which it means when mode is left out: a message of this room, by the id search or a notification gave.
+- `day` (string, optional): For mode=around alone, in place of message_id: a day as YYYY-MM-DD on the site's clock. With nothing said on it or after it, the newest message is taken.
 
 ### Answer
 
