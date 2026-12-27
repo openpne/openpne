@@ -66,7 +66,11 @@ abstract class TestCase extends BaseTestCase
         // Taken here and not in setUp, where ParallelTesting has written this process's names into the
         // configuration of some tests and not of others.
         CachedState::$cachedConfig ??= $app->make('config')->all();
-        CachedState::$cachedRoutes ??= $this->compiledRoutes($app);
+        if (CachedState::$cachedRoutes === null) {
+            CachedState::$cachedRoutes = $this->compiledRoutes($app);
+            // The first test of a process runs on the kept routes as well, not on the ones they were made from.
+            $app->make('router')->setCompiledRoutes(CachedState::$cachedRoutes);
+        }
 
         return $app;
     }
@@ -79,7 +83,10 @@ abstract class TestCase extends BaseTestCase
         // has to fail here too.
         $routes = new RouteCollection;
         foreach ($app->make('router')->getRoutes()->getRoutes() as $route) {
-            $routes->add(clone $route);
+            $copy = clone $route;
+            // As `route:cache` does. A closure is then found again by the line it begins on, and where two begin there the wrong one may be kept.
+            $copy->prepareForSerialization();
+            $routes->add($copy);
         }
         $compiled = $routes->compile();
         foreach ($compiled['attributes'] as $name => $attributes) {

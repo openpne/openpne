@@ -1122,12 +1122,15 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     // OpenPNE 3 /community/* redirects, GET only: a POST submit is not a bookmarkable URL.
     Route::prefix('community')->middleware(EnsureFeatureEnabled::class.':group')->group(function () {
-        $byQueryId = fn (string $route) => function (Request $request) use ($route) {
-            $id = $request->query('id');
-            abort_unless(is_string($id) && ctype_digit($id), 404);
+        // The inner closure begins on a line of its own: `route:cache` finds a closure by its line and would keep the outer one.
+        $byQueryId = function (string $route) {
+            return function (Request $request) use ($route) {
+                $id = $request->query('id');
+                abort_unless(is_string($id) && ctype_digit($id), 404);
 
-            return redirect()->route($route, ['group' => $request->integer('id')]
-                + array_diff_key($request->query(), ['id' => null]));
+                return redirect()->route($route, ['group' => $request->integer('id')]
+                    + array_diff_key($request->query(), ['id' => null]));
+            };
         };
 
         // The OpenPNE 3 search query shape (community[name], community[community_category_id],
