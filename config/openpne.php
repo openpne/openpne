@@ -17,6 +17,10 @@ return [
     |
     */
 
+    // Prototype: 0 today's search, 1 words and their rank, 2 other spellings too, 3 other words too.
+    'search_level' => (int) env('OPENPNE_SEARCH_LEVEL', 0),
+    'search_words' => env('OPENPNE_SEARCH_WORDS') ?: resource_path('search/words.tsv'),
+
     'stored_timezone' => env('OPENPNE_STORED_TIMEZONE'),
 
     /*

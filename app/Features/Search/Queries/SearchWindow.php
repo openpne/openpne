@@ -30,6 +30,28 @@ final class SearchWindow
      */
     public static function read(Builder $rows, string $index, string $column, ?StreamCursor $before, int $window, int $perPage, Closure $match): SearchPage
     {
+        $edge = self::cut($rows, $index, $column, $before, $window);
+        $match($rows);
+
+        $found = $rows->limit($perPage + 1)->get();
+        $full = $found->count() > $perPage;
+        $found = $found->take($perPage);
+
+        return new SearchPage(
+            $found,
+            $full ? StreamCursor::of($found->last(), $column) : $edge,
+            $full ? null : $edge?->at,
+        );
+    }
+
+    /**
+     * Narrows the rows to one window, newest first.
+     *
+     * @param  Builder<covariant Model>  $rows
+     * @return StreamCursor|null the window's last row, or null when nothing is older
+     */
+    public static function cut(Builder $rows, string $index, string $column, ?StreamCursor $before, int $window): ?StreamCursor
+    {
         $rows->forceIndex($index)->select(['id', $column])->orderByDesc($column)->orderByDesc('id');
 
         // The shape docs/internals/ordering.md gives under "Keyset and offset".
@@ -42,17 +64,8 @@ final class SearchWindow
         if ($edge !== null) {
             StreamWindow::from($rows, $edge, $column);
         }
-        $match($rows);
 
-        $found = $rows->limit($perPage + 1)->get();
-        $full = $found->count() > $perPage;
-        $found = $found->take($perPage);
-
-        return new SearchPage(
-            $found,
-            $full ? StreamCursor::of($found->last(), $column) : $edge,
-            $full ? null : $edge?->at,
-        );
+        return $edge;
     }
 
     /**

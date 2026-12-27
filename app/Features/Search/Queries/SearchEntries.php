@@ -11,6 +11,8 @@ use App\Features\DirectMessage\Queries\SearchDirectMessages;
 use App\Features\Group\BoardReadScope;
 use App\Features\GroupCalendar\Queries\SearchCalendarEntries;
 use App\Features\Search\Data\SearchPage;
+use App\Features\Search\Ranked\RankedWindow;
+use App\Features\Search\Ranked\SearchWords;
 use App\Features\Search\SearchKind;
 use App\Features\Timeline\TimelineFeedScope;
 use App\Models\Diary;
@@ -23,6 +25,7 @@ use App\Models\TimelinePost;
 use App\Support\Database\SearchCollation;
 use App\Support\Stream\StreamCursor;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -50,12 +53,61 @@ class SearchEntries
 
         [$rows, $index] = $this->axis($kind, $viewer);
 
+        $level = (int) config('openpne.search_level');
+        if ($level > 0 && $kind !== SearchKind::Group) {
+            return SearchWindow::hydrate($this->ranked($rows, $index, $viewer, $kind, SearchWords::units($terms, $level), $before, $window), $this->rows($kind));
+        }
+
         $page = SearchWindow::read($rows, $index, self::timeColumn($kind), $before, $window, $perPage, function (Builder $query) use ($kind, $viewer, $terms): void {
             $this->readable($query, $kind, $viewer);
             $this->match($query, $kind, $terms);
         });
 
         return SearchWindow::hydrate($page, $this->rows($kind));
+    }
+
+    /**
+     * The best of one window, up to three pages of it: a rank has no place to read on from inside the window.
+     *
+     * @param  Builder<covariant Model>  $rows
+     * @param  list<array<string, float>>  $units
+     * @return SearchPage<Model>
+     */
+    private function ranked(Builder $rows, string $index, Member $viewer, SearchKind $kind, array $units, ?StreamCursor $before, int $window): SearchPage
+    {
+        $column = self::timeColumn($kind);
+        $edge = SearchWindow::cut($rows, $index, $column, $before, $window);
+        $this->readable($rows, $kind, $viewer);
+        $talk = $kind === SearchKind::Talk;
+        $title = match ($kind) {
+            SearchKind::Diary => 'title', SearchKind::Topic, SearchKind::Event => 'name', default => null
+        };
+        $found = $rows->toBase()->select(array_filter(['id', $title, 'body', "{$column} as at", $talk ? 'group_id as room' : null]))->get()->all();
+        $places = [];
+        foreach ($found as $i => $row) {
+            $row->text = $title === null ? $row->body : $row->{$title}."\x01".$row->body;
+            $places[$row->id] = $i;
+        }
+
+        if (! $talk && $found !== []) {
+            [$table, $key] = match ($kind) {
+                SearchKind::Diary => ['diary_comments', 'diary_id'],
+                SearchKind::Timeline => ['timeline_posts', 'in_reply_to_id'],
+                SearchKind::Topic => ['group_topic_comments', 'group_topic_id'],
+                SearchKind::Event => ['group_event_comments', 'group_event_id'],
+            };
+            foreach (DB::table($table)->whereBetween($key, [min(array_keys($places)), max(array_keys($places))])->select([$key.' as entry', 'body'])->cursor() as $comment) {
+                if (isset($places[$comment->entry])) {
+                    $row = $found[$places[$comment->entry]];
+                    $row->beside = ($row->beside ?? '')."\x01".$comment->body;
+                }
+            }
+        }
+
+        $ids = RankedWindow::best($found, $units, 3 * self::PER_PAGE, $talk);
+        $models = $rows->getModel()->newQuery()->whereKey($ids)->get(['id', $column])->keyBy('id');
+
+        return new SearchPage(new Collection(array_map(fn (int $id): Model => $models[$id], $ids)), $edge, $edge?->at);
     }
 
     /**
