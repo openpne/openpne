@@ -67,11 +67,27 @@ const roomName = (id) => `room:${id}`;
 const pageName = (url) => `page:${url.pathname}${url.search}`;
 /** What a member reads. Settings, forms and searches are asked of the site or not shown at all. */
 const READ_PAGES = /^\/($|home\/(issues|latest|\d{4}(\/\d+){0,2})$|dashboard$|notifications$|(diary\/)(\d+|list|listFriend)$|(topics|events|timeline|messages)(\/\d+)?$|calendar$|friend\/list$|member\/\d+$|groups\/(mine|recent|\d+(\/(topics|events|calendar|photos))?)$)/;
-const TAKES_AWAY = /\/(delete|update|edit|quit|unlink|bulk|withdrawn|deleteComplete|delete\w+Message|add|remove|cancel|profile|profile-visibility)(\/|$)/;
+const TAKES_AWAY = /\/(delete|update|edit|quit|unlink|bulk|withdrawn|deleteComplete|delete\w+Message|add|remove|drop|cancel|profile|profile-visibility|withdrawal|linkCardVisibility)(\/|$)/;
+const WITHDRAWAL = '/member/config/withdrawal';
+let withdrawingAt = 0;
+/** After what the member does at once in a row, and after the page it leads to. */
+const STALE_MS = 2000;
 /** Pages the member opened, beyond those the site names. */
 const KEPT_OPENED = 30;
 
+/** Counts each emptying: what was asked of the site before one is not to be written after it. */
+let emptied = 0;
+/** Writes what the site answered to someone who asked at `since`, unless the device was emptied meanwhile. */
+const keep = (since, work) =>
+    store('kept', 'readwrite', (rows) => {
+        if (emptied !== since) {
+            throw new Error('emptied meanwhile');
+        }
+        return work(rows);
+    });
+
 async function forgetReading() {
+    emptied++;
     await store('kept', 'readwrite', (rows) => void rows.clear());
     await caches.delete(PICTURES);
 }
@@ -82,6 +98,32 @@ async function forgetAll() {
     await store('drafts', 'readwrite', (rows) => void rows.clear());
     await caches.delete(FILES);
     await tell({ type: 'outbox-changed' });
+}
+
+/** Empties the device where it holds anything of another member: this one is not to find it here. */
+async function forgetOthers(memberId) {
+    const written = [...(await outbox()), ...(await store('drafts', 'readonly', (rows) => rows.getAll()))];
+    if ([await kept('shell'), ...written].some((one) => one !== undefined && one.memberId !== memberId)) {
+        await forgetAll();
+    }
+}
+
+/**
+ * Each page says who it was made for, on both looks: another member by now, or nobody, as the login ended
+ * (KeepPageForDevice).
+ */
+async function meet(response) {
+    const memberId = response.headers.get('X-Openpne-Member');
+    if (memberId === null) {
+        return;
+    }
+    if (memberId !== '0') {
+        await forgetOthers(Number(memberId));
+    } else if (Date.now() - withdrawingAt < 60_000) {
+        await forgetAll();
+    } else if ((await kept('shell')) !== undefined) {
+        await forgetReading();
+    }
 }
 
 async function tell(message) {
@@ -100,14 +142,29 @@ self.addEventListener('fetch', (event) => {
     }
     if (request.method === 'POST' && (url.pathname === '/logout' || url.pathname === '/admin/logout')) {
         // First, so that signing out on a lost connection leaves nothing here either.
-        event.respondWith(forgetAll().catch(() => {}).then(() => fetch(request)));
+        event.respondWith(
+            forgetAll()
+                .catch(() => {})
+                .then(() => fetch(request))
+                .then((response) => {
+                    // And again, for what was read until the site had heard of it.
+                    event.waitUntil(forgetAll().catch(() => {}));
+                    return response;
+                }),
+        );
         return;
     }
-    if (request.method === 'POST' && TAKES_AWAY.test(url.pathname)) {
+    if (request.method === 'DELETE' || (request.method === 'POST' && TAKES_AWAY.test(url.pathname))) {
+        withdrawingAt = url.pathname === WITHDRAWAL ? Date.now() : withdrawingAt;
         event.respondWith(
             fetch(request).then((response) => {
-                if (response.ok) {
-                    event.waitUntil(makeStale().catch(() => {}));
+                // A form of the Classic look is answered with a redirect that a worker cannot see into.
+                if (response.ok || response.type === 'opaqueredirect') {
+                    event.waitUntil(
+                        meet(response)
+                            .then(catchUp)
+                            .catch(() => {}),
+                    );
                 }
                 return response;
             }),
@@ -126,14 +183,24 @@ self.addEventListener('fetch', (event) => {
     }
 });
 
+// The browser itself then asks for a page being opened. A worker's own request for it does not say that it is one, and
+// the admin panel lets nothing else in (StartSession::isPageNavigation).
+self.addEventListener('activate', (event) => event.waitUntil(self.registration.navigationPreload?.enable()));
+
 /** What the member took back, narrowed or left is to go from here at once, not at the next refresh in turn. */
 let staleAt = 0;
-async function makeStale() {
+async function catchUp() {
     staleAt = Date.now();
+    const shell = await kept('shell');
+    if (shell === undefined) {
+        return;
+    }
+    // Marked first: one that fails now is made up for at the next chance.
     await store('kept', 'readwrite', (rows) => {
-        rows.get('shell').onsuccess = ({ target: { result: shell } }) => shell !== undefined && rows.put({ ...shell, finishedAt: undefined }, 'shell');
+        rows.get('shell').onsuccess = ({ target: { result: now } }) => now !== undefined && rows.put({ ...now, finishedAt: undefined }, 'shell');
     });
-    await tell({ type: 'stale' });
+    await new Promise((resolve) => setTimeout(resolve, STALE_MS));
+    await refresh(shell.memberId, false);
 }
 
 async function fromCache(name, request) {
@@ -144,10 +211,18 @@ async function fromCache(name, request) {
 
 async function page(event, url) {
     const { request } = event;
-    const answered = fetch(request).then((response) => {
-        event.waitUntil(learnFrom(response.clone(), url, request).catch(() => {}));
-        return response;
-    });
+    const since = emptied;
+    const answered = Promise.resolve(request.mode === 'navigate' ? event.preloadResponse : undefined)
+        .then((response) => response ?? fetch(request))
+        .then((response) => {
+            const copy = response.clone();
+            event.waitUntil(
+                meet(response)
+                    .then(() => learnFrom(copy, url, request, since))
+                    .catch(() => {}),
+            );
+            return response;
+        });
     // A part of a page is for a page that is open: the whole of a kept one in its place would show rows twice.
     if (request.headers.has('X-Inertia-Partial-Component')) {
         return answered;
@@ -177,12 +252,8 @@ async function page(event, url) {
     });
 }
 
-/** What an ordinary page view says of what is kept: that the login ended, or that a talk is closed to the member. */
-async function learnFrom(response, url, request) {
-    if (response.redirected && new URL(response.url).pathname === '/login') {
-        await forgetReading();
-        return;
-    }
+/** What an ordinary page view says of what is kept: how it looks now, or that it is closed to the member. */
+async function learnFrom(response, url, request, since) {
     const room = /^\/groups\/(\d+)\/talk$/.exec(url.pathname)?.[1];
     if (response.status === 404 || response.status === 403) {
         await store('kept', 'readwrite', (rows) => {
@@ -197,7 +268,7 @@ async function learnFrom(response, url, request) {
         return;
     }
     const text = await response.text();
-    await keepPage(response.headers.has('X-Inertia') ? JSON.parse(text) : JSON.parse(PAGE_JSON.exec(text)?.[2] ?? 'null'), url, Date.now(), true);
+    await keepPage(response.headers.has('X-Inertia') ? JSON.parse(text) : JSON.parse(PAGE_JSON.exec(text)?.[2] ?? 'null'), url, Date.now(), { since, opened: true });
 }
 
 /** Only what is the page's own: what every page carries is the shell's, and newer there. */
@@ -206,14 +277,19 @@ function ownProps(page) {
     return Object.fromEntries(Object.entries(page.props).filter(([name]) => !shared.has(name)));
 }
 
-async function keepPage(page, url, at, opened, stamp) {
+/** The row of a page that was read at `at`. */
+function rowOf(page, at, stamp) {
+    const rest = Object.fromEntries(Object.entries(page).filter(([name]) => name !== 'props' && name !== 'sharedProps'));
+    return { at, readAt: at, stamp, page: rest, props: ownProps(page) };
+}
+
+async function keepPage(page, url, at, { since, opened = false, stamp }) {
     const shell = await kept('shell');
     if (page === null || shell === undefined || page.props.auth?.user?.id !== shell.memberId || !READ_PAGES.test(url.pathname)) {
         return null;
     }
-    const rest = Object.fromEntries(Object.entries(page).filter(([name]) => name !== 'props' && name !== 'sharedProps'));
-    const held = { at, readAt: at, stamp, page: rest, props: ownProps(page) };
-    await store('kept', 'readwrite', (rows) => {
+    const held = rowOf(page, at, stamp);
+    await keep(since, (rows) => {
         rows.get(pageName(url)).onsuccess = ({ target: { result } }) => {
             if (result === undefined || result.at <= at) {
                 rows.put({ ...held, openedAt: opened ? at : result?.openedAt }, pageName(url));
@@ -289,8 +365,16 @@ const PAGE_JSON = /(<script data-page="app" type="application\/json">)([\s\S]*?)
 const KEPT_HEADERS = ['Content-Security-Policy', 'X-Content-Type-Options', 'X-Frame-Options', 'Permissions-Policy', 'Cross-Origin-Opener-Policy', 'Referrer-Policy'];
 
 let refreshing = null;
+let refreshingSince = 0;
 /** Reads what is kept anew from the site, which decides afresh what the member may read. */
-function refresh(memberId, force) {
+async function refresh(memberId, force) {
+    // One for a device emptied since ends without having written anything.
+    while (refreshing !== null && refreshingSince !== emptied) {
+        await refreshing.catch(() => {});
+    }
+    if (refreshing === null) {
+        refreshingSince = emptied;
+    }
     refreshing ??= refreshOnce(memberId, force)
         // One under way when something was taken back may have read it before that.
         .then((outcome) => (outcome.result === 'kept' && staleAt >= outcome.at ? refreshOnce(memberId, true) : outcome))
@@ -305,8 +389,9 @@ async function refreshOnce(memberId, force) {
     } else if (!force && held?.finishedAt !== undefined && Date.now() - held.finishedAt < REFRESH_MS) {
         return { result: 'fresh', at: held.confirmedAt };
     }
+    const since = emptied;
     const startedAt = Date.now();
-    const answer = await fetch('/offline/talk', { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    const answer = await fetch('/offline/talk', { headers: { Accept: 'application/json', 'X-Openpne-Keep': '1' }, credentials: 'same-origin' });
     if (answer.status === 401 || answer.status === 419) {
         await forgetReading();
         return { result: 'login' };
@@ -340,11 +425,13 @@ async function refreshOnce(memberId, force) {
         after: html.slice(at + found[2].length),
         headers: Object.fromEntries(KEPT_HEADERS.map((name) => [name, document.headers.get(name)]).filter(([, value]) => value !== null)),
     };
-    // Ahead of the document that names them, so that what is kept can always be drawn.
-    await fill(FILES, files, true);
-    await store('kept', 'readwrite', (rows) => {
+    // Ahead of the document that names them, so that what is kept can always be drawn. Those of the document before
+    // this one go last of all.
+    await fill(FILES, files, { since, all: true });
+    await keep(since, (rows) => {
         const wanted = new Set(['shell', ...rooms.map((room) => roomName(room.group.id))]);
         rows.put(shell, 'shell');
+        rows.put(rowOf(page, startedAt, null), 'page:/');
         rows.openCursor().onsuccess = ({ target: { result: cursor } }) => {
             if (cursor !== null) {
                 if (String(cursor.key).startsWith('page:')) {
@@ -365,10 +452,12 @@ async function refreshOnce(memberId, force) {
             }
         };
     });
-    await keepPage(page, new URL('/', self.location.origin), startedAt, false, null);
-    const pages = await refreshPages(startedAt, page);
-    await fill(PICTURES, [...picturesOf(shell, rooms), ...(await picturesOfPages())], false);
-    await store('kept', 'readwrite', (rows) => {
+    const pages = await refreshPages(startedAt, page, since);
+    const pictures = [...picturesOf(shell, rooms), ...(await picturesOfPages())];
+    await fill(PICTURES, pictures, { since });
+    await prune(PICTURES, pictures);
+    await prune(FILES, files);
+    await keep(since, (rows) => {
         // Only now: one cut off half way is tried again at the next chance.
         rows.get('shell').onsuccess = ({ target: { result: now } }) => now !== undefined && staleAt < startedAt && rows.put({ ...now, finishedAt: Date.now() }, 'shell');
     });
@@ -380,7 +469,7 @@ async function refreshOnce(memberId, force) {
  * here too. Lists are read each time. The site tells a stamp for most others, and one with the stamp it had is not
  * read again for a day; a page without a stamp is read each time too.
  */
-async function refreshPages(startedAt, home) {
+async function refreshPages(startedAt, home, since) {
     const { version } = home;
     const held = new Map();
     for (const key of (await store('kept', 'readonly', (rows) => rows.getAllKeys())).filter((name) => name.startsWith('page:'))) {
@@ -399,7 +488,7 @@ async function refreshPages(startedAt, home) {
         if (!response.ok || !response.headers.has('X-Inertia')) {
             return null;
         }
-        const one = await keepPage(await response.json(), new URL(address, self.location.origin), startedAt, false, stamp);
+        const one = await keepPage(await response.json(), new URL(address, self.location.origin), startedAt, { since, stamp });
         if (one !== null) {
             read.push(address);
         }
@@ -409,7 +498,7 @@ async function refreshPages(startedAt, home) {
     const opened = [...held].filter(([address, { openedAt }]) => openedAt > 0 && address !== '/').sort(([, a], [, b]) => b.openedAt - a.openedAt).slice(0, KEPT_OPENED).map(([address]) => address);
     const linked = linksIn(ownProps(home)).filter((address) => READ_PAGES.test(address) && address !== '/');
     const also = [...new Set([...linked, ...opened])];
-    const answer = await fetch(`/offline/pages?also=${encodeURIComponent(also.join(' '))}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    const answer = await fetch(`/offline/pages?also=${encodeURIComponent(also.join(' '))}`, { headers: { Accept: 'application/json', 'X-Openpne-Keep': '1' }, credentials: 'same-origin' });
     if (!answer.ok) {
         return { read: read.length, held: held.size };
     }
@@ -433,7 +522,7 @@ async function refreshPages(startedAt, home) {
         }
     };
     await Promise.all([work(), work(), work()]);
-    await store('kept', 'readwrite', (rows) => {
+    await keep(since, (rows) => {
         unseen.forEach((address) => rows.delete(`page:${address}`));
         for (const address of asBefore) {
             rows.get(`page:${address}`).onsuccess = ({ target: { result } }) => result !== undefined && result.at < startedAt && rows.put({ ...result, at: startedAt }, `page:${address}`);
@@ -483,23 +572,45 @@ function picturesOf(shell, rooms) {
     return [...urls].filter((url) => url && new URL(url, self.location.origin).origin === self.location.origin);
 }
 
-/** Makes a cache hold `urls` and nothing else. */
-async function fill(name, urls, all) {
+const addresses = (urls) => new Set(urls.map((url) => new URL(url, self.location.origin).href));
+
+/** Makes a cache hold `urls` beside what it has. */
+async function fill(name, urls, { since, all = false }) {
     const cache = await caches.open(name);
-    const wanted = new Set(urls.map((url) => new URL(url, self.location.origin).href));
-    for (const { url } of await cache.keys()) {
-        if (!wanted.delete(url)) {
-            await cache.delete(url);
-        }
-    }
+    const wanted = addresses(urls);
+    (await cache.keys()).forEach(({ url }) => wanted.delete(url));
     const missing = [...wanted];
     for (let from = 0; from < missing.length; from += 6) {
+        if (emptied !== since) {
+            break;
+        }
         const added = await Promise.allSettled(missing.slice(from, from + 6).map((url) => cache.add(url)));
         const failed = added.find((one) => one.status === 'rejected');
         if (all && failed) {
             throw failed.reason;
         }
     }
+    if (emptied !== since) {
+        // The one opened above may have come after the emptying.
+        await caches.delete(name);
+        throw new Error('emptied meanwhile');
+    }
+}
+
+async function prune(name, urls) {
+    const cache = await caches.open(name);
+    const wanted = addresses(urls);
+    await Promise.all((await cache.keys()).filter(({ url }) => !wanted.has(url)).map((request) => cache.delete(request)));
+}
+
+/**
+ * The page is not told of a message deleted while it is open, but a refresh since may have been: of those up to the
+ * newest one kept, only the ones kept stay.
+ */
+function stillThere(messages, held) {
+    const known = new Set(held.map(({ id }) => id));
+    const newest = messages.findLastIndex(({ id }) => known.has(id));
+    return messages.filter(({ id }, at) => at > newest || known.has(id));
 }
 
 /** What an open talk shows now, so that what was just read or said is there when the line is lost. */
@@ -509,19 +620,20 @@ async function keepRoom(memberId, props) {
         return;
     }
     const name = roomName(props.group.id);
-    const messages = props.page.messages.slice(-KEPT_MESSAGES);
-    const cut = messages.length < props.page.messages.length;
+    let messages = [];
     // Only one the site has listed as the member's: a talk open to all members is not kept for being looked at.
     await store('kept', 'readwrite', (rows) => {
         rows.get(name).onsuccess = ({ target: { result: held } }) => {
             if (held !== undefined) {
+                messages = stillThere(props.page.messages, held.props.page.messages).slice(-KEPT_MESSAGES);
+                const cut = messages.length < props.page.messages.length;
                 rows.put({ at: Date.now(), props: { ...props, page: { ...props.page, messages, hasOlder: cut || props.page.hasOlder } } }, name);
             }
         };
         rows.get(`page:${LIST}`).onsuccess = ({ target: { result: now } }) => {
             const list = now?.props.rooms?.data;
             const at = list?.findIndex((row) => row.id === props.group.id) ?? -1;
-            if (at !== -1) {
+            if (at !== -1 && messages.length > 0) {
                 list[at] = rowAfter(list[at], messages);
                 rows.put(now, `page:${LIST}`);
             }
@@ -642,13 +754,10 @@ const ANSWERS = {
     'keep-room': ({ memberId, props }) => keepRoom(memberId, props),
     'forget-all': () => forgetAll(),
     /** For a page of another member: theirs is not to be found here. */
-    'forget-others': async ({ memberId }) => {
-        const shell = await kept('shell');
-        if ((shell !== undefined && shell.memberId !== memberId) || [...(await outbox()), ...(await store('drafts', 'readonly', (rows) => rows.getAll()))].some((item) => item.memberId !== memberId)) {
-            await forgetAll();
-        }
-    },
-    'keep-draft': ({ memberId, at, body }) => store('drafts', 'readwrite', (rows) => (body.trim() === '' ? rows.delete(at) : rows.put({ at, memberId, body, keptAt: Date.now() }))).then(() => null),
+    'forget-others': ({ memberId }) => forgetOthers(memberId),
+    /** Not after the device was emptied: the page of who signed out tells of its field once more as it goes. */
+    'keep-draft': async ({ memberId, at, body }) =>
+        (await kept('shell'))?.memberId === memberId && store('drafts', 'readwrite', (rows) => (body.trim() === '' ? rows.delete(at) : rows.put({ at, memberId, body, keptAt: Date.now() }))).then(() => null),
     draft: async ({ memberId, at }) => {
         const held = await store('drafts', 'readonly', (rows) => rows.get(at));
         return held?.memberId === memberId && Date.now() - held.keptAt <= KEEP_DAYS * DAY ? held.body : null;

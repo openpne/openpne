@@ -154,4 +154,18 @@ class OfflinePagesTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::FeatureOfflineEnabled, false);
         $this->actingAs(Member::factory()->create())->getJson('/offline/pages')->assertNotFound();
     }
+
+    public function test_a_page_says_whom_it_was_made_for_on_both_looks_and_one_read_to_be_kept_sets_no_cookie(): void
+    {
+        $member = Member::factory()->create();
+        $this->get('/login')->assertOk()->assertHeader(KeepPageForDevice::MEMBER, '0');
+
+        foreach (['modern_default', 'classic_default'] as $look) {
+            config(['openpne.surface_mode' => $look]);
+            $this->actingAs($member)->get('/diary/list')->assertOk()->assertHeader(KeepPageForDevice::MEMBER, (string) $member->getKey());
+        }
+
+        $this->assertNotSame([], $this->get('/diary/list')->headers->getCookies());
+        $this->assertSame([], $this->get('/diary/list', [KeepPageForDevice::HEADER => '1'])->assertOk()->headers->getCookies());
+    }
 }

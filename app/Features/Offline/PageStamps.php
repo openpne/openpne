@@ -72,7 +72,7 @@ final class PageStamps
     {
         $latest = ($this->diaries)($viewer, null, self::EACH)->rows->modelKeys();
         $readable = fn (): Builder => Diary::query()->where(fn (Builder $query) => DiaryVisibilityScope::applyReadable($query, $viewer));
-        $diaries = $readable()->whereIn('id', [...$latest, ...$named])->get(['id', 'member_id', 'updated_at', 'visibility']);
+        $diaries = $readable()->whereIn('id', [...$latest, ...$named])->get(['id', 'member_id', 'updated_at', 'visibility', 'link_card_id', 'hidden_link_card_id']);
         // A diary names the ones before and after it.
         $authors = $this->tally($readable()->whereIn('diaries.member_id', $diaries->pluck('member_id')->unique()->all())->toBase(), 'diaries.member_id', 'diaries.updated_at');
 
@@ -90,7 +90,7 @@ final class PageStamps
     {
         $mine = fn (): Builder => $model::query()->whereIn('group_id', DB::table('group_members')->where('member_id', $viewer->getKey())->select('group_id'));
         $latest = $mine()->orderByDesc('bumped_at')->orderByDesc('id')->limit(self::EACH)->pluck('id')->all();
-        $posts = $mine()->whereIn('id', [...$latest, ...$named])->get(['id', 'updated_at']);
+        $posts = $mine()->whereIn('id', [...$latest, ...$named])->get(['id', 'member_id', 'updated_at', 'link_card_id', 'hidden_link_card_id']);
 
         $also = [];
         if ($model === GroupEvent::class) {
@@ -120,9 +120,12 @@ final class PageStamps
             $this->tally(DB::table($comments)->whereIn($key, $ids), $key),
             // One whose author has left stays, without a name.
             $this->tally(DB::table($comments)->whereIn($key, $ids)->whereNull('member_id'), $key),
+            $this->tally(DB::table($comments)->whereIn($key, $ids)->whereNotNull('link_card_id'), $key),
+            $this->tally(DB::table($comments)->whereIn($key, $ids)->whereNotNull('hidden_link_card_id'), $key),
             $this->tally(DB::table('reactions')->where('reactable_type', $morph)->whereIn('reactable_id', $ids), 'reactable_id'),
             $this->tally(DB::table('reactions')->join($comments, "$comments.id", '=', 'reactions.reactable_id')->where('reactable_type', $morph.'Comment')->whereIn("$comments.$key", $ids), "$comments.$key", 'reactions.id'),
             $this->tally(DB::table('polls')->where('pollable_type', $morph)->whereIn('pollable_id', $ids), 'pollable_id', 'closed_at'),
+            $this->tally(DB::table('polls')->join($comments, "$comments.id", '=', 'polls.pollable_id')->where('polls.pollable_type', $morph.'Comment')->whereIn("$comments.$key", $ids), "$comments.$key", 'polls.id'),
             $this->tally($votes($morph)->whereIn('polls.pollable_id', $ids), 'polls.pollable_id', 'poll_votes.id'),
             $this->tally($votes($morph.'Comment')->join($comments, "$comments.id", '=', 'polls.pollable_id')->whereIn("$comments.$key", $ids), "$comments.$key", 'poll_votes.id'),
             ...$also,
@@ -130,7 +133,7 @@ final class PageStamps
 
         $stamps = [];
         foreach ($posts as $post) {
-            $stamps["/$path/{$post->getKey()}"] = $this->stamp((string) $post->getAttribute('updated_at'), (string) ($post->getAttributes()['visibility'] ?? ''), ...array_map(fn (array $part): string => $part[$post->getKey()] ?? '', $parts));
+            $stamps["/$path/{$post->getKey()}"] = $this->stamp((string) json_encode($post->getAttributes()), ...array_map(fn (array $part): string => $part[$post->getKey()] ?? '', $parts));
         }
 
         return $stamps;
@@ -170,6 +173,11 @@ final class PageStamps
             $this->tally(DB::table('group_members')->whereIn('group_id', $ids)->where('member_id', $viewer->getKey()), 'group_id', 'updated_at'),
             $this->tally(DB::table('group_topics')->whereIn('group_id', $ids), 'group_id', 'bumped_at'),
             $this->tally(DB::table('group_events')->whereIn('group_id', $ids), 'group_id', 'bumped_at'),
+            $this->tally(DB::table('group_topics')->whereIn('group_id', $ids), 'group_id', 'updated_at'),
+            $this->tally(DB::table('group_events')->whereIn('group_id', $ids), 'group_id', 'updated_at'),
+            $this->tally(DB::table('group_topics')->whereIn('group_id', $ids)->whereNull('member_id'), 'group_id'),
+            $this->tally(DB::table('group_events')->whereIn('group_id', $ids)->whereNull('member_id'), 'group_id'),
+            ...$this->pictures($ids),
             $this->tally(DB::table('group_calendar_entries')->whereIn('group_id', $ids), 'group_id', 'updated_at'),
         ];
 
@@ -179,6 +187,23 @@ final class PageStamps
         }
 
         return $stamps;
+    }
+
+    /**
+     * What a group's page shows of its latest pictures, whatever they were posted with.
+     *
+     * @param  list<int>  $ids
+     * @return list<array<int, string>>
+     */
+    private function pictures(array $ids): array
+    {
+        return [
+            $this->tally(DB::table('group_message_images as i')->join('group_messages as p', 'p.id', '=', 'i.group_message_id')->whereIn('p.group_id', $ids), 'p.group_id', 'i.id'),
+            $this->tally(DB::table('group_topic_images as i')->join('group_topics as p', 'p.id', '=', 'i.post_id')->whereIn('p.group_id', $ids), 'p.group_id', 'i.id'),
+            $this->tally(DB::table('group_event_images as i')->join('group_events as p', 'p.id', '=', 'i.post_id')->whereIn('p.group_id', $ids), 'p.group_id', 'i.id'),
+            $this->tally(DB::table('group_topic_comment_images as i')->join('group_topic_comments as c', 'c.id', '=', 'i.post_id')->join('group_topics as p', 'p.id', '=', 'c.group_topic_id')->whereIn('p.group_id', $ids), 'p.group_id', 'i.id'),
+            $this->tally(DB::table('group_event_comment_images as i')->join('group_event_comments as c', 'c.id', '=', 'i.post_id')->join('group_events as p', 'p.id', '=', 'c.group_event_id')->whereIn('p.group_id', $ids), 'p.group_id', 'i.id'),
+        ];
     }
 
     /** @return array<string, string> the latest conversations, by what the viewer still has of each */

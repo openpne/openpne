@@ -58,8 +58,8 @@ export function OfflineNotice({ page }: { page: boolean }) {
     );
 }
 
-/** Over the composer of a talk, where its reader looks. `at` is when the device last heard from the site. */
-export function OfflineLine({ at }: { at: string | null }) {
+/** Over the composer of a talk or a conversation, where its reader looks. `at` is when the device last heard from the site. */
+export function OfflineLine({ at, sendsLater = true }: { at: string | null; sendsLater?: boolean }) {
     const t = useT();
     const date = useDateFormat();
 
@@ -68,9 +68,11 @@ export function OfflineLine({ at }: { at: string | null }) {
             <CloudOff className="mt-0.5 size-3.5 shrink-0" aria-hidden />
             <span>
                 {at === null ? t('No connection.') : t('No connection. You see what there was at :at.', { at: date.listStamp(at) })}
-                <span className="block">
-                    {sendsWithoutPage() ? t('What you write is sent once you are connected.') : t('What you write is sent when you open this site with a connection.')}
-                </span>
+                {sendsLater && (
+                    <span className="block">
+                        {sendsWithoutPage() ? t('What you write is sent once you are connected.') : t('What you write is sent when you open this site with a connection.')}
+                    </span>
+                )}
             </span>
         </p>
     );

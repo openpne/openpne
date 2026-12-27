@@ -1,14 +1,12 @@
 import { xsrfHeader } from '@/lib/csrf';
 import type { PageProps } from '@/types';
-import { isKeeping, setKeeping, workerUrl } from './worker-url';
+import { CHOSEN_KEY, chosenBy, isKeeping, setKeeping, workerUrl } from './worker-url';
 
 /**
  * The site used without a connection (docs/internals/offline.md). What is kept, and what waits to be sent, belongs to
  * public/sw-offline.js; the pages ask it. Nothing here runs for a member who has not turned it on.
  */
 
-/** Holds the id of the member who turned it on here: someone else signing in on this device did not. */
-const CHOSEN_KEY = 'openpne-offline-by';
 const ANSWER_MS = 3000;
 const SWAP_MS = 10_000;
 const EMPTY_MS = 8000;
@@ -16,21 +14,12 @@ const EMPTY_MS = 8000;
 const SETTLE_MS = 3000;
 const RETRY_MS = 15_000;
 
-/** `stale` is for the device alone. */
-export type OfflineMessage = { type: 'stale' } | { type: 'outbox-changed' } | { type: 'outbox-sent'; key: string; groupId: number; message: unknown };
+export type OfflineMessage = { type: 'outbox-changed' } | { type: 'outbox-sent'; key: string; groupId: number; message: unknown };
 
 export type Refreshed = { result: 'kept' | 'fresh'; at: number; rooms?: number } | { result: 'login' | 'off' | 'other' | 'failed' };
 
 export function offlineSupported(): boolean {
     return window.isSecureContext && 'serviceWorker' in navigator && 'indexedDB' in window && 'caches' in window && 'locks' in navigator;
-}
-
-function chosenBy(): number | null {
-    try {
-        return Number(window.localStorage.getItem(CHOSEN_KEY)) || null;
-    } catch {
-        return null;
-    }
 }
 
 const isOffline = (worker: ServiceWorker | null | undefined): worker is ServiceWorker => Boolean(worker?.scriptURL.includes('?offline'));
@@ -136,20 +125,17 @@ export async function turnOn(member: number): Promise<Refreshed> {
 }
 
 export async function turnOff(): Promise<void> {
+    // First, so that nothing here asks for a refresh meanwhile.
+    setKeeping(false);
     await emptyDevice();
     try {
         window.localStorage.removeItem(CHOSEN_KEY);
     } catch {
         // Nothing was stored where it is blocked.
     }
-    setKeeping(false);
     await backToPlain();
     outboxChanged();
 }
-
-/** After what the member does at once in a row, and after the page it leads to. */
-const STALE_MS = 2000;
-let stale: number | undefined;
 
 let retry: number | undefined;
 let sending: Promise<void> | null = null;
@@ -198,6 +184,8 @@ export function installOffline(router: OfflineRouter): void {
         const user = props.auth?.user;
         // A page of a guest, the login included, says nothing of whose device it is.
         if (!user) {
+            // The same one may sign in again, to a device that was emptied.
+            last = null;
             return;
         }
         const keeps = props.enabledFeatures.offline && chosenBy() === user.id;
@@ -208,6 +196,7 @@ export function installOffline(router: OfflineRouter): void {
         last = state;
         memberId = user.id;
         setKeeping(keeps);
+        outboxChanged();
         if (keeps) {
             void swapWorker()
                 .then(() => ask({ type: 'forget-others', memberId }))
@@ -226,10 +215,7 @@ export function installOffline(router: OfflineRouter): void {
         }
     });
     navigator.serviceWorker.addEventListener('message', ({ data }: MessageEvent<OfflineMessage | undefined>) => {
-        if (data?.type === 'stale') {
-            window.clearTimeout(stale);
-            stale = window.setTimeout(catchUp, STALE_MS);
-        } else if (data?.type === 'outbox-changed' || data?.type === 'outbox-sent') {
+        if (data?.type === 'outbox-changed' || data?.type === 'outbox-sent') {
             listeners.forEach((listener) => listener(data));
         }
     });

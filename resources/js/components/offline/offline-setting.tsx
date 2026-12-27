@@ -1,10 +1,10 @@
 import { usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { FormSection } from '@/components/ui/field';
 import { InstantRadioGroup } from '@/components/ui/instant-radio-group';
 import { useT } from '@/lib/i18n';
-import { keepingMember, turnOff, turnOn } from '@/lib/offline/device';
+import { keepingMember, onOffline, turnOff, turnOn } from '@/lib/offline/device';
 import { useOutbox } from '@/lib/offline/outbox';
 import { useDateFormat } from '@/lib/use-date-format';
 import type { PageProps } from '@/types';
@@ -16,31 +16,35 @@ export function OfflineSetting({ memberId }: { memberId: number }) {
     const date = useDateFormat();
     const unsent = useOutbox().length;
     const writesTalk = usePage<PageProps>().props.enabledFeatures.groupTalk;
-    const [on, setOn] = useState(keepingMember() === memberId);
+    // Not known yet while the first page is drawn.
+    const keeping = useSyncExternalStore(onOffline, keepingMember) === memberId;
+    /** What was pressed, while it is being done. */
+    const [wanted, setWanted] = useState<boolean | null>(null);
+    const on = wanted ?? keeping;
     const [working, setWorking] = useState(false);
     const [failed, setFailed] = useState(false);
     const [kept, setKept] = useState<number | null>(null);
 
     const choose = async (value: string) => {
-        const wanted = value === 'on';
-        if (!wanted && unsent > 0 && !(await confirm({ title: t('Turn off and delete the unsent messages (:count)?', { count: unsent }), confirmLabel: t('Turn off'), danger: true }))) {
+        const next = value === 'on';
+        if (!next && unsent > 0 && !(await confirm({ title: t('Turn off and delete the unsent messages (:count)?', { count: unsent }), confirmLabel: t('Turn off'), danger: true }))) {
             return;
         }
-        setOn(wanted);
+        setWanted(next);
         setKept(null);
         setFailed(false);
         setWorking(true);
         try {
-            if (wanted) {
+            if (next) {
                 const refreshed = await turnOn(memberId);
                 setKept('at' in refreshed ? refreshed.at : null);
             } else {
                 await turnOff();
             }
         } catch {
-            setOn(false);
             setFailed(true);
         } finally {
+            setWanted(null);
             setWorking(false);
         }
     };
