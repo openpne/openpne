@@ -24,6 +24,7 @@ use App\Mcp\Tools\VoteInPollTool;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventSlot;
+use App\Models\GroupEventWait;
 use App\Models\GroupMember;
 use App\Models\GroupTopic;
 use App\Models\Member;
@@ -316,6 +317,8 @@ class TakePartToolsTest extends McpTestCase
         $join($full)->assertHasErrors([__('This event is full.').' wait_if_full puts you on its waiting list.']);
         $full->update(['accepts_waiting' => false]);
         $join($full)->assertHasErrors([__('This event is full.').' It has no waiting list.']);
+        GroupEventWait::create(['group_event_id' => $full->getKey(), 'member_id' => $this->me->getKey()]);
+        $join($full)->assertHasErrors([__('This event is full.').' You are on its waiting list and keep your turn.']);
         $join($this->announced(['application_deadline' => '2026-06-01']))->assertHasErrors([__('The application deadline has passed.')]);
         $join($this->announced(['open_date' => '2026-06-01', 'application_deadline' => null]))->assertHasErrors([__('This event has closed.')]);
         $join($this->announced(['group_id' => $this->group()->getKey()]))->assertHasErrors([self::NO_EVENT]);

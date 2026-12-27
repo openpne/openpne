@@ -15,6 +15,7 @@ use App\Mcp\Attributes\OnlyAsThePerson;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Models\GroupEvent;
+use App\Models\Member;
 use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -72,8 +73,8 @@ class SetEventParticipationTool extends GroupEventTool
 
             return match (true) {
                 $why === null => $this->refused(),
-                $e->reason === GroupEventActionFailure::EventAtCapacity => Response::error($why.self::waitingHint($event)),
-                $e->reason === GroupEventActionFailure::SlotAtCapacity => Response::error($why.($event->isParticipant($member) ? ' You keep the slot you are in.' : self::waitingHint($event))),
+                $e->reason === GroupEventActionFailure::EventAtCapacity => Response::error($why.self::waitingHint($event, $member)),
+                $e->reason === GroupEventActionFailure::SlotAtCapacity => Response::error($why.($event->isParticipant($member) ? ' You keep the slot you are in.' : self::waitingHint($event, $member))),
                 $e->reason === GroupEventActionFailure::NoSuchSlot => Response::error($why.' read-event lists them in slots; name one with slot_id.'),
                 default => Response::error($why),
             };
@@ -90,9 +91,13 @@ class SetEventParticipationTool extends GroupEventTool
         ]);
     }
 
-    private static function waitingHint(GroupEvent $event): string
+    private static function waitingHint(GroupEvent $event, Member $member): string
     {
-        return $event->accepts_waiting ? ' wait_if_full puts you on its waiting list.' : ' It has no waiting list.';
+        return match (true) {
+            EventWaitingList::positionOf($event, $member) !== null => ' You are on its waiting list and keep your turn.',
+            $event->accepts_waiting => ' wait_if_full puts you on its waiting list.',
+            default => ' It has no waiting list.',
+        };
     }
 
     /**

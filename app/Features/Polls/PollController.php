@@ -63,7 +63,7 @@ class PollController extends Controller
         abort_unless(PollHost::canVote($found, $this->viewer()), 404);
         DB::table('poll_passes')->insertOrIgnore(['member_id' => $this->viewer()->getKey(), 'poll_id' => $found->getKey()]);
 
-        return redirect(SameOriginReferer::or($request, route('dashboard')), 303)->with('status', __('Put away. You can still vote where it was posted.'));
+        return redirect(SameOriginReferer::or($request, route('dashboard')), 303)->with('status', $found->hasEnded() ? __('This poll has ended.') : __('Put away. You can still vote where it was posted.'));
     }
 
     public function close(Request $request, int $poll, ChangePoll $change): JsonResponse|RedirectResponse

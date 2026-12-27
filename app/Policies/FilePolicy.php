@@ -87,7 +87,7 @@ class FilePolicy extends BasePolicy
             $owner instanceof GroupMessage => $viewer !== null && GroupTalkAccess::canView($this->groupOf($owner), $viewer),
             // The site's own is shown to guests in the comments of a web-public diary, and nowhere else. A group's is
             // seen in its talk and on its board, whose read gates are one.
-            $owner instanceof Sticker => $owner->group_id === null ? ($viewer !== null || DiaryVisibility::allowsWebPublic()) : ($viewer !== null && GroupTalkAccess::canView($this->groupOf($owner), $viewer)),
+            $owner instanceof Sticker => $owner->group_id === null ? ($viewer !== null || (Feature::Diary->enabled() && DiaryVisibility::allowsWebPublic())) : ($viewer !== null && GroupTalkAccess::canView($this->groupOf($owner), $viewer)),
             default => false,
         };
     }

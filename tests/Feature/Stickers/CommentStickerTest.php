@@ -188,6 +188,10 @@ class CommentStickerTest extends TestCase
 
         $this->setSnsSetting(SnsSettingKey::DiaryAllowWebPublic, false);
         $this->assertFalse($guestMay());
+
+        $this->setSnsSetting(SnsSettingKey::DiaryAllowWebPublic, true);
+        $this->setSnsSetting(SnsSettingKey::FeatureDiaryEnabled, false);
+        $this->assertFalse($guestMay());
     }
 
     public function test_an_edited_reply_stays_a_sticker_while_its_words_fit_and_a_picture_is_not_edited(): void

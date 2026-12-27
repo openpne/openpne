@@ -478,6 +478,9 @@ class DashboardTest extends TestCase
         $this->assertCount(1, $this->awaiting($other)['polls']);
         $this->actingAs($viewer)->post("/polls/{$poll->getKey()}/vote", ['option' => $poll->options[0]->getKey(), 'chosen' => true])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('poll_votes', ['poll_id' => $poll->getKey(), 'member_id' => $viewer->getKey()]);
+
+        $this->travel(2)->days();
+        $this->post("/polls/{$poll->getKey()}/pass")->assertSessionHas('status', __('This poll has ended.'));
     }
 
     public function test_only_the_first_polls_to_end_are_listed_and_the_rest_counted(): void
