@@ -451,6 +451,15 @@ class GroupTalkController extends Controller
         return response()->noContent();
     }
 
+    /** Read when the member opens the room's notification menu, so that the talk page does not pay for it. */
+    public function noticeForecast(Group $group, TalkNoticeForecast $forecast): JsonResponse
+    {
+        $viewer = $this->viewer();
+        abort_unless(GroupTalkAccess::canView($group, $viewer) && GroupTalkPermissions::for($group, $viewer)->canPost, 404);
+
+        return response()->json(['notices' => $forecast($viewer, $group)]);
+    }
+
     /** What a room with no choice of its own does, for the words beside that option. */
     private static function newMessagesNotified(Member $viewer): bool
     {

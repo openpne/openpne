@@ -1,13 +1,15 @@
-import { router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { Bell, BellOff, Check } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuItemIndicator,
     DropdownMenuLabel,
     DropdownMenuRadioGroup,
     DropdownMenuRadioItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tip } from '@/components/ui/tooltip';
@@ -19,6 +21,7 @@ import { raiseHttpFailure, raiseUnanswered } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { requestUnreadRefresh } from '@/lib/unread-refresh';
 import { cn } from '@/lib/utils';
+import { TalkNoticeForecast, type TalkNotice } from '@/components/talk-notice-forecast';
 import type { PageProps } from '@/types';
 
 const SPOKEN_MS = 3000;
@@ -82,6 +85,25 @@ export function TalkNotifyMenu({ groupId, name, level: pageLevel, newMessagesNot
     }, []);
 
     const [open, setOpen] = useState(false);
+    const [notices, setNotices] = useState<TalkNotice[] | null>(null);
+    // Asked anew at each opening: the settings it follows are changed on other pages too.
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+        const asked = new AbortController();
+        fetch(`/groups/${groupId}/talk/notify`, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: asked.signal })
+            .then(async (response) => (response.ok ? ((await response.json()) as { notices: TalkNotice[] }).notices : null))
+            .then(setNotices)
+            // The menu is whole without it.
+            .catch(() => {});
+
+        return () => {
+            asked.abort();
+            setNotices(null);
+        };
+    }, [open, groupId]);
+
     // The phone's bar and the desk's each hold one, and only one of them is there to hang from.
     useEffect(() => {
         if (!open || look === 'line' || typeof window.matchMedia !== 'function') {
@@ -203,7 +225,7 @@ export function TalkNotifyMenu({ groupId, name, level: pageLevel, newMessagesNot
                             [...document.querySelectorAll<HTMLElement>('[data-talk-notify]')].find((other) => other.offsetParent !== null)?.focus();
                         }
                     }}
-                    className="w-80 max-w-[calc(100vw-2rem)]"
+                    className="max-h-(--radix-dropdown-menu-content-available-height) w-80 max-w-[calc(100vw-2rem)] overflow-y-auto"
                 >
                     <DropdownMenuLabel>{t('Notifications of this %community%')}</DropdownMenuLabel>
                     <DropdownMenuRadioGroup value={chosen} onValueChange={(next) => void choose(next as TalkNotifyLevel | typeof FOLLOW)}>
@@ -230,6 +252,17 @@ export function TalkNotifyMenu({ groupId, name, level: pageLevel, newMessagesNot
                             </DropdownMenuRadioItem>
                         ))}
                     </DropdownMenuRadioGroup>
+                    {notices !== null && (
+                        <>
+                            <DropdownMenuSeparator />
+                            <TalkNoticeForecast id={`${id}-forecast`} notices={notices} />
+                            {look !== 'line' && (
+                                <DropdownMenuItem asChild>
+                                    <Link href="/member/config/notifications" aria-describedby={`${id}-forecast`}>{t('Notification settings')}</Link>
+                                </DropdownMenuItem>
+                            )}
+                        </>
+                    )}
                 </DropdownMenuContent>
             </DropdownMenu>
         </div>
