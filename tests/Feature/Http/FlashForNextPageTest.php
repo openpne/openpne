@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature\Http;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -35,6 +38,7 @@ class FlashForNextPageTest extends TestCase
             'JSON' => [['Accept' => 'application/json', 'Sec-Fetch-Dest' => 'empty']],
             'a fragment' => [['Accept' => 'text/html', 'X-Requested-With' => 'XMLHttpRequest']],
             'a picture' => [['Accept' => 'image/avif,image/*,*/*;q=0.8', 'Sec-Fetch-Dest' => 'image']],
+            'a picture, with no Fetch Metadata' => [['Accept' => 'image/avif,image/*,*/*;q=0.8']],
             'a frame' => [['Sec-Fetch-Dest' => 'iframe']],
         ];
     }
@@ -92,6 +96,54 @@ class FlashForNextPageTest extends TestCase
         $this->withUnencryptedCookie($name, (string) $id)->get('/test/background', ['Accept' => 'application/json', 'Sec-Fetch-Dest' => 'empty'])->assertOk();
 
         $this->assertSame([$stored], DB::table('sessions')->pluck('payload')->all());
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function storingEveryTime(): array
+    {
+        return [
+            'another driver' => [['session.driver' => 'file']],
+            'encrypted' => [['session.driver' => 'database', 'session.encrypt' => true]],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $config */
+    #[DataProvider('storingEveryTime')]
+    public function test_a_page_that_ran_within_a_request_beside_it_has_used_the_flash_up_for_good(array $config): void
+    {
+        config([...$config, 'session.files' => $files = sys_get_temp_dir().'/flash-'.bin2hex(random_bytes(6))]);
+        mkdir($files);
+        $newRequest = function (): void {
+            $this->app->forgetInstance('session');
+            $this->app->forgetInstance('session.store');
+            $this->app->forgetInstance(StartSession::class);
+            Facade::clearResolvedInstance('session');
+        };
+        $name = config('session.cookie');
+
+        try {
+            $newRequest();
+            $id = (string) $this->from('/test/page')->post('/test/refused', ['note' => 'typed'])->getCookie($name, false)?->getValue();
+            $this->withUnencryptedCookie($name, $id);
+            $shown = null;
+            Route::middleware('web')->get('/test/slow', function () use ($newRequest, &$shown) {
+                $outer = request();
+                $newRequest();
+                $shown = $this->get('/test/page')->getContent();
+                $this->app->instance('request', $outer);
+
+                return [];
+            });
+
+            $newRequest();
+            $this->get('/test/slow', ['Accept' => 'application/json', 'Sec-Fetch-Dest' => 'empty'])->assertOk();
+
+            $this->assertStringEndsWith('|typed', (string) $shown);
+            $newRequest();
+            $this->assertSame('|', $this->get('/test/page')->getContent());
+        } finally {
+            File::deleteDirectory($files);
+        }
     }
 
     public function test_a_picture_a_guest_may_not_see_leaves_no_notice_for_the_next_page(): void
