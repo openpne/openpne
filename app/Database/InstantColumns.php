@@ -76,6 +76,8 @@ final class InstantColumns
         'oauth_refresh_tokens' => ['expires_at'],
         'openpne4_upgrade_state' => ['started_at', 'finished_at', 'created_at', 'updated_at'],
         'passkeys' => ['last_used_at', 'created_at', 'updated_at'],
+        'password_codes' => ['created_at'],
+        'password_pages' => ['created_at'],
         'password_reset_tokens' => ['created_at'],
         'personal_access_tokens' => ['last_used_at', 'expires_at', 'created_at', 'updated_at'],
         'poll_votes' => ['created_at'],

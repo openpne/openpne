@@ -6,6 +6,9 @@
     {{-- A single mail-address form. The "we have emailed your reset link" status is flashed to
          session('status'), rendered by the shell. --}}
     <x-classic.parts id="passwordRecovery" name="form" :title="__('Password Recovery')">
+        @if ($loginId)
+            <p><a href="{{ route('password_help') }}">{{ __('If you sign in with a login ID') }}</a></p>
+        @endif
         <form method="POST" action="{{ route('password.email') }}">
             @csrf
             <table>

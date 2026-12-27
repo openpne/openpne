@@ -3,8 +3,10 @@
 namespace App\Listeners\Member;
 
 use App\Features\Member\Events\MemberWithdrawn;
+use App\Notifications\Member\AdministratorNoticeNotification;
 use App\Notifications\Member\WithdrawalAdminNotification;
 use App\Notifications\Member\WithdrawalCompletedNotification;
+use App\Support\SiteMail;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -26,6 +28,12 @@ class NotifyMemberWithdrawn
         // An AI account leaving is its owner tidying up, not a member leaving the site, so the operator
         // notice would be noise.
         if ($event->wasAiAccount) {
+            return;
+        }
+
+        if (! SiteMail::enabled()) {
+            AdministratorNoticeNotification::memberWithdrew($event->memberId, $event->name);
+
             return;
         }
 

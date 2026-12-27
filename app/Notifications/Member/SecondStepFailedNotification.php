@@ -9,6 +9,7 @@ use App\Features\Member\MemberConfigCategory;
 use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\HoldsAddress;
 use App\Notifications\Concerns\RendersMailTemplate;
+use App\Notifications\Concerns\TellsOnSiteWithoutMail;
 use App\Notifications\HeldAddress;
 use App\Support\LocalizedDate;
 use Illuminate\Bus\Queueable;
@@ -22,6 +23,7 @@ class SecondStepFailedNotification extends Notification implements HeldAddress, 
     use HoldsAddress;
     use Queueable;
     use RendersMailTemplate;
+    use TellsOnSiteWithoutMail;
 
     /** @param  string|null  $device  null when the user agent names nothing known */
     public function __construct(
@@ -42,10 +44,9 @@ class SecondStepFailedNotification extends Notification implements HeldAddress, 
         }
     }
 
-    /** @return list<string> */
-    public function via(object $notifiable): array
+    protected function securityEvent(): string
     {
-        return ['mail'];
+        return 'second_step_failed';
     }
 
     public function toMail(object $notifiable): MailMessage

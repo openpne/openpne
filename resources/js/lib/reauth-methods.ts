@@ -8,6 +8,7 @@ export type ReauthPurpose =
     | 'password-change'
     | 'email-change'
     | 'withdrawal'
+    | 'password-code'
     | 'ai-account-delete'
     | 'ai-token'
     | 'oauth-consent'

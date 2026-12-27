@@ -12,7 +12,7 @@ class GrantAdministratorCommand extends Command
 {
     use FindsMemberArgument;
 
-    protected $signature = 'openpne:admin:grant {member : The member\'s email address or id}';
+    protected $signature = 'openpne:admin:grant {member : The member\'s id, email address or login ID}';
 
     protected $description = 'Make an existing member an administrator';
 

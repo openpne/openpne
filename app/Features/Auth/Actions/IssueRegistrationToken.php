@@ -13,6 +13,7 @@ use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Notifications\Auth\RegistrationLinkNotification;
 use App\Rules\NewEmailAddress;
+use App\Rules\NewLoginId;
 use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Support\Facades\Notification;
@@ -70,14 +71,15 @@ class IssueRegistrationToken
      */
     private function issue(string $email, RegistrationTokenSource $source, ?Member $inviter, ?Closure $alongside = null, ?InviteLink $link = null): array
     {
-        if (! NewEmailAddress::accepts($email)) {
+        $loginId = $source === RegistrationTokenSource::AdminRoleInvite && NewLoginId::accepts($email);
+        if (! $loginId && ! NewEmailAddress::accepts($email)) {
             throw new InvalidArgumentException('A registration link is only issued for an address NewEmailAddress accepts.');
         }
 
         // Case-insensitive so the no-op holds on any collation: members.email is lowercased on the
         // app's own creation paths, but an upgraded row can be verbatim mixed-case, and a
         // case-sensitive store (SQLite/PostgreSQL) would otherwise miss it and leak a token + mail.
-        if (Member::whereRaw('lower(email) = ?', [$email])->exists()) {
+        if ($loginId ? Member::where('login_id', $email)->exists() : Member::whereRaw('lower(email) = ?', [$email])->exists()) {
             return [IssueResult::AlreadyMember, null];
         }
 
@@ -85,7 +87,7 @@ class IssueRegistrationToken
         // 500, and the provenance columns are overwritten on every issuance so a self re-request never
         // inherits a prior invite's provenance.
         $raw = Str::random(40);
-        $write = static function () use ($email, $raw, $source, $inviter, $alongside, $link): void {
+        $write = static function () use ($email, $loginId, $raw, $source, $inviter, $alongside, $link): void {
             if ($link !== null) {
                 // The link ahead of the token, the order CompleteRegistration and StopInviteLink lock them in.
                 if (InviteLink::whereKey($link->getKey())->sharedLock()->first() === null) {
@@ -117,7 +119,7 @@ class IssueRegistrationToken
             }
 
             // Plain, since a locking read deadlocks with registrations of neighbouring addresses, and correct only while no consistent read precedes the upsert in this transaction (CapacityLock::hold's counts follow its lock).
-            if (Member::where('email', $email)->exists()) {
+            if (Member::where($loginId ? 'login_id' : 'email', $email)->exists()) {
                 throw new AddressRegisteredMeanwhile;
             }
         };

@@ -10,6 +10,8 @@ use App\Features\AiAccount\MemberTokens;
 use App\Features\Member\UndoableRegistration;
 use App\Features\Member\UndoableRegistrations;
 use App\Models\Member;
+use App\Models\PasswordCode;
+use App\Models\PasswordPage;
 use App\Models\SecondFactorUndo;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +61,8 @@ class UndoSecondFactor
 
             // A registration the member does not recognize leaves neither the codes nor the password to be trusted.
             $member->forceFill(['two_factor_recovery_codes' => null, 'password' => $unusable])->save();
+            PasswordPage::whereKey($member->getKey())->delete();
+            PasswordCode::whereKey($member->getKey())->delete();
 
             SessionRevocation::revokeMember($member);
             AiAccountTokens::revokeOwnedBy($member);

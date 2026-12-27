@@ -63,7 +63,7 @@ class MemberSearchController extends Controller
                 'showAge' => $showAge,
                 'searchKinds' => SearchKind::availableValues(),
                 'foundIn' => $members->total() > 0 ? [] : $this->foundIn($elsewhere, $viewer, $name),
-                'canInvite' => RegistrationMode::current()->allowsMemberInvite(),
+                'canInvite' => RegistrationMode::current()->allowsInviteLinkOf($viewer),
                 // Cast to object so an empty filter set serialises as {} (a keyed map), not [].
                 'criteria' => [
                     'name' => $name,

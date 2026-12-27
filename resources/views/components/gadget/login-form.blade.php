@@ -2,4 +2,6 @@
     'registrationOpen' => $registrationOpen,
     'captchaRequired' => $captchaRequired,
     'challengeUrl' => $challengeUrl,
+    'mail' => $mail,
+    'loginId' => $loginId,
 ])

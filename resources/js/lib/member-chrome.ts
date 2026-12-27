@@ -635,6 +635,7 @@ const STATIC_CHROME: Record<string, Partial<Chrome>> = {
     'member/config/email': { gap: '6', form: true, context: CONFIG_CONTEXT },
     'member/config/password': { gap: '6', form: true, context: CONFIG_CONTEXT },
     'member/config/mfa': { gap: '6', form: true, context: CONFIG_CONTEXT },
+    'member/config/password-help': { gap: '6', form: true, context: CONFIG_CONTEXT },
     'member/config/passkeys': { gap: '6', form: true, context: CONFIG_CONTEXT },
     'member/config/recovery-codes': { gap: '6', form: true, context: CONFIG_CONTEXT },
     'member/config/connect-ai': { gap: '6', form: true, context: CONFIG_CONTEXT },

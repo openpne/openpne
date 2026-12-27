@@ -21,7 +21,10 @@ final class MailTemplatesController extends Controller
 {
     private const int TESTS_PER_MINUTE = 5;
 
-    public function __construct(private readonly MailTemplateSettings $screen) {}
+    public function __construct(private readonly MailTemplateSettings $screen)
+    {
+        abort_unless(MailTemplateSettings::canAccess(), 404);
+    }
 
     public function index(Request $request): Response
     {

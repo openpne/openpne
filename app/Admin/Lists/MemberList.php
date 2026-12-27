@@ -35,7 +35,7 @@ final class MemberList extends AdminList
 
     protected function searches(): array
     {
-        return [IdSearch::exact(), CollatedSearch::on('name'), CollatedSearch::on('email')];
+        return [IdSearch::exact(), CollatedSearch::on('name'), CollatedSearch::on('email'), CollatedSearch::on('login_id')];
     }
 
     protected function sorts(): array
@@ -68,6 +68,8 @@ final class MemberList extends AdminList
             'id' => (int) $record->getKey(),
             'name' => (string) $record->name,
             'email' => $record->email,
+            'loginId' => $record->login_id,
+            'isMailed' => $record->isReachedByMail(),
             'isAdministrator' => $record->isAdministrator(),
             'isLoginRejected' => (bool) $record->is_login_rejected,
             'aiOwner' => $record->isAiAccount() ? AdminOperationText::member($record->owner, (int) $record->owner_member_id) : null,

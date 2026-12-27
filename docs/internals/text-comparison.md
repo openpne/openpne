@@ -15,8 +15,8 @@ the same comparisons ([MariaDB](#mariadb)).
 
 ## Identifiers
 
-Five columns hold what a person signs in with or is reached at, and compare without case through
-[`IdentifierCollation`](../../app/Support/Database/IdentifierCollation.php): `members.email`,
+Six columns hold what a person signs in with or is reached at, and compare without case through
+[`IdentifierCollation`](../../app/Support/Database/IdentifierCollation.php): `members.email`, `members.login_id`,
 `registration_tokens.email`, `password_reset_tokens.email`, `email_change_requests.new_email` and
 `admin_role_invites.email`. MySQL uses `utf8mb4_0900_as_ci`, which also treats as one hiragana and
 katakana, small and full-size kana, full- and half-width forms, compatibility forms (`①` is `1`) and
@@ -35,6 +35,9 @@ values as they are; the upgrade warns about such a login.
 A limit that counts by such a value counts by `IdentifierCollation::key()`, which is one for all the
 spellings the column matches; the login limit does. Texts over 2 KB share a key of their own. A
 column in another collation, on a site that sets `DB_COLLATION`, may match more than the key does.
+
+A login ID is ASCII ([`NewLoginId`](../../app/Rules/NewLoginId.php)) and stored lowercased, and full-width letters typed for it are read
+as the ASCII ones, at registration and at sign-in.
 
 A new email address, one a person registers, is invited under or changes to, must pass
 [`NewEmailAddress`](../../app/Rules/NewEmailAddress.php): the HTML Living Standard's "valid e-mail

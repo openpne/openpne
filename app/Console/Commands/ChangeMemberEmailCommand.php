@@ -7,6 +7,7 @@ use App\Features\Member\Actions\ForceChangeMemberEmail;
 use App\Features\Member\Actions\MemberEmailChange;
 use App\Features\Member\Actions\MemberEmailResult;
 use App\Rules\NewEmailAddress;
+use App\Support\SiteMail;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -18,7 +19,7 @@ class ChangeMemberEmailCommand extends Command
     use FindsMemberArgument;
 
     protected $signature = 'openpne:member:change-email
-        {member : The member\'s id or current email address}
+        {member : The member\'s id, login ID or current email address}
         {email : The address to sign in with from now on, one the member reads}';
 
     protected $description = 'Change the email address of a member who can use neither their password nor their mailbox (lockout recovery)';
@@ -54,7 +55,9 @@ class ChangeMemberEmailCommand extends Command
         // Name, id and old address, so that a change made to the wrong member shows.
         $was = $changed->oldEmail === '' ? 'no address' : '['.OutputFormatter::escape($changed->oldEmail).']';
         $this->info(sprintf('The email address of %s (id %d) is now [%s]; it was %s. They are signed out everywhere.', OutputFormatter::escape($member->name), $member->getKey(), $shownEmail, $was));
-        $this->line('The member now sets a new password with the new address at '.route('password.request').' and signs in with it.');
+        $this->line(SiteMail::enabled()
+            ? 'The member now sets a new password with the new address at '.route('password.request').' and signs in with it.'
+            : 'This site sends no mail, so php artisan openpne:member:password-page '.$member->getKey().' prints the page where the member sets a new password.');
         if ($member->holdsSecondFactor()) {
             $this->line('Two-factor authentication stays on. If they lost that too: php artisan openpne:member:disable-mfa '.OutputFormatter::escape(escapeshellarg($email)));
         }

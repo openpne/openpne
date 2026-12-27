@@ -95,7 +95,8 @@ member's second factors in the panel (`DisableMemberMfaByAdministrator`); and, f
 with nobody else to ask, `openpne:member:disable-mfa`, with server access as the trust boundary. The
 panel is the delegable path: member support is the administrator's job, and the command line is not
 offered to administrators. The self-service password reset removes no second factor; a
-member who lost the password too has the factors removed first, then resets it.
+member who lost the password too has the factors removed first, then resets it. Nor does
+[a reset without mail](#a-forgotten-password-without-mail).
 
 **A lost mailbox** is the command line's alone. The password reset goes to the registered address, so
 a member who can use neither it nor the password is let back in by `openpne:member:change-email`, which
@@ -444,6 +445,8 @@ change, which signs every other device out and makes each of their browsers unkn
 - **Nothing here stops a sign-in** ([`RecordKnownBrowser`](../../app/Listeners/Auth/RecordKnownBrowser.php)).
   When the record cannot be read the member is told, and when the mail cannot be handed over, or fails for good later, the browser
   is unknown again, so the next sign-in from it is told.
+- **A member no mail reaches** is told by a row in the notifications instead, which asks for the same
+  ([notifications.md](notifications.md#gating-flow)).
 - **At most ten mails a day** go to a member about new browsers, or whoever holds the password could fill
   their mailbox; a new password starts the count anew. A browser past the limit stays unknown and so still owed; the security log has every sign-in.
 - **The mails go to the address held at the time**, not the one a queue would read later, as does the one
@@ -525,6 +528,43 @@ link still goes by mail to the address given.
 - **People are counted at completion**, under the link's row lock, in the transaction that creates the
   member. Asking for a mail uses nothing up, so more people than the limit may be mailed, and the
   later ones are told the link is no longer valid.
+
+### Registering without an address
+
+An invite link of a second kind (`invite_links.without_email`) registers whoever opens it with a login ID
+and a password, on the page of the link itself. Members may make one where `register_without_email` is on, and wherever
+the site sends no mail ([`SiteMail::optionalForMembers()`](../../app/Support/SiteMail.php)). It is never open registration:
+an address is what the filters against mass registration rest on, so here someone inside vouches for the person.
+
+- **It lasts a day and serves one person unless the maker chooses more**, up to a limit: unlike the other kind, there is no
+  mailbox between the link and the account. A link for one names its maker and makes the two friends, as a mailed invitation does.
+- **The login ID** ([`NewLoginId`](../../app/Rules/NewLoginId.php)) holds no `@`, so that a login ID and an address are told apart by
+  what was typed. It may not be one a stored address without `@` or a live administrator invite uses. Only the member and
+  administrators see it. The registration page does tell whether one is taken, to someone who holds a live link.
+- **The seat is taken under the capacity lock** with the live registration links counted
+  ([capacity.md](capacity.md#where-a-seat-is-taken)).
+- **An administrator invited by a login ID** (`openpne:admin:invite hanako`) gets a registration link as for an address. The
+  ID takes the address's place in `registration_tokens` and `admin_role_invites`, and no mail is sent to it.
+
+### A forgotten password without mail
+
+A member is reached by mail when they have an address and the site sends mail. The others have two ways
+to a new password ([`PasswordHelp`](../../app/Features/PasswordHelp/PasswordHelp.php)):
+
+- **Their password reset code**, 80 random bits shown once: at registration, and when they make a new one in the settings after an
+  identity check. It is stored as a hash, works once, and the reset shows the next one. It goes on working after
+  an address is added. Any other change of the password ends it, since whoever knew the old password may have made it; the settings say
+  so before the change and then lead anyone no mail reaches to a new one. [Taking back a registration](#taking-back-a-registration) ends it as well. A new code takes the place of the old and is told in the notifications.
+- **A page the operator prints** with `openpne:member:password-page`, once, for 24 hours. A newer page and any change of the password
+  end it (`password_pages`). The command says whose account it is, and the history of operations keeps that it ran.
+
+Both change the password through `ChangeMemberPassword`, as a [reset link](#password-reset-links) does, so every session ends, and
+both leave the second factors. An address or login ID that does not exist gets the answer a wrong code gets.
+
+The panel names the command to no administrator and has no counterpart: whoever holds the page can sign in as the member, and an
+administrator must not be able to.
+
+A member with neither is asked on the home page to make a code, and `openpne:check` counts them.
 
 ## Password reset links
 

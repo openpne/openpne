@@ -14,7 +14,9 @@ return [
     |
     */
 
-    'default' => env('MAIL_MAILER', 'log'),
+    // With mail switched off (docs/installing.md, "A site that sends no mail") no mail server is ever connected to,
+    // whatever the settings below say.
+    'default' => filter_var(env('OPENPNE_MAIL_ENABLED', true), FILTER_VALIDATE_BOOLEAN) ? env('MAIL_MAILER', 'log') : 'array',
 
     /*
     |--------------------------------------------------------------------------

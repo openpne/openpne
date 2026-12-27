@@ -13,6 +13,7 @@ use App\Notifications\HeldAddress;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Rules\NewEmailAddress;
+use App\Rules\NewLoginId;
 use App\Support\Autoplay;
 use App\Support\AvatarColor;
 use App\Support\ClassicAdminBar;
@@ -22,6 +23,7 @@ use App\Support\LookBackPosts;
 use App\Support\PreferenceKey;
 use App\Support\PushDelivery;
 use App\Support\RowActionsHint;
+use App\Support\SiteMail;
 use App\Support\Surface;
 use App\Support\ViewerRelations;
 use App\Support\Visibility;
@@ -40,6 +42,7 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Events\RecoveryCodeReplaced;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -70,6 +73,9 @@ class Member extends Authenticatable implements PasskeyUser
         static::saving(function (Member $member): void {
             if ($member->isDirty('email') && $member->email !== null && ! NewEmailAddress::accepts((string) $member->email)) {
                 throw new InvalidArgumentException('members.email only takes an address NewEmailAddress accepts.');
+            }
+            if ($member->isDirty('login_id') && $member->login_id !== null && ! NewLoginId::accepts((string) $member->login_id)) {
+                throw new InvalidArgumentException('members.login_id only takes an ID NewLoginId accepts.');
             }
         });
     }
@@ -106,7 +112,7 @@ class Member extends Authenticatable implements PasskeyUser
 
     public function getPasskeyUsername(): string
     {
-        return $this->email ?? $this->name;
+        return $this->email ?? $this->login_id ?? $this->name;
     }
 
     public function getPasskeyDisplayName(): string
@@ -194,6 +200,20 @@ class Member extends Authenticatable implements PasskeyUser
             'inviter_id' => 'integer',
             'is_callable_by_ai' => 'boolean',
         ];
+    }
+
+    /** Fortify's own names the entry of the authenticator app by the address alone. */
+    public function twoFactorQrCodeUrl(): string
+    {
+        return app(TwoFactorAuthenticationProvider::class)->qrCodeUrl(
+            config('app.name'), (string) ($this->email ?? $this->login_id), Fortify::currentEncrypter()->decrypt($this->two_factor_secret),
+        );
+    }
+
+    /** False for a member registered without an address, and for every member of a site that sends no mail. */
+    public function isReachedByMail(): bool
+    {
+        return $this->email !== null && SiteMail::enabled();
     }
 
     public function routeNotificationForMail(?Notification $notification = null): ?string

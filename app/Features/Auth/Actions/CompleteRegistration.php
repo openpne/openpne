@@ -65,7 +65,9 @@ class CompleteRegistration
             // Counted here, not when the mail is asked for, so an address that never completes uses nothing up.
             $inviteLink?->increment('uses');
 
-            $member = $this->create->create(['email' => $link->email] + $input, $passwordHash);
+            $member = $link->namesLoginId()
+                ? $this->create->createWithLoginId(['login_id' => $link->email] + $input, $passwordHash)
+                : $this->create->create(['email' => $link->email] + $input, $passwordHash);
             if ($inviteLive) {
                 $member->forceFill(['admin_granted_at' => now(), 'admin_generation' => 1])->save();
                 $invite->delete();

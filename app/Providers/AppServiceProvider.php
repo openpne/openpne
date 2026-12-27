@@ -72,6 +72,7 @@ use App\Session\RealmDatabaseSessionHandler;
 use App\Support\BootCaches;
 use App\Support\ClassicOnlyResponseFactory;
 use App\Support\MemberBudget;
+use App\Support\SiteMail;
 use App\Support\SiteTimezone;
 use App\Support\ThrottleAddress;
 use App\Support\ViewerRelations;
@@ -241,6 +242,7 @@ class AppServiceProvider extends ServiceProvider
     {
         SiteTimezone::assertUsable((string) config('app.timezone'));
         Event::listen(MigrationsStarted::class, TimesToUtc::whenMigrating(...));
+        SiteMail::obeyServer();
         BootCaches::listen($this->app->make(Dispatcher::class), $this->app);
 
         // Registered after the package providers' listeners so it measures the body they leave.

@@ -34,6 +34,12 @@ foreach ($names as $key => $header) {
     }
 }
 
+// Not every PHP hands its environment on, and the ways to read it differ.
+$mail = getenv('OPENPNE_MAIL_ENABLED');
+if ($mail === false) {
+    $mail = isset($_SERVER['OPENPNE_MAIL_ENABLED']) ? (string) $_SERVER['OPENPNE_MAIL_ENABLED'] : null;
+}
+
 header('Cache-Control: no-store');
 header('Content-Type: application/json', true, 200);
 echo json_encode(array(
@@ -44,6 +50,7 @@ echo json_encode(array(
     'ini' => $ini,
     'gd_bundled' => defined('GD_BUNDLED') ? (bool) constant('GD_BUNDLED') : null,
     'wrote' => $wrote,
+    'mail_enabled' => $mail,
     'proxy_headers' => $proxyHeaders,
     'peer' => isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : null,
 ));

@@ -1,7 +1,9 @@
 export interface AuthUser {
     id: number;
     name: string;
-    email: string;
+    /** Null for a member who signs in with a login ID. */
+    email: string | null;
+    loginId?: string | null;
     imageUrl: string | null;
     avatarColor: string | null;
     /** Always false — an AI account has no credentials — but the shape is a member reference. */
@@ -88,6 +90,8 @@ export interface PageProps {
     auth: {
         user: AuthUser | null;
     };
+    /** On the first page alone: a forgotten password would leave this member to whoever runs the server. */
+    passwordUnprepared?: boolean;
     snsLogo: SnsLogo;
     /** Dependencies already resolved server-side. Hiding here is presentation only — a switched-off
      *  unit's rows never reach the payload. */

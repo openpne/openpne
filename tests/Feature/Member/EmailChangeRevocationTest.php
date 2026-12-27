@@ -248,7 +248,7 @@ class EmailChangeRevocationTest extends TestCase
         match ($revocation) {
             'ban' => app(RejectMemberLogin::class)($member, Member::factory()->administrator()->create()),
             'panel-mfa-removal' => app(DisableMemberMfaByAdministrator::class)($member, Member::factory()->administrator()->create()),
-            'cli-mfa-removal' => $this->artisan('openpne:member:disable-mfa', ['email' => $member->email])->assertSuccessful(),
+            'cli-mfa-removal' => $this->artisan('openpne:member:disable-mfa', ['member' => $member->email])->assertSuccessful(),
             'mfa-disable' => $this->logInMember($member)
                 ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
                 ->assertRedirect('/member/config?category=mfa'),

@@ -15,12 +15,14 @@ interface RegisterCompleteProps extends PageProps {
     token: string;
     /** Address fixed by the token — shown, never entered. */
     email: string;
+    /** Whether that is a login ID, for an administrator invited without an address. */
+    loginId?: boolean;
     fields: ProfileFormField[];
 }
 
 export default function RegisterComplete() {
     const t = useT();
-    const { token, email, fields } = usePage<RegisterCompleteProps>().props;
+    const { token, email, loginId = false, fields } = usePage<RegisterCompleteProps>().props;
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
         password: '',
@@ -54,8 +56,8 @@ export default function RegisterComplete() {
                 <div className="divide-y divide-border">
                     <div className="pb-5 last:pb-0">
                         {/* Read-only, and the username a password manager saves the new password under. */}
-                        <Field label={t('Email address')} htmlFor="email">
-                            <Input id="email" type="email" autoComplete="username" readOnly variant="readonly" value={email} />
+                        <Field label={loginId ? t('Login ID') : t('Email address')} htmlFor="email">
+                            <Input id="email" type={loginId ? 'text' : 'email'} autoComplete="username" readOnly variant="readonly" value={email} />
                         </Field>
                     </div>
 
