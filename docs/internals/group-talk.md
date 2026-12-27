@@ -81,6 +81,24 @@ The generation moves only when a read is applied, so it cannot order the reads t
 A second count does: the last intent wins, and a send retires an outstanding jump, because writing puts
 the reader at the live end, which a page fetched for an abandoned jump must not undo.
 
+### A long way back
+
+Every message loaded stays in the document, so that a search in the page, a screen reader and a selection reach it.
+What a thousand of them cost is kept down in two ways:
+
+- The list is cut into stretches of about 20 ([`stretches.ts`](../../resources/js/lib/chat/stretches.ts)), and only
+  the ones in which something changed are rendered again. So a stretch takes from the page what is its own, and
+  nothing built anew in each render.
+- A stretch further than one screen from what is seen rests
+  ([`chat-list.tsx`](../../resources/js/components/chat-list.tsx)): the browser does not draw it
+  (`content-visibility`), and its rows go without their action bar, which is most of their elements. It is given
+  the height it had when it was last drawn, so a stretch is drawn once before it rests, once more when its content
+  changes, and all of them when the width does. The last one never rests, since Shift+Tab from the composer
+  goes to the buttons of its rows.
+
+Asking for the place of anything inside a stretch at rest makes the browser lay that stretch out. Code that runs as the
+page scrolls or as the reader writes asks after the stretches (`data-chat-part`) first, then after the rows of one.
+
 ### Sent once
 
 An answer can be lost after the message was written, and the page then cannot tell. The composer keeps

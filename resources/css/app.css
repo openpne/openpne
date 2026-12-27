@@ -276,6 +276,22 @@
         overflow: visible;
     }
 }
+/* A part of a conversation far from what is seen (components/chat-list.tsx): not drawn, its height the one it had when it last was.
+   Where anchors are known, which leaves out the Safari (before 26) whose search in the page misses what is not drawn. */
+@utility chat-awake {
+    /* As a part at rest is, which holds its first row's margin inside. */
+    display: flow-root;
+    contain-intrinsic-block-size: auto 100vh;
+}
+@utility chat-at-rest {
+    display: flow-root;
+    contain-intrinsic-block-size: auto 100vh;
+    @supports (anchor-name: --any) {
+        :not([data-measuring]) > & {
+            content-visibility: auto;
+        }
+    }
+}
 /* Room for a finger around a small link or label, outside its box: nothing moves and nothing is drawn. `touch-room-3` adds
    12px above and below, and 8px at the sides whatever the number; two of them one above the other must not overlap. */
 @utility touch-room-* {

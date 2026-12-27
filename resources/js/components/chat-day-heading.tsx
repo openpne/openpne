@@ -27,7 +27,7 @@ export function ChatDayHeading({ at }: { at: string }) {
 
         // Named, because the scroll indicator asks where these are on every frame it measures, and
         // `li:has(> [role="separator"] time)` would be matched against every list item in the document.
-        <li data-chat-day className="px-4 py-4 sm:px-5">
+        <div role="listitem" data-chat-day className="px-4 py-4 sm:px-5">
             <div role="separator" aria-label={label} className="flex items-center gap-3">
                 <span aria-hidden className="h-px flex-1 bg-border" />
                 {/* `title` because the visible text abbreviates, as every other shape that leaves
@@ -42,6 +42,6 @@ export function ChatDayHeading({ at }: { at: string }) {
                 </time>
                 <span aria-hidden className="h-px flex-1 bg-border" />
             </div>
-        </li>
+        </div>
     );
 }
