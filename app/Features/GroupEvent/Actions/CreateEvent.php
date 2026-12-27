@@ -45,6 +45,7 @@ class CreateEvent
                 'area' => $data->area,
                 'application_deadline' => $data->application_deadline,
                 'capacity' => $data->slots ? null : $data->capacity,
+                'accepts_waiting' => $data->accepts_waiting ?? true,
                 'format' => $data->format ?? BodyFormat::Plain,
             ])->forceFill(['created_at' => $now = now(), 'bumped_at' => $now]), function (GroupEvent $event) use ($data, $poll): void {
                 $event->save();

@@ -22,6 +22,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 /** JSON where it is asked for, and otherwise back to the page a Classic form was pressed on. Every refusal is a 404. */
 class PollController extends Controller
@@ -53,6 +54,16 @@ class PollController extends Controller
         $open = $this->refusing(fn (): bool => $action($this->viewer(), $found, (int) $input['option'], (bool) $input['chosen']));
 
         return $this->answer($request, $found, $open ? null : __('This poll has ended.'));
+    }
+
+    /** Puts the poll away from "Waiting for your answer" of the one who presses; the vote itself stays open to them. */
+    public function pass(Request $request, int $poll): RedirectResponse
+    {
+        $found = $this->find($poll);
+        abort_unless(PollHost::canVote($found, $this->viewer()), 404);
+        DB::table('poll_passes')->insertOrIgnore(['member_id' => $this->viewer()->getKey(), 'poll_id' => $found->getKey()]);
+
+        return redirect(SameOriginReferer::or($request, route('dashboard')), 303)->with('status', $found->hasEnded() ? __('This poll has ended.') : __('Put away. You can still vote where it was posted.'));
     }
 
     public function close(Request $request, int $poll, ChangePoll $change): JsonResponse|RedirectResponse

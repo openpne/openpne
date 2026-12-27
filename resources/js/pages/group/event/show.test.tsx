@@ -85,6 +85,7 @@ function renderShow(canComment: boolean, reactions = event.reactions, comments: 
             joinPending: false,
             roster: 'open',
             isFull: false,
+            acceptsWaiting: true,
             waitingCount: 0,
             waitingPosition: null, slots: [], slotId: null, waitingSlotId: null,
             ...participation,
@@ -225,6 +226,16 @@ test('a full event offers its waiting list, and one who waits sees their turn an
     renderParticipation(true, { isFull: true, waitingCount: 2, waitingPosition: 2, roster: 'expired' });
     expect(screen.getByText(/No place opened for you on the waiting list/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Leave the waiting list' })).toBeNull();
+});
+
+test('an event without a waiting list only says it is full, except to one who waits already', () => {
+    renderParticipation(true, { isFull: true, acceptsWaiting: false });
+    expect(screen.getByText('This event is full.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Join the waiting list' })).toBeNull();
+
+    cleanup();
+    renderParticipation(true, { isFull: true, acceptsWaiting: false, waitingCount: 1, waitingPosition: 1 });
+    expect(screen.getByRole('button', { name: 'Leave the waiting list' })).toBeTruthy();
 });
 
 test('a reader outside the group is told an event is full, with nothing to press', () => {

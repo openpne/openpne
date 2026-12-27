@@ -19,7 +19,7 @@ trait TakesArrangements
     /** The tool's argument => the form's field. */
     private const ARRANGEMENTS = [
         'date' => 'open_date', 'start_time' => 'open_time', 'date_note' => 'open_date_comment', 'place' => 'area',
-        'application_deadline' => 'application_deadline', 'capacity' => 'capacity',
+        'application_deadline' => 'application_deadline', 'capacity' => 'capacity', 'waiting_list' => 'accepts_waiting',
     ];
 
     /**
@@ -87,6 +87,7 @@ trait TakesArrangements
             'place' => $needed($schema->string())->description('Where it is held.'),
             'application_deadline' => $clearable($schema->string())->description('The last day to join, as YYYY-MM-DD; today or later, and no later than the date.'.$clears),
             'capacity' => $clearable($schema->integer()->min(0))->description('How many may take part; without one there is no limit. Not for an event with slots.'.$clears),
+            'waiting_list' => $schema->boolean()->description('Whether members may wait for a place once the event, or a slot of it, is full'.($creating ? '; true when left out.' : '. With false nobody new goes on the list, and who waits already keeps the turn.')),
             'slots' => $schema->array()->items($schema->object([
                 ...($creating ? [] : ['slot_id' => $schema->integer()->description('An existing slot, as read-event reports it, which keeps those in it; without one the slot is new.')]),
                 'name' => $schema->string()->required()->description('The job or the time, at most '.EventSlots::NAME_MAX.' characters.'),

@@ -66,7 +66,7 @@ class ListPolls
 
     /**
      * The polls of the viewer's groups that wait for their vote by a set time, the first to end first: not their
-     * own, and not one without a deadline, which would wait for good on whoever leaves it.
+     * own, not one they have put away, and not one without a deadline, which would wait for good on whoever leaves it.
      *
      * @return array{Collection<int, Poll>, int} the first of them, and how many more there are
      */
@@ -81,6 +81,8 @@ class ListPolls
         $this->during($query, PollListStatus::Open);
         $this->askedIn($query, self::IN_A_GROUP, $viewer, $groups, mine: false);
         $this->withoutVoteOf($query, $viewer);
+        $query->whereNotExists(fn ($passes) => $passes->from('poll_passes')
+            ->whereColumn('poll_passes.poll_id', 'polls.id')->where('poll_passes.member_id', $viewer->getKey()));
 
         $polls = $query->clone()->with(PollReader::withPosts())->orderBy('closes_at')->orderBy('polls.id')->limit($limit + 1)->get();
         $more = $polls->count() > $limit ? $query->count() - $limit : 0;

@@ -285,7 +285,8 @@ be untrue of a list that changes with every post.
 
 The "What's new" digest opens with what waits for the member alone: a group's administration offered to them, requests to
 join their groups, friend requests, and the unanswered polls of their groups. A poll is there only when it has a deadline,
-as one without would stay at the top for good for a member who leaves it, and never to who asked it. The first five to end
+as one without would stay at the top for good for a member who leaves it, and never to who asked it. A member who will not
+answer puts it away (`poll_passes`), as a request is declined; it goes from here alone, and the poll still takes their vote. The first five to end
 are listed and the rest counted; a diary's or the timeline's are addressed to nobody in particular and are left out. The
 frame is absent when nothing waits. Unread messages stand below in a frame of their own, since they ask for no answer.
 

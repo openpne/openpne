@@ -1,4 +1,4 @@
-import { act, cleanup, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import Dashboard from './dashboard';
@@ -10,6 +10,8 @@ vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
 const inertia = vi.hoisted(() => ({ page: {} as { component: string; url: string; props: Record<string, unknown> } }));
 
+const post = vi.hoisted(() => vi.fn());
+
 vi.mock('@inertiajs/react', () => ({
     usePage: () => inertia.page,
     Link: ({ href, children, ...rest }: { href: string; children?: ReactNode }) => (
@@ -18,7 +20,7 @@ vi.mock('@inertiajs/react', () => ({
         </a>
     ),
     Head: () => null,
-    router: { visit: () => {} },
+    router: { visit: () => {}, post },
 }));
 
 afterEach(cleanup);
@@ -127,6 +129,8 @@ test('requests and polls that wait for the member stand together under a heading
     expect(screen.getByText(/Poll in Walkers, until/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Which day?' }).getAttribute('href')).toBe('/events/9#poll-4');
     expect(screen.getByText('1 more poll to answer')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave this poll unanswered', description: 'Which day?' }));
+    expect(post).toHaveBeenLastCalledWith('/polls/4/pass', {}, expect.anything());
     expect(screen.queryByRole('region', { name: 'Notices' })).toBeNull();
 });
 

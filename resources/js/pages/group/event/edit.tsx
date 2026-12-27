@@ -9,6 +9,7 @@ import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
 import { useSiteZoneHint } from '@/components/timestamp';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -34,6 +35,7 @@ interface EditEvent {
     area: string;
     applicationDeadline: string | null; // Y-m-d
     capacity: number | null;
+    acceptsWaiting: boolean;
     slots: { id: number | null; name: string; capacity: number | null }[];
     images: GridImage[];
     participantCount: number;
@@ -71,6 +73,7 @@ export default function GroupEventEdit() {
         application_deadline: start?.applicationDeadline ?? '',
         capacity: start?.capacity != null ? String(start.capacity) : '',
         slots: (start?.slots ?? []).map((slot): SlotDraft => ({ ...slot, capacity: slot.capacity === null ? '' : String(slot.capacity) })),
+        accepts_waiting: start?.acceptsWaiting ?? true,
         images: [] as File[],
         poll: null as PollDraft | null,
         remove_images: [] as number[],
@@ -78,7 +81,7 @@ export default function GroupEventEdit() {
     });
     const zoneHint = useSiteZoneHint(form.data.open_date && form.data.open_time ? `${form.data.open_date}T${form.data.open_time}` : '');
     // Picking the input method for a new event is a setting, not writing.
-    useUnsavedGuard(start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && !(field === 'open_date' && value === askedDay) && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0)));
+    useUnsavedGuard(start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && field !== 'accepts_waiting' && !(field === 'open_date' && value === askedDay) && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0)));
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -150,6 +153,19 @@ export default function GroupEventEdit() {
                     </Field>}
 
                     <SlotsField slots={form.data.slots} onChange={(slots) => form.setData('slots', slots)} errors={form.errors} someoneIsIn={isEdit && event.slots.length === 0 && event.participantCount > 0} />
+
+                    {(form.data.slots.length === 0 ? form.data.capacity !== '' : form.data.slots.some(({ capacity }) => capacity !== '')) && (
+                        <div className="flex items-start gap-3">
+                            <Checkbox id="accepts_waiting" checked={form.data.accepts_waiting} aria-describedby="accepts_waiting_help" onChange={(e) => form.setData('accepts_waiting', e.target.checked)} className="mt-0.5" />
+                            <div className="text-sm">
+                                <label htmlFor="accepts_waiting">{t('Let members wait for a place when it is full')}</label>
+                                <p id="accepts_waiting_help" className="text-xs text-muted-foreground">
+                                    {t('A place that opens goes to the first in turn, who takes part at once.')}
+                                    {isEdit && event.acceptsWaiting && !form.data.accepts_waiting && ` ${t('Those waiting already keep their turn.')}`}
+                                </p>
+                            </div>
+                        </div>
+                    )}
 
                     <BodyField
                         id="body"

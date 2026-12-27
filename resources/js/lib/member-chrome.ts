@@ -305,13 +305,14 @@ const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events', units:
 
 const boardUnits = (props: Record<string, unknown>) => ({ topic: enabled(props, 'groupTopic'), event: enabled(props, 'groupEvent') });
 
-export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'group' | 'talk' | 'message';
+export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'calendar' | 'group' | 'talk' | 'message';
 
 export const SEARCH_KIND_LABELS: Record<SearchKind, ChromeLabel> = {
     diary: DIARIES,
     timeline: ACTIVITY,
     topic: t('%Topics%'),
     event: t('Events'),
+    calendar: CALENDAR,
     group: COMMUNITIES,
     talk: t('Talk'),
     message: MESSAGES,

@@ -87,7 +87,7 @@ These are the defaults; a site can change each one.
 | [`read-topic-images`](#read-topic-images) | no | `group`, `groupTopic` |
 | [`remove-reaction`](#remove-reaction) | yes | `reactions`; any of `diary`, `groupEvent`, `groupTopic`, `timeline` |
 | [`remove-talk-reaction`](#remove-talk-reaction) | yes | `group`, `groupTalk`, `reactions` |
-| [`search`](#search) | no | any of `diary`, `directMessage`, `group`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
+| [`search`](#search) | no | any of `diary`, `directMessage`, `group`, `groupCalendar`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
 | [`send-direct-message`](#send-direct-message) | yes | `directMessage` |
 | [`send-sticker`](#send-sticker) | yes | `stickers`; any of `diary`, `directMessage`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
 | [`set-event-non-member`](#set-event-non-member) | yes | `group`, `groupEvent` |
@@ -313,6 +313,7 @@ Change the date, the time, the place, the deadline, the capacity or the slots of
 - `place` (string, optional): Where it is held.
 - `application_deadline` (string or null, optional): The last day to join, as YYYY-MM-DD; today or later, and no later than the date. Null takes it away.
 - `capacity` (integer or null, optional, at least 0): How many may take part; without one there is no limit. Not for an event with slots. Null takes it away.
+- `waiting_list` (boolean, optional): Whether members may wait for a place once the event, or a slot of it, is full. With false nobody new goes on the list, and who waits already keeps the turn.
 - `slots` (array of objects, optional, at most 50 of them): Splits the event into jobs or times that each take a number of people, one for each member. Send the whole list, in order: a slot left out is removed, which is refused while somebody takes part in it, and one without a capacity has no limit. Those taking part are not told. An empty list takes them all away.
   - `slot_id` (integer, optional): An existing slot, as read-event reports it, which keeps those in it; without one the slot is new.
   - `name` (string, required): The job or the time, at most 100 characters.
@@ -334,6 +335,7 @@ Change the date, the time, the place, the deadline, the capacity or the slots of
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
   - `deadlinePassed` (boolean)
   - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
+  - `waitingList` (boolean): Whether members may wait for a place once it, or a slot of it, is full. A list only fills where there is a capacity.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `slots` (array of objects): The jobs or times the event is split into, each with a capacity of its own; one takes part in one of them. Empty for most events.
     - `slotId` (integer)
@@ -602,6 +604,7 @@ Group events, with when and where each is held, its deadline, how many take part
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
   - `deadlinePassed` (boolean)
   - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
+  - `waitingList` (boolean): Whether members may wait for a place once it, or a slot of it, is full. A list only fills where there is a capacity.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `participantCount` (integer)
   - `participating` (boolean): Whether you take part.
@@ -1342,6 +1345,7 @@ Announce an event in a group you belong to, as you. The group's members are noti
 - `place` (string, required): Where it is held.
 - `application_deadline` (string, optional): The last day to join, as YYYY-MM-DD; today or later, and no later than the date.
 - `capacity` (integer, optional, at least 0): How many may take part; without one there is no limit. Not for an event with slots.
+- `waiting_list` (boolean, optional): Whether members may wait for a place once the event, or a slot of it, is full; true when left out.
 - `slots` (array of objects, optional, at most 50 of them): Splits the event into jobs or times that each take a number of people, one for each member.
   - `name` (string, required): The job or the time, at most 100 characters.
   - `capacity` (integer or null, optional, at least 0): How many may take part in it; without one there is no limit.
@@ -1362,6 +1366,7 @@ Announce an event in a group you belong to, as you. The group's members are noti
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
   - `deadlinePassed` (boolean)
   - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
+  - `waitingList` (boolean): Whether members may wait for a place once it, or a slot of it, is full. A list only fills where there is a capacity.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `slots` (array of objects): The jobs or times the event is split into, each with a capacity of its own; one takes part in one of them. Empty for most events.
     - `slotId` (integer)
@@ -1930,6 +1935,7 @@ One group event — when and where it is held, its deadline and capacity, its wh
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
   - `deadlinePassed` (boolean)
   - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
+  - `waitingList` (boolean): Whether members may wait for a place once it, or a slot of it, is full. A list only fills where there is a capacity.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `participantCount` (integer): Everybody who takes part, those without an account included.
   - `nonMemberCount` (integer): How many of them have no account and were signed up by the organizer.
@@ -2697,15 +2703,15 @@ Take your own emoji off a message in a group talk room. Removing one you do not 
 
 **Search the site**
 
-Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, groups by name, the talk of the groups you have joined, and, where this connection reaches them, your own direct messages (kind message). Every word of the keyword has to be there. Comments, replies and what a poll asks are not looked through, nor are diaries for friends only and your own private ones: list-member-diaries takes a keyword for those of one member, and list-polls lists the polls with their questions. What a group says of itself, such as its rules or its fee, is in read-group. To find a member, use list-members. Read what you found with the kind's own tool; a talk message with read-talk-messages, with its groupId and mode=around, and a direct message with its conversationMemberId, the same way. An excerpt is a few words: read the whole before you answer from it.
+Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, the calendar entries of the groups you have joined by title, place or note (what is still to come first, then what goes on repeating, then what is over), groups by name, the talk of the groups you have joined, and, where this connection reaches them, your own direct messages (kind message). Every word of the keyword has to be there. Comments, replies and what a poll asks are not looked through, nor are diaries for friends only and your own private ones: list-member-diaries takes a keyword for those of one member, and list-polls lists the polls with their questions. What a group says of itself, such as its rules or its fee, is in read-group. To find a member, use list-members. Where nothing is found, foundIn names the kinds to try next. Read what you found with the kind's own tool; a talk message with read-talk-messages, with its groupId and mode=around, and a direct message with its conversationMemberId, the same way. An excerpt is a few words: read the whole before you answer from it.
 
 - Abilities: `mcp:read`, `mcp:member`
-- Feature switches: any of `diary`, `directMessage`, `group`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline`
+- Feature switches: any of `diary`, `directMessage`, `group`, `groupCalendar`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline`
 - Hints: `readOnlyHint: true`
 
 ### Arguments
 
-- `kind` (string, required, one of `diary`, `timeline`, `topic`, `event`, `group`, `talk`, `message`): What to look through. talk is group talk; message, where it is a choice here, your direct messages.
+- `kind` (string, required, one of `diary`, `timeline`, `topic`, `event`, `calendar`, `group`, `talk`, `message`): What to look through. talk is group talk; message, where it is a choice here, your direct messages.
 - `keyword` (string, required): One or more words, separated by spaces.
 - `cursor` (string, optional): The cursor of an earlier answer with the same kind and keyword, to read on from there.
 
@@ -2713,9 +2719,9 @@ Find posts by their words, one kind at a time, the newest first: diaries, timeli
 
 `structuredContent`, repeated as JSON text in the content:
 
-- `kind` (string, one of `diary`, `timeline`, `topic`, `event`, `group`, `talk`, `message`)
+- `kind` (string, one of `diary`, `timeline`, `topic`, `event`, `calendar`, `group`, `talk`, `message`)
 - `results` (array of objects)
-  - `id` (integer): What the kind's reading tool takes: diaryId, timelinePostId, topicId, eventId, groupId, or the id of the message.
+  - `id` (integer): What the kind's reading tool takes: diaryId, timelinePostId, topicId, eventId, entryId of a calendar entry, groupId, or the id of the message.
   - `title` (string or null): Null for a kind that has none.
   - `excerpt` (string): A few words of the text around what was looked for.
   - `authorId` (integer or null)
@@ -2723,9 +2729,11 @@ Find posts by their words, one kind at a time, the newest first: diaries, timeli
   - `authorIsAi` (boolean or null)
   - `groupId` (integer or null)
   - `groupName` (string or null)
+  - `day` (string or null): For a calendar entry, the day it stands on as YYYY-MM-DD; of one that repeats, the next, or the last once it has ended.
   - `conversationMemberId` (integer or null): For a direct message, the other member of its conversation.
   - `conversationMemberName` (string or null)
   - `createdAt` (string or null)
+- `foundIn` (array of strings): Where a first call found nothing: the other kinds that do hold the keyword. One not named may not have been looked at.
 - `hasMore` (boolean)
 - `cursor` (string or null): To read on, with the same kind and keyword.
 - `searchedTo` (string or null): A day as YYYY-MM-DD when this call stopped before the end of the site's posts: nothing older has been looked at yet, so few or no results here do not mean there are no more.
@@ -2833,7 +2841,7 @@ For an event you may edit: sign up somebody who has no account here, by name, or
 
 **Join an event or cancel**
 
-Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there, or is refused where that one is full, and then you keep the one you have. To wait for a full slot while you are in another, cancel first. Asking for what already stands changes nothing. Whoever made the event sees in their notifications who joins and who cancels.
+Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list, unless its organizer does without one (waitingList in read-event): with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there, or is refused where that one is full, and then you keep the one you have. To wait for a full slot while you are in another, cancel first. Asking for what already stands changes nothing. Whoever made the event sees in their notifications who joins and who cancels.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupEvent`

@@ -168,7 +168,7 @@ final class AiReach
             'polls.close', 'polls.reopen',
             // The member's own page and settings.
             'member.profile.edit', 'member.profile.update', 'member.avatar.*', 'member.cover.*', 'member.config*', 'compose.editor', 'locale.switch',
-            'group.talk.notify', 'push.subscriptions.*', 'linkCard.visibility',
+            'group.talk.notify', 'polls.pass', 'push.subscriptions.*', 'linkCard.visibility',
             // Taking one's old post off the front page.
             'home.look_back.*',
             // A member's own box of files, handed out by address.
@@ -227,6 +227,7 @@ final class AiReach
             'open_time' => 'start_time',
             'open_date_comment' => 'date_note',
             'application_deadline' => 'application_deadline',
+            'accepts_waiting' => 'waiting_list',
             'capacity' => 'capacity',
             'slots.id' => 'slots',
             'slots.name' => 'slots',
