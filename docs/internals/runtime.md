@@ -484,7 +484,7 @@ mails still take as long as they take: they arrive one after the other.
 - **Under Apache's mod_fcgid the member waits for the process.** That server keeps a short answer back until PHP is done, whether
   or not it declares its length, and PHP can end it early only under PHP-FPM or LiteSpeed. By default it gives a process 40 seconds, and
   many hosts fewer: with 30 mails of a second each, a post was made and answered with an error. So a request there goes on sending
-  for 15 seconds, and for 3 with what others left. After that it sends only what goes to one member, as a password reset.
+  for 15 seconds, and for 3 with what others left. After that it sends at most one more, one to a single member, as a password reset asked for meanwhile.
   The rest goes with the next requests.
 - The queues have names of their own, `deferred-1-single`, `deferred-2-push`, `deferred-3-mail` and
   `deferred-link-card`: what an earlier `database` setting left in `default` is not sent months later. A site that moves

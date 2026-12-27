@@ -19,19 +19,21 @@ foreach (array('memory_limit', 'upload_max_filesize', 'post_max_size', 'max_exec
 }
 
 // Where an upload can be put and read again, as PHP looks for it: upload_tmp_dir, then the system's. PHP itself puts it into
-// the first even outside open_basedir, where the site then cannot read it.
+// the first even outside open_basedir, where the site then cannot read it; whether PHP can, this script cannot tell.
 $storesUploads = false;
+$hidden = false;
 foreach (array_filter(array((string) ini_get('upload_tmp_dir'), sys_get_temp_dir())) as $dir) {
-    $file = $dir . '/' . basename($ownerFile) . '.upload';
     if (!@is_dir($dir)) {
         $last = error_get_last();
-        if ($last !== null && strpos($last['message'], 'open_basedir') !== false) {
-            break;
-        }
+        $hidden = $hidden || ($last !== null && strpos($last['message'], 'open_basedir') !== false);
+        continue;
     }
-    $storesUploads = @file_put_contents($file, 'x') === 1;
+    $file = $dir . '/' . basename($ownerFile) . '.upload';
+    if (@file_put_contents($file, 'x') === 1) {
+        $storesUploads = $hidden ? null : true;
+    }
     @unlink($file);
-    if ($storesUploads) {
+    if ($storesUploads !== false) {
         break;
     }
 }

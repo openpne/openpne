@@ -1276,12 +1276,13 @@ class CheckCommandTest extends TestCase
         $this->assertFileDoesNotExist(sys_get_temp_dir().'/probe.owner.upload');
 
         $here = ['-d', 'open_basedir='.$this->layout->base, '-d', 'sys_temp_dir=/nowhere'];
-        $storesUploads = fn (string ...$ini): bool => json_decode($this->runProbe($probe, $token, [...$here, ...$ini])[1], true)['stores_uploads'];
+        $storesUploads = fn (string ...$ini): ?bool => json_decode($this->runProbe($probe, $token, [...$here, ...$ini])[1], true)['stores_uploads'];
         $this->assertFalse($storesUploads());
         $this->assertTrue($storesUploads('-d', 'upload_tmp_dir='.$this->layout->storage));
         $inside = ['-d', 'sys_temp_dir='.$this->layout->storage];
         $this->assertTrue($storesUploads('-d', 'upload_tmp_dir='.$this->layout->base.'/none', ...$inside), 'PHP goes on to the next');
-        $this->assertFalse($storesUploads('-d', 'upload_tmp_dir=/tmp', ...$inside), 'PHP puts it there, and the site cannot read it');
+        $this->assertFalse($storesUploads('-d', 'upload_tmp_dir=/tmp'), 'where PHP puts it there, the site cannot read it');
+        $this->assertNull($storesUploads('-d', 'upload_tmp_dir=/tmp', ...$inside), 'PHP may put it there, or go on to the next');
     }
 
     public function test_the_probe_carries_a_path_with_quotes_intact(): void

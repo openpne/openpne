@@ -76,6 +76,9 @@ final class StoredDeliveries
     /** On the request: when it began to send. */
     private const BEGAN = 'deliveries_began';
 
+    /** On the request: that it sent the one delivery that goes after its time. */
+    private const ENDED = 'deliveries_ended';
+
     private int $heldSeconds = self::HELD_SECONDS;
 
     /** Whether the job asks another server for something, and so may take as long as that one likes. */
@@ -172,6 +175,7 @@ final class StoredDeliveries
                     $renewed = time();
                 }
 
+                $isLast = $this->isTimeUp();
                 $job = $this->next($this->stillSent($queues));
                 if ($job === null) {
                     return true;
@@ -187,6 +191,10 @@ final class StoredDeliveries
                 // Reported here; the worker has put the job back for another try by the time it throws. Not as `database`: after
                 // a job of any other connection the framework runs what is deferred, and this runs among that itself.
                 rescue(fn () => app('queue.worker')->process('deferred', $job, $options));
+
+                if ($isLast) {
+                    request()->attributes->set(self::ENDED, true);
+                }
             }
 
             return false;
@@ -236,20 +244,27 @@ final class StoredDeliveries
             && ! function_exists('litespeed_finish_request');
     }
 
+    private function isTimeUp(): bool
+    {
+        $began = request()->attributes->get(self::BEGAN);
+
+        return $began !== null && self::holdsTheAnswer() && $began->diffInSeconds(now()) >= $this->heldSeconds;
+    }
+
     /**
-     * Once the time of a request that the member waits for is up, only what goes to one member: whoever asked for a password
-     * reset found the lock taken, and no other request may come.
+     * Once the time of a request that the member waits for is up, one that goes to one member still does: whoever asked for a
+     * password reset during the last delivery found the lock taken, and no other request may come. Not more, as they can be many too.
      *
      * @param  list<string>  $queues
      * @return list<string>
      */
     private function stillSent(array $queues): array
     {
-        $began = request()->attributes->get(self::BEGAN);
-
-        return $began !== null && self::holdsTheAnswer() && $began->diffInSeconds(now()) >= $this->heldSeconds
-            ? array_values(array_intersect($queues, [self::SINGLES]))
-            : $queues;
+        return match (true) {
+            request()->attributes->has(self::ENDED) => [],
+            $this->isTimeUp() => array_values(array_intersect($queues, [self::SINGLES])),
+            default => $queues,
+        };
     }
 
     /**

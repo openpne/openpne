@@ -450,14 +450,16 @@ class DeferredQueueTest extends TestCase
         $sent = $this->recordMails(secondsEach: 4, during: function (int $sentSoFar) use ($author, $reader): void {
             // Another process, which finds the lock taken and leaves it to this one.
             if ($sentSoFar === 4) {
-                app(StoredDeliveries::class)->storeSingle(new SendQueuedNotifications($reader, new FriendRequestedNotification($author), ['mail']));
+                foreach (range(1, 2) as $_) {
+                    app(StoredDeliveries::class)->storeSingle(new SendQueuedNotifications($reader, new FriendRequestedNotification($author), ['mail']));
+                }
             }
         });
         $this->withServerVariables(['FCGI_ROLE' => 'RESPONDER']);
 
         $this->publish($author);
 
-        $this->assertCount(5, $sent());
+        $this->assertCount(5, $sent(), 'one, as such mails can be many too');
         $this->assertSame($reader->getKey(), $sent()[4]);
     }
 
