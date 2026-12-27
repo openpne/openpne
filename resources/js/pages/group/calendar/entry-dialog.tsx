@@ -405,7 +405,7 @@ function EntryForm({ shown, placeColor, onlyDay, onUnsaved, onMoved, onDone }: {
                 {has('color') && (
                     <Removable part="color" name={names.color} onRemove={remove}>
                         <fieldset>
-                            <legend className="text-sm font-medium">{names.color}</legend>
+                            <legend className="text-sm text-foreground">{names.color}</legend>
                             <div className="mt-2 grid max-w-52 grid-cols-4 gap-2 sm:max-w-sm sm:grid-cols-8">
                                 {IDENTITY_COLOR_NAMES.map((name) => (
                                     <ColorSwatch
