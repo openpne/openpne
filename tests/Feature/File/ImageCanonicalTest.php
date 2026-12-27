@@ -79,6 +79,33 @@ class ImageCanonicalTest extends TestCase
         Storage::disk('image_cache')->assertExists($this->canonicalKey($file));
     }
 
+    /** As a power cut leaves a file that was renamed into place and whose bytes were not written yet. */
+    public function test_an_empty_file_is_drawn_again(): void
+    {
+        $file = $this->upload(UploadedFile::fake()->image('photo.png', 40, 30));
+        $cache = app(ImageCache::class);
+        $thumbnail = ImageTransform::fromGeometry('w120_h120');
+        $canonical = $cache->canonical($file);
+        $variant = $cache->bytes($file, $thumbnail, 'png');
+        $disk = Storage::disk('image_cache');
+        $empty = static function () use ($disk): void {
+            foreach ($disk->allFiles() as $path) {
+                $disk->put($path, '');
+            }
+        };
+
+        $empty();
+        $this->assertFalse($cache->hasCanonical($file));
+        $this->assertSame($variant, $cache->bytes($file, $thumbnail, 'png'));
+        $this->assertSame([], array_filter($disk->allFiles(), static fn (string $path): bool => $disk->size($path) === 0));
+
+        $empty();
+        $this->assertSame($canonical, $cache->canonical($file));
+
+        $empty();
+        $this->assertSame($canonical, $cache->canonical($file, 1_000_000));
+    }
+
     public function test_a_refused_source_leaves_a_marker_and_is_not_decoded_again(): void
     {
         $file = $this->stored('image/png', 'not an image at all');

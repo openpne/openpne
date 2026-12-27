@@ -209,11 +209,14 @@ come cancels, and the place goes on.
 - It runs once what made the place free is committed: a cancellation, an administrator's removal, a withdrawal, an edit (a higher
   capacity or none, a later deadline). It has a transaction of its own under the event's row lock. In one with the
   cancellation, InnoDB's gap locks on the roster's index made two events canceled at the same moment deadlock.
+- A process that ends between the two leaves the place free with nobody coming to give it. The event's page looks for that
+  and gives it (`fillLeftFree()`), so whoever opens the event next puts it right. It waits a minute after an edit, which gives
+  the places itself.
 - Between the two a place is free and spoken for: joining counts those in turn as if they were in (`isFullFor()`).
 - After the deadline, or once the event is over, no place is given: the roster takes no change either way then, so whoever got one could not
   cancel.
-- Who has left the group or may not log in is passed over and keeps the row. Back again while a place is still free, they get it by
-  their own press or by the next one of anybody, which fills first. A press to wait where a place is free joins.
+- Who has left the group or may not log in is passed over and keeps the row. Back again while a place is still free, they get it as
+  soon as anybody opens the event or presses there. A press to wait where a place is free joins.
 - With events switched off no place is given, as nobody could be told.
 - The author is told of the one who joins as of any other. That members wait is on the event's page and not a notice.
 - An edit that moves the date is not told to those who wait. The notice of the place says when and where.
