@@ -9,7 +9,7 @@ use Psr\Http\Message\MessageInterface;
 
 /**
  * Guzzle adds each header name of an answer with `withAddedHeader()`, which copies the ones already
- * there, so the cost grows with the square of their number; it runs after the answer arrived, where no
+ * there, so the cost grows with the square of their number; it runs in PHP between libcurl's reads, where no
  * timeout reaches. A throw here is what refuses the answer.
  */
 final class BoundedResponse extends Response

@@ -731,6 +731,10 @@ pass validation, such as fields of characters JSON escapes, still go over it.
   JSON.
 - The declared `Content-Length` is checked first, then at most one byte past the limit is read, so a
   chunked body or a short declared length is measured by what arrives.
+- The names in a JSON body are counted before it is decoded, and more than `OPENPNE_MAX_BODY_KEYS` get the same 413.
+  PHP hashes names without a secret, so 65,000 chosen to collide, which fit in the length, took five
+  seconds to decode, before the route and its throttle are known and for a guest too. List items do not
+  collide and are not counted.
 - `/mcp` decodes its body whatever the type, so `RefuseLongMcpBody` holds every type there to the
   same limit, right after the per-IP throttle ([mcp.md](mcp.md#rate-limits)); a multipart body PHP
   has parsed leaves nothing to read.
