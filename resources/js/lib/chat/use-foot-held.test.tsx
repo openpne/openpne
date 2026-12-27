@@ -100,6 +100,15 @@ test('a scroll the browser makes as the heights change is no choice of the reade
     expect(below()).toBe(0);
 });
 
+test('one the reader makes at that moment is', () => {
+    fireEvent.wheel(box);
+    top = 1000;
+    length = 2060;
+    fireEvent.scroll(box);
+    observer();
+    expect(top).toBe(1000);
+});
+
 test('a place taken up before the observer first speaks is left alone', () => {
     top = 500;
     observer();

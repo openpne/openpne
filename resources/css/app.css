@@ -269,6 +269,12 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
+    /* Paper takes the conversation whole. */
+    @media print {
+        position: static;
+        height: auto;
+        overflow: visible;
+    }
 }
 /* Room for a finger around a small link or label, outside its box: nothing moves and nothing is drawn. `touch-room-3` adds
    12px above and below, and 8px at the sides whatever the number; two of them one above the other must not overlap. */

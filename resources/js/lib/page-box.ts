@@ -60,12 +60,24 @@ export function keyScroll({ key, shiftKey }: Pick<KeyboardEvent, 'key' | 'shiftK
 /** A browser scrolls the window by key where nothing holds the focus, and the window has nowhere to go here. */
 export function scrollByKey(event: KeyboardEvent): void {
     const box = document.querySelector<HTMLElement>(PAGE_BOX);
-    if (box === null || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || document.activeElement !== document.body) {
+    // Ctrl or Cmd is a part of the key for either end of a page, and else makes it a shortcut.
+    const toEnd = (event.ctrlKey && /^(Home|End)$/.test(event.key)) || (event.metaKey && /^Arrow(Up|Down)$/.test(event.key));
+    if (box === null || event.defaultPrevented || event.altKey || ((event.ctrlKey || event.metaKey) && !toEnd) || document.activeElement !== document.body) {
         return;
     }
-    const by = keyScroll(event, box.clientHeight);
+    const by = event.metaKey ? (event.key === 'ArrowUp' ? -Infinity : Infinity) : keyScroll(event, box.clientHeight);
     if (by !== null) {
         event.preventDefault();
         box.scrollTo({ top: Math.min(Math.max(box.scrollTop + by, 0), box.scrollHeight) });
+    }
+}
+
+/**
+ * Inertia keeps the place of the box from its last `scroll`, but hears those of all the page as one: the window
+ * coming back to its top, as a visit in the history does, would hide the one by which the box took its place.
+ */
+export function tellBoxPlace({ target }: Event): void {
+    if (target === document) {
+        document.querySelector(PAGE_BOX)?.dispatchEvent(new Event('scroll'));
     }
 }

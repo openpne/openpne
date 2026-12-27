@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { keyScroll, scrollByKey } from './page-box';
+import { keyScroll, scrollByKey, tellBoxPlace } from './page-box';
 
 let box: HTMLElement;
 
@@ -29,6 +29,26 @@ test('a scroll key moves the box by what it moves a window by', () => {
     press('Home');
     press('End');
     expect(vi.mocked(box.scrollTo).mock.calls).toEqual([[{ top: 1300 }], [{ top: 0 }], [{ top: 5000 }]]);
+});
+
+test('the keys for either end of a page go there', () => {
+    press('Home', document.body, { ctrlKey: true });
+    press('End', document.body, { ctrlKey: true });
+    press('ArrowUp', document.body, { metaKey: true });
+    press('ArrowDown', document.body, { metaKey: true });
+    press('ArrowDown', document.body, { ctrlKey: true });
+    expect(vi.mocked(box.scrollTo).mock.calls).toEqual([[{ top: 0 }], [{ top: 5000 }], [{ top: 0 }], [{ top: 5000 }]]);
+});
+
+test('after a scroll of the window the box tells of its place, and only then', () => {
+    const heard = vi.fn();
+    box.addEventListener('scroll', heard);
+    window.addEventListener('scroll', tellBoxPlace, true);
+    document.dispatchEvent(new Event('scroll', { bubbles: true }));
+    expect(heard).toHaveBeenCalledOnce();
+    document.querySelector('button')!.dispatchEvent(new Event('scroll'));
+    expect(heard).toHaveBeenCalledOnce();
+    window.removeEventListener('scroll', tellBoxPlace, true);
 });
 
 test('not one with a modifier, nor one pressed on something', () => {

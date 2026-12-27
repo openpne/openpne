@@ -9,6 +9,9 @@ const ROUNDING_PX = 1;
 /** How long a click has to follow the release that makes it. */
 const CLICK_MS = 100;
 
+/** How long after a swipe or a turn of the wheel a scroll is taken for theirs. */
+const THEIRS_MS = 500;
+
 /**
  * Keeps a reader near the foot of a conversation as far from it as they were, whatever changes height:
  * the box, as a phone's keyboard comes and goes, or what is in it, as a draft grows or a link card arrives.
@@ -30,6 +33,7 @@ export function useFootHeld(live: RefObject<boolean>): void {
         let length = box.scrollHeight;
         let pressed = false;
         let owed = false;
+        let taken = -Infinity;
         let release: ReturnType<typeof setTimeout> | undefined;
 
         const hold = () => {
@@ -55,7 +59,7 @@ export function useFootHeld(live: RefObject<boolean>): void {
         };
         const onScroll = () => {
             // Told of before the observer is: the browser's doing as the heights changed, and no choice of the reader's.
-            if (box.clientHeight !== height || box.scrollHeight !== length) {
+            if (performance.now() - taken > THEIRS_MS && (box.clientHeight !== height || box.scrollHeight !== length)) {
                 hold();
             }
             // While a press is on, the page may be short of the foot for its sake alone.
@@ -80,6 +84,7 @@ export function useFootHeld(live: RefObject<boolean>): void {
         // The finger, or the wheel, takes the page itself.
         const onTaken = () => {
             owed = false;
+            taken = performance.now();
         };
 
         const observer = new ResizeObserver(hold);
