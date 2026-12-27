@@ -36,7 +36,18 @@ export function itemsOf(entries: Entry[], events: CalendarEvent[]): Item[] {
     return [
         ...entries.flatMap((entry) => entry.days.map((day): Item => ({ key: `entry-${entry.id}-${day}`, groupId: entry.groupId, title: entry.title, start: day, end: addDays(day, daysBetween(entry.start, entry.end)), time: entry.time, endTime: entry.endTime, place: entry.place, entry, eventId: null, part: null }))),
         ...events.map((event): Item => ({ key: `event-${event.id}`, groupId: event.groupId, title: event.title, start: event.start, end: event.start, time: event.time, endTime: null, place: event.place, entry: null, eventId: event.id, part: event.part })),
-    ].sort((a, b) => a.start.localeCompare(b.start) || (a.time ?? '').localeCompare(b.time ?? '') || a.key.localeCompare(b.key));
+    ].sort((a, b) => a.start.localeCompare(b.start) || (a.time ?? '').localeCompare(b.time ?? '') || a.key.localeCompare(b.key, 'en', { numeric: true }));
+}
+
+const MOST = 3;
+const SOON_DAYS = 14;
+
+/** The next few of `items`, and of those that come once, or once a year, the next few soon: what comes back every week is known, and would leave no place for them. */
+export function comingUp(items: Item[], today: string): Item[] {
+    const next = items.slice(0, MOST);
+    const rare = items.filter((item) => item.start >= today && item.start <= addDays(today, SOON_DAYS) && [undefined, null, 'year'].includes(item.entry?.repeats)).slice(0, MOST);
+
+    return items.filter((item) => next.includes(item) || rare.includes(item));
 }
 
 export const onDay = (items: Item[], day: string): Item[] => items.filter((item) => item.start <= day && item.end >= day);
