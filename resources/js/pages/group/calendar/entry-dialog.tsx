@@ -20,7 +20,7 @@ import { markedName } from '@/lib/identity-mark';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { addDays, daysBetween } from './days';
 import { isOvernight, isWritten, moveStart, wholeDays, withTimes } from './span';
-import { calendarPath, type Entry, type EntryDraft, type Place, type Repeat } from './types';
+import { calendarPath, ENTRY_LIMITS, type Entry, type EntryDraft, type Place, type Repeat } from './types';
 import { useWhen } from './when';
 
 export type Shown = { kind: 'entry'; entry: Entry; day: string } | { kind: 'new'; draft: EntryDraft; groupId: Place; /** Said where the page is not of one group. */ groupName: string | null; onAdded: (day: string) => void } | FromMessage;
@@ -332,7 +332,7 @@ function EntryForm({ shown, placeColor, onlyDay, onUnsaved, onMoved, onDone }: {
             {shown.kind === 'new' && shown.groupName !== null && <p className="text-sm text-muted-foreground wrap-anywhere">{shown.groupName}</p>}
             {shown.kind === 'message' && <p className="line-clamp-4 rounded-field bg-muted px-3 py-2 text-sm whitespace-pre-wrap wrap-anywhere">{shown.quote}</p>}
             <Field label={t('What is planned')} required error={form.errors.title}>
-                <Input value={form.data.title} maxLength={200} onChange={(e) => form.setData('title', e.target.value)} />
+                <Input value={form.data.title} maxLength={ENTRY_LIMITS.title} onChange={(e) => form.setData('title', e.target.value)} />
             </Field>
             <div ref={parts} className="space-y-4">
                 <div className="space-y-2">
@@ -391,14 +391,14 @@ function EntryForm({ shown, placeColor, onlyDay, onUnsaved, onMoved, onDone }: {
                 {has('place') && (
                     <Removable part="place" name={names.place} onRemove={remove}>
                         <Field label={t('Place')} error={form.errors.place}>
-                            <Input value={form.data.place} maxLength={200} onChange={(e) => form.setData('place', e.target.value)} />
+                            <Input value={form.data.place} maxLength={ENTRY_LIMITS.place} onChange={(e) => form.setData('place', e.target.value)} />
                         </Field>
                     </Removable>
                 )}
                 {has('note') && (
                     <Removable part="note" name={names.note} onRemove={remove}>
                         <Field label={t('Note')} error={form.errors.note}>
-                            <Textarea rows={3} value={form.data.note} maxLength={2000} onChange={(e) => form.setData('note', e.target.value)} />
+                            <Textarea rows={3} value={form.data.note} maxLength={ENTRY_LIMITS.note} onChange={(e) => form.setData('note', e.target.value)} />
                         </Field>
                     </Removable>
                 )}
