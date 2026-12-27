@@ -398,12 +398,12 @@ class CalendarToolsTest extends McpTestCase
     public function test_days_that_are_over_are_said_to_be(): void
     {
         $read = fn (string $from, string $to): ?string => $this->answer($this->calling(ListCalendarEntriesTool::class, ['from' => $from, 'to' => $to]))['note'];
-        $this->assertSame('These days are over: today is 2026-12-26. If the coming ones were meant, read those.', $read('2026-01-01', '2026-01-31'));
+        $this->assertSame('These days are over: today is 2026-12-26. If the person named no year, they mean the coming ones: call again with from=2027-01-01 and to=2027-01-31.', $read('2026-01-01', '2026-01-31'));
         $this->assertNull($read('2026-12-01', '2026-12-26'));
 
         $add = fn (string $date, array $more = []): ?string => $this->answer($this->calling(AddCalendarEntryTool::class, ['title' => 'Dentist', 'date' => $date, ...$more]))['note'];
-        $this->assertSame('It is on 2026-01-07, which is over: today is 2026-12-26. If a coming day was meant, set the date right with edit-calendar-entry.', $add('2026-01-07'));
-        $this->assertStringStartsWith('It is on 2026-01-07', (string) $add('2026-01-07', ['group_id' => $this->group->getKey()]));
+        $this->assertSame('These days are over: today is 2026-12-26. If the person named no year, they mean the coming ones: set it right with edit-calendar-entry, date=2027-01-07.', $add('2026-01-07'));
+        $this->assertStringStartsWith('These days are over', (string) $add('2026-01-07', ['group_id' => $this->group->getKey()]));
         $this->assertNull($add('2026-12-26'));
         // Still under way, and one whose next day is ahead.
         $this->assertNull($add('2026-12-25', ['end_date' => '2026-12-28']));

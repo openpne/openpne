@@ -92,9 +92,7 @@ class AddCalendarEntryTool extends GroupCalendarTool
             'added' => $added,
             'entry' => $told,
             // One that repeats may well begin long ago, as a birthday does.
-            'note' => $added && $told['comingDays'] === [] && $entry->end_date->lessThan(now()->startOfDay())
-                ? 'It is on '.$entry->start_date->format('Y-m-d').', which is over: today is '.now()->format('Y-m-d').'. If a coming day was meant, set the date right with edit-calendar-entry.'
-                : null,
+            'note' => $added && $told['comingDays'] === [] ? McpGroupCalendarSerializer::over($entry->start_date, $entry->end_date, 'set it right with edit-calendar-entry, date=%s') : null,
         ]);
     }
 

@@ -36,7 +36,7 @@ final class McpGroupCalendarSerializer
             'from' => $window->from->format('Y-m-d'),
             'to' => $window->to->format('Y-m-d'),
             'today' => now()->format('Y-m-d'),
-            'note' => $window->to->lessThan(now()->startOfDay()) ? 'These days are over: today is '.now()->format('Y-m-d').'. If the coming ones were meant, read those.' : null,
+            'note' => self::over($window->from, $window->to, 'call again with from=%s and to=%s'),
             'timezone' => config('app.timezone'),
             'entries' => $entries->toBase()
                 ->map(fn (GroupCalendarEntry $entry): array => [
@@ -97,6 +97,25 @@ final class McpGroupCalendarSerializer
             'repeatsUntil' => $entry->repeats_until?->format('Y-m-d'),
             'color' => $entry->color?->value,
         ];
+    }
+
+    /**
+     * Of days that are over, that they are and what to do: a small AI puts "7 January" in the year that is ending.
+     *
+     * @param  string  $then  with a %s for the first day and one for the last, as they next come
+     */
+    public static function over(Carbon $from, Carbon $to, string $then): ?string
+    {
+        $today = now()->startOfDay();
+        if ($to->greaterThanOrEqualTo($today)) {
+            return null;
+        }
+        for ($years = $today->year - $to->year; $to->copy()->addYearsNoOverflow($years)->lessThan($today);) {
+            $years++;
+        }
+
+        return 'These days are over: today is '.$today->format('Y-m-d').'. If the person named no year, they mean the coming ones: '
+            .sprintf($then, ...array_map(static fn (Carbon $day): string => $day->copy()->addYearsNoOverflow($years)->format('Y-m-d'), [$from, $to])).'.';
     }
 
     private static function shortened(?string $text): ?string
