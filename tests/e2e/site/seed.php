@@ -104,15 +104,16 @@ if (($argv[1] ?? '') === 'thread') {
     exit(0);
 }
 
+// For friends only: a site's other tests share its lists.
 if (($argv[1] ?? '') === 'diaries') {
     [$reader, $other] = [$member($argv[2]), $member("{$argv[2]} & a friend with a name longer than a phone is wide")];
-    $write = static fn (Member $who, string $title, string $body, BodyFormat $format = BodyFormat::Plain, array $images = []): int => $run(CreateDiary::class, $who, new DiaryFormData($title, $body, Visibility::Members, $format), $images)->id;
+    $run(SendFriendRequest::class, $other, $reader);
+    $run(AcceptFriendRequest::class, $reader, $other);
+    $write = static fn (Member $who, string $title, string $body, BodyFormat $format = BodyFormat::Plain, array $images = []): int => $run(CreateDiary::class, $who, new DiaryFormData($title, $body, Visibility::Friends, $format), $images)->id;
     $walk = "We met at the station & walked up.\n\n  <b>Bring</b> water: https://hills.example/a/very/long/address/that/has/no/place/to/break/at/all.html 。\n";
     $url = "https://hills.example/{$reader->id}";
     app(SnsSettingService::class)->put(SnsSettingKey::LinkCardEnabled, true);
     LinkCard::create(['url_hash' => LinkUrl::hash($url), 'url' => $url, 'title' => 'The hills', 'status' => LinkCardStatus::Ok, 'fetched_at' => now(), 'expires_at' => now()->addWeek()]);
-    // Long ago, so that they do not push another test's entries off the lists.
-    Date::setTestNow(now()->subMonths(30));
     echo json_encode($signIn($reader) + ['diaries' => [
         'long' => $write($other, 'A long walk in the hills, 山の一日とそのあとの長い帰り道のこと', $walk.implode("\n", array_map(static fn (int $n): string => "Line {$n}", range(1, 60)))),
         'untitled' => $write($other, '', $walk),
