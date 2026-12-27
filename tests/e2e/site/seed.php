@@ -8,6 +8,8 @@ declare(strict_types=1);
 //   seed.php group <name> <id> [<id>…]  a group, run by the first member and joined by the others
 //   seed.php thread <id> <count>       a member's timeline post with so many replies: [the post, its replies]
 //   seed.php link-card <url> <title>  the preview of a page elsewhere, as if it had been fetched
+//   seed.php diary <id>                a member's diary
+//   seed.php how-to                    the steps read-how-to gives on this site, for each look
 //   seed.php long-names                a member with long names on every screen, and those screens
 
 use App\Features\Diary\Actions\CreateComment;
@@ -37,12 +39,15 @@ use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Data\TimelinePostFormData;
 use App\LinkCard\LinkUrl;
+use App\Mcp\HowTo\HowToTopic;
+use App\Mcp\HowTo\Step;
 use App\Models\Group;
 use App\Models\LinkCard;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\LinkCardStatus;
 use App\Support\SnsSettingKey;
+use App\Support\Surface;
 use App\Support\Visibility;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\UploadedFile;
@@ -90,6 +95,24 @@ if (($argv[1] ?? '') === 'thread') {
     $author = Member::findOrFail($argv[2]);
     $post = $run(CreateTimelinePost::class, $author, new TimelinePostFormData('A long thread', Visibility::Members));
     echo json_encode([$post->id, array_map(static fn (int $n): int => $run(CreateReply::class, $author, $post, "Reply no. $n")->id, range(1, (int) $argv[3]))]);
+    exit(0);
+}
+
+if (($argv[1] ?? '') === 'how-to') {
+    $app->setLocale('en');
+    echo json_encode(array_merge(...array_map(static fn (Surface $look): array => array_map(static fn (HowToTopic $topic): array => [
+        'topic' => $topic->value,
+        'look' => $look->value,
+        'steps' => array_map(
+            static fn (Step $step): array => ['does' => $step->does, 'url' => $step->url(), 'note' => $step->note, 'word' => $step->shown(), 'choice' => $step->choice === null ? null : __($step->choice)],
+            array_values(array_filter($topic->guide()->steps, static fn (Step $step): bool => $step->isOn($look))),
+        ),
+    ], HowToTopic::cases()), Surface::cases())));
+    exit(0);
+}
+
+if (($argv[1] ?? '') === 'diary') {
+    echo json_encode($run(CreateDiary::class, Member::findOrFail($argv[2]), new DiaryFormData('A day out', 'It rained.', Visibility::Members))->id);
     exit(0);
 }
 

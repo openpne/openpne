@@ -76,6 +76,7 @@ These are the defaults; a site can change each one.
 | [`read-event-images`](#read-event-images) | no | `group`, `groupEvent` |
 | [`read-front-page`](#read-front-page) | no | — |
 | [`read-group`](#read-group) | no | `group` |
+| [`read-how-to`](#read-how-to) | no | — |
 | [`read-member-profile`](#read-member-profile) | no | — |
 | [`read-poll`](#read-poll) | no | `polls` |
 | [`read-post-source`](#read-post-source) | no | any of `diary`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline` |
@@ -2168,6 +2169,38 @@ What a group says of itself, joined or not: its whole description, who runs it, 
   - `calendar` (boolean)
   - `topics` (boolean)
   - `events` (boolean)
+
+## `read-how-to`
+
+**Read how a member does something on the site**
+
+How a member does on the screens of this site what no tool does: a forgotten password, mails and notifications, their photo, blocking, leaving the site, making a group and so on. It answers for this site as it is set now, with the addresses and the words on the buttons, or says that it cannot be done here and why. Call it before you tell anybody how to do something on the site, and before you say that something can or cannot be done; do not answer from what you know of other sites. Without a topic it lists the topics. Where an address has {id}, find the number with another tool where you can and give the whole address. What is in no topic you do not know: say so, and name an administrator of the site as whom to ask.
+
+- Abilities: `mcp:read`, `mcp:member`
+- Feature switches: none beyond `mcp`
+- Hints: `readOnlyHint: true`
+
+### Arguments
+
+- `topic` (string, optional, one of `password-forgotten`, `password-prepare`, `password-change`, `two-factor`, `email-change`, `notifications`, `withdraw`, `block`, `friend-request`, `profile-edit`, `profile-photo`, `invite`, `diary-audience`, `diary-picture`, `diary-delete`, `group-create`, `own-posts-download`): What they want to do. Leave it out for the list of topics, each with whether it can be done here.
+- `language` (string, optional, one of `ja`, `en`): The language of whoever is to follow the steps, for the words on the buttons. Without it, that of the person you work for.
+
+### Answer
+
+`structuredContent`, repeated as JSON text in the content:
+
+- `language` (string): The language the words of the screens are given in.
+- `topics` (array of objects)
+  - `topic` (string)
+  - `about` (string)
+  - `possible` (boolean): Whether a member can do it on this site as it is set now.
+  - `why_not` (string or null)
+  - `steps` (array of objects): Only for one topic. One entry for each look this site serves. With two, give the first unless you know which they use, and say briefly how the other differs.
+    - `look` (string)
+    - `shown_to` (string)
+    - `steps` (array of strings): In order. What is in quotes is written on the screen just so; keep it as it is.
+  - `facts` (array of strings): Only for one topic. What follows from it, and what to be careful of when you answer.
+  - `screen_says` (array of strings): Only for one topic. What the screen itself says of it.
 
 ## `read-member-profile`
 

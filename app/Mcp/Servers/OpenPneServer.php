@@ -59,6 +59,7 @@ use App\Mcp\Tools\ReadEventImagesTool;
 use App\Mcp\Tools\ReadEventTool;
 use App\Mcp\Tools\ReadFrontPageTool;
 use App\Mcp\Tools\ReadGroupTool;
+use App\Mcp\Tools\ReadHowToTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
 use App\Mcp\Tools\ReadPollTool;
 use App\Mcp\Tools\ReadPostSourceTool;
@@ -110,6 +111,7 @@ use Laravel\Mcp\Transport\JsonRpcResponse;
     Never try ids one after another: there is a tool that lists them.
 
     No tool here deletes a post or a comment, attaches a picture, joins a group, or changes a group, friends, a profile or settings. Say so, and who does it where: the end of these instructions tells you.
+    When anybody asks how to do something on the site, or whether it can be done, such as with a password, mails, blocking, a group or leaving, call read-how-to where it is listed and answer from that: a site may have switched the feature off, and its screens are not those of other sites.
     The page of a thing is at the address of the site and /diary/{diaryId}, /timeline/{id}, /topics/{topicId}, /events/{eventId}, /groups/{groupId}, /groups/{groupId}/talk, /member/{memberId} or, for a conversation, /message/chain/{memberId}.
     A group's administrator changes the group, and hands the role over, from the page of the group.
 
@@ -187,6 +189,7 @@ class OpenPneServer extends Server
         VoteInPollTool::class,
         PostPollTool::class,
         SearchTool::class,
+        ReadHowToTool::class,
         ListNotificationsTool::class,
         MarkNotificationsReadTool::class,
         ProposePostDeletionTool::class,

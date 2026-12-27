@@ -674,6 +674,21 @@ orders comments by `number`, so its last id is no position here.
 `read-topic` and `read-event` need no wait: a comment locks its post's row before it is inserted, so within one
 thread ids commit in order.
 
+## How a person does it
+
+What is left to the person (`WithoutAi`) they do on a screen, and an AI asked how can see no screen. `read-how-to` tells it: seventeen
+topics in [`HowToTopic`](../../app/Mcp/HowTo/HowToTopic.php), from a forgotten password to leaving the site, each a list of steps or the
+reason why it cannot be done here.
+
+- **From the settings as they are.** A guide asks what the screen asks (`Feature`, `SiteMail`, `RegistrationMode`, the look), on every call. Nothing is kept.
+- **No word of a screen is written twice.** A step names the key the screen translates and the route it opens, so that a translation, a site's own terms and a new address follow by themselves. It answers in the
+  language of whoever reads the screens, which the AI may name.
+- **`HowToTest`** opens every page under each setting and look, the addresses in the facts too, and looks for each word: on Classic in the page as sent, on Modern in the source of its
+  component. It fails for a word that is gone, for a feature switched off whose guide goes on, and for a new route left to the person that no topic explains and nobody has left out by name.
+- **`tests/e2e/how-to.spec.ts`** does every step in a browser, on both looks. It is what finds a step left out, or a button that is in the source and that this member is never shown.
+  It runs with the settings of a new site, so a Modern page that changes only under another setting is seen by neither.
+- What a guide says besides the steps (`facts`) no test reads. The guide does not know who asked, as an AI account answers many: what holds for some members alone is said with whom it holds for.
+
 ## When a feature is added
 
 A feature is there for an AI client too, or somebody has decided that it is not. Decide it with the feature, in the same pull
@@ -684,7 +699,7 @@ place a notification leads to that nobody has decided about. [`AiReach`](../../t
 
 - **The tools that do it.** The everyday part a member takes: finding, reading, writing, answering, joining.
 - **Not an AI's, or left to the person** (`WithoutAi`). What cannot be taken back, what is about other people or the member's own settings, and proof of who someone
-  is. What only an administrator does goes by a proposal ([ai-proposals.md](ai-proposals.md)).
+  is. What only an administrator does goes by a proposal ([ai-proposals.md](ai-proposals.md)). `HowToTest` then asks whether [read-how-to](#how-a-person-does-it) explains it.
 - **Missing.** It could be given and is not. The line says what a member cannot ask for. It is a debt and not an answer, so a new one is said in the pull request.
 
 It does not see what a controller reads or checks by itself, such as a filter of a list, nor what a page shows outside the first level of a post: look at
