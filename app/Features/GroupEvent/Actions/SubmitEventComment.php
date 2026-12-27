@@ -55,8 +55,9 @@ class SubmitEventComment
             $joined = null;
             if ($toggleRoster) {
                 $joined = $asked ?? ($seated || ! $locked->isParticipant($member));
-                $this->participation->apply($member, $locked, $joined);
-                $this->row->forget($locked, $member);
+                if ($this->participation->apply($member, $locked, $joined)) {
+                    $this->row->forget($locked, $member);
+                }
             }
             $this->comment->persist($store, $member, $locked, $body, $images, $poll, $sticker);
 

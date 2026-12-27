@@ -69,6 +69,11 @@ class SetParticipation
     public function apply(Member $member, GroupEvent $event, bool $joining, ?int $slotId = null): bool
     {
         if ($event->isParticipant($member) === $joining) {
+            if (! $joining) {
+                // Who only waits and says they are not coming must not be given a place later.
+                self::takeOffWaitingList($member, $event);
+            }
+
             return false;
         }
         $this->refuseUnlessOpen($event);
@@ -79,10 +84,16 @@ class SetParticipation
         }
 
         $joining ? $event->participants()->attach($member, ['group_event_slot_id' => $slot?->getKey()]) : $event->participants()->detach($member);
-        // Also on a cancellation, as a release without the list lets a member join and stay on it. By its id: a delete that finds nothing would lock the gap where the next member goes on the list.
-        GroupEventWait::query()->whereKey(GroupEventWait::query()->where('group_event_id', $event->getKey())->where('member_id', $member->getKey())->pluck('id'))->delete();
+        // Also on a cancellation, as a release without the list lets a member join and stay on it.
+        self::takeOffWaitingList($member, $event);
 
         return true;
+    }
+
+    /** By its id: a delete that finds nothing would lock the gap where the next member goes on the list. */
+    private static function takeOffWaitingList(Member $member, GroupEvent $event): void
+    {
+        GroupEventWait::query()->whereKey(GroupEventWait::query()->where('group_event_id', $event->getKey())->where('member_id', $member->getKey())->pluck('id'))->delete();
     }
 
     /** To another slot of the event, keeping the place in this one where that is full. */
