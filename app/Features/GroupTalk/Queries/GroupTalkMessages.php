@@ -55,7 +55,7 @@ class GroupTalkMessages
      */
     public function only(Group $group, array $ids): GroupTalkPage
     {
-        $rows = $this->query($group)->whereKey(array_slice($ids, 0, self::PER_PAGE))->orderBy('created_at')->orderBy('id')->get();
+        $rows = GroupMessage::query()->where('group_id', $group->getKey())->with(self::WITH)->whereKey(array_slice($ids, 0, self::PER_PAGE))->orderBy('created_at')->orderBy('id')->get();
 
         return new GroupTalkPage($rows->toBase(), hasOlder: false, hasNewer: false);
     }
@@ -159,10 +159,16 @@ class GroupTalkMessages
         return new GroupTalkPage($rows->take($limit)->reverse()->values(), $hasOlder);
     }
 
-    /** @return Builder<GroupMessage> */
+    /**
+     * The index is named because MySQL and MariaDB, given only the group, read every message between the newest
+     * and the cursor (docs/internals/ordering.md, "The index of a deep page").
+     *
+     * @return Builder<GroupMessage>
+     */
     private function query(Group $group): Builder
     {
         return GroupMessage::query()
+            ->forceIndex(GroupMessage::TIME_AXIS_INDEX)
             ->where('group_id', $group->getKey())
             ->with(self::WITH);
     }

@@ -59,7 +59,7 @@ class AppIcon
         $tooSmall = "{$prefix}/app-icon-{$size}.unfit";
         $refused = "{$prefix}/app-icon-{$size}.refused";
 
-        if ($disk->exists($key) && ($hit = $disk->get($key)) !== null) {
+        if ($disk->exists($key) && ($hit = (string) $disk->get($key)) !== '') {
             return $hit;
         }
 

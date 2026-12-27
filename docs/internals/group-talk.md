@@ -193,7 +193,8 @@ catch-up withdraws it without re-reading the snapshot.
 
 ### Two different numbers
 
-A room's row and the group page's talk card count unread **messages**;
+A room's row and the group page's talk card count unread **messages**, up to 100
+(`UnreadTalkCounts::FOR_A_PILL`: the pill says 99+); the talk itself and `list-talk-rooms` count them all;
 the nav badge ([`CountGroupsWithUnreadTalk`](../../app/Features/GroupTalk/Queries/CountGroupsWithUnreadTalk.php))
 counts **groups** with anything unread, quieted ones excluded, because a message count is dominated by
 the busiest group and says nothing about where to go next.

@@ -79,6 +79,14 @@ class ReadOnTest extends TestCase
         $this->assertSame($expected, $seen);
     }
 
+    public function test_a_restored_page_reads_on_until_it_has_the_rows_it_held(): void
+    {
+        $ids = $this->diaries(['tea', ...array_fill(0, 8, 'milk'), 'tea', 'tea']);
+
+        $this->assertSame([$ids[10], $ids[9], $ids[0]], $this->read(null, held: 3)->rows->modelKeys());
+        $this->assertSame([$ids[10], $ids[9]], $this->read(null, held: 2)->rows->modelKeys());
+    }
+
     public function test_no_window_starts_once_the_time_is_spent(): void
     {
         $this->diaries(['tea', ...array_fill(0, 12, 'milk')]);
@@ -108,13 +116,13 @@ class ReadOnTest extends TestCase
     }
 
     /** @return SearchPage<Diary> */
-    private function read(?StreamCursor $before, int $perPage = 20, float $seconds = 60.0): SearchPage
+    private function read(?StreamCursor $before, int $perPage = 20, float $seconds = 60.0, int $held = 0): SearchPage
     {
         return ReadOn::from($before, $perPage, function (?StreamCursor $from, int $rows): SearchPage {
             $this->windows++;
 
             return app(SearchEntries::class)($this->viewer, SearchKind::Diary, ['tea'], $from, window: 3, perPage: $rows);
-        }, $seconds);
+        }, $seconds, $held);
     }
 
     /**

@@ -19,6 +19,7 @@ use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\ActsAsAdmin;
@@ -115,6 +116,72 @@ class EventWaitingListTest extends TestCase
         $this->post(route('group.events.waiting.delete', $this->event))->assertSessionHas('status', 'You left the waiting list.');
         $this->assertSame(['Aki'], $this->waiting());
         $this->assertSame(['Fay'], $this->in());
+    }
+
+    public function test_a_place_left_free_by_a_process_that_was_stopped_is_given_when_the_event_is_opened(): void
+    {
+        $aki = $this->waiter('Aki');
+        $this->waiter('Ben');
+        $reader = $this->member('Rie');
+        $page = route('group.events.show', $this->event);
+        // The cancellation is committed, and the process ended before it gave the place.
+        $this->event->participants()->detach($this->first);
+
+        // Within a minute of an edit it is the edit that gives the places.
+        $this->actingAs($reader)->get($page)->assertOk();
+        $this->assertSame([], $this->in());
+
+        $this->travel(61)->seconds();
+        $this->actingAs($reader)->get($page)->assertInertia(fn ($page) => $page
+            ->where('isFull', true)->where('waitingCount', 1)->where('event.participantCount', 1));
+        $this->assertSame(['Aki'], $this->in());
+        $this->assertSame(['Ben'], $this->waiting());
+        $this->assertCount(1, $this->newsOf($aki));
+
+        $this->actingAs($reader)->get($page)->assertOk();
+        $this->assertSame(['Aki'], $this->in());
+    }
+
+    public function test_who_gets_a_place_by_opening_the_event_still_finds_the_notice_unread(): void
+    {
+        $aki = $this->waiter('Aki');
+        $this->event->participants()->detach($this->first);
+        $this->travel(61)->seconds();
+
+        $this->actingAs($aki)->get(route('group.events.show', $this->event))->assertInertia(fn ($page) => $page->where('isParticipant', true));
+        $this->assertSame(1, $aki->unreadNotifications()->count());
+    }
+
+    public function test_looking_for_a_place_left_free_costs_the_same_for_two_slots_and_for_twenty(): void
+    {
+        $list = app(EventWaitingList::class);
+        $count = function (int $slots) use ($list): int {
+            $event = GroupEvent::factory()->create(['group_id' => $this->event->group_id, 'open_date' => today()->addDays(7), 'updated_at' => now()->subHour()]);
+            foreach (range(1, $slots) as $n) {
+                $slot = $event->slots()->create(['name' => "Slot {$n}", 'capacity' => 1, 'position' => $n]);
+                $event->participants()->attach($this->member("In {$slots}-{$n}"), ['group_event_slot_id' => $slot->getKey()]);
+                GroupEventWait::create(['group_event_id' => $event->getKey(), 'member_id' => $this->member("Waits {$slots}-{$n}")->getKey(), 'group_event_slot_id' => $slot->getKey()]);
+            }
+            $event = $event->fresh();
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->assertFalse($list->fillLeftFree($event));
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+
+        $this->assertSame($count(2), $count(20));
+    }
+
+    public function test_opening_an_event_whose_deadline_has_passed_gives_no_place(): void
+    {
+        $this->waiter('Aki');
+        $this->event->participants()->detach($this->first);
+        $this->travel(6)->days();
+
+        $this->actingAs($this->organizer)->get(route('group.events.show', $this->event))->assertOk();
+        $this->assertSame([], $this->in());
     }
 
     public function test_a_cancellation_gives_the_place_to_the_first_who_waits_and_tells_them_and_the_organizer(): void

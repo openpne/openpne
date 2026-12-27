@@ -430,8 +430,7 @@ say. They take no pictures.
   screen does ([group-talk.md](group-talk.md), "Keeping what was said"). A message of another room is refused rather than passed
   over, since the caller named it. `read-topic` answers `talkMessageId` and `read-talk-messages` `keptTopics`, so an agent sees
   what has been kept already.
-- **The timeline is never opened to the web from here**, even on a site that allows it: the tool does not list that
-  audience. Putting a post before people outside the site is a choice for its screen.
+- **No timeline post is open to the web** ([timeline.md](timeline.md#who-may-read-one)), so the tool lists no such audience.
 - **An event is its text and its arrangements.** `edit-post` has the first and `edit-event` the second (day, time, place,
   deadline, capacity), so that neither has to send the other back. `edit-event` changes what it is sent, measured against the event as it is under the lock, and null takes
   away what an event can do without. A deadline is asked to be today or later only when it is sent, as on the form.

@@ -104,7 +104,8 @@ function openpne_image_fast_path_serve(array $server, array $query, array $cooki
     }
 
     $stat = fstat($handle);
-    if ($stat === false || ($stat['mode'] & 0170000) !== 0100000) {
+    // An empty one, as a power cut can leave it, is the application's to draw again.
+    if ($stat === false || ($stat['mode'] & 0170000) !== 0100000 || $stat['size'] === 0) {
         fclose($handle);
 
         return false;

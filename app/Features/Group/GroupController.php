@@ -28,6 +28,7 @@ use App\Features\GroupEvent\Queries\RecentGroupEvents;
 use App\Features\GroupTalk\Queries\JoinedTalkRooms;
 use App\Features\GroupTalk\Queries\LatestGroupMessage;
 use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
+use App\Features\GroupTalk\Queries\UnreadTalkCounts;
 use App\Features\GroupTalk\Serializers\TalkRoomSerializer;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\Queries\RecentGroupTopics;
@@ -104,7 +105,7 @@ class GroupController extends Controller
         $talkPreview = $canViewTalk ? $latestMessage($found) : null;
         // A non-member reading an Everyone group has no membership row and so no cursor: zero,
         // rather than everything.
-        $talkUnreadCount = $canViewTalk ? ($talkUnread($found, $viewer)['count'] ?? 0) : 0;
+        $talkUnreadCount = $canViewTalk ? ($talkUnread($found, $viewer, UnreadTalkCounts::FOR_A_PILL)['count'] ?? 0) : 0;
         // The group's own rows only: the room's talk row is the conversation's, and reading it is
         // what the talk read cursor does.
         $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::group((int) $found->getKey()));

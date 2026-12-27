@@ -130,3 +130,15 @@ test.each([
         vi.unstubAllGlobals();
     }
 });
+
+test('Escape closes an empty note, and leaves one that is written', () => {
+    const onOpenChange = vi.fn();
+    renderWithProviders(<RequestNoteDialog open onOpenChange={onOpenChange} title="Ask" submitLabel="Send" url="/x" />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'kept' } });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+});

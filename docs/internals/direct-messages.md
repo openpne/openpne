@@ -87,6 +87,9 @@ Where a message with no words is listed — the conversation list, and the recei
 stock wording quotes the body — a stand-in ([`ChatPreview`](../../app/Support/ChatPreview.php)) says a
 picture arrived.
 
+`DirectMessageAccess::canSend` refuses a block in either direction, a message to oneself, and a recipient whose login
+an administrator has stopped. An AI account is held to fewer people still ([mcp.md](mcp.md#direct-messages)).
+
 ### Who a new one may be with
 
 [`RecipientCandidates`](../../app/Features/DirectMessage/Queries/RecipientCandidates.php): friends

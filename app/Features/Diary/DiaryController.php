@@ -146,7 +146,7 @@ class DiaryController extends Controller
         }
         $before = StreamRequest::before($request);
 
-        return $this->stream($request, 'recent', $query($this->viewerOrGuest(), $before), $before, 'diary.list');
+        return $this->stream($request, 'recent', $query($this->viewerOrGuest(), $before, StreamRequest::rows($request, ListRecentDiaries::PER_PAGE)), $before, 'diary.list');
     }
 
     public function listFriend(Request $request, ListFriendDiaries $query): View|InertiaResponse|RedirectResponse
@@ -156,7 +156,7 @@ class DiaryController extends Controller
         }
         $before = StreamRequest::before($request);
 
-        return $this->stream($request, 'friends', $query($this->viewer(), $before), $before, 'diary.list_friend');
+        return $this->stream($request, 'friends', $query($this->viewer(), $before, StreamRequest::rows($request, ListFriendDiaries::PER_PAGE)), $before, 'diary.list_friend');
     }
 
     public function search(Request $request, SearchDiaries $query, ListRecentDiaries $recent): View|InertiaResponse|RedirectResponse
@@ -174,7 +174,7 @@ class DiaryController extends Controller
             }
             $before = StreamRequest::before($request);
 
-            return $this->stream($request, 'recent', $recent($viewer, $before), $before, 'diary.list', bodyIdRoute: 'diary.list');
+            return $this->stream($request, 'recent', $recent($viewer, $before, StreamRequest::rows($request, ListRecentDiaries::PER_PAGE)), $before, 'diary.list', bodyIdRoute: 'diary.list');
         }
 
         return $this->feed(
