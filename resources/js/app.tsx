@@ -29,6 +29,7 @@ import { installPutKeyboardAway } from '@/lib/put-keyboard-away';
 import { installSubmitKey } from '@/lib/submit-key';
 import { installReferrerPolicy } from '@/lib/referrer-policy';
 import { installRefreshOnReturn } from '@/lib/refresh-on-return';
+import { installRetryImages } from '@/lib/retry-images';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { withUnreadPrefix } from '@/lib/unread-title';
 import { installTapPutsAway } from '@/lib/tap-puts-away';
@@ -96,6 +97,7 @@ void createInertiaApp({
         installSubmitKey();
         installTapPutsAway();
         installFocusFirstError(router);
+        installRetryImages();
         installViewportPan();
         installVisitMark(router);
         // Before the app mounts likewise: a page that revalidates on a restore has to find the
