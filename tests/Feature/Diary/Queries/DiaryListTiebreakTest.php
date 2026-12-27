@@ -121,7 +121,7 @@ class DiaryListTiebreakTest extends TestCase
             DB::disableQueryLog();
         }
 
-        $this->assertCount(7, $orders);
+        $this->assertCount(8, $orders);
         // The streams qualify the tuple (StreamQuery does), the archives name it bare; both are the same order.
         $this->assertEqualsCanonicalizing(['order by created_at desc, id desc', 'order by diaries.created_at desc, diaries.id desc'], array_values(array_unique($orders)));
     }
