@@ -6,7 +6,7 @@ namespace App\Features\Reactions;
 
 use App\Support\BrandColor;
 
-/** The grounds a word may stand on: a closed set, the same in either color mode. */
+/** The grounds a word may stand on: a closed set, the same in either color mode. A value is stored: never remove or rename one. */
 enum ReactionColor: string
 {
     case Red = 'red';
