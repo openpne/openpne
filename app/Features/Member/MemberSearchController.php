@@ -12,6 +12,7 @@ use App\Features\Search\SearchKind;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
+use App\Support\SearchInputRejected;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
