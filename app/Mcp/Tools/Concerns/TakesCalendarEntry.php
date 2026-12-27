@@ -4,26 +4,20 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools\Concerns;
 
+use App\Features\GroupCalendar\CalendarEntryInput;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
-use App\Features\GroupCalendar\EntryColor;
-use App\Features\GroupCalendar\Repeat;
-use App\Http\Requests\GroupCalendar\CalendarEntryRequest;
 use App\Models\GroupCalendarEntry;
+use App\Support\InputField;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 
-/** What stands in the calendar and when, by the names list-calendar-entries gives them, under the form's own rules. */
+/** What {@see CalendarEntryInput} takes, by the names list-calendar-entries gives it. */
 trait TakesCalendarEntry
 {
-    /** The tool's argument => the form's field. */
-    private const FIELDS = [
-        'title' => 'title', 'date' => 'start', 'end_date' => 'end', 'start_time' => 'time', 'end_time' => 'endTime',
-        'place' => 'place', 'note' => 'note', 'repeats' => 'repeats', 'repeats_until' => 'until', 'color' => 'color',
-    ];
+    /** The form's field => the tool's argument, where they are not the same. */
+    private const NAMES = ['start' => 'date', 'end' => 'end_date', 'time' => 'start_time', 'endTime' => 'end_time', 'until' => 'repeats_until'];
 
     /**
      * Only what was sent, by the form's field names; a blank is null, as the form reads one.
@@ -35,19 +29,19 @@ trait TakesCalendarEntry
      */
     private static function sentFields(Request $request, array $others): array
     {
+        $arguments = [];
+        foreach (array_keys(CalendarEntryInput::fields()) as $field) {
+            $arguments[$field] = self::NAMES[$field] ?? $field;
+        }
         // The answers say endDate where the arguments say end_date: dropped in silence, that would be another entry.
-        $unknown = array_diff(array_keys($request->all()), array_keys(self::FIELDS), $others);
+        $unknown = array_diff(array_keys($request->all()), $arguments, $others);
         if ($unknown !== []) {
-            throw ValidationException::withMessages(['arguments' => ['No such argument: '.implode(', ', $unknown).'. There are '.implode(', ', [...$others, ...array_keys(self::FIELDS)]).'.']]);
+            throw ValidationException::withMessages(['arguments' => ['No such argument: '.implode(', ', $unknown).'. There are '.implode(', ', [...$others, ...array_values($arguments)]).'.']]);
         }
 
-        $fields = [];
-        foreach (array_keys($request->only(array_keys(self::FIELDS))) as $argument) {
-            $value = self::text($request, $argument);
-            $fields[self::FIELDS[$argument]] = $value === '' ? null : $value;
-        }
+        $sent = array_intersect($arguments, array_keys($request->all()));
 
-        return $fields;
+        return array_map(fn (string $argument): mixed => ($value = self::text($request, $argument)) === '' ? null : $value, $sent);
     }
 
     /**
@@ -61,43 +55,13 @@ trait TakesCalendarEntry
     }
 
     /**
-     * What was sent, put over the entry as it stands. What hangs on something that was taken away or moved goes with it.
-     *
      * @param  array<string, mixed>  $sent
      *
      * @throws ValidationException
      */
     private static function changedEntry(GroupCalendarEntry $entry, array $sent): CalendarEntryData
     {
-        $whole = [
-            'title' => $entry->title,
-            'start' => $entry->start_date->format('Y-m-d'),
-            'end' => $entry->end_date->format('Y-m-d'),
-            'time' => $entry->start_time,
-            'endTime' => $entry->end_time,
-            'place' => $entry->place,
-            'note' => $entry->note,
-            'repeats' => $entry->repeats?->value,
-            'until' => $entry->repeats_until?->format('Y-m-d'),
-            'color' => $entry->color?->value,
-            ...$sent,
-        ];
-        if (array_key_exists('end', $sent)) {
-            $whole['end'] = $sent['end'] ?? $whole['start'];
-        } elseif (isset($sent['start'])) {
-            // One of three days stays one of three days; a day that is none is left for the rules to refuse.
-            $whole['end'] = is_string($sent['start']) && Validator::make($sent, ['start' => ['date_format:Y-m-d']])->passes()
-                ? Carbon::parse($sent['start'])->addDays($entry->daysMore())->format('Y-m-d')
-                : $sent['start'];
-        }
-        if ($whole['time'] === null && ! isset($sent['endTime'])) {
-            $whole['endTime'] = null;
-        }
-        if ($whole['repeats'] === null && ! isset($sent['until'])) {
-            $whole['until'] = null;
-        }
-
-        return self::checked($whole);
+        return self::checked(CalendarEntryInput::over($entry, $sent));
     }
 
     /**
@@ -107,42 +71,53 @@ trait TakesCalendarEntry
      */
     private static function checked(array $fields): CalendarEntryData
     {
-        $form = new CalendarEntryRequest;
-        $validator = Validator::make($fields, $form->rules(), $form->messages(), $form->attributes());
-        $form->withValidator($validator);
-        $valid = $validator->validate();
-
+        $entry = CalendarEntryInput::check($fields);
         // The form drops a last day it does not show; here somebody meant it.
-        if (($fields['until'] ?? null) !== null && ($valid['repeats'] ?? null) === null) {
+        if (($fields['until'] ?? null) !== null && $entry->repeats === null) {
             throw ValidationException::withMessages(['repeats_until' => ['Only an entry that repeats has a last day of repeating: send repeats as well.']]);
         }
 
-        return CalendarEntryRequest::entryOf($valid);
+        return $entry;
     }
 
     /** @return array<string, Type> */
     private static function entryArguments(JsonSchema $schema, bool $creating): array
     {
-        $needed = fn (Type $type): Type => $creating ? $type->required() : $type;
-        $clears = $creating ? '' : ' Null takes it away.';
-        // Null is an answer only where there is something to take away.
-        $clearable = fn (Type $type): Type => $creating ? $type : $type->nullable();
+        $arguments = [];
+        foreach (CalendarEntryInput::fields() as $name => $field) {
+            $needed = in_array($name, ['title', 'start'], true);
+            // Null is an answer only where there is something to take away.
+            $clearable = ! $creating && ! $needed;
+            $type = $schema->string()->description(self::describe($name, $field, $creating));
+            if ($field->choices !== null) {
+                // An enum without null in it refuses null, whatever the type allows.
+                $type->enum([...array_column($field->choices::cases(), 'value'), ...($clearable ? [null] : [])]);
+            }
+            $arguments[self::NAMES[$name] ?? $name] = match (true) {
+                $creating && $needed => $type->required(),
+                $clearable => $type->nullable(),
+                default => $type,
+            };
+        }
 
-        return [
-            'title' => $needed($schema->string())->description('What is planned; at most 200 characters.'),
-            'date' => $needed($schema->string())->description('The day, or the first of several, as YYYY-MM-DD on the site\'s clock.'
-                .($creating ? ' Of an entry that repeats, its first time.' : ' Of an entry that repeats, its first time, which moves all of them. An entry of several days keeps their number unless end_date is sent.')),
-            'end_date' => $clearable($schema->string())->description('The last day of an entry of several days, as YYYY-MM-DD.'.($creating ? ' Omitted, it is the one day.' : ' Null makes it the one day.')),
-            'start_time' => $clearable($schema->string())->description('When it starts, as HH:MM on the site\'s clock'.($creating ? '; omitted, it is the whole day.' : '. Null makes it the whole day.')),
-            'end_time' => $clearable($schema->string())->description('When it ends, as HH:MM, on its last day; past midnight, with the next day as end_date.'.$clears),
-            'place' => $clearable($schema->string())->description('Where; at most 200 characters.'.$clears),
-            'note' => $clearable($schema->string())->description('What else to know; at most 2000 characters.'.$clears),
-            // An enum without null in it refuses null, whatever the type allows.
-            'repeats' => $clearable($schema->string()->enum([...array_column(Repeat::cases(), 'value'), ...($creating ? [] : [null])]))
-                ->description('How it comes back, reckoned from its date; month_day: the same day of each month, or its last; month_weekday: such as the third Wednesday, or the last one where its date is the 29th or later.'.($creating ? ' Omitted, it is once.' : ' Null makes it once.')),
-            'repeats_until' => $clearable($schema->string())->description('The last day it may come back on, as YYYY-MM-DD.'.($creating ? ' Omitted, it has no end.' : ' Null takes the end away.')),
-            'color' => $clearable($schema->string()->enum([...array_column(EntryColor::cases(), 'value'), ...($creating ? [] : [null])]))
-                ->description('Leave it out unless the member or the group uses colors.'.($creating ? ' Omitted, it is that of its group.' : ' Null gives it that of its group.')),
-        ];
+        return $arguments;
+    }
+
+    private static function describe(string $name, InputField $field, bool $creating): string
+    {
+        [$what, $new, $changed] = match ($name) {
+            'title' => ['What is planned; at most '.$field->max.' characters.', '', ''],
+            'start' => ['The day, or the first of several, as YYYY-MM-DD on the site\'s clock.', ' Of an entry that repeats, its first time.', ' Of an entry that repeats, its first time, which moves all of them. An entry of several days keeps their number unless end_date is sent.'],
+            'end' => ['The last day of an entry of several days, as YYYY-MM-DD.', ' Omitted, it is the one day.', ' Null makes it the one day.'],
+            'time' => ['When it starts, as HH:MM on the site\'s clock', '; omitted, it is the whole day.', '. Null makes it the whole day.'],
+            'endTime' => ['When it ends, as HH:MM, on its last day; past midnight, with the next day as end_date.', '', ' Null takes it away.'],
+            'place' => ['Where; at most '.$field->max.' characters.', '', ' Null takes it away.'],
+            'note' => ['What else to know; at most '.$field->max.' characters.', '', ' Null takes it away.'],
+            'repeats' => ['How it comes back, reckoned from its date; month_day: the same day of each month, or its last; month_weekday: such as the third Wednesday, or the last one where its date is the 29th or later.', ' Omitted, it is once.', ' Null makes it once.'],
+            'until' => ['The last day it may come back on, as YYYY-MM-DD.', ' Omitted, it has no end.', ' Null takes the end away.'],
+            'color' => ['Leave it out unless the member or the group uses colors.', ' Omitted, it is that of its group.', ' Null gives it that of its group.'],
+        };
+
+        return $what.($creating ? $new : $changed);
     }
 }
