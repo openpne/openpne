@@ -71,7 +71,7 @@ export interface Chrome {
     /** The choice of the room's notifications beside it, for a member of the room. */
     roomNotify?: boolean;
     width: 'standard' | 'narrow';
-    gap: '4' | '6' | '8';
+    gap: '4' | '8';
     foreground?: boolean;
     context?: { href: string; label: string | ChromeLabel }[];
     /**
@@ -445,7 +445,7 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
     'home/issues': () => ({ mode: 'section', title: HAPPENINGS }),
     'home/year': () => ({ mode: 'section', title: HAPPENINGS }),
     'home/archive': () => ({ mode: 'section', title: HAPPENINGS }),
-    'policy/show': (props) => ({ mode: 'contextual', title: POLICY_TITLES[(props as { kind: PolicyKind }).kind], gap: '6' }),
+    'policy/show': (props) => ({ mode: 'contextual', title: POLICY_TITLES[(props as { kind: PolicyKind }).kind] }),
     'diary/feed': (props) => ({
         mode: 'section',
         title: DIARIES,
@@ -641,11 +641,10 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
     },
     'member/search': (props) => ({
         ...searchTabs(props, 'member', (props as { criteria?: { name?: string } }).criteria?.name ?? ''),
-        gap: '6',
         ...((props as { canInvite?: boolean }).canInvite ? { action: INVITE_MEMBER } : {}),
     }),
     'member/config': () => ({ mode: 'section', title: SETTINGS, gap: '8' }),
-    'upload-file/index': () => ({ mode: 'section', title: FILES, gap: '6' }),
+    'upload-file/index': () => ({ mode: 'section', title: FILES }),
     'notifications/index': () => ({ mode: 'section', title: NOTIFICATIONS }),
 };
 
@@ -654,25 +653,24 @@ const STATIC_CHROME: Record<string, Partial<Chrome>> = {
     'block/remove': { width: 'narrow', form: true },
     'friend/link': { width: 'narrow', form: true },
     'member/invite': { width: 'narrow', form: true, context: [{ href: '/member/search', label: MEMBER_SEARCH }] },
-    'block/list': { gap: '6', context: CONFIG_CONTEXT },
-    'member/avatar': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/edit-profile': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/show': { gap: '6' },
-    'message/edit': { gap: '6', form: true, compose: true, context: MESSAGES_HUB },
+    'block/list': { context: CONFIG_CONTEXT },
+    'member/avatar': { form: true, context: CONFIG_CONTEXT },
+    'member/edit-profile': { form: true, context: CONFIG_CONTEXT },
+    'message/edit': { form: true, compose: true, context: MESSAGES_HUB },
     // Compose although it submits nothing: choosing who to write to is one screen with one job.
-    'message/new': { gap: '6', form: true, compose: true, context: MESSAGES_HUB },
-    'member/config/email': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/password': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/mfa': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/password-help': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/passkeys': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/recovery-codes': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/connect-ai': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/devices': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/notifications': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/withdrawal': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/ai/index': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/ai/show': { gap: '6', form: true, context: CONFIG_CONTEXT },
+    'message/new': { form: true, compose: true, context: MESSAGES_HUB },
+    'member/config/email': { form: true, context: CONFIG_CONTEXT },
+    'member/config/password': { form: true, context: CONFIG_CONTEXT },
+    'member/config/mfa': { form: true, context: CONFIG_CONTEXT },
+    'member/config/password-help': { form: true, context: CONFIG_CONTEXT },
+    'member/config/passkeys': { form: true, context: CONFIG_CONTEXT },
+    'member/config/recovery-codes': { form: true, context: CONFIG_CONTEXT },
+    'member/config/connect-ai': { form: true, context: CONFIG_CONTEXT },
+    'member/config/devices': { form: true, context: CONFIG_CONTEXT },
+    'member/config/notifications': { form: true, context: CONFIG_CONTEXT },
+    'member/config/withdrawal': { form: true, context: CONFIG_CONTEXT },
+    'member/config/ai/index': { form: true, context: CONFIG_CONTEXT },
+    'member/config/ai/show': { form: true, context: CONFIG_CONTEXT },
     'group/show': { foreground: true },
     'group/topic/show': { foreground: true },
     'group/event/show': { foreground: true },

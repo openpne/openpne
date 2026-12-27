@@ -15,6 +15,12 @@ export function derivedIdentityColor(name: string): string {
     return DEEP_PALETTE[hash % DEEP_PALETTE.length] ?? '#2563eb';
 }
 
+/** Deep enough for white text over it. */
 export function coverGradientStops(hex: string): { from: string; to: string } {
     return { from: `${hex}b8`, to: hex };
+}
+
+/** A tint of the card it stands in, for a header that nothing is written on. */
+export function paleCoverGradientStops(hex: string): { from: string; to: string } {
+    return { from: `color-mix(in oklab, ${hex} 22%, var(--card))`, to: `color-mix(in oklab, ${hex} 34%, var(--card))` };
 }

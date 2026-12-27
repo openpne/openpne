@@ -57,7 +57,7 @@ export default function MessageNew() {
             {/* Card-less pill, the shape member search opens with — but no submit control: the list
                 follows the field, so a magnifier would offer to do what has already happened. A form all the
                 same, whose submit puts the phone's keyboard away. */}
-            <form role="search" onSubmit={(e) => e.preventDefault()}>
+            <form role="search" className="py-2" onSubmit={(e) => e.preventDefault()}>
                 <label htmlFor="recipient_search" className="sr-only">
                     {t('%nickname%')}
                 </label>

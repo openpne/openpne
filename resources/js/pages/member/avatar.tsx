@@ -6,7 +6,7 @@ import { InitialBadge } from '@/components/initial-badge';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
-import { headingVariants } from '@/components/ui/heading';
+import {  } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
@@ -52,8 +52,7 @@ export default function MemberAvatar() {
             <Head title={t('Profile and header images')} />
             <Heading variant="page">{t('Profile and header images')}</Heading>
 
-            <Panel bodyClassName="space-y-4">
-                <h2 className={headingVariants({ variant: 'section' })}>{t('Profile image')}</h2>
+            <Panel title={t('Profile image')} bodyClassName="space-y-4">
                 {avatar ? (
                     <img src={avatar.thumbnailUrl} alt={t('Profile image')} className="size-32 rounded-full object-cover" />
                 ) : (
@@ -112,7 +111,7 @@ export default function MemberAvatar() {
 
             <CoverImageSection cover={cover} action="/member/cover" />
 
-            <Panel bodyClassName="space-y-3">
+            <Panel title={t('Badge color')}>
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
@@ -123,8 +122,7 @@ export default function MemberAvatar() {
                         });
                     }}
                 >
-                    <fieldset className="space-y-3">
-                        <legend className={headingVariants({ variant: 'section' })}>{t('Badge color')}</legend>
+                    <fieldset aria-label={t('Badge color')} className="space-y-3">
                         <p className="text-sm text-muted-foreground">{t('Shown in place of your photo when no profile image is set.')}</p>
 
                         {/* The badge as others would see it with the tentative color — visible even

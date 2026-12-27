@@ -113,7 +113,7 @@ export default function MemberInvite({ paused, dayOptions, maxUsesOptions, links
                         />
                     </Field>
 
-                    <Button type="submit" loading={processing} className="w-full">
+                    <Button type="submit" loading={processing}>
                         {t('Send invitation')}
                     </Button>
                 </form>

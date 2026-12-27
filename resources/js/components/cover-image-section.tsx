@@ -3,7 +3,6 @@ import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
-import { headingVariants } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import { HEADER_CROP } from '@/lib/image-crop';
@@ -16,8 +15,7 @@ export function CoverImageSection({ cover, action }: { cover: { thumbnailUrl: st
     const remove = useForm({});
 
     return (
-        <Panel bodyClassName="space-y-4">
-            <h2 className={headingVariants({ variant: 'section' })}>{t('Header image')}</h2>
+        <Panel title={t('Header image')} bodyClassName="space-y-4">
             {cover ? (
                 <img src={cover.thumbnailUrl} alt={t('Header image')} className="aspect-[3/1] w-full rounded-md object-cover" />
             ) : (

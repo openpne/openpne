@@ -68,9 +68,7 @@ export function ProfileHeader({
                     className="aspect-[3/1] w-full object-cover"
                 />
             ) : (
-                <IdentityCover hex={profile.avatarColor ?? derivedIdentityColor(profile.name)} className="aspect-[3/1] w-full">
-                    {null}
-                </IdentityCover>
+                <IdentityCover pale hex={profile.avatarColor ?? derivedIdentityColor(profile.name)} className="aspect-[3/1] w-full" />
             )}
 
             <div className="px-4 pb-4 sm:px-5">

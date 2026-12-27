@@ -225,7 +225,7 @@ export default function ConfigPasskeys({ passkeys, deviceBoundOnly, remakeRecove
                 <Explanation />
 
                 <section className="space-y-3">
-                    <Heading as="h2" variant="section">
+                    <Heading as="h2" variant="section" divided>
                         {t('Your passkeys')}
                     </Heading>
                     {passkeys.length === 0 ? (
