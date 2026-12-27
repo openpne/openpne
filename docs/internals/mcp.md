@@ -445,6 +445,25 @@ connects a client as themselves has them. Both tools say where the member shall 
 call changes nothing. The reason an event takes nobody (over, past its deadline, full) is told, since the event's page
 tells it to the same reader.
 
+## Cards
+
+Some AI clients draw a page of the server's own beside an answer, by the extension
+[MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) (`io.modelcontextprotocol/ui`). `read-poll`, `list-polls`, `read-event`,
+`list-events` and `list-calendar-entries` name such a page, [`PostCard`](../../app/Mcp/Card/PostCard.php), with `#[RendersApp]`. The
+person votes, joins and cancels on it by a press, without asking the AI. A client without the extension answers in words as before.
+
+- **The page holds nothing of the member's**, as a client may fetch it ahead and keep it. It is one file with its script, styles and texts in every
+  language inside ([`post-card.blade.php`](../../resources/views/mcp/post-card.blade.php), `resources/js/mcp-card/`), for the frame it stands in may load nothing.
+  `resources/js/build/mcp-card.ts` builds the script apart from the entries, which share files.
+- **It draws the answer the model got**, and has no way to the site but the client's `tools/call`, with the connection's own token. So a press
+  passes the ability gate, `#[OnlyAsThePerson]`, the counts and the Action like any call. An AI account's card and a read-only one have no buttons.
+- **Where to press goes in `_meta`** ([`CardNote`](../../app/Mcp/Card/CardNote.php)), which is not for the model, with the language, the zone and the time of the answer.
+  It only spares a button that would be refused.
+- **What members wrote becomes text, never markup.** After a press the model is told by `ui/update-model-context` what stands now, in ids and fixed words alone, so that it does not vote
+  again and no post speaks to it by this way.
+- **An answer older than two minutes is asked for again** before it can be pressed, since a conversation opened again draws the old one.
+- **A tool that an AI calls on its way to something else should have no card**, as each call draws one. `read-topic` and `read-talk-messages` report a poll and have none.
+
 ## Search
 
 `search` is the search screen's [`SearchEntries`](../../app/Features/Search/Queries/SearchEntries.php), one kind per call, so

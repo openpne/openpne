@@ -149,7 +149,7 @@ function choice(option: PollAnswer['options'][number], poll: PollAnswer, vote: (
     const share = el('span', 'share');
     share.style.width = `${poll.voterCount === 0 ? 0 : (option.count / poll.voterCount) * 100}%`;
     const voters = option.voters ?? [];
-    const names = voters.slice(0, NAMES).map((voter) => voter.name).join(', ') + (voters.length > NAMES ? ` ${morePhrase(t, voters.length - NAMES)}` : '');
+    const names = voters.slice(0, NAMES).map((voter) => voter.name).join(language() === 'ja' ? '、' : ', ') + (voters.length > NAMES ? ` ${morePhrase(t, voters.length - NAMES)}` : '');
     const inside: Child[] = [
         share,
         (vote !== null || option.mine) && el('span', 'mark', option.mine && tick()),
@@ -209,7 +209,7 @@ function drawEvent(item: Item, event: EventAnswer, waitingSlotId: number | null 
             asking && button(t('Cancel participation'), '', cancel),
             asking && button(t('Stay in the event'), '', () => drawEvent(item, event, waitingSlotId)),
             !asking && may && event.participating && button(t('Cancel participation'), '', () => drawEvent(item, event, waitingSlotId, true)),
-            may && slotsUnread && !event.participating && button(t('Details'), 'go', () => void openEvent(item, event.eventId)),
+            may && slotsUnread && !event.participating && button(t('Choose a slot'), 'go', () => void openEvent(item, event.eventId)),
             may && slots.length === 0 && !slotsUnread && !event.participating && !isFull && !isWaiting && button(t('Participate'), 'go', () => void set({ participating: true })),
             may && isFull && !event.participating && !isWaiting && event.waitingList && button(t('Join the waiting list'), '', () => void set({ participating: true, wait_if_full: true })),
             may && isWaiting && slots.length === 0 && button(t('Leave the waiting list'), '', cancel),

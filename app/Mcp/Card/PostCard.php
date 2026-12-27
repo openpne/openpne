@@ -40,6 +40,7 @@ class PostCard extends AppResource
         'Cancel participation',
         'Cancel your participation in this event?',
         'Change to this slot',
+        'Choose a slot',
         'Choose a slot.',
         'Choose as many as you like',
         'Choose one',
