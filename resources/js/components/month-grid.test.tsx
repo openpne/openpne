@@ -47,7 +47,9 @@ test('a month with a count is a link named by it, and a month without is not a l
 
     expect(september.getAttribute('href')).toBe('/somewhere/2026/9');
     expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(screen.getByText('August 2026').parentElement?.tagName).toBe('SPAN');
+    // Nor does it say anything.
+    expect(screen.queryByText('August 2026')).toBeNull();
+    expect(screen.getByText('Aug').closest('[aria-hidden]')).not.toBeNull();
 });
 
 /** A plain space collapses to no line at all, and the label of an empty month then sits lower than its neighbours'. */
@@ -56,7 +58,7 @@ test('an empty month still holds the line its count would stand on', () => {
 
     const lines = (cell: Element | null | undefined): (string | null)[] => Array.from(cell?.children ?? []).map((line) => line.textContent);
 
-    expect(lines(screen.getByText('August 2026').nextElementSibling)).toEqual(['Aug', '\u00a0']);
+    expect(lines(screen.getByText('Aug').parentElement)).toEqual(['Aug', '\u00a0']);
     expect(lines(screen.getByRole('link', { name: 'September 2026, 3 things' }))).toEqual(['Sep', '3']);
 });
 

@@ -83,7 +83,7 @@ Try it with `--dry-run` first, which only counts them. Without `--days` it delet
 **One user runs everything**: PHP for the web server, every `php artisan` command, cron and the
 queue worker. A command run as someone else, `root` included, leaves files in `storage/` that the
 site cannot write to afterwards, and the next request that needs one answers with a 500
-(`sudo chown -R <site user>: /srv/openpne` puts that right).
+(`sudo chown -R <site user>:<its group> /srv/openpne` puts that right).
 
 That user owns one directory, with the release in a directory of its own inside:
 
@@ -849,8 +849,7 @@ the role, in the admin panel's member list or with `php artisan openpne:admin:gr
 Go through [Keep the site safe](#keep-the-site-safe) before the first members come. If an AI helped on the server,
 [take its access away](ai-help-without-members-data.md#installing) first: from then on it could read what members write.
 
-- **When something does not work**, `php artisan openpne:check` says what the site lacks. To ask an AI, or anyone else, give them the output of
-  `php artisan openpne:report` instead, which leaves out what members wrote and the site's addresses; a log does not.
+- **When something does not work**, see [When something goes wrong](#when-something-goes-wrong).
 
 - **A member who can use neither their password nor their mailbox** cannot reset the password by mail.
   Once you are sure who is asking, `php artisan openpne:member:change-email <id or current address> <new address>`
@@ -885,6 +884,37 @@ Go through [Keep the site safe](#keep-the-site-safe) before the first members co
   from an archive brings a new one, and [updating.md](updating.md) closes it again.
 - `storage/` and `.env` can live outside the release's directory as well
   ([runtime.md](internals/runtime.md)); an update then carries neither.
+
+## When something goes wrong
+
+Start with `php artisan openpne:check`, as the site user. It tries the disk, the database, the mail server and the pages, and says what to
+do about each thing it finds. The error behind a page that fails is in `storage/logs/laravel-<date>.log`; where nothing is written there, in the
+log of the web server or of PHP-FPM. To ask an AI, or anyone else, give them the output of `php artisan openpne:report`, which leaves out what
+members wrote; a log does not. `.env` holds keys and passwords, so do not print the whole of it where others read along.
+
+- **Every page fails after `.env` was edited**: a value with a space in it needs quotes (`APP_NAME="Our site"`), and the site user has to be
+  able to read the file. Do not make a new `APP_KEY`: the second factors of members cannot be read with another one.
+- **Every page answers 400**: the address in the browser is not the one in `APP_URL`. When the site moves to another address, change `APP_URL`,
+  run `php artisan optimize` again if the site uses it, and restart the queue worker. Passkeys belong to the old address, so members
+  sign in with a password and add a new one.
+- **Only the front page opens, and the others answer 404**: the web server does not hand addresses to `index.php`. With Apache, that takes
+  `public/.htaccess` and `AllowOverride All`; with nginx, the `try_files` line of [step 4](#4-serve-it).
+- **502**: PHP-FPM does not run, or listens on another socket than the web server asks (`systemctl status php8.5-fpm`).
+- **Nobody can sign in, and the login page comes back**: `SESSION_DOMAIN` in `.env` is another site's. Leave it out.
+- **The site can be read but takes nothing, or fails since work on the server**: files belong to another user, or the disk is full.
+  [One user runs everything](#the-site-user-and-its-directory) says how to give them back; `df -h` and `df -i` show the disk.
+- **Large pictures are refused**: one of the limits of [step 4](#4-serve-it), of which the web server's is separate from PHP's, or
+  `max_allowed_packet` of MySQL or MariaDB, which has to be larger than the largest file.
+- **Pictures show as broken**: `php artisan openpne:image-cache rebuild` draws the smaller copies again.
+- **Mail does not arrive**: the check signs in to the mail server and says what it answers. What failed on the way is listed by
+  `php artisan queue:failed`. Once the cause is gone, `php artisan queue:flush --hours=168` drops what is older than a
+  week, and then `php artisan queue:retry all` sends the rest again. A link for a new password in it may have ended by then, and the member asks
+  for another. After a change to the `MAIL_` lines, restart the queue worker.
+- **Nothing is sent at all, notifications included**: the queue worker does not run (`systemctl status openpne-worker`, and
+  `journalctl -u openpne-worker` for the reason).
+- **The database refuses the site**: a password that was changed on the server is changed in `.env` too, and in the file a backup reads it from.
+- **SQLite says that the database is locked, or malformed**: `fuser -v <the database file>` names the program that keeps it locked. For a damaged file,
+  keep a copy of it as it is, then [put back a backup](#restoring-a-backup).
 
 ## Restoring a backup
 

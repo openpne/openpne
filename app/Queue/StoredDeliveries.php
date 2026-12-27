@@ -65,6 +65,22 @@ final class StoredDeliveries
 
     private const BACKOFF_SECONDS = 60;
 
+    /**
+     * How long a request goes on sending where the member waits for it ({@see holdsTheAnswer()}): what it stored itself, well
+     * under the 30 or 40 seconds after which such a host stops it, and what others left.
+     */
+    private const HELD_SECONDS = 15;
+
+    private const HELD_SECONDS_FOR_OTHERS = 3;
+
+    /** On the request: when it began to send. */
+    private const BEGAN = 'deliveries_began';
+
+    /** On the request: that it sent the one delivery that goes after its time. */
+    private const ENDED = 'deliveries_ended';
+
+    private int $heldSeconds = self::HELD_SECONDS;
+
     /** Whether the job asks another server for something, and so may take as long as that one likes. */
     public static function takes(mixed $job): bool
     {
@@ -127,7 +143,7 @@ final class StoredDeliveries
     private function empty(string $lane, array $queues): void
     {
         // Again when something came between the last look and the lock's release: its own process found the lock taken.
-        while ($this->isWaiting([$lane => $queues]) && $this->work($lane, $queues));
+        while (($queues = $this->stillSent($queues)) !== [] && $this->isWaiting([$lane => $queues]) && $this->work($lane, $queues));
     }
 
     /**
@@ -142,6 +158,9 @@ final class StoredDeliveries
             return false;
         }
 
+        if (! request()->attributes->has(self::BEGAN)) {
+            request()->attributes->set(self::BEGAN, now());
+        }
         $renewed = time();
         $stored = null;
         $options = new WorkerOptions(backoff: self::BACKOFF_SECONDS, maxTries: self::TRIES);
@@ -156,7 +175,8 @@ final class StoredDeliveries
                     $renewed = time();
                 }
 
-                $job = $this->next($queues);
+                $isLast = $this->isTimeUp();
+                $job = $this->next($this->stillSent($queues));
                 if ($job === null) {
                     return true;
                 }
@@ -171,6 +191,10 @@ final class StoredDeliveries
                 // Reported here; the worker has put the job back for another try by the time it throws. Not as `database`: after
                 // a job of any other connection the framework runs what is deferred, and this runs among that itself.
                 rescue(fn () => app('queue.worker')->process('deferred', $job, $options));
+
+                if ($isLast) {
+                    request()->attributes->set(self::ENDED, true);
+                }
             }
 
             return false;
@@ -182,7 +206,7 @@ final class StoredDeliveries
     /**
      * Asked for each time: the push of a later post goes ahead of the mails of an earlier one.
      *
-     * @param  non-empty-list<string>  $queues
+     * @param  list<string>  $queues
      */
     private function next(array $queues): ?Job
     {
@@ -201,11 +225,46 @@ final class StoredDeliveries
      */
     public function resume(): void
     {
+        $this->heldSeconds = self::HELD_SECONDS_FOR_OTHERS;
         // One question for both, as every request asks it.
         if ($this->isWaiting([self::CALLS => self::LANES[self::CALLS], self::DELIVERIES => self::LANES[self::DELIVERIES]])) {
             $this->sendUrgent();
             $this->empty(self::DELIVERIES, self::LANES[self::DELIVERIES]);
         }
+    }
+
+    /**
+     * PHP run as FastCGI by the web server itself (Apache's mod_fcgid), not by PHP-FPM or LiteSpeed: it has no way to
+     * end the answer before the process is done, and the server keeps a short one back until then, its length declared or not.
+     */
+    private static function holdsTheAnswer(): bool
+    {
+        return request()->server('FCGI_ROLE') !== null
+            && ! function_exists('fastcgi_finish_request')
+            && ! function_exists('litespeed_finish_request');
+    }
+
+    private function isTimeUp(): bool
+    {
+        $began = request()->attributes->get(self::BEGAN);
+
+        return $began !== null && self::holdsTheAnswer() && $began->diffInSeconds(now()) >= $this->heldSeconds;
+    }
+
+    /**
+     * Once the time of a request that the member waits for is up, one that goes to one member still does: whoever asked for a
+     * password reset during the last delivery found the lock taken, and no other request may come. Not more, as they can be many too.
+     *
+     * @param  list<string>  $queues
+     * @return list<string>
+     */
+    private function stillSent(array $queues): array
+    {
+        return match (true) {
+            request()->attributes->has(self::ENDED) => [],
+            $this->isTimeUp() => array_values(array_intersect($queues, [self::SINGLES])),
+            default => $queues,
+        };
     }
 
     /**

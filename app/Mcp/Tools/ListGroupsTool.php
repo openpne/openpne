@@ -29,7 +29,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 /** The site's group search with no word in it, or one member's list of groups, so it tells no more than those screens do. */
 #[Name('list-groups')]
 #[Title('List groups')]
-#[Description('Every group of the site, the newest first, one page at a time. The lists of topics, events and talk rooms cover only the groups you have joined unless you name one; here you find the others. readable says whether you may read a group\'s topics, events and talk, joined or not: hand its groupId to list-topics, list-events (sort=active for past ones too) and read-talk-messages. To find a group by its name, search is quicker. With member_id, the groups that member is in. read-group has the whole description and who runs it.')]
+#[Description('Every group of the site, the newest first, joined or not. readable says whether you may read its topics, events and talk: hand its groupId to list-topics, list-events and read-talk-messages. To find a group by its name, search is quicker. read-group has the whole description and who runs it.')]
 #[IsReadOnly]
 #[Spends(MemberBudget::Search)]
 #[AsMember]

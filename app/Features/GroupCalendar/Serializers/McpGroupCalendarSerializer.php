@@ -28,7 +28,7 @@ final class McpGroupCalendarSerializer
      * @param  array<int, list<string>>  $days  by the entry's id
      * @param  Collection<int, GroupEvent>  $events
      * @param  array<int, 'in'|'waiting'>  $parts  {@see OwnEventParts}
-     * @return array{from: string, to: string, today: string, timezone: string, entries: list<array<string, mixed>>, events: list<array<string, mixed>>}
+     * @return array{from: string, to: string, today: string, note: string|null, timezone: string, entries: list<array<string, mixed>>, events: list<array<string, mixed>>}
      */
     public static function window(CalendarWindow $window, Collection $entries, array $days, Collection $events, array $parts): array
     {
@@ -36,6 +36,7 @@ final class McpGroupCalendarSerializer
             'from' => $window->from->format('Y-m-d'),
             'to' => $window->to->format('Y-m-d'),
             'today' => now()->format('Y-m-d'),
+            'note' => $window->to->lessThan(now()->startOfDay()) ? 'These days are over: today is '.now()->format('Y-m-d').'. If the coming ones were meant, read those.' : null,
             'timezone' => config('app.timezone'),
             'entries' => $entries->toBase()
                 ->map(fn (GroupCalendarEntry $entry): array => [
@@ -110,6 +111,7 @@ final class McpGroupCalendarSerializer
             'from' => $schema->string()->required(),
             'to' => $schema->string()->required(),
             'today' => $schema->string()->required()->description('The day it is on the site\'s clock.'),
+            'note' => $schema->string()->nullable()->required()->description('Where all of these days are over: that they are.'),
             'timezone' => $schema->string()->required()->description('The zone the days and times are in.'),
             'entries' => $schema->array()->required()->description('By the first of the days they begin on.')->items($schema->object([
                 ...self::lineSchema($schema),

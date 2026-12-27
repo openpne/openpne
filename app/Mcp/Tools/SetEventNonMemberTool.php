@@ -29,7 +29,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('set-event-non-member')]
 #[Title('Sign up someone without an account')]
-#[Description('For an event you may edit: sign up somebody who has no account here, by name, or take them off. They count as taking part and take a place of the capacity; a full event or slot refuses them, and they cannot wait. Only those who may edit the event see the name, and it goes with the event, so write no more than tells them apart: no address or telephone number. A member joins by themselves and is not added here. read-event lists who is there in nonMembers. Naming another slot for one who is there moves them. Asking for what already stands changes nothing.')]
+#[Description('For an event you may edit: sign up somebody who has no account here, by name, or take them off. They take a place of the capacity and cannot wait for one. Only those who may edit the event see the name; write no more than tells them apart: no address or telephone number. A member joins by themselves and is not added here. read-event lists who is there in nonMembers. Naming another slot for one who is there moves them.')]
 #[IsIdempotent]
 #[IsDestructive(false)]
 #[Writes]

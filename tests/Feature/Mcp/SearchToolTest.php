@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature\Mcp;
 
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Search\Data\SearchPage;
+use App\Features\Search\Queries\SearchEntries;
+use App\Features\Search\SearchKind;
+use App\Features\Search\Serializers\McpSearchSerializer;
 use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\SearchTool;
@@ -18,6 +22,7 @@ use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Feature;
+use App\Support\Stream\StreamCursor;
 use App\Support\Visibility;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\Fluent\AssertableJson;
@@ -108,6 +113,44 @@ class SearchToolTest extends McpTestCase
         // One that does not reach the messages is not told of them.
         Sanctum::actingAs($this->me, array_values(array_diff(McpAbilities::granted(readOnly: true), [McpAbilities::MESSAGES])));
         $foundIn(['talk']);
+    }
+
+    public function test_an_answer_with_nothing_in_it_says_what_to_do_next(): void
+    {
+        $this->say($this->group, $this->other, 'By the harbour');
+        $next = fn (?string $words, string $kind, string $keyword) => $this->search($kind, $keyword)->assertOk()->assertStructuredContent(fn (AssertableJson $json) => $json->where('tryNext', $words)->etc());
+
+        $next('Do not answer yet. Call search again with kind=talk.', 'diary', 'harbour');
+        $next('Nothing was found that has all of these words. Try one of them alone, or another word.', 'talk', 'ferry lighthouse');
+        $next('Do not answer yet. Nothing was found that has all of these words. Call search again with one of them: keyword=harbour with kind=talk.', 'diary', 'Harbour lighthouse harbour');
+        $this->say($this->group, $this->other, 'The lamp is out');
+        Diary::factory()->create(['member_id' => $this->other->getKey(), 'visibility' => Visibility::Members, 'body' => 'harbour']);
+        $next('Do not answer yet. Nothing was found that has all of these words. Call search again with one of them: keyword=lamp with kind=talk; keyword=harbour with kind=diary or talk.', 'diary', 'harbour lamp');
+        $next('Try a shorter or another word. Comments, replies, polls and the talk of groups you have not joined are not searched.', 'talk', 'lighthouse');
+        $next(null, 'talk', 'harbour');
+        // A kind this connection does not reach is not named for one word either.
+        $message = DirectMessage::factory()->create(['sender_id' => $this->other->getKey(), 'subject' => null, 'body' => 'anchor']);
+        DirectMessageRecipient::factory()->create(['direct_message_id' => $message->getKey(), 'recipient_id' => $this->me->getKey()]);
+        Sanctum::actingAs($this->me, array_values(array_diff(McpAbilities::granted(readOnly: true), [McpAbilities::MESSAGES])));
+        $next('Nothing was found that has all of these words. Try one of them alone, or another word.', 'diary', 'anchor ferry');
+    }
+
+    /** Told to try another word there, an AI would give up the one that finds the post. */
+    public function test_an_empty_part_of_the_posts_says_to_read_on(): void
+    {
+        $old = Diary::factory()->create(['member_id' => $this->other->getKey(), 'body' => 'harbour', 'created_at' => now()->subYear()]);
+        Diary::factory()->count(3)->create(['member_id' => $this->other->getKey(), 'body' => 'hill', 'created_at' => now()->subDay()]);
+        $read = fn (?StreamCursor $before): SearchPage => app(SearchEntries::class)($this->me, SearchKind::Diary, ['harbour'], $before, window: 2);
+        $next = fn (SearchPage $page, array $foundIn, bool $first): ?string => McpSearchSerializer::results(SearchKind::Diary, $page, $this->me, ['harbour'], $foundIn, $first)['tryNext'];
+
+        $page = $read(null);
+        $this->assertSame('Older posts have not been looked at yet: search again with the same words and this cursor.', $next($page, [], true));
+        $this->assertSame('Older posts have not been looked at yet: search again with the same words and this cursor. Or with kind=talk, which has them.', $next($page, [SearchKind::Talk], true));
+        $this->assertStringStartsWith('Older posts', (string) $next($page, [], false));
+
+        $found = $read($page->next);
+        $this->assertSame([$old->getKey()], $found->rows->modelKeys());
+        $this->assertNull($next($found, [], false));
     }
 
     public function test_an_author_who_blocks_the_member_is_not_found(): void

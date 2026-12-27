@@ -33,7 +33,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('post-topic')]
 #[Title('Start a topic')]
-#[Description('Start a topic on the board of a group you belong to, as you. The group\'s members are notified. Some groups let only their administrator start one. A stretch of the group\'s talk can be kept this way: write it up and name its first and last message, and the topic and the talk then link to each other. Keep what others said in talk to a topic of the same group, whose readers are the same.')]
+#[Description('Start a topic on the board of a group you belong to, as you. The group\'s members are notified. Some groups let only their administrator start one. A stretch of the group\'s talk can be kept this way: write it up, in the same group, and name its first and last message.')]
 #[Writes]
 #[WritesOnce]
 #[Spends(MemberBudget::Posting)]
@@ -132,8 +132,8 @@ class PostTopicTool extends GroupTopicTool
             'body' => $schema->string()->required()->description('What it opens with.'),
             'format' => $schema->string()->enum([BodyFormat::Plain->value, BodyFormat::Markdown->value])->default(BodyFormat::Plain->value)
                 ->description('How the body is read: plain leaves it as typed, markdown renders it.'),
-            'first_talk_message_id' => $schema->integer()->min(1)->description('The first message of the talk it was made from, by its id in read-talk-messages; the topic links to it. Goes with last_talk_message_id. Only while the site has talk.'),
-            'last_talk_message_id' => $schema->integer()->min(1)->description('The last one, which then names the topic; the same id for a single message.'),
+            'first_talk_message_id' => $schema->integer()->min(1)->description('The first message of the talk it was made from, by its id in read-talk-messages. Goes with last_talk_message_id.'),
+            'last_talk_message_id' => $schema->integer()->min(1)->description('The last one; the same id for a single message.'),
         ];
     }
 

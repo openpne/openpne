@@ -9,15 +9,20 @@ use App\Database\DatabaseServer;
 use App\Models\Member;
 use App\SiteCheck\BackupTools;
 use App\SiteCheck\BeforeInstallCheck;
+use App\SiteCheck\DatabaseHealth;
+use App\SiteCheck\FetchedPage;
 use App\SiteCheck\PhpCommand;
 use App\SiteCheck\SettingsCheck;
 use App\SiteCheck\SiteLayout;
 use App\SiteCheck\SqliteSupport;
 use App\SiteCheck\WebCheck;
 use App\Support\Feature;
+use App\Support\SchedulerMark;
 use App\Support\SnsSettingKey;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\MaintenanceMode;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Filesystem\LockableFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,9 +33,14 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Passport\Passport;
+use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionMethod;
 use RuntimeException;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Process\Process as SymfonyProcess;
 use Tests\Concerns\FakesDatabaseServer;
 use Tests\TestCase;
@@ -67,6 +77,8 @@ class CheckCommandTest extends TestCase
 
         $this->connection = (string) config('database.default');
         $this->path = getenv('PATH');
+        mkdir($base.'/public/build');
+        file_put_contents($base.'/public/build/manifest.json', '{}');
         $this->tool('mysqldump');
         symlink(PHP_BINARY, $base.'/tools/php');
         putenv('PATH='.$base.'/tools');
@@ -78,7 +90,8 @@ class CheckCommandTest extends TestCase
             'app.env' => 'production',
             'app.debug' => false,
             'app.url' => self::URL,
-            'mail.default' => 'smtp',
+            // Not SMTP, whose server the check signs in to.
+            'mail.default' => 'sendmail',
             'trustedproxy.proxies' => [],
         ]);
     }
@@ -116,7 +129,7 @@ class CheckCommandTest extends TestCase
     public function test_a_directory_that_cannot_be_written_fails_and_the_parent_counts_only_before_install(): void
     {
         $this->skipUnlessModeBitsBind();
-        rmdir($this->layout->storage.'/logs');
+        chmod($this->layout->storage.'/logs', 0o555);
         chmod($this->layout->parent(), 0o555);
 
         try {
@@ -265,6 +278,214 @@ class CheckCommandTest extends TestCase
             ->assertFailed();
     }
 
+    public function test_an_env_this_account_cannot_read_is_the_only_thing_said_of_the_settings(): void
+    {
+        $this->skipUnlessModeBitsBind();
+        $this->installEnv();
+        $this->app->instance('config_loaded_from_cache', false);
+        chmod($this->layout->envFile, 0);
+        $this->fakeHost();
+
+        $output = $this->runCheck([]);
+        $this->assertStringContainsString('[FAIL] This account cannot read '.$this->layout->envFile, $output);
+        $this->assertStringContainsString('Do not make a new APP_KEY', $output);
+        $this->assertStringContainsString('[ ?? ] Not checked: this account cannot read .env.', $output);
+        $this->assertStringNotContainsString('key:generate', $output);
+        $this->assertStringNotContainsString('APP_URL', $output);
+        Http::assertNothingSent();
+    }
+
+    public function test_a_directory_left_out_of_a_copy_is_said_to_be_missing(): void
+    {
+        rmdir($this->layout->storage.'/framework/sessions');
+
+        $this->artisan('openpne:check', ['--only' => 'before', '--lang' => 'en'])
+            ->expectsOutputToContain('[FAIL] These directories are missing: storage/framework/sessions. Make them in '.$this->layout->base)
+            ->doesntExpectOutputToContain('cannot be written to')
+            ->assertFailed();
+    }
+
+    public function test_files_another_user_left_in_storage_fail(): void
+    {
+        $this->skipUnlessModeBitsBind();
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        $log = $this->layout->storage.'/logs/laravel.log';
+        file_put_contents($log, '');
+        $this->assertStringNotContainsString('cannot write to', $this->runCheck(['--only' => 'installed']));
+
+        chmod($log, 0o400);
+        $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
+            ->expectsOutputToContain('[FAIL] Files or directories in storage/ that this account cannot write to: 1, the first of them in '.dirname($log).'.')
+            ->assertFailed();
+    }
+
+    public function test_a_scheduler_that_once_ran_and_stopped_warns(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        $check = fn () => $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en']);
+        $check()->doesntExpectOutputToContain('The scheduler has')->assertSuccessful();
+
+        $this->app->useStoragePath($this->layout->storage);
+        event(new CommandStarting('schedule:run', new ArrayInput([]), new NullOutput));
+        $check()->expectsOutputToContain('[ OK ] The scheduler has run within a day.')->assertSuccessful();
+
+        touch(SchedulerMark::path($this->layout->storage), time() - 3 * 86_400 - 60);
+        $check()->expectsOutputToContain('[WARN] The scheduler has not run for 3 days or more')->assertSuccessful();
+    }
+
+    public function test_a_session_domain_that_is_not_the_site_s_fails(): void
+    {
+        $this->installEnv();
+        foreach ([null, '', 'sns.example.com', '.example.com', 'EXAMPLE.com'] as $domain) {
+            config(['session.domain' => $domain]);
+            $this->assertStringNotContainsString('SESSION_DOMAIN', $this->runCheck(['--only' => 'installed']));
+        }
+        foreach (['example.net', '.old.example.com', 'ns.example.com'] as $domain) {
+            config(['session.domain' => $domain]);
+            $this->assertStringContainsString('[FAIL] SESSION_DOMAIN is not the host name', $this->runCheck(['--only' => 'installed']));
+        }
+    }
+
+    public function test_a_log_that_does_not_exist_warns(): void
+    {
+        $this->installEnv();
+        config(['logging.default' => 'stack', 'logging.channels.stack.channels' => ['daily', 'dayly']]);
+        $this->assertStringContainsString('names a log there is none of (dayly)', $this->runCheck(['--only' => 'installed']));
+
+        config(['logging.channels.stack.channels' => ['daily', 'stderr']]);
+        $this->assertStringNotContainsString('LOG_STACK', $this->runCheck(['--only' => 'installed']));
+
+        config(['logging.default' => null]);
+        $this->assertStringNotContainsString('LOG_STACK', $this->runCheck(['--only' => 'installed']));
+    }
+
+    public function test_a_site_without_its_key_is_told_so_and_nothing_else_is_lost(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        Member::factory()->create()->forceFill(['two_factor_secret' => encrypt('secret')])->save();
+        config(['app.key' => '']);
+
+        $output = $this->runCheck(['--only' => 'installed']);
+        $this->assertStringContainsString('[FAIL] APP_KEY is empty.', $output);
+        $this->assertStringContainsString('A site that has members needs the key it had', $output);
+        $this->assertStringNotContainsString('could not be read', $output);
+    }
+
+    public function test_a_database_that_is_down_is_not_laid_on_the_mail_server(): void
+    {
+        $this->installEnv();
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp' => ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 1], 'mail.from.address' => null]);
+        $this->useUnreachableMysql('x');
+        config(['cache.default' => 'array']);
+
+        $this->assertStringContainsString('[FAIL] The mail server does not take mail from this site: Connection could not be', $this->runCheck(['--only' => 'installed']));
+    }
+
+    public function test_redis_that_does_not_answer_is_named_by_the_settings_that_ask_for_it(): void
+    {
+        $this->installEnv();
+        $nobody = ['host' => '127.0.0.1', 'port' => 1, 'database' => '0'];
+        config(['cache.default' => 'redis', 'queue.default' => 'redis', 'database.redis.default' => $nobody, 'database.redis.cache' => $nobody]);
+
+        $this->assertStringContainsString('[FAIL] .env asks for Redis (CACHE_STORE, QUEUE_CONNECTION), ', $this->runCheck(['--only' => 'installed']));
+    }
+
+    public function test_jobs_that_failed_this_week_warn(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        $job = ['connection' => 'database', 'queue' => 'default', 'payload' => '{}', 'exception' => ''];
+        DB::table('failed_jobs')->insert([...$job, 'uuid' => 'a', 'failed_at' => now()->subDays(8)]);
+        $check = fn () => $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en']);
+        $check()->doesntExpectOutputToContain('Jobs that failed')->assertSuccessful();
+
+        DB::table('failed_jobs')->insert([...$job, 'uuid' => 'b', 'failed_at' => now()->subDay()]);
+        $check()->expectsOutputToContain('[WARN] Jobs that failed in the last 7 days, mails among them: 1.')->assertSuccessful();
+    }
+
+    public function test_the_mail_server_is_signed_in_to(): void
+    {
+        $this->installEnv();
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp' => ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 1, 'username' => 'mail-user', 'password' => 'sentinel-Pa55word']]);
+
+        $output = $this->runCheck(['--only' => 'installed']);
+        $this->assertStringContainsString('[FAIL] The mail server does not take mail from this site: Connection could not be established', $output);
+        $this->assertStringNotContainsString('sentinel-Pa55word', $output);
+    }
+
+    public function test_a_table_that_is_gone_fails_though_every_migration_has_run(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        $builder = $this->createPartialMock(DB::connection()->getSchemaBuilder()::class, ['hasTable']);
+        $builder->method('hasTable')->willReturnCallback(fn (string $table): bool => $table !== 'diary_comments');
+        Schema::swap($builder);
+
+        $this->assertSame(['list' => 'diary_comments'], (new DatabaseHealth)->tables()?->replace);
+    }
+
+    public function test_a_database_server_that_takes_less_than_a_file_at_once_warns(): void
+    {
+        config(['openpne.images.max_upload_kilobytes' => 5120, 'openpne.files.max_upload_kilobytes' => 10240]);
+
+        $this->assertSame(['value' => '1M', 'needed' => '11M'], DatabaseHealth::packetOf(1024 ** 2)?->replace);
+        $this->assertSame('10M', DatabaseHealth::packetOf(10 * 1024 ** 2)?->replace['value'], 'the row holds more than the file');
+        $this->assertNull(DatabaseHealth::packetOf(16 * 1024 ** 2));
+        $this->assertNull((new DatabaseHealth)->packet());
+    }
+
+    public function test_an_app_key_that_does_not_open_the_second_factors_fails(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        $member = Member::factory()->create();
+        $member->forceFill(['two_factor_secret' => encrypt('secret')])->save();
+        $check = fn () => $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en']);
+        $check()->doesntExpectOutputToContain('second factors')->assertSuccessful();
+
+        $member->forceFill(['two_factor_secret' => (new Encrypter(random_bytes(32), 'AES-256-CBC'))->encrypt('secret')])->save();
+        $check()->expectsOutputToContain('[FAIL] APP_KEY is not the one that members\' second factors were encrypted with')->assertFailed();
+    }
+
+    public function test_a_sqlite_file_that_is_locked_or_damaged_fails(): void
+    {
+        $file = $this->root.'/database.sqlite';
+        $open = fn (): PDO => new PDO('sqlite:'.$file);
+        $other = $open();
+        $other->exec('create table cache (key text primary key, value text, expiration integer)');
+        $other->exec("insert into cache values ('a', '', 0), ('b', '', 0)");
+        config(['database.connections.check_sqlite' => ['driver' => 'sqlite', 'database' => $file, 'prefix' => '', 'busy_timeout' => 200], 'database.default' => 'check_sqlite']);
+        $health = new DatabaseHealth;
+
+        $this->assertSame('db_whole', $health->whole()?->message);
+        $this->assertSame('db_writes', $health->writes()?->message);
+        $this->assertSame(2, DB::table('cache')->count());
+
+        $other->exec('begin immediate');
+        $this->assertSame('db_locked', $health->writes()?->message);
+        $other->exec('rollback');
+        $other->exec('begin exclusive');
+        $this->assertSame('db_locked', $health->whole()?->message);
+        $other->exec('rollback');
+
+        // An index made to leave a row out, and then declared as one that leaves none.
+        $other->exec("create index by_value on cache (expiration) where key <> 'a'");
+        $other->exec('pragma writable_schema = on');
+        $other->exec("update sqlite_master set sql = 'create index by_value on cache (expiration)' where name = 'by_value'");
+        DB::purge('check_sqlite');
+        $this->assertSame('db_index_damaged', $health->whole()?->message);
+
+        $handle = fopen($file, 'r+');
+        fseek($handle, 4096);
+        fwrite($handle, str_repeat('x', 4096));
+        fclose($handle);
+        DB::purge('check_sqlite');
+        $this->assertSame('db_damaged', $health->whole()?->message);
+    }
+
     public function test_a_site_left_in_maintenance_mode_warns(): void
     {
         $this->installEnv();
@@ -373,7 +594,7 @@ class CheckCommandTest extends TestCase
         $this->installEnv();
         config(['app.key' => '']);
         $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
-            ->expectsOutputToContain('APP_KEY is empty: '.$php.' artisan key:generate')
+            ->expectsOutputToContain('For a new site: '.$php.' artisan key:generate')
             ->expectsOutputToContain('The initial data is missing: '.$php.' artisan openpne:install')
             ->expectsOutputToContain($this->sqlite() ? 'The database is backed up with '.$php.' artisan openpne:backup-sqlite.' : '[ OK ] The database is backed up with')
             ->assertFailed();
@@ -626,7 +847,7 @@ class CheckCommandTest extends TestCase
 
         $output = $this->runCheck(['--only' => 'installed']);
 
-        $this->assertStringContainsString('[FAIL] The database does not answer:', $output);
+        $this->assertStringContainsString('[FAIL] The database server is not reached:', $output);
         $this->assertStringNotContainsString('sentinel-Pa55word', $output);
     }
 
@@ -696,7 +917,7 @@ class CheckCommandTest extends TestCase
 
         $output = $this->runCheck(['--only' => 'installed']);
 
-        $this->assertStringContainsString('[FAIL] The database does not answer:', $output);
+        $this->assertStringContainsString('[FAIL] The database server is not reached:', $output);
         $this->assertStringContainsString('[FAIL] The database server is MariaDB 10.6.28', $output);
     }
 
@@ -837,6 +1058,50 @@ class CheckCommandTest extends TestCase
         Http::assertNotSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://www.'));
     }
 
+    public function test_what_stands_between_the_web_server_and_the_pages_is_named(): void
+    {
+        $this->installEnv();
+        $cases = [
+            '[FAIL] /up answers 502: the web server gets no answer from PHP.' => ['up' => [502, '']],
+            '[FAIL] /up answers 404: '.$this->layout->public.'/.htaccess is missing' => ['up' => [404, '']],
+            '[FAIL] The login page answers 500' => ['login' => [500, '']],
+            '[FAIL] The login page comes back empty.' => ['login' => [200, "\n"]],
+            '[WARN] The web server refuses to take 11M at once (413)' => ['large' => 413],
+            '[ OK ] The login page opens.' => ['large' => 403],
+        ];
+        foreach ($cases as $words => $host) {
+            $this->fakeHost($host);
+            $this->assertStringContainsString($words, $this->runCheck(['--only' => 'web']));
+        }
+
+        touch($this->layout->public.'/.htaccess');
+        $this->fakeHost(['up' => [404, '']]);
+        $this->assertStringContainsString('the web server does not apply the rules in ', $this->runCheck(['--only' => 'web']));
+
+        unlink($this->layout->public.'/build/manifest.json');
+        $this->fakeHost();
+        $this->assertStringContainsString('[FAIL] '.$this->layout->public.'/build is missing or not whole', $this->runCheck(['--only' => 'web']));
+    }
+
+    public function test_the_login_page_of_a_closed_site_is_not_judged(): void
+    {
+        $this->installEnv();
+        $this->maintenance(true);
+        $this->fakeHost(['login' => [503, '']]);
+
+        $this->assertStringNotContainsString('login page', $this->runCheck(['--only' => 'web']));
+    }
+
+    public function test_a_certificate_near_its_end_warns_by_how_long_it_was_made_for(): void
+    {
+        $day = 86_400;
+        $now = time();
+        foreach ([[-60, 30, false], [-80, 10, true], [-5, 2, false], [-6, 0.5, true]] as [$from, $to, $warns]) {
+            $page = new FetchedPage(200, '', certificate: ['from' => $now + $from * $day, 'to' => (int) ($now + $to * $day)]);
+            $this->assertCount($warns ? 1 : 0, (new ReflectionMethod(WebCheck::class, 'certificate'))->invoke($this->app->make(WebCheck::class, ['layout' => $this->layout]), $page));
+        }
+    }
+
     public function test_what_the_web_php_answers_is_judged(): void
     {
         $this->installEnv();
@@ -960,6 +1225,15 @@ class CheckCommandTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_a_web_php_with_nowhere_to_put_an_upload_fails(): void
+    {
+        $this->installEnv();
+        $this->fakeHost(['php' => ['stores_uploads' => false]]);
+        $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
+            ->expectsOutputToContain('[FAIL] The web\'s PHP has no directory to put an upload in')
+            ->assertFailed();
+    }
+
     public function test_the_web_heading_does_not_repeat_a_url_with_a_user_in_it(): void
     {
         $this->installEnv();
@@ -1051,6 +1325,12 @@ class CheckCommandTest extends TestCase
         $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
             ->expectsOutputToContain('[FAIL] /up came back as the source of index.php')
             ->expectsOutputToContain('[FAIL] PHP is not run for .php files')
+            ->assertFailed();
+
+        touch($this->layout->public.'/.htaccess');
+        $this->fakeHost(['up' => [404, 'Not Found']]);
+        $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
+            ->expectsOutputToContain('[FAIL] /up answers 404: the web server does not apply the rules in '.$this->layout->public.'/.htaccess')
             ->assertFailed();
 
         // A warning printed before the answer is PHP that ran, not its source come back.
@@ -1258,6 +1538,17 @@ class CheckCommandTest extends TestCase
         $this->assertSame(defined('GD_BUNDLED') ? (bool) constant('GD_BUNDLED') : null, $answer['gd_bundled']);
         $this->assertTrue($answer['wrote']);
         $this->assertFileExists($owner);
+        $this->assertTrue($answer['stores_uploads']);
+        $this->assertFileDoesNotExist(sys_get_temp_dir().'/probe.owner.upload');
+
+        $here = ['-d', 'open_basedir='.$this->layout->base, '-d', 'sys_temp_dir=/nowhere'];
+        $storesUploads = fn (string ...$ini): ?bool => json_decode($this->runProbe($probe, $token, [...$here, ...$ini])[1], true)['stores_uploads'];
+        $this->assertFalse($storesUploads());
+        $this->assertTrue($storesUploads('-d', 'upload_tmp_dir='.$this->layout->storage));
+        $inside = ['-d', 'sys_temp_dir='.$this->layout->storage];
+        $this->assertTrue($storesUploads('-d', 'upload_tmp_dir='.$this->layout->base.'/none', ...$inside), 'PHP goes on to the next');
+        $this->assertFalse($storesUploads('-d', 'upload_tmp_dir=/tmp'), 'where PHP puts it there, the site cannot read it');
+        $this->assertNull($storesUploads('-d', 'upload_tmp_dir=/tmp', ...$inside), 'PHP may put it there, or go on to the next');
     }
 
     public function test_the_probe_carries_a_path_with_quotes_intact(): void
@@ -1354,10 +1645,13 @@ class CheckCommandTest extends TestCase
         $this->app->instance(MaintenanceMode::class, $mode);
     }
 
-    /** @return array{string, string} the status and the body */
-    private function runProbe(string $probe, string $token): array
+    /**
+     * @param  list<string>  $options
+     * @return array{string, string} the status and the body
+     */
+    private function runProbe(string $probe, string $token, array $options = []): array
     {
-        $process = new SymfonyProcess([PHP_BINARY, '-r',
+        $process = new SymfonyProcess([PHP_BINARY, ...$options, '-r',
             '$_SERVER["HTTP_X_OPENPNE_CHECK"] = $argv[1]; register_shutdown_function(function () { fwrite(STDERR, (string) http_response_code()); }); include $argv[2];',
             '--', $token, $probe]);
         $process->mustRun();
@@ -1374,7 +1668,7 @@ class CheckCommandTest extends TestCase
      */
     private function fakeHost(array $host = []): void
     {
-        $host += ['root' => 'public', 'deny' => true, 'status' => null, 'php' => [], 'up' => [200, '{}'], 'parent' => 'deny', 'hub' => 200, 'live' => 401];
+        $host += ['root' => 'public', 'deny' => true, 'status' => null, 'php' => [], 'up' => [200, '{}'], 'login' => [200, '<html></html>'], 'large' => 200, 'parent' => 'deny', 'hub' => 200, 'live' => 401];
         $layout = $this->layout;
         // Http::fake() adds to the stubs already there, the first that answers winning.
         Http::swap(new HttpFactory($this->app->make(Dispatcher::class)));
@@ -1406,6 +1700,12 @@ class CheckCommandTest extends TestCase
             }
             if ($path === '/up') {
                 return Http::response($host['up'][1], $host['up'][0]);
+            }
+            if ($path === '/login') {
+                return Http::response($host['login'][1], $host['login'][0]);
+            }
+            if ($request->method() === 'POST') {
+                return Http::response('', $host['large']);
             }
 
             if ($host['root'] === 'release') {
@@ -1447,7 +1747,7 @@ class CheckCommandTest extends TestCase
             return Http::response('', 404);
         }
 
-        $php += ['version' => '8.5.0', 'sapi' => 'fpm-fcgi', 'missing' => [], 'extra' => [], 'ini' => [], 'gd_bundled' => true, 'wrote' => true, 'proxy_headers' => [], 'peer' => '127.0.0.1', 'prefix' => '', 'mail_enabled' => null];
+        $php += ['version' => '8.5.0', 'sapi' => 'fpm-fcgi', 'missing' => [], 'extra' => [], 'ini' => [], 'gd_bundled' => true, 'wrote' => true, 'stores_uploads' => true, 'proxy_headers' => [], 'peer' => '127.0.0.1', 'prefix' => '', 'mail_enabled' => null];
         if ($php['wrote'] === 'another user') {
             // fileowner() follows the link to root's directory, and unlink() removes the link alone.
             symlink('/', $owner[1]);
@@ -1464,6 +1764,7 @@ class CheckCommandTest extends TestCase
             'ini' => $php['ini'] + ['memory_limit' => '256M', 'upload_max_filesize' => '16M', 'post_max_size' => '32M', 'max_execution_time' => '30', 'opcache.enable' => '1', 'opcache.file_cache' => ''],
             'gd_bundled' => $php['gd_bundled'],
             'wrote' => (bool) $php['wrote'],
+            'stores_uploads' => $php['stores_uploads'],
             'proxy_headers' => $php['proxy_headers'],
             'peer' => $php['peer'],
         ]), 200);

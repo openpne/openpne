@@ -389,6 +389,16 @@ as the same user, and do not delete or replace `storage/framework/image-locks/` 
 When a lock file cannot be made or opened (one another user made), or `flock` fails other than by
 being taken, the call draws without the lock and the failure is reported.
 
+## A picture that did not come
+
+Every picture is a request to PHP, and a page of a list asks for dozens at once. Many shared hosts
+let a site have a few PHP processes and refuse what comes beyond them at once, with a 503 or 508
+of their own, so some pictures of such a page fail while the page itself is fine. The browser does not
+ask again. [`installRetryImages()`](../../resources/js/lib/retry-images.ts) does, on Modern, Classic
+and the admin panel: a second later, one picture after another, and once more five seconds after a
+second failure. A picture that is really gone costs those two requests. Pictures of other sites are left
+alone. A component that shows something else in place of a failed picture asks `isLoadedAgain()` first.
+
 ## What a power cut leaves
 
 A derived file is written beside its place and renamed into it, without an `fsync`, as it can be drawn again. A file

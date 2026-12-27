@@ -332,6 +332,8 @@ slower, until `optimize` is run again.
 
 - What to compare with is in `openpne-stamp` beside the settings, in `bootstrap/cache` unless moved, written by `optimize`, `config:cache`, `route:cache` and
   `event:cache`. Caches without one are left alone, as they are where there is no `.env` to read.
+- One that does not end as PHP, cut short by a full disk or a copy that broke off, goes with the other two whatever the stamp says, ten seconds
+  after it was written, and so does a list of packages or providers: each would stop every page and every command.
 - **Several sites that share one checkout** need files of their own: give every site its own `APP_CONFIG_CACHE`,
   `APP_ROUTES_CACHE` and `APP_EVENTS_CACHE` in the environment of the process, for the web server and for `artisan` alike. In
   `.env` they come too late to be watched. The stamp is written beside the settings and covers the three, so a change to one
@@ -481,6 +483,11 @@ mails still take as long as they take: they arrive one after the other.
   (`php_admin_value`), or stops a long process itself, the rest is taken up after a later request
   ([`TickHousekeeping`](../../app/Http/Middleware/TickHousekeeping.php)), within five minutes. The delivery it was at
   goes out again, so that one may arrive twice. A link card left behind goes with the next one.
+- **Under Apache's mod_fcgid the member waits for the process.** That server keeps a short answer back until PHP is done, whether
+  or not it declares its length, and PHP can end it early only under PHP-FPM or LiteSpeed. By default it gives a process 40 seconds, and
+  many hosts fewer: with 30 mails of a second each, a post was made and answered with an error. So a request there goes on sending
+  for 15 seconds, and for 3 with what others left. After that it sends at most one more, one to a single member, as a password reset asked for meanwhile.
+  The rest goes with the next requests.
 - The queues have names of their own, `deferred-1-single`, `deferred-2-push`, `deferred-3-mail` and
   `deferred-link-card`: what an earlier `database` setting left in `default` is not sent months later. A site that moves
   to a worker with deliveries still waiting has it take them with
@@ -504,6 +511,25 @@ is a later release's, as after going back without restoring its copy, or an upda
 own changes behind. A release therefore keeps every
 migration an earlier one shipped (`release-compat.sh migrations` holds it to that); squashing them
 means changing the check too.
+
+The lines came out of breaking a site in 57 ways, one at a time, and asking of each whether the check noticed. What it does beyond
+reading settings:
+
+- It **writes**: a file in `storage/framework` and beside an SQLite database, as free space tells neither of inodes nor of a quota, and a
+  row in `cache` that is rolled back, which finds a database user without rights, a read-only file and a lock another program keeps, waiting five seconds for it
+  ([`DatabaseHealth`](../../app/SiteCheck/DatabaseHealth.php)).
+- It **signs in to the SMTP server** and names the sender, without a mail. A mailer that is not SMTP is not asked.
+- It **fetches the login page** where `/up` answers, as `/up` needs neither `public/build` nor a template, and posts a body larger than one
+  picture to the probe file, as a web server's own limit shows nowhere else.
+- It reads an SQLite file through (`integrity_check`), up to 1 GB in WAL mode and 100 MB without it, as the site's writes wait meanwhile, and looks for every table of
+  [`InstantColumns`](../../app/Database/InstantColumns.php) once no migration is pending.
+- It says that the scheduler has stopped only where it once ran: `schedule:run` touches `storage/framework/schedule-ran`
+  ([`SchedulerMark`](../../app/Support/SchedulerMark.php)), and a host without cron has no such file.
+- Where this account cannot read `.env`, it says that alone: every setting is then a default, and advice drawn from them, such as making a
+  new `APP_KEY`, would do harm.
+
+What it cannot tell: a queue worker that still runs on old settings (its failed jobs show instead), pictures' smaller copies that are empty,
+and inserted CSS that hides a page.
 
 The admin dashboard lists what is not yet done of the settings an operator can put right
 ([`FirstSteps`](../../app/Admin/Dashboard/FirstSteps.php)), in the check's own lines:

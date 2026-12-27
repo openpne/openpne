@@ -12,7 +12,14 @@ final class FetchedPage
         public readonly string $body,
         public readonly ?string $location = null,
         public readonly ?string $error = null,
+        /** @var array{from: int, to: int}|null when the server's certificate begins and ends, where the transport told */
+        public readonly ?array $certificate = null,
     ) {}
+
+    public function failedWith(int ...$curl): bool
+    {
+        return $this->status === null && preg_match('/^cURL error (\d+)/', (string) $this->error, $number) === 1 && in_array((int) $number[1], $curl, true);
+    }
 
     public function answered(string $token): bool
     {

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { DetailReactionChips, RowReactionChips, quickReactions, reactorNames } from './reaction-bar';
+import { DetailReactionChips, ReactionAdd, RowReactionChips, quickReactions, reactorNames } from './reaction-bar';
 import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
@@ -281,4 +281,25 @@ test('a chip the site no longer offers asks who reacted, unless it is the reader
 
 test('the quick reactions leave words out', () => {
     expect(quickReactions([word, picture, ...offering('a', 'b', 'c')]).map((option) => option.emoji)).toEqual(['site:4', 'a', 'b']);
+});
+
+test('the focus stays in the row as the add button moves to the chips and back', async () => {
+    const Row = ({ held }: { held: typeof chips }) => (
+        <ul>
+            <li>
+                {held.length === 0 && <ReactionAdd chips={held} vocabulary={vocabulary} onPick={vi.fn()} />}
+                <RowReactionChips reactions={{ chips: held, vocabulary, onToggle: vi.fn() }} />
+            </li>
+        </ul>
+    );
+    const { rerender } = renderWithProviders(<Row held={[]} />);
+    const add = () => screen.getByRole('button', { name: 'Add a reaction' });
+
+    add().focus();
+    rerender(<Row held={chips} />);
+    await waitFor(() => expect(document.activeElement).toBe(add()));
+
+    screen.getByRole('button', { name: /2/ }).focus();
+    rerender(<Row held={[]} />);
+    await waitFor(() => expect(document.activeElement).toBe(add()));
 });

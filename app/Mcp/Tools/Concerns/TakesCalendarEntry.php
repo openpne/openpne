@@ -129,20 +129,20 @@ trait TakesCalendarEntry
         $clearable = fn (Type $type): Type => $creating ? $type : $type->nullable();
 
         return [
-            'title' => $needed($schema->string())->description('What is planned, in a few words; at most 200 characters.'),
+            'title' => $needed($schema->string())->description('What is planned; at most 200 characters.'),
             'date' => $needed($schema->string())->description('The day, or the first of several, as YYYY-MM-DD on the site\'s clock.'
                 .($creating ? ' Of an entry that repeats, its first time.' : ' Of an entry that repeats, its first time, which moves all of them. An entry of several days keeps their number unless end_date is sent.')),
             'end_date' => $clearable($schema->string())->description('The last day of an entry of several days, as YYYY-MM-DD.'.($creating ? ' Omitted, it is the one day.' : ' Null makes it the one day.')),
             'start_time' => $clearable($schema->string())->description('When it starts, as HH:MM on the site\'s clock'.($creating ? '; omitted, it is the whole day.' : '. Null makes it the whole day.')),
-            'end_time' => $clearable($schema->string())->description('When it ends, as HH:MM, on its last day; one past midnight needs the next day as end_date.'.$clears),
+            'end_time' => $clearable($schema->string())->description('When it ends, as HH:MM, on its last day; past midnight, with the next day as end_date.'.$clears),
             'place' => $clearable($schema->string())->description('Where; at most 200 characters.'.$clears),
             'note' => $clearable($schema->string())->description('What else to know; at most 2000 characters.'.$clears),
             // An enum without null in it refuses null, whatever the type allows.
             'repeats' => $clearable($schema->string()->enum([...array_column(Repeat::cases(), 'value'), ...($creating ? [] : [null])]))
-                ->description('How it comes back, reckoned from its date: week, two_weeks, month_day (the same day of each month, or its last), month_weekday (such as the third Wednesday; from the 29th on, the last), year.'.($creating ? ' Omitted, it is once.' : ' Null makes it once.')),
+                ->description('How it comes back, reckoned from its date; month_day: the same day of each month, or its last; month_weekday: such as the third Wednesday, or the last one where its date is the 29th or later.'.($creating ? ' Omitted, it is once.' : ' Null makes it once.')),
             'repeats_until' => $clearable($schema->string())->description('The last day it may come back on, as YYYY-MM-DD.'.($creating ? ' Omitted, it has no end.' : ' Null takes the end away.')),
             'color' => $clearable($schema->string()->enum([...array_column(EntryColor::cases(), 'value'), ...($creating ? [] : [null])]))
-                ->description('The color it is drawn in, to tell kinds of entries apart; leave it out unless the member or the group uses colors.'.($creating ? ' Omitted, it is that of its group.' : ' Null gives it that of its group.')),
+                ->description('Leave it out unless the member or the group uses colors.'.($creating ? ' Omitted, it is that of its group.' : ' Null gives it that of its group.')),
         ];
     }
 }

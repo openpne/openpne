@@ -1,4 +1,6 @@
-import { type ReactNode, useDeferredValue } from 'react';
+import { type ReactNode, useDeferredValue, useRef } from 'react';
+import { useT } from '@/lib/i18n';
+import { useOneTabStop } from '@/lib/use-one-tab-stop';
 import { cn } from '@/lib/utils';
 
 /**
@@ -25,6 +27,7 @@ export const PRESS_ROW = 'pointer-coarse:select-none pointer-coarse:[-webkit-tou
 /**
  * The caller decides whether there is a bar at all: an empty frame over a row with no power over itself is the caller's mistake to avoid.
  * It comes right after the row is on the screen: it is most of what a conversation draws, and nothing of it shows until asked for.
+ * One stop of the Tab key, or a list would take as many presses as it has rows times controls.
  */
 export function RevealBar({ children, className }: { children: ReactNode; className?: string }) {
     const rowIsDrawn = useDeferredValue(true, false);
@@ -32,5 +35,17 @@ export function RevealBar({ children, className }: { children: ReactNode; classN
         return null;
     }
 
-    return <div className={cn(REVEAL_BAR, className)}>{children}</div>;
+    return <Controls className={className}>{children}</Controls>;
+}
+
+function Controls({ children, className }: { children: ReactNode; className?: string }) {
+    const t = useT();
+    const bar = useRef<HTMLDivElement>(null);
+    useOneTabStop(bar);
+
+    return (
+        <div ref={bar} role="toolbar" aria-label={t('Operations')} className={cn(REVEAL_BAR, className)}>
+            {children}
+        </div>
+    );
 }

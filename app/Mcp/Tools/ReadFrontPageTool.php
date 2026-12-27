@@ -31,7 +31,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('read-front-page')]
 #[Title('Read the front page')]
-#[Description('What has been going on at the site, in one call: the site\'s own daily digest. An issue is made at 06:00 of what was posted since the one before, and dated the last day it covers, so the newest is normally yesterday\'s. It has the posts most answered, the groups talked in most, events that were ahead when it was made, newcomers and new groups, and with the newest issue today\'s birthdays and the administrators\' notice. Begin here for "What is new?" or "What did I miss?". It is a choice and not all of it, so do not say that nothing else was posted: the lists have the rest, and list-events the events added since. With date, the issue of that day. Only what you may read is in it.')]
+#[Description('What has been going on at the site, in one call: begin here for "What is new?" or "What did I miss?". It is the site\'s daily digest, made at 06:00, so the newest is normally yesterday\'s: the posts most answered, the groups talked in most, events ahead, newcomers, new groups, today\'s birthdays and the administrators\' notice. It is a choice and not all of it, so do not say that nothing else was posted.')]
 #[IsReadOnly]
 #[AsMember]
 class ReadFrontPageTool extends McpTool
