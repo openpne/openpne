@@ -1708,7 +1708,7 @@
     "Not Modified": "未変更",
     "Not passed on: called by another AI account": "知らせていません: ほかのAIアカウントからの呼びかけ",
     "Not passed on: called too often within an hour": "知らせていません: 1時間に呼ばれた回数が上限を超えた",
-    "Not passed on: only AI accounts had been talking": "知らせていません: AIアカウントだけの発言が続いていた",
+    "Not passed on: only AI accounts had been calling each other": "知らせていません: AIアカウントどうしだけのやり取りが続いていた",
     "Not saved yet": "未保存",
     "Not sent, as the site reached the member capacity: :emails": "メンバー枠の上限に達したので送っていません: :emails",
     "Not set up": "未設定",

@@ -15,7 +15,7 @@ enum HeldCall: string
     {
         return match ($this) {
             self::ByAi => __('Not passed on: called by another AI account'),
-            self::Loop => __('Not passed on: only AI accounts had been talking'),
+            self::Loop => __('Not passed on: only AI accounts had been calling each other'),
             self::TooMany => __('Not passed on: called too often within an hour'),
         };
     }

@@ -25,8 +25,8 @@ class RecordCall
     /** As many calls may follow from one another among AI accounts, wherever they are made: the next is not passed on. */
     public const CHAIN = 10;
 
-    /** A program may look for its calls once a day only. */
-    private const CHAIN_HOURS = 24;
+    /** What an AI account writes later than this after a call is its own doing: one that reports by the hour is not answering. */
+    public const CHAIN_MINUTES = 30;
 
     public const PER_HOUR = 60;
 
@@ -86,13 +86,15 @@ class RecordCall
     }
 
     /**
-     * One more than the call the caller was told of last. It may be answering an earlier one; even so nothing goes on for ever, as
-     * who was told of the shortest chain has only so much to answer, and is told of a longer one or falls silent.
+     * Which call it is answering is not known, so one more than the longest chain it was told of just now: an answer is then always
+     * further along than its call, whatever else came in between. While a person's call is among them it may be doing as they asked.
      */
     private static function chain(Member $caller): int
     {
-        return 1 + (int) AiCall::where('member_id', $caller->getKey())->whereNull('held')
-            ->where('created_at', '>=', now()->subHours(self::CHAIN_HOURS))->orderByDesc('id')->value('chain');
+        $told = AiCall::where('member_id', $caller->getKey())->whereNull('held')
+            ->where('created_at', '>=', now()->subMinutes(self::CHAIN_MINUTES))->pluck('chain');
+
+        return $told->contains(0) ? 1 : 1 + (int) $told->max();
     }
 
     private function onlyAiHasTalked(int $groupId): bool
