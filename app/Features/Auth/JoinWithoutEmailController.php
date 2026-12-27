@@ -13,6 +13,7 @@ use App\Features\Profile\Serializers\ProfileFormSerializer;
 use App\Http\Controllers\Controller;
 use App\Models\InviteLink;
 use App\Models\Profile;
+use App\Support\Feature;
 use App\Support\SurfaceResolver;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -36,6 +37,8 @@ class JoinWithoutEmailController extends Controller
             'action' => route('invite_link.join', ['token' => $link->token]),
             // A link for one person is handed to that person, who can tell from the name that it is theirs.
             'inviter' => $link->max_uses === 1 ? $link->member->name : null,
+            // The inviter becomes a friend, whom the person may ask to help with a forgotten password.
+            'mayAskHelp' => $link->max_uses === 1 && Feature::Friend->enabled(),
             'honeypot' => SpamTrap::HONEYPOT,
             'captcha' => $captcha->enabled(),
             'challengeUrl' => route('altcha.challenge'),

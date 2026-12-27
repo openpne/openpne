@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PasswordCodeCard, useOncePasswordCode } from '@/components/password-code';
+import { Helping, OwnHelpers, type Helped, type Helper } from '@/components/password-helpers';
 import { ReauthDialog } from '@/components/reauth-dialog';
 import { SettingsSubpage } from '@/components/settings-subpage';
 import { ActionLink } from '@/components/ui/action-link';
@@ -14,10 +15,16 @@ interface Props {
     loginId: string | null;
     joined: boolean;
     codeMadeAt: string | null;
+    mayHaveHelpers: boolean;
+    /** After a helper's reset, when the ways back in stay as they are. */
+    held: boolean;
+    helpers: Helper[];
+    candidates: { id: number; name: string }[];
+    helping: Helped[];
     reauth: ReauthState;
 }
 
-export default function ConfigPasswordHelp({ offered, loginId, joined, codeMadeAt, reauth }: Props) {
+export default function ConfigPasswordHelp({ offered, loginId, joined, codeMadeAt, mayHaveHelpers, held, helpers, candidates, helping, reauth }: Props) {
     const t = useT();
     const { absolute } = useDateFormat();
     const code = useOncePasswordCode();
@@ -48,9 +55,9 @@ export default function ConfigPasswordHelp({ offered, loginId, joined, codeMadeA
                 {offered ? (
                     <FormSection title={t('Password reset code')} description={t('A code you keep on paper. With it you can set a new password by yourself.')}>
                         <p className="text-sm text-foreground">{codeMadeAt ? t('Made on :time', { time: absolute(codeMadeAt) }) : t('Not made yet')}</p>
-                        {codeMadeAt && <p className="text-sm text-muted-foreground">{t('If you did not write it down, make a new one. The one you have now then stops working.')}</p>}
+                        {codeMadeAt && !held && <p className="text-sm text-muted-foreground">{t('If you did not write it down, make a new one. The one you have now then stops working.')}</p>}
                         <FormActions>
-                            <Button type="button" variant={codeMadeAt ? 'outline' : 'default'} onClick={() => setChecking(true)}>
+                            <Button type="button" disabled={held} variant={codeMadeAt ? 'outline' : 'default'} onClick={() => setChecking(true)}>
                                 {codeMadeAt ? t('Make a new code') : t('Make a code')}
                             </Button>
                         </FormActions>
@@ -66,6 +73,8 @@ export default function ConfigPasswordHelp({ offered, loginId, joined, codeMadeA
                 ) : (
                     <p className="text-sm text-foreground">{t('Your email address lets you set a new password.')}</p>
                 )}
+                {mayHaveHelpers && <OwnHelpers helpers={helpers} candidates={candidates} held={held} reauth={reauth} />}
+                {helping.length > 0 && <Helping helping={helping} reauth={reauth} />}
             </div>
         </SettingsSubpage>
     );

@@ -154,6 +154,7 @@ final class NotificationKindLabel
     public static function accountSecurity(array $data): string
     {
         $device = is_string($data['device'] ?? null) ? $data['device'] : __('Unknown device');
+        $name = is_string($data['name'] ?? null) ? $data['name'] : '-';
 
         return match ($data['reason'] ?? null) {
             'new_login' => __('A new device (:device) logged in to your account. If it was not you, change your password.', ['device' => $device]),
@@ -164,6 +165,12 @@ final class NotificationKindLabel
             'passkey_added' => __('A passkey was added to your account. If it was not you, please ask whoever runs this site.'),
             'passkey_removed' => __('A passkey was removed from your account.'),
             'code_made' => __('A password reset code was made on :device. Any made before no longer works. If it was not you, change your password. This code then stops working too.', ['device' => $device]),
+            'helper_asked' => __('You asked :name to help if you forget your password. If it was not you, remove them in the settings and change your password.', ['name' => $name]),
+            'helper_agreed' => __(':name agreed to help if you forget your password.', ['name' => $name]),
+            'helper_left' => __(':name no longer helps with your password.', ['name' => $name]),
+            'help_wanted' => __(':name asks you to help if they forget their password. Open the settings to answer.', ['name' => $name]),
+            'help_ended' => __(':name no longer needs your help with their password.', ['name' => $name]),
+            'help_approved' => __(':name confirmed that you asked for a new password (:device). If you did not, stop it now in the settings.', ['name' => $name, 'device' => $device]),
             'address_asked' => __('A confirmation link was sent to add an email address to your account. If it was not you, change your password.'),
             'address_added' => __('An email address was added to your account. If it was not you, change your password, and then the address in the settings.'),
             'codes_paused' => __('Authenticator app codes are paused after too many wrong ones. If it was not you, change your password.'),

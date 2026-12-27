@@ -27,7 +27,8 @@ class PasswordCodeController extends Controller
             'offered' => PasswordHelp::offeredTo($viewer),
             'loginId' => $viewer->login_id,
             'joined' => $request->boolean('joined'),
-            'codeMadeAt' => PasswordCode::find($viewer->getKey())?->created_at->toIso8601String(),
+            'codeMadeAt' => PasswordCode::usable()->find($viewer->getKey())?->created_at->toIso8601String(),
+            ...PasswordHelpers::page($viewer),
             'reauth' => ReauthMethods::of($viewer),
         ]);
     }

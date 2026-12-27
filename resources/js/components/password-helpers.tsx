@@ -1,0 +1,228 @@
+import { router, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import { useConfirm } from '@/components/confirm-dialog';
+import { ReauthDialog } from '@/components/reauth-dialog';
+import { Button } from '@/components/ui/button';
+import { Field, FormActions, FormSection } from '@/components/ui/field';
+import { OtpInput } from '@/components/ui/otp-input';
+import { Select } from '@/components/ui/select';
+import { useT } from '@/lib/i18n';
+import type { ReauthPurpose, ReauthState } from '@/lib/reauth-methods';
+import type { PageProps } from '@/types';
+
+interface Person {
+    id: number;
+    name: string;
+}
+
+export interface Helper extends Person {
+    accepted: boolean;
+}
+
+export interface Helped extends Helper {
+    loginName: string | null;
+}
+
+const BASE = '/member/config/password-help';
+
+interface Check {
+    purpose: ReauthPurpose;
+    subject: string;
+    lead: string;
+    url: string;
+}
+
+function useCheck(reauth: ReauthState) {
+    const [check, setCheck] = useState<Check | null>(null);
+    const [open, setOpen] = useState(false);
+    // Kept after closing, so that the words do not vanish before the dialog does.
+    const dialog = check && (
+        <ReauthDialog key={check.url} open={open} onOpenChange={setOpen} purpose={check.purpose} subject={check.subject} lead={check.lead} state={reauth} action={{ url: check.url, method: 'post' }} />
+    );
+
+    return {
+        ask: (next: Check) => {
+            setCheck(next);
+            setOpen(true);
+        },
+        dialog,
+    };
+}
+
+export function OwnHelpers({ helpers, candidates, held, reauth }: { helpers: Helper[]; candidates: Person[]; held: boolean; reauth: ReauthState }) {
+    const t = useT();
+    const [chosen, setChosen] = useState('');
+    const { ask, dialog } = useCheck(reauth);
+    const person = candidates.find((candidate) => String(candidate.id) === chosen);
+
+    return (
+        <FormSection
+            title={t('Who helps you')}
+            description={t('A %friend% who can let you set a new password if you forget it. Only choose someone you trust completely: helping you means they could also sign in as you.')}
+        >
+            {helpers.length > 0 ? (
+                <ul className="divide-y divide-border">
+                    {helpers.map((helper) => (
+                        <li key={helper.id} className="flex items-center justify-between gap-3 py-2">
+                            <span className="min-w-0 wrap-anywhere text-foreground">
+                                {helper.name}
+                                {!helper.accepted && <span className="block text-sm text-muted-foreground">{t('Has not agreed yet')}</span>}
+                            </span>
+                            {!held && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    aria-label={t('Remove :name', { name: helper.name })}
+                                    onClick={() =>
+                                        ask({
+                                            purpose: 'password-helper-remove',
+                                            subject: String(helper.id),
+                                            lead: t(':name will no longer help with your password.', { name: helper.name }),
+                                            url: `${BASE}/helpers/${helper.id}/remove`,
+                                        })
+                                    }
+                                >
+                                    {t('Remove')}
+                                </Button>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <p className="text-sm text-foreground">{t('Nobody')}</p>
+            )}
+            {!held && candidates.length > 0 && (
+                <form
+                    className="flex items-end gap-2"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        if (person) {
+                            ask({
+                                purpose: 'password-helper-add',
+                                subject: chosen,
+                                lead: t('You are asking :name to help if you forget your password.', { name: person.name }),
+                                url: `${BASE}/helpers/${chosen}`,
+                            });
+                        }
+                    }}
+                >
+                    <Field label={t('Ask a %friend%')} htmlFor="helper" className="min-w-0 flex-1">
+                        <Select id="helper" required value={person ? chosen : ''} onChange={(e) => setChosen(e.target.value)}>
+                            <option value="">{t('Choose')}</option>
+                            {candidates.map((candidate) => (
+                                <option key={candidate.id} value={candidate.id}>
+                                    {candidate.name}
+                                </option>
+                            ))}
+                        </Select>
+                    </Field>
+                    <Button type="submit" variant="outline">
+                        {t('Ask')}
+                    </Button>
+                </form>
+            )}
+            {!held && candidates.length === 0 && helpers.length === 0 && <p className="text-sm text-muted-foreground">{t('You can ask someone once they are your %friend%.')}</p>}
+            {dialog}
+        </FormSection>
+    );
+}
+
+export function Helping({ helping, reauth }: { helping: Helped[]; reauth: ReauthState }) {
+    const t = useT();
+    const confirm = useConfirm();
+    const [open, setOpen] = useState<number | null>(null);
+    const [digits, setDigits] = useState('');
+    const { ask, dialog } = useCheck(reauth);
+    const { flash } = usePage<PageProps>().props;
+
+    // The answer to the number stands at the top of the page, which the check leaves where it was scrolled to.
+    useEffect(() => {
+        if (flash.status || flash.error) {
+            window.scrollTo({ top: 0 });
+        }
+        if (flash.status) {
+            setOpen(null);
+        }
+    }, [flash]);
+
+    const leave = async (person: Helped) => {
+        if (!person.accepted || (await confirm({ title: t('Stop helping :name?', { name: person.name }), confirmLabel: t('Stop helping'), danger: true }))) {
+            router.post(`${BASE}/helping/${person.id}/leave`, {}, { preserveScroll: true });
+        }
+    };
+
+    return (
+        <FormSection title={t('Whom you help')} description={t('When they forget their password, they show or read you a number, and you enter it here.')}>
+            <ul className="divide-y divide-border">
+                {helping.map((person) => (
+                    <li key={person.id} className="space-y-4 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <span className="min-w-0 wrap-anywhere text-foreground">
+                                {person.name}
+                                <span className="block text-sm text-muted-foreground">
+                                    {person.accepted ? t('Signs in as :name', { name: person.loginName ?? '-' }) : t('Asks you to help if they forget their password')}
+                                </span>
+                            </span>
+                            <span className="flex flex-wrap gap-2">
+                                {!person.accepted && (
+                                    <Button type="button" size="sm" onClick={() => router.post(`${BASE}/helping/${person.id}/accept`, {}, { preserveScroll: true })}>
+                                        {t('Agree to help')}
+                                    </Button>
+                                )}
+                                {person.accepted && open !== person.id && (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        onClick={() => {
+                                            setDigits('');
+                                            setOpen(person.id);
+                                        }}
+                                    >
+                                        {t('They forgot their password')}
+                                    </Button>
+                                )}
+                                <Button type="button" size="sm" variant="outline" onClick={() => void leave(person)}>
+                                    {person.accepted ? t('Stop helping') : t('Decline to help')}
+                                </Button>
+                            </span>
+                        </div>
+                        {open === person.id && (
+                            <form
+                                className="space-y-4 rounded-md border border-border p-4"
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    if (digits.length === 6) {
+                                        ask({
+                                            purpose: 'password-help-give',
+                                            subject: `${person.id}-${digits}`,
+                                            lead: t('You are letting :name set a new password.', { name: person.name }),
+                                            url: `${BASE}/give/${person.id}-${digits}`,
+                                        });
+                                    }
+                                }}
+                            >
+                                <p className="text-sm text-foreground">
+                                    {t('Meet or call :name. They press "Forgot your password?" on the login page, and read you the number they see under "If someone helps you".', { name: person.name })}
+                                </p>
+                                <p className="text-sm text-foreground">{t('If the number came in a message, it may not be from them.')}</p>
+                                <Field label={t('The number on their screen')} htmlFor="digits">
+                                    <OtpInput id="digits" label={t('The number on their screen')} value={digits} onChange={setDigits} />
+                                </Field>
+                                <FormActions>
+                                    <Button type="submit" disabled={digits.length !== 6}>
+                                        {t('This is :name', { name: person.name })}
+                                    </Button>
+                                    <Button type="button" variant="outline" onClick={() => setOpen(null)}>
+                                        {t('Cancel')}
+                                    </Button>
+                                </FormActions>
+                            </form>
+                        )}
+                    </li>
+                ))}
+            </ul>
+            {dialog}
+        </FormSection>
+    );
+}

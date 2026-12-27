@@ -25,6 +25,7 @@ use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\Serializers\NotificationSettingsSerializer;
 use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Features\Profile\AgeVisibility;
 use App\Features\Profile\ProfilePageVisibility;
 use App\Features\Profile\Queries\BirthdayFieldExists;
@@ -142,7 +143,7 @@ class MemberConfigController extends Controller
                     $category = null;
                 }
 
-                if ($category === MemberConfigCategory::PasswordHelp && ! PasswordHelp::offeredTo($viewer)) {
+                if ($category === MemberConfigCategory::PasswordHelp && ! PasswordHelp::hasPage($viewer)) {
                     $category = null;
                 }
 
@@ -182,8 +183,10 @@ class MemberConfigController extends Controller
                     'email' => $viewer->email,
                     'loginId' => $viewer->login_id,
                     'passwordCode' => $category === MemberConfigCategory::PasswordHelp
-                        ? ['madeAt' => PasswordCode::find($viewer->getKey())?->created_at, 'shown' => PasswordHelp::shown(), 'joined' => $request->boolean('joined')]
+                        ? ['offered' => PasswordHelp::offeredTo($viewer), 'madeAt' => PasswordCode::usable()->find($viewer->getKey())?->created_at, 'shown' => PasswordHelp::shown(), 'joined' => $request->boolean('joined')]
                         : null,
+                    'passwordHelpers' => $category === MemberConfigCategory::PasswordHelp ? PasswordHelpers::page($viewer) : null,
+                    'passwordHelpNotice' => PasswordHelpers::notice($viewer),
                     'codeWillEnd' => $category === MemberConfigCategory::Password && PasswordHelp::hasCode($viewer)
                         ? ($viewer->isReachedByMail() ? 'mail' : 'code')
                         : null,

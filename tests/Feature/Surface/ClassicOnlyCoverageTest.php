@@ -44,6 +44,7 @@ class ClassicOnlyCoverageTest extends TestCase
         'message.chat.recipients',
         'message.chat.withdrawn.messages',
         'member.reauth.passkey.options',
+        'member.config.password-help.give.check',
     ];
 
     /**

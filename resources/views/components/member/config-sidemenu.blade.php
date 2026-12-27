@@ -16,7 +16,7 @@
             @continue($category === \App\Features\Member\MemberConfigCategory::Diary && ! \App\Support\Feature::Diary->enabled())
             @continue($category === \App\Features\Member\MemberConfigCategory::Ai && ! $aiAvailable)
             @continue($category === \App\Features\Member\MemberConfigCategory::General && ! \App\Support\SurfaceResolver::coexists())
-            @continue($category === \App\Features\Member\MemberConfigCategory::PasswordHelp && ! \App\Features\PasswordHelp\PasswordHelp::offeredTo(auth()->user()))
+            @continue($category === \App\Features\Member\MemberConfigCategory::PasswordHelp && ! \App\Features\PasswordHelp\PasswordHelp::hasPage(auth()->user()))
             @continue($category === \App\Features\Member\MemberConfigCategory::RecoveryCodes && ! auth()->user()->holdsSecondFactor())
             <li @class(['current' => $current === $category])>
                 @if ($current === $category)

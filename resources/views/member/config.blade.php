@@ -19,6 +19,11 @@
 @endsection
 
 @section('content')
+    @if ($passwordHelpNotice !== null)
+        <x-classic.parts id="member_config_password_help_notice" name="box" :title="__('About your password')">
+            <div class="body">@include('partials.password-help-notice', ['notice' => $passwordHelpNotice])</div>
+        </x-classic.parts>
+    @endif
     @switch($category)
         @case(MemberConfigCategory::Diary)
             {{-- Diary default audience (member_preferences[diary_default_visibility]). --}}
@@ -548,12 +553,17 @@
                         @if ($loginId !== null)
                             <p>{{ __('Login ID') }}: <strong>{{ $loginId }}</strong></p>
                         @endif
+                        @if (! $passwordCode['offered'])
+                            <p>{{ __('Your email address lets you set a new password.') }}</p>
+                        @else
                         <p>{{ __('Password reset code') }}: {{ $passwordCode['madeAt'] === null ? __('Not made yet') : __('Made on :time', ['time' => LocalizedDate::dateTime($passwordCode['madeAt'])]) }}</p>
                         <p>{{ __('A code you keep on paper. With it you can set a new password by yourself.') }}</p>
+                        @endif
                     @endif
                 </div>
             </x-classic.parts>
             @if ($passwordCode['shown'] === null)
+            @if ($passwordCode['offered'] && ! $passwordHelpers['held'])
             <x-classic.parts id="member_config_password_help_create" name="form" :title="$passwordCode['madeAt'] === null ? __('Make a code') : __('Make a new code')">
                 @if ($passwordCode['madeAt'] !== null)
                     <p>{{ __('If you did not write it down, make a new one. The one you have now then stops working.') }}</p>
@@ -566,6 +576,8 @@
                     </div>
                 </form>
             </x-classic.parts>
+            @endif
+            @include('member.partials.password-helpers')
             @endif
             @break
 

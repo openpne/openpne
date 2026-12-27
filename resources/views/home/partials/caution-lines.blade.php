@@ -8,11 +8,12 @@
     $friendRequests = $unread['friendRequests'] ?? 0;
     $unreadMessages = $unreadMessages ?? 0;
 @endphp
+@include('partials.password-help-notice', ['notice' => $passwordHelpNotice ?? null])
 {{-- Not of OpenPNE 3, where a mail always reached the member. --}}
 @if ($passwordUnprepared ?? false)
     <p class="caution">
-        {{ __('No mail reaches you from this site. Without a password reset code you could not set a new password by yourself.') }}
-        <a href="{{ route('member.config', ['category' => 'passwordHelp']) }}">{{ __('Make a code') }}</a>
+        {{ __('No mail reaches you from this site. Without a password reset code or a helper you could not set a new password by yourself.') }}
+        <a href="{{ route('member.config', ['category' => 'passwordHelp']) }}">{{ __('Prepare now') }}</a>
     </p>
 @endif
 

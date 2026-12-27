@@ -1,0 +1,528 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Member;
+
+use App\Auth\MemberSessions;
+use App\Auth\Reauth\ReauthPurpose;
+use App\Auth\SessionGuard;
+use App\Features\Block\Actions\BlockMember;
+use App\Features\Friend\Actions\Unfriend;
+use App\Features\Notifications\NotificationKindLabel;
+use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
+use App\Models\InviteLink;
+use App\Models\Member;
+use App\Models\PasswordCode;
+use App\Models\PasswordHelper;
+use App\Models\PasswordHelpRequest;
+use App\Support\Feature;
+use App\Support\Housekeeping;
+use App\Support\SnsSettingKey;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/** docs/internals/security.md, "A helper". */
+class PasswordHelpersTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PASSWORD = 'sufficiently-long-pw';
+
+    private const NEW = 'another-long-secret';
+
+    private const THIRD = 'third-long-secret-pw';
+
+    private Member $taro;
+
+    private Member $hanako;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['session.driver' => 'database']);
+        Member::factory()->create(['id' => 1]);
+        $this->hanako = Member::factory()->create(['name' => 'Hanako', 'password' => Hash::make(self::PASSWORD)]);
+        $this->taro = Member::factory()->create(['name' => 'Taro', 'email' => null, 'login_id' => 'taro', 'password' => Hash::make(self::PASSWORD)]);
+        $this->befriend($this->taro, $this->hanako);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function surfaces(): array
+    {
+        return ['classic' => ['classic'], 'modern' => ['modern']];
+    }
+
+    private function useSurface(string $surface): void
+    {
+        config(['openpne.surface_mode' => $surface.'_only']);
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_friend_is_asked_agrees_and_can_stop(string $surface): void
+    {
+        $this->useSurface($surface);
+        $page = $surface === 'classic' ? '/member/config?category=passwordHelp' : '/member/config/password-help';
+        $this->as($this->taro)->get($page)->assertOk()->assertSee('Hanako');
+        $add = "/member/config/password-help/helpers/{$this->hanako->id}";
+
+        $this->post($add, ['current_password' => 'wrong'])->assertSessionHasErrors();
+        $this->assertDatabaseCount('password_helpers', 0);
+        $this->post($add, ['current_password' => self::PASSWORD])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertFalse(PasswordHelpers::has($this->taro), 'nobody helps before they agree');
+        $this->assertSame(['helper_asked'], $this->told($this->taro));
+        $this->assertSame(['help_wanted'], $this->told($this->hanako));
+
+        $this->as($this->hanako)->get($page)->assertOk()->assertSee('Taro')->assertDontSee('Signs in as');
+        $this->post("/member/config/password-help/helping/{$this->taro->id}/accept")->assertRedirect();
+        $this->assertTrue(PasswordHelpers::has($this->taro));
+        $this->assertSame(['helper_agreed', 'helper_asked'], $this->told($this->taro));
+        $this->get($page)->assertOk()->assertSee('taro');
+
+        $this->post("/member/config/password-help/helping/{$this->taro->id}/leave")->assertRedirect();
+        $this->assertDatabaseCount('password_helpers', 0);
+        $this->assertContains('helper_left', $this->told($this->taro));
+    }
+
+    public function test_removing_a_helper_takes_a_check_and_tells_them(): void
+    {
+        $this->helped();
+        $url = "/member/config/password-help/helpers/{$this->hanako->id}/remove";
+        $this->as($this->taro)->post($url)->assertSessionHasErrors();
+        $this->assertDatabaseCount('password_helpers', 1);
+        $this->post($url, ['current_password' => self::PASSWORD])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('password_helpers', 0);
+        $this->assertSame(['help_ended'], $this->told($this->hanako));
+    }
+
+    public function test_only_a_friend_can_be_asked_and_only_by_one_no_mail_reaches(): void
+    {
+        $stranger = Member::factory()->create();
+        $ai = Member::factory()->aiAccount($this->taro)->create();
+        $this->befriend($this->taro, $ai);
+        foreach ([$stranger, $ai, $this->taro] as $other) {
+            $this->assertFalse(ReauthPurpose::PasswordHelperAdd->admits($this->taro, (string) $other->id));
+        }
+        $this->assertTrue(ReauthPurpose::PasswordHelperAdd->admits($this->taro, (string) $this->hanako->id));
+        // With an address, and for an administrator, whose helper would hold the site.
+        $this->assertFalse(ReauthPurpose::PasswordHelperAdd->admits($this->hanako, (string) $this->taro->id));
+        $this->taro->forceFill(['admin_granted_at' => now()])->save();
+        $this->assertFalse(ReauthPurpose::PasswordHelperAdd->admits($this->taro, (string) $this->hanako->id));
+    }
+
+    public function test_friends_of_one_name_are_told_apart(): void
+    {
+        $other = Member::factory()->create(['name' => 'Hanako']);
+        $this->befriend($this->taro, $other);
+        $this->assertEqualsCanonicalizing(["Hanako (ID {$this->hanako->id})", "Hanako (ID {$other->id})"], array_column(PasswordHelpers::page($this->taro)['candidates'], 'name'));
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_with_no_device_signed_in_the_word_of_the_helper_is_enough(string $surface): void
+    {
+        $this->useSurface($surface);
+        $this->helped();
+        $url = $this->ask('taro');
+        $digits = $this->digits();
+        $this->guest()->get($url)->assertOk()->assertSee($digits);
+        $this->post($url, $this->newPassword());
+        $this->assertPasswordIs(self::PASSWORD);
+
+        $this->give($digits === '000000' ? '000001' : '000000')->assertSessionHas('error');
+        $this->assertSame('asking', PasswordHelpRequest::sole()->state());
+        $this->give($digits)->assertSessionHasNoErrors()->assertSessionHas('status');
+
+        $this->guest()->get($url)->assertOk()->assertSee('taro')->assertDontSee($digits);
+        $this->post($url, ['password' => 'x', 'password_confirmation' => 'y'])->assertRedirect($url)->assertSessionHasErrors('password');
+        $this->post($url, $this->newPassword())->assertRedirect(route('login'));
+        $this->assertPasswordIs(self::NEW);
+        $this->post($url, $this->newPassword(self::THIRD));
+        $this->assertPasswordIs(self::NEW);
+        $this->get($url)->assertOk()->assertDontSee($digits);
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_device_still_signed_in_is_asked_and_can_stop_it(string $surface): void
+    {
+        $this->useSurface($surface);
+        $this->helped();
+        $this->signedInElsewhere($this->taro);
+        $url = $this->ask('taro');
+        $this->give($this->digits());
+        $this->assertSame('waiting', PasswordHelpRequest::sole()->state());
+        $this->assertContains('help_approved', $this->told($this->taro));
+        $this->guest()->post($url, $this->newPassword());
+        $this->assertPasswordIs(self::PASSWORD);
+
+        $this->as($this->taro)->get('/')->assertOk()->assertSee('Hanako');
+        $this->answer('stop')->assertSessionHas('status');
+        $this->assertSame('stopped', PasswordHelpRequest::sole()->state());
+        // Pressed on another tab after that: nothing was stopped or let through by it.
+        $this->answer('mine')->assertSessionHas('status', __('This request has already ended.'));
+
+        $this->travel(25)->hours();
+        $this->guest()->post($url, $this->newPassword());
+        $this->assertPasswordIs(self::PASSWORD);
+    }
+
+    public function test_a_device_still_signed_in_can_let_it_through_and_so_does_a_day(): void
+    {
+        $this->helped();
+        foreach (['mine', null] as $answer) {
+            $this->taro->refresh()->forceFill(['password' => Hash::make(self::PASSWORD)])->save();
+            $this->signedInElsewhere($this->taro);
+            $url = $this->ask('taro');
+            $this->give($this->digits());
+            $answer === null ? $this->travel(25)->hours() : $this->as($this->taro)->answer($answer);
+            $this->guest()->post($url, $this->newPassword())->assertRedirect(route('login'));
+            $this->assertPasswordIs(self::NEW);
+        }
+        $this->as($this->taro->fresh(), self::NEW)->answer('stop')->assertSessionHas('error');
+    }
+
+    public function test_nobody_but_the_member_answers(): void
+    {
+        $this->helped();
+        $this->signedInElsewhere($this->taro);
+        $this->ask('taro');
+        $this->give($this->digits());
+        $this->as($this->hanako)->answer('mine');
+        $this->assertSame('waiting', PasswordHelpRequest::sole()->state());
+    }
+
+    public function test_an_approval_ends_with_its_day(): void
+    {
+        $this->helped();
+        $url = $this->ask('taro');
+        $this->give($this->digits());
+        $this->travel(25)->hours();
+        $this->guest()->post($url, $this->newPassword());
+        $this->assertPasswordIs(self::PASSWORD);
+    }
+
+    public function test_the_digits_end_after_a_quarter_of_an_hour(): void
+    {
+        $this->helped();
+        $url = $this->ask('taro');
+        $digits = $this->digits();
+        $this->travel(16)->minutes();
+        $this->guest()->get($url)->assertDontSee($digits);
+        $this->give($digits)->assertSessionHas('error');
+        $this->assertNull(PasswordHelpRequest::sole()->approved_at);
+    }
+
+    /** @return array<string, array{callable(self): void}> */
+    public static function endings(): array
+    {
+        return [
+            'removed' => [fn (self $t) => PasswordHelper::query()->delete()],
+            'unfriended by the helper' => [fn (self $t) => app(Unfriend::class)($t->hanako, $t->taro)],
+            'blocked by the member' => [fn (self $t) => app(BlockMember::class)($t->taro, $t->hanako)],
+            'helper refused at sign-in' => [fn (self $t) => $t->hanako->forceFill(['is_login_rejected' => true])->save()],
+            'helper gone' => [fn (self $t) => $t->hanako->delete()],
+            'an address was added' => [fn (self $t) => $t->taro->forceFill(['email' => 'taro@example.com'])->save()],
+            'became an administrator' => [fn (self $t) => $t->taro->forceFill(['admin_granted_at' => now()])->save()],
+        ];
+    }
+
+    /** @param  callable(self): void  $end */
+    #[DataProvider('endings')]
+    public function test_help_that_ended_after_the_word_was_given_sets_nothing(callable $end): void
+    {
+        $this->helped();
+        $url = $this->ask('taro');
+        $this->give($this->digits());
+        $end($this);
+        $this->guest()->get($url)->assertOk()->assertDontSee('name="password"', false);
+        $this->post($url, $this->newPassword());
+        $this->assertPasswordIs(self::PASSWORD);
+    }
+
+    public function test_anyone_else_can_give_no_word(): void
+    {
+        $this->helped();
+        $other = Member::factory()->create(['password' => Hash::make(self::PASSWORD)]);
+        PasswordHelper::insert(['member_id' => $this->taro->id, 'helper_id' => $other->id, 'created_at' => now()]);
+        $this->ask('taro');
+        $this->give($this->digits(), by: $other)->assertNotFound();
+        $this->assertNull(PasswordHelpRequest::sole()->approved_at);
+    }
+
+    public function test_a_proof_by_passkey_is_for_one_member_and_one_number(): void
+    {
+        $this->assertSame([12, '012345'], ReauthPurpose::helpGiven('12-012345'));
+        foreach (['12-12345', '012-012345', '12-0123456', "12-012345\n", '12', '-012345'] as $bad) {
+            $this->assertNull(ReauthPurpose::helpGiven($bad), $bad);
+        }
+    }
+
+    public function test_a_name_with_no_helper_gets_the_same_page_and_leaves_nothing(): void
+    {
+        $this->useSurface('modern');
+        foreach (['nobody', 'taro', (string) $this->hanako->email] as $name) {
+            $url = $this->ask($name);
+            $this->guest()->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->where('state', 'asking')->has('digits'));
+            $this->travel(16)->minutes();
+            $this->get($url)->assertInertia(fn (Assert $page) => $page->where('state', 'over'));
+        }
+        $this->assertDatabaseCount('password_help_requests', 0);
+    }
+
+    public function test_requests_without_end_do_not_make_a_number_easy_to_hit(): void
+    {
+        $this->helped();
+        for ($i = 0; $i < 25; $i++) {
+            PasswordHelpers::ask($this->taro);
+        }
+        $this->assertSame(20, PasswordHelpRequest::count());
+        $this->assertSame(20, PasswordHelpRequest::distinct()->count('digits'));
+    }
+
+    public function test_after_a_helpers_reset_the_ways_in_stay_and_the_code_takes_the_account_back(): void
+    {
+        $this->helped();
+        $code = PasswordHelp::makeCode($this->taro);
+        $this->resetByHelper();
+
+        $taken = $this->taro->fresh();
+        foreach ([ReauthPurpose::MfaSetup, ReauthPurpose::PasskeyAdd, ReauthPurpose::EmailChange, ReauthPurpose::Withdrawal, ReauthPurpose::PasswordCode] as $purpose) {
+            $this->assertFalse($purpose->admits($taken, null), $purpose->value);
+        }
+        $this->assertFalse(ReauthPurpose::PasswordHelperAdd->admits($taken, (string) $this->hanako->id));
+        $this->assertFalse(ReauthPurpose::PasswordHelperRemove->admits($taken, (string) $this->hanako->id));
+        // A password set from inside changes nothing of that.
+        $this->as($taken, self::NEW)->changePassword(self::NEW, self::THIRD);
+        $this->assertPasswordIs(self::THIRD);
+        $this->assertNotNull(PasswordHelpers::hold($taken));
+
+        $this->guest()->post('/password-help/code', ['login' => 'taro', 'code' => $code] + $this->newPassword(self::PASSWORD))->assertRedirect(route('password_help.done'));
+        $this->assertPasswordIs(self::PASSWORD);
+        $this->assertNull(PasswordHelpers::hold($taken));
+        $this->assertDatabaseCount('password_helpers', 0);
+        $this->assertNull(PasswordCode::sole()->expires_at);
+    }
+
+    public function test_after_the_hold_the_old_code_ends_and_the_ways_in_open_again(): void
+    {
+        $this->helped();
+        $code = PasswordHelp::makeCode($this->taro);
+        $this->resetByHelper();
+        $this->travel(8)->days();
+        $this->guest()->post('/password-help/code', ['login' => 'taro', 'code' => $code] + $this->newPassword(self::THIRD))->assertSessionHasErrors();
+        $this->assertPasswordIs(self::NEW);
+        $this->assertTrue(ReauthPurpose::PasswordCode->admits($this->taro->fresh(), null));
+        $this->assertDatabaseCount('password_helpers', 1);
+    }
+
+    public function test_the_operators_page_ends_the_hold_and_the_help(): void
+    {
+        $this->helped();
+        $this->resetByHelper();
+        $this->withoutMockingConsoleOutput()->artisan('openpne:member:password-page', ['member' => 'taro']);
+        preg_match('#https?://\S+/password-help/\w+#', Artisan::output(), $url);
+        $this->guest()->post($url[0], $this->newPassword(self::THIRD))->assertRedirect();
+        $this->assertPasswordIs(self::THIRD);
+        $this->assertNull(PasswordHelpers::hold($this->taro->fresh()));
+        $this->assertDatabaseCount('password_helpers', 0);
+    }
+
+    public function test_a_changed_password_stops_what_was_asked(): void
+    {
+        $this->helped();
+        $this->signedInElsewhere($this->taro);
+        $url = $this->ask('taro');
+        $this->give($this->digits());
+        $this->as($this->taro)->changePassword(self::PASSWORD, self::THIRD);
+        $this->assertPasswordIs(self::THIRD);
+        $this->travel(25)->hours();
+        $this->guest()->post($url, $this->newPassword());
+        $this->assertPasswordIs(self::THIRD);
+    }
+
+    public function test_a_reset_keeps_the_second_factor(): void
+    {
+        $this->helped();
+        $this->taro->passkeys()->create(['name' => '', 'credential_id' => 'x', 'credential' => []]);
+        $this->resetByHelper();
+        $this->guest()->post('/login', ['email' => 'taro', 'password' => self::NEW])->assertRedirect(route('login.passkey'));
+        $this->assertGuest('member');
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_person_who_registers_by_a_friends_link_can_ask_for_help_there(string $surface): void
+    {
+        $this->useSurface($surface);
+        $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'invite');
+        $this->setSnsSetting(SnsSettingKey::CaptchaEnabled, false);
+        $this->setSnsSetting(SnsSettingKey::RegisterWithoutEmail, true);
+
+        foreach (['one' => [1, true, 1], 'two' => [1, false, 0], 'six' => [10, true, 0]] as $login => [$uses, $ticks, $rows]) {
+            $this->as($this->hanako)->post('/invite/links', ['without_email' => true, 'days' => 1, 'max_uses' => $uses])->assertSessionHasNoErrors();
+            $link = InviteLink::latest('id')->firstOrFail();
+            $this->guest()->get($link->url())->assertOk();
+            $this->post("/invite/{$link->token}/join", ['name' => $login, 'login_id' => $login] + ($ticks ? ['takes_help' => '1'] : []) + $this->newPassword())->assertSessionHasNoErrors();
+            $new = Member::where('login_id', $login)->sole();
+            $this->assertSame($rows, PasswordHelper::where('member_id', $new->id)->whereNull('accepted_at')->count(), $login);
+        }
+        $this->assertSame(['help_wanted'], $this->told($this->hanako));
+    }
+
+    public function test_no_help_is_offered_where_friends_are_off(): void
+    {
+        $this->useSurface('modern');
+        $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'invite');
+        $this->setSnsSetting(SnsSettingKey::RegisterWithoutEmail, true);
+        $this->as($this->hanako)->post('/invite/links', ['without_email' => true, 'days' => 1, 'max_uses' => 1]);
+        $this->setSnsSetting(Feature::Friend->settingKey(), false);
+        $this->guest()->get(InviteLink::sole()->url())->assertInertia(fn (Assert $page) => $page->where('mayAskHelp', false));
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_the_member_is_told_on_the_page_they_open(string $surface): void
+    {
+        $this->useSurface($surface);
+        $this->helped();
+        $this->as($this->taro)->get('/')->assertOk()->assertDontSee('Hanako');
+        $this->resetByHelper();
+        $this->as($this->taro->fresh(), self::NEW)->get('/')->assertOk()->assertSee('Hanako');
+        $this->travel(8)->days();
+        $this->as($this->taro->fresh(), self::NEW)->get('/')->assertOk()->assertDontSee('Hanako');
+    }
+
+    public function test_classic_takes_the_number_as_it_was_typed(): void
+    {
+        $this->helped();
+        $this->ask('taro');
+        $typed = mb_convert_kana(substr($this->digits(), 0, 3).' '.substr($this->digits(), 3), 'AS');
+        $this->as($this->hanako)->get('/member/config/password-help/give?'.http_build_query(['member' => $this->taro->id, 'digits' => $typed]))
+            ->assertRedirect(route('member.reauth.show', ['purpose' => 'password-help-give', 'subject' => "{$this->taro->id}-{$this->digits()}"]));
+        $this->get('/member/config/password-help/give?member=1&digits=12')->assertSessionHas('error');
+        $this->get('/member/config/password-help/give?member[]=1&digits[]=12')->assertSessionHas('error');
+    }
+
+    public function test_every_notice_has_words_and_leads_to_the_settings(): void
+    {
+        foreach (['helper_asked', 'helper_agreed', 'helper_left', 'help_wanted', 'help_ended', 'help_approved'] as $reason) {
+            $this->assertStringContainsString('Hanako', NotificationKindLabel::accountSecurity(['reason' => $reason, 'name' => 'Hanako']));
+            $this->assertTrue(PasswordHelpers::isAbout($reason));
+        }
+        $this->helped();
+        PasswordHelpers::tell($this->hanako, 'help_wanted', $this->taro);
+        PasswordHelpers::tell($this->hanako, 'help_wanted', $this->taro);
+        $this->assertSame(['help_wanted'], $this->told($this->hanako));
+    }
+
+    public function test_old_requests_are_deleted(): void
+    {
+        $this->helped();
+        $this->ask('taro');
+        $this->travel(9)->days();
+        $this->ask('taro');
+        $this->travel(2)->days();
+        app(Housekeeping::class)->run();
+        $this->assertDatabaseCount('password_help_requests', 1);
+    }
+
+    private function befriend(Member $a, Member $b): void
+    {
+        DB::table('friendships')->insert([
+            ['member_id' => $a->id, 'friend_id' => $b->id, 'created_at' => now()],
+            ['member_id' => $b->id, 'friend_id' => $a->id, 'created_at' => now()],
+        ]);
+    }
+
+    private function helped(): void
+    {
+        PasswordHelper::insert(['member_id' => $this->taro->id, 'helper_id' => $this->hanako->id, 'created_at' => now(), 'accepted_at' => now()]);
+    }
+
+    private function resetByHelper(): void
+    {
+        DB::table('sessions')->delete();
+        $url = $this->ask('taro');
+        $this->give($this->digits());
+        $this->guest()->post($url, $this->newPassword())->assertRedirect(route('login'));
+        $this->assertPasswordIs(self::NEW);
+        $this->assertNotNull(PasswordHelpers::hold($this->taro->fresh()));
+    }
+
+    /** @return list<string> the reasons, by name */
+    private function told(Member $member): array
+    {
+        return $member->notifications()->get()->map(fn ($row): string => (string) ($row->data['reason'] ?? ''))->reject('new_login')->sort()->values()->all();
+    }
+
+    /** A row as another browser leaves it: the test client keeps no second one. */
+    private function signedInElsewhere(Member $member): void
+    {
+        $guard = Auth::guard('member');
+        assert($guard instanceof SessionGuard);
+        $member->refresh();
+        DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $member->id, 'last_activity' => now()->getTimestamp(),
+            'payload' => base64_encode((string) json_encode([$guard->getName() => $member->id, $guard->generationKey() => (int) $member->session_generation, $guard->signedInAtKey() => now()->getTimestamp()]))]);
+        $this->assertNotSame([], MemberSessions::of($member));
+    }
+
+    private function ask(string $login): string
+    {
+        return (string) $this->guest()->post('/password-help/ask', ['login' => $login])->headers->get('Location');
+    }
+
+    private function digits(): string
+    {
+        return PasswordHelpRequest::latest('id')->firstOrFail()->digits;
+    }
+
+    private function give(string $digits, ?Member $by = null): TestResponse
+    {
+        return $this->as($by ?? $this->hanako)->post("/member/config/password-help/give/{$this->taro->id}-{$digits}", ['current_password' => self::PASSWORD]);
+    }
+
+    private function changePassword(string $from, string $to): void
+    {
+        $grant = $this->postJson('/member/reauth/password-change', ['current_password' => $from])->assertCreated()->json('grant');
+        $this->post('/member/config/password', ['reauth_grant' => $grant] + $this->newPassword($to))->assertSessionHasNoErrors();
+    }
+
+    private function answer(string $answer): TestResponse
+    {
+        return $this->post('/member/config/password-help/requests/'.PasswordHelpRequest::latest('id')->firstOrFail()->id, ['answer' => $answer]);
+    }
+
+    /** @return array<string, string> */
+    private function newPassword(string $password = self::NEW): array
+    {
+        return ['password' => $password, 'password_confirmation' => $password];
+    }
+
+    private function assertPasswordIs(string $password): void
+    {
+        $this->assertTrue(Hash::check($password, (string) $this->taro->fresh()?->password), "the password is not {$password}");
+    }
+
+    private function as(Member $member, string $password = self::PASSWORD): static
+    {
+        $this->guest()->post('/login', ['email' => $member->email ?? $member->login_id, 'password' => $password]);
+        $this->assertAuthenticatedAs($member, 'member');
+
+        return $this;
+    }
+
+    private function guest(): static
+    {
+        Auth::guard('member')->logout();
+        $this->flushSession();
+        Auth::forgetGuards();
+
+        return $this;
+    }
+}

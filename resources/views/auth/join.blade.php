@@ -43,6 +43,15 @@
                 </tr>
 
                 @include('profile._fields')
+                @if ($mayAskHelp && $inviter !== null)
+                    <tr>
+                        <th>{{ __('If you forget your password') }}</th>
+                        <td>
+                            <label><input type="checkbox" name="takes_help" value="1" @checked(old('takes_help') === '1')> {{ __('Ask :name to help if I forget my password', ['name' => $inviter]) }}</label>
+                            <div class="help">{{ __('Only choose someone you trust completely: helping you means they could also sign in as you.') }}</div>
+                        </td>
+                    </tr>
+                @endif
             </table>
             @if ($captcha)
                 @vite('resources/js/altcha.ts')

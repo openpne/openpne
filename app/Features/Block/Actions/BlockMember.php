@@ -6,6 +6,7 @@ use App\Features\Block\Exceptions\BlockActionException;
 use App\Features\Block\Exceptions\BlockActionFailure;
 use App\Features\Friend\FriendRequestLock;
 use App\Models\Member;
+use App\Models\PasswordHelper;
 use App\Support\ViewerRelations;
 use Illuminate\Support\Facades\DB;
 
@@ -49,6 +50,8 @@ class BlockMember
     {
         $aId = $blocker->getKey();
         $bId = $target->getKey();
+
+        PasswordHelper::sever((int) $aId, (int) $bId);
 
         DB::table('friendships')
             ->where(function ($q) use ($aId, $bId) {

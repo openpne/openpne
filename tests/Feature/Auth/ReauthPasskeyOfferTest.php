@@ -89,6 +89,6 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
         }
 
         sort($drawing);
-        $this->assertSame(array_map(fn (string $page): string => "pages/{$page}.tsx", self::DIALOG_PAGES), $drawing);
+        $this->assertSame(['components/password-helpers.tsx', ...array_map(fn (string $page): string => "pages/{$page}.tsx", self::DIALOG_PAGES)], $drawing);
     }
 }

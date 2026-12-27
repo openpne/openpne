@@ -37,7 +37,7 @@ class MemberConfigSerializer
                 'changeable' => SiteMail::enabled(),
             ],
             'loginId' => $member->login_id,
-            'passwordHelp' => PasswordHelp::offeredTo($member),
+            'passwordHelp' => PasswordHelp::hasPage($member),
             // Status only; secret material stays on the MFA detail page's own serializer.
             'mfa' => [
                 'enabled' => $member->hasEnabledTwoFactorAuthentication(),

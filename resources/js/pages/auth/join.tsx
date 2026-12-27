@@ -2,6 +2,7 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '@/altcha';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { AuthLayout } from '@/layouts/auth-layout';
@@ -16,13 +17,14 @@ interface Props extends PageProps {
     inviter: string | null;
     fields: ProfileFormField[];
     honeypot: string;
+    mayAskHelp: boolean;
     captcha: boolean;
     challengeUrl: string;
 }
 
 export default function Join() {
     const t = useT();
-    const { action, inviter, fields, honeypot, captcha, challengeUrl } = usePage<Props>().props;
+    const { action, inviter, fields, mayAskHelp, honeypot, captcha, challengeUrl } = usePage<Props>().props;
     const [trap, setTrap] = useState('');
     const { data, setData, transform, post, processing, errors, reset } = useForm({
         name: '',
@@ -30,6 +32,7 @@ export default function Join() {
         password: '',
         password_confirmation: '',
         altcha: '',
+        takes_help: false,
         profile: Object.fromEntries(fields.map((f) => [f.id, f.value])),
         visibility: Object.fromEntries(fields.filter((f) => f.is_edit_public_flag).map((f) => [f.id, f.visibility])),
     });
@@ -109,6 +112,15 @@ export default function Join() {
                         </div>
                     ))}
                 </div>
+                {mayAskHelp && inviter && (
+                    <div className="space-y-1">
+                        <label className="flex items-start gap-2 text-sm text-foreground">
+                            <Checkbox className="mt-0.5" checked={data.takes_help} onChange={(e) => setData('takes_help', e.target.checked)} aria-describedby="takes_help_note" />
+                            <span className="min-w-0 wrap-anywhere">{t('Ask :name to help if I forget my password', { name: inviter })}</span>
+                        </label>
+                        <p id="takes_help_note" className="pl-6 text-sm text-muted-foreground">{t('Only choose someone you trust completely: helping you means they could also sign in as you.')}</p>
+                    </div>
+                )}
                 {captcha && (
                     <div className="space-y-1">
                         <altcha-widget ref={widget} challenge={challengeUrl} />

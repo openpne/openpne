@@ -8,6 +8,7 @@ use App\Auth\MemberSessions;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
 use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Files\GeneratedIcon;
 use App\Files\ImageUploadPolicy;
 use App\Models\Member;
@@ -131,6 +132,7 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             // On the first page alone, as it stays until they do something.
+            'passwordHelpNotice' => fn () => $user === null ? null : PasswordHelpers::notice($user),
             'passwordUnprepared' => fn () => $user !== null && $request->routeIs('home') && PasswordHelp::unprepared($user),
             // A guest gets a constant all-false map in the same shape, so this prop discloses no toggle
             // state and the client type stays non-nullable.
