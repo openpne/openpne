@@ -26,9 +26,10 @@ export function YearReviewEntry({ review }: { review: YearReviewInvitation }) {
     if (first !== undefined && shown.length < PICTURES) {
         return (
             <section className="group relative flex items-center gap-3">
-                <StoryPicture image={first} shape="size-18 shrink-0 rounded-xl" sizes="4.5rem" />
+                {/* In pixels: with the text enlarged, the room goes to the words. */}
+                <StoryPicture image={first} shape="size-[72px] shrink-0 rounded-xl" sizes="72px" />
                 <div className="min-w-0">
-                    <Heading as="h2" variant="group">
+                    <Heading as="h2" variant="group" className="break-words">
                         <Link href={href} className={cn('group-hover:underline', stretchedLink)}>
                             {t('Looking back on :year', { year })}
                             <ChevronRight className="ml-1 inline size-5 align-text-bottom text-muted-foreground" aria-hidden />
