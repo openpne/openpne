@@ -44,6 +44,7 @@ interface ShowProps extends PageProps, SlotChoice {
     isParticipant: boolean;
     roster: RosterState;
     isFull: boolean;
+    acceptsWaiting: boolean;
     waitingCount: number;
     waitingPosition: number | null;
     /** What a comment may be sent as; null while the site has stickers switched off, and for who cannot comment. */
@@ -56,7 +57,7 @@ interface ShowProps extends PageProps, SlotChoice {
 export default function GroupEventShow() {
     const t = useT();
     const confirm = useConfirm();
-    const { group, event, thread, canComment, canEdit, canCopy, canDelete, joinPending, isParticipant, roster, isFull, waitingCount, waitingPosition, slots, slotId, waitingSlotId, stickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { group, event, thread, canComment, canEdit, canCopy, canDelete, joinPending, isParticipant, roster, isFull, acceptsWaiting, waitingCount, waitingPosition, slots, slotId, waitingSlotId, stickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const eventReactions = useReactions(eventReactionEndpoints, renderGeneration);
     const bodyReactions = rowReactions(event.id, event.reactions, reactionVocabulary, canComment ? eventReactions : null);
 
@@ -128,7 +129,7 @@ export default function GroupEventShow() {
                     )}
                 </dl>
 
-                <Participation eventId={event.id} groupId={group.id} isMember={canComment} joinPending={joinPending} isParticipant={isParticipant} roster={roster} isFull={isFull} waitingCount={waitingCount} waitingPosition={waitingPosition} slots={slots} slotId={slotId} waitingSlotId={waitingSlotId} sending={rsvpSending} onSending={setRsvpSending} commentSending={commentSending} />
+                <Participation eventId={event.id} groupId={group.id} isMember={canComment} joinPending={joinPending} isParticipant={isParticipant} roster={roster} isFull={isFull} acceptsWaiting={acceptsWaiting} waitingCount={waitingCount} waitingPosition={waitingPosition} slots={slots} slotId={slotId} waitingSlotId={waitingSlotId} sending={rsvpSending} onSending={setRsvpSending} commentSending={commentSending} />
 
                 {roster !== 'closed' && <AddToCalendar eventId={event.id} unsaved={commentForm.form.isDirty} />}
 

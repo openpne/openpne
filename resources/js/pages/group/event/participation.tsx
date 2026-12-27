@@ -15,6 +15,8 @@ interface ParticipationProps extends SlotChoice {
     isParticipant: boolean;
     roster: RosterState;
     isFull: boolean;
+    /** Whether the organizer lets members wait for a place; who waits already keeps the turn. */
+    acceptsWaiting: boolean;
     waitingCount: number;
     /** The reader's own turn, from 1; null when they do not wait. */
     waitingPosition: number | null;
@@ -24,7 +26,7 @@ interface ParticipationProps extends SlotChoice {
     commentSending: boolean;
 }
 
-export function Participation({ eventId, groupId, isMember, joinPending, isParticipant, roster, isFull, waitingCount, waitingPosition, slots, slotId, waitingSlotId, sending, onSending, commentSending }: ParticipationProps) {
+export function Participation({ eventId, groupId, isMember, joinPending, isParticipant, roster, isFull, acceptsWaiting, waitingCount, waitingPosition, slots, slotId, waitingSlotId, sending, onSending, commentSending }: ParticipationProps) {
     const t = useT();
     const confirm = useConfirm();
 
@@ -53,7 +55,7 @@ export function Participation({ eventId, groupId, isMember, joinPending, isParti
                 </p>
             )}
             {slots.length > 0 && (
-                <SlotList slots={slots} slotId={slotId} waitingSlotId={waitingSlotId} isParticipant={isParticipant} waitingPosition={waitingPosition} canChoose={isMember && refusal === null} sending={sending} disabled={commentSending} onJoin={join} onWait={wait} onStopWaiting={stopWaiting} />
+                <SlotList slots={slots} slotId={slotId} waitingSlotId={waitingSlotId} isParticipant={isParticipant} waitingPosition={waitingPosition} acceptsWaiting={acceptsWaiting} canChoose={isMember && refusal === null} sending={sending} disabled={commentSending} onJoin={join} onWait={wait} onStopWaiting={stopWaiting} />
             )}
             {!isMember && fullForReader && refusal === null && <p className="text-muted-foreground">{t('This event is full.')}</p>}
             {refusal !== null ? (
@@ -68,9 +70,11 @@ export function Participation({ eventId, groupId, isMember, joinPending, isParti
                     ) : (
                         <p className="text-muted-foreground">{t('This event is full.')}</p>
                     )}
-                    <Button variant="secondary" loading={sending} disabled={commentSending} onClick={isWaiting ? stopWaiting : () => wait()}>
-                        {isWaiting ? t('Leave the waiting list') : t('Join the waiting list')}
-                    </Button>
+                    {(isWaiting || acceptsWaiting) && (
+                        <Button variant="secondary" loading={sending} disabled={commentSending} onClick={isWaiting ? stopWaiting : () => wait()}>
+                            {isWaiting ? t('Leave the waiting list') : t('Join the waiting list')}
+                        </Button>
+                    )}
                 </>
             ) : isMember && slots.length > 0 && !isParticipant ? null : isMember ? (
                 <Button variant={isParticipant ? 'secondary' : 'default'} loading={sending} disabled={commentSending} onClick={isParticipant ? () => void cancel() : () => join()}>

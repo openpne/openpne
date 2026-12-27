@@ -69,6 +69,7 @@ class PostEventTool extends GroupEventTool
                 format: isset($form['format']) ? BodyFormat::from($form['format']) : null,
                 open_time: $form['open_time'] ?? null,
                 slots: SlotData::listOf($form['slots'] ?? []),
+                accepts_waiting: isset($form['accepts_waiting']) ? (bool) $form['accepts_waiting'] : null,
             ));
         } catch (GroupEventActionException|QueryException $e) {
             // The group may go between the check and the write, which its foreign key then refuses.

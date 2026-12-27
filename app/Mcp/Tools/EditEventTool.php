@@ -76,6 +76,7 @@ class EditEventTool extends GroupEventTool
                 // '' takes the time away, where null would leave it.
                 open_time: (string) (array_key_exists('open_time', $form) ? $form['open_time'] : $event->open_time),
                 slots: array_key_exists('slots', $form) ? SlotData::listOf($form['slots'] ?? []) : null,
+                accepts_waiting: isset($form['accepts_waiting']) ? (bool) $form['accepts_waiting'] : null,
             );
             if (($form['capacity'] ?? null) !== null && ($data->slots ?? $event->slots->all()) !== []) {
                 throw ValidationException::withMessages(['capacity' => [__('This event has slots, each with a capacity of its own.')]]);

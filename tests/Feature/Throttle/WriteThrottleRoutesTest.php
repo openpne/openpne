@@ -69,6 +69,7 @@ class WriteThrottleRoutesTest extends TestCase
             'group.talk.reactions.delete' => ['group.talk.reactions.delete', 'throttle:reaction'],
             'linkCard.visibility' => ['linkCard.visibility', 'throttle:reaction'],
             'polls.vote' => ['polls.vote', 'throttle:reaction'],
+            'polls.pass' => ['polls.pass', 'throttle:reaction'],
             'polls.close' => ['polls.close', 'throttle:reaction'],
             'polls.reopen' => ['polls.reopen', 'throttle:reaction'],
             'timeline.reactions.store' => ['timeline.reactions.store', 'throttle:reaction'],

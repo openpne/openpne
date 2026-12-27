@@ -56,3 +56,12 @@
     </td>
 </tr>
 @endif
+{{-- OpenPNE 3 had no waiting list. --}}
+<tr>
+    <th>{{ __('Waiting list') }}</th>
+    <td>
+        <input type="hidden" name="accepts_waiting" value="0">
+        <label><input type="checkbox" class="input_checkbox" name="accepts_waiting" value="1" @checked(old('accepts_waiting', $e->accepts_waiting ?? true))> {{ __('Let members wait for a place when it is full') }}</label>
+        @error('accepts_waiting')<p class="error">{{ $message }}</p>@enderror
+    </td>
+</tr>

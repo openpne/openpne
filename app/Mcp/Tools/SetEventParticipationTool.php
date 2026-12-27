@@ -15,6 +15,7 @@ use App\Mcp\Attributes\OnlyAsThePerson;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
 use App\Models\GroupEvent;
+use App\Models\Member;
 use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -30,7 +31,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('set-event-participation')]
 #[Title('Join an event or cancel')]
-#[Description('Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there, or is refused where that one is full, and then you keep the one you have. To wait for a full slot while you are in another, cancel first. Asking for what already stands changes nothing. Whoever made the event sees in their notifications who joins and who cancels.')]
+#[Description('Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list, unless its organizer does without one (waitingList in read-event): with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there, or is refused where that one is full, and then you keep the one you have. To wait for a full slot while you are in another, cancel first. Asking for what already stands changes nothing. Whoever made the event sees in their notifications who joins and who cancels.')]
 #[IsIdempotent]
 #[IsDestructive(false)]
 #[Writes]
@@ -72,8 +73,8 @@ class SetEventParticipationTool extends GroupEventTool
 
             return match (true) {
                 $why === null => $this->refused(),
-                $e->reason === GroupEventActionFailure::EventAtCapacity => Response::error($why.' wait_if_full puts you on its waiting list.'),
-                $e->reason === GroupEventActionFailure::SlotAtCapacity => Response::error($why.($event->isParticipant($member) ? ' You keep the slot you are in.' : ' wait_if_full puts you on its waiting list.')),
+                $e->reason === GroupEventActionFailure::EventAtCapacity => Response::error($why.self::waitingHint($event, $member)),
+                $e->reason === GroupEventActionFailure::SlotAtCapacity => Response::error($why.($event->isParticipant($member) ? ' You keep the slot you are in.' : self::waitingHint($event, $member))),
                 $e->reason === GroupEventActionFailure::NoSuchSlot => Response::error($why.' read-event lists them in slots; name one with slot_id.'),
                 default => Response::error($why),
             };
@@ -88,6 +89,15 @@ class SetEventParticipationTool extends GroupEventTool
             'waitingPosition' => EventWaitingList::positionOf($event, $member),
             'participantCount' => $event->participantCount(),
         ]);
+    }
+
+    private static function waitingHint(GroupEvent $event, Member $member): string
+    {
+        return match (true) {
+            EventWaitingList::positionOf($event, $member) !== null => ' You are on its waiting list and keep your turn.',
+            $event->accepts_waiting => ' wait_if_full puts you on its waiting list.',
+            default => ' It has no waiting list.',
+        };
     }
 
     /**

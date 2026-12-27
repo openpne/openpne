@@ -313,6 +313,7 @@ Change the date, the time, the place, the deadline, the capacity or the slots of
 - `place` (string, optional): Where it is held.
 - `application_deadline` (string or null, optional): The last day to join, as YYYY-MM-DD; today or later, and no later than the date. Null takes it away.
 - `capacity` (integer or null, optional, at least 0): How many may take part; without one there is no limit. Not for an event with slots. Null takes it away.
+- `waiting_list` (boolean, optional): Whether members may wait for a place once the event, or a slot of it, is full. With false nobody new goes on the list, and who waits already keeps the turn.
 - `slots` (array of objects, optional, at most 50 of them): Splits the event into jobs or times that each take a number of people, one for each member. Send the whole list, in order: a slot left out is removed, which is refused while somebody takes part in it, and one without a capacity has no limit. Those taking part are not told. An empty list takes them all away.
   - `slot_id` (integer, optional): An existing slot, as read-event reports it, which keeps those in it; without one the slot is new.
   - `name` (string, required): The job or the time, at most 100 characters.
@@ -334,6 +335,7 @@ Change the date, the time, the place, the deadline, the capacity or the slots of
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
   - `deadlinePassed` (boolean)
   - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
+  - `waitingList` (boolean): Whether members may wait for a place once it, or a slot of it, is full. A list only fills where there is a capacity.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `slots` (array of objects): The jobs or times the event is split into, each with a capacity of its own; one takes part in one of them. Empty for most events.
     - `slotId` (integer)
@@ -602,6 +604,7 @@ Group events, with when and where each is held, its deadline, how many take part
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
   - `deadlinePassed` (boolean)
   - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
+  - `waitingList` (boolean): Whether members may wait for a place once it, or a slot of it, is full. A list only fills where there is a capacity.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `participantCount` (integer)
   - `participating` (boolean): Whether you take part.
@@ -1342,6 +1345,7 @@ Announce an event in a group you belong to, as you. The group's members are noti
 - `place` (string, required): Where it is held.
 - `application_deadline` (string, optional): The last day to join, as YYYY-MM-DD; today or later, and no later than the date.
 - `capacity` (integer, optional, at least 0): How many may take part; without one there is no limit. Not for an event with slots.
+- `waiting_list` (boolean, optional): Whether members may wait for a place once the event, or a slot of it, is full; true when left out.
 - `slots` (array of objects, optional, at most 50 of them): Splits the event into jobs or times that each take a number of people, one for each member.
   - `name` (string, required): The job or the time, at most 100 characters.
   - `capacity` (integer or null, optional, at least 0): How many may take part in it; without one there is no limit.
@@ -1362,6 +1366,7 @@ Announce an event in a group you belong to, as you. The group's members are noti
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
   - `deadlinePassed` (boolean)
   - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
+  - `waitingList` (boolean): Whether members may wait for a place once it, or a slot of it, is full. A list only fills where there is a capacity.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `slots` (array of objects): The jobs or times the event is split into, each with a capacity of its own; one takes part in one of them. Empty for most events.
     - `slotId` (integer)
@@ -1930,6 +1935,7 @@ One group event — when and where it is held, its deadline and capacity, its wh
   - `applicationDeadline` (string or null): The last day to join, as YYYY-MM-DD.
   - `deadlinePassed` (boolean)
   - `capacity` (integer or null): How many may take part, null for no limit or where each slot has its own.
+  - `waitingList` (boolean): Whether members may wait for a place once it, or a slot of it, is full. A list only fills where there is a capacity.
   - `ended` (boolean): Whether it is over, as its page says: once its day is.
   - `participantCount` (integer): Everybody who takes part, those without an account included.
   - `nonMemberCount` (integer): How many of them have no account and were signed up by the organizer.
@@ -2833,7 +2839,7 @@ For an event you may edit: sign up somebody who has no account here, by name, or
 
 **Join an event or cancel**
 
-Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list: with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there, or is refused where that one is full, and then you keep the one you have. To wait for a full slot while you are in another, cancel first. Asking for what already stands changes nothing. Whoever made the event sees in their notifications who joins and who cancels.
+Say that you take part in an event of a group you belong to, or that you no longer do. It is your own word to the others, so do it only when the member has said so. A full event has a waiting list, unless its organizer does without one (waitingList in read-event): with wait_if_full you go on it, and when a place opens on your turn before the deadline you take part without being asked again, and are notified. Canceling takes you off it too. An event split into slots, such as jobs or times, wants one of them in slot_id; naming another moves you there, or is refused where that one is full, and then you keep the one you have. To wait for a full slot while you are in another, cancel first. Asking for what already stands changes nothing. Whoever made the event sees in their notifications who joins and who cancels.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: `group`, `groupEvent`

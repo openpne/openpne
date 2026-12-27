@@ -195,8 +195,10 @@ link to the group's page.
 ### The waiting list of a full event
 
 Where an event with a capacity is full, a member goes on its waiting list (`group_event_waits`, in the order of the
-ids) instead of being turned away. There is no switch for it: an event without a capacity never has one, and nobody is on
-it without a press. A row there is not participation, so everything that reads the roster stays as it was.
+ids) instead of being turned away. An event without a capacity never has one, and nobody is on it without a press. The
+organizer can do without one (`accepts_waiting`, on by default): a place that comes free then goes to whoever presses first,
+or to someone the organizer asks. Turned off later, it takes nobody new, and those already in turn keep their place in it,
+which was promised to them. A row there is not participation, so everything that reads the roster stays as it was.
 
 [`EventWaitingList::fill()`](../../app/Features/GroupEvent/EventWaitingList.php) gives a place that comes free to the
 first in turn, who takes part from then on and is told so
