@@ -14,9 +14,9 @@ interface MarkedVisit {
 }
 
 interface MarkRouter {
-    on(type: 'finish', callback: (event: { detail: { visit: MarkedVisit } }) => void): () => void;
-    on(type: 'navigate', callback: (event: { detail: { page: { props: object } } }) => void): () => void;
-    on(type: 'httpException' | 'networkError', callback: () => void): () => void;
+    on(type: 'start' | 'finish', callback: (event: { detail: { visit: MarkedVisit } }) => void): () => void;
+    on(type: 'navigate', callback: (event: { detail: { page: { props: object }; type?: string } }) => void): () => void;
+    on(type: 'httpException' | 'networkError' | 'location', callback: () => void): () => void;
     on(type: 'progress', callback: (event: { detail: { progress?: { percentage?: number } } }) => void): () => void;
 }
 
@@ -27,6 +27,9 @@ const ANSWERS_MS = 1_000;
 
 /** A link pressed again this soon is the same press made twice; later the member may be asking for another try. */
 const TWICE_MS = 5_000;
+
+/** How long a document may take to replace this one; what comes as a download never does. */
+const DOCUMENT_MS = 15_000;
 
 let drawAlone: (() => () => void) | null = null;
 
@@ -39,7 +42,8 @@ export function installVisitMark(router: MarkRouter, doc: Document = document): 
     let pressed: { element: Element; at: number } | null = null;
     let nested = false;
     let marked: Element | null = null;
-    let current: { visit: MarkedVisit; since: number } | null = null;
+    let current: { visit: MarkedVisit; since: number; started: boolean } | null = null;
+    let comingDocument: ReturnType<typeof setTimeout> | undefined;
 
     const bar = doc.createElement('div');
     bar.id = 'visit-bar';
@@ -55,12 +59,14 @@ export function installVisitMark(router: MarkRouter, doc: Document = document): 
         marked?.removeAttribute('data-visiting');
         marked = null;
         current = null;
+        clearTimeout(comingDocument);
+        comingDocument = undefined;
         bar.remove();
     };
 
     const begin = (visit: MarkedVisit) => {
         clear();
-        current = { visit, since: performance.now() };
+        current = { visit, since: performance.now(), started: false };
         if (pressed !== null && performance.now() - pressed.at < ANSWERS_MS && pressed.element.isConnected) {
             marked = pressed.element;
             marked.setAttribute('data-visiting', '');
@@ -76,6 +82,7 @@ export function installVisitMark(router: MarkRouter, doc: Document = document): 
     drawAlone = () => {
         const own = { url: new URL(window.location.href), method: 'post', async: false, prefetch: false };
         begin(own);
+        current!.started = true;
 
         return () => {
             if (current?.visit === own) {
@@ -86,7 +93,8 @@ export function installVisitMark(router: MarkRouter, doc: Document = document): 
 
     const onClick = (event: MouseEvent) => {
         // A row passes its press on to the link in it by a click of its own; the row is what was pressed.
-        if (nested || !(event.target instanceof Element)) {
+        // A real one that comes before the timer below has run, on a busy page, is a press all the same.
+        if ((nested && !event.isTrusted) || !(event.target instanceof Element)) {
             return;
         }
         nested = true;
@@ -127,13 +135,32 @@ export function installVisitMark(router: MarkRouter, doc: Document = document): 
     doc.addEventListener('submit', onSubmit, true);
     doc.addEventListener('inertia:before', onBefore);
     window.addEventListener('pageshow', onShow);
+    // These do not say whose request failed. A visit's own failure is followed by its `finish`; one that waits for a fetch
+    // ahead has none.
+    const failed = () => {
+        if (current?.started === false) {
+            clear();
+        }
+    };
     const offs = [
+        router.on('start', ({ detail: { visit } }) => {
+            if (current !== null && visit.id !== undefined && visit.id === current.visit.id) {
+                current.started = true;
+            }
+        }),
         router.on('finish', ({ detail: { visit } }) => {
             // One visit cuts off another, whose end is heard after the new one has begun.
             const ownEnd = visit.id !== undefined && visit.id === current?.visit.id;
             const fetchAheadGone = visit.prefetch && visit.cancelled === true && visit.url.href === current?.visit.url.href;
-            if (ownEnd || fetchAheadGone) {
+            if ((ownEnd && comingDocument === undefined) || fetchAheadGone) {
                 clear();
+            }
+        }),
+        // The answer is a document to load, as after an update of the site. The visit ends here, the wait does not.
+        router.on('location', () => {
+            if (current !== null) {
+                clearTimeout(comingDocument);
+                comingDocument = setTimeout(clear, DOCUMENT_MS);
             }
         }),
         router.on('navigate', ({ detail }) => {
@@ -141,10 +168,13 @@ export function installVisitMark(router: MarkRouter, doc: Document = document): 
             if (color !== undefined) {
                 bar.style.setProperty('--site-color', color);
             }
-            clear();
+            // On a slow phone the first page may say it is there after a link in it was pressed.
+            if (detail.type !== 'initial') {
+                clear();
+            }
         }),
-        router.on('httpException', clear),
-        router.on('networkError', clear),
+        router.on('httpException', failed),
+        router.on('networkError', failed),
         router.on('progress', ({ detail }) => {
             const percentage = detail.progress?.percentage;
             if (percentage !== undefined) {

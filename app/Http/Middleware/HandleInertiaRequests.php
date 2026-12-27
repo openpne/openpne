@@ -51,7 +51,11 @@ class HandleInertiaRequests extends Middleware
 
         // Not compressed (docs/internals/runtime.md), so Japanese and addresses go as they are and not as twice their length in escapes.
         if ($response instanceof JsonResponse && $response->headers->has(Header::INERTIA)) {
-            $response->setEncodingOptions($response->getEncodingOptions() | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            // Not setEncodingOptions(), which empties the answer when it cannot read its own data again, as with a key that begins with a NUL.
+            $plain = json_encode(json_decode((string) $response->getContent()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if (is_string($plain) && $plain !== 'null') {
+                $response->setJson($plain);
+            }
         }
 
         return $response;

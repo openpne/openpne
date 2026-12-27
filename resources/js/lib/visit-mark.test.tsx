@@ -94,7 +94,7 @@ test('a link pressed twice asks once, and again after five seconds', () => {
     expect(press('a').defaultPrevented).toBe(false);
 });
 
-test('a refusal or a lost line takes the mark away', () => {
+test('a fetch ahead that fails takes the mark of the visit that waits for it', () => {
     for (const event of ['httpException', 'networkError']) {
         press('a');
         before(visit('1'));
@@ -103,6 +103,40 @@ test('a refusal or a lost line takes the mark away', () => {
         expect(marked()).toEqual([]);
         settle();
     }
+});
+
+test('the failure of another request leaves the mark', () => {
+    press('a');
+    before(visit('1'));
+    heard.start!({ detail: { visit: visit('1') } } as never);
+    heard.networkError!({} as never);
+    expect(marked()).toEqual(['a']);
+});
+
+test('the mark outlasts a visit answered with a document to load, but not a download', () => {
+    press('a');
+    before(visit('1'));
+    heard.location!({} as never);
+    end(visit('1'));
+    expect(marked()).toEqual(['a']);
+    vi.advanceTimersByTime(15_000);
+    expect(marked()).toEqual([]);
+});
+
+test('two presses the page hears in one go are two presses', () => {
+    const real = (id: string) => {
+        const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'isTrusted', { value: true });
+        link(id).dispatchEvent(event);
+        before(visit(id));
+
+        return event;
+    };
+    real('a');
+    real('b');
+    expect(marked()).toEqual(['b']);
+    expect(real('a').defaultPrevented).toBe(false);
+    expect(real('a').defaultPrevented).toBe(true);
 });
 
 test('a write by fetch shows the bar until it says it is done, and not longer than a visit made since', () => {
@@ -114,4 +148,13 @@ test('a write by fetch shows the bar until it says it is done, and not longer th
     before(visit('1'));
     late();
     expect(bar()).not.toBeNull();
+});
+
+test('the first page saying late that it is there leaves the mark of a press in it', () => {
+    press('a');
+    before(visit('1'));
+    heard.navigate!({ detail: { page: { props: {} }, type: 'initial' } } as never);
+    expect(marked()).toEqual(['a']);
+    heard.navigate!({ detail: { page: { props: {} }, type: 'visit' } } as never);
+    expect(marked()).toEqual([]);
 });
