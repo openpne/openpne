@@ -34,6 +34,7 @@ class TextCollationTest extends TestCase
         'files(name)' => 'machine',
         'group_message_sends(member_id,send_key)' => 'machine',
         'groups(name)' => 'name',
+        'mcp_writes(member_id,call_hash)' => 'machine',
         'home_issue_items(home_issue_id,section,rank)' => 'constant',
         'home_issue_items(home_issue_id,section,source_type,source_id)' => 'constant',
         'invite_links(token)' => 'machine',

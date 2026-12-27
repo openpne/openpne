@@ -50,6 +50,7 @@ final class InstantColumns
         'group_join_requests' => ['created_at'],
         'group_members' => ['created_at', 'updated_at', 'talk_read_at'],
         'group_message_sends' => ['created_at'],
+        'mcp_writes' => ['created_at'],
         'group_messages' => ['created_at', 'updated_at', 'link_card_synced_at', 'edited_at'],
         'group_topic_comments' => ['created_at', 'updated_at', 'link_card_synced_at'],
         'group_topics' => ['created_at', 'updated_at', 'link_card_synced_at', 'bumped_at', 'edited_at'],

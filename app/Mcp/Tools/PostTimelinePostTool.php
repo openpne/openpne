@@ -14,6 +14,7 @@ use App\Http\Requests\Timeline\StoreTimelinePostRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Support\MemberBudget;
 use App\Support\Visibility;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -31,6 +32,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Post on the timeline')]
 #[Description('Write a new post on the timeline, as you. Mind the audience: a post for all members, the default, reaches the notifications of the whole site, and one for friends those of your friends. An @name in it is only text and mentions nobody. To answer a post, use post-comment.')]
 #[Writes]
+#[WritesOnce]
 #[Spends(MemberBudget::Posting)]
 #[AsMember]
 class PostTimelinePostTool extends TimelineTool
