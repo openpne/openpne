@@ -24,7 +24,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('post-diary-comment')]
 #[Title('Comment on a diary')]
-#[Description('Add a comment to a diary you can read, as yourself. The entry\'s author is notified, as is everyone who has already commented on it. Comments cannot be edited afterwards.')]
+#[Description('Add a comment to a diary you can read, as yourself. The entry\'s author is notified, as is everyone who has already commented on it. Comments cannot be edited afterwards.'.self::ONLY_AS_SHOWN)]
 #[Writes]
 #[Spends(MemberBudget::Posting)]
 class PostDiaryCommentTool extends DiaryTool
