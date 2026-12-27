@@ -91,7 +91,7 @@ class CalendarEntryRequest extends FormRequest
     {
         return [
             'title' => __('What is planned'),
-            'start' => __('Date'),
+            'start' => __('First day'),
             'end' => __('Last day'),
             'time' => __('Start time (optional)'),
             'endTime' => __('End time (optional)'),

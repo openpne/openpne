@@ -6,7 +6,7 @@ import type { EntryDraft, Repeat } from './types';
 type Span = Pick<EntryDraft, 'start' | 'end' | 'time' | 'endTime'>;
 
 /** The days and times of an entry in words, `H:i` as they were written. */
-export function useWhen(): { day: (day: string) => string; time: (span: Pick<Span, 'time' | 'endTime'>) => string; whole: (span: Span) => string; rhythm: (repeats: Repeat, first: string) => string } {
+export function useWhen(): { day: (day: string) => string; time: (span: Pick<Span, 'time' | 'endTime'>) => string; whole: (span: Span) => string; rhythm: (repeats: Repeat, first: string) => string; hourNow: () => number } {
     const t = useT();
     const date = useDateFormat();
     const day = (value: string) => date.civilMonthDay(value, true);
@@ -40,6 +40,7 @@ export function useWhen(): { day: (day: string) => string; time: (span: Pick<Spa
         day,
         time,
         rhythm,
+        hourNow: () => date.siteHour(new Date()),
         whole: (when) => {
             if (when.start === when.end) {
                 return when.time === null ? day(when.start) : `${day(when.start)} ${time(when)}`;

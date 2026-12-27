@@ -18,7 +18,8 @@ test('a line put in the calendar is seen and changed by another member', async (
     const dialog = theirs.getByRole('dialog');
     await expect(dialog.getByText('Added by Uma')).toBeVisible();
     await dialog.getByRole('button', { name: 'Edit' }).click();
-    await dialog.getByLabel('Place').fill('The small hall');
+    await dialog.getByRole('button', { name: 'Place' }).click();
+    await dialog.getByLabel('Place', { exact: true }).fill('The small hall');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toBeHidden();
     await expect(theirs.getByRole('listitem').getByText('The small hall')).toBeVisible();
@@ -62,6 +63,7 @@ test('an entry comes back every week, and one of its days is taken out and anoth
     await page.getByRole('button', { name: 'Add a place, a note, more days or repeats' }).click();
     const form = page.getByRole('dialog');
     await form.getByLabel('What is planned').fill('Ringing');
+    await form.getByRole('button', { name: 'Repeats' }).click();
     await form.getByLabel('Repeats', { exact: true }).selectOption({ label: 'Every week on Wednesday' });
     await form.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.locator('[data-day="2027-06-30"]')).toHaveAccessibleName(/Ringing/);
@@ -77,7 +79,7 @@ test('an entry comes back every week, and one of its days is taken out and anoth
         await page.locator(`[data-day="${day}"]`).click();
         await page.getByRole('listitem').getByRole('button', { name: /Ringing/ }).click();
         await page.getByRole('dialog').getByRole('button', { name: button }).click();
-        await page.getByRole('dialog').getByLabel('Date').fill(to);
+        await page.getByRole('dialog').getByLabel('First day').fill(to);
         await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     };
     await move('2027-06-16', '2027-06-17', 'Change this day');
