@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Home;
 
+use App\Features\GroupTalk\Actions\AddMessageReaction;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Home\Queries\YearReview;
 use App\Features\Member\Actions\RejectMemberLogin;
@@ -283,6 +284,8 @@ class HomeYearReviewTest extends TestCase
 
         // Ten times as much is said as is posted.
         $room = $this->group();
+        GroupMessage::factory()->count(20)->create(['group_id' => $room->getKey(), 'created_at' => '2026-02-01', 'member_id' => Member::factory()->aiAccount($this->viewer)->create()->getKey()]);
+        $this->assertSame(['diary' => 2, 'talk' => 1], $kinds());
         GroupMessage::factory()->count(20)->create(['group_id' => $room->getKey(), 'created_at' => '2026-02-01']);
         $this->assertSame(['diary' => 2, 'talk' => 2], $kinds());
 
@@ -295,14 +298,15 @@ class HomeYearReviewTest extends TestCase
     public function test_the_pictures_of_one_day_leave_room_for_the_other_days(): void
     {
         $room = $this->group();
-        $outing = array_map(fn (): GroupMessage => $this->message('2026-05-10', group: $room, pictures: 1), range(1, 4));
-        $later = $this->message('2026-05-20', group: $room);
-        $last = $this->message('2026-05-21', group: $room);
+        $one = Member::factory()->create();
+        $later = $this->message('2026-05-10', $one, $room);
+        $last = $this->message('2026-05-11', group: $room);
+        $outing = array_map(fn (): GroupMessage => $this->message('2026-05-20', $one, $room, pictures: 1), range(1, 14));
 
         $told = $this->told();
         $this->assertCount(3, $told);
         $this->assertCount(1, array_intersect($told, array_map(fn (GroupMessage $message): string => "5 talk {$message->getKey()}", $outing)));
-        $this->assertSame(["5 talk {$later->getKey()}", "5 talk {$last->getKey()}"], array_slice($told, 1));
+        $this->assertSame(["5 talk {$later->getKey()}", "5 talk {$last->getKey()}"], array_slice($told, 0, 2));
     }
 
     public function test_a_message_is_read_with_what_was_said_around_it(): void
@@ -322,9 +326,60 @@ class HomeYearReviewTest extends TestCase
         // Each of them is held to the same as the message itself.
         $answers[0]->author->setLookBackPosts(LookBackPosts::LeftOut);
         $this->block($question->author, $this->viewer);
-        $this->assertSame([[$answers[1]->getKey(), false]], $lines());
+        $this->assertSame([[$answers[1]->getKey(), false], [$answers[2]->getKey(), false]], $lines());
         $answers[1]->delete();
+        $answers[2]->delete();
         $this->assertSame([], $lines());
+    }
+
+    public function test_what_answers_something_else_is_no_answer(): void
+    {
+        $sad = $this->message('2026-08-20', answers: 0);
+        $glad = $this->message('2026-08-28 10:00:00', group: $sad->group, answers: 0);
+        $say = fn (string $at, ?GroupMessage $to = null): GroupMessage => GroupMessage::factory()->create(['group_id' => $sad->group_id, 'in_reply_to_id' => $to?->getKey(), 'created_at' => $at]);
+        $say('2026-08-28 10:05:00', $sad);
+        $said = $say('2026-08-28 10:06:00');
+        foreach (Member::factory()->count(2)->create() as $member) {
+            app(AddMessageReaction::class)($member, $glad, '❤️');
+        }
+
+        $this->assertSame(["8 talk {$glad->getKey()}"], $this->told());
+        $this->assertSame([$said->getKey()], array_column($this->stories($this->viewer)[0]['lines'], 'id'));
+
+        // An answer that names it, however late, takes the place of what only followed.
+        $late = $say('2026-09-20', $glad);
+        $this->told();
+        $this->assertSame([$late->getKey()], array_column($this->stories($this->viewer)[0]['lines'], 'id'));
+    }
+
+    public function test_one_conversation_is_one_entry(): void
+    {
+        $question = $this->message('2026-08-28 10:00:00', answers: 0);
+        foreach (['2026-08-28 10:01:00', '2026-08-28 10:02:00'] as $at) {
+            $this->message($at, group: $question->group)->update(['in_reply_to_id' => $question->getKey()]);
+        }
+
+        $this->assertCount(1, $this->told());
+    }
+
+    public function test_answers_are_counted_by_who_else_gave_them(): void
+    {
+        $message = $this->message('2026-08-31 23:58:00', answers: 0);
+        $answer = fn (Member $by): GroupMessage => GroupMessage::factory()->create(['group_id' => $message->group_id, 'member_id' => $by->getKey(), 'in_reply_to_id' => $message->getKey(), 'created_at' => '2026-09-01']);
+        $one = Member::factory()->create();
+        array_map($answer, [$message->author, $message->author, $one, $one]);
+        $this->assertSame([], $this->told());
+
+        $answer(Member::factory()->create());
+        $this->assertSame(["8 talk {$message->getKey()}"], $this->told());
+    }
+
+    public function test_a_long_message_shows_that_it_goes_on(): void
+    {
+        $this->message('2026-08-28')->update(['body' => str_repeat('長い文章です。', 100)]);
+
+        $this->told();
+        $this->assertStringEndsWith('…', $this->stories($this->viewer)[0]['headline']);
     }
 
     public function test_pictures_without_a_word_are_told_as_such(): void

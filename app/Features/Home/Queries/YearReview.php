@@ -60,6 +60,11 @@ final class YearReview
 
     private const TALK_LED_ROOM = 2;
 
+    /** Enough of each member's messages of a month that one day's do not hide the other days'. */
+    private const MOMENTS_OF_EACH = 100;
+
+    private const MOMENTS = 1000;
+
     /** Fewer in the whole year make no review worth leading to. */
     private const FEWEST = 3;
 
@@ -132,7 +137,7 @@ final class YearReview
             if ($first !== null) {
                 $stories[$first]['leads'] = true;
             }
-            usort($stories, fn (array $a, array $b): int => $a['day'] <=> $b['day']);
+            usort($stories, fn (array $a, array $b): int => [$a['day'], $a['createdAt']] <=> [$b['day'], $b['createdAt']]);
             if ($stories !== []) {
                 $months[] = ['month' => $month, 'stories' => $stories];
             }
@@ -262,9 +267,16 @@ final class YearReview
             $posts[$start->month] = self::inTurn(array_map(fn (array $row): array => [$row[3], [$row[2]]], $rows));
 
             if (Feature::GroupTalk->enabled()) {
-                $talk[$start->month] = self::inTurn($this->talk->best(
-                    $this->byWilling(...), $start, $start->addMonth()->min($until), self::KEPT, self::KEPT * 5,
-                )->sort(fn (object $a, object $b): int => [$b->pictures_count > 0, $b->answers] <=> [$a->pictures_count > 0, $a->answers])
+                $moments = $this->talk->best($this->byWilling(...), $start, $start->addMonth()->min($until), self::MOMENTS_OF_EACH, self::MOMENTS)
+                    ->sort(fn (object $a, object $b): int => [$b->pictures_count > 0, $b->answers] <=> [$a->pictures_count > 0, $a->answers]);
+                $answers = $moments->pluck('in_reply_to_id', 'id');
+                $talk[$start->month] = self::inTurn($moments
+                    // A question and its answers are one conversation, which its best is read with the rest of.
+                    ->unique(function (object $row) use ($answers): int {
+                        for ($id = (int) $row->id; ($answers[$id] ?? null) !== null; $id = (int) $answers[$id]);
+
+                        return $id;
+                    })
                     // A day out is one memory, however many sent pictures of it.
                     ->map(fn (object $row): array => [new SourceRef(TalkMoments::alias(), (int) $row->id)->key(), [(int) $row->member_id, StoredTime::parse((string) $row->told_on)->toDateString()]])
                     ->values()->all());
@@ -284,8 +296,9 @@ final class YearReview
         return [
             'posts' => array_filter($posts),
             'talk' => array_filter($talk),
-            'around' => $this->talk->around(array_map(fn (string $ref): int => (int) explode(':', $ref)[1], array_merge(...array_values($talk)))),
-            'talkLed' => $counts['talk'] >= self::TALK_LED * ($counts['diaries'] + $counts['events'] + $many($topics->readableByEveryMember()) + $many($timeline->readableByEveryMember())),
+            'around' => $this->talk->around(array_map(fn (string $ref): int => (int) explode(':', $ref)[1], array_merge(...array_values($talk))), $this->byWilling(...)),
+            // An AI account can fill a room by itself, and none of it is ever shown here.
+            'talkLed' => self::TALK_LED * ($counts['diaries'] + $counts['events'] + $many($topics->readableByEveryMember()) + $many($timeline->readableByEveryMember())) <= $counts['talk'] - $many(TalkMoments::inOpenRooms()->whereIn('group_messages.member_id', Member::query()->select('id')->whereNotNull('owner_member_id'))),
             'counts' => $counts,
         ];
     }
@@ -298,17 +311,26 @@ final class YearReview
      */
     private static function inTurn(array $ranked): array
     {
-        $turn = [];
+        $taken = [];
         $refs = [];
-        foreach ($ranked as $n => [$ref, $of]) {
-            foreach ($of as $one) {
-                $turn[$one] = ($turn[$one] ?? 0) + 1;
+        while ($ranked !== [] && count($refs) < self::KEPT) {
+            $best = null;
+            foreach ($ranked as $n => [, $of]) {
+                $had = array_map(fn (int|string $one): int => $taken[$one] ?? 0, $of);
+                $turn = [max($had), array_sum($had)];
+                if ($best === null || $turn < $best[0]) {
+                    $best = [$turn, $n];
+                }
             }
-            $refs[] = [max(array_map(fn (int|string $one): int => $turn[$one], $of)), $n, $ref];
+            [$ref, $of] = $ranked[$best[1]];
+            unset($ranked[$best[1]]);
+            $refs[] = $ref;
+            foreach ($of as $one) {
+                $taken[$one] = ($taken[$one] ?? 0) + 1;
+            }
         }
-        sort($refs);
 
-        return array_column(array_slice($refs, 0, self::KEPT), 2);
+        return $refs;
     }
 
     /**
