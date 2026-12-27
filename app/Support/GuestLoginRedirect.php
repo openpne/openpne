@@ -6,6 +6,7 @@ namespace App\Support;
 
 use App\Auth\SessionGuard;
 use App\Features\Member\Actions\WithdrawalStarted;
+use App\Http\Middleware\StartSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 
@@ -38,7 +39,10 @@ final class GuestLoginRedirect
             return route('login');
         }
 
-        session()->flash('status', __('Please login to visit this page'));
+        // A picture or a fragment on a page this guest may read is no page they asked for, and the notice would wait for the next one.
+        if (! StartSession::isBesideThePage(request())) {
+            session()->flash('status', __('Please login to visit this page'));
+        }
 
         return route('login');
     }
