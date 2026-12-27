@@ -12,6 +12,7 @@
 /block/remove/{}
 /cache/css/customizing.css
 /cache/img/{}/{}/{}.{}
+/calendar
 /community/delete/{}
 /community/edit
 /community/join
@@ -91,12 +92,14 @@
 /friend/requests
 /friend/showActivity
 /friend/showActivity/{}
+/friend/showImage/{}
 /friend/unlink/{}
 /groups
 /groups/edit
 /groups/mine
 /groups/recent
 /groups/{}
+/groups/{}/calendar
 /groups/{}/delete
 /groups/{}/events
 /groups/{}/events/new
@@ -126,6 +129,7 @@
 /groups/{}/topics/search
 /home/issues
 /home/latest
+/home/{}
 /home/{}/{}
 /home/{}/{}/{}
 /invite
@@ -158,6 +162,7 @@
 /member/config
 /member/config/ai
 /member/config/ai/{}
+/member/config/connections
 /member/config/devices
 /member/config/email
 /member/config/email/cancel/{}
@@ -166,6 +171,8 @@
 /member/config/notifications
 /member/config/passkeys
 /member/config/password
+/member/config/password-help
+/member/config/password-help/give
 /member/config/recovery-codes
 /member/config/second-factor/undo/{}
 /member/config/withdrawal
@@ -220,6 +227,10 @@
 /opAuthMailAddress/passwordRecovery
 /opAuthMailAddress/passwordRecoveryComplete
 /passkeys/login/options
+/password-help
+/password-help/asked/{}
+/password-help/done
+/password-help/{}
 /polls/{}
 /polls/{}/voters
 /privacy
@@ -230,6 +241,8 @@
 /reset-password/{}
 /search
 /search/{}
+/signed-in/f/show/{}
+/signed-in/f/{}
 /site-icon/{}.png
 /sns/timeline
 /terms
