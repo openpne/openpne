@@ -1,3 +1,4 @@
+import { AiChip } from '@/components/ai-chip';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { Info, MessageCircle, Users } from 'lucide-react';
@@ -14,6 +15,7 @@ import { BoardStamp } from '@/pages/community/board-stamp';
 import { Button } from '@/components/ui/button';
 import { List } from '@/components/ui/surface';
 import { commentsPhrase, membersPhrase, participantsPhrase, unreadMessagesPhrase } from '@/lib/count-phrase';
+import { markedName } from '@/lib/identity-mark';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
@@ -210,6 +212,7 @@ export default function GroupShow() {
                                 meta={
                                     <>
                                         <span className="max-w-full truncate">{talkPreview.author?.name ?? t('%Withdrawn_member%')}</span>
+                                        <AiChip isAi={talkPreview.author?.isAi ?? false} />
                                         <Timestamp at={talkPreview.createdAt} preset="relative" />
                                     </>
                                 }
@@ -232,9 +235,13 @@ export default function GroupShow() {
                                 lead={<AuthorFace author={topic.author} />}
                                 title={topic.name}
                                 meta={
-                                    <span>
-                                        <BoardStamp commentCount={topic.commentCount} bumpedAt={topic.bumpedAt} />
-                                    </span>
+                                    <>
+                                        {/* The face alone names the author here, and says nothing aloud. */}
+                                        <span className="sr-only">{topic.author === null ? t('%Withdrawn_member%') : markedName(topic.author.name, topic.author.isAi, t)} </span>
+                                        <span>
+                                            <BoardStamp commentCount={topic.commentCount} bumpedAt={topic.bumpedAt} />
+                                        </span>
+                                    </>
                                 }
                                 counts={<CountBadge icon={MessageCircle} count={topic.commentCount} srLabel={commentsPhrase(t, topic.commentCount)} />}
                             />
@@ -256,8 +263,7 @@ export default function GroupShow() {
                                 title={event.name}
                                 meta={
                                     <>
-                                        <DayInWords value={event.openDate} />
-                                        {event.openTime && <span>{event.openTime}</span>}
+                                        <DayInWords value={event.openDate} time={event.openTime} />
                                         <span className="hidden sm:inline">
                                             <BoardStamp commentCount={event.commentCount} bumpedAt={event.bumpedAt} />
                                         </span>

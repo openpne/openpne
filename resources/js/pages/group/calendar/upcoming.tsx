@@ -24,7 +24,7 @@ export function Upcoming({ group, today, canWrite, entries, events }: { group: {
             <List>
                 {items.map((item, at) => (
                     <li key={item.key}>
-                        <ItemRow dated item={item} day={dayOf(at)} onOpen={() => item.entry !== null && setShown({ kind: 'entry', entry: item.entry, day: item.start })} />
+                        <ItemRow dated isToday={dayOf(at) === today} item={item} day={dayOf(at)} onOpen={() => item.entry !== null && setShown({ kind: 'entry', entry: item.entry, day: item.start })} />
                     </li>
                 ))}
                 {canWrite && <AddRow href={`/groups/${group.id}/calendar`}>{t('Add an entry')}</AddRow>}

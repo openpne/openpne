@@ -15,8 +15,8 @@ const ROW =
 const DATED_ROW =
     'flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5';
 
-/** One line of a day. An event opens its page, an entry what the group wrote of it. `dated` leads with the day, for a list that no day stands over. */
-export function ItemRow({ item, day, dated = false, groupName, onOpen }: { item: Item; day: string; dated?: boolean; groupName?: string; onOpen: (item: Item) => void }) {
+/** One line of a day. An event opens its page, an entry what the group wrote of it. `dated` leads with the day, for a list that no day stands over, and `isToday` then says so of it. */
+export function ItemRow({ item, day, dated = false, isToday = false, groupName, onOpen }: { item: Item; day: string; dated?: boolean; isToday?: boolean; groupName?: string; onOpen: (item: Item) => void }) {
     const t = useT();
     const when = useWhen();
     const EventIcon = CONTENT_KINDS.event.icon;
@@ -38,6 +38,7 @@ export function ItemRow({ item, day, dated = false, groupName, onOpen }: { item:
                 <span className="block leading-6 wrap-anywhere">{item.title}</span>
                 <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground empty:hidden">
                     {dated && <DayInWords value={day} />}
+                    {isToday && <span className="text-foreground">{t('Today')}</span>}
                     {item.eventId !== null && (
                         <span className="inline-flex items-center gap-1">
                             <EventIcon className="size-3.5" aria-hidden />
