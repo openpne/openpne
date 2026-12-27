@@ -8,6 +8,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Handler\CurlHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\RequestOptions;
 
 /**
  * Lives inside `App\Outbound` so that constructing an HTTP client stays something only the outbound
@@ -33,6 +34,7 @@ final class CurlClientFactory
             // proxy-capable by construction; Guzzle pins the empty value as `CURLOPT_PROXY` with no
             // fallback to the environment.
             'proxy' => '',
+            RequestOptions::RESPONSE_FACTORY => new BoundedResponseFactory,
         ]);
     }
 

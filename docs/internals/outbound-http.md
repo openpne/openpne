@@ -62,6 +62,12 @@ The deadlines in `config/openpne.php` are enforced by handing the remaining budg
 timeout. The bound is not total: name resolution happens before the request and blocks on the system
 resolver's own timeout, outside the budget.
 
+No timeout reaches what PHP does with an answer once libcurl has handed it over. Guzzle copies the headers
+it already has for each one it adds, so tens of thousands of names, which libcurl lets through, kept a
+process busy for most of a minute. Both clients make their responses with
+[`BoundedResponse`](../../app/Outbound/BoundedResponse.php), and an answer with more header names than
+it takes is a failed request.
+
 ## The push endpoint seam
 
 Of the outbound paths to an address the operator did not choose, web push is the one that does not go
@@ -102,8 +108,7 @@ row takes a signed-in member and survives a per-member cap; the certificate is c
 the request is sent, so an internal host sees a TLS handshake and no more unless it holds one for the
 member's name; and **no response body is ever read back to anyone** — the channel consumes status codes only, to expire dead subscriptions, and the client
 keeps at most `PushClientFactory::MAX_RESPONSE_BYTES` of a body before aborting the transfer, so an
-endpoint that answers at length costs the worker no more than that (response headers are not
-bounded here beyond libcurl's own limits). Resolving and pinning as `SafeHttpFetcher` does would add
+endpoint that answers at length costs the worker no more than that. Resolving and pinning as `SafeHttpFetcher` does would add
 name lookups no option here bounds, past the budget `config/webpush.php` keeps.
 
 The client is reachable only from the push seam, by test — the boundary test would not otherwise stop

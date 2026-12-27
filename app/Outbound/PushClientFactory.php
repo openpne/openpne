@@ -56,6 +56,7 @@ final class PushClientFactory
             // After the caller's options, so a site deleting them cannot make `proxy` the environment's.
             'allow_redirects' => false,
             'proxy' => '',
+            RequestOptions::RESPONSE_FACTORY => new BoundedResponseFactory,
             ...($transferred === null ? [] : [
                 'on_stats' => static fn (TransferStats $stats) => $transferred((float) $stats->getTransferTime()),
             ]),
