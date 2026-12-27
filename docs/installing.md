@@ -903,7 +903,8 @@ members wrote; a log does not. `.env` holds keys and passwords, so do not print 
 - **Nobody can sign in, and the login page comes back**: `SESSION_DOMAIN` in `.env` is another site's. Leave it out.
 - **The site can be read but takes nothing, or fails since work on the server**: files belong to another user, or the disk is full.
   [One user runs everything](#the-site-user-and-its-directory) says how to give them back; `df -h` and `df -i` show the disk.
-- **Large pictures are refused**: one of the limits of [step 4](#4-serve-it), of which the web server's is separate from PHP's.
+- **Large pictures are refused**: one of the limits of [step 4](#4-serve-it), of which the web server's is separate from PHP's, or
+  `max_allowed_packet` of MySQL or MariaDB, which has to be larger than the largest file.
 - **Pictures show as broken**: `php artisan openpne:image-cache rebuild` draws the smaller copies again.
 - **Mail does not arrive**: the check signs in to the mail server and says what it answers. What failed on the way is listed by
   `php artisan queue:failed`. Once the cause is gone, `php artisan queue:flush --hours=168` drops what is older than a

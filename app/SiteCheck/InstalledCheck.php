@@ -214,6 +214,7 @@ final class InstalledCheck
             $whole = $health->whole();
             $findings[] = $whole;
             $findings[] = $whole?->message === 'db_locked' ? null : $health->writes();
+            $findings[] = $health->packet();
 
             $seeded = false;
             foreach (InstallSeeder::GUARD_TABLES as $table) {

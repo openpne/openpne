@@ -73,6 +73,7 @@ return [
         'db_locked_server' => 'Another session has kept a table of the database locked for more than :seconds seconds, so nobody can post or sign in. SHOW FULL PROCESSLIST on the database server names it. A backup taken without --single-transaction does this until it ends.',
         'db_writes_refused' => 'The database answers but takes no writes: :reason. Give its user back every right on the site\'s database (docs/installing.md, step 2), or make room on the database server\'s disk.',
         'db_writes_refused_sqlite' => 'The database answers but takes no writes: :reason. :path, its directory, and the -wal and -shm files beside it have to belong to the site\'s account, on a disk with room.',
+        'db_packet_small' => 'The database server takes no more than :value at once (max_allowed_packet), so larger pictures and files cannot be posted. Set it to :needed or more on the server. Where that cannot be changed, lower OPENPNE_IMAGE_MAX_UPLOAD_KB and OPENPNE_FILE_MAX_UPLOAD_KB in .env below it.',
         'db_initial' => 'The initial data is there.',
         'db_initial_missing' => 'The initial data is missing: :php artisan openpne:install',
         'site_name' => 'The site has a name of its own.',

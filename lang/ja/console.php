@@ -73,6 +73,7 @@ return [
         'db_locked_server' => 'ほかの接続が、データベースのテーブルを :seconds 秒より長くロックしています。投稿もログインもできません。データベースのサーバーで SHOW FULL PROCESSLIST を実行すると、どの接続か分かります。--single-transaction を付けないバックアップは、終わるまでこうなります。',
         'db_writes_refused' => 'データベースにつながりますが、書き込めません: :reason。サイトのデータベースへのすべての権限をユーザーに戻すか(docs/installing.md の手順 2)、データベースのサーバーのディスクを空けてください。',
         'db_writes_refused_sqlite' => 'データベースにつながりますが、書き込めません: :reason。:path と、それが入っているフォルダ、隣の -wal と -shm のファイルの持ち主を、サイトを動かすアカウントにしてください。ディスクの空きも要ります。',
+        'db_packet_small' => 'データベースのサーバーが一度に受け取れるのは :value まで(max_allowed_packet)なので、それより大きい写真やファイルは投稿できません。サーバーの設定を :needed 以上にしてください。変えられなければ、.env の OPENPNE_IMAGE_MAX_UPLOAD_KB と OPENPNE_FILE_MAX_UPLOAD_KB を、それより小さくしてください。',
         'db_initial' => '初期データが入っています。',
         'db_initial_missing' => '初期データがありません: :php artisan openpne:install',
         'site_name' => 'サイトの名前が付いています。',

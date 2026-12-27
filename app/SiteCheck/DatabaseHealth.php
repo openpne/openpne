@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\SiteCheck;
 
 use App\Database\InstantColumns;
+use App\Files\AttachmentLimit;
+use App\Files\UploadLimit;
 use App\Models\Member;
 use App\Support\ReadOnlySite;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -113,6 +115,25 @@ final class DatabaseHealth
         } finally {
             rescue(fn () => $connection->rollBack(), report: false);
         }
+    }
+
+    /** MySQL and MariaDB alone: a file is written as one row, so one larger than a packet cannot be posted. */
+    public function packet(): ?Finding
+    {
+        $connection = DB::connection();
+
+        return $connection->getDriverName() === 'sqlite' ? null : self::packetOf((int) $connection->scalar('select @@max_allowed_packet'));
+    }
+
+    public static function packetOf(int $bytes): ?Finding
+    {
+        $largest = max(UploadLimit::bytes(), AttachmentLimit::bytes());
+
+        // What goes along with the file in its row is far below a megabyte.
+        return $bytes > $largest + 1024 ? null : Finding::warn('db.packet', 'db_packet_small', [
+            'value' => $bytes % 1048576 === 0 ? intdiv($bytes, 1048576).'M' : intdiv($bytes, 1024).'K',
+            'needed' => intdiv($largest, 1048576) + 1 .'M',
+        ]);
     }
 
     /** For a database whose migrations have all run. */

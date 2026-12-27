@@ -427,6 +427,16 @@ class CheckCommandTest extends TestCase
         $this->assertSame(['list' => 'diary_comments'], (new DatabaseHealth)->tables()?->replace);
     }
 
+    public function test_a_database_server_that_takes_less_than_a_file_at_once_warns(): void
+    {
+        config(['openpne.images.max_upload_kilobytes' => 5120, 'openpne.files.max_upload_kilobytes' => 10240]);
+
+        $this->assertSame(['value' => '1M', 'needed' => '11M'], DatabaseHealth::packetOf(1024 ** 2)?->replace);
+        $this->assertSame('10M', DatabaseHealth::packetOf(10 * 1024 ** 2)?->replace['value'], 'the row holds more than the file');
+        $this->assertNull(DatabaseHealth::packetOf(16 * 1024 ** 2));
+        $this->assertNull((new DatabaseHealth)->packet());
+    }
+
     public function test_an_app_key_that_does_not_open_the_second_factors_fails(): void
     {
         $this->installEnv();
