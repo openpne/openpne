@@ -13,9 +13,12 @@ return new class extends Migration
         if (! Schema::hasTable('poll_passes')) {
             Schema::create('poll_passes', function (Blueprint $table): void {
                 $table->unsignedBigInteger('member_id');
-                $table->unsignedBigInteger('poll_id')->index();
+                $table->unsignedBigInteger('poll_id');
                 $table->primary(['member_id', 'poll_id']);
             });
+        }
+        if (! Schema::hasIndex('poll_passes', ['poll_id'])) {
+            Schema::table('poll_passes', fn (Blueprint $table) => $table->index('poll_id'));
         }
         foreach (['member_id' => 'members', 'poll_id' => 'polls'] as $column => $parent) {
             if (! collect(Schema::getForeignKeys('poll_passes'))->contains('columns', [$column])) {
