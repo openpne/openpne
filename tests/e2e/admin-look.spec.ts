@@ -82,6 +82,51 @@ test('the blocks of the home are moved with the keyboard and left out', async ({
     await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
 });
 
+test('the menu and the bottom bar of a phone are arranged, with a link of the site’s own', async ({ newAdministrator, newMember }) => {
+    const { page } = await newAdministrator('Edda');
+    await page.goto('/admin/look');
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    const drawer = page.frameLocator('iframe').getByRole('dialog');
+    await expect(drawer.getByRole('link', { name: 'Search' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Show Search' }).click();
+    await expect(drawer.getByRole('link', { name: 'Search' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Show Settings' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Add a link' }).click();
+    await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
+    await page.getByLabel('Name', { exact: true }).fill('Find people');
+    await page.getByLabel('Link URL').fill('/nowhere/at/all');
+    await expect(drawer.getByText('Find people')).toBeVisible();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('This site has no page at /nowhere/at/all.')).toBeVisible();
+    await page.getByLabel('Link URL').fill('/member/search');
+
+    await page.getByRole('button', { name: 'Remove: Home' }).click();
+    await page.getByRole('button', { name: 'Remove: Notifications' }).click();
+    await page.getByLabel('Add to the bottom bar').selectOption({ label: 'Find people' });
+    await expect(drawer).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+
+    const { page: phone } = await newMember('Pia');
+    await phone.setViewportSize({ width: 390, height: 844 });
+    await phone.goto('/');
+    const bar = phone.getByRole('navigation', { name: 'Navigation' });
+    await expect(bar.getByRole('link')).toHaveText(['Groups', 'Diaries', 'Find people']);
+    await bar.getByRole('link', { name: 'Find people' }).click();
+    await expect(phone).toHaveURL(/\/member\/search$/);
+    await phone.getByRole('button', { name: 'Menu' }).click();
+    await expect(phone.getByRole('dialog').getByRole('link', { name: 'Search', exact: true })).toHaveCount(0);
+
+    // The other tests of this site find the menu as it was.
+    await page.getByRole('button', { name: 'Find people', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Remove this link' }).click();
+    await page.getByRole('button', { name: 'Back to the standard order' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+});
+
 test('a picture of any shape becomes the site icon, and a heavy logo is made lighter', async ({ newAdministrator }) => {
     const { page } = await newAdministrator('Ada');
     await page.goto('/admin/look');

@@ -100,6 +100,21 @@ export interface PasswordHelpNoticeProps {
     codeMadeAt?: string | null;
 }
 
+/** An entry of the Modern menu: a section by its id, or, with a `url`, a link of the site's own (App\Support\ModernMenu). */
+export interface MenuEntry {
+    id: string;
+    shown: boolean;
+    label?: string;
+    url?: string;
+    icon?: string;
+}
+
+export interface SiteMenu {
+    entries: MenuEntry[];
+    /** The tabs of a phone's bottom bar, by id; `home` is one of them alone. */
+    bar: string[];
+}
+
 export interface PageProps {
     name: string;
     auth: {
@@ -115,6 +130,10 @@ export interface PageProps {
     enabledFeatures: Record<FeatureKey, boolean>;
     /** The server's `App\Support\ModernHome`: which of the two home pages `/` serves. */
     modernHome: ModernHomeId;
+    /** Null for a guest. */
+    menu?: SiteMenu | null;
+    /** Set by the look editor's preview alone, where nothing can be pressed. */
+    menuOpen?: boolean;
     /** The server's `App\Support\ModernGroupList`: what a row of the joined list opens. */
     groupList: ModernGroupListId;
     /** The member's autoplay switch; false for a guest. The OS reduced-motion preference is read on the client and wins. */

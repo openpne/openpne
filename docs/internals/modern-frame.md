@@ -49,9 +49,10 @@ to its event from the head of its body, the one level above it that the tiles do
 ## The bottom tabs
 
 [`BottomNav`](../../resources/js/components/bottom-nav.tsx) is a signed-in member's shortcut below
-`lg`. Its one mark is a dot on the notifications tab: a dot can be answered by emptying one screen,
+`lg`, with the tabs an administrator chose ([look-editor.md](look-editor.md), "The menu"). Its one mark is a dot on the notifications tab: a dot can be answered by emptying one screen,
 which is not true of the counts cleared a room at a time, so those counts stay on the drawer's
-entries. The dot cannot print how many, so the count is in the tab's accessible name.
+entries. The dot cannot print how many, so the count is in the tab's accessible name. On a site with no notifications tab the
+header's *Menu* button carries both.
 
 A conversation holds its chrome still. The composer pins the screen's foot, so a bar hiding on
 scroll frees no space, and the header is what names the room, which matters most mid-scroll. The tabs

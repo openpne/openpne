@@ -58,6 +58,7 @@ export function installLookPreview(): void {
                     square: draft.square,
                     wide: draft.wide,
                 },
+                ...(props.menu ? { menu: draft.menu, menuOpen: draft.menuOpen } : {}),
                 ...(draft.blocks && { blocks: draft.blocks }),
                 ...(draft.notice !== undefined && { notice: draft.notice }),
                 ...(draft.loginMessage !== undefined && {
@@ -67,7 +68,7 @@ export function installLookPreview(): void {
             onFinish: () =>
                 window.setTimeout(() => {
                     // A block that was moved is followed to where it stands now.
-                    const next = JSON.stringify([draft.active, draft.blocks]);
+                    const next = JSON.stringify([draft.active, draft.blocks, draft.menu]);
                     mark(draft.active, next !== place);
                     place = next;
                     tell({
