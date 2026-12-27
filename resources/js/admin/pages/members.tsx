@@ -126,7 +126,7 @@ function States({ row }: { row: MemberRow }) {
                     {state.label}
                 </span>
             ))}
-            {row.aiOwner !== null && <span className="w-full break-keep text-xs text-muted-foreground">{t('Owner: :name', { name: row.aiOwner })}</span>}
+            {row.aiOwner !== null && <span className="w-full max-w-28 break-keep wrap-break-word text-xs text-muted-foreground">{t('Owner: :name', { name: row.aiOwner })}</span>}
         </span>
     );
 }

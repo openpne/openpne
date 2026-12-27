@@ -40,7 +40,7 @@ export default function GroupsPage({ title, note, links, url, list, deleteNote }
             sortable: true,
             phone: 'title',
             cell: (row) => (
-                <Link href={editUrl(url, row.id)} className="underline underline-offset-4 [overflow-wrap:anywhere] md:block md:w-max md:max-w-28">
+                <Link href={editUrl(url, row.id)} className="underline underline-offset-4 wrap-break-word md:block md:max-w-28 md:break-keep 2xl:max-w-48">
                     {row.name}
                 </Link>
             ),

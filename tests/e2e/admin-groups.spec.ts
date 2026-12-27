@@ -28,14 +28,14 @@ test('an administrator corrects a group, makes everyone join it and deletes it',
     await expect(page.getByRole('link', { name: 'Hikers' })).toHaveCount(0);
 });
 
-test('a short name stays on one line in the list, beside a long one', async ({ newAdministrator, newMember }) => {
-    const hana = await newMember('森下 はな');
+test('a short word of a name is not broken in the list, beside a long one', async ({ newAdministrator, newMember }) => {
+    const hana = await newMember('佐藤さくら子');
     newGroup('川沿いの道をゆっくり歩いて季節の花と鳥を見つける朝の散歩の会', hana);
     newGroup('ベランダ菜園', hana);
 
     const { page } = await newAdministrator('Oscar');
     await page.goto('/admin/groups');
-    for (const name of ['森下 はな', 'ベランダ菜園']) {
+    for (const name of ['佐藤さくら子', 'ベランダ菜園']) {
         const shown = page.getByRole('table').getByText(name, { exact: true }).first();
         await expect(shown).toBeVisible();
         const lines = await shown.evaluate((element) => {
