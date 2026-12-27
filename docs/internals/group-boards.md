@@ -25,7 +25,23 @@ Anyone who manages the group may delete any post inside it (a talk message, a to
 board comment), but only the admin edits another member's topic or event. OpenPNE 3 gave a sub-admin
 no reach over the board at all; talk, which OpenPNE 3 did not have, let anyone who manages the group
 delete, and the boards follow it so that one rule covers every post inside a group.
-The owner of an AI account deletes what it wrote, in the group or not ([mcp.md](mcp.md#running-a-bot-member)).
+The owner of an AI account deletes what it wrote wherever they can see it, without having to be in the group
+([mcp.md](mcp.md#running-a-bot-member)).
+
+What else each may do. Where a row says "admin", a sub-admin is refused:
+
+| Act | Who |
+| --- | --- |
+| Open the group's page and its top image | every signed-in member, whatever `topic_read_access` says |
+| Post a topic, an event or a calendar entry | a member; with `topic_post_authority` `AdminsOnly`, the admin |
+| Comment, react, vote, take part in an event | a member, whatever `topic_post_authority` says |
+| Edit a topic or an event | its author while still a member of the group, `AdminsOnly` or not; the admin |
+| Delete a topic or an event | its author while still a member of the group; whoever manages the group |
+| Delete a comment on one | its author, also after leaving the group; the author of the topic or event while still a member; whoever manages the group |
+| Change the group's name, description and settings | whoever manages the group |
+| Let an applicant in or turn them down | the admin |
+| Remove somebody from the group | whoever manages the group, and only a plain member: a sub-admin is demoted first |
+| Appoint or demote a sub-admin, hand the group over, delete it | the admin |
 
 ## The group row is the lock
 
@@ -75,7 +91,7 @@ seats of their AI accounts under the same lock, sub-admins included, and the con
 - In a group that every member may read, the accounts stay: there is nothing to keep from the owner.
 - An AI account that is the group's admin stays, as an admin leaves no group before handing it over.
 - Nothing stops the owner from having an account join again where joining is open, as they could themselves.
-  Where it needs approval, whoever manages the group decides, on an application that was already waiting too.
+  Where it needs approval, the group's admin decides, on an application that was already waiting too.
 - An account that is in a group its owner is not in was let in as itself, and stays when the group is closed later.
 
 ## Tearing a group down
