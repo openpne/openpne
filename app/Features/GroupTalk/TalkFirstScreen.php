@@ -130,17 +130,29 @@ final class TalkFirstScreen
             || ($message['linkCardControl']['hidden'] ?? false)
             || array_filter($message['images'], static fn (array $image): bool => count($message['images']) === 1 && ! ($image['width'] && $image['height'])) !== []
             || ($message['stickerPicture'] !== null && ! ($message['stickerPicture']['width'] && $message['stickerPicture']['height']))
-            || ($canAddToCalendar && self::mayNameADay($message['body']));
+            || ($canAddToCalendar && self::mayNameADay($message['body'], CarbonImmutable::parse($message['createdAt'])->diffInDays()));
     }
 
-    /** Whatever draftFrom() may offer to put in the calendar, with a button under the message, and more: a day, with a time or a month. */
-    private static function mayNameADay(string $body): bool
+    /**
+     * Whatever draftFrom() may offer to put in the calendar, with a button under the message, and more: a day still to
+     * come, with a time or a month.
+     */
+    private static function mayNameADay(string $body, float $daysAgo): bool
     {
         $words = mb_substr((string) preg_replace('~https?://\S+~u', ' ', $body), 0, self::READ);
         $words = Normalizer::normalize($words, Normalizer::NFKC) ?: $words;
+        if (preg_match('~\d\s*(?:[:時月/]|[ap]\.?m)~iu', $words) !== 1 || preg_match('~中止|延期|キャンセル|無理|cancel|postpone~iu', $words) === 1) {
+            return false;
+        }
 
-        return preg_match('~\d\s*(?:[:時月/]|[ap]\.?m)~iu', $words) === 1
-            && preg_match('~\d\s*[月/]\s*\d|\d\s*日|[日月火水木金土]\s*曜|週|明日|あした|明後日|あさって~u', $words) === 1;
+        // A day without its month is the next one of its name, counted from when it was written.
+        return match (true) {
+            preg_match('~\d\s*[月/]\s*\d|後~u', $words) === 1 => true,
+            preg_match('~\d\s*日~u', $words) === 1 => $daysAgo < 33,
+            preg_match('~週~u', $words) === 1 => $daysAgo < 22,
+            preg_match('~明日|あした|あさって|[日月火水木金土]\s*曜~u', $words) === 1 => $daysAgo < 8,
+            default => false,
+        };
     }
 
     /** @param  array<string, mixed>  $message */

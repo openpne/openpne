@@ -129,6 +129,7 @@ class TalkFirstScreenTest extends TalkTestCase
         return [
             'a day and a time' => ['8月20日 18:30に集合です', true],
             'a weekday' => ['土曜日の3時にどうですか', true],
+            'a day called off' => ['8月20日 18:30の集合は中止です', false],
             'a price' => ['1個 300円でした', false],
             'an address' => ['https://example.com/2026/08/20/18:30', false],
         ];
@@ -148,6 +149,19 @@ class TalkFirstScreenTest extends TalkTestCase
         $screen = (string) $this->firstScreen();
         $this->assertStringContainsString('the last', $screen);
         $this->assertSame(! $leftOut, str_contains($screen, 'line 59.'));
+    }
+
+    public function test_a_weekday_that_has_gone_by_is_drawn(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupCalendarEnabled, true);
+        $this->said('Good morning', 0);
+        $this->said('土曜日の3時にどうですか', 1);
+        $this->said('the last', 2);
+
+        Carbon::setTestNow('2026-08-20 12:00:00');
+        $this->assertNull($this->firstScreen());
+        Carbon::setTestNow('2026-08-22 12:00:00');
+        $this->assertNotNull($this->firstScreen());
     }
 
     public function test_a_short_talk_with_a_message_it_cannot_draw_is_left_to_the_scripts(): void
