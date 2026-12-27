@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { useChatStream } from '@/lib/chat/use-chat-stream';
+import { useChatStream } from './use-chat-stream';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 import type { OfferedStickers } from '@/lib/stickers/layout';
-import { TalkComposer } from './composer';
+import { TalkComposer } from '@/pages/group/talk/composer';
 
 vi.mock('@/lib/csrf', () => ({ xsrfHeader: () => ({}) }));
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
