@@ -178,6 +178,16 @@ class EventWaitingListTest extends TestCase
         $this->assertContains('A place opened in an event you waited for in Book club, and you are taking part now.', $this->newsOf($aki));
     }
 
+    /** From a page opened while they took part. */
+    public function test_canceling_while_waiting_ends_the_waiting(): void
+    {
+        $waiter = $this->waiter('Aki');
+
+        $this->actingAs($waiter)->post(route('group.events.comment.store', $this->event), ['body' => 'I cannot come', 'cancel' => 'x'])->assertSessionHas('status', 'You left the event.');
+
+        $this->assertDatabaseCount('group_event_waits', 0);
+    }
+
     public function test_an_administrators_removal_and_a_withdrawal_give_the_place(): void
     {
         $this->waiter('Aki');

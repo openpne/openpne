@@ -167,4 +167,19 @@ class EventRosterTest extends GroupEventTestCase
         $this->post(route('group.events.comment.store', $over), ['body' => 'It was fun!', 'comment' => '1'])->assertSessionHas('status');
         $this->assertDatabaseCount('group_event_comments', 1);
     }
+
+    public function test_a_classic_button_pressed_twice_does_what_it_says(): void
+    {
+        $event = $this->event();
+        $this->actingAs($member = $this->joined());
+        $press = fn (string $button) => $this->post(route('group.events.comment.store', $event), ['body' => 'Hello.', $button => 'x']);
+
+        $press('participate');
+        $press('participate')->assertSessionHas('status', 'You joined the event.');
+        $this->assertTrue($event->isParticipant($member));
+
+        $press('cancel');
+        $press('cancel')->assertSessionHas('status', 'You left the event.');
+        $this->assertFalse($event->isParticipant($member));
+    }
 }
