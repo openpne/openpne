@@ -28,7 +28,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-calendar-entries')]
 #[Title('Read the calendar')]
-#[Description('What is planned on the days from one to another: the entries of the group calendar, and the events of the same groups. Without group_id, the calendars of every group you have joined, which shows on what days those groups have nothing yet, and your own entries, whose groupId is null and which nobody else sees: do not tell of them where others read, unless you are asked to; with it, that one group\'s, joined or not, if you may read it. An entry that repeats is named once, with the days it begins on.')]
+#[Description('What is planned on the days from one to another: the entries of the group calendar, and the events of the same groups. Without group_id, the calendars of every group you have joined, which shows on what days those groups have nothing yet, and your own entries, whose groupId is null and which nobody else sees: where others read, never tell what they are unless you are asked to; when a day is being settled, do say which days they rule out, for the one who is asking the others too, and which of them could be moved; with it, that one group\'s, joined or not, if you may read it. An entry that repeats is named once, with the days it begins on.')]
 #[IsReadOnly]
 #[AsMember]
 class ListCalendarEntriesTool extends GroupCalendarTool

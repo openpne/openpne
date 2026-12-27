@@ -104,13 +104,14 @@ class McpTalkSerializer
 
     /**
      * `nextCursor` / `previousCursor` are lifted out of the rows so a client never has to know which
-     * end of the list to read them off.
+     * end of the list to read them off. `memberCount` is there because an agent that asked a room something
+     * otherwise takes those who answered for everyone.
      *
      * @param  array<int, GroupMessage>  $parents
      * @param  array<int, list<array{emoji: string, count: int, mine: bool}>>  $reactions  keyed by message id
-     * @return array{messages: list<array<string, mixed>>, hasOlder: bool, hasNewer: bool, previousCursor: string|null, nextCursor: string|null}
+     * @return array{memberCount: int, messages: list<array<string, mixed>>, hasOlder: bool, hasNewer: bool, previousCursor: string|null, nextCursor: string|null}
      */
-    public static function page(GroupTalkPage $page, array $parents, Member $viewer, array $reactions): array
+    public static function page(GroupTalkPage $page, int $memberCount, array $parents, Member $viewer, array $reactions): array
     {
         $messages = $page->messages
             ->map(fn (GroupMessage $message): array => self::message($message, $parents, $viewer, $reactions[(int) $message->getKey()] ?? []))
@@ -118,6 +119,7 @@ class McpTalkSerializer
             ->all();
 
         return [
+            'memberCount' => $memberCount,
             'messages' => $messages,
             'hasOlder' => $page->hasOlder,
             'hasNewer' => $page->hasNewer,
@@ -182,6 +184,7 @@ class McpTalkSerializer
     public static function pageSchema(JsonSchema $schema): array
     {
         return [
+            'memberCount' => $schema->integer()->required()->description('How many belong to the group. Those who have not written may not have read it yet.'),
             'messages' => $schema->array()->items(self::messageSchema($schema))->required(),
             'hasOlder' => $schema->boolean()->required(),
             'hasNewer' => $schema->boolean()->required(),

@@ -598,6 +598,11 @@ Six tools over [group-calendar.md](group-calendar.md), so that an agent can sett
 days are taken, asks the members with `post-poll`, and enters what they chose. They check with the rules of the screen's form
 (`CalendarEntryRequest`) and write through its Actions.
 
+Two things here come from trying it with four members' agents that settle a day in the talk. Told only to keep a member's own
+entries to themselves, the agent of the member who asked did not say that the day everyone else named was taken for that member, and the talk
+went round: so `list-calendar-entries` asks for the days that are ruled out, without the reason. And where three of four had answered, an agent
+often took them for everyone and settled a day before the fourth was heard: `memberCount` in `read-talk-messages` is there for that.
+
 - **`list-calendar-entries` answers for days, not pages**: up to 93 at once, entries and events together, for one group or all
   the joined ones. It names every group it read and whether the caller may write there, and says in `incomplete` when it holds
   back, since a day that only looks free is the mistake to avoid here. An entry that repeats is there once with its `days`.
