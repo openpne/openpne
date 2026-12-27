@@ -1150,6 +1150,7 @@ div.operation ul.moreInfo li {
 
 .memberImagesBox li {
   padding-left: 12px;
+  background: url(./skin/default/img/marker.gif) no-repeat 3px 3px;
 }
 
 /*==============================================================================

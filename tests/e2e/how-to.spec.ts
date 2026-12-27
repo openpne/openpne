@@ -123,6 +123,8 @@ for (const look of ['modern', 'classic'] as const) {
             const other = seed<SignIn>('member', 'Lee');
             const { page, ...member } = SIGNED_OUT.includes(topic) ? { ...seed<SignIn>('member', 'Kim'), page: await newVisitor() } : await newMember('Kim');
             if (look === 'classic') {
+                // The skin of OpenPNE 3, kept byte for byte, names a list marker it never had.
+                await page.route('**/opSkinBasicPlugin/css/skin/default/img/marker.gif', (route) => route.fulfill({ status: 204 }));
                 await page.goto('/member/config');
                 await page.getByRole('radio', { name: /^Classic/ }).check();
                 await page.getByRole('button', { name: 'Switch' }).click();

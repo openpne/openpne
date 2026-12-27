@@ -116,7 +116,7 @@ enum HowToTopic: string
                 Step::choose('Choose Image', null, 'a picture file')->onlyOn(Surface::Modern),
                 Step::choose('Profile image', null, 'a picture file')->onlyOn(Surface::Classic),
                 Step::press('Upload', 'where they have a photo already, Classic says “'.__('Replace photo').'”')->onlyOn(Surface::Classic),
-                Step::press('Use this area', 'after moving the picture as they like; this sends it')->onlyOn(Surface::Modern),
+                Step::press('Use this area', 'after moving the picture to where they want it; this sends it')->onlyOn(Surface::Modern),
             ], ['There is one photo: a new one takes the place of the old. “'.__('Remove').'” on the same page takes it away.', ...array_filter([Guide::perLook('On Modern, for an animated picture or one the browser cannot open no area is asked for: they press “'.__('Upload').'” below the profile image instead.', '')])]),
             self::Invite => self::invite(),
             self::DiaryAudience => self::diaryAudience(),
