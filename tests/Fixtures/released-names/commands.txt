@@ -53,6 +53,7 @@ openpne:prune-ownerless-files --dry-run
 openpne:publish-home-issue
 openpne:publish-home-issue --date
 openpne:publish-home-issue --dry-run
+openpne:read-only
 openpne:rebuild-home-issues
 openpne:rebuild-home-issues --dry-run
 openpne:rebuild-home-issues --from

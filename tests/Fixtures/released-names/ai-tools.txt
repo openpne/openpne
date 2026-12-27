@@ -23,6 +23,7 @@ add-calendar-entry answers entry.startTime
 add-calendar-entry answers entry.talkMessageId
 add-calendar-entry answers entry.timezone
 add-calendar-entry answers entry.title
+add-calendar-entry answers note
 add-calendar-entry needs date
 add-calendar-entry needs title
 add-calendar-entry takes color
@@ -260,6 +261,7 @@ list-calendar-entries answers groups.canWrite
 list-calendar-entries answers groups.groupId
 list-calendar-entries answers groups.groupName
 list-calendar-entries answers incomplete
+list-calendar-entries answers note
 list-calendar-entries answers timezone
 list-calendar-entries answers to
 list-calendar-entries answers today
@@ -413,6 +415,7 @@ list-members answers members.isYou
 list-members answers members.memberId
 list-members answers members.name
 list-members answers members.role
+list-members answers note
 list-members answers page
 list-members answers total
 list-members takes friends
@@ -1328,9 +1331,11 @@ read-how-to takes topic=withdraw
 read-member-profile
 read-member-profile answers member
 read-member-profile answers member.age
+read-member-profile answers member.ageVisibility
 read-member-profile answers member.fields
 read-member-profile answers member.fields.caption
 read-member-profile answers member.fields.value
+read-member-profile answers member.fields.visibility
 read-member-profile answers member.friendStatus
 read-member-profile answers member.id
 read-member-profile answers member.isAi
@@ -1340,6 +1345,7 @@ read-member-profile answers member.owner
 read-member-profile answers member.owner.id
 read-member-profile answers member.owner.name
 read-member-profile answers member.selfIntroduction
+read-member-profile answers member.selfIntroductionVisibility
 read-member-profile takes member_id
 read-poll
 read-poll answers poll
@@ -1408,6 +1414,7 @@ read-talk-message-images takes size=thumbnail
 read-talk-messages
 read-talk-messages answers hasNewer
 read-talk-messages answers hasOlder
+read-talk-messages answers memberCount
 read-talk-messages answers messages
 read-talk-messages answers messages.authorId
 read-talk-messages answers messages.authorIsAi
@@ -1685,6 +1692,7 @@ search answers results.groupName
 search answers results.id
 search answers results.title
 search answers searchedTo
+search answers tryNext
 search needs keyword
 search needs kind
 search takes cursor
