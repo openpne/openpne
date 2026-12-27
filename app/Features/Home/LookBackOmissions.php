@@ -7,6 +7,7 @@ namespace App\Features\Home;
 use App\Features\Home\Data\SourceRef;
 use App\Models\Diary;
 use App\Models\GroupEvent;
+use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
@@ -21,9 +22,9 @@ final class LookBackOmissions
 {
     private const TABLE = 'look_back_omissions';
 
-    public static function mayOmit(Member $viewer, Diary|TimelinePost|GroupTopic|GroupEvent $source): bool
+    public static function mayOmit(Member $viewer, Diary|TimelinePost|GroupTopic|GroupEvent|GroupMessage $source): bool
     {
-        return $viewer->is($source->member) || $viewer->canAccessAdmin();
+        return (int) $source->member_id === (int) $viewer->getKey() || $viewer->canAccessAdmin();
     }
 
     public static function add(SourceRef $source): void

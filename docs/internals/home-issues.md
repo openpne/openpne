@@ -346,6 +346,18 @@ reader when either of the two blocks the other, on a board too, where a block ot
 asked at every reading, and the next post of the month takes the place: a dozen of each month are kept, picked by the same
 turns, so that they are of as many members as there are.
 
+**Talk is there too, for a community that lives in it.** The rooms are those whose board and talk every member may read, which
+is what the front page asks, so that who has joined one makes no difference; direct messages are never there. A message is
+worth coming back to when it has a picture or at least two others have answered it, by a reply or a reaction
+([`TalkMoments`](../../app/Features/Home/Queries/TalkMoments.php)); a sticker is not. All the rules above hold for it as for
+a post. Within a month, days take turns as members do, since one outing brings many pictures, and one
+conversation gives one entry. Talk fills what the posts of a
+month leave of the three. Where a year has ten times as many messages as posts, two messages have room beside however many posts.
+
+A message without a picture is read with the one it answers and up to two answers, or, where nothing names it, with what was
+said in the half hour after it. Each of those is held to the same as the message, one by one, and goes from around it when its
+author has opted out, is blocked, or has it deleted.
+
 The author and an administrator can take a post off for everyone on the page itself (`look_back_omissions`); the post is
 untouched. It stays in the choice, and the page is sent it for those two alone, to be put back. The counts at the top are of
 what every member may read.

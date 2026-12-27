@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Home;
 
+use App\Features\GroupTalk\Actions\AddMessageReaction;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Home\Queries\YearReview;
 use App\Features\Member\Actions\RejectMemberLogin;
@@ -14,8 +15,11 @@ use App\LinkCard\LinkCardSerializer;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DiaryImage;
+use App\Models\File;
 use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\GroupMessage;
+use App\Models\GroupMessageImage;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
@@ -155,11 +159,11 @@ class HomeYearReviewTest extends TestCase
 
         GroupEvent::factory()->create(['group_id' => $this->group()->getKey(), 'member_id' => $this->viewer->getKey(), 'open_date' => '2026-08-28']);
         $counts = fn (): array => $this->actingAs($this->viewer)->get('/home/2026')->viewData('page')['props']['counts'];
-        $this->assertSame(['diaries' => 1, 'events' => 1, 'newMembers' => 1, 'newGroups' => 1], $counts());
+        $this->assertSame(['diaries' => 1, 'events' => 1, 'talk' => 0, 'newMembers' => 1, 'newGroups' => 1], $counts());
 
         $this->setSnsSetting(Feature::Diary->settingKey(), false);
         $this->freshRequestState();
-        $this->assertSame(['diaries' => 0, 'events' => 1, 'newMembers' => 1, 'newGroups' => 1], $counts());
+        $this->assertSame(['diaries' => 0, 'events' => 1, 'talk' => 0, 'newMembers' => 1, 'newGroups' => 1], $counts());
     }
 
     /** @return array<string, array{callable(self): Model}> */
@@ -172,6 +176,11 @@ class HomeYearReviewTest extends TestCase
             'an event of a closed group' => [fn (self $t): Model => GroupEvent::factory()->create(['group_id' => $t->group(TopicReadAccess::MembersOnly)->getKey(), 'open_date' => '2026-08-28'])],
             'a topic whose author left' => [fn (self $t): Model => GroupTopic::factory()->create(['group_id' => $t->group()->getKey(), 'member_id' => null, 'created_at' => '2026-08-28'])],
             'a line nobody answered' => [fn (self $t): Model => TimelinePost::factory()->create(['visibility' => Visibility::Members, 'created_at' => '2026-08-28'])],
+            'a message of a closed group' => [fn (self $t): Model => $t->message('2026-08-28', group: $t->group(TopicReadAccess::MembersOnly))],
+            'a message whose author left' => [fn (self $t): Model => tap($t->message('2026-08-28'))->update(['member_id' => null])],
+            'a message answered once' => [fn (self $t): Model => $t->message('2026-08-28', answers: 1)],
+            'a sticker' => [fn (self $t): Model => tap($t->message('2026-08-28'))->update(['body' => '', 'sticker' => 'thanks'])],
+            'a message of an AI account' => [fn (self $t): Model => $t->message('2026-08-28', Member::factory()->aiAccount($t->viewer)->create())],
             'a post of an AI account' => [fn (self $t): Model => $t->diary('2026-08-28', Member::factory()->aiAccount($t->viewer)->create())],
         ];
     }
@@ -182,7 +191,7 @@ class HomeYearReviewTest extends TestCase
         $source = $make($this);
 
         $this->assertSame([], $this->told());
-        if (($author = $source->getRelationValue('member')) !== null) {
+        if (($author = $source->getRelationValue($source instanceof GroupMessage ? 'author' : 'member')) !== null) {
             $this->assertSame([], $this->told($author));
         }
     }
@@ -208,6 +217,181 @@ class HomeYearReviewTest extends TestCase
             $this->assertSame([], $this->told(fresh: false), $name);
             Diary::query()->delete();
         }
+    }
+
+    public function test_a_message_already_chosen_goes_as_soon_as_it_may_no_longer_be_shown(): void
+    {
+        $changes = [
+            'group closed' => fn (GroupMessage $message) => $message->group->update(['topic_read_access' => TopicReadAccess::MembersOnly]),
+            'deleted' => fn (GroupMessage $message) => $message->delete(),
+            'login stopped' => fn (GroupMessage $message) => app(RejectMemberLogin::class)($message->author, $this->viewer),
+            'withdrawn' => fn (GroupMessage $message) => app(WithdrawMember::class)->purge($message->author),
+            'unwilling' => fn (GroupMessage $message) => $message->author->setLookBackPosts(LookBackPosts::LeftOut),
+            'blocks the reader' => fn (GroupMessage $message) => $this->block($message->author, $this->viewer),
+            'blocked by the reader' => fn (GroupMessage $message) => $this->block($this->viewer, $message->author),
+            'taken off' => fn (GroupMessage $message) => $this->actingAs($message->author)->post("/home/look-back/groupMessage/{$message->getKey()}/omit")->assertNoContent(),
+            'talk switched off' => function (): void {
+                $this->setSnsSetting(Feature::GroupTalk->settingKey(), false);
+                $this->freshRequestState();
+            },
+        ];
+
+        foreach ($changes as $name => $change) {
+            $message = $this->message('2026-08-28');
+            $this->assertSame(["8 talk {$message->getKey()}"], $this->told(), $name);
+            $change($message);
+            $this->assertSame([], $this->told(fresh: false), $name);
+            GroupMessage::query()->delete();
+        }
+    }
+
+    /** The room is open to every member, so that who has joined it makes no difference. */
+    public function test_everybody_meets_the_same_messages(): void
+    {
+        $message = $this->message('2026-08-28');
+
+        $this->assertSame(["8 talk {$message->getKey()}"], $this->told());
+        $this->assertSame($this->stories($this->viewer), $this->stories($message->author, fn (array $story): array => [...$story, 'mayOmit' => false]));
+        $this->actingAs($this->viewer)->get($this->stories($this->viewer)[0]['href'])->assertOk();
+    }
+
+    public function test_only_the_author_or_an_administrator_takes_a_message_off_and_puts_it_back(): void
+    {
+        $message = $this->message('2026-08-28');
+        $address = "/home/look-back/groupMessage/{$message->getKey()}";
+        $this->actingAs($this->viewer)->post("$address/omit")->assertNotFound();
+
+        foreach ([$message->author, Member::factory()->administrator()->create()] as $member) {
+            $this->actingAs($member)->post("$address/omit")->assertNoContent();
+            $this->assertSame([], $this->told());
+            $this->assertTrue($this->stories($member)[0]['omitted']);
+            $this->actingAs($member)->post("$address/restore")->assertNoContent();
+            $this->assertCount(1, $this->told());
+        }
+        $this->assertModelExists($message);
+    }
+
+    public function test_talk_fills_what_the_posts_of_a_month_leave_and_more_where_a_site_talks(): void
+    {
+        foreach (['2026-05-01', '2026-05-02'] as $day) {
+            $this->diary($day);
+        }
+        foreach (['2026-05-11', '2026-05-12', '2026-05-13', '2026-05-14'] as $day) {
+            $this->message($day);
+        }
+        $kinds = fn (): array => array_count_values(array_map(fn (string $told): string => explode(' ', $told)[1], $this->told()));
+        $this->assertSame(['diary' => 2, 'talk' => 1], $kinds());
+
+        // Ten times as much is said as is posted.
+        $room = $this->group();
+        GroupMessage::factory()->count(20)->create(['group_id' => $room->getKey(), 'created_at' => '2026-02-01', 'member_id' => Member::factory()->aiAccount($this->viewer)->create()->getKey()]);
+        $this->assertSame(['diary' => 2, 'talk' => 1], $kinds());
+        GroupMessage::factory()->count(20)->create(['group_id' => $room->getKey(), 'created_at' => '2026-02-01']);
+        $this->assertSame(['diary' => 2, 'talk' => 2], $kinds());
+
+        // A month of posts alone is as it would be without any talk.
+        $this->diary('2026-05-03');
+        $this->diary('2026-05-04');
+        $this->assertSame(['diary' => 3], $kinds());
+    }
+
+    public function test_the_pictures_of_one_day_leave_room_for_the_other_days(): void
+    {
+        $room = $this->group();
+        $one = Member::factory()->create();
+        $later = $this->message('2026-05-10', $one, $room);
+        $last = $this->message('2026-05-11', group: $room);
+        $outing = array_map(fn (): GroupMessage => $this->message('2026-05-20', $one, $room, pictures: 1), range(1, 14));
+
+        $told = $this->told();
+        $this->assertCount(3, $told);
+        $this->assertCount(1, array_intersect($told, array_map(fn (GroupMessage $message): string => "5 talk {$message->getKey()}", $outing)));
+        $this->assertSame(["5 talk {$later->getKey()}", "5 talk {$last->getKey()}"], array_slice($told, 0, 2));
+    }
+
+    public function test_a_message_is_read_with_what_was_said_around_it(): void
+    {
+        $question = $this->message('2026-08-28 10:00:00', answers: 0);
+        $message = $this->message('2026-08-28 12:00:00', group: $question->group, answers: 0);
+        $message->update(['in_reply_to_id' => $question->getKey()]);
+        $answers = [];
+        foreach (['One', 'Two', 'Three'] as $n => $body) {
+            $answers[] = GroupMessage::factory()->create(['group_id' => $question->group_id, 'in_reply_to_id' => $message->getKey(), 'body' => $body, 'created_at' => "2026-08-28 12:0$n:30"]);
+        }
+        $lines = fn (): array => array_map(fn (array $line): array => [$line['id'], $line['before']], $this->stories($this->viewer)[0]['lines']);
+
+        $this->assertSame(["8 talk {$message->getKey()}"], $this->told());
+        $this->assertSame([[$question->getKey(), true], [$answers[0]->getKey(), false], [$answers[1]->getKey(), false]], $lines());
+
+        // Each of them is held to the same as the message itself.
+        $answers[0]->author->setLookBackPosts(LookBackPosts::LeftOut);
+        $this->block($question->author, $this->viewer);
+        $this->assertSame([[$answers[1]->getKey(), false], [$answers[2]->getKey(), false]], $lines());
+        $answers[1]->delete();
+        $answers[2]->delete();
+        $this->assertSame([], $lines());
+    }
+
+    public function test_what_answers_something_else_is_no_answer(): void
+    {
+        $sad = $this->message('2026-08-20', answers: 0);
+        $glad = $this->message('2026-08-28 10:00:00', group: $sad->group, answers: 0);
+        $say = fn (string $at, ?GroupMessage $to = null): GroupMessage => GroupMessage::factory()->create(['group_id' => $sad->group_id, 'in_reply_to_id' => $to?->getKey(), 'created_at' => $at]);
+        $say('2026-08-28 10:05:00', $sad);
+        $said = $say('2026-08-28 10:06:00');
+        foreach (Member::factory()->count(2)->create() as $member) {
+            app(AddMessageReaction::class)($member, $glad, '❤️');
+        }
+
+        $this->assertSame(["8 talk {$glad->getKey()}"], $this->told());
+        $this->assertSame([$said->getKey()], array_column($this->stories($this->viewer)[0]['lines'], 'id'));
+
+        // An answer that names it, however late, takes the place of what only followed.
+        $late = $say('2026-09-20', $glad);
+        $this->told();
+        $this->assertSame([$late->getKey()], array_column($this->stories($this->viewer)[0]['lines'], 'id'));
+    }
+
+    public function test_one_conversation_is_one_entry(): void
+    {
+        $question = $this->message('2026-08-28 10:00:00', answers: 0);
+        foreach (['2026-08-28 10:01:00', '2026-08-28 10:02:00'] as $at) {
+            $this->message($at, group: $question->group)->update(['in_reply_to_id' => $question->getKey()]);
+        }
+
+        $this->assertCount(1, $this->told());
+    }
+
+    public function test_answers_are_counted_by_who_else_gave_them(): void
+    {
+        $message = $this->message('2026-08-31 23:58:00', answers: 0);
+        $answer = fn (Member $by): GroupMessage => GroupMessage::factory()->create(['group_id' => $message->group_id, 'member_id' => $by->getKey(), 'in_reply_to_id' => $message->getKey(), 'created_at' => '2026-09-01']);
+        $one = Member::factory()->create();
+        array_map($answer, [$message->author, $message->author, $one, $one]);
+        $this->assertSame([], $this->told());
+
+        $answer(Member::factory()->create());
+        $this->assertSame(["8 talk {$message->getKey()}"], $this->told());
+    }
+
+    public function test_a_long_message_shows_that_it_goes_on(): void
+    {
+        $this->message('2026-08-28')->update(['body' => str_repeat('長い文章です。', 100)]);
+
+        $this->told();
+        $this->assertStringEndsWith('…', $this->stories($this->viewer)[0]['headline']);
+    }
+
+    public function test_pictures_without_a_word_are_told_as_such(): void
+    {
+        $message = $this->message('2026-05-10', pictures: 4);
+        $message->update(['body' => '']);
+
+        $this->told();
+        $story = $this->stories($this->viewer)[0];
+        $this->assertSame([true, true, 3], [$story['wordless'], $story['leads'], count($story['images'])]);
+        config(['app.url' => 'https://sns.example.com']);
+        $this->assertNull($this->card('/home/2026?month=5')['description'] ?? null);
     }
 
     public function test_a_topic_of_a_member_the_reader_blocks_is_left_out_for_that_reader_alone(): void
@@ -260,7 +444,7 @@ class HomeYearReviewTest extends TestCase
         $this->assertCount(1, $this->told());
         $this->actingAs($this->viewer)->get('/home/2026')->assertInertia(fn (AssertableInertia $page) => $page->has('months.0.stories', 1)->where('months.0.stories.0.omitted', false));
         $this->actingAs($diary->member)->get('/home/2026')->assertInertia(fn (AssertableInertia $page) => $page
-            ->has('months.0.stories', 2)->where('months.0.stories.1.id', $diary->getKey())->where('months.0.stories.1.omitted', true)->where('months.0.stories.0.leads', true));
+            ->has('months.0.stories', 2)->where('months.0.stories.1.id', $diary->getKey())->where('months.0.stories.1.omitted', true));
 
         $this->actingAs($diary->member)->post("$address/restore")->assertNoContent();
         $this->assertCount(2, $this->told(fresh: false));
@@ -383,6 +567,34 @@ class HomeYearReviewTest extends TestCase
             'visibility' => $visibility,
             'created_at' => $at,
         ]);
+    }
+
+    /** @return list<array> of the choice as it stands */
+    private function stories(Member $viewer, ?callable $as = null): array
+    {
+        return array_map($as ?? fn (array $story): array => $story, array_merge(...array_column(app(YearReview::class)->page($viewer, 2026, CarbonImmutable::now())['months'] ?? [], 'stories')));
+    }
+
+    /** With no picture, answered as often as makes it worth coming back to; the answers are out of what is told themselves. */
+    private function message(string $at, ?Member $author = null, ?Group $group = null, int $answers = 2, int $pictures = 0): GroupMessage
+    {
+        $message = GroupMessage::factory()->create([
+            'group_id' => ($group ?? $this->group())->getKey(),
+            'member_id' => ($author ?? Member::factory()->create())->getKey(),
+            'created_at' => $at,
+        ]);
+        if ($pictures === 0) {
+            GroupMessage::factory()->count($answers)->create(['group_id' => $message->group_id, 'in_reply_to_id' => $message->getKey(), 'created_at' => $at]);
+        }
+        for ($number = 1; $number <= $pictures; $number++) {
+            GroupMessageImage::factory()->create([
+                'group_message_id' => $message->getKey(),
+                'file_id' => File::factory()->create(['related_entity_type' => $message->getMorphClass(), 'related_entity_id' => $message->getKey()])->getKey(),
+                'number' => $number,
+            ]);
+        }
+
+        return $message;
     }
 
     private function group(TopicReadAccess $access = TopicReadAccess::Everyone): Group

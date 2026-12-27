@@ -187,7 +187,21 @@ export interface YearReviewInvitation {
     images: GridImage[];
 }
 
-export interface YearStory extends IssueStory {
+/** What a message of talk is read with: the one it answers, `before` it, or what was said to it. */
+export interface TalkLine {
+    id: number;
+    author: MemberRef;
+    text: string;
+    before: boolean;
+}
+
+export interface YearStory extends Omit<IssueStory, 'kind'> {
+    kind: IssueStory['kind'] | 'talk';
+    /** A message of talk alone has these three. */
+    images?: GridImage[];
+    lines?: TalkLine[];
+    /** Pictures and no words: the headline only names the link. */
+    wordless?: boolean;
     /** The day it is told under, `Y-m-d`: an event's is the day it was held. */
     day: string;
     /** The story's kind as the server names it. */
@@ -205,7 +219,7 @@ export interface YearPageProps extends PageProps {
     month: number | null;
     canPostToTimeline: boolean;
     /** Of what every member may read, whoever asks. */
-    counts: { diaries: number; events: number; newMembers: number; newGroups: number };
+    counts: { diaries: number; events: number; talk: number; newMembers: number; newGroups: number };
     /** January first; a month with nothing is not there. */
     months: { month: number; stories: YearStory[] }[];
 }

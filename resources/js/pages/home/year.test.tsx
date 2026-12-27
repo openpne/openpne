@@ -48,7 +48,7 @@ function draw(over: Record<string, unknown> = {}) {
         year: 2026,
         month: null,
         canPostToTimeline: true,
-        counts: { diaries: 3, events: 0, newMembers: 1, newGroups: 0 },
+        counts: { diaries: 3, events: 0, talk: 0, newMembers: 1, newGroups: 0 },
         months: [{ month: 5, stories: [story()] }],
         locale: 'en',
         timezone: 'UTC',
@@ -118,4 +118,23 @@ test('a timeline closed to new posts is not offered', () => {
 
     expect(within(screen.getByRole('dialog')).queryByRole('link', { name: /timeline/ })).toBeNull();
     expect(within(screen.getByRole('dialog')).getAllByRole('link')).toHaveLength(2);
+});
+
+const line = (id: number, text: string, before = false) => ({ id, text, before, author: { id, name: `Member ${id}`, imageUrl: null, avatarColor: null, isAi: false } });
+
+test('a message stands between the one it answers and the answers to it', () => {
+    draw({
+        months: [{
+            month: 5,
+            stories: [story({ kind: 'talk', source: 'groupMessage', href: '/groups/4/talk?m=9', headline: 'I passed!', images: [], lines: [line(2, 'How was it?', true), line(3, 'Well done')] })],
+        }],
+    });
+    const text = screen.getByRole('listitem').textContent ?? '';
+    expect(text).toMatch(/Member 2 How was it\?.*I passed!.*Member 3 Well done/);
+    expect(screen.getByRole('link', { name: 'I passed!' }).getAttribute('href')).toBe('/groups/4/talk?m=9');
+});
+
+test('pictures sent without a word keep a name for their link', () => {
+    draw({ months: [{ month: 5, stories: [story({ kind: 'talk', source: 'groupMessage', headline: 'Image', wordless: true, images: [], lines: [] })] }] });
+    expect(screen.getByRole('link', { name: 'Image' }).parentElement?.className).toContain('sr-only');
 });
