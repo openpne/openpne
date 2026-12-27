@@ -85,7 +85,7 @@ class ReadTalkMessagesTool extends TalkTool
 
         // No relations asked for: this wire reports the answered author as an id, which is a column of
         // the parent row.
-        return Response::structured(McpTalkSerializer::page($page, $replies($group, $page->messages, with: []), $member, $chips));
+        return Response::structured(McpTalkSerializer::page($page, $group->members()->count(), $replies($group, $page->messages, with: []), $member, $chips));
     }
 
     /** @return array<string, int> */

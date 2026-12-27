@@ -597,6 +597,12 @@ Six tools over [group-calendar.md](group-calendar.md), so that an agent can sett
 days are taken, asks the members with `post-poll`, and enters what they chose. They check with the rules of the screen's form
 (`CalendarEntryRequest`) and write through its Actions.
 
+Two things here come from trying it with four members' agents that settle a day in the talk. Told only to keep a member's own
+entries to themselves, the agent of the member who asked did not say that the day everyone else named was taken for that member, and the talk
+went round: so `list-calendar-entries` asks for which of the days in question are taken and which of those could be moved, never for the
+reason. And where three of four had answered, an agent often took them for everyone and settled a day before the fourth was heard:
+`memberCount` in `read-talk-messages` is there for that.
+
 - **`list-calendar-entries` answers for days, not pages**: up to 93 at once, entries and events together, for one group or all
   the joined ones. It names every group it read and whether the caller may write there, and says in `incomplete` when it holds
   back, since a day that only looks free is the mistake to avoid here. An entry that repeats is there once with its `days`.
@@ -751,6 +757,27 @@ removes that tool rather than the endpoint ([`docs/mcp-tools.md`](../mcp-tools.m
 units): it stops being registered, so it is not listed and calling it by name is answered as a tool
 that does not exist. `read-member-profile` is behind no
 unit, since profiles have none.
+
+## Written once
+
+An answer can be lost after the call was carried out: the connection drops, the client gives up waiting, the process
+ends. The caller cannot tell, and calls again. A tool that says where something shall stand, such as a reaction, a vote
+or an edit, does no harm then. One that makes something new each time is marked `#[WritesOnce]`, and
+[`WrittenOnce`](../../app/Mcp/WrittenOnce.php) keeps the second call from writing.
+
+- **The call is its own key**: the member, the tool and the arguments, in any order, as a keyed hash in `mcp_writes`. A key the
+  caller makes up would have to be sent the first time already, and an AI does not know then that it will need one.
+- **The same call within ten minutes is told, not obeyed**: it is refused with what the first one made, by its id. That is the answer
+  that was lost. What was deleted since is written anew. Somebody who does say the same thing twice sends that id in `repeat_of`. The id and not a yes, as the answer to
+  this call can be lost too.
+- **The record is written in the transaction that writes the post**, on the model's `created` event, so there is never one
+  without the other. A transaction opened around the whole tool would let a read come before the Action's lock, which fixes what MySQL
+  shows the rest of it. Of two calls at once, the second waits on the unique index for the first.
+- Only the first thing a call makes is its own. What the site makes because of it, such as the line on the timeline that tells of a diary, is not looked at.
+- What a tool makes has to be in `WrittenOnce::MADE` and written in a transaction. `CallMadeAgainTest` calls every tool that
+  writes twice, and once more after stopping it at each of its writes, so a new tool that needs the mark and lacks it fails there.
+- What follows the commit is not covered: a process that ends right after it tells nobody of the post, and the second call does not either. Nor is a tool a site has put in a group
+  of the library's `ToolSearch`, whose call names another tool.
 
 ## Rate limits
 

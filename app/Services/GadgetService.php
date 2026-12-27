@@ -125,6 +125,7 @@ class GadgetService
 
             return DB::table('gadgets')
                 ->orderByRaw('sort_order IS NULL, sort_order')
+                ->orderBy('id')
                 ->get()
                 ->groupBy('context')
                 ->map(fn ($rows) => $rows->map(fn ($row) => [
