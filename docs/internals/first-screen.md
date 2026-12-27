@@ -11,7 +11,7 @@ place and look, and compares them with the page the scripts then draw.
 ## What it draws, and when it draws nothing
 
 `FirstScreen::DRAWERS` names a class for each Inertia component. Its `draw()` returns null for whatever it cannot draw as React
-will, and the page is then empty until the scripts come, as any other. A guest, an address with a query, a page with a notice above its content, and a site whose own HTML has a script, which may look for the page and write in it, get none.
+will, and the page is then empty until the scripts come, as any other. A guest, an address with a query or a `#` (which the document itself looks for, as the server is not told), a page with a notice above its content, and a site whose own HTML has a script, which may look for the page and write in it, get none.
 
 The frame takes `$opensAt`: `top` for a page that starts at its beginning, `foot` for a conversation, and `cut` for one drawn without its upper rows.
 
@@ -19,7 +19,12 @@ A talk ([`TalkFirstScreen`](../../app/Features/GroupTalk/TalkFirstScreen.php)) o
 composer, and what is left out can only be missing above them. A message whose height only React knows, such as one with a poll or a video,
 is left out with all that is above it, and the place of those rows stays empty until React draws them. The card about what was missed is React's too.
 
-- **A new kind of content in a row goes in both**, or in `isOfUnknownHeight()`.
+A diary entry ([`DiaryFirstScreen`](../../app/Features/Diary/DiaryFirstScreen.php)) opens at its top, so what is left out can only be
+missing below: the title, the author, the time and the text are drawn, and nothing after them. Its card is open at the foot, since React
+goes on with it. A long text with cards, videos or polls between its lines is drawn down to the first of them.
+
+- **A new kind of content above or within a diary's text goes in both.**
+- **A new kind of content in a talk's row goes in both**, or in `isOfUnknownHeight()`.
 - The class names in `resources/views/first-screen/` are those of the React components each file names. Change both together.
 - The icons are Lucide's paths, in `icons.json`.
 - It is below the `lg` breakpoint only. At desk width the scripts start at once.

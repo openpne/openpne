@@ -10,6 +10,8 @@ const CUT = ['away', 'dated'];
 
 type Talks = SignIn & { talks: { short: number; long: number; behind: number; away: number; dated: number } };
 
+type Diaries = SignIn & { diaries: Record<'long' | 'untitled' | 'decorated' | 'carded' | 'pictured' | 'own', number> };
+
 /** Keeps the scripts away until the function it answers with is called. */
 async function holdScripts(page: Page): Promise<() => Promise<void>> {
     let release = () => {};
@@ -22,7 +24,8 @@ async function holdScripts(page: Page): Promise<() => Promise<void>> {
     return async () => {
         release();
         await expect(page.locator('[data-first-screen]')).toHaveCount(0);
-        await expect(page.locator('[data-composer] textarea')).toBeVisible();
+        // The talk's composer, or the form under a diary.
+        await expect(page.locator('[data-composer] textarea, main form textarea').first()).toBeVisible();
         await page.waitForLoadState('networkidle');
     };
 }
@@ -41,7 +44,7 @@ async function drawn(page: Page): Promise<Drawn[]> {
         const seen: { what: string; box: number[]; inSight: boolean }[] = [];
         const main = document.querySelector('main')!;
         const top = document.querySelector('header')!.getBoundingClientRect().bottom;
-        const foot = document.querySelector('[data-composer], [data-first-composer]')!.getBoundingClientRect().top;
+        const foot = (document.querySelector('[data-composer], [data-first-composer]') ?? document.querySelector('[data-look^="bar:"]')!.closest('nav')!).getBoundingClientRect().top;
         const walker = document.createTreeWalker(document.querySelector('#app')!, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
         for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
             const element = node instanceof Element ? node : node.parentElement!;
@@ -55,16 +58,19 @@ async function drawn(page: Page): Promise<Drawn[]> {
             }
             const range = document.createRange();
             range.selectNode(node);
-            const box = picture ? element.getBoundingClientRect() : range.getBoundingClientRect();
-            if (box.width === 0) {
-                continue;
-            }
+            const boxes = picture ? [element.getBoundingClientRect()] : [...range.getClientRects()];
             const { color, fontSize, fontWeight, textDecorationLine } = getComputedStyle(element);
             const what = picture ? (node instanceof HTMLImageElement ? new URL(node.currentSrc || node.src).pathname : `icon ${element.innerHTML.replaceAll(/><\/\w+>|\/>/g, '>')}`) : (node as Text).data;
-            seen.push({
-                what: [what, color, ...(picture ? [] : [fontSize, fontWeight, textDecorationLine])].join(' | '),
-                box: [box.left, box.top, box.width, box.height],
-                inSight: !main.contains(element) || (box.top > top + 2 && box.bottom < foot - 2),
+            // Each line by itself, as a long text ends far under the screen.
+            boxes.forEach((box, line) => {
+                if (box.width === 0) {
+                    return;
+                }
+                seen.push({
+                    what: [what, line, color, ...(picture ? [] : [fontSize, fontWeight, textDecorationLine])].join(' | '),
+                    box: [box.left, box.top, box.width, box.height],
+                    inSight: !main.contains(element) || (box.top > top + 2 && box.bottom < foot - 2),
+                });
             });
         }
 
@@ -116,6 +122,45 @@ for (const [language, locale, colorScheme, sizes] of [
     });
 }
 
+for (const [language, locale, colorScheme, sizes] of [
+    ['en', 'en-US', 'light', [[390, 844], [768, 1024]]],
+    ['ja', 'ja-JP', 'dark', [[390, 844], [320, 568]]],
+] as const) {
+    test.describe(() => {
+        test.use({ locale, colorScheme });
+
+        test(`what a phone shows of a diary before the scripts stands where the page then has it, ${language}, ${colorScheme}`, async ({ newVisitor }) => {
+            const reader = seed<Diaries>('diaries', `Mika ${language}`);
+            const page = await newVisitor();
+            await signIn(page, reader);
+
+            for (const [width, height] of sizes) {
+                await page.setViewportSize({ width, height });
+                for (const [name, diary] of Object.entries(reader.diaries)) {
+                    await test.step(`${name} at ${width}px`, async () => {
+                        const release = await holdScripts(page);
+                        await page.goto(`/diary/${diary}`, { waitUntil: 'commit' });
+                        await expect(page.locator('[data-first-screen]')).toBeVisible();
+                        await expect(page.locator('html')).toHaveAttribute('lang', language);
+                        const before = await drawn(page);
+                        await release();
+                        const after = await drawn(page);
+                        await page.unroute('**/build/assets/*.js');
+
+                        expect(missing(before, after), 'drawn before the scripts, and not so by the page').toEqual([]);
+                        const text = { long: 'Line 1\n', carded: 'It was a good', decorated: 'code', own: 'Short.' }[name] ?? 'We met at';
+                        expect(before.some(({ what, inSight }) => inSight && what.includes(text))).toBe(true);
+                        // What is left out is only ever under the last line drawn.
+                        const bars = height - 60;
+                        const end = Math.max(...before.filter(({ box }) => box[1]! < bars).map(({ box }) => box[1]! + box[3]!));
+                        expect(missing(after.filter(({ box }) => box[1]! < end || box[1]! > bars), before), 'of the page down to there, and not so before the scripts').toEqual([]);
+                    });
+                }
+            }
+        });
+    });
+}
+
 test('a first screen that has come by halves is not shown', async ({ newVisitor }) => {
     const reader = seed<Talks>('talks', 'Noa');
     const page = await newVisitor();
@@ -128,6 +173,17 @@ test('a first screen that has come by halves is not shown', async ({ newVisitor 
 
     await expect(page.locator('[data-first-screen]')).toHaveCount(1);
     await expect(page.locator('[data-first-screen]')).toBeHidden();
+});
+
+test('a diary opened at a comment waits for the scripts', async ({ newVisitor }) => {
+    const reader = seed<Diaries>('diaries', 'Aoi');
+    const page = await newVisitor();
+    await signIn(page, reader);
+    const release = await holdScripts(page);
+    await page.goto(`/diary/${reader.diaries.long}#comment-1`, { waitUntil: 'commit' });
+    await page.waitForFunction(() => document.querySelector('#app + *') !== null);
+    await expect(page.locator('[data-first-screen]')).toHaveCount(0);
+    await release();
 });
 
 // Not the fixtures' page: that one fails on the very errors this is about.

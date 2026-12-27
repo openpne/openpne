@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Admin\Look\LookScreen;
+use App\Features\Diary\DiaryFirstScreen;
 use App\Features\GroupTalk\TalkFirstScreen;
 use Illuminate\Support\HtmlString;
 
@@ -16,6 +17,7 @@ final class FirstScreen
 {
     /** By Inertia component. A drawer answers null for what it cannot draw where React will. */
     private const array DRAWERS = [
+        'diary/show' => DiaryFirstScreen::class,
         'group/talk/index' => TalkFirstScreen::class,
     ];
 

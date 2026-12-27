@@ -9,6 +9,7 @@ declare(strict_types=1);
 //   seed.php thread <id> <count>       a member's timeline post with so many replies: [the post, its replies]
 //   seed.php link-card <url> <title>  the preview of a page elsewhere, as if it had been fetched
 //   seed.php diary <id>                a member's diary
+//   seed.php diaries <name>            a member and five diaries of another's to read, and one of their own: long, untitled, decorated, with a card within its text, with a picture
 //   seed.php talks <name>              a member and five talks: a short one, a long one, one read some way back, one with much unread, and one with a day named near its end
 //   seed.php how-to                    the steps read-how-to gives on this site, for each look
 //   seed.php long-names                a member with long names on every screen, and those screens
@@ -48,6 +49,7 @@ use App\Models\Group;
 use App\Models\LinkCard;
 use App\Models\Member;
 use App\Services\SnsSettingService;
+use App\Support\BodyFormat;
 use App\Support\LinkCardStatus;
 use App\Support\SnsSettingKey;
 use App\Support\Surface;
@@ -98,6 +100,24 @@ if (($argv[1] ?? '') === 'thread') {
     $author = Member::findOrFail($argv[2]);
     $post = $run(CreateTimelinePost::class, $author, new TimelinePostFormData('A long thread', Visibility::Members));
     echo json_encode([$post->id, array_map(static fn (int $n): int => $run(CreateReply::class, $author, $post, "Reply no. $n")->id, range(1, (int) $argv[3]))]);
+    exit(0);
+}
+
+if (($argv[1] ?? '') === 'diaries') {
+    [$reader, $other] = [$member($argv[2]), $member("{$argv[2]} & a friend with a name longer than a phone is wide")];
+    $write = static fn (Member $who, string $title, string $body, BodyFormat $format = BodyFormat::Plain, array $images = []): int => $run(CreateDiary::class, $who, new DiaryFormData($title, $body, Visibility::Members, $format), $images)->id;
+    $walk = "We met at the station & walked up.\n\n  <b>Bring</b> water: https://hills.example/a/very/long/address/that/has/no/place/to/break/at/all.html 。\n";
+    $url = "https://hills.example/{$reader->id}";
+    app(SnsSettingService::class)->put(SnsSettingKey::LinkCardEnabled, true);
+    LinkCard::create(['url_hash' => LinkUrl::hash($url), 'url' => $url, 'title' => 'The hills', 'status' => LinkCardStatus::Ok, 'fetched_at' => now(), 'expires_at' => now()->addWeek()]);
+    echo json_encode($signIn($reader) + ['diaries' => [
+        'long' => $write($other, 'A long walk in the hills, 山の一日とそのあとの長い帰り道のこと', $walk.implode("\n", array_map(static fn (int $n): string => "Line {$n}", range(1, 60)))),
+        'untitled' => $write($other, '', $walk),
+        'decorated' => $write($other, 'Decorated', "## The way up\n\nA **steep** one, [the map](https://hills.example/map):\n\n- water\n- bread\n\n> Slowly\n\n```\ncode\n```\n", BodyFormat::Markdown),
+        'carded' => $write($other, 'With a card', $walk.str_repeat('It was a good day. ', 30)."\n\n{$url}\n\nAfter the card."),
+        'pictured' => $write($other, 'With a picture', $walk, images: [UploadedFile::fake()->image('p.png', 400, 300)]),
+        'own' => $write($reader, 'My own', 'Short.'),
+    ]]);
     exit(0);
 }
 

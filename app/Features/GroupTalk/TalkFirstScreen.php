@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\GroupTalk;
 
-use App\Support\BodyText;
 use App\Support\Feature;
+use App\Support\FirstScreenText;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\HtmlString;
 use Normalizer;
@@ -168,18 +168,12 @@ final class TalkFirstScreen
         $html = '';
         $end = 0;
         foreach ($message['mentions'] as $mention) {
-            $html .= self::words(mb_substr($message['body'], $end, $mention['offset'] - $end))
+            $html .= FirstScreenText::of(mb_substr($message['body'], $end, $mention['offset'] - $end))
                 .'<a href="/member/'.$mention['memberId'].'" class="text-link underline">'.e(mb_substr($message['body'], $mention['offset'], $mention['length'])).'</a>';
             $end = $mention['offset'] + $mention['length'];
         }
 
-        return new HtmlString($html.self::words(mb_substr($message['body'], $end)));
-    }
-
-    /** As UserText: the paragraph keeps the line breaks, so none is written twice. */
-    private static function words(string $text): string
-    {
-        return str_replace(['<br />', '<a href='], ['', '<a class="break-all text-link underline" href='], BodyText::render($text)->toHtml());
+        return new HtmlString($html.FirstScreenText::of(mb_substr($message['body'], $end)));
     }
 
     /**

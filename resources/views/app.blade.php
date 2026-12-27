@@ -120,6 +120,10 @@
     <script data-page="app" type="application/json">{!! json_encode($page, JSON_HEX_TAG) !!}</script>
     <div id="app">{{ $firstScreen }}</div>
     <script {!! \App\Support\ScriptPolicy::attribute() !!}>
+        // It opens at a comment, say, and not where the first screen does. The server is not told.
+        if (location.hash) {
+            document.getElementById('app').replaceChildren();
+        }
         // Once it is painted, which a page in the background never is.
         document.hidden ? startScripts() : requestAnimationFrame(function () { setTimeout(startScripts); });
     </script>

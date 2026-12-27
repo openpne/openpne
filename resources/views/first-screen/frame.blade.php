@@ -38,7 +38,7 @@
     </header>
     {{-- As tall as the page, or cut where the screen is shorter: a conversation at its top, as it opens at its foot. --}}
     <main class="flex min-h-0 flex-col overflow-hidden {{ ['foot' => 'justify-end', 'cut' => 'flex-1 justify-end', 'top' => 'flex-1'][$opensAt] }}">
-        <div class="mx-auto w-full max-w-[45rem] shrink-0 {{ $opensAt === 'cut' ? 'flex min-h-full flex-col' : '' }}">
+        <div class="mx-auto w-full max-w-[45rem] shrink-0 {{ $opensAt === 'foot' ? '' : 'flex min-h-full flex-col' }}">
             {{ $slot }}
         </div>
     </main>
