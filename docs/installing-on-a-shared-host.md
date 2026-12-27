@@ -330,6 +330,9 @@ php artisan optimize
 php artisan up
 ```
 
+Where every page answers 500 at first, wait a few minutes before anything else. Some hosts keep PHP code in memory that
+long (`opcache.revalidate_freq`), so parts of the old release still run; it ends by itself.
+
 The web server and cron go on pointing at `site`, which is now the new release. Open the site, and
 run `php artisan openpne:check`, whose first line names the release now in place. Once the site works,
 `~/openpne/site-before-4.0.0-alpha.N`, the archive, `SHA256SUMS` and the copy of the database can be
