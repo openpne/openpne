@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Card\PostCard;
 use App\Mcp\ConnectionNote;
 use App\Mcp\Events\EventsMethod;
 use App\Mcp\Events\ListEvents;
@@ -81,6 +82,7 @@ use App\Mcp\Tools\VoteInPollTool;
 use App\Models\Member;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Mcp\Server;
+use Laravel\Mcp\Server\AppResource;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\ServerContext;
@@ -201,6 +203,9 @@ class OpenPneServer extends Server
 
     /** @var array<int, class-string<Tool>> */
     protected array $tools = self::TOOLS;
+
+    /** @var array<int, class-string<AppResource>> */
+    protected array $resources = [PostCard::class];
 
     /** In place of the instructions above for a token that reaches the settings alone, which has none of the tools they speak of. */
     private const SETTINGS_ONLY = <<<'MARKDOWN'

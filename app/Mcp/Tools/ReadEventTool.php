@@ -9,6 +9,8 @@ use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Queries\ShowEvent;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
 use App\Features\Reactions\Queries\ReactionAggregates;
+use App\Mcp\Card\CardNote;
+use App\Mcp\Card\PostCard;
 use App\Models\GroupEventComment;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -17,6 +19,7 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\RendersApp;
 use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
@@ -24,6 +27,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('Read an event')]
 #[Description('One group event — when and where it is held, its deadline and capacity, its whole body as plain text, who takes part, who waits for a place, and one page of its comments, oldest first. While hasMoreComments is true, read on by handing lastEventCommentId back as after_event_comment_id. set-event-participation joins or cancels, where you have it.')]
 #[IsReadOnly]
+#[RendersApp(PostCard::class)]
 class ReadEventTool extends GroupEventTool
 {
     public function handle(Request $request, ShowEvent $show, ReactionAggregates $reactions): Response|ResponseFactory
@@ -58,7 +62,7 @@ class ReadEventTool extends GroupEventTool
             $member,
             $reactions->of($member, $event),
             $reactions($member, GroupEventComment::class, $comments->modelKeys()),
-        )]);
+        )])->withMeta(CardNote::forEvent($member, $event));
     }
 
     /** @return array<string, int> */

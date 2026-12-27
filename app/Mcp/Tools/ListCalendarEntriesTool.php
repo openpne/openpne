@@ -10,6 +10,8 @@ use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupCalendar\Serializers\McpGroupCalendarSerializer;
 use App\Features\GroupEvent\OwnEventParts;
 use App\Mcp\Attributes\AsMember;
+use App\Mcp\Card\CardNote;
+use App\Mcp\Card\PostCard;
 use App\Models\Group;
 use App\Rules\FourDigitYear;
 use App\Support\ViewerRelations;
@@ -23,6 +25,7 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\RendersApp;
 use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
@@ -30,6 +33,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('Read the calendar')]
 #[Description('What is planned on the days from one to another: the entries of the group calendar, and the events of the same groups. Without group_id, the calendars of every group you have joined, which shows on what days those groups have nothing yet, and your own entries, whose groupId is null and which nobody else sees: do not tell of them where others read, unless you are asked to; with it, that one group\'s, joined or not, if you may read it. An entry that repeats is named once, with the days it begins on.')]
 #[IsReadOnly]
+#[RendersApp(PostCard::class)]
 #[AsMember]
 class ListCalendarEntriesTool extends GroupCalendarTool
 {
@@ -75,7 +79,7 @@ class ListCalendarEntriesTool extends GroupCalendarTool
             ])->values()->all(),
             ...McpGroupCalendarSerializer::window($window, $found['entries'], $found['days'], $found['events'], OwnEventParts::of($member, $found['events'])),
             'incomplete' => $found['cut'],
-        ]);
+        ])->withMeta(CardNote::forEvents($member, $found['events']->loadMissing('group')));
     }
 
     /** @return array<string, int> */

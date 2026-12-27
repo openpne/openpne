@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
+import { mcpCard } from './resources/js/build/mcp-card.ts';
 import { brotliCopies } from './resources/js/build/brotli-copies.ts';
 import { reactDictionaryOnly } from './resources/js/build/react-dictionary.ts';
 
@@ -75,6 +76,7 @@ export default defineConfig(({ mode }) => {
             reactDictionaryOnly(__dirname),
             tailwindcss(),
             operatorJquery(),
+            mcpCard(__dirname),
             classicWithoutTheApp(),
             brotliCopies(),
         ],

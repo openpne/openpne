@@ -10,6 +10,8 @@ use App\Features\GroupEvent\Queries\ListGroupEvents;
 use App\Features\GroupEvent\Queries\ListJoinedGroupEvents;
 use App\Features\GroupEvent\Queries\UpcomingGroupEvents;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
+use App\Mcp\Card\CardNote;
+use App\Mcp\Card\PostCard;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -19,6 +21,7 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\RendersApp;
 use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
@@ -26,6 +29,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('List events')]
 #[Description('Group events, with when and where each is held, its deadline, how many take part and whether you do (participating). Without group_id, the events of every group you have joined and of no other; with it, that one group\'s, joined or not, if you may read them (list-groups says which). sort=upcoming, the default, gives the events that are not over yet, the soonest first. sort=active gives past ones too, the most recently active first, as the site lists them: bumpedAt is the time of the latest comment, or of the event itself while it has none. One page at a time.')]
 #[IsReadOnly]
+#[RendersApp(PostCard::class)]
 class ListEventsTool extends GroupEventTool
 {
     private const SORTS = ['upcoming', 'active'];
@@ -62,7 +66,7 @@ class ListEventsTool extends GroupEventTool
         $waitedFor = EventWaitingList::waitedForBy($member, $rows);
         $rows->each(fn (GroupEvent $event) => $event->setAttribute('waiting', in_array($event->getKey(), $waitedFor, true)));
 
-        return Response::structured(McpGroupEventSerializer::events($events));
+        return Response::structured(McpGroupEventSerializer::events($events))->withMeta(CardNote::forEvents($member, $rows));
     }
 
     /** @return array<string, int> */

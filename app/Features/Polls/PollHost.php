@@ -64,10 +64,12 @@ final class PollHost
 
     public static function canVote(Poll $poll, ?Member $viewer): bool
     {
-        if ($viewer === null || ! self::canView($poll, $viewer)) {
-            return false;
-        }
+        return $viewer !== null && self::canView($poll, $viewer) && self::canVoteWhereSeen($poll, $viewer);
+    }
 
+    /** For a poll already known to be the viewer's to see, such as a row of a list that holds no other. */
+    public static function canVoteWhereSeen(Poll $poll, Member $viewer): bool
+    {
         $host = $poll->pollable;
 
         return match ($host::class) {

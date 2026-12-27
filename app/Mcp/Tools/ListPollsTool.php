@@ -11,6 +11,8 @@ use App\Features\Polls\Queries\PollReader;
 use App\Features\Polls\Serializers\McpPollSerializer;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
+use App\Mcp\Card\CardNote;
+use App\Mcp\Card\PostCard;
 use App\Models\Group;
 use App\Models\Poll;
 use App\Support\Feature;
@@ -23,6 +25,7 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Attributes\RendersApp;
 use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
@@ -30,6 +33,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('List polls')]
 #[Description('The polls you may read that still take answers, the last asked first, each with its question, its choices and their counts, which of them you chose (mine), its deadline, and who asked it where. They come from the talk, topics and events of the groups you have joined, and from diaries and the timeline, comments and replies too. unanswered=true gives only those you have not voted in, asked_by_me=true only those you made, and status=ended gives results. With group_id, one group\'s alone, joined or not, if you may read it; only its members vote there. What a poll is about often stands above it: read its place before you explain or answer it. read-poll says who chose what.')]
 #[IsReadOnly]
+#[RendersApp(PostCard::class)]
 #[AsMember]
 #[Spends(MemberBudget::Search)]
 class ListPollsTool extends PollTool
@@ -87,7 +91,7 @@ class ListPollsTool extends PollTool
             'polls' => $page->map(static fn (Poll $poll): array => McpPollSerializer::listed($poll, $member))->values()->all(),
             'hasOlder' => $hasOlder,
             'olderCursor' => $olderCursor,
-        ]);
+        ])->withMeta(CardNote::forPolls($member, $page));
     }
 
     /** @return array<string, int> */
