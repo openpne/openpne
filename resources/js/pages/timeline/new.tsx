@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { useId } from 'react';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
 import { MentionTextarea } from '@/components/compose/mention-textarea';
@@ -12,6 +12,7 @@ import { useShrunkPick } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import { quotedBody } from '@/lib/quote';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { toPayload, type DraftMention } from '@/lib/mention-draft';
@@ -28,15 +29,16 @@ export default function TimelineNew({
     visibilityOptions: VisibilityOption[];
 }) {
     const t = useT();
+    const quoted = quotedBody(usePage().url);
     const counterId = useId();
     const { data, setData, post, errors, processing, transform } = useForm({
-        body: '',
+        body: quoted,
         visibility: defaultVisibility,
         image: null as File | null,
         mentions: [] as DraftMention[],
         poll: null as PollDraft | null,
     });
-    useUnsavedGuard(data.body !== '' || data.image !== null || data.poll !== null);
+    useUnsavedGuard(data.body !== quoted || data.image !== null || data.poll !== null);
     const tooLong = overBodyLimit(data.body);
     const image = useShrunkPick(data.image, (file) => setData('image', file));
 

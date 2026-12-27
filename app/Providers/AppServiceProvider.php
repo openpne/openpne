@@ -15,6 +15,7 @@ use App\Database\PatientConnector;
 use App\Database\SQLiteConnection;
 use App\Database\TimesToUtc;
 use App\Features\GroupTalk\GroupTalkNotifyDefault;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Home\UnreadCounts;
 use App\Features\Polls\Queries\PollReader;
 use App\Features\Reactions\ClassicPicker;
@@ -178,6 +179,7 @@ class AppServiceProvider extends ServiceProvider
         // Same scope, same reason it is not static: it holds records read for this page's internal
         // cards, and a worker serves many jobs (see InternalCardResolver).
         $this->app->scoped(InternalCardResolver::class);
+        $this->app->scoped(YearReview::class);
         $this->app->scoped(PollReader::class);
         $this->app->scoped(ClassicPicker::class);
 

@@ -12,10 +12,13 @@ use App\Features\Home\Queries\ListHomeIssueMonths;
 use App\Features\Home\Queries\ListHomeIssuesInMonth;
 use App\Features\Home\Queries\ShowHomeIssue;
 use App\Features\Home\Queries\SummarizeHomeIssues;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Home\Serializers\HomeIssueSerializer;
+use App\Features\Timeline\TimelinePosting;
 use App\Http\Controllers\Controller;
 use App\Models\HomeIssue;
 use App\Models\Member;
+use App\Support\Feature;
 use App\Support\ModernHome;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -49,6 +52,18 @@ class HomeIssueController extends Controller
     public function month(Request $request, int $year, int $month): Response
     {
         return $this->render($request, new HomeIssueMonth($year, $month));
+    }
+
+    /** The posts of a whole year, month by month (docs/internals/home-issues.md, "The year in review"). */
+    public function year(Request $request, int $year, YearReview $review): Response
+    {
+        $month = $request->integer('month');
+
+        return Inertia::render('home/year', [
+            ...$review->page($this->viewer(), $year, CarbonImmutable::now()) ?? throw new NotFoundHttpException,
+            'month' => $month >= 1 && $month <= 12 ? $month : null,
+            'canPostToTimeline' => Feature::Timeline->enabled() && TimelinePosting::enabled(),
+        ]);
     }
 
     /**

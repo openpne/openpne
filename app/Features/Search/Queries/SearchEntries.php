@@ -53,6 +53,17 @@ class SearchEntries
         return SearchWindow::hydrate($page, $this->rows($kind));
     }
 
+    /**
+     * What one request of the screen or of the MCP tool answers with ({@see ReadOn}).
+     *
+     * @param  non-empty-list<string>  $terms
+     * @return SearchPage<Model>
+     */
+    public function readOn(Member $viewer, SearchKind $kind, array $terms, ?StreamCursor $before): SearchPage
+    {
+        return ReadOn::from($before, self::PER_PAGE, fn (?StreamCursor $from, int $rows): SearchPage => $this($viewer, $kind, $terms, $from, perPage: $rows));
+    }
+
     private static function timeColumn(SearchKind $kind): string
     {
         return match ($kind) {

@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { LoadOlder } from '@/components/load-older';
 import { SearchSubmitButton } from '@/components/search-submit-button';
@@ -76,6 +76,7 @@ export function KeywordResults({
 }) {
     const t = useT();
     const date = useDateFormat();
+    const { scrollProps } = usePage();
     const { searchedTo } = entries;
     const found = entries.data.length > 0;
 
@@ -87,6 +88,7 @@ export function KeywordResults({
                 generation={generation}
                 end={t('No older results.')}
                 label={searchedTo === null ? undefined : t('Search older entries')}
+                seek={{ found: entries.data.length, cursor: scrollProps?.entries?.nextPage }}
             >
                 {found
                     ? children
