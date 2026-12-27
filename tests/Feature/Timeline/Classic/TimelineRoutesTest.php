@@ -73,6 +73,14 @@ class TimelineRoutesTest extends TestCase
             ->assertRedirect("/timeline/{$post->getKey()}");
     }
 
+    public function test_op3_permalink_does_not_tell_that_a_post_the_viewer_may_not_read_exists(): void
+    {
+        $post = TimelinePost::factory()->private()->create();
+
+        $this->actingAs(Member::factory()->create())->get("/timeline/show/id/{$post->getKey()}")->assertNotFound();
+        $this->actingAs($post->member)->get("/timeline/show/id/{$post->getKey()}")->assertRedirect("/timeline/{$post->getKey()}");
+    }
+
     public function test_op3_permalink_of_a_community_activity_opens_the_talk_at_that_message(): void
     {
         $message = GroupMessage::factory()->create(['created_at' => '2018-01-01 09:00:00']);
