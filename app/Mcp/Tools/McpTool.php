@@ -210,7 +210,7 @@ abstract class McpTool extends Tool
     {
         return $this->writesOnce() ? [WrittenOnce::REPEAT_OF => [
             'type' => 'integer',
-            'description' => 'Leave it out, also when you call again because no answer came. The same call within '.WrittenOnce::MINUTES.' minutes writes nothing and is told the id of what the first one wrote; send that id here only where the same is meant to stand there twice.',
+            'description' => 'Leave it out, also when you call again because no answer came. Only where you are told that this was written already, and it is meant to stand there twice: the id you are told.',
         ]] : [];
     }
 

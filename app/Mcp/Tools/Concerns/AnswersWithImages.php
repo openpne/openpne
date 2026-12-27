@@ -58,7 +58,7 @@ trait AnswersWithImages
     protected function sizeArgument(JsonSchema $schema): Type
     {
         return $schema->string()->enum(self::SIZES)->default('thumbnail')
-            ->description('thumbnail: fitted into a 640px box, which is enough to see what a picture is and a fraction of the context the original costs. original: the full-size re-encode the site keeps of the upload (never the uploaded bytes themselves) — ask for it only when the detail decides something.');
+            ->description('thumbnail: at most 640px, enough to see what it is. original: full size, only when the detail matters.');
     }
 
     /**

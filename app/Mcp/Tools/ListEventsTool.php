@@ -24,7 +24,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-events')]
 #[Title('List events')]
-#[Description('Group events, with when and where each is held, its deadline, how many take part and whether you do (participating). Without group_id, the events of every group you have joined and of no other; with it, that one group\'s, joined or not, if you may read them (list-groups says which). sort=upcoming, the default, gives the events that are not over yet, the soonest first. sort=active gives past ones too, the most recently active first, as the site lists them: bumpedAt is the time of the latest comment, or of the event itself while it has none. One page at a time.')]
+#[Description('Group events that are not over yet, the soonest first, with when and where each is held, its deadline, how many take part and whether you do (participating). sort=active gives past ones too. Without group_id, those of every group you have joined; with it, that one group\'s, joined or not, if you may read them.')]
 #[IsReadOnly]
 class ListEventsTool extends GroupEventTool
 {
@@ -82,7 +82,7 @@ class ListEventsTool extends GroupEventTool
     {
         return [
             'group_id' => $schema->integer()->min(1)
-                ->description('A group whose events to list, as list-talk-rooms or an earlier answer reports it in groupId; omit for every group you have joined.'),
+                ->description('Only this group\'s, by its groupId, joined or not; omit for every group you have joined.'),
             'sort' => $schema->string()->enum(self::SORTS)->default('upcoming')
                 ->description('upcoming: not over yet, the soonest first. active: past ones too, the most recently active first.'),
             'page' => $schema->integer()->min(1)->max(McpGroupEventSerializer::MAX_PAGE)->default(1)

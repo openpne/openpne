@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAnimatedPictures } from '@/lib/animated-pictures';
 import { type FitSource, fitFallbackUrl, fitSrcSet, heroSources } from '@/lib/image-sources';
+import { isLoadedAgain } from '@/lib/retry-images';
 import { cn } from '@/lib/utils';
 
 /** App\Features\Stickers\PictureSticker::drawn(). */
@@ -33,7 +34,7 @@ export function PictureSticker({ name, picture, className }: { name: string; pic
             // The attributes reserve the box before the picture arrives, so the rows do not move under a reader.
             {...(width && height ? { width, height, style: { width: `${(SIDE * width) / Math.max(width, height)}rem` } } : {})}
             alt={name}
-            onError={() => setGone(true)}
+            onError={({ currentTarget }) => isLoadedAgain(currentTarget) || setGone(true)}
             className={cn('block h-auto max-h-40 max-w-40 object-contain', className)}
         />
     );

@@ -128,7 +128,9 @@ Where a cursor can point, the bar is revealed by `:hover` and `:focus-visible` (
 a control of its own is expanded or acknowledging), never `:focus-within`, since a click leaves
 focus on what was clicked and would keep the bar out over a row nobody is on. It covers the end of the
 row's first line, so a link there, or a control marked `data-under-bar`, keeps it away while the
-keyboard stands on that and no pointer is on the row; the next Tab into the bar brings it. Where there is no
+keyboard stands on that and no pointer is on the row; the next Tab into the bar brings it. The bar is a
+toolbar of one Tab stop, with the arrow keys inside it, and the few emoji at its head are for a mouse alone:
+the button after them offers the same, and a screen reader would read them out on every row. Where there is no
 cursor its controls are `sr-only` rather than hidden: a screen reader on a touch screen cannot hold
 a press, and these buttons are that reader's only way to what the sheet offers. `pointer-events` is
 what keeps an invisible control from answering a finger on a hybrid machine; nothing in the coarse
