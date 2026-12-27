@@ -33,6 +33,7 @@ import { withUnreadPrefix } from '@/lib/unread-title';
 import { installTapPutsAway } from '@/lib/tap-puts-away';
 import { holdsUnsavedWriting, installUnsavedGuard } from '@/lib/unsaved-guard';
 import { installViewportPan } from '@/lib/viewport-pan';
+import { installVisitMark } from '@/lib/visit-mark';
 import type { PageProps } from '@/types';
 
 // Keep this entry free of React component definitions: a component makes it a Vite Fast Refresh
@@ -94,6 +95,7 @@ void createInertiaApp({
         installTapPutsAway();
         installFocusFirstError(router);
         installViewportPan();
+        installVisitMark(router);
         // Before the app mounts likewise: a page that revalidates on a restore has to find the
         // record already there when it arrives.
         installHistoryRestore();
@@ -123,7 +125,6 @@ void createInertiaApp({
             </TooltipProvider>,
         );
     },
-    progress: {
-        color: '#4f46e5',
-    },
+    // installVisitMark draws it.
+    progress: false,
 });
