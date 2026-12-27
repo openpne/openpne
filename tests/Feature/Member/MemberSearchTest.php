@@ -403,7 +403,8 @@ class MemberSearchTest extends TestCase
 
         foreach ([$audience, $first] as $query) {
             $plan = implode("\n", array_column(DB::select('EXPLAIN QUERY PLAN '.$query->toRawSql()), 'detail'));
-            $this->assertMatchesRegularExpression('/SEARCH opening USING .*\(member_id=\?\)/', $plan);
+            // SQLite before 3.36 names the table as well.
+            $this->assertMatchesRegularExpression('/SEARCH (?:TABLE \w+ AS )?opening USING .*\(member_id=\?\)/', $plan);
         }
     }
 
