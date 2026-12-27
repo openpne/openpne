@@ -24,6 +24,15 @@ class RowsReadPastACursorTest extends TestCase
 
     private const int ROWS = 600;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (DB::getDriverName() === 'sqlite') {
+            $this->markTestSkipped('SQLite does not say how many rows it read.');
+        }
+    }
+
     public function test_a_page_far_back_in_a_talk_does_not_read_what_is_newer(): void
     {
         [$group] = $this->longTalk();
@@ -68,9 +77,6 @@ class RowsReadPastACursorTest extends TestCase
     /** @param  Closure(): mixed  $read */
     private function rowsRead(Closure $read): int
     {
-        if (DB::getDriverName() === 'sqlite') {
-            $this->markTestSkipped('SQLite does not say how many rows it read.');
-        }
         $handler = fn (): int => (int) collect(DB::select("show session status like 'Handler_read%'"))->sum('Value');
         $start = $handler();
         $read();
