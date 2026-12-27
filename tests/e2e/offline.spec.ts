@@ -2,8 +2,8 @@ import type { Browser, Page } from '@playwright/test';
 import { expect, newGroup, seed, signIn, test, type SignIn } from './fixtures';
 
 /** Not by `newMember`, which counts each request without a connection as a fault. */
-async function onTheirPhone(browser: Browser, name: string): Promise<SignIn & { page: Page }> {
-    const member = seed<SignIn>('member', name);
+async function onTheirPhone(browser: Browser, name: string, kind: 'member' | 'admin' = 'member'): Promise<SignIn & { page: Page }> {
+    const member = seed<SignIn>(kind, name);
     const page = await (await browser.newContext()).newPage();
     await signIn(page, member);
 
@@ -89,5 +89,22 @@ test('what the member deletes leaves the device at once, and signing out empties
     await page.getByRole('button', { name: 'Otto' }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect.poll(() => keptPages(page).catch(() => ['unknown'])).toEqual([]);
+    await page.context().close();
+});
+
+test('the next member on a browser finds nothing of the one before, and the setting and the admin panel stay as they are', async ({ browser }) => {
+    const { page } = await onTheirPhone(browser, 'Rosa', 'admin');
+    await turnOn(page);
+    await page.reload();
+    await expect(page.getByRole('radio', { name: 'Use on this device' })).toBeChecked();
+    // It lets in only a page being opened, which a request of the worker's own does not say it is.
+    await page.goto('/admin');
+    await expect(page.getByLabel('Password')).toBeVisible();
+
+    // Their login ended without their signing out.
+    await page.context().clearCookies();
+    const next = seed<SignIn>('member', 'Theo');
+    await signIn(page, next);
+    await expect.poll(() => keptPages(page)).toEqual([]);
     await page.context().close();
 });

@@ -18,6 +18,7 @@ const SEND_FILES_TIMEOUT_MS = 180000;
 const MOST_FAILURES = 5;
 /** In a talk opened since the last refresh; the page itself loads older ones. */
 const KEPT_MESSAGES = 100;
+const MOST_GONE = 200;
 
 const FILES = 'openpne-offline-files';
 const PICTURES = 'openpne-offline-pictures';
@@ -215,6 +216,10 @@ async function page(event, url) {
     const answered = Promise.resolve(request.mode === 'navigate' ? event.preloadResponse : undefined)
         .then((response) => response ?? fetch(request))
         .then((response) => {
+            if (response.type === 'error') {
+                // What Firefox brings for a preload that got no answer.
+                throw new TypeError('no answer');
+            }
             const copy = response.clone();
             event.waitUntil(
                 meet(response)
@@ -268,7 +273,13 @@ async function learnFrom(response, url, request, since) {
         return;
     }
     const text = await response.text();
-    await keepPage(response.headers.has('X-Inertia') ? JSON.parse(text) : JSON.parse(PAGE_JSON.exec(text)?.[2] ?? 'null'), url, Date.now(), { since, opened: true });
+    const page = response.headers.has('X-Inertia') ? text : PAGE_JSON.exec(text)?.[2];
+    if (page === undefined) {
+        // The Classic look, which cannot be kept and does not bring up to date what was kept of the other.
+        await forgetReading();
+        return;
+    }
+    await keepPage(JSON.parse(page), url, Date.now(), { since, opened: true });
 }
 
 /** Only what is the page's own: what every page carries is the shell's, and newer there. */
@@ -285,7 +296,8 @@ function rowOf(page, at, stamp) {
 
 async function keepPage(page, url, at, { since, opened = false, stamp }) {
     const shell = await kept('shell');
-    if (page === null || shell === undefined || page.props.auth?.user?.id !== shell.memberId || !READ_PAGES.test(url.pathname)) {
+    // Of a newer version of the site it waits for the refresh, which brings the files to draw it.
+    if (shell === undefined || page.version !== shell.page.version || page.props.auth?.user?.id !== shell.memberId || !READ_PAGES.test(url.pathname)) {
         return null;
     }
     const held = rowOf(page, at, stamp);
@@ -411,8 +423,11 @@ async function refreshOnce(memberId, force) {
     const document = await fetch('/', { headers: { Accept: 'text/html', 'X-Openpne-Keep': '1' }, credentials: 'same-origin' });
     const html = await document.text();
     const found = PAGE_JSON.exec(html);
+    if (document.ok && found === null) {
+        await forgetReading();
+        return { result: 'failed' };
+    }
     const page = found === null ? null : JSON.parse(found[2]);
-    // Another member's by now, or the Classic look.
     if (page === null || page.props.auth.user?.id !== memberId) {
         return { result: 'failed' };
     }
@@ -446,8 +461,9 @@ async function refreshOnce(memberId, force) {
                 return;
             }
             for (const room of rooms) {
-                if (wanted.has(roomName(room.group.id))) {
-                    rows.put({ at: startedAt, props: room }, roomName(room.group.id));
+                const name = roomName(room.group.id);
+                if (wanted.has(name)) {
+                    rows.get(name).onsuccess = ({ target: { result: before } }) => rows.put({ at: startedAt, gone: goneSince(before, room), props: room }, name);
                 }
             }
         };
@@ -603,14 +619,11 @@ async function prune(name, urls) {
     await Promise.all((await cache.keys()).filter(({ url }) => !wanted.has(url)).map((request) => cache.delete(request)));
 }
 
-/**
- * The page is not told of a message deleted while it is open, but a refresh since may have been: of those up to the
- * newest one kept, only the ones kept stay.
- */
-function stillThere(messages, held) {
-    const known = new Set(held.map(({ id }) => id));
-    const newest = messages.findLastIndex(({ id }) => known.has(id));
-    return messages.filter(({ id }, at) => at > newest || known.has(id));
+/** The messages kept before that the site no longer sends: an open page is not told of one deleted, and still has it. */
+function goneSince(before, room) {
+    const sent = new Set(room.page.messages.map(({ id }) => id));
+    const missing = (before?.props.page.messages ?? []).map(({ id }) => id).filter((id) => !sent.has(id));
+    return [...(before?.gone ?? []), ...missing].slice(-MOST_GONE);
 }
 
 /** What an open talk shows now, so that what was just read or said is there when the line is lost. */
@@ -625,9 +638,9 @@ async function keepRoom(memberId, props) {
     await store('kept', 'readwrite', (rows) => {
         rows.get(name).onsuccess = ({ target: { result: held } }) => {
             if (held !== undefined) {
-                messages = stillThere(props.page.messages, held.props.page.messages).slice(-KEPT_MESSAGES);
+                messages = props.page.messages.filter(({ id }) => !held.gone.includes(id)).slice(-KEPT_MESSAGES);
                 const cut = messages.length < props.page.messages.length;
-                rows.put({ at: Date.now(), props: { ...props, page: { ...props.page, messages, hasOlder: cut || props.page.hasOlder } } }, name);
+                rows.put({ at: Date.now(), gone: held.gone, props: { ...props, page: { ...props.page, messages, hasOlder: cut || props.page.hasOlder } } }, name);
             }
         };
         rows.get(`page:${LIST}`).onsuccess = ({ target: { result: now } }) => {

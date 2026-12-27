@@ -19,7 +19,7 @@ others did meanwhile, so it is made only with a connection.
 | `resources/js/lib/offline/outbox.ts`, `draft.ts` | The messages that wait and the comments begun, for the screens |
 | `GET /offline/talk` | The latest 20 talks with their latest messages, as their pages would open now, and the built files to keep |
 | `GET /offline/pages` | The addresses of the other pages, each with a stamp (`PageStamps`) |
-| `KeepPageForDevice` | Makes a page read to be kept leave no trace |
+| `KeepPageForDevice` | Says of each page whom it was made for, and makes one read to be kept leave no trace |
 
 `sw.js` loads the other part when it is registered as `/sw.js?offline=1`. A page never opens the
 database, so there is one place to empty.
@@ -32,7 +32,12 @@ answer, or has not within five seconds, it makes the page of the two, with `kept
 how old it is. An address it does not keep opens `offline/missing`, which tries again by itself. A
 partial reload gets no stand-in: a whole page in its place would show rows twice.
 
-A page of another version of the site than the files kept is not shown, as they could not draw it.
+A page of another version of the site than the files kept is not shown, as they could not draw it. After
+an update the new files come first, then the document with the home, then the rest, so that the site
+still opens when the line is lost in between.
+
+A page being opened is asked for by the browser itself (navigation preload). A worker's own request does not
+say that a page is being opened, and the admin panel and the consent screen let nothing else in.
 
 `READ_PAGES` in the worker names what may be kept. Beside what the site lists, that is what the home links
 to and the last 30 pages the member opened. A new screen for reading is added there and to
@@ -55,21 +60,31 @@ day. The rules for a stamp:
 Lists are short and change with any post, so they have no stamp and are read each time.
 
 When the member deletes, edits or leaves something on this device, the worker sees the request
-(`TAKES_AWAY`) and the pages are refreshed two seconds later instead of at the next turn. On another
+(`TAKES_AWAY`) and refreshes the pages two seconds later instead of at the next turn. On another
 device it is the next refresh, and a device that stays without a connection keeps showing it. After seven
 days without an answer from the site nothing can be read.
 
-A page read to be kept carries `X-Openpne-Keep`. It marks no notification read, fetches no link card, and
-does not write the session, which many requests at once would write over what the member does.
+A page read to be kept carries `X-Openpne-Keep`. It marks no notification read and fetches no link card. It
+neither writes the session nor sets a cookie: many such requests at once would write over what the member
+does, and a cookie of the session as it was before they confirmed their password would sign them out.
 
 ## What stays on the device
 
 | When | What was kept to read | Unsent messages, comments begun |
 |---|---|---|
 | The member signs out, with a connection or without | gone | gone |
-| The site ended the login | gone at the next answer | stay, and messages go once they sign in again |
+| The site ended the login | gone at the next page | stay, and messages go once they sign in again |
+| The member deletes their account | gone | gone |
 | Another member signs in | gone | gone |
+| The member opens a page in the Classic look | gone | stay |
 | The member or the site turns it off | gone | gone |
+
+Every page names the member it was made for in `X-Openpne-Member` (`0` for nobody), on both looks, and the
+worker compares it with whose pages it keeps. So this does not rest on a script that only one look has.
+
+Emptying may meet a refresh under way. What the site answered to a question asked before the device was
+emptied is not written after it (`keep` and `emptied` in the worker). Anything new that writes there after
+waiting for the site goes through `keep`.
 
 It is not encrypted: whoever can open the browser can read it, as they could the site itself while the
 member is signed in. The setting says so.
@@ -92,6 +107,9 @@ A message takes its place in the talk by when it **arrived**. Polls read forward
 put into the past would not be seen by anyone who has the talk open. When it waited five minutes or more,
 `written_at` tells when it was written, and the talk shows it. The device tells an age, not a time, as its
 clock may be wrong.
+
+An open talk is kept as it is shown, but its page is not told of a message deleted meanwhile. So a refresh
+remembers which messages the site no longer sent (`gone`), and those do not come back.
 
 One that has waited for a day is not sent before its author says so.
 
