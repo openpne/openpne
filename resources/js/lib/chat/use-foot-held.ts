@@ -1,5 +1,6 @@
 import { type RefObject, useLayoutEffect } from 'react';
-import { PAGE_BOX, pageScroll } from '../page-box.ts';
+import { keyScroll, PAGE_BOX, pageScroll } from '../page-box.ts';
+import { COMPOSER } from './composer.ts';
 
 /** Within this of its foot a conversation still follows what is said. */
 export const NEAR_FOOT_PX = 96;
@@ -9,7 +10,7 @@ const ROUNDING_PX = 1;
 /** How long a click has to follow the release that makes it. */
 const CLICK_MS = 100;
 
-/** How long after a swipe or a turn of the wheel a scroll is taken for theirs. */
+/** How long after a swipe, a turn of the wheel, a key or a move of the focus a scroll is taken for theirs. */
 const THEIRS_MS = 500;
 
 /**
@@ -87,6 +88,21 @@ export function useFootHeld(live: RefObject<boolean>): void {
             taken = performance.now();
         };
 
+        const onKey = (event: KeyboardEvent) => {
+            if (keyScroll(event, 1) !== null && !(event.target instanceof Element && event.target.closest('input, textarea'))) {
+                onTaken();
+            }
+        };
+        // The browser brings what a Tab goes to into sight, often as the tabs come back for a composer just left. The composer
+        // is in sight as it is, and with it comes the keyboard.
+        const onFocus = ({ target }: FocusEvent) => {
+            if (target instanceof Element && target.closest(COMPOSER) !== null) {
+                taken = -Infinity;
+            } else {
+                taken = performance.now();
+            }
+        };
+
         const observer = new ResizeObserver(hold);
         observer.observe(box);
         if (box.firstElementChild !== null) {
@@ -94,6 +110,8 @@ export function useFootHeld(live: RefObject<boolean>): void {
         }
         box.addEventListener('scroll', onScroll, { passive: true });
         box.addEventListener('wheel', onTaken, { passive: true });
+        box.addEventListener('focusin', onFocus);
+        document.addEventListener('keydown', onKey, true);
         window.addEventListener('pointerdown', onPress, true);
         window.addEventListener('pointerup', onRelease, true);
         window.addEventListener('pointercancel', onRelease, true);
@@ -104,6 +122,8 @@ export function useFootHeld(live: RefObject<boolean>): void {
             clearTimeout(release);
             box.removeEventListener('scroll', onScroll);
             box.removeEventListener('wheel', onTaken);
+            box.removeEventListener('focusin', onFocus);
+            document.removeEventListener('keydown', onKey, true);
             window.removeEventListener('pointerdown', onPress, true);
             window.removeEventListener('pointerup', onRelease, true);
             window.removeEventListener('pointercancel', onRelease, true);

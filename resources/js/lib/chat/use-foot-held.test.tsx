@@ -34,7 +34,7 @@ const scroll = (to: number) => {
 beforeEach(() => {
     vi.useFakeTimers();
     [seen, length, top, live.current] = [600, 2000, 1400, true];
-    document.body.innerHTML = '<div data-page-box><div></div></div>';
+    document.body.innerHTML = '<div data-page-box><div><a href="#">link</a><form data-composer><textarea></textarea></form></div></div>';
     box = document.querySelector('[data-page-box]')!;
     vi.spyOn(box, 'clientHeight', 'get').mockImplementation(() => seen);
     vi.spyOn(box, 'scrollHeight', 'get').mockImplementation(() => length);
@@ -100,13 +100,29 @@ test('a scroll the browser makes as the heights change is no choice of the reade
     expect(below()).toBe(0);
 });
 
-test('one the reader makes at that moment is', () => {
-    fireEvent.wheel(box);
+const link = () => document.querySelector('a')!;
+const field = () => document.querySelector('textarea')!;
+
+test.each([
+    ['a turn of the wheel', () => void fireEvent.wheel(box)],
+    ['a Tab to a link', () => link().focus()],
+    ['a scroll key', () => void fireEvent.keyDown(document.body, { key: 'PageUp' })],
+])('one the reader makes at that moment is: %s', (_, act) => {
+    act();
     top = 1000;
     length = 2060;
     fireEvent.scroll(box);
     observer();
     expect(top).toBe(1000);
+});
+
+test('what is typed is no such key, and the field once turned to brings its keyboard', () => {
+    link().focus();
+    field().focus();
+    fireEvent.keyDown(field(), { key: ' ' });
+    [top, length, seen] = [1390, 1990, 260];
+    fireEvent.scroll(box);
+    expect(below()).toBe(0);
 });
 
 test('a place taken up before the observer first speaks is left alone', () => {
