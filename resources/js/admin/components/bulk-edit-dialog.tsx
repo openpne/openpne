@@ -6,7 +6,7 @@ import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Select } from '@/components/ui/select';
 import { useT } from '@/lib/i18n';
-import { ProfileFieldInput } from '@/pages/member/profile-field-input';
+import { ProfileFieldInput, profileFieldError } from '@/pages/member/profile-field-input';
 import type { ProfileFormField } from '@/pages/member/types';
 
 /** Gives one value of one item to every member chosen in the list. */
@@ -16,7 +16,6 @@ export function BulkEditDialog({ ids, fields, onClose }: { ids: number[]; fields
     const field = fields.find(({ id }) => id === chosen) ?? fields[0]!;
     const key = `field_${field.id}`;
     const form = useForm<{ value: string | string[] }>({ value: field.value });
-    const errors = form.errors as Record<string, string | undefined>;
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -36,7 +35,8 @@ export function BulkEditDialog({ ids, fields, onClose }: { ids: number[]; fields
                     className="mt-4 space-y-4"
                     onSubmit={(event) => {
                         event.preventDefault();
-                        form.transform(({ value }) => ({ ids, [key]: value }));
+                        // An option deleted meanwhile is no longer shown, so it is not sent again either.
+                        form.transform(({ value }) => ({ ids, [key]: Array.isArray(value) ? value.filter((id) => field.options.some((option) => option.id === id)) : value }));
                         form.post('/admin/members/fields', { preserveScroll: true, onSuccess: onClose });
                     }}
                 >
@@ -57,7 +57,7 @@ export function BulkEditDialog({ ids, fields, onClose }: { ids: number[]; fields
                             ))}
                         </Select>
                     </Field>
-                    <ProfileFieldInput key={field.id} forAdmin field={field} value={form.data.value} onChange={(next) => form.setData('value', next)} error={errors[key]} />
+                    <ProfileFieldInput key={field.id} forAdmin field={field} value={form.data.value} onChange={(next) => form.setData('value', next)} error={profileFieldError(form.errors, key)} />
                     {form.data.value.length === 0 && !field.is_required && <p className="text-xs text-muted-foreground">{t('Left empty, what each has now is removed.')}</p>}
                     <Button type="submit" loading={form.processing}>
                         {t('Change (members: :count)', { count: ids.length })}

@@ -11,6 +11,7 @@ use App\Notifications\Push\WebPushConfig;
 use App\Notifications\Push\WebPushNudge;
 use App\Support\PushDelivery;
 use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -27,7 +28,9 @@ final class SendWebPushNudge
 
         $row = $event->response;
         assert($row instanceof DatabaseNotification);
-        $this->push($event->notifiable, $row);
+        $member = $event->notifiable;
+        // Not in the job's own afterCommit(), whose failure would escape push() and reach whoever commits.
+        DB::afterCommit(fn () => $this->push($member, $row));
     }
 
     public function push(Member $member, DatabaseNotification $row): void
@@ -42,7 +45,7 @@ final class SendWebPushNudge
             }
 
             $member->notify(
-                (new WebPushNudge($row->data, NotificationFeedSerializer::actorId($row)))->afterCommit()->locale($member->locale ?? app()->getLocale()),
+                (new WebPushNudge($row->data, NotificationFeedSerializer::actorId($row)))->locale($member->locale ?? app()->getLocale()),
             );
         } catch (Throwable $e) {
             report($e);

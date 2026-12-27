@@ -3,7 +3,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
-import { ProfileFieldInput } from '@/pages/member/profile-field-input';
+import { ProfileFieldInput, profileFieldError } from '@/pages/member/profile-field-input';
 import type { ProfileFormField } from '@/pages/member/types';
 
 type Values = Record<string, string | string[]>;
@@ -42,7 +42,7 @@ export default function MemberFieldsPage(props: Props) {
                             field={field}
                             value={form.values[`field_${field.id}`] ?? ''}
                             onChange={(next) => form.change({ [`field_${field.id}`]: next })}
-                            error={form.errors[`field_${field.id}`]}
+                            error={profileFieldError(form.errors, `field_${field.id}`)}
                             labelRight={<span className="text-xs text-muted-foreground">{t('Seen by: :audience', { audience: props.audiences[field.id] ?? '' })}</span>}
                         />
                     ))}

@@ -414,7 +414,8 @@ event filtered to `channel === 'database'`
 written is the eligibility, which means every catalog opt-in, fan-out rule and feature gate above has
 already decided, and a notification added later is pushed without being told about push — unless it
 writes its row in a way of its own: reaction rows are never pushed, and event participation rows and
-[broadcasts](#broadcast-fan-out) call the listener's `push()` themselves.
+[broadcasts](#broadcast-fan-out) call the listener's `push()` themselves. A row written in a transaction is pushed once that
+commits.
 [`NotificationChannel`](../../app/Notifications/Settings/NotificationChannel.php) stays closed at
 web + mail, and the **web** opt-in gates both the row and the push. The nudge sends on
 `WebPushChannel`, so it cannot re-enter the filter. The listener's guards are ordered

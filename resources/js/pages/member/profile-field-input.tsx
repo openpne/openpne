@@ -32,13 +32,21 @@ const AUTOCOMPLETE: Record<string, string> = {
     op_preset_telephone_number: 'tel',
 };
 
+/** Of a checkbox item the server names the option refused, as in `profile.5.0`. */
+export function profileFieldError(errors: object, key: string): string | undefined {
+    const found = Object.entries(errors as Record<string, string>).find(([name]) => name === key || name.startsWith(`${key}.`));
+
+    return found?.[1];
+}
+
 /** Option ids are strings throughout, so a single string comparison drives selection state. */
 export function ProfileFieldInput({ field, value, onChange, error, labelRight, forAdmin = false }: Props) {
     const t = useT();
     const id = `profile-${field.id}`;
     const autoComplete = forAdmin ? 'off' : AUTOCOMPLETE[field.name];
     const scalar = typeof value === 'string' ? value : '';
-    const selected = Array.isArray(value) ? value : [];
+    // Not one that was deleted while the form was open: it has no box to clear.
+    const selected = Array.isArray(value) ? value.filter((chosen) => field.options.some((option) => option.id === chosen)) : [];
 
     const toggle = (optionId: string) =>
         onChange(selected.includes(optionId) ? selected.filter((v) => v !== optionId) : [...selected, optionId]);

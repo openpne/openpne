@@ -8,7 +8,7 @@ import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PageProps } from '@/types';
-import { ProfileFieldInput } from './profile-field-input';
+import { ProfileFieldInput, profileFieldError } from './profile-field-input';
 import type { ProfileForm } from './types';
 import { VisibilitySelect } from './visibility-select';
 
@@ -116,7 +116,7 @@ export default function MemberEditProfile() {
                                         field={field}
                                         value={data.profile[field.id] ?? ''}
                                         onChange={(next) => setProfile(field.id, next)}
-                                        error={(errors as Record<string, string>)[`profile.${field.id}`]}
+                                        error={profileFieldError(errors, `profile.${field.id}`)}
                                         labelRight={
                                             field.is_edit_public_flag ? (
                                                 <VisibilitySelect

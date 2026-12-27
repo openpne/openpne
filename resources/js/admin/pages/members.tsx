@@ -100,7 +100,7 @@ export default function MembersPage({ title, note, links, list, sameValueFields,
                     </>
                 )}
             />
-            {editing !== null && <BulkEditDialog ids={editing} fields={sameValueFields} onClose={() => setEditing(null)} />}
+            {editing !== null && sameValueFields.length > 0 && <BulkEditDialog ids={editing} fields={sameValueFields} onClose={() => setEditing(null)} />}
             <ExportDialog which={exporting} url={exporter.url} onClose={() => setExporting(null)} />
         </>
     );

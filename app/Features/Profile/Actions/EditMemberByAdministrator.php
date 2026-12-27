@@ -43,16 +43,22 @@ class EditMemberByAdministrator
 
             $before = $this->contents($locked, array_keys($values));
             $profiles = self::items()->whereKey(array_keys($values))->get();
+            $visibilities = $locked->memberProfiles()->orderByDesc('id')->get()
+                ->mapWithKeys(static fn (MemberProfile $row): array => [(int) $row->profile_id => $row->visibility?->value])->all();
+            // Emptied, also of what the form cannot show, such as a birthday without its year, which the member's own save keeps.
+            $emptied = array_keys(array_filter($values, static fn (string|array|null $value): bool => in_array($value, [null, '', []], true)));
+            $removed = $locked->memberProfiles()->whereIn('profile_id', $emptied)
+                ->where(static fn (Builder $row) => $row->where('value', '!=', '')->orWhereNotNull('value_datetime')->orWhereNotNull('profile_option_id'))->pluck('profile_id')->all();
+            $locked->memberProfiles()->whereIn('profile_id', $removed)->update(['value' => null, 'value_datetime' => null, 'profile_option_id' => null]);
             $this->save->saveFields($locked, $profiles, new ProfileFormData(
                 name: $locked->name,
                 values: array_map(static fn (string|array|null $value): string|array => $value ?? '', $values),
                 // The stored one, null included, which follows the item's default.
-                visibilities: $locked->memberProfiles()->orderByDesc('id')->get()
-                    ->mapWithKeys(static fn (MemberProfile $row): array => [(int) $row->profile_id => $row->visibility?->value])->all(),
+                visibilities: $visibilities,
             ));
             $after = $this->contents($locked, array_keys($values));
 
-            $edited = $profiles->filter(static fn (Profile $profile): bool => $before[$profile->getKey()] !== $after[$profile->getKey()]);
+            $edited = $profiles->filter(static fn (Profile $profile): bool => $before[$profile->getKey()] !== $after[$profile->getKey()] || in_array((int) $profile->getKey(), $removed, false));
 
             if (! $renamed && $edited->isEmpty()) {
                 return null;

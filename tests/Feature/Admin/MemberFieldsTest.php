@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Admin;
 
+use App\Features\Notifications\Serializers\McpNotificationSerializer;
 use App\Features\Notifications\Serializers\NotificationFeedSerializer;
 use App\Models\AdminOperation;
 use App\Models\Member;
@@ -12,16 +13,21 @@ use App\Models\Profile;
 use App\Notifications\Member\ProfileEditedByAdministratorNotification;
 use App\Notifications\Push\WebPushNudge;
 use App\Support\SnsSettingKey;
+use App\Support\Stream\StreamPage;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\Events\JobQueueing;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use RuntimeException;
+use Tests\Concerns\FakesWebPushTransport;
 use Tests\TestCase;
 
 class MemberFieldsTest extends TestCase
 {
+    use FakesWebPushTransport;
     use RefreshDatabase;
 
     private Member $administrator;
@@ -226,5 +232,55 @@ class MemberFieldsTest extends TestCase
             $response = $this->get('/member/edit/profile')->assertOk();
             $on ? $response->assertSee($note) : $response->assertDontSee($note);
         }
+    }
+
+    public function test_an_audience_chosen_before_the_site_fixed_it_is_still_there_when_the_choice_comes_back(): void
+    {
+        $this->item->update(['is_edit_public_flag' => false]);
+
+        $this->edit(['field_'.$this->item->id => 'after'])->assertSessionHasNoErrors();
+        $this->assertSame(Visibility::Private, $this->member->memberProfiles()->sole()->visibility);
+
+        $this->actingAs($this->member, 'member')->post('/member/edit/profile', ['name' => 'Hanako', 'profile' => [$this->item->id => 'mine']])->assertSessionHasNoErrors();
+        $this->assertSame(['mine', Visibility::Private], [$this->valueOf($this->member, $this->item), $this->member->memberProfiles()->sole()->visibility]);
+    }
+
+    public function test_an_item_left_empty_is_emptied_also_of_what_the_form_cannot_show(): void
+    {
+        $birthday = Profile::factory()->preset('birthday')->create(['form_type' => 'date', 'is_edit_public_flag' => true]);
+        MemberProfile::factory()->create(['member_id' => $this->member->id, 'profile_id' => $birthday->id, 'value' => '0-5-3', 'value_datetime' => null, 'visibility' => Visibility::Private]);
+
+        $this->post('/admin/members/fields', ['ids' => [$this->member->id], 'field_'.$birthday->id => ''])->assertSessionHasNoErrors();
+
+        $row = $this->member->memberProfiles()->where('profile_id', $birthday->id)->sole();
+        $this->assertSame([null, null, Visibility::Private], [$row->value, $row->value_datetime, $row->visibility]);
+        $this->assertSame(1, $this->member->notifications()->count());
+    }
+
+    public function test_a_push_that_cannot_be_queued_harms_neither_the_edit_nor_its_record(): void
+    {
+        $this->configureVapid();
+        $other = Member::factory()->create();
+        $this->member->updatePushSubscription('https://push.example/a', str_repeat('p', 87), str_repeat('a', 22), 'aes128gcm');
+        config(['queue.default' => 'database']);
+        $refused = 0;
+        Event::listen(function (JobQueueing $event) use (&$refused): void {
+            $refused++;
+            throw new RuntimeException('the queue is down');
+        });
+
+        $this->post('/admin/members/fields', ['ids' => [$this->member->id, $other->id], 'field_'.$this->item->id => 'Sales'])->assertRedirect()->assertSessionHas('status');
+
+        $this->assertSame(1, $refused);
+        $this->assertSame([$this->member->id, $other->id], AdminOperation::query()->sole()->details['member_ids']);
+    }
+
+    public function test_an_assistant_is_not_told_that_the_member_did_it(): void
+    {
+        $this->edit(['name' => 'Taro']);
+
+        $row = McpNotificationSerializer::page(new StreamPage($this->member->notifications()->get(), false), 1, $this->member->refresh())['notifications'][0];
+
+        $this->assertSame(['own-profile', null, null], [$row['about'], $row['memberId'], $row['memberName']]);
     }
 }

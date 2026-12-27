@@ -165,6 +165,7 @@ the nickname and every profile item from the member list, one member at a time o
   and each edit writes a feed row in its own transaction, so none stands untold. The row names the items and no administrator, is
   no kind of the catalog, so nothing turns it off, and is never mailed. For an AI account its owner gets it.
 - **The audience of a value is the member's.** An edit writes back the stored one, null included. The administrator is shown it.
+  While the site fixes the audience of an item, the choice made before stays stored, on the member's own save too.
 - **Only what was changed in the form is sent and saved**, so a page left open does not undo what the member has changed since.
 - **The member may change it back.** Nothing locks a value.
 - **A unique item and the nickname are for one member at a time.**

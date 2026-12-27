@@ -5,7 +5,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
-import { ProfileFieldInput } from '@/pages/member/profile-field-input';
+import { ProfileFieldInput, profileFieldError } from '@/pages/member/profile-field-input';
 import type { ProfileFormField } from '@/pages/member/types';
 import { VisibilitySelect } from '@/pages/member/visibility-select';
 import type { PageProps } from '@/types';
@@ -88,7 +88,7 @@ export default function RegisterComplete() {
                                 field={field}
                                 value={data.profile[field.id] ?? ''}
                                 onChange={(next) => setProfile(field.id, next)}
-                                error={(errors as Record<string, string>)[`profile.${field.id}`]}
+                                error={profileFieldError(errors, `profile.${field.id}`)}
                                 labelRight={
                                     field.is_edit_public_flag ? (
                                         // On the caption row, as in the profile editor: stacked on a full-width

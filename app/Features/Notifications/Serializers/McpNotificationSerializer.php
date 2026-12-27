@@ -40,6 +40,8 @@ class McpNotificationSerializer
     private static function row(DatabaseNotification $row, array $shown): array
     {
         $target = NotificationTarget::of($row);
+        // These show the face of the profile they are about, and nobody who did it.
+        $actor = in_array($target?->type, [NotificationTargetType::OwnProfileForm, NotificationTargetType::AiAccounts], true) ? null : $shown['actor'];
 
         return [
             'notificationId' => (string) $row->getKey(),
@@ -49,9 +51,9 @@ class McpNotificationSerializer
             'about' => self::about($target?->type),
             'aboutId' => $target === null || $target->id === 0 ? null : $target->id,
             'groupId' => NotificationPreview::id($row->data, 'group_id'),
-            'memberId' => $shown['actor']['id'] ?? null,
-            'memberName' => $shown['actor']['name'] ?? null,
-            'memberIsAi' => $shown['actor']['isAi'] ?? null,
+            'memberId' => $actor['id'] ?? null,
+            'memberName' => $actor['name'] ?? null,
+            'memberIsAi' => $actor['isAi'] ?? null,
             'createdAt' => $row->created_at?->toIso8601String(),
         ];
     }
