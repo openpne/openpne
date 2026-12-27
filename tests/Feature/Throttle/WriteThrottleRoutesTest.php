@@ -28,11 +28,13 @@ class WriteThrottleRoutesTest extends TestCase
         'message.send.trash', 'message.trash.purge', 'message.trash.restore', 'notifications.center.friendReject', 'polls.delete',
         'push.subscriptions.destroy', 'timeline.delete', 'upload_file.destroy',
         // Set over what was there, one value of the member's or of a group they run.
-        'block.add', 'group.cover.update', 'group.members.appoint', 'group.members.demote', 'group.save', 'group.stickers.update',
+        'block.add', 'group.cover.update', 'group.members.appoint', 'group.members.demote', 'group.stickers.update',
         'group.talk.notify', 'home.look_back.omit', 'home.look_back.restore', 'locale.switch', 'member.avatar.color', 'member.avatar.update',
         'member.config.admin_bar.hide', 'member.config.admin_bar.show', 'member.config.age', 'member.config.autoplay', 'member.config.diary',
         'member.config.first_steps', 'member.config.look_back', 'member.config.notifications', 'member.config.notifications.push',
         'member.config.profile_visibility', 'member.config.row_actions_hint', 'member.config.surface', 'member.cover.update', 'member.profile.update',
+        // Sets a group's settings, and makes a new group too.
+        'group.save',
         // Sent by the screens on their own as a member reads.
         'compose.editor', 'group.talk.read', 'message.chat.read', 'message.chat.withdrawn.read', 'notifications.open', 'notifications.readAll',
     ];
@@ -186,7 +188,8 @@ class WriteThrottleRoutesTest extends TestCase
             $middleware = array_filter($route->gatherMiddleware(), 'is_string');
             $limited = array_filter($middleware, static fn (string $name): bool => str_contains(strtolower($name), 'throttle'));
             // The admin panel's belong to a handful of trusted people, and a route of every method only leads elsewhere.
-            if (in_array('GET', $route->methods(), true) || str_starts_with($route->uri(), 'admin') || $limited !== []) {
+            $writes = array_intersect($route->methods(), ['POST', 'PUT', 'PATCH', 'DELETE']);
+            if ($writes === [] || in_array('OPTIONS', $route->methods(), true) || str_starts_with($route->uri(), 'admin') || $limited !== []) {
                 continue;
             }
             $without[] = $route->getName() ?? $route->uri();
