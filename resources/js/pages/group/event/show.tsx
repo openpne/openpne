@@ -17,6 +17,7 @@ import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { headcountPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
@@ -70,7 +71,7 @@ export default function GroupEventShow() {
 
     const deleteEvent = async () => {
         if (await confirm({ title: t('Delete this event?'), description: event.name, confirmLabel: t('Delete'), danger: true })) {
-            router.post(`/events/${event.id}/delete`);
+            router.post(`/events/${event.id}/delete`, {}, spent());
         }
     };
 

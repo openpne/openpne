@@ -13,6 +13,7 @@ import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { useDateFormat } from '@/lib/use-date-format';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { rowReactions } from '@/lib/reactions/row';
@@ -55,7 +56,7 @@ export default function GroupTopicShow() {
 
     const deleteTopic = async () => {
         if (await confirm({ title: t('Delete this %topic%?'), description: topic.name, confirmLabel: t('Delete'), danger: true })) {
-            router.post(`/topics/${topic.id}/delete`);
+            router.post(`/topics/${topic.id}/delete`, {}, spent());
         }
     };
 

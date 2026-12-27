@@ -45,6 +45,19 @@ describe('installHttpExceptionHandling', () => {
         vi.useRealTimers();
     });
 
+    it('a failure is not said over the page that comes next', () => {
+        off = installHttpExceptionHandling();
+        const { result } = renderHook(() => useHttpFailure());
+        act(() => {
+            fire(404);
+        });
+        act(() => {
+            document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: {} } }));
+        });
+
+        expect(result.current).toBeNull();
+    });
+
     it('cancels the raw overlay and records the status', () => {
         off = installHttpExceptionHandling();
         const { result } = renderHook(() => useHttpFailure());

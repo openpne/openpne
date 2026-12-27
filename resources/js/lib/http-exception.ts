@@ -125,6 +125,12 @@ export function installHttpExceptionHandling(): () => void {
         event.preventDefault();
         raiseHttpFailure(event.detail.response.status);
     });
+    // It was said of a page that is gone from the screen.
+    const offNavigate = router.on('navigate', () => {
+        if (current !== null) {
+            dismissHttpFailure();
+        }
+    });
     const forget = () => window.clearTimeout(unanswered);
     window.addEventListener('pagehide', forget);
 
@@ -133,6 +139,7 @@ export function installHttpExceptionHandling(): () => void {
         offStart();
         offFinish();
         offException();
+        offNavigate();
         window.removeEventListener('pagehide', forget);
         forget();
         pressed = null;

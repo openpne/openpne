@@ -44,7 +44,7 @@ class GroupTalkSearchController extends Controller
         $before = StreamCursor::tryParse($request->query(StreamRequest::PARAM));
         $page = $terms === [] ? new SearchPage(new Collection, null, null) : ReadOn::from(
             $before,
-            SearchGroupMessages::PER_PAGE,
+            StreamRequest::rows($request, SearchGroupMessages::PER_PAGE),
             fn (?StreamCursor $from, int $rows): SearchPage => $query($group, $terms, $from, perPage: $rows),
         );
 
