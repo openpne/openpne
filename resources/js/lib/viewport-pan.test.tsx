@@ -270,11 +270,43 @@ test('a keyboard no resize tells of, as its height was never taken back, brings 
     expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: KEYBOARD });
 });
 
+test('a keyboard told of before its height can be read, and left with a height corrected in silence, brings the foot up each time', () => {
+    const { field, scrollBy } = conversation(FOOT);
+    field.focus();
+    viewport.dispatchEvent(new Event('resize'));
+    viewport.height = SCREEN - KEYBOARD;
+    settle();
+    expect(covered()).toBe('390px');
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: KEYBOARD });
+
+    field.blur();
+    viewport.dispatchEvent(new Event('resize'));
+    settle();
+    viewport.height = SCREEN;
+    document.body.replaceChildren();
+
+    const next = conversation(FOOT);
+    next.field.focus();
+    keyboard(KEYBOARD);
+    settle();
+    expect(next.scrollBy).toHaveBeenCalledExactlyOnceWith({ top: KEYBOARD });
+});
+
+test('a page the browser scrolls back as its keyboard comes to rest is brought to its foot again', () => {
+    const { field, scrollBy } = conversation(FOOT);
+    field.focus();
+    keyboard(KEYBOARD);
+    settle();
+    window.scrollBy({ top: -KEYBOARD });
+    settle();
+    expect(scrollBy.mock.calls.map(([to]) => (to as ScrollToOptions).top)).toEqual([KEYBOARD, -KEYBOARD, KEYBOARD]);
+});
+
 test('a scroll with no touch, long after the keyboard came, is not undone', () => {
     const { field, scrollBy } = conversation(FOOT);
     field.focus();
     keyboard(KEYBOARD, KEYBOARD);
-    settle();
+    vi.advanceTimersByTime(3_000);
     scrollBy.mockClear();
     pan(0);
     settle();

@@ -5,6 +5,14 @@ import { isPinched } from './use-swipe-deck.ts';
 /** How long a pan has to outlast the field it was made for: iOS slides its keyboard away over about 250ms. */
 const SETTLE_MS = 300;
 
+/** How long after the keyboard is asked for, or takes more of the screen, a reader at the foot is held there. */
+const HOLD_MS = 2500;
+
+const TICK_MS = 100;
+
+/** A page that will not go to its foot is not asked for ever. */
+const TRIES = 5;
+
 /** How long a click has to follow the release that makes it. */
 const CLICK_MS = 150;
 
@@ -57,11 +65,10 @@ export function installViewportPan(): () => void {
     let nearFoot = false;
     /** Whether the reader has touched the page since they turned to the composer: the place is theirs again. */
     let taken = false;
-    /** The height at the last word of the keyboard, which only has to be followed as it takes more of the screen. */
-    let height = viewport.height;
-    /** Whether the reader is to be brought to the foot of the conversation once the keyboard stands still. */
-    let atFoot = false;
-    let footTimer: ReturnType<typeof setTimeout> | undefined;
+    /** How much of the screen the keyboard took when last asked. */
+    let taking = 0;
+    /** Runs while the reader is held at the foot of the conversation. */
+    let holding: ReturnType<typeof setInterval> | undefined;
     /** The composer whose field was just left. A press on its button is what takes the focus, and would miss it if it moved. */
     let leaving: Element | null = null;
     let leaveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -80,7 +87,8 @@ export function installViewportPan(): () => void {
             root.style.setProperty('--viewport-keyboard', `${height}px`);
         }
     };
-    const underKeyboard = (): number => {
+    /** How much less than the screen iOS says is seen. */
+    const keyboard = (): number => {
         if (screen === null) {
             screen = document.createElement('div');
             screen.ariaHidden = 'true';
@@ -89,7 +97,11 @@ export function installViewportPan(): () => void {
         if (!screen.isConnected) {
             document.body.append(screen);
         }
-        const under = Math.round(screen.offsetHeight - viewport.offsetTop - viewport.height);
+
+        return screen.offsetHeight - viewport.height;
+    };
+    const underKeyboard = (): number => {
+        const under = Math.round(keyboard() - viewport.offsetTop);
 
         return under > ROUNDING_PX ? under : 0;
     };
@@ -102,32 +114,49 @@ export function installViewportPan(): () => void {
         const composer = composerInUse();
         nearFoot = !taken && composer !== null && behindComposer(composer) <= NEAR_FOOT_PX;
     };
-    // A scroll is the browser panning to the keyboard, or the reader's own.
-    const onScroll = () => {
-        // The height may be the keyboard's already, with its resize still to come: the composer has moved, not the reader.
-        if (viewport.height < height) {
-            onKeyboard();
-        }
-        if (atFoot) {
-            settleFoot();
-        } else {
-            standing();
-        }
+    const letGo = () => {
+        clearInterval(holding);
+        holding = undefined;
     };
-    const settleFoot = () => {
-        clearTimeout(footTimer);
-        footTimer = setTimeout(() => {
-            if (!atFoot) {
+    /**
+     * Brings the reader to the foot of the conversation whenever the page has stood still short of it, and
+     * looks for itself: iOS may tell of its keyboard before the new height can be read, correct the height
+     * without a word, or scroll the page once more as the keyboard comes to rest.
+     */
+    const hold = () => {
+        letGo();
+        const until = performance.now() + HOLD_MS;
+        let place = '';
+        let since = 0;
+        let tries = 0;
+        holding = setInterval(() => {
+            update();
+            const composer = composerInUse();
+            const now = performance.now();
+            if (composer === null || now > until) {
+                letGo();
+                standing();
+
                 return;
             }
-            atFoot = false;
-            const composer = composerInUse();
-            const hidden = composer === null || isPinched() ? 0 : behindComposer(composer);
-            if (hidden > ROUNDING_PX) {
-                window.scrollBy({ top: hidden });
+            const at = [viewport.height, viewport.offsetTop, window.scrollY, composer.getBoundingClientRect().top].join();
+            if (at !== place) {
+                place = at;
+                since = now;
+            } else if (now - since >= SETTLE_MS && tries < TRIES && covered + viewport.offsetTop > 0 && !isPinched()) {
+                const hidden = behindComposer(composer);
+                if (hidden > ROUNDING_PX) {
+                    tries++;
+                    window.scrollBy({ top: hidden });
+                }
             }
+        }, TICK_MS);
+    };
+    // A scroll is the browser panning to the keyboard, or the reader's own.
+    const onScroll = () => {
+        if (holding === undefined) {
             standing();
-        }, SETTLE_MS);
+        }
     };
     const show = (pan: number) => {
         known ||= pan !== 0;
@@ -149,6 +178,12 @@ export function installViewportPan(): () => void {
             cover(0);
         } else if (!isPinched()) {
             cover(underKeyboard());
+            // It comes, or grows. The composer has moved by now, so where the reader stood is asked of the time before.
+            const took = taking;
+            taking = keyboard();
+            if (taking > took + ROUNDING_PX && nearFoot && holding === undefined && composerInUse() !== null) {
+                hold();
+            }
         }
         if (leaving !== null) {
             return;
@@ -181,16 +216,18 @@ export function installViewportPan(): () => void {
             clearTimeout(leaveTimer);
             leaving = null;
             taken = false;
-            standing();
-            // A height left over from the last time: the same keyboard changes nothing, so no resize will tell of it.
-            if (nearFoot && underKeyboard() > 0) {
-                atFoot = true;
-                settleFoot();
+            // Come back to at once, the composer still stands above the keyboard, and the reader where they stood.
+            if (covered === 0) {
+                standing();
+            }
+            taking = keyboard();
+            if (nearFoot) {
+                hold();
             }
         }
     };
     const onFocusOut = ({ target }: FocusEvent) => {
-        atFoot = false;
+        letGo();
         if (covered !== 0 && target instanceof Element && target.matches(FIELD)) {
             leaving = target.closest(COMPOSER);
             left();
@@ -201,25 +238,14 @@ export function installViewportPan(): () => void {
         if (!(target instanceof Element && target.closest(COMPOSER))) {
             taken = true;
             nearFoot = false;
-            atFoot = false;
+            letGo();
         }
     };
     const onRelease = () => {
         pressed = false;
         left();
     };
-    // The keyboard comes, or grows. The page may have been panned by now, so where the reader stood is asked of the time before.
-    const onKeyboard = () => {
-        const grown = viewport.height < height;
-        height = viewport.height;
-        if (grown && composerInUse() !== null && (atFoot || nearFoot)) {
-            atFoot = true;
-            settleFoot();
-        }
-    };
-
     const targets = [
-        [viewport, 'resize', onKeyboard],
         [document, 'focusin', onFocusIn],
         [document, 'focusout', onFocusOut],
         [window, 'pointerdown', onPress],
@@ -241,7 +267,8 @@ export function installViewportPan(): () => void {
     update();
 
     return () => {
-        [timer, footTimer, leaveTimer].forEach(clearTimeout);
+        [timer, leaveTimer].forEach(clearTimeout);
+        letGo();
         show(0);
         cover(0);
         screen?.remove();
