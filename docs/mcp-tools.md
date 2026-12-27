@@ -150,6 +150,7 @@ Put something in your own calendar, which nobody else sees, or with group_id in 
   - `editorId` (integer or null): Who changed it last; null while nobody has, or once they have withdrawn.
   - `editorName` (string or null)
   - `editorIsAi` (boolean or null)
+- `note` (string or null): Where it is over already: that it is.
 
 ## `add-reaction`
 
@@ -413,6 +414,7 @@ What is planned from one day to another: the entries of the group calendars, the
 - `from` (string)
 - `to` (string)
 - `today` (string): The day it is on the site's clock.
+- `note` (string or null): Where all of these days are over: that they are.
 - `timezone` (string): The zone the days and times are in.
 - `entries` (array of objects): By the first of the days they begin on.
   - `entryId` (integer)
@@ -745,6 +747,7 @@ Find a member by name, or list your friends, a member's friends or the members o
 - `total` (integer): How many there are on all the pages.
 - `page` (integer)
 - `hasMore` (boolean)
+- `note` (string or null): Where a name fits more than one: what to do.
 
 ### Limits
 
