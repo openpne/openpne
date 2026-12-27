@@ -1,4 +1,5 @@
 import { AiChip } from '@/components/ai-chip';
+import { speakerName } from '@/components/speaker-name';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Polls } from '@/components/polls/poll';
@@ -130,7 +131,7 @@ export function TimelinePostCard({ post, reactions, onEdit, onOpenActions }: Tim
             )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
                 <div className="flex min-w-0 max-w-max grow basis-34 items-center gap-2">
-                    <Link href={`/member/${post.author.id}/timeline`} className="flex min-w-0 items-center gap-2 text-link hover:underline">
+                    <Link href={`/member/${post.author.id}/timeline`} className={cn(speakerName, 'flex min-w-0 items-center gap-2 hover:underline')}>
                         <Avatar id={post.author.id} name={post.author.name} src={post.author.imageUrl} color={post.author.avatarColor} isAi={post.author.isAi} size="md" decorative />
                         <span className="truncate">{post.author.name}</span>
                     </Link>

@@ -1,6 +1,7 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { EditedMark } from '@/components/edited-mark';
+import { speakerName } from '@/components/speaker-name';
 import { EntityText } from '@/components/entity-text';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
@@ -69,7 +70,7 @@ export function TimelineReplyRow({
                 </RevealBar>
             )}
             <div className="flex flex-wrap items-center gap-x-2 text-sm">
-                <Link href={`/member/${reply.author.id}/timeline`} className={cn(yieldingName, 'wrap-anywhere text-link hover:underline')}>
+                <Link href={`/member/${reply.author.id}/timeline`} className={cn(yieldingName, speakerName, 'wrap-anywhere hover:underline')}>
                     {reply.author.name}
                 </Link>
                 <span className="ml-auto flex shrink-0 items-center gap-2 text-muted-foreground">
