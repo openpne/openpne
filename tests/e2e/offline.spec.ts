@@ -108,3 +108,74 @@ test('the next member on a browser finds nothing of the one before, and the sett
     await expect.poll(() => keptPages(page)).toEqual([]);
     await page.context().close();
 });
+
+/** What the next refresh reads again, asked for as the page itself asks after its fifteen minutes. */
+async function readAgain(page: Page): Promise<string[]> {
+    // A change of the last two seconds is told twice (PageNumbers::tally).
+    await page.waitForTimeout(3000);
+    const asked: string[] = [];
+    const note = (request: { url: () => string; headers: () => Record<string, string> }) => {
+        const { pathname } = new URL(request.url());
+        if (request.headers()['x-openpne-keep'] !== undefined) {
+            asked.push(pathname);
+        }
+    };
+    page.context().on('request', note);
+    const outcome = await page.evaluate(async () => {
+        const id = Number(JSON.parse(document.querySelector('script[data-page="app"]')!.textContent!).props.auth.user.id);
+        const worker = (await navigator.serviceWorker.getRegistration())!.active!;
+        const { port1, port2 } = new MessageChannel();
+        const answered = new Promise<{ value?: { result: string } }>((resolve) => (port1.onmessage = ({ data }) => resolve(data)));
+        worker.postMessage({ type: 'refresh', memberId: id, force: true }, [port2]);
+
+        return (await answered).value?.result;
+    });
+    page.context().off('request', note);
+    expect(outcome).toBe('kept');
+
+    return asked;
+}
+
+test('a refresh asks one question when nothing is new, and otherwise reads only what changed', async ({ browser }) => {
+    const { page, ...nora } = await onTheirPhone(browser, 'Nora');
+    const { page: other, ...ivan } = await onTheirPhone(browser, 'Ivan');
+    const group = newGroup('Allotment', nora, ivan);
+    await other.goto('/diary/new');
+    await other.getByLabel('Title').fill('Who took the spade');
+    await other.getByRole('textbox', { name: 'Body' }).fill('I know who it was.');
+    await other.getByRole('button', { name: 'Post', exact: true }).click();
+    await other.waitForURL(/\/diary\/\d+$/);
+    const diary = new URL(other.url()).pathname;
+    await turnOn(page);
+    expect(await keptPages(page)).toContain(`page:${diary}`);
+
+    await readAgain(page);
+    expect(await readAgain(page)).toEqual(['/offline/pages']);
+
+    await other.goto(`/groups/${group}/talk`);
+    await other.getByRole('textbox', { name: 'Message' }).fill('The beans are up');
+    await other.getByRole('button', { name: 'Send' }).click();
+    await expect(other.locator('li[data-talk-message-id]').filter({ hasText: 'The beans are up' })).toHaveCount(1);
+    const afterTalk = await readAgain(page);
+    expect(afterTalk).toContain('/offline/talk');
+    expect(afterTalk).not.toContain(diary);
+    expect(afterTalk).not.toContain('/diary/list');
+
+    await other.goto(diary);
+    await other.getByRole('main').getByRole('button', { name: 'More actions' }).first().click();
+    await other.getByRole('menuitem', { name: 'Delete' }).click();
+    await other.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await other.waitForURL((url) => url.pathname !== diary);
+    const afterDeletion = await readAgain(page);
+    expect(afterDeletion).toContain('/diary/list');
+    expect(afterDeletion).not.toContain('/offline/talk');
+    expect(await keptPages(page)).not.toContain(`page:${diary}`);
+
+    await page.context().setOffline(true);
+    await page.goto(`/groups/${group}/talk`);
+    await expect(page.getByText('The beans are up')).toBeVisible();
+    await page.goto('/diary/list');
+    await expect(page.getByText('Who took the spade')).toHaveCount(0);
+    await page.context().close();
+    await other.context().close();
+});

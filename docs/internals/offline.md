@@ -17,8 +17,8 @@ others did meanwhile, so it is made only with a connection.
 | `public/sw-offline.js` | Owns all that is kept: the database `openpne-offline` and two caches. Answers a page when the site does not, and sends what waits |
 | `resources/js/lib/offline/device.ts` | Turns it on and off, asks the worker, and says when to refresh and send |
 | `resources/js/lib/offline/outbox.ts`, `draft.ts` | The messages that wait and the comments begun, for the screens |
-| `GET /offline/talk` | The latest 20 talks with their latest messages, as their pages would open now, and the built files to keep |
-| `GET /offline/pages` | The addresses of the other pages, each with a stamp (`PageStamps`) |
+| `GET /offline/pages` | A stamp for each page and talk to keep (`PageStamps`). Asked first |
+| `GET /offline/talk` | The talks named in `only`, or the latest 20, with their latest messages, as their pages would open now, and the built files to keep |
 | `KeepPageForDevice` | Says of each page whom it was made for, and makes one read to be kept leave no trace |
 
 `sw.js` loads the other part when it is registered as `/sw.js?offline=1`. A page never opens the
@@ -48,16 +48,29 @@ to and the last 30 pages the member opened. A new screen for reading is added th
 The device never decides who may read what. It reads each page from the site as the member, and one that is
 refused or not found leaves the device. This happens at most every fifteen minutes while a page is open.
 
-Reading every page each time would be about a hundred requests. So `/offline/pages` tells a stamp for
-each diary, topic, event, group and conversation, and a page with the stamp it had is not read again for a
-day. The rules for a stamp:
+Reading every page each time would be about a hundred requests. So a refresh begins with one, to
+`/offline/pages`, which tells a stamp for each page and each talk. What has the stamp it had is not read
+again for a day. When nothing is new, that one request is all. The rules for a stamp:
 
 - It changes with whatever someone can **take away**: a post, a picture, a comment, a reaction, a reader's
   right. When a page begins to show something else that can be taken away, add it to `PageStamps`.
+- The page of one post shows something of others too: a card of the diary it links to, an excerpt in a
+  notice. Its stamp holds theirs, by what the viewer may see of them now (`PageStamps::cites`).
+- The home and the lists stand for what they list, so theirs is made of the stamps of those.
 - It need not change with the rest, such as an author's new name. That arrives within a day.
-- A page the viewer may not open has none, and the device asks for it, to be refused.
+- A page the viewer may not open has none, and the device asks for it, to be refused. Nothing says why it
+  is gone.
+- Whatever happens out of the viewer's sight changes none. So a stamp is no number that others move: it
+  is keyed, and it is made only of what the viewer may see.
 
-Lists are short and change with any post, so they have no stamp and are read each time.
+`PageStamps` asks who may read what of the rows as they are, by the rules of the pages themselves.
+`PageNumbers` tells whether a post changed inside: how many rows hang on it and the newest of them, some
+eighty small queries for all pages together. A log that gives each change a number was tried in its
+place. It saves about a fifth of the time of one short request, and everything that writes has to tell it,
+also deletions made by the database itself. Where one place forgets, what was deleted stays on the device.
+
+A time is stored by the second. A row of the last two seconds is therefore told as changed once more at the
+next refresh.
 
 When the member deletes, edits or leaves something on this device, the worker sees the request
 (`TAKES_AWAY`) and refreshes the pages two seconds later instead of at the next turn. On another

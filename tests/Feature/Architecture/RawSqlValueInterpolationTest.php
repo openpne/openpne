@@ -57,7 +57,7 @@ class RawSqlValueInterpolationTest extends TestCase
             '"{$subject} LIKE {$term} ESCAPE ?", $bindings, $boolean);' => 'the column is the caller\'s own, wrapped by the grammar, and the collation is the connection\'s configuration; the pattern and the escape character are bound',
             '"{$subject}{$collate} {$direction}", $bindings);' => 'the column is the caller\'s own, wrapped by the grammar, or a subquery whose values are bound; the collation is the connection\'s configuration and the direction is one of two words',
         ],
-        'app/Features/Offline/PageStamps.php' => [
+        'app/Features/Offline/PageNumbers.php' => [
             '"$of as tally_of, count(*) as tally_count, max($newest) as tally_newest")->get()' => 'column names written in the class itself',
         ],
         'app/Support/Stream/SettledFeed.php' => [

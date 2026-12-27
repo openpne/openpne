@@ -403,7 +403,7 @@ async function refreshOnce(memberId, force) {
     }
     const since = emptied;
     const startedAt = Date.now();
-    const answer = await fetch('/offline/talk', { headers: { Accept: 'application/json', 'X-Openpne-Keep': '1' }, credentials: 'same-origin' });
+    let answer = await askStamps();
     if (answer.status === 401 || answer.status === 419) {
         await forgetReading();
         return { result: 'login' };
@@ -415,24 +415,105 @@ async function refreshOnce(memberId, force) {
     if (!answer.ok) {
         return { result: 'failed' };
     }
-    const { memberId: signedIn, rooms, files } = await answer.json();
-    if (signedIn !== memberId) {
+    let told = await answer.json();
+    if (told.memberId !== memberId) {
         await forgetAll();
         return { result: 'other' };
     }
+    const asIs = (row, stamp) => stamp !== undefined && row !== undefined && row.stamp === stamp && startedAt - row.readAt < DAY && held?.page.version === told.version;
+
+    const homeStamp = told.pages['/'];
+    const homeAsIs = asIs(await kept('page:/'), homeStamp);
+    const shell = homeAsIs ? { ...held, confirmedAt: startedAt } : await readShell(memberId, startedAt);
+    if (shell === null) {
+        return { result: 'failed' };
+    }
+    const roomsHeld = new Map();
+    const changed = [];
+    for (const [id, stamp] of Object.entries(told.rooms)) {
+        roomsHeld.set(id, await kept(roomName(id)));
+        if (!asIs(roomsHeld.get(id), stamp)) {
+            changed.push(id);
+        }
+    }
+    const newVersion = held?.page.version !== shell.page.version;
+    let rooms = [];
+    if (newVersion || changed.length > 0) {
+        answer = await fetch(`/offline/talk?only=${changed.join(',')}`, { headers: { Accept: 'application/json', 'X-Openpne-Keep': '1' }, credentials: 'same-origin' });
+        if (!answer.ok) {
+            return { result: 'failed' };
+        }
+        const talk = await answer.json();
+        rooms = talk.rooms;
+        // Ahead of the document that names them, so that what is kept can always be drawn. Those of the document before
+        // this one go last of all.
+        await fill(FILES, talk.files, { since, all: true });
+        told.files = talk.files;
+    }
+    await keep(since, (rows) => {
+        rows.put(shell, 'shell');
+        if (homeAsIs) {
+            rows.get('page:/').onsuccess = ({ target: { result: row } }) => row !== undefined && row.at < startedAt && rows.put({ ...row, at: startedAt }, 'page:/');
+        } else {
+            rows.put(rowOf(shell.page, startedAt, homeStamp), 'page:/');
+        }
+        for (const [id, before] of roomsHeld) {
+            const room = rooms.find((one) => String(one.group.id) === id);
+            const name = roomName(id);
+            rows.get(name).onsuccess = ({ target: { result: now } }) => {
+                if (now !== undefined && now.at >= startedAt) {
+                    // An open talk was kept while this was being read, and is the newer of the two.
+                } else if (room !== undefined) {
+                    rows.put({ at: startedAt, readAt: startedAt, stamp: told.rooms[id], gone: goneSince(now, room), props: room }, name);
+                } else if (now !== undefined && now.stamp === before?.stamp && !changed.includes(id)) {
+                    rows.put({ ...now, at: startedAt }, name);
+                }
+            };
+        }
+        rows.openCursor().onsuccess = ({ target: { result: cursor } }) => {
+            if (cursor !== null) {
+                // Of a talk the site no longer names. The pages are gone over below.
+                if (String(cursor.key).startsWith('room:') && !roomsHeld.has(String(cursor.key).slice(5))) {
+                    cursor.delete();
+                }
+                cursor.continue();
+            }
+        };
+    });
+    if (!homeAsIs) {
+        // The new home may lead to pages the site was not asked about.
+        answer = await askStamps();
+        told = answer.ok ? { ...(await answer.json()), files: told.files } : told;
+    }
+    const pages = await refreshPages(startedAt, shell.page, told.pages, since);
+    const pictures = [...(await picturesOfRooms(shell)), ...(await picturesOfPages())];
+    await fill(PICTURES, pictures, { since });
+    await prune(PICTURES, pictures);
+    if (told.files !== undefined) {
+        await prune(FILES, told.files);
+    }
+    await keep(since, (rows) => {
+        // Only now: one cut off half way is tried again at the next chance.
+        rows.get('shell').onsuccess = ({ target: { result: now } }) => now !== undefined && staleAt < startedAt && rows.put({ ...now, finishedAt: Date.now() }, 'shell');
+    });
+    return { result: 'kept', at: startedAt, rooms: roomsHeld.size, pages: pages.held, read: [...pages.read, ...(homeAsIs ? [] : ['/']), ...rooms.map((room) => roomName(room.group.id))] };
+}
+
+/** The document of the home, which every page is made with; null if it cannot be had for this member. */
+async function readShell(memberId, startedAt) {
     const document = await fetch('/', { headers: { Accept: 'text/html', 'X-Openpne-Keep': '1' }, credentials: 'same-origin' });
     const html = await document.text();
     const found = PAGE_JSON.exec(html);
     if (document.ok && found === null) {
         await forgetReading();
-        return { result: 'failed' };
+        return null;
     }
     const page = found === null ? null : JSON.parse(found[2]);
     if (page === null || page.props.auth.user?.id !== memberId) {
-        return { result: 'failed' };
+        return null;
     }
     const at = found.index + found[1].length;
-    const shell = {
+    return {
         memberId,
         confirmedAt: startedAt,
         page,
@@ -440,86 +521,47 @@ async function refreshOnce(memberId, force) {
         after: html.slice(at + found[2].length),
         headers: Object.fromEntries(KEPT_HEADERS.map((name) => [name, document.headers.get(name)]).filter(([, value]) => value !== null)),
     };
-    // Ahead of the document that names them, so that what is kept can always be drawn. Those of the document before
-    // this one go last of all.
-    await fill(FILES, files, { since, all: true });
-    await keep(since, (rows) => {
-        const wanted = new Set(['shell', ...rooms.map((room) => roomName(room.group.id))]);
-        rows.put(shell, 'shell');
-        rows.put(rowOf(page, startedAt, null), 'page:/');
-        rows.openCursor().onsuccess = ({ target: { result: cursor } }) => {
-            if (cursor !== null) {
-                if (String(cursor.key).startsWith('page:')) {
-                    // refreshPages goes over these.
-                } else if (!wanted.has(cursor.key)) {
-                    cursor.delete();
-                } else if (cursor.key !== 'shell' && cursor.value.at >= startedAt) {
-                    // An open talk was kept while this was being read, and is the newer of the two.
-                    wanted.delete(cursor.key);
-                }
-                cursor.continue();
-                return;
-            }
-            for (const room of rooms) {
-                const name = roomName(room.group.id);
-                if (wanted.has(name)) {
-                    rows.get(name).onsuccess = ({ target: { result: before } }) => rows.put({ at: startedAt, gone: goneSince(before, room), props: room }, name);
-                }
-            }
-        };
-    });
-    const pages = await refreshPages(startedAt, page, since);
-    const pictures = [...picturesOf(shell, rooms), ...(await picturesOfPages())];
-    await fill(PICTURES, pictures, { since });
-    await prune(PICTURES, pictures);
-    await prune(FILES, files);
-    await keep(since, (rows) => {
-        // Only now: one cut off half way is tried again at the next chance.
-        rows.get('shell').onsuccess = ({ target: { result: now } }) => now !== undefined && staleAt < startedAt && rows.put({ ...now, finishedAt: Date.now() }, 'shell');
-    });
-    return { result: 'kept', at: startedAt, rooms: rooms.length, pages: pages.held, read: pages.read };
 }
+
+/** Beside what the site names by itself: what the kept home leads to, and the pages the member opened last. */
+async function namedHere() {
+    const home = await kept('page:/');
+    const linked = home === undefined ? [] : linksIn(home.props).filter((address) => READ_PAGES.test(address) && address !== '/');
+    const names = (await store('kept', 'readonly', (rows) => rows.getAllKeys())).filter((name) => name.startsWith('page:') && name !== 'page:/');
+    const opened = (await Promise.all(names.map(async (name) => [name.slice(5), (await kept(name))?.openedAt ?? 0]))).filter(([, at]) => at > 0).sort(([, a], [, b]) => b - a).slice(0, KEPT_OPENED);
+    return [...new Set([...linked, ...opened.map(([address]) => address)])];
+}
+
+const askStamps = async () => fetch(`/offline/pages?also=${encodeURIComponent((await namedHere()).join(' '))}`, { headers: { Accept: 'application/json', 'X-Openpne-Keep': '1' }, credentials: 'same-origin' });
 
 /**
  * Brings the pages up to what the site says now, so that one deleted, hidden or closed to the member since goes from
- * here too. Lists are read each time. The site tells a stamp for most others, and one with the stamp it had is not
- * read again for a day; a page without a stamp is read each time too.
+ * here too. The site tells a stamp for each, and one with the stamp it had is not read again for a day; a page without
+ * a stamp is read each time.
  */
-async function refreshPages(startedAt, home, since) {
+async function refreshPages(startedAt, home, stamps, since) {
     const { version } = home;
     const held = new Map();
     for (const key of (await store('kept', 'readonly', (rows) => rows.getAllKeys())).filter((name) => name.startsWith('page:'))) {
         held.set(key.slice(5), await kept(key));
     }
-    const read = ['/'];
+    const read = [];
     const unseen = new Set(held.keys());
     unseen.delete('/');
     const ask = async (address, stamp) => {
         const response = await fetch(address, { headers: { 'X-Inertia': 'true', 'X-Inertia-Version': version, 'X-Openpne-Keep': '1' }, credentials: 'same-origin' });
         if (response.status === 404 || response.status === 403) {
-            return null;
+            return;
         }
         // The site had trouble: what is here stays until it says otherwise.
         unseen.delete(address);
-        if (!response.ok || !response.headers.has('X-Inertia')) {
-            return null;
-        }
-        const one = await keepPage(await response.json(), new URL(address, self.location.origin), startedAt, { since, stamp });
-        if (one !== null) {
+        if (response.ok && response.headers.has('X-Inertia') && (await keepPage(await response.json(), new URL(address, self.location.origin), startedAt, { since, stamp })) !== null) {
             read.push(address);
         }
-        return one;
     };
 
-    const opened = [...held].filter(([address, { openedAt }]) => openedAt > 0 && address !== '/').sort(([, a], [, b]) => b.openedAt - a.openedAt).slice(0, KEPT_OPENED).map(([address]) => address);
-    const linked = linksIn(ownProps(home)).filter((address) => READ_PAGES.test(address) && address !== '/');
-    const also = [...new Set([...linked, ...opened])];
-    const answer = await fetch(`/offline/pages?also=${encodeURIComponent(also.join(' '))}`, { headers: { Accept: 'application/json', 'X-Openpne-Keep': '1' }, credentials: 'same-origin' });
-    if (!answer.ok) {
-        return { read: read.length, held: held.size };
-    }
-    const { lists, stamps } = await answer.json();
-    const wanted = new Map([...also.map((address) => [address, null]), ...lists.map((address) => [address, null]), ...Object.entries(stamps)]);
+    const wanted = new Map([...(await namedHere()).map((address) => [address, null]), ...Object.entries(stamps)]);
+    wanted.delete('/');
     const waiting = [];
     const asBefore = [];
     for (const [address, stamp] of wanted) {
@@ -544,7 +586,13 @@ async function refreshPages(startedAt, home, since) {
             rows.get(`page:${address}`).onsuccess = ({ target: { result } }) => result !== undefined && result.at < startedAt && rows.put({ ...result, at: startedAt }, `page:${address}`);
         }
     });
-    return { read: read.length, held: read.length + asBefore.length };
+    return { read, held: read.length + asBefore.length };
+}
+
+async function picturesOfRooms(shell) {
+    const names = (await store('kept', 'readonly', (rows) => rows.getAllKeys())).filter((name) => name.startsWith('room:'));
+    const rooms = (await Promise.all(names.map(kept))).filter((one) => one !== undefined).map((one) => one.props);
+    return picturesOf(shell, rooms);
 }
 
 /** The pictures of all kept pages: those not read again keep theirs. */

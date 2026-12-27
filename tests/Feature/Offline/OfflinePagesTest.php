@@ -37,7 +37,11 @@ class OfflinePagesTest extends TestCase
     /** @return array<string, string> */
     private function stamps(Member $viewer, string $also = ''): array
     {
-        return $this->actingAs($viewer)->getJson('/offline/pages?also='.urlencode($also))->assertOk()->json('stamps');
+        $this->travel(5)->seconds(); // a change of just now is told twice (PageNumbers::tally)
+        $this->app->forgetScopedInstances();
+        $pages = $this->actingAs($viewer)->getJson('/offline/pages?also='.urlencode($also))->assertOk()->json('pages');
+
+        return array_filter($pages, fn (string $address): bool => preg_match('#^/(?!member)\w+/\d+$#', $address) === 1, ARRAY_FILTER_USE_KEY);
     }
 
     private function joined(Member $member, ?Group $group = null): Group

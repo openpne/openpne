@@ -149,10 +149,15 @@ class GroupTalkController extends Controller
      * Every talk of the member's room list as its page would open now, for the member's own device to keep
      * (docs/internals/offline.md). Nothing is marked read and no link card is asked for.
      */
-    public function offline(JoinedTalkRooms $rooms, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, ReplyReferences $replies): JsonResponse
+    public function offline(Request $request, JoinedTalkRooms $rooms, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, ReplyReferences $replies): JsonResponse
     {
         $viewer = $this->viewer();
         $groups = $rooms->ordered($viewer)->limit(Feature::GroupTalk->enabled() ? JoinedTalkRooms::PER_PAGE : 0)->get();
+        // The talks whose stamp has changed (PageStamps), when the device names them.
+        $only = $request->query('only');
+        if (is_string($only)) {
+            $groups = $groups->whereIn('id', array_map(intval(...), explode(',', $only)))->values();
+        }
         app(ViewerRelations::class)->warmRoles($viewer, $groups->modelKeys());
 
         return response()->json([

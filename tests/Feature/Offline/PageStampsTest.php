@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Offline;
 
+use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Http\Middleware\KeepPageForDevice;
 use App\LinkCard\LinkUrl;
@@ -16,6 +17,7 @@ use App\Models\LinkCard;
 use App\Models\Member;
 use App\Models\Poll;
 use App\Support\LinkCardStatus;
+use App\Support\ModernHome;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,8 +62,10 @@ class PageStampsTest extends TestCase
     /** @return array{0: string|null, 1: string} the stamp, and what the page shows */
     private function seen(string $address): array
     {
+        // A change of just now makes any stamp another one (PageNumbers::tally).
+        $this->travel(5)->seconds();
         $this->actingAs($this->viewer);
-        $stamp = $this->getJson('/offline/pages?also='.urlencode($address))->assertOk()->json('stamps')[$address] ?? null;
+        $stamp = $this->getJson('/offline/pages?also='.urlencode($address))->assertOk()->json('pages')[$address] ?? null;
         $html = $this->get($address, [KeepPageForDevice::HEADER => '1'])->assertOk()->getContent();
         preg_match('#<script data-page="app" type="application/json">(.*?)</script>#s', $html, $m);
         $page = json_decode($m[1], true);
@@ -154,5 +158,95 @@ class PageStampsTest extends TestCase
         $image = $topic->images()->sole();
         $name = DB::table('files')->value('name');
         $this->probe("/groups/{$this->group->id}", pathinfo($name, PATHINFO_FILENAME), fn () => $this->actingAs($this->author)->post("/topics/{$topic->id}/edit", ['name' => 'T', 'body' => 'b', 'remove_images' => [$image->id], 'removals' => [$image->id]])->assertSessionHasNoErrors());
+    }
+
+    /** @return array{pages: array<string, string>, rooms: array<int, string>} */
+    private function all(): array
+    {
+        $this->travel(5)->seconds();
+
+        return $this->actingAs($this->viewer)->getJson('/offline/pages')->assertOk()->json();
+    }
+
+    public function test_nothing_new_changes_no_stamp_not_even_of_the_lists(): void
+    {
+        Diary::factory()->create(['member_id' => $this->author->getKey(), 'visibility' => Visibility::Members]);
+        $this->actingAs($this->author)->postJson("/groups/{$this->group->id}/talk", ['body' => 'Hello'])->assertCreated();
+        $this->all();
+
+        $this->assertSame($this->all(), $this->all());
+    }
+
+    public function test_the_home_is_read_again_once_the_next_issue_is_due(): void
+    {
+        $this->travelTo(now()->setTime(5, 0));
+        $before = $this->all()['pages'];
+        $this->travelTo(now()->setTime(6, 1));
+
+        $this->assertSame(['/'], array_keys(array_diff_assoc($this->all()['pages'], $before)));
+    }
+
+    public function test_before_the_first_issue_the_home_tells_of_what_it_lists_from_groups_of_others(): void
+    {
+        $elsewhere = GroupTopic::factory()->create(['group_id' => Group::factory()->create(['topic_read_access' => TopicReadAccess::Everyone])->id, 'member_id' => $this->author->id]);
+        $before = $this->all()['pages'];
+        $elsewhere->delete();
+
+        $this->assertSame(['/'], array_keys(array_diff_assoc($this->all()['pages'], $before)));
+    }
+
+    public function test_the_home_of_digests_is_read_each_time(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::ModernHome, ModernHome::WhatsNew);
+
+        $this->assertSame(['/'], array_keys(array_diff_assoc($this->all()['pages'], $this->all()['pages'])));
+    }
+
+    public function test_a_private_diary_of_another_member_is_not_to_be_told_from_nothing(): void
+    {
+        $before = $this->all();
+        Diary::factory()->create(['member_id' => $this->author->getKey(), 'visibility' => Visibility::Private]);
+
+        $this->assertSame($before, $this->all());
+    }
+
+    public function test_a_handover_offered_to_one_member_is_not_told_to_the_others(): void
+    {
+        $before = $this->all();
+        $this->group->forceFill(['pending_admin_member_id' => $this->author->id])->save();
+        $this->assertSame($before, $this->all());
+
+        $this->group->forceFill(['pending_admin_member_id' => $this->viewer->id])->save();
+        $this->assertNotSame($before['pages']["/groups/{$this->group->id}"], $this->all()['pages']["/groups/{$this->group->id}"]);
+    }
+
+    public function test_a_group_deleted_after_the_viewer_left_it_seen_on_their_notices(): void
+    {
+        $topic = GroupTopic::factory()->create(['group_id' => $this->group->id, 'member_id' => $this->viewer->id]);
+        $this->group->update(['name' => 'Hill walkers', 'topic_read_access' => TopicReadAccess::MembersOnly]);
+        $this->actingAs($this->author)->post("/topics/{$topic->id}/comments", ['body' => 'Yes'])->assertSessionHasNoErrors();
+        GroupMember::where('member_id', $this->viewer->id)->delete();
+
+        $this->probe('/notifications', 'Hill walkers', fn () => $this->group->delete());
+    }
+
+    public function test_only_what_a_new_post_touches_changes(): void
+    {
+        $before = $this->all()['pages'];
+        $topic = GroupTopic::factory()->create(['group_id' => $this->group->id, 'member_id' => $this->author->id]);
+        $after = $this->all()['pages'];
+
+        $changed = array_keys(array_diff_assoc($after, $before));
+        $this->assertEqualsCanonicalizing(['/', '/topics', "/topics/{$topic->id}", "/groups/{$this->group->id}", '/groups/mine', "/member/{$this->viewer->id}"], $changed);
+    }
+
+    public function test_the_card_of_a_diary_narrowed_since_seen_on_the_pages_that_link_to_it(): void
+    {
+        $diary = Diary::factory()->create(['member_id' => $this->author->getKey(), 'title' => 'Surprise party', 'visibility' => Visibility::Members]);
+        $url = LinkUrl::normalize("http://localhost/diary/{$diary->id}");
+        $card = LinkCard::factory()->create(['url' => $url, 'url_hash' => LinkUrl::hash($url), 'status' => LinkCardStatus::Internal, 'internal_context' => 'diary', 'internal_record_id' => $diary->id]);
+        $topic = GroupTopic::factory()->create(['group_id' => $this->group->id, 'member_id' => $this->author->id, 'body' => $url, 'link_card_id' => $card->id, 'link_card_synced_at' => now()]);
+
+        $this->probe("/topics/{$topic->id}", 'Surprise party', fn () => $diary->update(['visibility' => Visibility::Private]));
     }
 }

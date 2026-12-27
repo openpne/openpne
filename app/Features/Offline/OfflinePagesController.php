@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Features\Offline;
 
 use App\Models\Member;
-use App\Support\Feature;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 /**
  * The addresses a device keeps beside its talks (docs/internals/offline.md). It then asks for each as the page it is,
@@ -25,23 +25,10 @@ final class OfflinePagesController
         $also = $request->query('also');
         $named = is_string($also) ? array_slice(explode(' ', $also), 0, self::MOST_NAMED) : [];
 
-        return response()->json(['lists' => $this->lists($viewer), 'stamps' => (object) $stamps($viewer, $named)])->header('Cache-Control', 'private, no-store');
-    }
-
-    /** @return list<string> read each time, being short and changing with any post */
-    private function lists(Member $viewer): array
-    {
-        return array_keys(array_filter([
-            '/notifications' => true,
-            "/member/{$viewer->getKey()}" => true,
-            '/friend/list' => Feature::Friend->enabled(),
-            '/diary/list' => Feature::Diary->enabled(),
-            '/groups/mine' => Feature::Group->enabled(),
-            '/timeline' => Feature::Timeline->enabled(),
-            '/topics' => Feature::GroupTopic->enabled(),
-            '/events' => Feature::GroupEvent->enabled(),
-            '/calendar' => Feature::GroupCalendar->enabled(),
-            '/messages' => Feature::DirectMessage->enabled(),
-        ]));
+        return response()->json([
+            'memberId' => $viewer->getKey(),
+            'version' => Inertia::getVersion(),
+            ...$stamps($viewer, $named),
+        ])->header('Cache-Control', 'private, no-store');
     }
 }
