@@ -71,8 +71,7 @@ final class McpGroupCalendarSerializer
             'note' => $entry->note,
             'timezone' => config('app.timezone'),
             'skippedDays' => array_values($entry->skipped_days ?? []),
-            // Of a yearly one, as many years, and one more for each left out.
-            'comingDays' => array_slice($entry->daysWithin($from, $from->copy()->addYears(self::COMING + count($entry->skipped_days ?? []))), 0, self::COMING),
+            'comingDays' => array_slice($entry->daysWithin($from, $from->copy()->addDays($entry->daysOf(self::COMING + count($entry->skipped_days ?? [])))), 0, self::COMING),
             'talkMessageId' => $entry->group_message_id === null ? null : (int) $entry->group_message_id,
             ...McpBoardSerializer::author($entry->member),
             'editorId' => $editor?->getKey(),

@@ -537,7 +537,9 @@ the site sends no mail ([`SiteMail::optionalForMembers()`](../../app/Support/Sit
 an address is what the filters against mass registration rest on, so here someone inside vouches for the person.
 
 - **It lasts a day and serves one person unless the maker chooses more**, up to a limit: unlike the other kind, there is no
-  mailbox between the link and the account. A link for one names its maker and makes the two friends, as a mailed invitation does.
+  mailbox between the link and the account. A link for one names its maker and makes the two friends, as a mailed invitation does,
+  and the maker is told in the notifications who came. Making a link takes no identity check, so any change of the password ends those that wait,
+  and so does an administrator who stops the maker's login.
 - **The login ID** ([`NewLoginId`](../../app/Rules/NewLoginId.php)) holds no `@`, so that a login ID and an address are told apart by
   what was typed. It may not be one a stored address without `@` or a live administrator invite uses. Only the member, their
   [helpers](#a-helper) and administrators see it. The registration page does tell whether one is taken, to someone who holds a live link.
@@ -582,7 +584,7 @@ again when a password is set. A helper sees the login ID of the member, or the a
    can say that it was mistyped.
 2. They read the digits to the helper, who enters them after an identity check of their own. The proof is bound to that member and those digits.
 3. With no device signed in, the new password can be set at once, on the page that showed the digits, for 24 hours. While one is, every
-   page there asks and it takes 24 hours, or "It is me" pressed there. "Not me, stop it" ends every request that waits. Where the session driver cannot
+   page there asks and it takes 24 hours, or "It is me" pressed there. This is asked again when the page is opened and when the password is set, as a device may have signed in since; the 24 hours then begin at that moment. "Not me, stop it" ends every request that waits. Where the session driver cannot
    list devices, it always takes the 24 hours.
 
 A helper could do all this for themselves, so for seven days after it the ways into the account **hold**: no second factor or
@@ -591,7 +593,8 @@ others, no deletion of an AI account, no administrator's role and no withdrawal 
 working for those seven days and no longer, so with it they take the account back. Using the code, or the operator's page, ends the hold
 and the help. A password changed from inside ends neither the hold nor the code during it.
 
-Any change of the password stops the requests that wait, both the member's own and those they confirmed as a helper.
+Any change of the password stops the requests that wait, both the member's own and those they confirmed as a helper. So does an administrator
+who stops the login of either, and lifting that brings none back.
 
 What this does not cover:
 

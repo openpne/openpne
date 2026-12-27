@@ -16,6 +16,7 @@ use App\Features\PasswordHelp\PasswordHelpers;
 use App\Models\AdminRoleInvite;
 use App\Models\InviteLink;
 use App\Models\Member;
+use App\Notifications\Member\AccountSecurityNotification;
 use App\Rules\NewLoginId;
 use App\Support\Feature;
 use App\Support\ViewerRelations;
@@ -65,6 +66,11 @@ class RegisterWithoutEmail
 
         // The code is nowhere else, so nothing after the commit may keep it from the member.
         rescue(fn () => MemberRegistered::dispatch($member));
+        // Whoever holds the maker's phone for a moment can make a link, and a friend reads what is for friends.
+        if ($opened->max_uses === 1 && Feature::Friend->enabled()) {
+            // One for each, also of the same name: a second one is what the maker has to see.
+            rescue(fn () => $opened->member->notify(new AccountSecurityNotification('joined_by_link', null, $member->name)));
+        }
         if ($asked) {
             PasswordHelpers::tell($opened->member, 'help_wanted', $member);
         }

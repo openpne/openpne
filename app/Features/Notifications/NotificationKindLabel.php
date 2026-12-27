@@ -175,6 +175,7 @@ final class NotificationKindLabel
             'help_wanted' => __(':name asks you to help if they forget their password. Open the settings to answer.', ['name' => $name]),
             'help_ended' => __('You were taken off the people who help if :name forgets their password.', ['name' => $name]),
             'help_approved' => __(':name confirmed that you asked for a new password (:device). If you did not, stop it now in the settings.', ['name' => $name, 'device' => $device]),
+            'joined_by_link' => __(':name registered with the invite link you made for one person, and is now your %friend%. If you did not make one, end the %friend% link and change your password.', ['name' => $name]),
             'address_asked' => __('A confirmation link was sent to add an email address to your account. If it was not you, change your password.'),
             'address_added' => __('An email address was added to your account. If it was not you, change your password, and then the address in the settings.'),
             'codes_paused' => __('Authenticator app codes are paused after too many wrong ones. If it was not you, change your password.'),

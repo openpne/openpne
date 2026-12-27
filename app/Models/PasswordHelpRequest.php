@@ -63,6 +63,12 @@ class PasswordHelpRequest extends Model
         return $this->belongsTo(Member::class);
     }
 
+    /** Whether it was let through at once, as no device was signed in then: only such a one is usable from before it was approved. */
+    public function skippedWait(): bool
+    {
+        return $this->usable_at !== null && $this->approved_at !== null && $this->usable_at->lt($this->approved_at);
+    }
+
     /** @return 'asking'|'waiting'|'ready'|'stopped'|'over' */
     public function state(): string
     {
@@ -115,6 +121,6 @@ class PasswordHelpRequest extends Model
     /** @return Builder<PasswordHelpRequest> */
     public function prunable(): Builder
     {
-        return static::where('created_at', '<', now()->subDays(self::HOLD_DAYS + 3));
+        return static::where('created_at', '<', now()->subDays(self::HOLD_DAYS + 4));
     }
 }

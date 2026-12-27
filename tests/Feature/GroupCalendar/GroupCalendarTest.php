@@ -24,6 +24,7 @@ use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
@@ -555,6 +556,22 @@ class GroupCalendarTest extends TestCase
         $this->entry(['title' => 'Camp', 'start_date' => '2026-12-04', 'end_date' => '2026-12-06', 'repeats' => 'two_weeks', 'repeats_until' => '2026-12-19']);
 
         $this->assertSame(['Camp' => ['2026-12-18'], 'Bins' => ['2026-12-29']], $this->shown());
+    }
+
+    public function test_a_day_is_found_however_many_before_it_are_left_out(): void
+    {
+        foreach (['week' => '2026-01-07', 'two_weeks' => '2026-01-07', 'month_day' => '2026-01-31', 'month_weekday' => '2026-01-29', 'year' => '2024-02-29'] as $repeats => $first) {
+            $entry = $this->entry(['repeats' => $repeats, 'start_date' => $first, 'end_date' => $first]);
+            $days = array_slice($entry->daysWithin(Carbon::parse($first), Carbon::parse($first)->addYears(31)), 0, 30);
+            foreach ([1, 7, 29] as $skipped) {
+                $entry->skipped_days = array_slice($days, 0, $skipped);
+                $this->assertSame([$days[$skipped], $days[$skipped]], [$entry->firstDay(), $entry->nearestDay(Carbon::parse($first))], "$repeats, $skipped left out");
+            }
+            // Over, with its last days left out.
+            $entry->repeats_until = Carbon::parse($days[29]);
+            $entry->skipped_days = array_slice($days, 10);
+            $this->assertSame($days[9], $entry->nearestDay(Carbon::parse($days[29])->addDay()), $repeats);
+        }
     }
 
     public function test_only_who_may_write_skips_a_day(): void

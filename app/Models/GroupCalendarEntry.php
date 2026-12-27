@@ -77,8 +77,8 @@ class GroupCalendarEntry extends Model
     {
         $skipped = count($this->skipped_days ?? []);
 
-        // One day more than were skipped, a year apart at most.
-        return $skipped === 0 ? $this->start_date->format('Y-m-d') : ($this->daysWithin($this->start_date, $this->start_date->copy()->addYears($skipped))[0] ?? null);
+        // One day more than were skipped.
+        return $skipped === 0 ? $this->start_date->format('Y-m-d') : ($this->daysWithin($this->start_date, $this->start_date->copy()->addDays($this->daysOf($skipped)))[0] ?? null);
     }
 
     /** The day to open it on: of those it begins on, the one under way or next, or the last once all are gone by. */
@@ -87,14 +87,20 @@ class GroupCalendarEntry extends Model
         if ($this->repeats === null) {
             return $this->start_date->format('Y-m-d');
         }
-        // One year more than were skipped, as in firstDay().
-        $years = count($this->skipped_days ?? []) + 1;
+        // One day more than were skipped, as in firstDay().
+        $days = $this->daysOf(count($this->skipped_days ?? []) + 1);
         $from = $this->start_date->max($today->copy()->subDays($this->daysMore()));
         $last = $this->repeats_until;
 
-        return $this->daysWithin($from, $from->copy()->addYears($years))[0]
-            ?? ($last === null ? null : array_last($this->daysWithin($last->copy()->subYears($years), $last)))
+        return $this->daysWithin($from, $from->copy()->addDays($days))[0]
+            ?? ($last === null ? null : array_last($this->daysWithin($last->copy()->subDays($days), $last)))
             ?? $this->start_date->format('Y-m-d');
+    }
+
+    /** Days in which it begins that many times more, whichever day is counted from. */
+    public function daysOf(int $times): int
+    {
+        return $times * ($this->repeats?->furthest() ?? 0);
     }
 
     /** After a change of its days. The first day is where somebody has just put it, so that one is back. */

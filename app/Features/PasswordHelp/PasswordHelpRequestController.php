@@ -43,6 +43,9 @@ class PasswordHelpRequestController extends Controller
             return $this->signedIn();
         }
         $asked = PasswordHelpers::find($token);
+        if ($asked !== null) {
+            PasswordHelpers::waitForDevices($asked, $asked->member);
+        }
         // One ended before a helper confirmed it goes on as that of a name nobody has, which would not have ended.
         $state = $asked === null || $asked->approved_at === null ? PasswordHelpers::stateOfNobody($token) : $asked->state();
         // Said before the password is typed, as the save would refuse it.

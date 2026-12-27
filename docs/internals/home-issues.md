@@ -341,7 +341,8 @@ community has had. Every member's first goes before anybody's second. Any page b
 after its answer and does without until then, since a large site takes seconds to go through a year.
 
 **What may be there is less than what may be read.** It is open to every member, as a story of an issue is, and its
-author is still a member, is no AI account, may sign in, and has not turned it off in the settings. It is left out for a
+author is still a member, is no AI account, may sign in, and has not turned it off in the settings. A topic kept from talk is not
+there, since it holds what others said and only its author could be asked; the talk itself is. With one of the messages it was kept from deleted, it counts as taken off. It is left out for a
 reader when either of the two blocks the other, on a board too, where a block otherwise hides nothing. All of this is
 asked at every reading, and the next post of the month takes the place: a dozen of each month are kept, picked by the same
 turns, so that they are of as many members as there are.
