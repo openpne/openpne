@@ -48,6 +48,11 @@ export default function GroupCalendar() {
     // The day's list stands under the table, often below the fold, where a press would seem to do nothing.
     const heading = useRef<HTMLDivElement>(null);
     const [revealed, setRevealed] = useState(0);
+    // Before the heading, which has the last word where both do not fit.
+    const notice = useRef<HTMLParagraphElement>(null);
+    useEffect(() => {
+        notice.current?.scrollIntoView?.({ block: 'nearest' });
+    }, [added?.id]);
     useEffect(() => {
         if (revealed > 0) {
             heading.current?.scrollIntoView?.({ block: 'nearest' });
@@ -164,7 +169,7 @@ export default function GroupCalendar() {
                         <div className={cn('space-y-2 px-4 py-4 sm:px-5', here.length > 0 && 'border-t border-border')}>
                             {canAdd && <QuickAdd groups={writable} canKeepOwn={canKeepOwn} day={selected} today={today} onWrite={stay} onAdded={goTo} onDetails={(draft, groupId, onAdded) => setShown({ kind: 'new', draft, groupId, groupName: group === null ? placeName(groupId) : null, onAdded })} />}
                             {added !== null && (
-                                <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
+                                <p role="status" ref={notice} className="scroll-mb-above-foot-4 flex flex-wrap items-center gap-x-3 text-sm">
                                     <span className="min-w-0 wrap-anywhere">{t('Added ":title" on :when.', { title: added.title, when: [when.whole(added), added.repeats !== null && when.rhythm(added.repeats, added.start)].filter(Boolean).join(' ') })}</span>
                                     <button
                                         type="button"

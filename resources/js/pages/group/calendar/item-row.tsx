@@ -10,7 +10,7 @@ import type { Item } from './types';
 import { useWhen } from './when';
 
 const ROW =
-    'flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5';
+    'flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5';
 
 /** One line of a day. An event opens its page, an entry what the group wrote of it. `dated` leads with the day, for a list that no day stands over, and `isToday` then says so of it. */
 export function ItemRow({ item, day, dated = false, isToday = false, groupName, onOpen }: { item: Item; day: string; dated?: boolean; isToday?: boolean; groupName?: string; onOpen: (item: Item) => void }) {
@@ -23,6 +23,9 @@ export function ItemRow({ item, day, dated = false, isToday = false, groupName, 
         item.entry !== null && item.entry.repeats !== null && when.rhythm(item.entry.repeats, item.entry.start),
         groupName,
     ].filter(Boolean);
+
+    // The time goes with the title's first line, however much stands below it.
+    const row = cn(ROW, dated ? 'items-center' : 'items-start');
 
     const inner = (
         <>
@@ -66,11 +69,11 @@ export function ItemRow({ item, day, dated = false, isToday = false, groupName, 
     );
 
     return item.eventId === null ? (
-        <button type="button" className={ROW} onClick={() => onOpen(item)}>
+        <button type="button" className={row} onClick={() => onOpen(item)}>
             {inner}
         </button>
     ) : (
-        <Link href={`/events/${item.eventId}`} className={ROW}>
+        <Link href={`/events/${item.eventId}`} className={row}>
             {inner}
         </Link>
     );
