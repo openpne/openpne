@@ -10,9 +10,10 @@ import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
 import { cn } from '@/lib/utils';
+import { PictureStrip } from './picture-strip';
 import { StoryPicture } from './story';
 import { WriteAbout } from './write-about';
-import type { YearPageProps, YearStory } from './types';
+import type { TalkLine, YearPageProps, YearStory } from './types';
 
 /** The posts of a year, January first (docs/internals/home-issues.md, "The year in review"). */
 export default function HomeYear() {
@@ -31,6 +32,7 @@ export default function HomeYear() {
     const figures: [string, number][] = [
         [t('%Diaries%'), counts.diaries],
         [t('Events'), counts.events],
+        [t('Messages in talk'), counts.talk],
         [t('New members'), counts.newMembers],
         [t('New %communities%'), counts.newGroups],
     ];
@@ -97,6 +99,8 @@ function Entry({ story, choosing }: { story: YearStory; choosing: boolean }) {
     const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle');
     const name = story.author?.name ?? t('%Withdrawn_member%');
     const wide = story.leads && story.image !== null;
+    const images = story.images ?? [];
+    const lines = story.lines ?? [];
 
     const change = async (omit: boolean) => {
         setState('sending');
@@ -114,14 +118,22 @@ function Entry({ story, choosing }: { story: YearStory; choosing: boolean }) {
     return (
         <li>
             <div className={cn('relative transition-colors hover:bg-muted/40 active:bg-muted/60', omitted && 'opacity-50')}>
-                {wide && story.image && <StoryPicture image={story.image} shape="aspect-video w-full" sizes="min(45rem, 100vw)" />}
+                {wide && story.image && images.length < 2 && <StoryPicture image={story.image} shape="aspect-video w-full" sizes="min(45rem, 100vw)" />}
+                {wide && images.length > 1 && (
+                    <div className="grid grid-flow-col auto-cols-fr gap-0.5">
+                        {images.map((image) => (
+                            <StoryPicture key={image.id} image={image} shape="aspect-square w-full" sizes="(min-width: 45rem) 22.5rem, 50vw" />
+                        ))}
+                    </div>
+                )}
                 <div className="flex items-start gap-3 px-4 py-3 sm:px-5">
                     <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                             <span className="shrink-0">{civilMonthDay(story.day, true)}</span>
                             <KindMark kind={story.kind} group={story.group?.name} />
                         </div>
-                        <p className={cn('line-clamp-2 break-words text-foreground', wide ? 'text-lg' : 'text-base')}>
+                        {lines.filter((line) => line.before).map((line) => <Line key={line.id} line={line} />)}
+                        <p className={cn('break-words text-foreground', story.kind === 'talk' ? 'line-clamp-4' : 'line-clamp-2', wide ? 'text-lg' : 'text-base', story.wordless && 'sr-only')}>
                             <Link href={story.href} className={stretchedLink}>
                                 {story.headline}
                             </Link>
@@ -139,8 +151,10 @@ function Entry({ story, choosing }: { story: YearStory; choosing: boolean }) {
                             />
                             <span className="min-w-0 truncate">{name}</span>
                         </div>
+                        {lines.filter((line) => !line.before).map((line) => <Line key={line.id} line={line} />)}
+                        {!wide && images.length > 1 && <PictureStrip images={images} className="pt-1" />}
                     </div>
-                    {!wide && story.image && <StoryPicture image={story.image} shape="size-24 shrink-0 rounded-lg" sizes="6rem" />}
+                    {!wide && story.image && images.length < 2 && <StoryPicture image={story.image} shape="size-24 shrink-0 rounded-lg" sizes="6rem" />}
                 </div>
             </div>
             {choosing && story.mayOmit && (
@@ -163,5 +177,14 @@ function Entry({ story, choosing }: { story: YearStory; choosing: boolean }) {
                 </div>
             )}
         </li>
+    );
+}
+
+/** Something said around a message, without which it would be half a conversation. */
+function Line({ line }: { line: TalkLine }) {
+    return (
+        <p className={cn('line-clamp-2 text-sm break-words text-muted-foreground', !line.before && 'ml-9.5')}>
+            <span className="text-foreground">{line.author.name}</span> {line.text}
+        </p>
     );
 }

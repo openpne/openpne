@@ -154,7 +154,7 @@
             <x-classic.parts id="lookBackForm" name="form" :title="__('Your posts in the year in review')">
                 <form method="POST" action="{{ route('member.config.look_back') }}">
                     @csrf
-                    <p>{{ __('At the end of the year, posts of each month are gathered on one page. Only posts every member can already see are used.') }}</p>
+                    <p>{{ __('At the end of the year, posts and talk of each month are gathered on one page. Only what every member can already see is used.') }}</p>
                     @foreach (LookBackPosts::cases() as $option)
                         <p><label><input type="radio" name="look_back" value="{{ $option->value }}" @checked($lookBack === $option)> {{ __($option->label()) }}</label></p>
                     @endforeach

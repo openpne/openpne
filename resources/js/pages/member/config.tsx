@@ -269,7 +269,7 @@ export default function MemberConfig() {
                         <FormSection
                             title={t('Your posts in the year in review')}
                             headingLevel="h3"
-                            description={t('At the end of the year, posts of each month are gathered on one page. Only posts every member can already see are used.')}
+                            description={t('At the end of the year, posts and talk of each month are gathered on one page. Only what every member can already see is used.')}
                         >
                             <InstantRadioGroup
                                 legend={t('Your posts in the year in review')}
