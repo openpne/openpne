@@ -128,6 +128,13 @@ export function installHttpExceptionHandling(): () => void {
         raiseHttpFailure(event.detail.response.status, null, false, event.detail.response.headers['x-openpne-read-only'] === '1');
     });
     const forget = () => window.clearTimeout(unanswered);
+    // It is about a page that is gone from the screen.
+    const offNavigate = router.on('navigate', () => {
+        forget();
+        if (current !== null) {
+            dismissHttpFailure();
+        }
+    });
     window.addEventListener('pagehide', forget);
 
     return () => {
@@ -135,6 +142,7 @@ export function installHttpExceptionHandling(): () => void {
         offStart();
         offFinish();
         offException();
+        offNavigate();
         window.removeEventListener('pagehide', forget);
         forget();
         pressed = null;

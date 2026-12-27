@@ -64,9 +64,9 @@ class SearchEntries
      * @param  non-empty-list<string>  $terms
      * @return SearchPage<Model>
      */
-    public function readOn(Member $viewer, SearchKind $kind, array $terms, ?StreamCursor $before): SearchPage
+    public function readOn(Member $viewer, SearchKind $kind, array $terms, ?StreamCursor $before, int $held = 0): SearchPage
     {
-        return ReadOn::from($before, self::PER_PAGE, fn (?StreamCursor $from, int $rows): SearchPage => $this($viewer, $kind, $terms, $from, perPage: $rows));
+        return ReadOn::from($before, max(self::PER_PAGE, $held), fn (?StreamCursor $from, int $rows): SearchPage => $this($viewer, $kind, $terms, $from, perPage: $rows), held: $held);
     }
 
     private static function timeColumn(SearchKind $kind): string
@@ -97,7 +97,7 @@ class SearchEntries
             // alone and reads each talk whole. A joined talk is always readable (GroupTalkAccess).
             SearchKind::Talk => [
                 GroupMessage::query()->whereIn('group_id', DB::table('group_members')->where('member_id', $viewer->getKey())->pluck('group_id')),
-                'group_messages_group_id_created_at_id_member_id_index',
+                GroupMessage::TIME_AXIS_INDEX,
             ],
         };
     }
