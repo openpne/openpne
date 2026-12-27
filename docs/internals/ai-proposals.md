@@ -23,7 +23,7 @@ proposes can be the owner's wish; the screen names the owner.
 [`MakeProposal`](../../app/Features/AiProposals/Actions/MakeProposal.php) checks it and tells the AI why it refuses:
 
 - Every post named exists and the account may read it. To stop a login, one to five posts, all by that member; an
-  administrator and the first member cannot be named.
+  administrator cannot be named.
 - A quote is found in the post, character for character.
 - The reason is one of a fixed list. The explanation is one line of 300 characters at most, without control,
   reordering or invisible characters.

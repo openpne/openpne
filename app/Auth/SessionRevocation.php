@@ -39,6 +39,27 @@ final class SessionRevocation
         KnownBrowsers::forgetAllBut($locked, keep: null);
     }
 
+    /**
+     * Every member at once, with guests' sessions, for a site whose keys are being replaced.
+     *
+     * @return int the sign-ins deleted; another session driver's end as well and are not counted
+     */
+    public static function revokeEveryone(): int
+    {
+        DB::table('members')->increment('session_generation');
+        DB::table('push_subscriptions')->delete();
+        DB::table('known_browsers')->delete();
+        if (config('session.driver') !== 'database') {
+            return 0;
+        }
+
+        $sessions = DB::connection(config('session.connection'))->table((string) config('session.table'));
+        $signedIn = $sessions->clone()->whereNotNull('user_id')->count();
+        $sessions->delete();
+
+        return $signedIn;
+    }
+
     private static function raiseGeneration(Member $locked): int
     {
         $locked->increment('session_generation');

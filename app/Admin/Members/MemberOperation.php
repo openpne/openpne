@@ -40,21 +40,21 @@ enum MemberOperation: string
 
     public function isOfferedOn(Member $member, Member $actor): bool
     {
-        // Neither the primary member (id 1) nor an administrator is withdrawable, nor can have login rejected.
-        $removable = (int) $member->getKey() !== 1 && ! $member->isAdministrator();
+        // The primary member (id 1), who can never be withdrawn, is most often who set the site up: once their role is taken, a successor has to be able to keep them out.
+        $rejectable = ! $member->isAdministrator();
         $self = $member->is($actor);
 
         return match ($this) {
             self::GrantAdministrator => ! $member->isAdministrator() && ! $member->isAiAccount() && ! $member->is_login_rejected,
             self::RevokeAdministrator => $member->isAdministrator() && ! $self,
-            self::RejectLogin => $removable && ! $member->is_login_rejected,
+            self::RejectLogin => $rejectable && ! $member->is_login_rejected,
             self::AllowLogin => (bool) $member->is_login_rejected,
             self::LetPropose => self::mayBeLet($member, ProposalLeave::Posts),
             self::StopProposing => $member->mayPropose(ProposalLeave::Posts),
             self::LetProposeSettings => self::mayBeLet($member, ProposalLeave::Settings),
             self::StopProposingSettings => $member->mayPropose(ProposalLeave::Settings),
             self::RemoveSecondFactor => ListedSecondFactor::held($member) && ! $self,
-            self::Withdraw => $removable,
+            self::Withdraw => $rejectable && (int) $member->getKey() !== 1,
         };
     }
 

@@ -15,7 +15,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 class ClearHtmlCommand extends Command
 {
     /** @var list<SnsSettingKey> */
-    private const array ITEMS = [
+    public const array HTML = [
         SnsSettingKey::PcHtmlHead,
         SnsSettingKey::PcHtmlTop2,
         SnsSettingKey::PcHtmlTop,
@@ -25,8 +25,10 @@ class ClearHtmlCommand extends Command
         SnsSettingKey::FooterAfter,
         SnsSettingKey::ModernHtmlHead,
         SnsSettingKey::ModernHtmlBodyEnd,
-        SnsSettingKey::CustomCss,
     ];
+
+    /** @var list<SnsSettingKey> */
+    private const array ITEMS = [...self::HTML, SnsSettingKey::CustomCss];
 
     protected $signature = 'openpne:clear-html {item? : The name of the text to empty, as the list prints it; without one, lists them}';
 
