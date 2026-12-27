@@ -86,6 +86,21 @@ export default function GroupCalendar() {
     const path = calendarPath(group?.id ?? null);
     const shownMonth = month === null ? null : { year: Number(month.slice(0, 4)), month: Number(month.slice(5)) };
     const thisYear = Number(today.slice(0, 4));
+    const name = useRef<HTMLButtonElement>(null);
+    /** Turned to as by the steps beside the name, so that a line being written stays. */
+    const jump = {
+        only: ['window', 'entries', 'events', 'cut', 'added'],
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+        onSuccess: ({ props }: { props: PageProps }) => {
+            const to = (props as Props).window.month;
+            setPicked(to === null || to === today.slice(0, 7) ? today : `${to}-01`);
+            setChoosing(false);
+            // The pressed month goes with the grid, often from far below.
+            name.current?.focus();
+        },
+    };
     const months = () =>
         everyMonth(
             Math.min(firstYear ?? thisYear, thisYear, shownMonth?.year ?? thisYear),
@@ -145,7 +160,7 @@ export default function GroupCalendar() {
                             </Button>
                         </Tip>
                         <Heading as="h2" variant="minor" className="break-keep text-center">
-                            <MonthNameButton open={choosing} controls={grid} onPress={() => setChoosing(!choosing)}>
+                            <MonthNameButton ref={name} open={choosing} controls={grid} onPress={() => setChoosing(!choosing)}>
                                 <span aria-live="polite">{label}</span>
                             </MonthNameButton>
                         </Heading>
@@ -161,7 +176,7 @@ export default function GroupCalendar() {
                 </div>
                 {choosing && (
                     <div id={grid} className="border-y border-border px-4 py-4 sm:px-5">
-                        <MonthGridBody rows={months()} selected={shownMonth} bucket={() => 1} countPhrase={String} replace />
+                        <MonthGridBody rows={months()} selected={shownMonth} bucket={() => 1} countPhrase={String} visit={jump} />
                     </div>
                 )}
                 <WeekTable weeks={weeksBetween(from, to)} month={month} label={label} items={items} selected={selected} today={today} onSelect={(day) => {

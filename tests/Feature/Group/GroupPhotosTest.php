@@ -296,6 +296,19 @@ class GroupPhotosTest extends TestCase
         $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}/photos?month[]=2026-05")->assertOk();
     }
 
+    public function test_a_month_ends_at_its_end_where_the_clocks_skip_its_first_midnight(): void
+    {
+        date_default_timezone_set('America/Asuncion');
+        try {
+            $this->write(GroupMessage::class, '2023-10-20 12:00:00');
+            $this->write(GroupMessage::class, '2023-11-01 00:30:00');
+
+            $this->assertCount(1, $this->hrefs($this->month('2023-10')));
+        } finally {
+            date_default_timezone_set('UTC');
+        }
+    }
+
     private function month(string $month): TestResponse
     {
         return $this->actingAs($this->member)->get("/groups/{$this->group->getKey()}/photos?month={$month}");

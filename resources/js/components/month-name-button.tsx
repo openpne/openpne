@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -11,14 +11,16 @@ interface Props {
     controls: string;
     busy?: boolean;
     onPress: () => void;
+    ref?: Ref<HTMLButtonElement>;
 }
 
 /** The name of the month being read, which opens the grid of months. Stands in the heading. */
-export function MonthNameButton({ children, open, controls, busy, onPress }: Props) {
+export function MonthNameButton({ children, open, controls, busy, onPress, ref }: Props) {
     const t = useT();
 
     return (
         <button
+            ref={ref}
             type="button"
             onClick={onPress}
             aria-expanded={open}

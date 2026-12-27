@@ -60,7 +60,8 @@ function byMonth(photos: GroupPhoto[], day: (iso: string) => string | null): Mon
 export default function GroupPhotos() {
     const t = useT();
     const date = useDateFormat();
-    const { group, photos, streamGeneration, months } = usePage<PhotosProps>().props;
+    const { url, props } = usePage<PhotosProps>();
+    const { group, photos, streamGeneration, months } = props;
     const [open, setOpen] = useState<number | null>(null);
     const tiles = useRef<(HTMLButtonElement | null)[]>([]);
     // Closing puts the focus on the picture last looked at, which a swipe may have moved from the one pressed.
@@ -78,7 +79,8 @@ export default function GroupPhotos() {
         if (months !== undefined) {
             setChoosing(!gridShown);
         } else if (!asking) {
-            router.reload({ only: ['months'], onStart: () => setAsking(true), onSuccess: () => setChoosing(true), onFinish: () => setAsking(false) });
+            // Not reload(), a read in the background: a lost connection or an update of the site would pass without a word.
+            router.get(url, {}, { only: ['months'], preserveState: true, preserveScroll: true, replace: true, onStart: () => setAsking(true), onSuccess: () => setChoosing(true), onFinish: () => setAsking(false) });
         }
     };
     const monthHref = (year: number, month: number) => `/groups/${group.id}/photos?month=${year}-${String(month).padStart(2, '0')}`;

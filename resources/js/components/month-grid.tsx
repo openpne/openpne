@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { type InertiaLinkProps, Link } from '@inertiajs/react';
 import { type ReactNode, useState } from 'react';
 import { headingVariants } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
@@ -17,8 +17,8 @@ interface Props {
     /** What a cell prints under its month; the bare count when absent. */
     countText?: (count: number) => string;
     title?: string;
-    /** Takes the place of this page in the history, as the steps beside the grid do. */
-    replace?: boolean;
+    /** How a month is opened; by default as any page is. */
+    visit?: Pick<InertiaLinkProps, 'only' | 'preserveScroll' | 'preserveState' | 'replace' | 'onSuccess'>;
     /** Drawn beside the fold toggle, at the end of the row. */
     footer?: ReactNode;
 }
@@ -42,7 +42,7 @@ export function MonthGrid({ title, ...grid }: Props) {
 }
 
 /** The grid with no surface of its own, for a caller that draws it inside one. */
-export function MonthGridBody({ rows, selected, bucket, countPhrase, countText = String, replace, footer }: Omit<Props, 'title'>) {
+export function MonthGridBody({ rows, selected, bucket, countPhrase, countText = String, visit, footer }: Omit<Props, 'title'>) {
     const t = useT();
     const date = useDateFormat();
     const [showEarlier, setShowEarlier] = useState(false);
@@ -91,7 +91,7 @@ export function MonthGridBody({ rows, selected, bucket, countPhrase, countText =
                                     <Link
                                         key={cell.month}
                                         href={cell.href}
-                                        replace={replace}
+                                        {...visit}
                                         aria-label={label}
                                         aria-current={isSelected ? 'true' : undefined}
                                         className={cn(cellClass, 'transition-colors hover:bg-tint/60')}

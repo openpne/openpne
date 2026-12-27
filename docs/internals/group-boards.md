@@ -297,7 +297,7 @@ for it. Modern only: OpenPNE 3 had no such page, and Classic is sent to the grou
   MySQL, also in a group without one. Ids come first and the full rows after the cut.
 
 The name of the first month opens the grid of months, as on the month page of the home issues. They are counted
-([`GroupPhotoMonths`](../../app/Features/Group/Queries/GroupPhotoMonths.php)) only when it is pressed, since that
+([`GroupPhotoMonths`](../../app/Features/Group/Queries/GroupPhotoMonths.php)) only when it is pressed (and by Back to a page that had them), since that
 reads every picture of the group. `?month=2029-05` begins the list at the end of that month on the site's clock and goes on
 to older ones; the newer are reached through the grid.
 

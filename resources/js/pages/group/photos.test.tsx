@@ -5,7 +5,7 @@ import GroupPhotos from './photos';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { fakeT } from '@/lib/test-i18n';
 
-const inertia = vi.hoisted(() => ({ props: {} as Record<string, unknown>, reload: vi.fn() }));
+const inertia = vi.hoisted(() => ({ props: {} as Record<string, unknown>, get: vi.fn() }));
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 vi.mock('@/lib/use-date-format', () => ({
@@ -15,8 +15,8 @@ vi.mock('@/components/load-older', () => ({ LoadOlder: ({ children }: { children
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     Link: ({ children, ...props }: { children: ReactNode; href: string }) => <a {...props}>{children}</a>,
-    usePage: () => ({ props: inertia.props }),
-    router: { reload: inertia.reload },
+    usePage: () => ({ url: '/groups/7/photos', props: inertia.props }),
+    router: { get: inertia.get },
 }));
 
 afterEach(cleanup);
@@ -62,11 +62,11 @@ test('a group without a picture says so', () => {
 test('the name of the first month asks for the months once and opens them, each a link', () => {
     show([photo(3, '2026-08-05T00:00:00Z', 'talk', '/groups/7/talk?m=3')]);
     fireEvent.click(screen.getByRole('button', { name: /^2026\/8/ }));
-    expect(inertia.reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['months'] }));
+    expect(inertia.get).toHaveBeenCalledWith('/groups/7/photos', {}, expect.objectContaining({ only: ['months'] }));
 
     act(() => {
         inertia.props = { ...inertia.props, months: [{ year: 2026, month: 8, count: 1 }, { year: 2024, month: 5, count: 12 }] };
-        inertia.reload.mock.lastCall![0].onSuccess();
+        inertia.get.mock.lastCall![2].onSuccess();
     });
     expect(screen.getByRole('link', { name: '2026/8, 1 photo' }).getAttribute('aria-current')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Show earlier years' }));
@@ -76,5 +76,5 @@ test('the name of the first month asks for the months once and opens them, each 
     expect(screen.queryByRole('link')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^2026\/8/ }));
     expect(screen.getAllByRole('link')).not.toHaveLength(0);
-    expect(inertia.reload).toHaveBeenCalledTimes(1);
+    expect(inertia.get).toHaveBeenCalledTimes(1);
 });

@@ -35,7 +35,8 @@ final readonly class GroupPhotoCursor
             return null;
         }
 
-        return new self(new StreamCursor(CarbonImmutable::parse("{$month}-01")->addMonth(), 0), GroupPhotoSource::TopicComment);
+        // The start of the day once more: a clock change can skip the first midnight of a month.
+        return new self(new StreamCursor(CarbonImmutable::parse("{$month}-01")->addMonth()->startOfDay(), 0), GroupPhotoSource::TopicComment);
     }
 
     /** Where the rows of $source go on: a source that sorts later still has its own row of this second and id to show. */
