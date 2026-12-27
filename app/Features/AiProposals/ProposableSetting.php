@@ -56,7 +56,7 @@ final readonly class ProposableSetting
             SnsSettingKey::SnsName, SnsSettingKey::SnsTitle => SnsBaseSettings::class,
             SnsSettingKey::RegistrationMode => RegistrationSettings::class,
             SnsSettingKey::AllowWebPublicAge, SnsSettingKey::ProfileVisibilityPolicy => MemberPrivacySettings::class,
-            SnsSettingKey::TimelineAllowWebPublic, SnsSettingKey::TimelinePostingEnabled, SnsSettingKey::TimelineNewPostMailDefault,
+            SnsSettingKey::TimelinePostingEnabled, SnsSettingKey::TimelineNewPostMailDefault,
             SnsSettingKey::DiaryAutoTimelinePost, SnsSettingKey::GroupAutoTimelinePost => TimelineSettings::class,
             SnsSettingKey::DiaryAllowWebPublic, SnsSettingKey::DiarySearchEnabled, SnsSettingKey::DiarySearchPeriodEnabled,
             SnsSettingKey::DiarySearchPeriodDays, SnsSettingKey::DiaryNewPostMailDefault => DiarySettings::class,

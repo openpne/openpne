@@ -259,6 +259,15 @@ class ContentScreenTest extends TestCase
         $this->assertCount(2, $this->rows(ContentKind::Diaries, ['visibility' => 'nonsense']));
     }
 
+    public function test_a_timeline_post_stored_as_open_counts_as_one_for_all_members(): void
+    {
+        $open = TimelinePost::factory()->create(['visibility' => Visibility::Open]);
+        TimelinePost::factory()->create(['visibility' => Visibility::Friends]);
+
+        $rows = $this->rows(ContentKind::Timeline, ['visibility' => (string) Visibility::Members->value]);
+        $this->assertSame([[$open->id, __(Visibility::Members->label())]], array_map(fn (array $row): array => [$row['id'], $row['visibility']], $rows));
+    }
+
     public function test_a_post_leads_to_what_hangs_on_it_and_back(): void
     {
         $event = GroupEvent::factory()->create(['open_date' => '2026-08-14', 'created_at' => '2026-08-10 09:05:16']);

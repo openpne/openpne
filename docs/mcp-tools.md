@@ -1019,7 +1019,7 @@ The timeline as you see it, the newest post first: posts for all members, your f
     - `count` (integer)
     - `mine` (boolean)
     - `name` (string, may be absent): What it says or shows, for a reaction of this site's own.
-  - `visibility` (string, one of `open`, `members`, `friends`, `private`)
+  - `visibility` (string, one of `members`, `friends`, `private`)
   - `replyCount` (integer)
 - `hasOlder` (boolean)
 - `olderCursor` (string or null)
@@ -2432,7 +2432,7 @@ One timeline post and one page of the replies to it, oldest first. The id of a r
     - `count` (integer)
     - `mine` (boolean)
     - `name` (string, may be absent): What it says or shows, for a reaction of this site's own.
-  - `visibility` (string, one of `open`, `members`, `friends`, `private`)
+  - `visibility` (string, one of `members`, `friends`, `private`)
   - `replyCount` (integer)
   - `replies` (array of objects)
     - `timelinePostId` (integer)

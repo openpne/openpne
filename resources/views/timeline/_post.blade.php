@@ -34,8 +34,8 @@
         @endforeach
         @include('group-topic._files', ['images' => $post->images])
         <div class="timeline-post-control">
-            @if ($post->visibility !== \App\Support\Visibility::Members)
-                <span class="public-flag">{{ __('Visibility') }}:{{ __($post->visibility->label()) }}</span>
+            @if ($post->audience() !== \App\Support\Visibility::Members)
+                <span class="public-flag">{{ __('Visibility') }}:{{ __($post->audience()->label()) }}</span>
             @endif
         </div>
         <div class="timeline-post-control">

@@ -323,8 +323,7 @@ One that seems to need a rule of its own is a reason to look at the design again
   by chunk in `GroupNewPostFanout`.
 - **A guest is a viewer too.** Where a feature has a guest-reachable screen, `?Member`
   runs the whole way through the Query and its row-level twin, and the guest threshold is
-  `Visibility::Open` **and** the feature's web-public switch — `DiaryVisibility`
-  / `TimelineVisibility` `allowsWebPublic()`. The switch belongs in the scope and the
+  `Visibility::Open` **and** the feature's web-public switch, `DiaryVisibility::allowsWebPublic()`. The switch belongs in the scope and the
   row check, not in the controller: images and other bytes are fetched by URL through
   [`FilePolicy`](../../app/Policies/FilePolicy.php), which no page mediates, so a
   controller-only gate would leave a published URL readable after the switch went off.

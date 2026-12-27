@@ -167,7 +167,6 @@ class MemberPageTest extends TestCase
     /** The owner has every kind of row the member page lists at the widest audience it can take, and one field kept to members. */
     public function test_a_guest_gets_the_heading_and_the_fields_alone(): void
     {
-        $this->setSnsSetting(SnsSettingKey::TimelineAllowWebPublic, true);
         $owner = Member::factory()->create(['name' => 'Public Owner', 'profile_visibility' => Visibility::Open]);
         $profile = Profile::factory()->create(['is_edit_public_flag' => true, 'is_public_web' => true]);
         MemberProfile::factory()->create([
