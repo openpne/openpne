@@ -29,6 +29,9 @@ use App\Features\GroupTalk\Queries\JoinedTalkRooms;
 use App\Features\GroupTalk\Queries\LatestGroupMessage;
 use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTalk\Serializers\TalkRoomSerializer;
+use App\Features\GroupTools\GroupToolAccess;
+use App\Features\GroupTools\Serializers\GroupToolSerializer;
+use App\Features\GroupTools\ToolPlacement;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\Queries\RecentGroupTopics;
 use App\Features\GroupTopic\TopicPostAuthority;
@@ -147,29 +150,33 @@ class GroupController extends Controller
 
                 $upcoming = $openSections['calendar'] ? $calendar->next((int) $found->getKey(), CalendarWindow::ahead(self::UPCOMING_DAYS), self::UPCOMING) : null;
 
-                return Inertia::render('group/show', GroupPageSerializer::page(
-                    viewer: $viewer,
-                    group: $found,
-                    role: $role,
-                    isPending: $isPending,
-                    isTransferNominee: $isTransferNominee,
-                    transferNote: $transferNote,
-                    canManage: $canManage,
-                    canJoin: $canJoin,
-                    canLeave: $canLeave,
-                    leavingAiAccounts: $canLeave ? $this->leavingAiAccounts($found, $viewer) : [],
-                    members: $sidebarMembers,
-                    recentTopics: $topics,
-                    canPostTopic: $canPostTopic,
-                    recentEvents: $events,
-                    canPostEvent: $canPostEvent,
-                    canViewTalk: $canViewTalk,
-                    talkPreview: $preview,
-                    talkUnread: $talkUnreadCount,
-                    about: GroupSerializer::about($found, $staff),
-                    upcoming: $upcoming,
-                    eventParts: OwnEventParts::of($viewer, [...$events ?? [], ...$upcoming['events'] ?? []]),
-                ));
+                return Inertia::render('group/show', [
+                    'tools' => $openSections['tool'] ? GroupToolSerializer::rows($found, $viewer) : null,
+                    'canPlaceTool' => $openSections['tool'] && GroupToolAccess::canPlace($found, $viewer),
+                    ...GroupPageSerializer::page(
+                        viewer: $viewer,
+                        group: $found,
+                        role: $role,
+                        isPending: $isPending,
+                        isTransferNominee: $isTransferNominee,
+                        transferNote: $transferNote,
+                        canManage: $canManage,
+                        canJoin: $canJoin,
+                        canLeave: $canLeave,
+                        leavingAiAccounts: $canLeave ? $this->leavingAiAccounts($found, $viewer) : [],
+                        members: $sidebarMembers,
+                        recentTopics: $topics,
+                        canPostTopic: $canPostTopic,
+                        recentEvents: $events,
+                        canPostEvent: $canPostEvent,
+                        canViewTalk: $canViewTalk,
+                        talkPreview: $preview,
+                        talkUnread: $talkUnreadCount,
+                        about: GroupSerializer::about($found, $staff),
+                        upcoming: $upcoming,
+                        eventParts: OwnEventParts::of($viewer, [...$events ?? [], ...$upcoming['events'] ?? []]),
+                    ),
+                ]);
             },
         ]);
     }
@@ -336,6 +343,8 @@ class GroupController extends Controller
                 'policies' => self::choices(JoinPolicy::cases()),
                 'topicReadChoices' => self::choices(TopicReadAccess::cases()),
                 'topicPostChoices' => self::choices(TopicPostAuthority::cases()),
+                'toolPlacement' => $group?->tool_placement->slug(),
+                'toolPlacementChoices' => array_map(fn (ToolPlacement $case): array => ['slug' => $case->slug(), 'label' => $case->label()], ToolPlacement::cases()),
                 'canDelete' => $group !== null && Gate::allows('delete', $group),
             ]),
         ]);

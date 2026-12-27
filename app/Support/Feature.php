@@ -28,6 +28,9 @@ enum Feature: string
 
     case GroupCalendar = 'groupCalendar';
 
+    /** Programs members place in a group (docs/internals/group-tools.md). */
+    case GroupTools = 'groupTools';
+
     case Friend = 'friend';
 
     /** The MCP endpoint — not a screen, so it owns no route name and no navigation. */
@@ -59,6 +62,7 @@ enum Feature: string
             self::GroupEvent => SnsSettingKey::FeatureGroupEventEnabled,
             self::GroupTalk => SnsSettingKey::FeatureGroupTalkEnabled,
             self::GroupCalendar => SnsSettingKey::FeatureGroupCalendarEnabled,
+            self::GroupTools => SnsSettingKey::FeatureGroupToolsEnabled,
             self::Friend => SnsSettingKey::FeatureFriendEnabled,
             self::Mcp => SnsSettingKey::FeatureMcpEnabled,
             self::Reactions => SnsSettingKey::FeatureReactionsEnabled,
@@ -73,7 +77,7 @@ enum Feature: string
     public function parent(): ?self
     {
         return match ($this) {
-            self::GroupTopic, self::GroupEvent, self::GroupTalk, self::GroupCalendar => self::Group,
+            self::GroupTopic, self::GroupEvent, self::GroupTalk, self::GroupCalendar, self::GroupTools => self::Group,
             default => null,
         };
     }
@@ -128,6 +132,7 @@ enum Feature: string
             self::GroupEvent => ['group.events.'],
             self::GroupTalk => ['group.talk.'],
             self::GroupCalendar => ['group.calendar.'],
+            self::GroupTools => ['group.tools.'],
             self::Friend => ['friend.'],
             // The `/mcp` routes come from the package unnamed and carry the gate by hand (routes/ai.php);
             // the named ones are the OAuth sign-in surface.

@@ -132,6 +132,16 @@ final class AiReach
      * @var array<string, string> route name => what is missing
      */
     public const MISSING = [
+        'group.tools.index' => 'the tools placed in a group',
+        'group.tools.show' => 'a tool placed in a group',
+        'group.tools.store' => 'placing a tool, which a member\'s AI could do itself instead of by copy and paste',
+        'group.tools.update' => 'changing a tool',
+        'group.tools.restore' => 'taking back the last change of a tool',
+        'group.tools.delete' => 'deleting a tool',
+        'group.tools.records' => 'what a tool keeps, such as whose turn it is',
+        'group.tools.records.add' => 'writing in a tool',
+        'group.tools.records.change' => 'changing what a tool keeps',
+        'group.tools.records.delete' => 'deleting from what a tool keeps',
         'home.issues' => 'which days have an issue of the front page: read-front-page goes from one to the one before',
         'home.year' => 'the posts of a year, month by month: each is open to the tool of its kind',
         'home.month' => 'the issues of a month in one list',
@@ -186,6 +196,7 @@ final class AiReach
             'group.edit', 'group.delete.show', 'group.join.show', 'group.quit.show', 'group.board_search.form', 'group.board_search.topics', 'group.board_search.events',
             'group.topics.new', 'group.topics.edit', 'group.topics.delete.show', 'group.topics.comment.delete.show',
             'group.events.new', 'group.events.edit', 'group.events.delete.show', 'group.events.comment.delete.show', 'group.events.calendar',
+            'group.tools.new', 'group.tools.edit', 'tool_frame',
             'group.talk.edit', 'group.talk.delete.show', 'group.talk.messages', 'group.talk.rows', 'group.talk.mention_candidates',
             'friend.link.show', 'friend.link.compat', 'friend.unlink.show', 'friend.manage',
             'message.chat.new', 'message.chat.messages', 'message.chat.withdrawn.messages',

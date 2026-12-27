@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import type { ChromeScope } from './member-chrome.ts';
 import { placeSections } from './place-sections.ts';
 
-const allOpen = { talk: true, calendar: true, topic: true, event: true };
+const allOpen = { talk: true, calendar: true, topic: true, event: true, tool: false };
 
-const allOn = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, groupCalendar: true, friend: true, mcp: true, reactions: true, block: true, uploadFile: true, stickers: true, polls: true };
+const allOn = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, groupCalendar: true, groupTools: true, friend: true, mcp: true, reactions: true, block: true, uploadFile: true, stickers: true, polls: true };
 
 const group = (section: 'talk' | 'topic' | 'event' | 'photo' | 'members', open = allOpen): ChromeScope => ({
     kind: 'group',
@@ -32,14 +32,14 @@ test("a group's sections run top, talk, calendar, topics, events, photos, member
 });
 
 test('a board the viewer may not open is not offered, while the top and the members list always are', () => {
-    const closed = { talk: false, calendar: false, topic: false, event: false };
+    const closed = { talk: false, calendar: false, topic: false, event: false, tool: false };
 
     assert.deepEqual(
         placeSections(group('members', closed), 'community/members', allOn).map(({ key }) => key),
         ['top', 'members'],
     );
     assert.deepEqual(
-        placeSections(group('members', { talk: true, calendar: true, topic: false, event: true }), 'community/members', allOn).map(({ key }) => key),
+        placeSections(group('members', { talk: true, calendar: true, topic: false, event: true, tool: false }), 'community/members', allOn).map(({ key }) => key),
         ['top', 'talk', 'calendar', 'event', 'photo', 'members'],
     );
 });

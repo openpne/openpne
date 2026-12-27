@@ -381,7 +381,7 @@ const communityContext = (group: CommunityRef): Chrome['context'] => [
     { href: `/groups/${group.id}`, label: group.name },
 ];
 
-const CLOSED_BOARDS: GroupOpenSections = { talk: false, calendar: false, topic: false, event: false };
+const CLOSED_BOARDS: GroupOpenSections = { talk: false, calendar: false, topic: false, event: false, tool: false };
 
 /** A page that does not say which boards are open offers none of them. */
 const groupScope = (props: Record<string, unknown>, section: GroupSection): ChromeScope => {
@@ -584,6 +584,13 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
             : { form: true, context: [{ href: '/groups', label: COMMUNITIES }] };
     },
     'community/members': (props) => ({ mode: 'contextual', title: t('Members'), scope: groupScope(props, 'members') }),
+    'group/tools/index': (props) => ({ mode: 'contextual', title: t('Tools'), scope: groupScope(props, 'tool') }),
+    'group/tools/show': (props) => ({ scope: groupScope(props, 'tool') }),
+    'group/tools/form': (props) => {
+        const { group, tool } = props as unknown as { group: CommunityRef; tool: { id: number; name: string } | null };
+        const tools = [...communityContext(group)!, { href: `/groups/${group.id}/tools`, label: t('Tools') }];
+        return { form: true, context: tool === null ? tools : [...tools, { href: `/groups/${group.id}/tools/${tool.id}`, label: tool.name }] };
+    },
     'group/photos': (props) => ({ mode: 'contextual', title: t('Photos'), scope: groupScope(props, 'photo') }),
     'community/stickers': (props) => ({ mode: 'contextual', title: t('Stickers'), scope: groupScope(props, 'talk') }),
     'community/manage': (props) => ({ mode: 'contextual', title: t('Manage members'), scope: groupScope(props, 'members') }),

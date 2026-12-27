@@ -44,13 +44,15 @@ interface EditProps extends PageProps {
     policies: Choice[];
     topicReadChoices: Choice[];
     topicPostChoices: Choice[];
+    toolPlacement: string | null;
+    toolPlacementChoices: Choice[];
     canDelete: boolean;
 }
 
 export default function CommunityEdit() {
     const t = useT();
     const confirm = useConfirm();
-    const { group, categories, policies, topicReadChoices, topicPostChoices, canDelete, enabledFeatures } = usePage<EditProps>().props;
+    const { group, categories, policies, topicReadChoices, topicPostChoices, toolPlacement, toolPlacementChoices, canDelete, enabledFeatures } = usePage<EditProps>().props;
     const isEdit = group !== null;
 
     const form = useForm({
@@ -61,6 +63,7 @@ export default function CommunityEdit() {
         is_join_notification_enabled: group?.isJoinNotificationEnabled ?? true,
         topic_read_access: group?.topicReadAccess ?? topicReadChoices[0]?.slug ?? 'everyone',
         topic_post_authority: group?.topicPostAuthority ?? topicPostChoices[0]?.slug ?? 'members',
+        tool_placement: toolPlacement ?? 'members',
         image: null as File | null,
         remove_image: false,
     });
@@ -158,6 +161,18 @@ export default function CommunityEdit() {
                                 onChange={(e) => form.setData('topic_post_authority', e.target.value)}
                             >
                                 {topicPostChoices.map((choice) => (
+                                    <option key={choice.slug} value={choice.slug}>
+                                        {t(choice.label)}
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+                    )}
+
+                    {isEdit && enabledFeatures.groupTools && (
+                        <Field label={t('Who can place tools')} htmlFor="tool_placement" help={form.data.tool_placement === 'nobody' ? t('The tools already placed are put away. Nothing is deleted: they are back when you choose otherwise.') : undefined}>
+                            <Select id="tool_placement" value={form.data.tool_placement} onChange={(e) => form.setData('tool_placement', e.target.value)}>
+                                {toolPlacementChoices.map((choice) => (
                                     <option key={choice.slug} value={choice.slug}>
                                         {t(choice.label)}
                                     </option>

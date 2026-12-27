@@ -46,7 +46,7 @@ final readonly class ProposableSetting
 
     /**
      * Every key decides here. Null is for what holds or guards a way in (the mail address of the administrators, the CAPTCHA), what administrators may change of members', what
-     * AI may do on the site, a limit the host sets, HTML and CSS, and what is chosen by looking at it.
+     * AI may do on the site, whether members may place programs, a limit the host sets, HTML and CSS, and what is chosen by looking at it.
      *
      * @return class-string<Screen>|null
      */
@@ -73,7 +73,7 @@ final readonly class ProposableSetting
             SnsSettingKey::UserAgreement, SnsSettingKey::PrivacyPolicy => SitePolicySettings::class,
             SnsSettingKey::LoginMessage, SnsSettingKey::HomeNotice => LookScreen::class,
             SnsSettingKey::AdminMailAddress, SnsSettingKey::CaptchaEnabled, SnsSettingKey::RegisterWithoutEmail, SnsSettingKey::AdministratorsEditMembers,
-            SnsSettingKey::FeatureMcpEnabled, SnsSettingKey::AiAccountsEnabled, SnsSettingKey::AiAccountLimit,
+            SnsSettingKey::FeatureGroupToolsEnabled, SnsSettingKey::FeatureMcpEnabled, SnsSettingKey::AiAccountsEnabled, SnsSettingKey::AiAccountLimit,
             SnsSettingKey::MemberCapacity, SnsSettingKey::AiAccountCapacity,
             SnsSettingKey::CustomCss, SnsSettingKey::PcHtmlHead, SnsSettingKey::PcHtmlTop2, SnsSettingKey::PcHtmlTop,
             SnsSettingKey::PcHtmlBottom2, SnsSettingKey::PcHtmlBottom, SnsSettingKey::FooterBefore, SnsSettingKey::FooterAfter,

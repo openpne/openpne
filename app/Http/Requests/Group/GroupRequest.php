@@ -4,6 +4,7 @@ namespace App\Http\Requests\Group;
 
 use App\Features\Group\Data\GroupFormData;
 use App\Features\Group\JoinPolicy;
+use App\Features\GroupTools\ToolPlacement;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Http\Requests\Concerns\PostImageRules;
@@ -38,6 +39,8 @@ class GroupRequest extends FormRequest
             'register_policy' => ['required', 'string', Rule::in(array_map(static fn (JoinPolicy $p): string => $p->slug(), JoinPolicy::cases()))],
             'topic_read_access' => ['required', 'string', Rule::in(array_map(static fn (TopicReadAccess $a): string => $a->slug(), TopicReadAccess::cases()))],
             'topic_post_authority' => ['required', 'string', Rule::in(array_map(static fn (TopicPostAuthority $a): string => $a->slug(), TopicPostAuthority::cases()))],
+            // Asked by Modern alone, and only while the site has tools.
+            'tool_placement' => ['nullable', 'string', Rule::in(array_map(static fn (ToolPlacement $p): string => $p->slug(), ToolPlacement::cases()))],
             'group_category_id' => ['nullable', 'integer', 'exists:group_categories,id'],
             'is_join_notification_enabled' => ['boolean'],
             // Single top image (OpenPNE 3 CommunityFileForm); the bytes are handled in the action, not the DTO.
@@ -66,6 +69,7 @@ class GroupRequest extends FormRequest
             isJoinNotificationEnabled: $this->boolean('is_join_notification_enabled', true),
             topicReadAccess: TopicReadAccess::fromSlug($validated['topic_read_access']),
             topicPostAuthority: TopicPostAuthority::fromSlug($validated['topic_post_authority']),
+            toolPlacement: isset($validated['tool_placement']) ? ToolPlacement::fromSlug($validated['tool_placement']) : null,
         );
     }
 }

@@ -19,6 +19,8 @@ import { markedName } from '@/lib/identity-mark';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
+import { ToolRows } from './tools/tool-rows';
+import type { ListedTool } from './tools/types';
 import { Upcoming } from './calendar/upcoming';
 import type { CalendarEvent, Entry } from './calendar/types';
 import type { PersonTile, PageProps } from '@/types';
@@ -59,6 +61,8 @@ interface GroupShowProps extends PageProps {
     canViewTalk: boolean; // the talk unit is on AND the viewer may read this group's talk
     talkPreview: { body: string; author: TopicAuthor | null; createdAt: string } | null;
     talkUnread: number; // the viewer's own unread here; 0 for a non-member, who holds no cursor
+    tools: ListedTool[] | null; // null → the viewer may not use them
+    canPlaceTool: boolean;
     recentPhotos: HomePhoto[];
     about: GroupAboutData;
     upcoming: { entries: Entry[]; events: CalendarEvent[] } | null; // null → the viewer may not read the calendar
@@ -72,7 +76,7 @@ export default function GroupShow() {
     const {
         group, viewerRole, isPending, isTransferNominee, transferNote, canManage, canJoin, canLeave, leavingAiAccounts, members,
         categoryGroups, recentTopics, canPostTopic, recentEvents, canPostEvent, canViewTalk,
-        talkPreview, talkUnread, recentPhotos, about, upcoming, enabledFeatures,
+        talkPreview, talkUnread, recentPhotos, about, upcoming, tools, canPlaceTool, enabledFeatures,
     } = usePage<GroupShowProps>().props;
 
     const [asking, setAsking] = useState(false);
@@ -223,6 +227,15 @@ export default function GroupShow() {
             )}
 
             {upcoming !== null && <Upcoming group={group} today={today} canWrite={canPostEvent} entries={upcoming.entries} events={upcoming.events} />}
+
+            {tools !== null && (tools.length > 0 || canPlaceTool) && (
+                <HomeSection title={t('Tools')} icon={CONTENT_KINDS.tool.icon} viewAll={tools.length > 0 ? { label: t('View all'), href: `/groups/${group.id}/tools` } : undefined} flush>
+                    <List>
+                        <ToolRows groupId={group.id} tools={tools.slice(0, 5)} />
+                        {canPlaceTool && <AddRow href={`/groups/${group.id}/tools/new`}>{t('Place a tool')}</AddRow>}
+                    </List>
+                </HomeSection>
+            )}
 
             {recentTopics !== null && (
                 <HomeSection title={t('Recent %topics%')} icon={CONTENT_KINDS.topic.icon} viewAll={{ label: t('View all'), href: `/groups/${group.id}/topics` }} flush>

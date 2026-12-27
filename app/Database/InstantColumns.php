@@ -39,6 +39,8 @@ final class InstantColumns
         'friendships' => ['created_at'],
         'gadgets' => ['created_at', 'updated_at'],
         'group_calendar_entries' => ['created_at', 'updated_at'],
+        'group_tool_records' => ['created_at', 'updated_at'],
+        'group_tools' => ['html_changed_at', 'created_at', 'updated_at'],
         'group_categories' => ['created_at', 'updated_at'],
         'group_covers' => ['created_at', 'updated_at'],
         'group_event_comments' => ['created_at', 'updated_at', 'link_card_synced_at'],

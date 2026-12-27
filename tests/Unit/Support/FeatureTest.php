@@ -70,7 +70,7 @@ class FeatureTest extends TestCase
     {
         // Fail-open: an availability switch must not black out a module on a malformed value.
         foreach (Feature::cases() as $feature) {
-            if ($feature === Feature::UploadFile) {
+            if (in_array($feature, [Feature::GroupTools, Feature::UploadFile], true)) {
                 continue;
             }
             $key = $feature->settingKey();

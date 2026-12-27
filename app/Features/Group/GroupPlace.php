@@ -5,6 +5,7 @@ namespace App\Features\Group;
 use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\GroupTools\GroupToolAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Models\Group;
 use App\Models\Member;
@@ -16,7 +17,7 @@ use App\Support\Feature;
  */
 final class GroupPlace
 {
-    /** @return array{talk: bool, calendar: bool, topic: bool, event: bool} */
+    /** @return array{talk: bool, calendar: bool, topic: bool, event: bool, tool: bool} */
     public static function openSections(Group $group, Member $viewer): array
     {
         return [
@@ -24,10 +25,11 @@ final class GroupPlace
             'calendar' => Feature::GroupCalendar->enabled() && GroupCalendarAccess::canView($group, $viewer),
             'topic' => Feature::GroupTopic->enabled() && GroupTopicAccess::canViewBoard($group, $viewer),
             'event' => Feature::GroupEvent->enabled() && GroupEventAccess::canViewBoard($group, $viewer),
+            'tool' => Feature::GroupTools->enabled() && GroupToolAccess::canUse($group, $viewer),
         ];
     }
 
-    /** @param  array{talk: bool, calendar: bool, topic: bool, event: bool}  $open  openSections(); an entry of the calendar carries no picture */
+    /** @param  array{talk: bool, calendar: bool, topic: bool, event: bool, tool: bool}  $open  openSections(); an entry of the calendar carries no picture */
     public static function hasPhotos(array $open): bool
     {
         return $open['talk'] || $open['topic'] || $open['event'];

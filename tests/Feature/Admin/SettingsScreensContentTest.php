@@ -168,7 +168,7 @@ class SettingsScreensContentTest extends TestCase
 
         foreach (Feature::cases() as $feature) {
             $field = $fields[$feature->settingKey()->value];
-            $this->assertSame($feature !== Feature::UploadFile, $field['value'], $feature->value);
+            $this->assertSame(! in_array($feature, [Feature::GroupTools, Feature::UploadFile], true), $field['value'], $feature->value);
             $this->assertSame($feature->parent()?->settingKey()->value, $field['partOf'], $feature->value);
         }
         $this->assertSame([

@@ -10,7 +10,7 @@ const t = (key: string): ChromeLabel => ({ key });
 type Icon = ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean }>;
 
 /** A place's top stands in no section: it names the place in its own hero, not in the header. */
-export type GroupSection = 'talk' | 'calendar' | 'topic' | 'event' | 'photo' | 'members';
+export type GroupSection = 'talk' | 'calendar' | 'topic' | 'event' | 'tool' | 'photo' | 'members';
 
 /** A conversation with a member stands in none of their sections, so its scope carries null. */
 export type MemberSection = 'diary' | 'timeline' | 'groups' | 'friends';
@@ -21,6 +21,7 @@ export interface GroupOpenSections {
     calendar: boolean;
     topic: boolean;
     event: boolean;
+    tool: boolean;
 }
 
 interface PlaceSectionEntry<K extends string> {
@@ -42,6 +43,7 @@ const GROUP_SECTIONS: PlaceSectionEntry<GroupSection>[] = [
     { key: 'calendar', icon: CONTENT_KINDS.calendar.icon, label: t('Calendar'), href: (id) => `/groups/${id}/calendar`, index: 'group/calendar/index' },
     { key: 'topic', icon: CONTENT_KINDS.topic.icon, label: t('%Topics%'), href: (id) => `/groups/${id}/topics`, index: 'group/topic/index' },
     { key: 'event', icon: CONTENT_KINDS.event.icon, label: t('Events'), href: (id) => `/groups/${id}/events`, index: 'group/event/index' },
+    { key: 'tool', icon: CONTENT_KINDS.tool.icon, label: t('Tools'), href: (id) => `/groups/${id}/tools`, index: 'group/tools/index' },
     { key: 'photo', icon: CONTENT_KINDS.photo.icon, label: t('Photos'), href: (id) => `/groups/${id}/photos`, index: 'group/photos' },
     { key: 'members', icon: CONTENT_KINDS.member.icon, label: t('Members'), href: (id) => `/groups/${id}/members`, index: 'community/members' },
 ];

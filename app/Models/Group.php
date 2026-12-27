@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Features\Group\GroupRole;
 use App\Features\Group\JoinPolicy;
+use App\Features\GroupTools\ToolPlacement;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Concerns\StoresTimesInUtc;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['name', 'description', 'register_policy', 'topic_read_access', 'topic_post_authority', 'group_category_id', 'file_id', 'is_default', 'is_join_notification_enabled'])]
+#[Fillable(['name', 'description', 'register_policy', 'topic_read_access', 'topic_post_authority', 'tool_placement', 'group_category_id', 'file_id', 'is_default', 'is_join_notification_enabled'])]
 #[Hidden(['pending_admin_note'])]
 class Group extends Model
 {
@@ -26,12 +27,16 @@ class Group extends Model
 
     use StoresTimesInUtc;
 
+    /** A group just made has not read the column's default. */
+    protected $attributes = ['tool_placement' => 1];
+
     protected function casts(): array
     {
         return [
             'register_policy' => JoinPolicy::class,
             'topic_read_access' => TopicReadAccess::class,
             'topic_post_authority' => TopicPostAuthority::class,
+            'tool_placement' => ToolPlacement::class,
             'is_default' => 'boolean',
             'is_join_notification_enabled' => 'boolean',
         ];
@@ -72,6 +77,12 @@ class Group extends Model
     public function calendarEntries(): HasMany
     {
         return $this->hasMany(GroupCalendarEntry::class);
+    }
+
+    /** @return HasMany<GroupTool, $this> */
+    public function tools(): HasMany
+    {
+        return $this->hasMany(GroupTool::class);
     }
 
     /** @return HasMany<GroupEvent, $this> */

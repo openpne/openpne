@@ -45,7 +45,7 @@ class GuestBounceSweepTest extends TestCase
     private const SITE_PUBLIC = [
         'policy.terms', 'policy.privacy', 'webmanifest', 'altcha.challenge', 'app_icon',
         'site_icon', 'favicon.svg', 'favicon.ico',
-        'design.customizing_css', 'banner.image', 'file.public', 'locale.switch',
+        'design.customizing_css', 'banner.image', 'file.public', 'locale.switch', 'tool_frame',
     ];
 
     /** Tried in order against each parameter's `where` pattern; the first match stands in for it. */

@@ -54,6 +54,7 @@ class UpdateGroup
                 'is_join_notification_enabled' => $data->isJoinNotificationEnabled,
                 'topic_read_access' => $data->topicReadAccess,
                 'topic_post_authority' => $data->topicPostAuthority,
+                ...($data->toolPlacement === null ? [] : ['tool_placement' => $data->toolPlacement]),
             ]);
 
             // A new upload wins over a remove flag.

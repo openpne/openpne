@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Admin\Look\LookScreen;
+use App\Features\GroupTools\ToolFrameController;
 use App\Support\ScriptPolicy;
 use Closure;
 use Illuminate\Http\Request;
@@ -21,8 +22,8 @@ class SecurityHeaders
         $headers = $response->headers;
 
         $headers->set('X-Content-Type-Options', 'nosniff');
-        // The look editor alone frames a page of the site: its own preview, which only an administrator can open.
-        $preview = $request->is(LookScreen::PREVIEW_PATH);
+        // The look editor frames its own preview, which only an administrator can open, and a group's tool runs in a page that holds nothing.
+        $preview = $request->is(LookScreen::PREVIEW_PATH, ToolFrameController::PATH);
         $headers->set('X-Frame-Options', $preview ? 'SAMEORIGIN' : 'DENY');
 
         // No feature needs the camera, microphone, or geolocation; deny them outright.

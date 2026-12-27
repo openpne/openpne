@@ -93,6 +93,7 @@ test('the category is submitted under the key the server validates', () => {
             'name',
             'register_policy',
             'remove_image',
+            'tool_placement',
             'topic_post_authority',
             'topic_read_access',
         ].sort(),

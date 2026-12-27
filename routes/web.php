@@ -53,6 +53,8 @@ use App\Features\GroupEvent\GroupEventReactionController;
 use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTalk\GroupTalkReactionController;
 use App\Features\GroupTalk\GroupTalkSearchController;
+use App\Features\GroupTools\GroupToolController;
+use App\Features\GroupTools\ToolFrameController;
 use App\Features\GroupTopic\GroupBoardSearchController;
 use App\Features\GroupTopic\GroupTopicCommentController;
 use App\Features\GroupTopic\GroupTopicController;
@@ -478,6 +480,10 @@ Route::get('/favicon.ico', [SiteIconController::class, 'ico'])->name('favicon.ic
 Route::get('/.well-known/security.txt', SecurityTxtController::class)
     ->withoutMiddleware('web')
     ->name('security_txt');
+
+Route::get('/'.ToolFrameController::PATH, ToolFrameController::class)
+    ->withoutMiddleware('web')
+    ->name('tool_frame');
 
 // OpenPNE 3 /cache/css/customizing.css, served from the database rather than a written cache file.
 Route::get('/cache/css/customizing.css', [CustomizingCssController::class, 'show'])->name('design.customizing_css');
@@ -1268,6 +1274,22 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/groups/{group}/talk/messages/{message}/reactions', 'index')
             ->whereNumber(['group', 'message'])->middleware('throttle:reaction-read')->name('group.talk.reactions.index');
     });
+
+    Route::middleware(EnsureFeatureEnabled::class.':groupTools')->controller(GroupToolController::class)->prefix('/groups/{group}/tools')->name('group.tools.')
+        ->whereNumber(['group', 'tool', 'record'])->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/new', 'create')->name('new');
+            Route::post('/', 'store')->middleware('throttle:posting')->name('store');
+            Route::get('/{tool}', 'show')->name('show');
+            Route::get('/{tool}/edit', 'edit')->name('edit');
+            Route::post('/{tool}/edit', 'update')->middleware('throttle:posting')->name('update');
+            Route::post('/{tool}/restore', 'restore')->middleware('throttle:posting')->name('restore');
+            Route::post('/{tool}/delete', 'delete')->name('delete');
+            Route::get('/{tool}/records', 'records')->middleware('throttle:reaction-read')->name('records');
+            Route::post('/{tool}/records', 'addRecord')->middleware('throttle:reaction')->name('records.add');
+            Route::post('/{tool}/records/{record}', 'changeRecord')->middleware('throttle:reaction')->name('records.change');
+            Route::post('/{tool}/records/{record}/delete', 'deleteRecord')->middleware('throttle:reaction')->name('records.delete');
+        });
 
     Route::middleware(EnsureFeatureEnabled::class.':groupCalendar')->controller(GroupCalendarController::class)->group(function () {
         Route::get('/calendar', 'mine')->name('group.calendar.mine');

@@ -92,6 +92,7 @@ class InertiaSharedPropsTest extends TestCase
     public function test_shared_props_carry_every_feature_unit_at_its_fresh_install_default(): void
     {
         $expected = array_fill_keys(array_column(Feature::cases(), 'value'), true);
+        $expected[Feature::GroupTools->value] = false;
         $expected[Feature::UploadFile->value] = false;
 
         $this->actingAs(Member::factory()->create())

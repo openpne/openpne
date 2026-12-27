@@ -18,7 +18,7 @@ class FeatureStateTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_with_no_rows_every_unit_but_the_upload_box_runs(): void
+    public function test_with_no_rows_every_unit_but_the_opt_in_ones_runs(): void
     {
         // Migrations write no feature rows, on a running site or for the OpenPNE 3 upgrade; only openpne:install does.
         $this->assertSame(
@@ -27,7 +27,7 @@ class FeatureStateTest extends TestCase
         );
 
         foreach (Feature::cases() as $feature) {
-            $this->assertSame($feature !== Feature::UploadFile, $feature->enabled(), "{$feature->value} with no row");
+            $this->assertSame(! in_array($feature, [Feature::GroupTools, Feature::UploadFile], true), $feature->enabled(), "{$feature->value} with no row");
         }
     }
 
@@ -43,6 +43,7 @@ class FeatureStateTest extends TestCase
     public function test_no_unit_depends_on_the_surface_mode(): void
     {
         $this->setSnsSetting(Feature::GroupTalk->settingKey(), true);
+        $this->setSnsSetting(Feature::GroupTools->settingKey(), true);
         $this->setSnsSetting(Feature::UploadFile->settingKey(), true);
 
         foreach (['classic_only', 'modern_only'] as $mode) {
@@ -89,6 +90,7 @@ class FeatureStateTest extends TestCase
             'groupEvent' => false,
             'groupTalk' => false,
             'groupCalendar' => false,
+            'groupTools' => false,
             'friend' => true,
             'mcp' => true,
             'reactions' => true,

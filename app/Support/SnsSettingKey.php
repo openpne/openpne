@@ -132,6 +132,9 @@ enum SnsSettingKey: string
 
     case FeatureGroupCalendarEnabled = 'feature_group_calendar_enabled';
 
+    /** Off until an administrator switches it on: it lets members run programs in each other's browsers, sandboxed as they are. */
+    case FeatureGroupToolsEnabled = 'feature_group_tools_enabled';
+
     /** Upgrades from sns_config `enable_friend_link` through its own step, which writes only a disabled row. */
     case FeatureFriendEnabled = 'feature_friend_enabled';
 
@@ -270,7 +273,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureGroupToolsEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
             self::StickerWords, self::StickerLooks => SettingGroup::Stickers,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled => SettingGroup::LinkCard,
             self::AiAccountsEnabled, self::AiAccountLimit => SettingGroup::Ai,
@@ -339,7 +342,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled => null,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureGroupToolsEnabled, self::FeatureUploadFileEnabled => null,
             self::StickerWords, self::StickerLooks => null,
             self::AiAccountsEnabled, self::AiAccountLimit, self::AdministratorsEditMembers => null,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
@@ -487,7 +490,7 @@ enum SnsSettingKey: string
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
             self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled => true,
-            self::FeatureUploadFileEnabled => false,
+            self::FeatureGroupToolsEnabled, self::FeatureUploadFileEnabled => false,
             self::StickerWords => WordSticker::shippedWords(),
             self::StickerLooks => StickerLook::values(),
             // Unbranded until an administrator sets it: the Modern shell keeps its built-in color and
@@ -529,7 +532,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureGroupToolsEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => (bool) $value,
@@ -558,7 +561,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureGroupToolsEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => $value ? '1' : '0',
@@ -599,7 +602,7 @@ enum SnsSettingKey: string
             // and an absent row already returned the default above.
             self::AllowWebPublicAge, self::DiaryAllowWebPublic,
             // Fail closed, like the other opt-in switches: only an explicit '1' turns it on.
-            self::RegisterWithoutEmail, self::LinkCardEnabled, self::AiAccountsEnabled, self::FeatureUploadFileEnabled, self::AdministratorsEditMembers,
+            self::RegisterWithoutEmail, self::LinkCardEnabled, self::AiAccountsEnabled, self::FeatureGroupToolsEnabled, self::FeatureUploadFileEnabled, self::AdministratorsEditMembers,
             self::GroupTopicCommentReply, self::GroupEventCommentReply => $value === '1',
             // A non-numeric stored value is corruption and reads as the shipped cap; a negative one
             // clamps to 0 rather than inverting the comparison it feeds.
@@ -688,6 +691,7 @@ enum SnsSettingKey: string
             self::FeatureGroupCalendarEnabled => __('Calendar'),
             self::StickerWords => __('Words offered for a sticker'),
             self::StickerLooks => __('Looks offered for a sticker'),
+            self::FeatureGroupToolsEnabled => __('Tools'),
             self::FeatureUploadFileEnabled => __('File upload'),
             self::BrandColor => __('Site color'),
             self::BrandLogoFile => __('Square logo'),
@@ -734,7 +738,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureStickersEnabled, self::FeaturePollsEnabled, self::FeatureGroupCalendarEnabled, self::FeatureGroupToolsEnabled, self::FeatureUploadFileEnabled,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
             self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice, self::HomeBlocks, self::ModernMenu, self::SiteLook,

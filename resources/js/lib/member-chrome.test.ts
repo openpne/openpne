@@ -24,7 +24,7 @@ const allOn: Record<FeatureKey, boolean> = {
     group: true,
     groupTopic: true,
     groupEvent: true,
-    groupTalk: true, groupCalendar: true,
+    groupTalk: true, groupCalendar: true, groupTools: true,
     friend: true,
     mcp: true,
     reactions: true,
@@ -295,7 +295,7 @@ test('a page that does not say which boards are open offers none of them', () =>
     const scope = chrome('community/members', { group: cyclists }).scope;
 
     assert.equal(scope?.kind, 'group');
-    assert.deepEqual(scope?.kind === 'group' ? scope.open : null, { talk: false, calendar: false, topic: false, event: false });
+    assert.deepEqual(scope?.kind === 'group' ? scope.open : null, { talk: false, calendar: false, topic: false, event: false, tool: false });
 });
 
 test("another member's list is scoped to that member", () => {

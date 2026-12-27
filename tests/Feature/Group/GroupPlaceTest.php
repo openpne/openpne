@@ -18,9 +18,9 @@ class GroupPlaceTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ALL_OPEN = ['talk' => true, 'calendar' => true, 'topic' => true, 'event' => true];
+    private const ALL_OPEN = ['talk' => true, 'calendar' => true, 'topic' => true, 'event' => true, 'tool' => false];
 
-    private const ALL_CLOSED = ['talk' => false, 'calendar' => false, 'topic' => false, 'event' => false];
+    private const ALL_CLOSED = ['talk' => false, 'calendar' => false, 'topic' => false, 'event' => false, 'tool' => false];
 
     protected function setUp(): void
     {

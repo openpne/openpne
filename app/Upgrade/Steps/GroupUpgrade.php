@@ -43,11 +43,12 @@ class GroupUpgrade extends UpgradeStep
 
     /**
      * The talk's reaction counter is issued at run time (docs/internals/group-talk.md, "The version is the second watermark").
+     * Who may place tools is new here, so the default stands.
      * A transfer's note has no OpenPNE 3 column: OpenPNE 3 sent it as a letter, which migrates with the direct messages.
      */
     public function targetDefaults(): array
     {
-        return ['talk_reaction_seq', 'pending_admin_note'];
+        return ['talk_reaction_seq', 'pending_admin_note', 'tool_placement'];
     }
 
     public function audiences(): array

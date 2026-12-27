@@ -70,6 +70,13 @@ class WriteThrottleRoutesTest extends TestCase
             'group.members.transfer' => ['group.members.transfer', 'throttle:group-join'],
             'group.members.transfer.cancel' => ['group.members.transfer.cancel', 'throttle:group-join'],
             'member.config.ai.groups.cancel' => ['member.config.ai.groups.cancel', 'throttle:group-join'],
+            'group.tools.store' => ['group.tools.store', 'throttle:posting'],
+            'group.tools.update' => ['group.tools.update', 'throttle:posting'],
+            'group.tools.restore' => ['group.tools.restore', 'throttle:posting'],
+            'group.tools.records' => ['group.tools.records', 'throttle:reaction-read'],
+            'group.tools.records.add' => ['group.tools.records.add', 'throttle:reaction'],
+            'group.tools.records.change' => ['group.tools.records.change', 'throttle:reaction'],
+            'group.tools.records.delete' => ['group.tools.records.delete', 'throttle:reaction'],
             'group.talk.reactions.store' => ['group.talk.reactions.store', 'throttle:reaction'],
             'group.talk.reactions.delete' => ['group.talk.reactions.delete', 'throttle:reaction'],
             'linkCard.visibility' => ['linkCard.visibility', 'throttle:reaction'],
@@ -126,11 +133,11 @@ class WriteThrottleRoutesTest extends TestCase
         $this->assertContains($throttle, $route->gatherMiddleware(), "route [{$name}] lost [{$throttle}]");
     }
 
-    public function test_every_reactor_list_route_carries_the_read_limiter(): void
+    public function test_every_list_read_again_and_again_carries_the_read_limiter(): void
     {
         $listed = [];
         foreach (Route::getRoutes() as $route) {
-            if (preg_match('/(ReactionController@(index|indexComment)|PollController@voters)$/', $route->getActionName()) === 1) {
+            if (preg_match('/(ReactionController@(index|indexComment)|PollController@voters|GroupToolController@records)$/', $route->getActionName()) === 1) {
                 $listed[] = $route->getName();
                 $this->assertContains('throttle:reaction-read', $route->gatherMiddleware(), "reactor list route [{$route->getName()}] carries no read limiter");
             }
