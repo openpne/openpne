@@ -51,7 +51,7 @@ export function WeekTable({ weeks, month, label, items, selected, today, onSelec
                                 const here = onDay(items, day);
                                 const hidden = rows.slice(LINES).filter((row) => row[at] !== null).length;
                                 const out = month === null ? day < today : day.slice(0, 7) !== month;
-                                const name = [when.day(day), day === today && t('Today'), ...(here.length === 0 ? [t('Nothing planned')] : here.map((item) => [item.time, item.title, item.part === 'in' && t('(taking part)'), item.part === 'waiting' && t('(waiting list)')].filter(Boolean).join(' ')))];
+                                const name = [when.day(day), day === today && t('Today'), ...(here.length === 0 ? [t('Nothing planned')] : here.map((item) => [item.time, item.title, item.part === 'in' && t('(taking part)'), item.part === 'waiting' && t('(waiting list)'), item.groupId === null && t('(only you)')].filter(Boolean).join(' ')))];
 
                                 return (
                                     // The height lets the button fill the cell.
@@ -108,7 +108,9 @@ function Bar({ item, week, at, faded }: { item: Item | null; week: string[]; at:
         <span
             className={cn(
                 'relative mb-0.5 block h-4 text-left text-2xs leading-4 whitespace-nowrap sm:h-5 sm:text-xs sm:leading-5',
-                item.eventId === null ? 'bg-secondary' : 'bg-tint/20',
+                item.groupId === null ? 'border-y border-muted-foreground/60 leading-3.5 sm:leading-4.5' : item.eventId === null ? 'bg-secondary' : 'bg-tint/20',
+                item.groupId === null && first && 'border-l',
+                item.groupId === null && item.end === week[at] && 'border-r',
                 faded && 'text-muted-foreground',
                 first && 'ml-0.5 rounded-l-sm',
                 item.end === week[at] && 'mr-0.5 rounded-r-sm',

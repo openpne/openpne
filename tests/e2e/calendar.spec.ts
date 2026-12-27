@@ -97,3 +97,36 @@ test('an entry comes back every week, and one of its days is taken out and anoth
     await move('2027-08-05', '2027-10-07');
     await expect(page.locator('[data-day="2027-10-07"]')).toHaveAttribute('aria-pressed', 'true');
 });
+
+test("a member's own entry stands beside the group's and the others do not see it", async ({ newMember }) => {
+    const { page, ...iris } = await newMember('Iris');
+    const { page: theirs, ...paul } = await newMember('Paul');
+    newGroup('Garden club', iris, paul);
+
+    await page.goto('/calendar?day=2027-06-02');
+    const line = page.getByRole('textbox', { name: /What is planned/ });
+    const add = page.getByRole('button', { name: 'Add', exact: true });
+    await line.fill('10:00 Dentist');
+    await add.click();
+    // Nothing is taken for granted: where it goes is asked for.
+    await expect(page.getByRole('alert')).toHaveText('Choose the calendar to add it to.');
+    await page.getByLabel('Add it to').selectOption('An entry only you see');
+    await add.click();
+    await expect(page.getByRole('status').getByText(/Added "Dentist"/)).toBeVisible();
+    await page.getByLabel('Add it to').selectOption('Garden club');
+    await line.fill('15:00 Weeding');
+    await add.click();
+    await expect(page.getByRole('status').getByText(/Added "Weeding"/)).toBeVisible();
+
+    await page.getByRole('listitem').getByRole('button', { name: /Dentist/ }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Only you see this entry.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Edit' }).click();
+    await dialog.getByLabel('What is planned').fill('Dentist and shopping');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('listitem').getByText('Dentist and shopping')).toBeVisible();
+
+    await theirs.goto('/calendar?day=2027-06-02');
+    await expect(theirs.getByRole('listitem').getByText('Weeding')).toBeVisible();
+    await expect(theirs.getByText('Dentist')).toHaveCount(0);
+});

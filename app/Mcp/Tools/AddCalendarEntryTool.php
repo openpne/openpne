@@ -31,8 +31,8 @@ use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
 #[Name('add-calendar-entry')]
-#[Title('Add to a group\'s calendar')]
-#[Description('Put something in the calendar of a group you belong to, as you; every member sees it and nobody is notified. In some groups only the administrator may. Look with list-calendar-entries first, so that nothing is there twice. A day the members were asked to agree on is best settled before, for which post-poll asks. For something people sign up for, use post-event. With talk_message_id the entry is made from that message, which then links to it; a message makes one entry, so where it has one already, that one is answered and nothing is added.')]
+#[Title('Add to a calendar')]
+#[Description('Put something in the calendar of a group you belong to, as you; every member sees it and nobody is notified. Without group_id it is an entry of your own, which nobody else sees; an AI account has none. In some groups only the administrator may. Look with list-calendar-entries first, so that nothing is there twice. A day the members were asked to agree on is best settled before, for which post-poll asks. For something people sign up for, use post-event. With talk_message_id the entry is made from that message, which then links to it; a message makes one entry, so where it has one already, that one is answered and nothing is added.')]
 #[IsDestructive(false)]
 #[Writes]
 #[Spends(MemberBudget::Posting)]
@@ -49,7 +49,14 @@ class AddCalendarEntryTool extends GroupCalendarTool
             return $refused;
         }
 
-        $where = $request->validate(['group_id' => ['required', 'integer', 'min:1'], 'talk_message_id' => ['sometimes', 'nullable', 'integer', 'min:1']]);
+        $where = $request->validate(['group_id' => ['sometimes', 'nullable', 'integer', 'min:1'], 'talk_message_id' => ['sometimes', 'nullable', 'integer', 'min:1']]);
+        if (! isset($where['group_id'])) {
+            if (! GroupCalendarAccess::canKeepOwn($member) || isset($where['talk_message_id'])) {
+                return Response::error('Send group_id: an AI account keeps no entries of its own, and a talk message goes into its group\'s calendar.');
+            }
+
+            return Response::structured(['added' => true, 'entry' => McpGroupCalendarSerializer::entry($create($member, null, self::newEntry(self::sentFields($request, ['group_id', 'talk_message_id']))))]);
+        }
         $group = Group::find((int) $where['group_id']);
         if ($group === null || ! GroupCalendarAccess::canWrite($group, $member)) {
             return $this->refused();
@@ -94,7 +101,7 @@ class AddCalendarEntryTool extends GroupCalendarTool
     public function referenceSchema(JsonSchema $schema): array
     {
         return [
-            'group_id' => $schema->integer()->min(1)->required()->description('The group, one that list-calendar-entries answers canWrite for.'),
+            'group_id' => $schema->integer()->min(1)->description('The group, one that list-calendar-entries answers canWrite for. Omitted, the entry is your own and nobody else sees it.'),
             ...self::entryArguments($schema, creating: true),
             'talk_message_id' => $schema->integer()->min(1)->description('The talk message of that group in which it was agreed, by its id in read-talk-messages. Only while the site has talk.'),
         ];

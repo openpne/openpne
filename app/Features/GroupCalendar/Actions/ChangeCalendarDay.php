@@ -28,7 +28,7 @@ class ChangeCalendarDay
      */
     public function __invoke(Member $actor, GroupCalendarEntry $entry, Carbon $day, CalendarEntryData|Closure $data): ?GroupCalendarEntry
     {
-        if (! GroupCalendarAccess::canWrite($entry->group, $actor)) {
+        if (! GroupCalendarAccess::canChangeEntry($entry, $actor)) {
             throw new AuthorizationException;
         }
 
@@ -39,7 +39,7 @@ class ChangeCalendarDay
             }
             // Unlike a skip, a second one is refused: it would put the day there twice.
             if ($now->repeats === null || $now->daysWithin($day, $day) === []) {
-                throw ValidationException::withMessages(['title' => __('This day is no longer among the repeats. Someone may have changed it.')]);
+                throw ValidationException::withMessages(['title' => $now->group_id === null ? __('This day is no longer among the repeats.') : __('This day is no longer among the repeats. Someone may have changed it.')]);
             }
 
             $own = $now->asOnceOn($day)->syncOriginal();

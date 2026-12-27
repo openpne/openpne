@@ -17,7 +17,7 @@ import { CommunityRow } from '../community/community-row';
 import type { CommunitySummary, MemberRef } from '../community/types';
 import { DiaryRow } from '../diary/diary-row';
 import type { DiarySummary } from '../diary/types';
-import type { Repeat } from '../group/calendar/types';
+import { calendarPath, type Repeat } from '../group/calendar/types';
 import { useWhen } from '../group/calendar/when';
 import { TimelineFeedList } from '../timeline/feed-list';
 import { timelineReactionEndpoints } from '../timeline/reactions';
@@ -49,7 +49,8 @@ interface FoundCalendarEntry {
     repeats: Repeat | null;
     place: string | null;
     excerpt: string | null; // of the note
-    group: { id: number; name: string; imageUrl: string | null };
+    group: { id: number; name: string; imageUrl: string | null } | null; // null → the viewer's own
+    author: MemberRef | null; // the viewer, on their own
 }
 
 type Results =
@@ -143,12 +144,13 @@ function RowList({ children }: { children: ReactNode }) {
 }
 
 function CalendarRow({ entry }: { entry: FoundCalendarEntry }) {
+    const t = useT();
     const when = useWhen();
 
     return (
         <EntryRow
-            href={`/groups/${entry.group.id}/calendar?day=${entry.day}`}
-            group={entry.group}
+            href={`${calendarPath(entry.group?.id ?? null)}?day=${entry.day}`}
+            {...(entry.group === null ? { author: entry.author, bylineNote: t('Only you') } : { group: entry.group })}
             content={entry.title}
             excerpt={[entry.place, entry.excerpt].filter(Boolean).join(' ')}
             date={
@@ -158,7 +160,8 @@ function CalendarRow({ entry }: { entry: FoundCalendarEntry }) {
                     {entry.repeats !== null && ` (${when.rhythm(entry.repeats, entry.start)})`}
                 </>
             }
-            metaBelowOnPhone
+            // Whose it is has no other place on a phone.
+            metaBelowOnPhone={entry.group !== null}
         />
     );
 }

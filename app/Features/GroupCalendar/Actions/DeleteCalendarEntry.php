@@ -15,7 +15,7 @@ class DeleteCalendarEntry
     /** @return GroupCalendarEntry|null as it was when it went, or null where it was gone before */
     public function __invoke(Member $actor, GroupCalendarEntry $entry): ?GroupCalendarEntry
     {
-        if (! GroupCalendarAccess::canWrite($entry->group, $actor)) {
+        if (! GroupCalendarAccess::canChangeEntry($entry, $actor)) {
             throw new AuthorizationException;
         }
 

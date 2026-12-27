@@ -15,6 +15,17 @@ an event moved to another day moves here. It opens its own page and is changed t
 off, the entries stand alone. An event the reader takes part in or waits for is marked, here and in the lists of events
 ([`OwnEventParts`](../../app/Features/GroupEvent/OwnEventParts.php)); an entry has no roster, so it never is.
 
+## A member's own
+
+An entry may be one member's own and no group's: `owner_id` says whose, and `group_id` is null. It stands on `/calendar` beside
+the entries and events of the groups, so that a member sees what falls on the same day, and **nobody else sees it**: another member is answered as if it
+were not there. The group's own calendar leaves it out for its member too, who would otherwise take it for something the others see.
+It has no wider setting: what others should know goes into a group's calendar. A member of no group has a calendar all the same.
+
+It is written at `/calendar` ([`OwnCalendarController`](../../app/Features/GroupCalendar/OwnCalendarController.php)) through the same Actions as a group's, so repeats and single days work alike
+(`GroupCalendarAccess::canChangeEntry()`). It cannot be moved between the member and a group, and it goes when the member withdraws. An AI account keeps none: nobody opens its calendar.
+It hangs on the calendar unit, so a site without groups has none.
+
 ## It belongs to the group
 
 Who may read the events of a group reads its calendar, and who may post an event writes in it
@@ -43,8 +54,8 @@ and 500 events are read, and the page says when some are missing.
 
 An entry just added, or moved by an edit, is shown: its day is opened, and where the weeks shown do not reach it the page
 turns to its month, unless the member has gone on to another day or line meanwhile. A repeat is followed only to its nearest day shown. A press on a day scrolls the day's list into view, as it stands under the table.
-On the calendar of every group the member picks the group an entry goes to, with none chosen beforehand: a family's plan would
-otherwise go to a club unseen. A link beside the line begins an event on the open day (`?open_date=` of its form), for a plan that needs people to sign up.
+On the calendar of every group the member picks where an entry goes, a group or their own, with none chosen beforehand: a family's plan would
+otherwise go to a club unseen, or stay with the member who thinks it shared. A link beside the line begins an event on the open day (`?open_date=` of its form), for a plan that needs people to sign up.
 
 An entry of any week is found by the [search](search.md), which opens the calendar on its day.
 

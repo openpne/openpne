@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { MapPin } from 'lucide-react';
+import { Lock, MapPin } from 'lucide-react';
 import { OwnPartMark } from '@/components/own-part-mark';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
@@ -36,6 +36,12 @@ export function ItemRow({ item, day, groupName, onOpen }: { item: Item; day: str
                         </span>
                     )}
                     <OwnPartMark part={item.part} />
+                    {item.groupId === null && (
+                        <span className="inline-flex items-center gap-1">
+                            <Lock className="size-3.5" aria-hidden />
+                            {t('Only you')}
+                        </span>
+                    )}
                     {facts.map((fact) => (
                         <span key={String(fact)} className="wrap-anywhere">
                             {fact}

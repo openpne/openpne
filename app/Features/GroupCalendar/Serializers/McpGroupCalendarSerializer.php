@@ -86,7 +86,7 @@ final class McpGroupCalendarSerializer
     {
         return [
             'entryId' => (int) $entry->getKey(),
-            'groupId' => (int) $entry->group_id,
+            'groupId' => $entry->group_id === null ? null : (int) $entry->group_id,
             'title' => $entry->title,
             'date' => $entry->start_date->format('Y-m-d'),
             'endDate' => $entry->end_date->format('Y-m-d'),
@@ -152,7 +152,7 @@ final class McpGroupCalendarSerializer
     {
         return [
             'entryId' => $schema->integer()->required(),
-            'groupId' => $schema->integer()->required(),
+            'groupId' => $schema->integer()->nullable()->required()->description('Null for an entry of your own, which nobody else sees.'),
             'title' => $schema->string()->required(),
             'date' => $schema->string()->required()->description('Its day, or the first of several; of an entry that repeats, those of its first time.'),
             'endDate' => $schema->string()->required(),

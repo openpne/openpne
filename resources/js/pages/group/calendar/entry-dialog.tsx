@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { MapPin, Plus, X } from 'lucide-react';
+import { Lock, MapPin, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useConfirm } from '@/components/confirm-dialog';
@@ -18,10 +18,10 @@ import { markedName } from '@/lib/identity-mark';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { addDays, daysBetween } from './days';
 import { isOvernight, isWritten, moveStart, wholeDays, withTimes } from './span';
-import type { Entry, EntryDraft, Repeat } from './types';
+import { calendarPath, type Entry, type EntryDraft, type Place, type Repeat } from './types';
 import { useWhen } from './when';
 
-export type Shown = { kind: 'entry'; entry: Entry; day: string } | { kind: 'new'; draft: EntryDraft; groupId: number; /** Said where the page is not of one group. */ groupName: string | null; onAdded: (day: string) => void } | FromMessage;
+export type Shown = { kind: 'entry'; entry: Entry; day: string } | { kind: 'new'; draft: EntryDraft; groupId: Place; /** Said where the page is not of one group. */ groupName: string | null; onAdded: (day: string) => void } | FromMessage;
 
 /** A talk message being put in the calendar: `onSave` rejects with SendFailed when the server refuses. */
 interface FromMessage {
@@ -40,7 +40,7 @@ type Editing = { id: number; day: string | null };
 interface Props {
     shown: Shown | null;
     groupName: (id: number) => string;
-    canWrite: (groupId: number) => boolean;
+    canWrite: (place: Place) => boolean;
     /** An edit put the entry on another day. */
     onMoved?: (entry: Moved | undefined, start: string) => void;
     onClose: () => void;
@@ -69,14 +69,14 @@ export function EntryDialog({ shown, groupName, canWrite, onMoved, onClose }: Pr
                     (shown.kind !== 'entry' || editing?.id === shown.entry.id ? (
                         <EntryForm shown={shown} onlyDay={editing?.day ?? null} onUnsaved={setUnsaved} onMoved={onMoved} onDone={close} />
                     ) : (
-                        <EntryFacts entry={shown.entry} day={shown.day} groupName={groupName(shown.entry.groupId)} canWrite={canWrite(shown.entry.groupId)} onEdit={(day) => setEditing({ id: shown.entry.id, day })} onDone={close} />
+                        <EntryFacts entry={shown.entry} day={shown.day} groupName={shown.entry.groupId === null ? null : groupName(shown.entry.groupId)} canWrite={canWrite(shown.entry.groupId)} onEdit={(day) => setEditing({ id: shown.entry.id, day })} onDone={close} />
                     ))}
             </DialogContent>
         </Dialog>
     );
 }
 
-function EntryFacts({ entry, day, groupName, canWrite, onEdit, onDone }: { entry: Entry; day: string; groupName: string; canWrite: boolean; onEdit: (day: string | null) => void; onDone: () => void }) {
+function EntryFacts({ entry, day, groupName, canWrite, onEdit, onDone }: { entry: Entry; day: string; groupName: string | null; canWrite: boolean; onEdit: (day: string | null) => void; onDone: () => void }) {
     const t = useT();
     const when = useWhen();
     const confirm = useConfirm();
@@ -84,12 +84,12 @@ function EntryFacts({ entry, day, groupName, canWrite, onEdit, onDone }: { entry
 
     const destroy = async () => {
         if (await confirm({ title: entry.repeats === null ? t('Delete this entry?') : t('Delete this entry on every day it repeats on?'), description: entry.title, confirmLabel: t('Delete'), danger: true })) {
-            router.post(`/groups/${entry.groupId}/calendar/${entry.id}/delete`, {}, { preserveScroll: true, preserveState: true, onSuccess: onDone });
+            router.post(`${calendarPath(entry.groupId)}/${entry.id}/delete`, {}, { preserveScroll: true, preserveState: true, onSuccess: onDone });
         }
     };
     const skip = async () => {
         if (await confirm({ title: t('Take :day out of the repeats?', { day: when.day(day) }), description: entry.title, confirmLabel: t('Skip this day'), danger: true })) {
-            router.post(`/groups/${entry.groupId}/calendar/${entry.id}/skip`, { day }, { preserveScroll: true, preserveState: true, onSuccess: onDone });
+            router.post(`${calendarPath(entry.groupId)}/${entry.id}/skip`, { day }, { preserveScroll: true, preserveState: true, onSuccess: onDone });
         }
     };
 
@@ -116,9 +116,18 @@ function EntryFacts({ entry, day, groupName, canWrite, onEdit, onDone }: { entry
             )}
             {entry.note !== null && <p className="text-sm whitespace-pre-wrap wrap-anywhere">{entry.note}</p>}
             <div className="text-xs text-muted-foreground wrap-anywhere">
-                <p>{groupName}</p>
-                <p>{t('Added by :name', { name: name(entry.author) })}</p>
-                {entry.editor !== null && <p>{t('Last changed by :name', { name: name(entry.editor) })}</p>}
+                {groupName === null ? (
+                    <p className="flex items-center gap-1">
+                        <Lock className="size-3.5 shrink-0" aria-hidden />
+                        {t('Only you see this entry.')}
+                    </p>
+                ) : (
+                    <>
+                        <p>{groupName}</p>
+                        <p>{t('Added by :name', { name: name(entry.author) })}</p>
+                        {entry.editor !== null && <p>{t('Last changed by :name', { name: name(entry.editor) })}</p>}
+                    </>
+                )}
             </div>
             {canWrite && (
                 <div className="flex flex-wrap gap-2 border-t border-border pt-4">
@@ -288,7 +297,7 @@ function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Show
             }
             form.transform((data) => ({ ...data, day: onlyDay }));
         }
-        form.post(shown.kind === 'entry' ? `/groups/${shown.entry.groupId}/calendar/${shown.entry.id}/${onlyDay === null ? 'edit' : 'change-day'}` : `/groups/${shown.groupId}/calendar`, {
+        form.post(shown.kind === 'entry' ? `${calendarPath(shown.entry.groupId)}/${shown.entry.id}/${onlyDay === null ? 'edit' : 'change-day'}` : calendarPath(shown.groupId), {
             preserveScroll: true,
             preserveState: true,
             onSuccess: (page) => {

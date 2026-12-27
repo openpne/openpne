@@ -15,15 +15,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * What a group has on a day, short of an event that people are asked to (docs/internals/group-calendar.md).
+ * What a group has on a day, short of an event that people are asked to, or what one member has and nobody else
+ * sees (docs/internals/group-calendar.md).
  *
+ * @property int|null $group_id null where it is a member's own
+ * @property int|null $owner_id whose own it is, null where it is a group's
  * @property Carbon $start_date
  * @property Carbon $end_date the same day, or the last of several
  * @property Repeat|null $repeats the days above are then those of its first time
  * @property Carbon|null $repeats_until
  * @property list<string>|null $skipped_days
  */
-#[Fillable(['member_id', 'editor_id', 'group_message_id', 'title', 'start_date', 'end_date', 'start_time', 'end_time', 'place', 'note', 'repeats', 'repeats_until', 'skipped_days'])]
+#[Fillable(['group_id', 'member_id', 'owner_id', 'editor_id', 'group_message_id', 'title', 'start_date', 'end_date', 'start_time', 'end_time', 'place', 'note', 'repeats', 'repeats_until', 'skipped_days'])]
 class GroupCalendarEntry extends Model
 {
     /** @use HasFactory<GroupCalendarEntryFactory> */
@@ -114,7 +117,7 @@ class GroupCalendarEntry extends Model
         ]);
     }
 
-    /** @return BelongsTo<Group, $this> */
+    /** @return BelongsTo<Group, $this> none where it is a member's own */
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);

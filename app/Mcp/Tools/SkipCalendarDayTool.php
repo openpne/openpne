@@ -24,7 +24,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[Name('skip-calendar-day')]
 #[Title('Take one day out of a repeating entry')]
-#[Description('Take one day out of an entry of a group\'s calendar that repeats, as when practice is off for once; the other days stay. To move or change that day instead, use edit-calendar-entry with only_day. It cannot be put back, only added again as an entry of its own. Where it was the last day left, the entry is deleted.')]
+#[Description('Take one day out of an entry that repeats, of a group\'s calendar or your own, as when practice is off for once; the other days stay. To move or change that day instead, use edit-calendar-entry with only_day. It cannot be put back, only added again as an entry of its own. Where it was the last day left, the entry is deleted.')]
 #[IsIdempotent]
 #[Writes]
 #[Spends(MemberBudget::Posting)]

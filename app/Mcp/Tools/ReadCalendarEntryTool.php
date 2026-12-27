@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('read-calendar-entry')]
 #[Title('Read a calendar entry')]
-#[Description('One entry of a group\'s calendar with its whole note, who added it and who changed it last and, where it repeats, the next days it begins on and those taken out.')]
+#[Description('One entry of a group\'s calendar, or of your own, with its whole note, who added it and who changed it last and, where it repeats, the next days it begins on and those taken out.')]
 #[IsReadOnly]
 #[AsMember]
 class ReadCalendarEntryTool extends GroupCalendarTool
@@ -29,7 +29,7 @@ class ReadCalendarEntryTool extends GroupCalendarTool
     {
         $entry = GroupCalendarEntry::find(self::entryId($request));
 
-        return $entry?->group !== null && GroupCalendarAccess::canView($entry->group, $this->member($request))
+        return $entry !== null && GroupCalendarAccess::canViewEntry($entry, $this->member($request))
             ? Response::structured(['entry' => McpGroupCalendarSerializer::entry($entry)])
             : $this->refused();
     }

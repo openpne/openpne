@@ -44,6 +44,7 @@ use App\Features\Group\GroupCoverController;
 use App\Features\Group\GroupMemberManageController;
 use App\Features\Group\GroupPhotoController;
 use App\Features\GroupCalendar\GroupCalendarController;
+use App\Features\GroupCalendar\OwnCalendarController;
 use App\Features\GroupEvent\GroupEventCommentController;
 use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupEvent\GroupEventNonMemberController;
@@ -1267,6 +1268,13 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::middleware(EnsureFeatureEnabled::class.':groupCalendar')->controller(GroupCalendarController::class)->group(function () {
         Route::get('/calendar', 'mine')->name('group.calendar.mine');
+        Route::controller(OwnCalendarController::class)->name('group.calendar.own.')->group(function () {
+            Route::post('/calendar', 'store')->middleware('throttle:posting')->name('store');
+            Route::post('/calendar/{entry}/edit', 'update')->whereNumber('entry')->middleware('throttle:posting')->name('update');
+            Route::post('/calendar/{entry}/delete', 'delete')->whereNumber('entry')->name('delete');
+            Route::post('/calendar/{entry}/change-day', 'changeDay')->whereNumber('entry')->middleware('throttle:posting')->name('change_day');
+            Route::post('/calendar/{entry}/skip', 'skip')->whereNumber('entry')->name('skip');
+        });
         Route::get('/groups/{group}/calendar', 'show')->whereNumber('group')->name('group.calendar.show');
         Route::post('/groups/{group}/calendar', 'store')->whereNumber('group')->middleware('throttle:posting')->name('group.calendar.store');
         Route::post('/groups/{group}/talk/messages/{message}/calendar', 'storeFromMessage')->whereNumber(['group', 'message'])
