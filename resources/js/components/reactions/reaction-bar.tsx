@@ -1,11 +1,12 @@
 import { SmilePlus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tip, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ReactionFace, faceOf } from '@/components/reactions/reaction-face';
 import { intendEffect, playIntended } from '@/lib/reactions/effects';
 import type { ReactionChip, ReactionOption, ReactorGroup } from '@/lib/reactions/types';
 import { useT } from '@/lib/i18n';
+import { focused, returnFocus } from '@/lib/return-focus';
 import { useLongPress } from '@/lib/use-long-press';
 import { cn } from '@/lib/utils';
 
@@ -112,6 +113,7 @@ function Chip({
     const t = useT();
     const [names, setNames] = useState<string | null>(null);
     const self = useRef<HTMLButtonElement>(null);
+    useFocusKeptInRow(self);
     const reading = useRef<AbortController | null>(null);
     const kept = useRef<{ key: string; names: string } | null>(null);
     const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -311,6 +313,8 @@ export function ReactionPickerGrid({
                         type="button"
                         tabIndex={byMouseOnly ? -1 : undefined}
                         data-no-stop={byMouseOnly || undefined}
+                        // Nor does a press leave the keyboard standing on it.
+                        onMouseDown={byMouseOnly ? (event) => event.preventDefault() : undefined}
                         aria-pressed={mine}
                         onClick={() => {
                             if (!mine) {
@@ -328,6 +332,27 @@ export function ReactionPickerGrid({
     );
 }
 
+/**
+ * The first reaction moves the add button from the bar to the end of the chips, and the last one taken back takes its chip
+ * away: what had the focus is then gone, and the row's add button gets it.
+ */
+function useFocusKeptInRow(control: RefObject<HTMLElement | null>): void {
+    useLayoutEffect(() => {
+        const element = control.current;
+
+        return () => {
+            const row = element === document.activeElement ? element?.closest('li') : null;
+            if (row) {
+                requestAnimationFrame(() => {
+                    if (focused() === null) {
+                        returnFocus(row.querySelector<HTMLElement>('[data-add-reaction]'));
+                    }
+                });
+            }
+        };
+    }, [control]);
+}
+
 export function ReactionAdd({
     chips,
     vocabulary,
@@ -342,6 +367,8 @@ export function ReactionAdd({
     // Each row's picker holds its own: pressing another row's button is an outside press to this one,
     // so one is open at a time without the page closing it from outside.
     const [open, setOpen] = useState(false);
+    const trigger = useRef<HTMLButtonElement>(null);
+    useFocusKeptInRow(trigger);
     // An empty set is reactions switched off: nothing to add.
     if (vocabulary.length === 0) {
         return null;
@@ -351,7 +378,7 @@ export function ReactionAdd({
         <Popover open={open} onOpenChange={setOpen}>
             <Tip label={t('Add a reaction')}>
                 <PopoverTrigger asChild>
-                    <button type="button" className={ICON_BUTTON}>
+                    <button ref={trigger} type="button" data-add-reaction className={ICON_BUTTON}>
                         <SmilePlus className="size-4" aria-hidden />
                     </button>
                 </PopoverTrigger>

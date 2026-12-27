@@ -461,7 +461,7 @@ export default function GroupTalkIndex() {
         <>
             <Head title={`${t('Talk')} - ${group.name}`} />
 
-            <ChatArrivals messages={messages} live={atLatest && stream.caughtUp} generation={generation} />
+            <ChatArrivals messages={messages} live={atLatest && stream.caughtUp} generation={generation} sent={stream.sent} />
 
             {/* Withheld while the banner has this slot, and at the foot of the live window
                 (docs/internals/group-talk.md, "Date headings, and what stands above a row"). */}

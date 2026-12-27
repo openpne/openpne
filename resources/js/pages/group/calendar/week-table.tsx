@@ -55,7 +55,7 @@ export function WeekTable({ weeks, month, label, items, selected, today, onSelec
                                 const here = onDay(items, day);
                                 const hidden = rows.slice(LINES).filter((row) => row[at] !== null).length;
                                 const out = month === null ? day < today : day.slice(0, 7) !== month;
-                                const name = [month === null ? when.day(day) : date.civilDayOfYear(day), day === today && t('Today'), ...here.map((item) => [item.time, item.title, item.part === 'in' && t('(taking part)'), item.part === 'waiting' && t('(waiting list)'), item.groupId === null && t('(only you)')].filter(Boolean).join(' '))];
+                                const name = [month === null ? when.day(day) : date.civilDayUnder(day, month.slice(0, 4)), day === today && t('Today'), ...here.map((item) => [item.time, item.title, item.part === 'in' && t('(taking part)'), item.part === 'waiting' && t('(waiting list)'), item.groupId === null && t('(only you)')].filter(Boolean).join(' '))];
 
                                 return (
                                     // The height lets the button fill the cell.

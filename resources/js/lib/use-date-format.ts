@@ -42,8 +42,8 @@ export function useDateFormat(): {
     dayHeadingTitle: (iso: string) => string;
     civilDate: (value: string, weekday?: boolean) => string;
     civilMonthDay: (value: string, weekday?: boolean) => string;
-    /** Under a heading that names the year already. */
-    civilDayOfYear: (value: string) => string;
+    /** Under a heading of `year`, which only a day of another one has to name. */
+    civilDayUnder: (value: string, year: string) => string;
     civilDaySpan: (from: string, to: string) => { from: string; to: string };
     /** 1 for the site's yesterday; null when the value is not a date. */
     civilDaysAgo: (value: string, now?: Date) => number | null;
@@ -78,7 +78,7 @@ export function useDateFormat(): {
         },
         civilDate: (value, weekday) => formatCivilDate(value, context, weekday),
         civilMonthDay: (value, weekday) => formatCivilMonthDay(value, context, weekday),
-        civilDayOfYear: (value) => formatCivilMonthDay(value, context, true, new Date(`${value.slice(0, 4)}-07-01T00:00:00Z`)),
+        civilDayUnder: (value, year) => formatCivilMonthDay(value, context, true, new Date(`${year}-07-01T00:00:00Z`)),
         civilDaySpan: (from, to) => formatCivilDaySpan(from, to, context),
         civilDaysAgo: (value, now) => civilDaysAgo(value, context.timeZone, now),
         civilMonth: (year, month) => formatCivilMonth(year, month, context),
