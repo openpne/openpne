@@ -9,7 +9,7 @@ test('an event is given a start time, which its page and the calendar file carry
     await page.getByRole('link', { name: 'Create an event' }).click();
     await page.getByLabel('Title').fill('An old comedy');
     await page.getByLabel('Open date').fill('2099-05-16');
-    await page.getByLabel('Start time').fill('19:30');
+    await page.getByLabel('Start time (optional)', { exact: true }).fill('19:30');
     await page.getByLabel('Area').fill('The small hall');
     await page.getByRole('textbox', { name: 'Body' }).pressSequentially('Bring a cushion.');
     await page.getByRole('button', { name: 'Post' }).click();
@@ -22,8 +22,8 @@ test('an event is given a start time, which its page and the calendar file carry
     expect(await readFile(await (await download).path(), 'utf8')).toContain('DTSTART:20990516T103000Z');
 
     await page.goto(`${page.url()}/edit`);
-    await expect(page.getByLabel('Start time')).toHaveValue('19:30');
-    await page.getByLabel('Start time').fill('20:15');
+    await expect(page.getByLabel('Start time (optional)', { exact: true })).toHaveValue('19:30');
+    await page.getByLabel('Start time (optional)', { exact: true }).fill('20:15');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('time').filter({ hasText: '20:15' })).toHaveAttribute('datetime', '2099-05-16T20:15');
 });
