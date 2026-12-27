@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { PUT_BACK_EVENT } from '../page-box';
 import { useFootHeld } from './use-foot-held';
 
 let box: HTMLElement;
@@ -63,6 +64,16 @@ afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+});
+
+test('a reader put further up by Back, as a message lands before the scroll is told of, is left there', () => {
+    top = 700;
+    fireEvent(box, new Event(PUT_BACK_EVENT));
+
+    length = 2100;
+    fireEvent.scroll(box);
+    observer();
+    expect(top).toBe(700);
 });
 
 test('a reader at the foot stays there as the keyboard comes and goes, time after time', () => {
