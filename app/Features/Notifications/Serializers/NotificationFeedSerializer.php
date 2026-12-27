@@ -23,6 +23,8 @@ use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\NotificationTargetType;
 use App\Features\Notifications\Queries\ListNotificationCenterRows;
 use App\Features\Notifications\ReactionRowActors;
+use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Features\Timeline\ReplyWindow;
 use App\Features\Timeline\TimelineAccess;
 use App\Models\Diary;
@@ -190,7 +192,7 @@ class NotificationFeedSerializer
             NotificationTargetType::TimelinePost => self::timelineUrl($row, $target->id),
             NotificationTargetType::AiAccounts => '/member/config/ai',
             NotificationTargetType::OwnProfileForm => '/member/edit/profile',
-            NotificationTargetType::Settings => '/member/config',
+            NotificationTargetType::Settings => PasswordHelpers::isAbout($row->data['reason'] ?? null) ? PasswordHelp::settingsUrl() : '/member/config',
             NotificationTargetType::AdminPanel => ($row->data['reason'] ?? null) === 'seats_requested' ? '/admin' : '/admin/members',
             null => null,
         };

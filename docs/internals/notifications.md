@@ -212,7 +212,7 @@ an administrator changed their profile ([member-profile.md](member-profile.md#ed
 A mail about the security of an account (a login from a new browser, a changed password, an added or
 removed second factor) becomes a feed row of the kind `account_security` for a member no mail reaches, and besides the mail for one with a login ID
 ([`TellsOnSiteWithoutMail`](../../app/Notifications/Concerns/TellsOnSiteWithoutMail.php)). It carries no
-link that takes the change back, since whoever is signed in reads it. A new password reset code and a first email address are told
+link that takes the change back, since whoever is signed in reads it. A new password reset code, what happens around a [helper](security.md#a-helper) and a first email address are told
 by such a row whether or not mail reaches the member. An AI that marks every notification as read leaves these rows unread.
 
 On a site that sends no mail, what the administrator's address would have been told (a withdrawal, a request for more member

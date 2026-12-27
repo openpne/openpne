@@ -12,6 +12,7 @@ use App\Features\Auth\RegistrationLinkUnusable;
 use App\Features\Auth\RegistrationMode;
 use App\Features\Group\Actions\JoinDefaultGroups;
 use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Models\AdminRoleInvite;
 use App\Models\InviteLink;
 use App\Models\Member;
@@ -38,7 +39,8 @@ class RegisterWithoutEmail
     {
         $hash = $this->create->hashPassword($input);
 
-        [$member, $code] = $this->capacity->reserveUninvited(fn (): array => DB::transaction(function () use ($opened, $input, $hash): array {
+        [$member, $code, $asked] = $this->capacity->reserveUninvited(fn (): array => DB::transaction(function () use ($opened, $input, $hash): array {
+            $asked = false;
             $link = InviteLink::whereKey($opened->getKey())->where('without_email', true)->open()->lockForUpdate()->first();
             if ($link === null) {
                 throw new RegistrationLinkUnusable(refused: false);
@@ -54,14 +56,18 @@ class RegisterWithoutEmail
             // One person the maker chose, as with a mailed invitation; a link for several can be passed on to anyone.
             if ($link->max_uses === 1) {
                 $this->befriend((int) $link->member_id, $member);
+                $asked = in_array($input['takes_help'] ?? null, ['1', true], true) && PasswordHelpers::propose($member, $link->member);
             }
             ($this->joinDefaultGroups)($member);
 
-            return [$member, PasswordHelp::makeCode($member)];
+            return [$member, PasswordHelp::makeCode($member), $asked];
         }));
 
         // The code is nowhere else, so nothing after the commit may keep it from the member.
         rescue(fn () => MemberRegistered::dispatch($member));
+        if ($asked) {
+            PasswordHelpers::tell($opened->member, 'help_wanted', $member);
+        }
 
         return [$member, $code];
     }

@@ -8,6 +8,7 @@ use App\Auth\LoginAddress;
 use App\Features\Member\MemberConfigCategory;
 use App\Models\Member;
 use App\Models\PasswordCode;
+use App\Models\PasswordHelper;
 use App\Models\PasswordPage;
 use App\Support\SiteMail;
 use App\Support\SurfaceResolver;
@@ -31,15 +32,28 @@ final class PasswordHelp
         return ! $member->isAiAccount() && (! $member->isReachedByMail() || self::hasCode($member));
     }
 
-    public static function hasCode(Member $member): bool
+    /** Whether the settings have the page: for one's own ways back in, or for those one helps. */
+    public static function hasPage(Member $member): bool
     {
-        return PasswordCode::whereKey($member->getKey())->exists();
+        return self::offeredTo($member) || PasswordHelpers::concerns($member);
     }
 
-    /** Whether a forgotten password would leave this member to the operator. */
+    public static function hasCode(Member $member): bool
+    {
+        return PasswordCode::usable()->whereKey($member->getKey())->exists();
+    }
+
+    /** Whether changing the password from inside ends something the member had prepared (PasswordHelpers::settle()). */
+    public static function endsWithPassword(Member $member): bool
+    {
+        return (self::hasCode($member) || ! $member->isReachedByMail() && PasswordHelper::where('member_id', $member->getKey())->exists()) && PasswordHelpers::hold($member) === null;
+    }
+
+    /** Whether to ask this member to prepare for a forgotten password; not during a hold, when they cannot. */
     public static function unprepared(Member $member): bool
     {
-        return ! $member->isAiAccount() && ! $member->isReachedByMail() && ! self::hasCode($member);
+        return ! $member->isAiAccount() && ! $member->isReachedByMail() && ! self::hasCode($member) && ! PasswordHelpers::has($member)
+            && PasswordHelpers::hold($member) === null;
     }
 
     public static function unpreparedMembers(): int
@@ -47,7 +61,8 @@ final class PasswordHelp
         return Member::query()->whereNull('owner_member_id')
             ->when(SiteMail::enabled(), static fn (Builder $unmailed): Builder => $unmailed->whereNull('email'))
             ->where(static fn (Builder $named): Builder => $named->whereNotNull('email')->orWhereNotNull('login_id'))
-            ->whereNotIn('id', PasswordCode::query()->select('member_id'))
+            ->whereNotIn('id', PasswordCode::usable()->select('member_id'))
+            ->whereNotIn('id', PasswordHelpers::prepared())
             ->count();
     }
 
@@ -63,7 +78,7 @@ final class PasswordHelp
         for ($i = 0; $i < 16; $i++) {
             $raw .= self::ALPHABET[random_int(0, 31)];
         }
-        PasswordCode::updateOrCreate(['member_id' => $member->getKey()], ['code_hash' => self::hash($raw), 'created_at' => now()]);
+        PasswordCode::updateOrCreate(['member_id' => $member->getKey()], ['code_hash' => self::hash($raw), 'created_at' => now(), 'expires_at' => null]);
 
         return implode('-', str_split($raw, 4));
     }

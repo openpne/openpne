@@ -113,6 +113,14 @@
                         </x-classic.parts>
                     @endif
 
+                    {{-- On every page, as the member has a day to answer and no mail tells them. --}}
+                    @php($passwordAsked = auth('member')->check() ? \App\Features\PasswordHelp\PasswordHelpers::notice(auth('member')->user()) : null)
+                    @if (($passwordAsked['kind'] ?? null) === 'asked')
+                        <x-classic.parts id="passwordHelpNotice" name="box" :title="__('About your password')">
+                            <div class="body">@include('partials.password-help-notice', ['notice' => $passwordAsked])</div>
+                        </x-classic.parts>
+                    @endif
+
                     {{-- @hasSection trims the content; a declared-but-empty top still draws the slot, as OpenPNE 3's has_slot did. --}}
                     @if (View::hasSection('top'))
                         <div id="Top">

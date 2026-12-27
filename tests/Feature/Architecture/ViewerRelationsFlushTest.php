@@ -39,6 +39,8 @@ class ViewerRelationsFlushTest extends TestCase
         'Features/GroupEvent/EventWaitingList.php',
         // Reads group_members to decide who a mention may name; writes mention rows.
         'Features/Timeline/Actions/ResolveMentions.php',
+        // Reads friendships to know who may be asked to help; writes password_helpers.
+        'Features/PasswordHelp/PasswordHelpers.php',
         // The relation definitions themselves.
         'Models/Member.php',
     ];

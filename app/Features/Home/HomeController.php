@@ -19,6 +19,7 @@ use App\Features\Home\Queries\YearReview;
 use App\Features\Home\Serializers\HomeIssueSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
 use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Features\Polls\Queries\ListPolls;
 use App\Features\Profile\Queries\BirthdaysOn;
 use App\Features\Timeline\Queries\HomeFeed;
@@ -92,6 +93,7 @@ class HomeController extends Controller
             // Counted apart from the Modern badge's conversations: this caution links into the
             // mailbox, where the number it announces is the rows waiting there.
             'passwordUnprepared' => PasswordHelp::unprepared($viewer),
+            'passwordHelpNotice' => PasswordHelpers::notice($viewer),
             'unreadMessages' => Feature::DirectMessage->enabled() ? $unreadMessages($viewer) : 0,
         ]);
     }

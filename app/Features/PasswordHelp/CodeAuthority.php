@@ -19,12 +19,12 @@ final class CodeAuthority implements PasswordAuthority
 
     public function matches(Member $member): bool
     {
-        return PasswordCode::whereKey($member->getKey())->where('code_hash', PasswordHelp::hash($this->code))->exists();
+        return PasswordCode::usable()->whereKey($member->getKey())->where('code_hash', PasswordHelp::hash($this->code))->exists();
     }
 
     public function spend(Member $locked): void
     {
-        if (PasswordCode::whereKey($locked->getKey())->where('code_hash', PasswordHelp::hash($this->code))->delete() !== 1) {
+        if (PasswordCode::usable()->whereKey($locked->getKey())->where('code_hash', PasswordHelp::hash($this->code))->delete() !== 1) {
             throw new PasswordResetLinkUnusable;
         }
         $this->newCode = PasswordHelp::makeCode($locked);
