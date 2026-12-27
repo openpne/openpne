@@ -24,6 +24,7 @@ use App\Models\Member;
 use App\Models\Poll;
 use App\Models\TimelinePost;
 use App\Support\Feature;
+use App\Support\SnsSettingKey;
 use Closure;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Support\Facades\DB;
@@ -232,6 +233,41 @@ class CallMadeAgainTest extends McpTestCase
         GroupMember::factory()->create(['group_id' => $this->group->getKey(), 'member_id' => $this->me->getKey()]);
 
         $this->ask('post-talk-message', $body)->assertJsonPath('result.isError', false);
+    }
+
+    public function test_what_was_deleted_since_may_be_written_again(): void
+    {
+        $entry = ['group_id' => $this->group->getKey(), 'title' => 'Camp', 'date' => '2027-01-05'];
+        $id = $this->ask('add-calendar-entry', $entry)->json('result.structuredContent.entry.entryId');
+        $this->ask('delete-calendar-entry', ['entry_id' => $id])->assertJsonPath('result.isError', false);
+
+        $this->ask('add-calendar-entry', $entry)->assertJsonPath('result.isError', false);
+        $this->ask('add-calendar-entry', $entry)->assertJsonPath('result.isError', true);
+        $this->assertSame(1, GroupCalendarEntry::query()->count());
+    }
+
+    public function test_the_line_on_the_timeline_that_tells_of_a_post_is_made_as_well(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::DiaryAutoTimelinePost, true);
+        $this->setSnsSetting(SnsSettingKey::GroupAutoTimelinePost, true);
+
+        foreach (['post-diary', 'post-topic', 'post-event'] as $n => $tool) {
+            $arguments = $this->arguments($tool);
+            $this->ask($tool, $arguments)->assertJsonPath('result.isError', false);
+            $this->assertSame($n + 1, TimelinePost::query()->count(), $tool);
+            $this->ask($tool, $arguments)->assertJsonPath('result.isError', true);
+            $this->assertSame($n + 1, TimelinePost::query()->count(), $tool);
+        }
+    }
+
+    public function test_arguments_that_are_none_are_refused_in_words(): void
+    {
+        $token = ['Authorization' => 'Bearer '.$this->token($this->me)];
+        $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'post-talk-message', 'arguments' => 'abc']], $token)
+            ->assertJsonPath('error.code', -32602);
+        $this->call('POST', '/mcp', [], [], [], $this->transformHeadersToServerVars([...$token, 'Content-Type' => 'application/json', 'Accept' => 'application/json']),
+            '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"post-talk-message","arguments":{"group_id":1e999,"body":"x"}}}')
+            ->assertOk()->assertJsonPath('result.isError', true);
     }
 
     public function test_the_record_does_not_hold_the_words_and_does_not_stay(): void

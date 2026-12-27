@@ -272,11 +272,11 @@ class OpenPneServer extends Server
         $context = $this->contextOfTool($name);
         $member = Auth::user();
         $tool = $context->tools()->first(static fn (Tool $tool): bool => $tool->name() === $name);
-        if (! $tool instanceof McpTool || ! $tool->writesOnce() || ! $member instanceof Member) {
+        $arguments = $request->get('arguments', []);
+        if (! $tool instanceof McpTool || ! $tool->writesOnce() || ! $member instanceof Member || ! is_array($arguments)) {
             return parent::runMethodHandle($request, $context);
         }
 
-        $arguments = is_array($request->get('arguments')) ? $request->get('arguments') : [];
         // Not the tool's own, and one may refuse what it does not know.
         unset($request->params['arguments'][WrittenOnce::REPEAT_OF]);
 

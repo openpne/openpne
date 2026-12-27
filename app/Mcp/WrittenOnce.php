@@ -19,7 +19,7 @@ use App\Models\TimelinePost;
 use Closure;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -46,6 +46,9 @@ final class WrittenOnce
 
     private ?int $repeatOf = null;
 
+    /** The call has its record: what else is made while it runs, such as the line on the timeline that tells of a diary, is not its own. */
+    private bool $kept = false;
+
     private bool $listening = false;
 
     public function __construct(private readonly Dispatcher $events) {}
@@ -65,43 +68,64 @@ final class WrittenOnce
             $this->listening = true;
         }
 
-        $outer = [$this->call, $this->repeatOf];
+        $outer = [$this->call, $this->repeatOf, $this->kept];
+        $this->kept = false;
         $repeatOf = $arguments[self::REPEAT_OF] ?? null;
         $this->repeatOf = is_numeric($repeatOf) ? (int) $repeatOf : null;
         $this->call = [
             'member_id' => (int) $member->getKey(),
             // Keyed, as the hash of a short message alone would give the message away.
-            'call_hash' => hash_hmac('sha256', $tool.' '.json_encode(self::sorted(array_diff_key($arguments, [self::REPEAT_OF => true])), JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR), (string) config('app.key')),
+            'call_hash' => hash_hmac('sha256', $tool.' '.json_encode(self::sorted(array_diff_key($arguments, [self::REPEAT_OF => true])), JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR), (string) config('app.key')),
         ];
 
         try {
             return $handle();
         } finally {
-            [$this->call, $this->repeatOf] = $outer;
+            [$this->call, $this->repeatOf, $this->kept] = $outer;
         }
     }
 
     /** @throws ValidationException where the call was carried out already, which rolls this one back */
     private function keep(Model $made): void
     {
-        if ($this->call === null) {
+        if ($this->call === null || $this->kept) {
             return;
         }
         if ($made->getConnection()->transactionLevel() === 0) {
             throw new LogicException('What a tool makes once is written in a transaction.');
         }
 
-        $what = ['made' => Str::snake(class_basename($made), ' '), 'made_id' => $made->getKey(), 'created_at' => now()];
+        $record = new McpWrite([...$this->call, 'made' => self::nameOf($made::class), 'made_id' => $made->getKey(), 'created_at' => now()]);
+        // One statement that locks the row there is. An insert that fails would share it first, and two of those deadlock on MySQL.
+        McpWrite::query()->upsert([$record->getAttributes()], ['member_id', 'call_hash'], ['member_id']);
+        $before = McpWrite::query()->where($this->call)->lockForUpdate()->firstOrFail();
 
-        try {
-            McpWrite::create([...$this->call, ...$what]);
-        } catch (UniqueConstraintViolationException) {
-            $before = McpWrite::query()->where($this->call)->lockForUpdate()->firstOrFail();
-            if ($before->created_at->gt(now()->subMinutes(self::MINUTES)) && $before->made_id !== $this->repeatOf) {
+        if ($before->made_id !== $record->made_id || $before->made !== $record->made) {
+            if ($before->created_at->gt(now()->subMinutes(self::MINUTES)) && $before->made_id !== $this->repeatOf && self::isThere($before)) {
                 throw ValidationException::withMessages([self::REPEAT_OF => [self::told($before)]]);
             }
-            $before->update($what);
+            $before->update($record->only(['made', 'made_id', 'created_at']));
         }
+
+        $this->kept = true;
+        // Rolled back, it has none: an Action may try its transaction again.
+        DB::afterRollBack(function (): void {
+            $this->kept = false;
+        });
+    }
+
+    /** What was deleted since may be written again. A locking read, as a plain one may not see on MySQL what was just committed. */
+    private static function isThere(McpWrite $before): bool
+    {
+        $class = array_find(self::MADE, static fn (string $made): bool => self::nameOf($made) === $before->made);
+
+        return $class !== null && $class::query()->whereKey($before->made_id)->sharedLock()->first() !== null;
+    }
+
+    /** @param  class-string<Model>  $class */
+    private static function nameOf(string $class): string
+    {
+        return Str::snake(class_basename($class), ' ');
     }
 
     private static function told(McpWrite $before): string

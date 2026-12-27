@@ -763,14 +763,16 @@ or an edit, does no harm then. One that makes something new each time is marked 
 - **The call is its own key**: the member, the tool and the arguments, in any order, as a keyed hash in `mcp_writes`. A key the
   caller makes up would have to be sent the first time already, and an AI does not know then that it will need one.
 - **The same call within ten minutes is told, not obeyed**: it is refused with what the first one made, by its id. That is the answer
-  that was lost. Somebody who does say the same thing twice sends that id in `repeat_of`. The id and not a yes, as the answer to
+  that was lost. What was deleted since is written anew. Somebody who does say the same thing twice sends that id in `repeat_of`. The id and not a yes, as the answer to
   this call can be lost too.
 - **The record is written in the transaction that writes the post**, on the model's `created` event, so there is never one
   without the other. A transaction opened around the whole tool would let a read come before the Action's lock, which fixes what MySQL
   shows the rest of it. Of two calls at once, the second waits on the unique index for the first.
+- Only the first thing a call makes is its own. What the site makes because of it, such as the line on the timeline that tells of a diary, is not looked at.
 - What a tool makes has to be in `WrittenOnce::MADE` and written in a transaction. `CallMadeAgainTest` calls every tool that
   writes twice, and once more after stopping it at each of its writes, so a new tool that needs the mark and lacks it fails there.
-- What follows the commit is not covered: a process that ends right after it tells nobody of the post, and the second call does not either.
+- What follows the commit is not covered: a process that ends right after it tells nobody of the post, and the second call does not either. Nor is a tool a site has put in a group
+  of the library's `ToolSearch`, whose call names another tool.
 
 ## Rate limits
 
