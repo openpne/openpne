@@ -362,7 +362,7 @@ slower, until `optimize` is run again.
 A deployment should run Laravel's scheduler — `php artisan schedule:run` from cron (or a systemd
 timer). Without it the weekly prune of unreferenced link cards and the image each holds
 ([`routes/console.php`](../../routes/console.php)) never runs, and those rows accumulate. The daily
-prune of expired pending tokens, the sweep of spent OAuth codes, tokens and never-used clients, and
+prune of expired pending tokens and password reset links, the sweep of spent OAuth codes, tokens and never-used clients, and
 the removal of [old notifications](notifications.md#how-long-a-row-is-kept) are registered there too
 but do not depend on it: the first signed-in request of each site day runs the same work after its
 response (`TickHousekeeping`, one cache lock per day), and the first of each hour removes old

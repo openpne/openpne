@@ -36,9 +36,9 @@ class PushSubscriptionController extends Controller
     {
         abort_unless(WebPushConfig::configured(), 404);
 
-        // The store's shape short of its numeric host check: the column is ascii, and a value it could
+        // The shape any rule has stored, not only the current one: the column is ascii, and a value it could
         // not hold is not a no-op lookup on MySQL but a collation error.
-        $request->validate(['endpoint' => ['required', 'string', new PushEndpoint(refuseNumericHosts: false)]]);
+        $request->validate(['endpoint' => ['required', 'string', new PushEndpoint(onlyToRemove: true)]]);
 
         // Owner-scoped by the relation: an endpoint belonging to someone else is not this member's
         // to drop, and unsubscribing a device it does not hold is a no-op either way.

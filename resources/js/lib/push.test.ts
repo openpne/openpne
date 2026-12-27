@@ -88,9 +88,14 @@ test('unsubscribe: a definitive 4xx (auth/CSRF/validation/gone) refuses the rebi
     }
 });
 
+test('keep: a page drawn for another member than the one signed in now leaves the subscription to theirs', () => {
+    assert.equal(reconcileOutcome(409, true), 'keep');
+    assert.equal(reconcileOutcome(409, false), 'keep');
+});
+
 // Known-foreign (marker: same endpoint, different member): ANY non-2xx sheds it, including transient —
 // keeping it would leak the prior member's pushes, and the retry is not time-bounded.
-test('unsubscribe: a known-foreign subscription is shed on any non-2xx, transient included', () => {
+test('unsubscribe: a known-foreign subscription is shed on any other non-2xx, transient included', () => {
     for (const status of [408, 425, 429, 500, 503, 400, 401, 403, 404, 419, 422]) {
         assert.equal(reconcileOutcome(status, true), 'unsubscribe');
     }

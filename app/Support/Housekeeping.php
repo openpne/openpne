@@ -22,10 +22,11 @@ use App\Models\ReauthGrant;
 use App\Models\RegistrationToken;
 use App\Models\SecondFactorUndo;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The daily cleanup a host without cron would otherwise never run: the scheduler's `model:prune`,
- * `openpne:prune-oauth` and `openpne:prune-notifications` do the same work, so running both is
+ * `auth:clear-resets`, `openpne:prune-oauth` and `openpne:prune-notifications` do the same work, so running both is
  * harmless (docs/internals/runtime.md, "Scheduled tasks").
  */
 class Housekeeping
@@ -49,6 +50,11 @@ class Housekeeping
             // One statement per model; these rows have nothing to tear down, so pruneAll's row-by-row walk is not needed.
             $pruned += (new $model)->prunable()->delete();
         }
+
+        // `auth:clear-resets`: a link expires within the hour, and its row holds an address its member may have left.
+        $pruned += DB::table((string) config('auth.passwords.members.table'))
+            ->where('created_at', '<', now()->subMinutes((int) config('auth.passwords.members.expire')))
+            ->delete();
 
         return $pruned + PruneOAuth::run() + PruneExpiredCache::run(self::CACHE_SECONDS);
     }

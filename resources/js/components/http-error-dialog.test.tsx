@@ -17,6 +17,7 @@ describe('copyFor', () => {
         expect(copyFor(401).action).toBe('sign-in');
         expect(copyFor(403)).toMatchObject({ title: 'You cannot do that', action: 'close' });
         expect(copyFor(404)).toMatchObject({ title: 'Not Found', action: 'close' });
+        expect(copyFor(409)).toMatchObject({ title: 'You are signed in to another account', action: 'reload' });
         expect(copyFor(413)).toMatchObject({ title: 'Too large to send', action: 'close' });
         expect(copyFor(429)).toMatchObject({ title: 'Too Many Requests', action: 'close' });
         expect(copyFor(503)).toMatchObject({ title: 'Under maintenance', action: 'close' });

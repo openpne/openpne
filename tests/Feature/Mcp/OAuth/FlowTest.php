@@ -428,6 +428,17 @@ class FlowTest extends OAuthTestCase
             ->assertInertia(fn ($page) => $page->component('auth/oauth-authorize'));
     }
 
+    #[TestWith(['&code_challenge_method=plain'])]
+    #[TestWith([''])]
+    public function test_a_challenge_by_another_method_than_s256_is_refused(string $method): void
+    {
+        $client = $this->registerClient();
+        $url = str_replace('&code_challenge_method=S256', $method, $this->authorizeUrl($client['client_id'], $this->pkce()[1]));
+
+        $this->logInMember(Member::factory()->create())->get($url)
+            ->assertStatus(400)->assertJsonPath('error', 'invalid_request');
+    }
+
     public function test_a_refresh_rotates_the_pair_and_the_old_one_is_spent(): void
     {
         $viewer = Member::factory()->create();

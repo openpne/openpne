@@ -270,6 +270,14 @@ the rest. Class names leave out the leading `App\`.
   `member/partials/invite-links` and `member/partials/invite-link-form`; `partials/login-form` can be given `$loginId`, which makes its
   field take a login ID as well as an address.
 
+- **A page names the member it was drawn for in each request that changes something**, and one that names another member than the
+  one signed in is answered 409 ([security.md](internals/security.md#a-page-drawn-for-another-member)). `@csrf` and `xsrfHeader()`
+  add the name, so a form or script of the site's own that uses them needs nothing, and one that does not is served as before.
+- **Calls that changed**: `DirectMessage\Actions\DeleteConversation` takes the newest message the screen held as a
+  `ConversationCursor`, and the address that deletes a conversation needs `messageId`; `Outbound\PushClientFactory::make()` takes
+  one more optional argument; `Outbound\SafeHttpFetcher` is told as `restsSlowHosts` whether to pass over a host that keeps being slow.
+- **`throttle:posting`** also counts the saving of a profile, an avatar, a cover and a group.
+
 ## 4.0.0-alpha.5
 
 - **`Features\GroupEvent\Actions\ToggleParticipation`** is `SetParticipation`, which takes a third

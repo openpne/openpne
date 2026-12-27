@@ -172,7 +172,7 @@ and the access token, at exchange and at every refresh, by
 [`LockedAccessTokenRepository`](../../app/Mcp/OAuth/LockedAccessTokenRepository.php). A refresh token
 is consumed exactly once
 ([`SingleUseRefreshTokenRepository`](../../app/Mcp/OAuth/SingleUseRefreshTokenRepository.php)).
-Refresh tokens rotate on use, and revocation is read from the database on every request, so a deleted
+The code exchange takes PKCE with S256 only. Refresh tokens rotate on use, and revocation is read from the database on every request, so a deleted
 row is refused at once whatever the token says.
 
 **A connection is a client speaking for a member, and the member can end it.** The settings hub

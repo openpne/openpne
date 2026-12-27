@@ -113,7 +113,12 @@ class FortifyServiceProvider extends ServiceProvider
             return AuthScreen::render($request, 'login', 'auth.login',
                 // The message is a Modern-only slot; Classic carries the same kind of copy in its
                 // login gadgets, so the settings tier is never read on the Classic path.
-                fn () => Inertia::render('auth/login', $props + ['loginMessage' => $this->loginMessage()]),
+                function () use ($props) {
+                    // Whoever signed in here before, however that ended, leaves the browser's history unreadable.
+                    Inertia::clearHistory();
+
+                    return Inertia::render('auth/login', $props + ['loginMessage' => $this->loginMessage()]);
+                },
                 $props + [
                     'zones' => $gadgets->zones('login', viewer: $request->user()),
                     'layout' => $gadgets->layoutLetter('login'),
@@ -138,12 +143,10 @@ class FortifyServiceProvider extends ServiceProvider
 
         // Auth-flow rate limiters (content/social write limiters live in AppServiceProvider).
         RateLimiter::for('login', function (Request $request) {
-            // A solved challenge lifts the cap: the proof of work is the throttle then, and a 429 on
-            // the solved retry would defeat the escalation. Also when the failures have expired since the
-            // form asked for it.
-            if ($request->filled('altcha') && app(Captcha::class)->enabled() && $this->loginCaptchaSolved($request)) {
-                return Limit::none();
-            }
+            // A solved challenge has a count of its own, so that a member past the first one gets through.
+            // Also when the failures have expired since the form asked for it.
+            $solved = $request->filled('altcha') && app(Captcha::class)->enabled() && $this->loginCaptchaSolved($request);
+            [$perMinute, $prefix] = $solved ? [20, 'solved|'] : [5, ''];
 
             $username = Str::lower(self::emailOf($request));
             $address = ThrottleAddress::of($request);
@@ -151,10 +154,12 @@ class FortifyServiceProvider extends ServiceProvider
             // By what the column takes for one address, not by the member found, which would tell who has
             // an account; and by the letters, since a column in another DB_COLLATION may fold accents too.
             return [
-                Limit::perMinute(5)->by(IdentifierCollation::key(DB::connection(), $username).'|'.$address),
-                Limit::perMinute(5)->by(Str::transliterate($username.'|'.$address)),
+                Limit::perMinute($perMinute)->by($prefix.IdentifierCollation::key(DB::connection(), $username).'|'.$address),
+                Limit::perMinute($perMinute)->by($prefix.Str::transliterate($username.'|'.$address)),
             ];
         });
+
+        RateLimiter::for('captcha-challenge', fn (Request $request) => Limit::perMinute(60)->by('captcha-challenge|'.ThrottleAddress::of($request)));
 
         // Keyed by the challenged member alone, since the adversary already holds the password and an
         // IP component would hand a distributed attacker 5/min per IP; a stray with no login.id shares

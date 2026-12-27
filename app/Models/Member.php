@@ -10,10 +10,12 @@ use App\Models\Vendor\DatabaseNotification;
 use App\Models\Vendor\Passkey;
 use App\Notifications\Auth\ResetPasswordNotification;
 use App\Notifications\HeldAddress;
+use App\Notifications\Push\PushPatience;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Rules\NewEmailAddress;
 use App\Rules\NewLoginId;
+use App\Rules\PushEndpoint;
 use App\Support\Autoplay;
 use App\Support\AvatarColor;
 use App\Support\ClassicAdminBar;
@@ -30,6 +32,7 @@ use App\Support\Visibility;
 use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -50,6 +53,7 @@ use Laravel\Passkeys\Contracts\PasskeyUser;
 use Laravel\Passkeys\PasskeyAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use NotificationChannels\WebPush\HasPushSubscriptions;
+use NotificationChannels\WebPush\PushSubscription;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'password_scheme', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'last_login_at', 'tokens', 'inviter_id'])]
@@ -359,6 +363,20 @@ class Member extends Authenticatable implements PasskeyUser
         assert($value instanceof ComposeEditor);
 
         return $value;
+    }
+
+    /**
+     * The devices a push goes to: a row stored under an earlier, looser rule is passed over, and one whose
+     * push service keeps the site waiting rests.
+     *
+     * @return EloquentCollection<array-key, PushSubscription>
+     */
+    public function routeNotificationForWebPush(): EloquentCollection
+    {
+        return app(PushPatience::class)->reachable(
+            $this,
+            $this->pushSubscriptions->filter(static fn (PushSubscription $device): bool => PushEndpoint::accepts($device->endpoint)),
+        );
     }
 
     public function setComposeEditor(ComposeEditor $editor): void

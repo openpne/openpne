@@ -22,6 +22,8 @@ async function readsAndComesBack(page: Page, thread: string, reply: (n: number) 
 
     await reply(30).getByRole('link').first().click();
     await expect(page).toHaveURL(/\/member\//);
+    // The address changes a moment before the page is drawn, and nobody goes back from a page they have not seen.
+    await expect(reply(30)).toHaveCount(0);
     await page.goBack();
     await expect(reply(30)).toBeInViewport();
     await settled(page);

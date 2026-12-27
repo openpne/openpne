@@ -6,6 +6,7 @@ use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Support\Housekeeping;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class TickHousekeepingTest extends TestCase
@@ -52,5 +53,18 @@ class TickHousekeepingTest extends TestCase
         $this->travel(1)->days();
         $this->actingAs($member)->get('/dashboard');
         $this->assertSame(2, $runs);
+    }
+
+    public function test_it_prunes_an_expired_password_reset_link_and_the_address_in_it(): void
+    {
+        $minutes = (int) config('auth.passwords.members.expire');
+        DB::table('password_reset_tokens')->insert([
+            ['email' => 'left@example.com', 'token' => 'a', 'created_at' => now()->subMinutes($minutes + 1)],
+            ['email' => 'asked@example.com', 'token' => 'b', 'created_at' => now()],
+        ]);
+
+        $this->actingAs(Member::factory()->create())->get('/dashboard');
+
+        $this->assertSame(['asked@example.com'], DB::table('password_reset_tokens')->pluck('email')->all());
     }
 }

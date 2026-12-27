@@ -7,6 +7,7 @@ namespace Tests\Concerns;
 use App\Outbound\HostResolver;
 use App\Outbound\PublicIpGuard;
 use App\Outbound\SafeHttpFetcher;
+use App\Outbound\WaitAllowance;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ResponseException;
 use GuzzleHttp\HandlerStack;
@@ -121,6 +122,7 @@ trait FakesOutboundTransport
             requestTimeout: 8,
             fetchTimeout: 10,
             maxRedirects: 3,
+            restsSlowHosts: WaitAllowance::holdsUpMails(),
         );
     }
 

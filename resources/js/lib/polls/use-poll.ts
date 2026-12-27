@@ -66,7 +66,8 @@ export function usePoll(rendered: PollData) {
                     body: JSON.stringify(body),
                 });
                 const answer = response.ok || response.status === 409 ? ((await response.json()) as { poll: PollData | null; message?: string | null }) : null;
-                if (answer === null) {
+                // A 409 without a poll in it is not the poll's own refusal (a page drawn for another member).
+                if (answer === null || answer.poll === undefined) {
                     setFailure(true);
 
                     return;

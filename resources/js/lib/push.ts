@@ -66,6 +66,7 @@ export async function subscribeThisDevice(vapidPublicKey: string): Promise<'subs
         // only a second attempt (worker now active) succeeds.
         await navigator.serviceWorker.register('/sw.js');
         const registration = await navigator.serviceWorker.ready;
+        const found = (await registration.pushManager.getSubscription()) !== null;
         sub = await subscribeWithKey(registration, vapidPublicKey);
         const json = sub.toJSON();
         const res = await fetch('/push/subscriptions', {
@@ -75,7 +76,10 @@ export async function subscribeThisDevice(vapidPublicKey: string): Promise<'subs
             body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
         });
         if (!res.ok) {
-            await sub.unsubscribe();
+            // Refused because another member has signed in since: one that was there already is theirs.
+            if (res.status !== 409 || !found) {
+                await sub.unsubscribe();
+            }
             return 'error';
         }
         return 'subscribed';
@@ -155,13 +159,17 @@ export function shouldReconcile(
 const DEFINITIVE_REFUSAL = new Set([400, 401, 403, 404, 419, 422]);
 
 /**
- * A known-foreign subscription — same endpoint, different member — is shed on any non-2xx, while our
+ * A known-foreign subscription — same endpoint, different member — is shed on any other non-2xx, while our
  * own or an ownership-unknown one is shed only on a definitive refusal (docs/internals/notifications.md,
  * "Web push"). The Classic script mirrors it.
  */
 export function reconcileOutcome(status: number, knownForeign: boolean): 'confirm' | 'keep' | 'unsubscribe' {
     if (status >= 200 && status < 300) {
         return 'confirm';
+    }
+    // The page was drawn for someone else than the member signed in now, whose own page rebinds it.
+    if (status === 409) {
+        return 'keep';
     }
     if (knownForeign) {
         return 'unsubscribe';

@@ -26,6 +26,7 @@ final class ScheduleOffsetTest extends TestCase
 
         $this->assertSame([
             'model:prune' => '50 23 * * *',
+            'auth:clear-resets' => '50 23 * * *',
             'openpne:prune-oauth' => '50 23 * * *',
             'openpne:prune-notifications' => '50 23 * * *',
             'openpne:prune-link-cards' => '0 3 * * 1',

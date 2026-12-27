@@ -15,6 +15,7 @@ use App\Http\Middleware\NoStore;
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Http\Middleware\PreventRequestForgery as AppPreventRequestForgery;
 use App\Http\Middleware\RefuseOversizedIds;
+use App\Http\Middleware\RefusePageOfAnotherMember;
 use App\Http\Middleware\RefuseWritesWhileReadOnly;
 use App\Http\Middleware\RemoveCookiesFromPublicFileResponses;
 use App\Http\Middleware\ScrubMalformedInput;
@@ -112,6 +113,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             EnsureAdministrator::class,
             RefuseOversizedIds::class,
+            RefusePageOfAnotherMember::class,
         ], replace: [
             PreventRequestForgery::class => AppPreventRequestForgery::class,
         ]);
@@ -123,6 +125,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         // Around auth, whose redirect it changes.
         $middleware->prependToPriorityList(AuthenticatesRequests::class, LandOnDownloadPage::class);
+
+        // Before the binding, so that a write from another member's page is refused whether or not the record exists.
+        $middleware->appendToPriorityList(AuthenticatesSessions::class, RefusePageOfAnotherMember::class);
 
         // The feature gate runs after auth, so a guest at a signed-in route never learns the toggle state, and before
         // ThrottleRequests and SubstituteBindings, so a disabled unit consumes no limiter and reads no

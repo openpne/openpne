@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Admin\Look\LookScreen;
+use App\Listeners\Auth\MarkSignOut;
 use App\Support\ScriptPolicy;
 use Closure;
 use Illuminate\Http\Request;
@@ -48,6 +49,12 @@ class SecurityHeaders
         // Set-Cookie alone does not keep a shared cache from storing the response.
         if ($headers->getCookies() !== [] && ! $headers->has('Cache-Control')) {
             $headers->set('Cache-Control', 'no-cache, private');
+        }
+
+        // The pages the browser cached for the member who signed out: Back would draw one before asking the server.
+        // Not on a file any shared cache may keep and hand to everyone.
+        if ($request->attributes->has(MarkSignOut::ATTRIBUTE) && ! $headers->hasCacheControlDirective('public')) {
+            $headers->set('Clear-Site-Data', '"cache"');
         }
 
         if (config('openpne.security.force_https')) {

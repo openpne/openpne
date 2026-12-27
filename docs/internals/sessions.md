@@ -163,6 +163,14 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   it was requested at is the member's (`EmailChangeRequest::isLiveFor()`), so the revocation writes
   nothing for it: on InnoDB a delete there would lock gaps in the pending rows' unique index against
   other members' requests.
+- **A logout holds against a request still under way.** Such a request saves the session it read after the
+  logout dropped it, signed in, and hands the browser its cookie back. The `database` handler updates its
+  row and never inserts one, but an identity check moves the session to a new id, whose row is inserted;
+  the other drivers store it again in any case. So the guard also asks whether the login has been ended
+  (`reauth_endings`, [security.md](security.md), "Grants"): one query by key for each request of a
+  signed-in member. **Accepted:** a login from before logins carried an identifier is not asked about, and a
+  logout that arrives after a check moved the id, and before its answer reached the browser, comes with the
+  old id, finds nobody signed in and ends nothing, except on `cookie`.
 - **It ends the pushes too.** A push subscription carries the key of the sign-in it was registered
   from (`push_subscriptions.login_key`, the key the device list uses), and a revocation deletes the member's subscriptions but the
   kept login's ([notifications.md](notifications.md), "Web push").
@@ -178,6 +186,18 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   ([images.md](images.md#the-fast-path)).
 - **Accepted:** a request from the kept device already in flight when the value is raised writes its
   session back with the old value as it ends, and that device signs out too.
+
+## What the browser keeps
+
+Inertia keeps the props of each page in the browser's history, and Back draws them before the server is
+asked. Over HTTPS they are encrypted with a key the tab holds, and the login screen of either surface drops
+the key. A page that was loaded as a document comes back from the browser's cache in the same way, so the
+answer to any request that signs the member out has the browser clear that cache (`Clear-Site-Data`, HTTPS
+only too). A login ended from another device leaves no session to sign out of: the first page such a browser
+asks for is told by the image cookie it still holds (`StartSession`, which renews it with each page of a
+member), and answered the same way. One that ran
+out by lying idle has no such cookie left either, so its cached pages stay until the browser drops them. After either, Back asks the server and draws nothing of the member's. The page data in the first document is taken out
+once it is read, as a logout loads no new one. A site served over plain HTTP has neither.
 
 ## The device list
 

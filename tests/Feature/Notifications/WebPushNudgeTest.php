@@ -13,12 +13,14 @@ use App\Models\Group;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
+use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\Push\WebPushNudge;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\PushDelivery;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -146,6 +148,58 @@ class WebPushNudgeTest extends TestCase
         $push = $this->pushesTo(self::ENDPOINT)[0];
         $this->assertSame(__(':name sent you a message.', ['name' => $sender->name]), $push['title']);
         $this->assertArrayNotHasKey('body', $push);
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_a_block_made_before_the_send_stops_it(bool $byTheRecipient): void
+    {
+        $author = Member::factory()->create();
+        $recipient = $this->subscribed();
+        [$blocker, $blocked] = $byTheRecipient ? [$recipient, $author] : [$author, $recipient];
+        DB::table('member_blocks')->insert(['blocker_id' => $blocker->getKey(), 'blocked_id' => $blocked->getKey(), 'created_at' => now()]);
+
+        $recipient->notify(new WebPushNudge(['kind' => 'group_talk_new_message'], (int) $author->getKey()));
+
+        $this->assertSame([], $this->webPushTransport->sent);
+    }
+
+    /** Their feed rows are written across a block too. */
+    #[TestWith([EventArrangementsChangedNotification::KIND])]
+    #[TestWith(['group_admin_transfer_requested'])]
+    #[TestWith(['group_sub_admin_appointed'])]
+    public function test_a_kind_told_across_a_block_is_still_pushed(string $kind): void
+    {
+        $actor = Member::factory()->create();
+        $recipient = $this->subscribed();
+        DB::table('member_blocks')->insert(['blocker_id' => $recipient->getKey(), 'blocked_id' => $actor->getKey(), 'created_at' => now()]);
+
+        $recipient->notify(new WebPushNudge(['kind' => $kind], (int) $actor->getKey()));
+
+        $this->assertCount(1, $this->webPushTransport->sent);
+    }
+
+    public function test_a_member_banned_before_the_send_is_not_pushed(): void
+    {
+        $recipient = $this->subscribed();
+        $recipient->forceFill(['is_login_rejected' => true])->save();
+
+        $recipient->notify(new WebPushNudge(['kind' => 'direct_message_received'], (int) Member::factory()->create()->getKey()));
+
+        $this->assertSame([], $this->webPushTransport->sent);
+    }
+
+    #[TestWith(['https://127.1/s'])]
+    #[TestWith(['https://Push.Example.com/s'])]
+    #[TestWith(['https://push.example.com:443/s'])]
+    public function test_a_device_stored_under_an_earlier_rule_is_passed_over(string $stored): void
+    {
+        $recipient = $this->subscribed();
+        $recipient->updatePushSubscription($stored, str_repeat('k', 87), str_repeat('a', 22), 'aes128gcm');
+
+        $this->notifyOfMessage($recipient, Member::factory()->create());
+
+        $this->assertSame([self::ENDPOINT], array_column($this->webPushTransport->sent, 'endpoint'));
     }
 
     public function test_a_message_of_pictures_only_previews_as_the_image_stand_in(): void

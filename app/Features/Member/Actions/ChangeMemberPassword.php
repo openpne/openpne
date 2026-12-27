@@ -17,6 +17,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 
 /**
  * The caller mails and logs once this returns. A member changing it while signed in passes the
@@ -51,6 +52,8 @@ class ChangeMemberPassword
             }
             $locked->forceFill(['password' => $hash])->save();
             PasswordHelpers::settle($locked, $authority);
+            // A link asked for before the change would set yet another password.
+            Password::broker(config('fortify.passwords'))->deleteToken($locked);
 
             SessionRevocation::revokeMember($locked, $keep);
 

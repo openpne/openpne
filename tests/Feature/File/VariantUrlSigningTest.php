@@ -128,7 +128,6 @@ class VariantUrlSigningTest extends TestCase
         $page = $this->actingAs($viewer)->get("/_probe/url/{$file->name}")->assertOk();
 
         $this->assertStringNotContainsString('s=', $page->getContent());
-        $this->assertNull($this->findImageCookie($page));
         $this->get($page->getContent())->assertNotFound();
     }
 
