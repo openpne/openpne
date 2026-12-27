@@ -31,6 +31,16 @@ class GeneratedIconRaster
         return $this->known[$version] ??= $this->disk()->exists(self::PREFIX."/{$version}/complete");
     }
 
+    /** Whether a picture of a finished version came out of a power cut empty (docs/internals/images.md, "What a power cut leaves"). */
+    public function lost(string $version): bool
+    {
+        return $this->has($version) && array_any(self::SIZES, function (int $size) use ($version): bool {
+            $path = self::PREFIX."/{$version}/{$size}.png";
+
+            return ! $this->disk()->exists($path) || $this->disk()->size($path) === 0;
+        });
+    }
+
     public function bytes(string $version, int $size): ?string
     {
         if (! $this->has($version)) {

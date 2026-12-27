@@ -395,6 +395,8 @@ A derived file is written beside its place and renamed into it, without an `fsyn
 system such as ext4 can then keep the rename and lose the bytes, and the file is there and empty. An empty file is
 therefore a miss everywhere the cache is read, the fast path included, and the next view draws it anew. Taken for a hit,
 the pictures posted in the last seconds before the cut stayed blank for good, though their stored bytes were safe.
+The generated icon is drawn by an administrator's browser and not here, so an empty one is asked for again
+(`GeneratedIconRaster::lost()`).
 
 ## Cache keys and browser caching
 

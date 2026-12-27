@@ -108,11 +108,12 @@ class GroupEventController extends Controller
         $viewer = $this->viewer();
         app(ViewerRelations::class)->warmRoles($viewer, [$found->group_id]);
         abort_unless(GroupEventAccess::canViewEvent($found, $viewer), 404);
+        $linkCards->ensure($found);
+        $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::event((int) $found->getKey()));
+        // After the notices are marked read, so that a place given here is still news to whoever got it.
         if ($waiting->fillLeftFree($found)) {
             $found = $query($event) ?? abort(404);
         }
-        $linkCards->ensure($found);
-        $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::event((int) $found->getKey()));
 
         return $this->respondWith($request, 'group', [
             SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $linkCards, $reactions, $friendReactors) {
