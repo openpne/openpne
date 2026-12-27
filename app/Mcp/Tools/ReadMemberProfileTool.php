@@ -6,6 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Friend\FriendStatus;
+use App\Features\Profile\Data\ProfileFieldValue;
 use App\Features\Profile\Queries\ShowProfile;
 use App\Features\Profile\Queries\VisibleAge;
 use App\Features\Profile\Serializers\ProfileSerializer;
@@ -50,17 +51,21 @@ class ReadMemberProfileTool extends MemberTool
 
         $owner = OwnerDisclosure::ownerFor($viewer, $subject);
 
+        $own = $subject->is($viewer);
+        // By field name, as a row of the serializer has no audience: the profile page draws the same rows for others.
+        $shownTo = $fields->mapWithKeys(fn (ProfileFieldValue $field): array => [$field->profile->name => $field->visibility()->slug()]);
+
         return Response::structured(['member' => [
             'id' => (int) $subject->getKey(),
             'name' => $subject->name,
             'isAi' => $subject->isAiAccount(),
             'owner' => $owner === null ? null : ['id' => (int) $owner->getKey(), 'name' => $owner->name],
-            'isYou' => $subject->is($viewer),
+            'isYou' => $own,
             'age' => $age($viewer, $subject),
             'friendStatus' => FriendStatus::between($viewer, $subject),
             'selfIntroduction' => ProfileSerializer::bio($fields, $lang),
             'fields' => array_map(
-                fn (array $row): array => ['caption' => $row['caption'], 'value' => $row['value']],
+                fn (array $row): array => ['caption' => $row['caption'], 'value' => $row['value'], 'visibility' => $own ? $shownTo[$row['name']] : null],
                 ProfileSerializer::fieldRows($fields, $lang),
             ),
         ]]);
@@ -97,6 +102,7 @@ class ReadMemberProfileTool extends MemberTool
             'fields' => $schema->array()->items($schema->object([
                 'caption' => $schema->string()->required(),
                 'value' => $schema->string()->required(),
+                'visibility' => $schema->string()->enum(['open', 'members', 'friends', 'private', null])->nullable()->required()->description('On your own profile, who is shown the field: open is anyone on the web, private only you. Null on another member\'s.'),
             ]))->required(),
         ])->required()];
     }

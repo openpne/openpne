@@ -68,8 +68,30 @@ class MemberProfileToolTest extends McpTestCase
             ->assertStructuredContent(fn ($json) => $json
                 ->where('member.isYou', false)
                 ->where('member.selfIntroduction', 'Hello')
-                ->where('member.fields', [['caption' => 'Hobby', 'value' => 'Climbing']])
+                ->where('member.fields', [['caption' => 'Hobby', 'value' => 'Climbing', 'visibility' => null]])
                 ->etc());
+    }
+
+    public function test_your_own_fields_say_who_is_shown_them(): void
+    {
+        $me = Member::factory()->create();
+        $this->says($me, $this->hobby, 'Climbing', Visibility::Friends);
+        $phone = Profile::factory()->create(['sort_order' => 3]);
+        $phone->setTranslation('ja_JP', 'Phone');
+        $this->says($me, $phone, '090-0000-0000', Visibility::Private);
+        // A field whose audience the site fixes is shown to that one, whatever the row says.
+        $fixed = Profile::factory()->create(['sort_order' => 4, 'is_edit_public_flag' => false, 'default_visibility' => Visibility::Members]);
+        $fixed->setTranslation('ja_JP', 'Team');
+        $this->says($me, $fixed, 'Red', Visibility::Private);
+        Sanctum::actingAs($me, [McpAbilities::READ]);
+
+        OpenPneServer::tool(ReadMemberProfileTool::class)
+            ->assertOk()
+            ->assertStructuredContent(fn ($json) => $json->where('member.fields', [
+                ['caption' => 'Hobby', 'value' => 'Climbing', 'visibility' => 'friends'],
+                ['caption' => 'Phone', 'value' => '090-0000-0000', 'visibility' => 'private'],
+                ['caption' => 'Team', 'value' => 'Red', 'visibility' => 'members'],
+            ])->etc());
     }
 
     public function test_the_fields_are_read_in_the_callers_own_language(): void
@@ -80,7 +102,7 @@ class MemberProfileToolTest extends McpTestCase
         Sanctum::actingAs(Member::factory()->create(['locale' => 'en']), [McpAbilities::READ]);
 
         OpenPneServer::tool(ReadMemberProfileTool::class, ['member_id' => $subject->getKey()])
-            ->assertStructuredContent(fn ($json) => $json->where('member.fields', [['caption' => 'Pastime', 'value' => 'Climbing']])->etc());
+            ->assertStructuredContent(fn ($json) => $json->where('member.fields', [['caption' => 'Pastime', 'value' => 'Climbing', 'visibility' => null]])->etc());
     }
 
     public function test_a_member_who_blocks_you_does_not_exist(): void
