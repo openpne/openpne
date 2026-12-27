@@ -144,7 +144,8 @@ export function TimelinePostCard({ post, reactions, onEdit, onOpenActions }: Tim
                     <AiChip isAi={post.author.isAi} />
                 </div>
                 <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-x-2 text-muted-foreground">
-                    <Link ref={detail} href={`/timeline/${post.id}`} className="touch-room-2 flex items-center gap-x-2 hover:text-foreground hover:underline">
+                    {/* Described, since a time alone does not tell a screen reader that this is the way to answer. */}
+                    <Link ref={detail} href={`/timeline/${post.id}`} aria-description={t('View this %activity% post')} className="touch-room-2 flex items-center gap-x-2 hover:text-foreground hover:underline">
                         <CountBadge icon={MessageCircle} count={post.replyCount} srLabel={repliesPhrase(t, post.replyCount)} />
                         <Timestamp at={post.createdAt} preset="relative" />
                     </Link>

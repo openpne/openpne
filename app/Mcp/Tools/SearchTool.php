@@ -29,7 +29,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('search')]
 #[Title('Search the site')]
-#[Description('Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, the calendar entries of the groups you have joined by title, place or note (what is still to come first, then what goes on repeating, then what is over) and your own, whose groupId is null and which nobody else sees, so where others read, tell no more of them than list-calendar-entries says, groups by name, the talk of the groups you have joined, and, where this connection reaches them, your own direct messages (kind message). Every word of the keyword has to be there. Comments, replies and what a poll asks are not looked through, nor are diaries for friends only and your own private ones: list-member-diaries takes a keyword for those of one member, and list-polls lists the polls with their questions. What a group says of itself, such as its rules or its fee, is in read-group. To find a member, use list-members. Where nothing is found, foundIn names the kinds to try next. Read what you found with the kind\'s own tool; a talk message with read-talk-messages, with its groupId and mode=around, and a direct message with its conversationMemberId, the same way. An excerpt is a few words: read the whole before you answer from it.')]
+#[Description('Find posts by words in them, one kind at a time, the newest first (calendar entries by their day, what is ahead first). Every word of the keyword has to be there: begin with one word. It does not look through comments and replies, polls (list-polls), the talk and calendars of groups you have not joined (read-talk-messages, list-calendar-entries), diaries for friends only or private (list-member-diaries), or what a group says of itself, such as its rules or fee (read-group). For a member, use list-members. Calendar entries with groupId null are your own and nobody else sees them: where others read, tell no more of them than list-calendar-entries says. Where nothing is found, tryNext says what to do. An excerpt is a few words: before you answer from it, read the whole with the kind\'s own tool, a talk message with read-talk-messages (groupId and the message_id) and a direct message with read-direct-messages (conversationMemberId and the message_id).')]
 #[IsReadOnly]
 #[AsMember]
 #[Spends(MemberBudget::Search)]
@@ -81,7 +81,7 @@ class SearchTool extends McpTool
             ? $elsewhere($member, $terms, array_filter(SearchKind::besides($kind), fn (SearchKind $other): bool => in_array($other->value, self::kinds(), true)))
             : [];
 
-        return Response::structured(McpSearchSerializer::results($kind, $page, $member, $terms, $foundIn));
+        return Response::structured(McpSearchSerializer::results($kind, $page, $member, $terms, $foundIn, $before === null));
     }
 
     protected function hasSomethingToOffer(): bool

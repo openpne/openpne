@@ -1,6 +1,7 @@
 import { useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { Dialog, DialogDescription, DialogTitle, SheetContent } from '@/components/ui/dialog';
 import { Heading } from '@/components/ui/heading';
+import { useDropRepeatTap } from '@/lib/drop-repeat-tap';
 import { useT } from '@/lib/i18n';
 import { useReleaseSwallow } from '@/lib/use-release-swallow';
 
@@ -47,6 +48,7 @@ export function ActionSheet({
     const t = useT();
     const contentRef = useRef<HTMLDivElement>(null);
     const stillReleasing = useReleaseSwallow(open && openedByPress);
+    useDropRepeatTap(open);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>

@@ -196,7 +196,8 @@ final class WebCheck
             str_contains($page->body, 'Composer detected issues in your platform') => Finding::fail('web.up', 'web_up_platform'),
             $page->status === null => Finding::fail('web.up', 'web_up_unreachable', ['reason' => $page->reason()]),
             $page->status === 404 && ! is_file($this->layout->public.'/.htaccess') => Finding::fail('web.up', 'web_up_404_htaccess', ['public' => $this->layout->public]),
-            $page->status === 404 => Finding::fail('web.up', 'web_up_404'),
+            // public/ is served, so what is missing is the rule that sends the rest to index.php.
+            $page->status === 404 => Finding::fail('web.up', 'web_up_404', ['path' => $this->layout->public.'/.htaccess']),
             in_array($page->status, [502, 503, 504], true) => Finding::fail('web.up', 'web_up_gateway', ['status' => $page->status]),
             default => Finding::fail('web.up', 'web_up_status', ['status' => $page->status]),
         };
@@ -299,6 +300,7 @@ final class WebCheck
             ),
             $this->upload((string) ($ini['upload_max_filesize'] ?? ''), (string) ($ini['post_max_size'] ?? '')),
             $large,
+            ($data['stores_uploads'] ?? null) === false ? Finding::fail('web.upload_tmp', 'web_upload_tmp') : null,
             match (true) {
                 str_starts_with($sapi, 'cgi') && ($ini['opcache.file_cache'] ?? '') === '' => Finding::warn('web.opcache', 'web_cgi_opcache', ['sapi' => $sapi]),
                 ! filter_var($ini['opcache.enable'] ?? true, FILTER_VALIDATE_BOOLEAN) => Finding::warn('web.opcache', 'web_opcache_off'),

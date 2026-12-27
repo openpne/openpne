@@ -24,7 +24,10 @@ interface Props {
     onSelect: (day: string) => void;
 }
 
-/** Each day is a button that brings its list up below. What a cell prints is cut, and the button's name says it in full. */
+/**
+ * Each day is a button that brings its list up below. What a cell prints is cut, and the button's name says it in full.
+ * A day with nothing on it says its date alone: a reader by ear looks for the others among some forty.
+ */
 export function WeekTable({ weeks, month, label, items, selected, today, onSelect }: Props) {
     const t = useT();
     const date = useDateFormat();
@@ -52,7 +55,7 @@ export function WeekTable({ weeks, month, label, items, selected, today, onSelec
                                 const here = onDay(items, day);
                                 const hidden = rows.slice(LINES).filter((row) => row[at] !== null).length;
                                 const out = month === null ? day < today : day.slice(0, 7) !== month;
-                                const name = [when.day(day), day === today && t('Today'), ...(here.length === 0 ? [t('Nothing planned')] : here.map((item) => [item.time, item.title, item.part === 'in' && t('(taking part)'), item.part === 'waiting' && t('(waiting list)'), item.groupId === null && t('(only you)')].filter(Boolean).join(' ')))];
+                                const name = [month === null ? when.day(day) : date.civilDayUnder(day, month.slice(0, 4)), day === today && t('Today'), ...here.map((item) => [item.time, item.title, item.part === 'in' && t('(taking part)'), item.part === 'waiting' && t('(waiting list)'), item.groupId === null && t('(only you)')].filter(Boolean).join(' '))];
 
                                 return (
                                     // The height lets the button fill the cell.
@@ -60,7 +63,7 @@ export function WeekTable({ weeks, month, label, items, selected, today, onSelec
                                         <button
                                             type="button"
                                             data-day={day}
-                                            aria-pressed={day === selected}
+                                            aria-pressed={day === selected || undefined}
                                             aria-label={name.filter(Boolean).join(', ')}
                                             // The table may have moved under the second press of a double one.
                                             onClick={(e) => e.detail < 2 && onSelect(day)}

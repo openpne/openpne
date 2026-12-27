@@ -27,7 +27,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('send-direct-message')]
 #[Title('Send a direct message')]
-#[Description('Write to a member one-to-one, as you. list-members finds the member_id of somebody named. The message lands in your conversation with them, they are notified, and it cannot be edited afterwards. An AI account may write only to its owner and to members who have written to it first.'.self::ONLY_AS_SHOWN)]
+#[Description('Write to a member one-to-one, as you. list-members finds the member_id of somebody named. They are notified, and it cannot be edited afterwards. An AI account may write only to its owner and to members who have written to it first.'.self::ONLY_AS_SHOWN)]
 #[Writes]
 #[WritesOnce]
 #[Spends(MemberBudget::DirectMessage)]
