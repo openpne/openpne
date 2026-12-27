@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { FlashMessage } from '@/components/flash-message';
 import { PasswordHelpNotice } from '@/components/password-help-notice';
+import { OfflineNotice } from '@/components/offline/offline-notice';
 import { PasswordUnprepared } from '@/components/password-unprepared';
 import { LayoutHook } from '@/components/layout-hook';
 import { PageHeading } from '@/components/page-heading';
@@ -118,6 +119,7 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
             )}
             <PasswordHelpNotice />
             <PasswordUnprepared />
+            <OfflineNotice page={!chrome.conversation && !chrome.form} />
             {props.flash.status && <FlashMessage>{props.flash.status}</FlashMessage>}
             {props.flash.error && <FlashMessage variant="error">{props.flash.error}</FlashMessage>}
             {/* Keyed on the URL because the frame itself persists across visits. */}

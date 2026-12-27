@@ -1,0 +1,698 @@
+// The part of the service worker that keeps the pages a member reads on their device, and what they write in talk
+// until it is sent (docs/internals/offline.md). Loaded by sw.js only where the member chose so. The pages never open
+// the database themselves: they ask here, by a message with a port, so that one place owns what is kept.
+
+const DAY = 24 * 60 * 60 * 1000;
+/** Not read again without the site having said, within this, that the member is still signed in. */
+const READABLE_DAYS = 7;
+/** Past this a message waits for its author's word: what it says may no longer hold. */
+const SEND_UNASKED_MS = DAY;
+/** An unsent message goes after this. Shorter than the site remembers a send key (GroupMessageSend::KEPT_DAYS). */
+const KEEP_DAYS = 30;
+const REFRESH_MS = 15 * 60 * 1000;
+/** A page kept here is shown when the line is this slow; the page then catches up by itself. */
+const SLOW_MS = 5000;
+const SEND_TIMEOUT_MS = 30000;
+const SEND_FILES_TIMEOUT_MS = 180000;
+/** A server that keeps failing on one message must not hold back the others for good. */
+const MOST_FAILURES = 5;
+/** In a talk opened since the last refresh; the page itself loads older ones. */
+const KEPT_MESSAGES = 100;
+
+const FILES = 'openpne-offline-files';
+const PICTURES = 'openpne-offline-pictures';
+const LIST = '/groups/mine';
+
+// --- The database: `kept` (what is read), `outbox` (what is written), `drafts` (comments begun, by their page) ---
+
+let opening = null;
+function database() {
+    opening ??= new Promise((resolve, reject) => {
+        const request = indexedDB.open('openpne-offline', 1);
+        request.onupgradeneeded = () => {
+            request.result.createObjectStore('kept');
+            request.result.createObjectStore('outbox', { keyPath: 'key' });
+            request.result.createObjectStore('drafts', { keyPath: 'at' });
+        };
+        request.onsuccess = () => {
+            request.result.onclose = () => (opening = null);
+            // A page deletes the database itself when this worker did not answer it (device.ts).
+            request.result.onversionchange = () => {
+                request.result.close();
+                opening = null;
+            };
+            resolve(request.result);
+        };
+        request.onerror = () => reject(request.error);
+    }).catch((error) => {
+        opening = null;
+        throw error;
+    });
+    return opening;
+}
+
+/** Runs `work` in one transaction and answers what the request it returns brought, once it is written. */
+async function store(name, mode, work) {
+    const transaction = (await database()).transaction(name, mode);
+    return new Promise((resolve, reject) => {
+        const request = work(transaction.objectStore(name));
+        transaction.oncomplete = () => resolve(request?.result);
+        transaction.onabort = transaction.onerror = () => reject(transaction.error);
+    });
+}
+
+const kept = (name) => store('kept', 'readonly', (rows) => rows.get(name));
+const outbox = async () => (await store('outbox', 'readonly', (rows) => rows.getAll())).sort((a, b) => a.at - b.at || a.order - b.order);
+const roomName = (id) => `room:${id}`;
+const pageName = (url) => `page:${url.pathname}${url.search}`;
+/** What a member reads. Settings, forms and searches are asked of the site or not shown at all. */
+const READ_PAGES = /^\/($|home\/(issues|latest|\d{4}(\/\d+){0,2})$|dashboard$|notifications$|(diary\/)(\d+|list|listFriend)$|(topics|events|timeline|messages)(\/\d+)?$|calendar$|friend\/list$|member\/\d+$|groups\/(mine|recent|\d+(\/(topics|events|calendar|photos))?)$)/;
+const TAKES_AWAY = /\/(delete|update|edit|quit|unlink|bulk|withdrawn|deleteComplete|delete\w+Message|add|remove|cancel|profile|profile-visibility)(\/|$)/;
+/** Pages the member opened, beyond those the site names. */
+const KEPT_OPENED = 30;
+
+async function forgetReading() {
+    await store('kept', 'readwrite', (rows) => void rows.clear());
+    await caches.delete(PICTURES);
+}
+
+async function forgetAll() {
+    await forgetReading();
+    await store('outbox', 'readwrite', (rows) => void rows.clear());
+    await store('drafts', 'readwrite', (rows) => void rows.clear());
+    await caches.delete(FILES);
+    await tell({ type: 'outbox-changed' });
+}
+
+async function tell(message) {
+    for (const client of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) {
+        client.postMessage(message);
+    }
+}
+
+// --- Reading ---
+
+self.addEventListener('fetch', (event) => {
+    const { request } = event;
+    const url = new URL(request.url);
+    if (url.origin !== self.location.origin) {
+        return;
+    }
+    if (request.method === 'POST' && (url.pathname === '/logout' || url.pathname === '/admin/logout')) {
+        // First, so that signing out on a lost connection leaves nothing here either.
+        event.respondWith(forgetAll().catch(() => {}).then(() => fetch(request)));
+        return;
+    }
+    if (request.method === 'POST' && TAKES_AWAY.test(url.pathname)) {
+        event.respondWith(
+            fetch(request).then((response) => {
+                if (response.ok) {
+                    event.waitUntil(makeStale().catch(() => {}));
+                }
+                return response;
+            }),
+        );
+        return;
+    }
+    if (request.method !== 'GET') {
+        return;
+    }
+    if (url.pathname.startsWith('/build/')) {
+        event.respondWith(fromCache(FILES, request));
+    } else if (request.destination === 'image') {
+        event.respondWith(fromCache(PICTURES, request));
+    } else if (request.mode === 'navigate' || request.headers.has('X-Inertia')) {
+        event.respondWith(page(event, url));
+    }
+});
+
+/** What the member took back, narrowed or left is to go from here at once, not at the next refresh in turn. */
+let staleAt = 0;
+async function makeStale() {
+    staleAt = Date.now();
+    await store('kept', 'readwrite', (rows) => {
+        rows.get('shell').onsuccess = ({ target: { result: shell } }) => shell !== undefined && rows.put({ ...shell, finishedAt: undefined }, 'shell');
+    });
+    await tell({ type: 'stale' });
+}
+
+async function fromCache(name, request) {
+    // Not by caches.open, which would make an emptied cache anew.
+    const held = await caches.match(request.url, { cacheName: name }).catch(() => undefined);
+    return held ?? fetch(request);
+}
+
+async function page(event, url) {
+    const { request } = event;
+    const answered = fetch(request).then((response) => {
+        event.waitUntil(learnFrom(response.clone(), url, request).catch(() => {}));
+        return response;
+    });
+    // A part of a page is for a page that is open: the whole of a kept one in its place would show rows twice.
+    if (request.headers.has('X-Inertia-Partial-Component')) {
+        return answered;
+    }
+    const room = /^\/groups\/(\d+)\/talk$/.exec(url.pathname)?.[1];
+    const asInertia = request.headers.has('X-Inertia');
+    const slow = new Promise((resolve) => setTimeout(resolve, SLOW_MS));
+    try {
+        const response = await Promise.race([answered, slow]);
+        if (response) {
+            return response;
+        }
+    } catch {
+        // No answer at all: whatever is kept is shown below.
+    }
+    const stored = await keptPage(url, room, asInertia).catch(() => null);
+    if (stored !== null) {
+        answered.catch(() => {});
+        return stored;
+    }
+    return answered.catch(async (error) => {
+        const missing = await missingPage(url, asInertia).catch(() => null);
+        if (missing === null) {
+            throw error;
+        }
+        return missing;
+    });
+}
+
+/** What an ordinary page view says of what is kept: that the login ended, or that a talk is closed to the member. */
+async function learnFrom(response, url, request) {
+    if (response.redirected && new URL(response.url).pathname === '/login') {
+        await forgetReading();
+        return;
+    }
+    const room = /^\/groups\/(\d+)\/talk$/.exec(url.pathname)?.[1];
+    if (response.status === 404 || response.status === 403) {
+        await store('kept', 'readwrite', (rows) => {
+            rows.delete(pageName(url));
+            if (room !== undefined) {
+                rows.delete(roomName(room));
+            }
+        });
+        return;
+    }
+    if (!response.ok || !READ_PAGES.test(url.pathname) || request.headers.has('X-Inertia-Partial-Component')) {
+        return;
+    }
+    const text = await response.text();
+    await keepPage(response.headers.has('X-Inertia') ? JSON.parse(text) : JSON.parse(PAGE_JSON.exec(text)?.[2] ?? 'null'), url, Date.now(), true);
+}
+
+/** Only what is the page's own: what every page carries is the shell's, and newer there. */
+function ownProps(page) {
+    const shared = new Set(page.sharedProps ?? []);
+    return Object.fromEntries(Object.entries(page.props).filter(([name]) => !shared.has(name)));
+}
+
+async function keepPage(page, url, at, opened, stamp) {
+    const shell = await kept('shell');
+    if (page === null || shell === undefined || page.props.auth?.user?.id !== shell.memberId || !READ_PAGES.test(url.pathname)) {
+        return null;
+    }
+    const rest = Object.fromEntries(Object.entries(page).filter(([name]) => name !== 'props' && name !== 'sharedProps'));
+    const held = { at, readAt: at, stamp, page: rest, props: ownProps(page) };
+    await store('kept', 'readwrite', (rows) => {
+        rows.get(pageName(url)).onsuccess = ({ target: { result } }) => {
+            if (result === undefined || result.at <= at) {
+                rows.put({ ...held, openedAt: opened ? at : result?.openedAt }, pageName(url));
+            }
+        };
+    });
+    return held;
+}
+
+/** The shell, while what is kept may still be read; null otherwise. */
+async function readable() {
+    const shell = await kept('shell');
+    if (shell === undefined) {
+        return null;
+    }
+    if (Date.now() - shell.confirmedAt > READABLE_DAYS * DAY) {
+        await forgetReading();
+        return null;
+    }
+    return shell;
+}
+
+/** The page the site would have sent, made of the shell and what is kept. */
+async function keptPage(url, room, asInertia) {
+    const shell = await readable();
+    if (shell === null) {
+        return null;
+    }
+    const held = await kept(room === undefined ? pageName(url) : roomName(room));
+    // Of another version of the site than the files kept here, which could not draw it.
+    if (held === undefined || (room === undefined && held.page.version !== shell.page.version)) {
+        return null;
+    }
+    const page = room === undefined ? held.page : { component: 'group/talk/index' };
+    return drawn(shell, page, { ...held.props, keptAt: new Date(held.at).toISOString() }, url, asInertia);
+}
+
+/** What every page carries, without what was said once. */
+function sharedOf(shell) {
+    const names = new Set(shell.page.sharedProps);
+    return { ...Object.fromEntries(Object.entries(shell.page.props).filter(([name]) => names.has(name))), flash: { status: null, error: null }, errors: {}, passwordUnprepared: false };
+}
+
+/** At the address of a page that is not kept, for a member whose pages may still be read here. */
+async function missingPage(url, asInertia) {
+    const shell = await readable();
+    return shell === null ? null : drawn(shell, { component: 'offline/missing' }, {}, url, asInertia);
+}
+
+function drawn(shell, page, props, url, asInertia) {
+    const { version, sharedProps } = shell.page;
+    const made = { version, sharedProps, ...page, props: { ...sharedOf(shell), ...props }, url: url.pathname + url.search };
+    if (asInertia) {
+        return new Response(JSON.stringify(made), { headers: { 'Content-Type': 'application/json', 'X-Inertia': 'true', Vary: 'X-Inertia' } });
+    }
+    // "<" is what would end the script the page is written in.
+    const json = JSON.stringify(made).replace(/</g, '\\u003c');
+    return new Response(shell.before + json + shell.after, { headers: { 'Content-Type': 'text/html; charset=utf-8', ...shell.headers } });
+}
+
+/** The row of the list, brought up to what its talk was just seen to hold: also when its newest message was deleted. */
+function rowAfter(row, messages) {
+    const last = messages.at(-1);
+    if (last !== undefined && last.createdAt === row.latest?.createdAt) {
+        return { ...row, unread: 0 };
+    }
+    const latest = last === undefined || last.body === '' ? null : { body: last.body.replace(/\s+/g, ' ').slice(0, 200), authorName: last.author?.name ?? null, authorIsAi: last.author?.isAi ?? false, createdAt: last.createdAt };
+    return { ...row, unread: 0, latest };
+}
+
+const PAGE_JSON = /(<script data-page="app" type="application\/json">)([\s\S]*?)(<\/script>)/;
+/** The policy must be the one its document was sent with, whose nonce its scripts carry. */
+const KEPT_HEADERS = ['Content-Security-Policy', 'X-Content-Type-Options', 'X-Frame-Options', 'Permissions-Policy', 'Cross-Origin-Opener-Policy', 'Referrer-Policy'];
+
+let refreshing = null;
+/** Reads what is kept anew from the site, which decides afresh what the member may read. */
+function refresh(memberId, force) {
+    refreshing ??= refreshOnce(memberId, force)
+        // One under way when something was taken back may have read it before that.
+        .then((outcome) => (outcome.result === 'kept' && staleAt >= outcome.at ? refreshOnce(memberId, true) : outcome))
+        .finally(() => (refreshing = null));
+    return refreshing;
+}
+
+async function refreshOnce(memberId, force) {
+    const held = await kept('shell');
+    if (held !== undefined && held.memberId !== memberId) {
+        await forgetAll();
+    } else if (!force && held?.finishedAt !== undefined && Date.now() - held.finishedAt < REFRESH_MS) {
+        return { result: 'fresh', at: held.confirmedAt };
+    }
+    const startedAt = Date.now();
+    const answer = await fetch('/offline/talk', { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    if (answer.status === 401 || answer.status === 419) {
+        await forgetReading();
+        return { result: 'login' };
+    }
+    if (answer.status === 404) {
+        await forgetAll();
+        return { result: 'off' };
+    }
+    if (!answer.ok) {
+        return { result: 'failed' };
+    }
+    const { memberId: signedIn, rooms, files } = await answer.json();
+    if (signedIn !== memberId) {
+        await forgetAll();
+        return { result: 'other' };
+    }
+    const document = await fetch('/', { headers: { Accept: 'text/html', 'X-Openpne-Keep': '1' }, credentials: 'same-origin' });
+    const html = await document.text();
+    const found = PAGE_JSON.exec(html);
+    const page = found === null ? null : JSON.parse(found[2]);
+    // Another member's by now, or the Classic look.
+    if (page === null || page.props.auth.user?.id !== memberId) {
+        return { result: 'failed' };
+    }
+    const at = found.index + found[1].length;
+    const shell = {
+        memberId,
+        confirmedAt: startedAt,
+        page,
+        before: html.slice(0, at),
+        after: html.slice(at + found[2].length),
+        headers: Object.fromEntries(KEPT_HEADERS.map((name) => [name, document.headers.get(name)]).filter(([, value]) => value !== null)),
+    };
+    // Ahead of the document that names them, so that what is kept can always be drawn.
+    await fill(FILES, files, true);
+    await store('kept', 'readwrite', (rows) => {
+        const wanted = new Set(['shell', ...rooms.map((room) => roomName(room.group.id))]);
+        rows.put(shell, 'shell');
+        rows.openCursor().onsuccess = ({ target: { result: cursor } }) => {
+            if (cursor !== null) {
+                if (String(cursor.key).startsWith('page:')) {
+                    // refreshPages goes over these.
+                } else if (!wanted.has(cursor.key)) {
+                    cursor.delete();
+                } else if (cursor.key !== 'shell' && cursor.value.at >= startedAt) {
+                    // An open talk was kept while this was being read, and is the newer of the two.
+                    wanted.delete(cursor.key);
+                }
+                cursor.continue();
+                return;
+            }
+            for (const room of rooms) {
+                if (wanted.has(roomName(room.group.id))) {
+                    rows.put({ at: startedAt, props: room }, roomName(room.group.id));
+                }
+            }
+        };
+    });
+    await keepPage(page, new URL('/', self.location.origin), startedAt, false, null);
+    const pages = await refreshPages(startedAt, page);
+    await fill(PICTURES, [...picturesOf(shell, rooms), ...(await picturesOfPages())], false);
+    await store('kept', 'readwrite', (rows) => {
+        // Only now: one cut off half way is tried again at the next chance.
+        rows.get('shell').onsuccess = ({ target: { result: now } }) => now !== undefined && staleAt < startedAt && rows.put({ ...now, finishedAt: Date.now() }, 'shell');
+    });
+    return { result: 'kept', at: startedAt, rooms: rooms.length, pages: pages.held, read: pages.read };
+}
+
+/**
+ * Brings the pages up to what the site says now, so that one deleted, hidden or closed to the member since goes from
+ * here too. Lists are read each time. The site tells a stamp for most others, and one with the stamp it had is not
+ * read again for a day; a page without a stamp is read each time too.
+ */
+async function refreshPages(startedAt, home) {
+    const { version } = home;
+    const held = new Map();
+    for (const key of (await store('kept', 'readonly', (rows) => rows.getAllKeys())).filter((name) => name.startsWith('page:'))) {
+        held.set(key.slice(5), await kept(key));
+    }
+    const read = ['/'];
+    const unseen = new Set(held.keys());
+    unseen.delete('/');
+    const ask = async (address, stamp) => {
+        const response = await fetch(address, { headers: { 'X-Inertia': 'true', 'X-Inertia-Version': version, 'X-Openpne-Keep': '1' }, credentials: 'same-origin' });
+        if (response.status === 404 || response.status === 403) {
+            return null;
+        }
+        // The site had trouble: what is here stays until it says otherwise.
+        unseen.delete(address);
+        if (!response.ok || !response.headers.has('X-Inertia')) {
+            return null;
+        }
+        const one = await keepPage(await response.json(), new URL(address, self.location.origin), startedAt, false, stamp);
+        if (one !== null) {
+            read.push(address);
+        }
+        return one;
+    };
+
+    const opened = [...held].filter(([address, { openedAt }]) => openedAt > 0 && address !== '/').sort(([, a], [, b]) => b.openedAt - a.openedAt).slice(0, KEPT_OPENED).map(([address]) => address);
+    const linked = linksIn(ownProps(home)).filter((address) => READ_PAGES.test(address) && address !== '/');
+    const also = [...new Set([...linked, ...opened])];
+    const answer = await fetch(`/offline/pages?also=${encodeURIComponent(also.join(' '))}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    if (!answer.ok) {
+        return { read: read.length, held: held.size };
+    }
+    const { lists, stamps } = await answer.json();
+    const wanted = new Map([...also.map((address) => [address, null]), ...lists.map((address) => [address, null]), ...Object.entries(stamps)]);
+    const waiting = [];
+    const asBefore = [];
+    for (const [address, stamp] of wanted) {
+        const one = held.get(address);
+        const good = stamp !== null && one !== undefined && one.page.version === version && one.stamp === stamp && startedAt - one.readAt < DAY;
+        if (good) {
+            unseen.delete(address);
+            asBefore.push(address);
+        } else {
+            waiting.push([address, stamp]);
+        }
+    }
+    const work = async () => {
+        for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
+            await ask(...next);
+        }
+    };
+    await Promise.all([work(), work(), work()]);
+    await store('kept', 'readwrite', (rows) => {
+        unseen.forEach((address) => rows.delete(`page:${address}`));
+        for (const address of asBefore) {
+            rows.get(`page:${address}`).onsuccess = ({ target: { result } }) => result !== undefined && result.at < startedAt && rows.put({ ...result, at: startedAt }, `page:${address}`);
+        }
+    });
+    return { read: read.length, held: read.length + asBefore.length };
+}
+
+/** The pictures of all kept pages: those not read again keep theirs. */
+async function picturesOfPages() {
+    const names = (await store('kept', 'readonly', (rows) => rows.getAllKeys())).filter((name) => name.startsWith('page:'));
+    const pages = await Promise.all(names.map(kept));
+    return pages.flatMap((one) => (one === undefined ? [] : picturesIn(one.props)));
+}
+
+function* valuesIn(value, name = '') {
+    if (Array.isArray(value)) {
+        // The first is the smallest that fits a phone.
+        for (const one of name === 'fitSources' ? value.slice(0, 1) : value) {
+            yield* valuesIn(one, name);
+        }
+    } else if (value !== null && typeof value === 'object') {
+        for (const [key, one] of Object.entries(value)) {
+            yield* valuesIn(one, key);
+        }
+    } else if (typeof value === 'string') {
+        yield [name, value];
+    }
+}
+const linksIn = (props) => [...valuesIn(props)].filter(([name]) => name === 'href').map(([, value]) => value);
+const picturesIn = (props) => [...valuesIn(props)].map(([, value]) => value).filter((value) => /^https?:\/\/[^\s"<]+\/cache\/img\/[^\s"<]+$/.test(value) && value.startsWith(self.location.origin));
+
+/** Faces and small pictures only: a photo at full size is asked of the site when it is opened. */
+function picturesOf(shell, rooms) {
+    const urls = new Set([shell.page.props.auth.user.imageUrl]);
+    for (const room of rooms) {
+        urls.add(room.group.imageUrl);
+        for (const message of room.page.messages) {
+            urls.add(message.author?.imageUrl);
+            urls.add(message.inReplyTo?.author?.imageUrl);
+            urls.add(message.inReplyTo?.thumbnailUrl);
+            for (const image of message.images) {
+                urls.add(image.fitSources[0]?.url ?? image.thumbnailUrl);
+            }
+        }
+    }
+    return [...urls].filter((url) => url && new URL(url, self.location.origin).origin === self.location.origin);
+}
+
+/** Makes a cache hold `urls` and nothing else. */
+async function fill(name, urls, all) {
+    const cache = await caches.open(name);
+    const wanted = new Set(urls.map((url) => new URL(url, self.location.origin).href));
+    for (const { url } of await cache.keys()) {
+        if (!wanted.delete(url)) {
+            await cache.delete(url);
+        }
+    }
+    const missing = [...wanted];
+    for (let from = 0; from < missing.length; from += 6) {
+        const added = await Promise.allSettled(missing.slice(from, from + 6).map((url) => cache.add(url)));
+        const failed = added.find((one) => one.status === 'rejected');
+        if (all && failed) {
+            throw failed.reason;
+        }
+    }
+}
+
+/** What an open talk shows now, so that what was just read or said is there when the line is lost. */
+async function keepRoom(memberId, props) {
+    const shell = await kept('shell');
+    if (shell?.memberId !== memberId) {
+        return;
+    }
+    const name = roomName(props.group.id);
+    const messages = props.page.messages.slice(-KEPT_MESSAGES);
+    const cut = messages.length < props.page.messages.length;
+    // Only one the site has listed as the member's: a talk open to all members is not kept for being looked at.
+    await store('kept', 'readwrite', (rows) => {
+        rows.get(name).onsuccess = ({ target: { result: held } }) => {
+            if (held !== undefined) {
+                rows.put({ at: Date.now(), props: { ...props, page: { ...props.page, messages, hasOlder: cut || props.page.hasOlder } } }, name);
+            }
+        };
+        rows.get(`page:${LIST}`).onsuccess = ({ target: { result: now } }) => {
+            const list = now?.props.rooms?.data;
+            const at = list?.findIndex((row) => row.id === props.group.id) ?? -1;
+            if (at !== -1) {
+                list[at] = rowAfter(list[at], messages);
+                rows.put(now, `page:${LIST}`);
+            }
+        };
+    });
+}
+
+// --- Writing ---
+
+/** One at a time over every page and the background, so that messages go in the order they were written. */
+function flush(xsrf) {
+    return self.navigator.locks.request('openpne-outbox', () => flushAlone(xsrf));
+}
+
+async function flushAlone(xsrf) {
+    let changed = false;
+    // Read anew each time: another may have been written, or taken back, meanwhile.
+    for (;;) {
+        const item = (await outbox()).find((one) => one.state === 'waiting');
+        if (item === undefined) {
+            break;
+        }
+        const age = Date.now() - item.at;
+        if (age > SEND_UNASKED_MS && !item.asked) {
+            await change(item.key, { state: 'late' });
+            changed = true;
+            continue;
+        }
+        const outcome = await send(item, xsrf);
+        if (outcome.type === 'sent') {
+            await store('outbox', 'readwrite', (rows) => rows.delete(item.key));
+            await tell({ type: 'outbox-sent', key: item.key, groupId: item.groupId, message: outcome.message });
+        } else if (outcome.type === 'refused') {
+            await change(item.key, { state: 'refused', status: outcome.status, errors: outcome.errors });
+        } else {
+            if (outcome.type === 'failed') {
+                await change(item.key, item.failures + 1 >= MOST_FAILURES ? { state: 'refused', status: outcome.status, errors: {}, failures: 0 } : { failures: item.failures + 1 });
+            }
+            await tell({ type: 'outbox-changed' });
+            return outcome.type;
+        }
+        changed = true;
+    }
+    if (changed) {
+        await tell({ type: 'outbox-changed' });
+    }
+    return 'done';
+}
+
+const change = (key, to) =>
+    store('outbox', 'readwrite', (rows) => {
+        rows.get(key).onsuccess = ({ target: { result: held } }) => held !== undefined && rows.put({ ...held, ...to });
+    });
+
+async function send(item, xsrf) {
+    const form = new FormData();
+    form.append('body', item.body);
+    item.fields.forEach(([name, value]) => form.append(name, value));
+    item.images.forEach((image) => form.append('images[]', image, image.name));
+    form.append('send_key', item.key);
+    form.append('sender_id', String(item.memberId));
+    form.append('written_seconds_ago', String(Math.max(0, Math.floor((Date.now() - item.at) / 1000))));
+    let response;
+    try {
+        response = await fetch(`/groups/${item.groupId}/talk`, {
+            method: 'POST',
+            headers: { Accept: 'application/json', ...xsrf },
+            credentials: 'same-origin',
+            body: form,
+            signal: AbortSignal.timeout(item.images.length > 0 ? SEND_FILES_TIMEOUT_MS : SEND_TIMEOUT_MS),
+        });
+        if (response.ok) {
+            return { type: 'sent', message: response.status === 204 ? null : await response.json() };
+        }
+    } catch {
+        // No answer, or half of one: it may have been written, which the key settles when it is sent again.
+        return { type: 'unreached' };
+    }
+    const { status } = response;
+    if (status === 401 || status === 419) {
+        await forgetReading();
+        return { type: 'login' };
+    }
+    if (status === 409) {
+        return { type: 'other' };
+    }
+    if (status === 408 || status === 429 || status === 503) {
+        return { type: 'unreached' };
+    }
+    if (status >= 500) {
+        return { type: 'failed', status };
+    }
+    const errors = status === 422 ? await response.json().then((answer) => Object.fromEntries(Object.entries(answer.errors ?? {}).map(([field, messages]) => [field, messages[0]])), () => ({})) : {};
+    return { type: 'refused', status, errors };
+}
+
+/** Where the browser can send later without a page. Safari and Firefox cannot, and send when the site is next opened. */
+async function sendLater() {
+    await self.registration.sync?.register('openpne-outbox').catch(() => {});
+}
+
+self.addEventListener('sync', (event) => {
+    if (event.tag === 'openpne-outbox') {
+        event.waitUntil(
+            flush({}).then((outcome) => {
+                if (outcome === 'unreached' || outcome === 'failed') {
+                    // Thrown for the browser to try again later.
+                    throw new Error('still unsent');
+                }
+            }),
+        );
+    }
+});
+
+let written = 0;
+const ANSWERS = {
+    refresh: ({ memberId, force }) => refresh(memberId, force),
+    'keep-room': ({ memberId, props }) => keepRoom(memberId, props),
+    'forget-all': () => forgetAll(),
+    /** For a page of another member: theirs is not to be found here. */
+    'forget-others': async ({ memberId }) => {
+        const shell = await kept('shell');
+        if ((shell !== undefined && shell.memberId !== memberId) || [...(await outbox()), ...(await store('drafts', 'readonly', (rows) => rows.getAll()))].some((item) => item.memberId !== memberId)) {
+            await forgetAll();
+        }
+    },
+    'keep-draft': ({ memberId, at, body }) => store('drafts', 'readwrite', (rows) => (body.trim() === '' ? rows.delete(at) : rows.put({ at, memberId, body, keptAt: Date.now() }))).then(() => null),
+    draft: async ({ memberId, at }) => {
+        const held = await store('drafts', 'readonly', (rows) => rows.get(at));
+        return held?.memberId === memberId && Date.now() - held.keptAt <= KEEP_DAYS * DAY ? held.body : null;
+    },
+    outbox: async ({ memberId }) => {
+        const now = Date.now();
+        const items = await outbox();
+        for (const item of items.filter((one) => now - one.at > KEEP_DAYS * DAY)) {
+            await store('outbox', 'readwrite', (rows) => rows.delete(item.key));
+        }
+        return items.filter((item) => item.memberId === memberId && now - item.at <= KEEP_DAYS * DAY);
+    },
+    write: async ({ item }) => {
+        await store('outbox', 'readwrite', (rows) => rows.put({ ...item, at: Date.now(), order: written++, state: 'waiting', failures: 0 }));
+        await sendLater();
+    },
+    flush: async ({ xsrf }) => {
+        await flush(xsrf);
+        const waiting = (await outbox()).filter((item) => item.state === 'waiting').length;
+        if (waiting > 0) {
+            await sendLater();
+        }
+        return waiting;
+    },
+    /** Not while it is on its way: whether it went out would then be anyone's guess. */
+    drop: ({ key }) => self.navigator.locks.request('openpne-outbox', () => store('outbox', 'readwrite', (rows) => rows.delete(key))).then(() => tell({ type: 'outbox-changed' })),
+    again: async ({ key, without }) => {
+        const item = (await outbox()).find((one) => one.key === key);
+        if (item !== undefined) {
+            await change(key, { state: 'waiting', asked: true, failures: 0, errors: {}, fields: item.fields.filter(([name]) => name !== without), ...(without === 'reply_to_message_id' ? { replyTo: null } : {}) });
+            await tell({ type: 'outbox-changed' });
+        }
+    },
+};
+
+self.addEventListener('message', (event) => {
+    const answer = ANSWERS[event.data?.type];
+    const port = event.ports[0];
+    if (answer === undefined || port === undefined) {
+        return;
+    }
+    event.waitUntil(
+        Promise.resolve()
+            .then(() => answer(event.data))
+            .then((value) => port.postMessage({ value }), (error) => port.postMessage({ error: String(error) })),
+    );
+});

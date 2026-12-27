@@ -25,6 +25,7 @@ import { trackPageLanding } from '@/lib/page-landing';
 import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
 import { preloadPlaces } from '@/lib/preload-places';
 import { installPutKeyboardAway } from '@/lib/put-keyboard-away';
+import { installOffline } from '@/lib/offline/device';
 import { installSubmitKey } from '@/lib/submit-key';
 import { installReferrerPolicy } from '@/lib/referrer-policy';
 import { installRefreshOnReturn } from '@/lib/refresh-on-return';
@@ -100,6 +101,7 @@ void createInertiaApp({
         installRevalidateOnRestore(router);
         installRefreshOnReturn(router, holdsUnsavedWriting);
         installLinkPreview(router);
+        installOffline(router);
         if (document.documentElement.hasAttribute('data-look-preview')) {
             // The login form takes the focus as it opens, which here would take it from the field being written in.
             HTMLElement.prototype.focus = () => {};

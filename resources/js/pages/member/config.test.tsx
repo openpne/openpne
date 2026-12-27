@@ -31,6 +31,7 @@ function renderHub(passkeys: number, totp: boolean, push: object | null = null) 
             auth: { user: { id: 1, name: 'Rin' } },
             locale: 'en',
             timezone: 'Asia/Tokyo',
+            enabledFeatures: {},
             push,
             form: {
                 email: { value: 'rin@example.com', reached: true, changeable: true },

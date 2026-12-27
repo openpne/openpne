@@ -186,7 +186,7 @@ final class AiReach
             'group.edit', 'group.delete.show', 'group.join.show', 'group.quit.show', 'group.board_search.form', 'group.board_search.topics', 'group.board_search.events',
             'group.topics.new', 'group.topics.edit', 'group.topics.delete.show', 'group.topics.comment.delete.show',
             'group.events.new', 'group.events.edit', 'group.events.delete.show', 'group.events.comment.delete.show', 'group.events.calendar',
-            'group.talk.edit', 'group.talk.delete.show', 'group.talk.messages', 'group.talk.rows', 'group.talk.mention_candidates',
+            'group.talk.edit', 'group.talk.delete.show', 'group.talk.messages', 'group.talk.rows', 'group.talk.mention_candidates', 'offline.talk', 'offline.pages',
             'friend.link.show', 'friend.link.compat', 'friend.unlink.show', 'friend.manage',
             'message.chat.new', 'message.chat.messages', 'message.chat.withdrawn.messages',
             // The mailbox of OpenPNE 3's look, over the messages the conversations hold.
@@ -259,7 +259,8 @@ final class AiReach
         // The form of a reply, whose sticker an edit does not read.
         'timeline.update' => ['sticker' => WithoutAi::PartOfAnother],
         'group.topics.store' => ['talk_from' => 'first_talk_message_id', 'talk_to' => 'last_talk_message_id'],
-        'group.talk.store' => ['send_key' => WithoutAi::PartOfAnother],
+        // What a device that kept the message says of it.
+        'group.talk.store' => ['send_key' => WithoutAi::PartOfAnother, 'sender_id' => WithoutAi::PartOfAnother, 'written_seconds_ago' => WithoutAi::PartOfAnother],
         'group.topics.update' => ['format' => WithoutAi::PartOfAnother],
         'group.events.update' => ['format' => WithoutAi::PartOfAnother],
     ];
@@ -372,7 +373,9 @@ final class AiReach
      *
      * @var array<string, string> kind and key with a colon between => what is missing
      */
-    public const MISSING_SHOWN = [];
+    public const MISSING_SHOWN = [
+        'talk message:writtenAt' => 'when a message that waited on a device was written',
+    ];
 
     /**
      * The tool that opens what a notification leads to, by its id. list-notifications gives every kind in words, so a new kind that

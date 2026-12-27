@@ -37,6 +37,8 @@ export interface TalkMessage extends ChatStreamRow, MaybeSticker {
     isOwn: boolean;
     /** Set by a change to the words, never by a reaction or a link card. */
     editedAt: string | null;
+    /** When it was written, for one that waited on its author's device; `createdAt` is when it came. */
+    writtenAt?: string | null;
     canEdit: boolean;
     canDelete: boolean;
 }

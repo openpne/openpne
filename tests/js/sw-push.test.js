@@ -27,6 +27,7 @@ function boot(clients) {
     const handlers = {};
     const calls = { messages: [], notifications: [], badges: [] };
     globalThis.self = {
+        location: { href: 'https://sns.example/sw.js' },
         addEventListener: (type, handler) => {
             handlers[type] = handler;
         },

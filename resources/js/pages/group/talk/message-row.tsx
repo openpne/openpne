@@ -18,6 +18,7 @@ import { Tip } from '@/components/ui/tooltip';
 import type { ChatReactionChip } from '@/lib/chat/types';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
+import { useDateFormat } from '@/lib/use-date-format';
 import { markedName } from '@/lib/identity-mark';
 import { useCopyLink } from '@/lib/use-copy-link';
 import { useLongPress } from '@/lib/use-long-press';
@@ -182,6 +183,7 @@ export function TalkMessageRow({
     reactions: TalkRowReactions;
 }) {
     const t = useT();
+    const date = useDateFormat();
     const author = message.author;
     const hasBody = message.body.trim() !== '';
     const asSticker = isSticker(message);
@@ -235,6 +237,9 @@ export function TalkMessageRow({
                         <span className="truncate">{t('Add :when to the calendar', { when: calendar.when })}</span>
                     </Button>
                 )
+            )}
+            {message.writtenAt != null && (
+                <p className="mt-0.5 text-xs text-muted-foreground">{t('Written at :at, sent later', { at: date.siteDay(message.writtenAt) === date.siteDay(message.createdAt) ? date.clockTime(message.writtenAt) : date.absolute(message.writtenAt) })}</p>
             )}
             {message.keptTopics.map((topic) => (
                 <p key={topic.id} className="mt-1 text-xs">

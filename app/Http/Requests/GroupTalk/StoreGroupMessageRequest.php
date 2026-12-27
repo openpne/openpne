@@ -9,11 +9,15 @@ use App\Features\Stickers\WordSticker;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
+use App\Models\GroupMessageSend;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 
 class StoreGroupMessageRequest extends FormRequest
 {
+    private const LATE_SECONDS = 300;
+
     protected function prepareForValidation(): void
     {
         $body = $this->input('body');
@@ -51,6 +55,9 @@ class StoreGroupMessageRequest extends FormRequest
             'reply_to_message_id' => ['sometimes', 'integer', 'min:1'],
             // docs/internals/group-talk.md, "Sent once".
             'send_key' => ['sometimes', 'string', 'regex:/\A[0-9a-f]{32}\z/'],
+            // What a device that kept the message says of it (docs/internals/offline.md).
+            'sender_id' => ['sometimes', 'integer'],
+            'written_seconds_ago' => ['sometimes', 'integer', 'min:0'],
             ...MentionRules::rules(TalkBody::MAX),
         ];
     }
@@ -109,6 +116,17 @@ class StoreGroupMessageRequest extends FormRequest
         $id = $this->validated()['reply_to_message_id'] ?? null;
 
         return $id === null ? null : (int) $id;
+    }
+
+    /**
+     * When it was written, for one that waited long enough for a reader to take it wrongly. The device tells an age and
+     * not a time, as its clock may be off.
+     */
+    public function writtenAt(): ?CarbonImmutable
+    {
+        $ago = (int) $this->validated('written_seconds_ago', 0);
+
+        return $ago < self::LATE_SECONDS || $ago > GroupMessageSend::KEPT_DAYS * 86400 ? null : CarbonImmutable::now()->subSeconds($ago);
     }
 
     /** Not a rule: words whose look cannot be used are still sent, as words ({@see WordSticker::lookFor}). */

@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['group_id', 'member_id', 'in_reply_to_id', 'body', 'sticker', 'sticker_id'])]
+#[Fillable(['group_id', 'member_id', 'in_reply_to_id', 'body', 'sticker', 'sticker_id', 'written_at'])]
 class GroupMessage extends Model
 {
     /** @use HasFactory<GroupMessageFactory> */
@@ -31,7 +31,7 @@ class GroupMessage extends Model
 
     protected function casts(): array
     {
-        return ['link_card_synced_at' => 'datetime', 'edited_at' => 'datetime'];
+        return ['link_card_synced_at' => 'datetime', 'edited_at' => 'datetime', 'written_at' => 'datetime'];
     }
 
     /** @return BelongsTo<Group, $this> */

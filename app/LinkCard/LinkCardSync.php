@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\LinkCard;
 
+use App\Http\Middleware\KeepPageForDevice;
 use App\Jobs\FetchLinkCard;
 use App\Jobs\SyncLinkCard;
 use App\Support\LinkCardStatus;
@@ -42,7 +43,7 @@ final class LinkCardSync
      */
     public function ensure(?Model $record): void
     {
-        if ($record === null) {
+        if ($record === null || KeepPageForDevice::asked()) {
             return;
         }
 

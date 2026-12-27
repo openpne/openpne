@@ -1,9 +1,10 @@
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { LogOut, Settings, User } from 'lucide-react';
 import { useState } from 'react';
 import { CopyLinkMenuItem } from '@/components/row/copy-link-item';
 import { canCopyLink } from '@/components/row/row-sheet';
 import { useT } from '@/lib/i18n';
+import { useSignOut } from '@/lib/offline/sign-out';
 import { Avatar } from '@/components/avatar';
 import {
     DropdownMenu,
@@ -17,6 +18,7 @@ import type { AuthUser } from '@/types';
 
 export function AvatarMenu({ user }: { user: AuthUser }) {
     const t = useT();
+    const signOut = useSignOut();
     const [open, setOpen] = useState(false);
 
     return (
@@ -45,7 +47,7 @@ export function AvatarMenu({ user }: { user: AuthUser }) {
                     <CopyLinkMenuItem link={() => window.location.href} label={t("Copy this page's link")} onCopied={() => setOpen(false)} iconClassName="size-4 shrink-0 text-muted-foreground" />
                 )}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => router.post('/logout')}>
+                <DropdownMenuItem onSelect={() => signOut()}>
                     <LogOut className="size-4 shrink-0 text-muted-foreground" />
                     <span className="flex-1">{t('Sign out')}</span>
                 </DropdownMenuItem>

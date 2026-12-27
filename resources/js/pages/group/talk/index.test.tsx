@@ -72,6 +72,8 @@ beforeEach(() => {
         hasOlder: false,
         loadingOlder: false,
         loadingNewer: false,
+        reached: true,
+        heardAt: { current: null },
         react,
     };
     world.props = {

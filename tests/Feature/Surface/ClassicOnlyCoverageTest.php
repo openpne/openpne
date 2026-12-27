@@ -40,7 +40,7 @@ class ClassicOnlyCoverageTest extends TestCase
         'unread.counts',
         'timeline.mention_candidates',
         'timeline.index.rows', 'timeline.friend.rows', 'timeline.member.rows', 'timeline.tag.rows',
-        'group.talk.mention_candidates', 'group.talk.rows',
+        'group.talk.mention_candidates', 'group.talk.rows', 'offline.talk', 'offline.pages',
         'message.chat.recipients',
         'message.chat.withdrawn.messages',
         'member.reauth.passkey.options',

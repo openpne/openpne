@@ -23,6 +23,7 @@ use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Models\Sticker;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -353,13 +354,13 @@ class TalkAnswerToolTest extends TalkToolsTestCase
                 parent::__construct($images, $mentions, $rows);
             }
 
-            public function __invoke(Member $author, Group $group, string $body, array $mentions = [], array $images = [], bool $mentionsRequired = false, ?GroupMessage $inReplyTo = null, StickerLook|Sticker|null $sticker = null, ?PollDraft $poll = null, ?string $sendKey = null): GroupMessage
+            public function __invoke(Member $author, Group $group, string $body, array $mentions = [], array $images = [], bool $mentionsRequired = false, ?GroupMessage $inReplyTo = null, StickerLook|Sticker|null $sticker = null, ?PollDraft $poll = null, ?string $sendKey = null, ?CarbonImmutable $writtenAt = null): GroupMessage
             {
                 if ($this->times-- > 0) {
                     ($this->race)();
                 }
 
-                return parent::__invoke($author, $group, $body, $mentions, $images, $mentionsRequired, $inReplyTo, $sticker, $poll, $sendKey);
+                return parent::__invoke($author, $group, $body, $mentions, $images, $mentionsRequired, $inReplyTo, $sticker, $poll, $sendKey, $writtenAt);
             }
         });
     }

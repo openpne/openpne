@@ -15,6 +15,7 @@ use App\Features\GroupTalk\Actions\UpdateGroupMessage;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\Queries\GroupTalkMentionCandidates;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
+use App\Features\GroupTalk\Queries\JoinedTalkRooms;
 use App\Features\GroupTalk\Queries\ReplyReferences;
 use App\Features\GroupTalk\Queries\TalkAbsenceDigest;
 use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
@@ -23,6 +24,7 @@ use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Offline\OfflineFiles;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
@@ -143,6 +145,25 @@ class GroupTalkController extends Controller
         return response()->json(GroupMessageSerializer::message($message, GroupTalkPermissions::for($message->group, $viewer), $reactions[$message->getKey()] ?? [], $replies->of($message->group, $message)));
     }
 
+    /**
+     * Every talk of the member's room list as its page would open now, for the member's own device to keep
+     * (docs/internals/offline.md). Nothing is marked read and no link card is asked for.
+     */
+    public function offline(JoinedTalkRooms $rooms, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, ReplyReferences $replies): JsonResponse
+    {
+        $viewer = $this->viewer();
+        $groups = $rooms->ordered($viewer)->limit(Feature::GroupTalk->enabled() ? JoinedTalkRooms::PER_PAGE : 0)->get();
+        app(ViewerRelations::class)->warmRoles($viewer, $groups->modelKeys());
+
+        return response()->json([
+            'memberId' => $viewer->getKey(),
+            'rooms' => $groups
+                ->map(fn (Group $group): array => $this->modernProps($group, $viewer, GroupTalkPermissions::for($group, $viewer), $query->latest($group), TalkReactionVersion::of($group), $unread($group, $viewer), $reactions, $replies))
+                ->values(),
+            'files' => OfflineFiles::urls(),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
     private function modernScreen(Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, ?string $day, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards): InertiaResponse
     {
         $reactionsVersion = TalkReactionVersion::of($group);
@@ -154,9 +175,30 @@ class GroupTalkController extends Controller
         $snapshot = $unread($group, $viewer);
 
         $props = [
+            ...$this->modernProps($group, $viewer, $permissions, $page, $reactionsVersion, $snapshot, $reactions, $replies),
+            'anchor' => $anchor === null ? null : ['messageId' => $anchor->getKey(), 'day' => $day],
+            'live' => LiveHub::ticket(LiveHub::room((int) $group->getKey()), $viewer),
+        ];
+
+        // Absent rather than null below the threshold, where no digest query runs at all.
+        $absence = $digest($group, $viewer, $snapshot);
+        if ($absence !== null) {
+            $props['unreadDigest'] = $absence;
+        }
+
+        return Inertia::render('group/talk/index', $props);
+    }
+
+    /**
+     * @param  array{count: int, at: CarbonImmutable, id: int}|null  $snapshot
+     * @return array<string, mixed>
+     */
+    private function modernProps(Group $group, Member $viewer, GroupTalkPermissions $permissions, GroupTalkPage $page, int $reactionsVersion, ?array $snapshot, ReactionAggregates $reactions, ReplyReferences $replies): array
+    {
+        return [
             'group' => GroupSerializer::summary($group),
             'page' => GroupMessageSerializer::page($page, $permissions, $reactions($viewer, GroupMessage::class, $page->messages->map(fn (GroupMessage $message): int => (int) $message->getKey())->all()), $replies($group, $page->messages)),
-            'anchor' => $anchor === null ? null : ['messageId' => $anchor->getKey(), 'day' => $day],
+            'anchor' => null,
             'canPost' => $permissions->canPost,
             'canAddToCalendar' => Feature::GroupCalendar->enabled() && GroupCalendarAccess::canWrite($group, $viewer),
             'canPostTopic' => Feature::GroupTopic->enabled() && GroupTopicAccess::canPostTopic($group, $viewer),
@@ -176,16 +218,8 @@ class GroupTalkController extends Controller
             'openSections' => GroupPlace::openSections($group, $viewer),
             // Sent whether or not reactions are on: a late link card is reported through it too.
             'reactionsVersion' => $reactionsVersion,
-            'live' => LiveHub::ticket(LiveHub::room((int) $group->getKey()), $viewer),
+            'live' => null,
         ];
-
-        // Absent rather than null below the threshold, where no digest query runs at all.
-        $absence = $digest($group, $viewer, $snapshot);
-        if ($absence !== null) {
-            $props['unreadDigest'] = $absence;
-        }
-
-        return Inertia::render('group/talk/index', $props);
     }
 
     private function pollUrl(Group $group, ?GroupMessage $newest): string
@@ -357,6 +391,8 @@ class GroupTalkController extends Controller
     {
         $viewer = $this->viewer();
         $sendKey = $request->validated('send_key');
+        // A device that kept the message may be signed in as someone else by now.
+        abort_if($request->validated('sender_id') !== null && (int) $request->validated('sender_id') !== (int) $viewer->getKey(), 409);
         // Ahead of the gate: whether it was written is answered to its author wherever they stand now.
         if ($sendKey !== null && ($written = GroupMessageSend::named($viewer, $sendKey)) !== null) {
             return $this->alreadyWritten($written, $viewer, $replies);
@@ -370,8 +406,8 @@ class GroupTalkController extends Controller
 
         try {
             $message = $picture === null
-                ? $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->pollDraft() === null ? $request->sticker() : null, poll: $request->pollDraft(), sendKey: $sendKey)
-                : $action($viewer, $group, $picture->name, inReplyTo: $inReplyTo, sticker: $picture, sendKey: $sendKey);
+                ? $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->pollDraft() === null ? $request->sticker() : null, poll: $request->pollDraft(), sendKey: $sendKey, writtenAt: $request->writtenAt())
+                : $action($viewer, $group, $picture->name, inReplyTo: $inReplyTo, sticker: $picture, sendKey: $sendKey, writtenAt: $request->writtenAt());
         } catch (GroupTalkActionException) {
             abort(404);
         } catch (UniqueConstraintViolationException $e) {

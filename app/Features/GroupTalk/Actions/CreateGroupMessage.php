@@ -42,6 +42,7 @@ class CreateGroupMessage
      * @param  array<int, UploadedFile>  $images
      * @param  string|null  $sendKey  the page's own key for this message: a second write under it throws
      *                                UniqueConstraintViolationException and leaves nothing (docs/internals/group-talk.md, "Sent once")
+     * @param  CarbonImmutable|null  $writtenAt  only for a message that waited on the sender's device
      *
      * @throws GroupTalkActionException
      * @throws ValidationException when the picture sticker was deleted since it was picked
@@ -57,6 +58,7 @@ class CreateGroupMessage
         StickerLook|Sticker|null $sticker = null,
         ?PollDraft $poll = null,
         ?string $sendKey = null,
+        ?CarbonImmutable $writtenAt = null,
     ): GroupMessage {
         if (! GroupTalkAccess::canPost($group, $author)) {
             throw new GroupTalkActionException(GroupTalkActionFailure::CannotPost);
@@ -69,7 +71,7 @@ class CreateGroupMessage
         return $this->images->attach(
             'groupMessage',
             $images,
-            persist: function () use ($author, $group, $body, $mentions, $mentionsRequired, $inReplyTo, $sticker, $poll, $sendKey): GroupMessage {
+            persist: function () use ($author, $group, $body, $mentions, $mentionsRequired, $inReplyTo, $sticker, $poll, $sendKey, $writtenAt): GroupMessage {
                 // Ahead of the message, so that a second request under the same key waits here for the first to end.
                 $send = $sendKey === null ? null : GroupMessageSend::create(['member_id' => $author->getKey(), 'send_key' => $sendKey]);
                 $message = GroupMessage::create([
@@ -78,6 +80,7 @@ class CreateGroupMessage
                     'body' => $body,
                     ...SentSticker::columns($sticker),
                     'in_reply_to_id' => $inReplyTo?->getKey(),
+                    'written_at' => $writtenAt,
                 ]);
                 $send?->update(['group_message_id' => $message->getKey()]);
                 CreatePoll::in($message, $poll);

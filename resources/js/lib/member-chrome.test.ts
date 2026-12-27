@@ -24,7 +24,7 @@ const allOn: Record<FeatureKey, boolean> = {
     group: true,
     groupTopic: true,
     groupEvent: true,
-    groupTalk: true, groupCalendar: true,
+    groupTalk: true, groupCalendar: true, offline: true,
     friend: true,
     mcp: true,
     reactions: true,

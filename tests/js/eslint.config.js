@@ -321,9 +321,9 @@ export default tseslint.config(
         },
     },
     {
-        // The hand-written service worker at the site root: a classic script (no modules), and it
-        // needs the service-worker globals (self, clients, registration), not just browser ones.
-        files: ['public/sw.js'],
+        // The hand-written service worker at the site root: classic scripts (no modules), and they
+        // need the service-worker globals (self, clients, registration), not just browser ones.
+        files: ['public/sw.js', 'public/sw-offline.js'],
         languageOptions: {
             sourceType: 'script',
             globals: globals.serviceworker,

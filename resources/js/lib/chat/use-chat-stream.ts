@@ -74,12 +74,17 @@ export class SendFailed extends Error {
  * not refresh on return — the moment a stale chat is seen. This hook owns the network and nothing
  * else: what arrives is folded in by the pure merges in stream-state.ts.
  */
-export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndpoints, page: ChatPage<M>, reactions?: ChatReactions, ticket?: LiveTicket | null) {
+export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndpoints, page: ChatPage<M>, reactions?: ChatReactions, ticket?: LiveTicket | null, kept = false) {
     const [state, setState] = useState<ChatStreamState<M>>(() => initial(page, reactions?.initialVersion));
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [loadingNewer, setLoadingNewer] = useState(false);
     // False from a restore out of the browser's history until a poll has brought what the page held when it was left.
-    const [caughtUp, setCaughtUp] = useState(true);
+    const [caughtUp, setCaughtUp] = useState(!kept);
+    // Whether the last poll was answered; `heardAt` is when one last was.
+    const [reached, setReached] = useState(!kept);
+    const heardAt = useRef<number | null>(kept ? null : Date.now());
+    // The list is what a device kept, some of which may have been deleted or edited since: the first answer replaces it.
+    const unconfirmed = useRef(kept);
 
     // Reading state in the interval would capture the value the tick was created with.
     const stateRef = useRef(state);
@@ -190,7 +195,8 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             polling.current = controller;
 
             const at = stateRef.current.generation;
-            const since = watermark(stateRef.current);
+            const whole = unconfirmed.current;
+            const since = whole ? undefined : watermark(stateRef.current);
             // No position to ask after: the conversation was empty when the page loaded, and at most
             // the reader's own message has joined since, so ask for the newest page instead.
             const asked: string[] = [];
@@ -213,6 +219,9 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                     if (arrived === null) {
                         return;
                     }
+                    unconfirmed.current = false;
+                    setReached(true);
+                    heardAt.current = Date.now();
                     complete = !arrived.hasNewer;
                     setCaughtUp(true);
                     live.current?.renew(arrived.live);
@@ -220,12 +229,19 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                     // moves neither: a watermark moved alone would mark changes as read into a list
                     // that never saw them.
                     fold(at, (current) => {
-                        const merged = since === undefined ? mergeLatest(current, arrived) : mergeAfter(current, arrived);
+                        const merged = whole
+                            ? enterLatest(current, arrived)
+                            : since === undefined
+                              ? mergeLatest(current, arrived)
+                              : mergeAfter(current, arrived);
 
                         return mergeTouched(merged, arrived.touched ?? [], arrived.reactionsVersion);
                     });
                 })
                 .catch(() => {
+                    if (!controller.signal.aborted) {
+                        setReached(false);
+                    }
                     // Keep what is on screen: a dropped refresh is not news to the reader, and the
                     // next tick or a real navigation answers an expired session.
                 })
@@ -265,6 +281,10 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         // Returning to the tab is when a stale conversation is seen, so refresh then too; a bfcache
         // return remounts nothing, so this listener is also what answers it.
         document.addEventListener('visibilitychange', visibility);
+        window.addEventListener('online', poll);
+        if (unconfirmed.current) {
+            poll();
+        }
         // This list is seeded once at mount, so the app-wide reload that answers a restore does not
         // refresh it and a restore that remounts the page has to poll here.
         if (consumeHistoryRestore()) {
@@ -278,6 +298,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             live.current?.stop();
             live.current = null;
             document.removeEventListener('visibilitychange', visibility);
+            window.removeEventListener('online', poll);
             polling.current?.abort();
             polling.current = null;
         };
@@ -383,6 +404,39 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         unanswered.current = unanswered.current.filter(({ content }) => content.some(([name]) => name === 'sticker') !== (from === 'stickers'));
     }, []);
 
+    /** The reader's own message, once it is written. */
+    const take = useCallback(
+        async (message: M): Promise<number> => {
+            // Writing is the newest intent, so a jump the reader asked for and then wrote instead of
+            // waiting for is retired here.
+            retireIntents(intents.current);
+            navigating.current?.abort();
+
+            // When the re-read of the newest page fails, the list is emptied down to your own
+            // message with everything else behind "load older".
+            if (stateRef.current.window.kind === 'history' && !(await readLatest(fetchPage))) {
+                const at = stateRef.current.generation;
+                fold(at, (current) => enterLatest(current, { messages: [], hasOlder: true, hasNewer: false }));
+            }
+
+            setState((current) => mergeSent(current, message));
+            // What was written just before this one is not on screen yet, and the row now below it is
+            // about to be reported as read.
+            pollNow.current();
+
+            return message.id;
+        },
+        [fold, fetchPage, readLatest],
+    );
+
+    /** One that waited on this device and went out by itself: it takes the reader nowhere. */
+    const takeQuietly = useCallback((message: M | null) => {
+        if (message !== null) {
+            setState((current) => mergeSent(current, message));
+        }
+        pollNow.current();
+    }, []);
+
     /** Null for one that was written before and has been deleted since. */
     const send = useCallback(
         async (body: string, images: File[] = [], appendFields?: (form: FormData) => void): Promise<number | null> => {
@@ -397,8 +451,10 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             appendFields?.(form);
             // Appended in pick order: the slot numbers the server writes are that order.
             images.forEach((image) => form.append('images[]', image));
+            const given = form.get('send_key');
+            form.delete('send_key');
             const content: Entry[] = [...[...form].filter(([name]) => name !== 'images[]'), ...images.map((image): Entry => ['images[]', image])];
-            const attempt = unanswered.current.find((one) => sameContent(one.content, content)) ?? { content, key: newSendKey() };
+            const attempt = unanswered.current.find((one) => sameContent(one.content, content)) ?? { content, key: typeof given === 'string' ? given : newSendKey() };
             const settled = () => {
                 unanswered.current = unanswered.current.filter((one) => one !== attempt);
             };
@@ -422,30 +478,10 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
             const message = response.status === 204 ? null : ((await response.json()) as M);
             settled();
-            if (message === null) {
-                return null;
-            }
 
-            // Writing is the newest intent, so a jump the reader asked for and then wrote instead of
-            // waiting for is retired here.
-            retireIntents(intents.current);
-            navigating.current?.abort();
-
-            // When the re-read of the newest page fails, the list is emptied down to your own
-            // message with everything else behind "load older".
-            if (stateRef.current.window.kind === 'history' && !(await readLatest(fetchPage))) {
-                const at = stateRef.current.generation;
-                fold(at, (current) => enterLatest(current, { messages: [], hasOlder: true, hasNewer: false }));
-            }
-
-            setState((current) => mergeSent(current, message));
-            // What was written just before this one is not on screen yet, and the row now below it is
-            // about to be reported as read.
-            pollNow.current();
-
-            return message.id;
+            return message === null ? null : take(message);
         },
-        [endpoints, fold, fetchPage, readLatest],
+        [endpoints, take],
     );
 
     const remove = useCallback(
@@ -523,6 +559,11 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         openContext,
         openDay,
         returnToLatest,
+        reactionsVersion: state.reactionsVersion,
+        reached,
+        heardAt,
+        take,
+        takeQuietly,
         send,
         startOver,
         remove,
@@ -545,7 +586,7 @@ function sameContent(one: Entry[], other: Entry[]): boolean {
 }
 
 /** Not `crypto.randomUUID`, which a site without HTTPS has not got. */
-function newSendKey(): string {
+export function newSendKey(): string {
     return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 

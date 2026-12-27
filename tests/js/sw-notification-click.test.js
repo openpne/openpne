@@ -57,6 +57,7 @@ function boot(windows, opened = (calls) => aWindow(calls, 'opened'), { unlistedF
     let openedWindow = null;
     let unlisted = unlistedFor;
     globalThis.self = {
+        location: { href: 'https://sns.example/sw.js' },
         addEventListener: (type, handler) => {
             handlers[type] = handler;
         },

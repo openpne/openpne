@@ -7,6 +7,8 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DangerLink } from '@/components/ui/danger-link';
+import { OfflineSetting } from '@/components/offline/offline-setting';
+import { offlineSupported } from '@/lib/offline/device';
 import { FormActions, FormSection, RadioCardGroup } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { InstantRadioGroup } from '@/components/ui/instant-radio-group';
@@ -150,7 +152,7 @@ function useSavedChoice(field: string, stored: string, url: string) {
 
 export default function MemberConfig() {
     const t = useT();
-    const { form, auth, push } = usePage<ConfigProps>().props;
+    const { form, auth, push, enabledFeatures } = usePage<ConfigProps>().props;
 
     // One form per preference so saving one never resubmits another; the hooks run unconditionally,
     // and a fallback is inert because each optional section renders only when its key is present.
@@ -395,6 +397,14 @@ export default function MemberConfig() {
                     </GroupItem>
                 )}
             </SettingsGroup>
+
+            {auth.user && enabledFeatures.offline && offlineSupported() && (
+                <SettingsGroup title={t('This device')}>
+                    <GroupItem>
+                        <OfflineSetting memberId={auth.user.id} />
+                    </GroupItem>
+                </SettingsGroup>
+            )}
 
             <SettingsGroup title={t('Notifications')}>
                 <GroupItem>

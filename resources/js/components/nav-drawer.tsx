@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import { LogOut, Menu, UserRound } from 'lucide-react';
 import { useT } from '@/lib/i18n';
+import { useSignOut } from '@/lib/offline/sign-out';
 import { Dialog, DialogTitle, DialogTrigger, SheetContent } from '@/components/ui/dialog';
 import { BrandLockup } from '@/components/brand-lockup';
 import { CopyLinkButton } from '@/components/row/copy-link-item';
@@ -91,6 +92,7 @@ export function NavDrawer() {
 /** The account rows at the drawer's foot: the phone bars carry no account menu, so what one would hold lives here. */
 function AccountRows({ onNavigate }: { onNavigate: () => void }) {
     const t = useT();
+    const signOut = useSignOut();
     const { props } = usePage<PageProps>();
     const user = props.auth.user;
 
@@ -114,7 +116,7 @@ function AccountRows({ onNavigate }: { onNavigate: () => void }) {
                 </Link>
             </li>
             <li>
-                <button type="button" onClick={() => router.post('/logout')} className={row}>
+                <button type="button" onClick={() => signOut()} className={row}>
                     <LogOut className="size-5 shrink-0" strokeWidth={2} />
                     <span className="flex-1 truncate text-left">{t('Sign out')}</span>
                 </button>

@@ -88,7 +88,8 @@ since, or the same sticker with its panel still open. Without that second half, 
 again later would be taken for the lost ones and never written. `group_message_sends` holds it, unique
 for each member and written in the message's own transaction. The same key again answers with the message
 already written, or 204 when it was deleted meanwhile or its group is closed to the author by now. Of two at
-once, the second waits on the unique index for the first. The rows are pruned after a week.
+once, the second waits on the unique index for the first. The rows are pruned after 60 days: a device
+may send a message long after it was written ([offline.md](offline.md)).
 
 The Classic form and the MCP tools send no key.
 

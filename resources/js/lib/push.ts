@@ -1,6 +1,7 @@
 // Sibling import (not the `@/` alias) so `push.test.ts` resolves it under `node --test`.
 import { xsrfHeader } from './csrf.ts';
 import { isIos } from './ios.ts';
+import { workerUrl } from './offline/worker-url.ts';
 import { isStandalone } from './standalone.ts';
 
 export function pushSupported(): boolean {
@@ -64,7 +65,7 @@ export async function subscribeThisDevice(vapidPublicKey: string): Promise<'subs
         // register() resolves before the worker is active, but pushManager.subscribe() rejects with
         // no active worker — so wait for `ready`, or the first subscribe on a fresh device fails and
         // only a second attempt (worker now active) succeeds.
-        await navigator.serviceWorker.register('/sw.js');
+        await navigator.serviceWorker.register(workerUrl());
         const registration = await navigator.serviceWorker.ready;
         sub = await subscribeWithKey(registration, vapidPublicKey);
         const json = sub.toJSON();
@@ -287,7 +288,7 @@ export async function reconcileSubscription(memberId: number, login: string, vap
  */
 export function resumeRegistration(): void {
     if (pushSupported() && Notification.permission === 'granted') {
-        void navigator.serviceWorker.register('/sw.js');
+        void navigator.serviceWorker.register(workerUrl());
     }
 }
 
