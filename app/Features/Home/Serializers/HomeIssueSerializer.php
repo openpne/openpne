@@ -16,6 +16,7 @@ use App\Features\Home\Data\HydratedIssue;
 use App\Features\Home\Data\HydratedItem;
 use App\Features\Home\Data\TalkStretch;
 use App\Features\Home\HomeIssueSection;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Timeline\Serializers\TimelinePostSerializer;
 use App\Files\FileOwners;
@@ -337,6 +338,12 @@ final class HomeIssueSerializer
             ...self::section('talkBursts', $hydrated->items(HomeIssueSection::Talk),
                 fn (array $items): array => array_map(self::burst(...), $items)),
         ];
+    }
+
+    /** One story outside an issue, in the same shape ({@see YearReview}). */
+    public static function storyOf(HydratedItem $hydrated): array
+    {
+        return self::story($hydrated);
     }
 
     private static function story(HydratedItem $hydrated): array

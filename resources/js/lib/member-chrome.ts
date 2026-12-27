@@ -413,6 +413,7 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         return isHomeComponent('dashboard', homeOf(props)) ? { mode: 'embedded', action } : { mode: 'section', title: WHATS_NEW, action };
     },
     'home/issues': () => ({ mode: 'section', title: HAPPENINGS }),
+    'home/year': () => ({ mode: 'section', title: HAPPENINGS }),
     'home/archive': () => ({ mode: 'section', title: HAPPENINGS }),
     'policy/show': (props) => ({ mode: 'contextual', title: POLICY_TITLES[(props as { kind: PolicyKind }).kind], gap: '6' }),
     'diary/feed': (props) => ({
@@ -660,6 +661,7 @@ export const NO_CONTEXT_COMPONENTS: readonly string[] = [
     'home/issue',
     'home/archive',
     'home/issues',
+    'home/year',
     'diary/feed',
     'community/search',
     'group/topic/recent',

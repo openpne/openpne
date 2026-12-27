@@ -561,3 +561,9 @@ test("today's birthdays stand above the band, unless the site put them lower", (
     expect(isAbove()).toBe(true);
 });
 
+
+test('around New Year the front page leads to the review of the year, with its pictures when there are any', () => {
+    arrive({ issue: issueOf(), yearReview: { year: 2026, href: '/home/2026', images: [] } });
+
+    expect(screen.getByRole('link', { name: 'Looking back on 2026' }).getAttribute('href')).toBe('/home/2026');
+});

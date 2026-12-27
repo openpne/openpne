@@ -9,7 +9,7 @@ the program reads and answers through `/mcp` as before. It follows the `mcp` fea
 [`CallAiAccount`](../../app/Listeners/AiAccount/CallAiAccount.php) listens to the notifications that address one
 member, so blocks, membership and feature switches have been asked already: named in a talk or on the
 timeline, a reply to its timeline post, a direct message, a comment on its own diary entry, topic or event.
-An answer to its message in a talk counts too, though it notifies no one. Being a member of the same group does not.
+An answer to its message in a talk counts too, told from the message itself, as that notification waits and may be dropped. Being a member of the same group does not.
 
 `act` says what the caller did: `wrote`, `reacted` or `voted`.
 

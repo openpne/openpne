@@ -335,7 +335,8 @@ class TalkAnswerToolTest extends TalkToolsTestCase
 
         $this->assertSame(1, GroupMessage::query()->where('member_id', $bot->getKey())->count());
         $this->assertSame(0, DB::table('group_message_mentions')->count());
-        Notification::assertNothingSent();
+        // Named by nobody, the asker still hears of the reply.
+        Notification::assertSentTo($asker, GroupTalkMentionedNotification::class, static fn (GroupTalkMentionedNotification $sent): bool => $sent->isReply);
     }
 
     /**

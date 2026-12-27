@@ -458,7 +458,7 @@ mails still take as long as they take: they arrive one after the other.
   to a worker with deliveries still waiting has it take them with
   `queue:work --queue=default,deferred-ai-call,deferred-1-single,deferred-2-push,deferred-3-mail,deferred-link-card`.
 
-A delayed job runs at once on `deferred` as on `sync`, so only a worker waits a delay. `sync` itself
+A delayed job runs at once on `deferred`, a notification's too, as on `sync`, so only a worker waits a delay. `sync` itself
 — every job inside the request, a failing job failing the request — is kept for tests. A host with
 cron but no worker keeps the delays by running `php artisan queue:work --stop-when-empty` from cron
 instead.

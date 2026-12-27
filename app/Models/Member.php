@@ -18,6 +18,7 @@ use App\Support\AvatarColor;
 use App\Support\ClassicAdminBar;
 use App\Support\ComposeEditor;
 use App\Support\FirstStepsCard;
+use App\Support\LookBackPosts;
 use App\Support\PreferenceKey;
 use App\Support\PushDelivery;
 use App\Support\RowActionsHint;
@@ -371,6 +372,19 @@ class Member extends Authenticatable implements PasskeyUser
         $this->writePreference(PreferenceKey::AutoplayAnimations, $autoplay);
     }
 
+    public function lookBackPosts(): LookBackPosts
+    {
+        $value = PreferenceKey::LookBack->decode($this->storedPreference(PreferenceKey::LookBack));
+        assert($value instanceof LookBackPosts);
+
+        return $value;
+    }
+
+    public function setLookBackPosts(LookBackPosts $posts): void
+    {
+        $this->writePreference(PreferenceKey::LookBack, $posts);
+    }
+
     public function rowActionsHint(): RowActionsHint
     {
         $value = PreferenceKey::RowActionsHint->decode($this->storedPreference(PreferenceKey::RowActionsHint));
@@ -415,7 +429,7 @@ class Member extends Authenticatable implements PasskeyUser
         return $this->preferences->firstWhere('key', $key->value)?->value;
     }
 
-    private function writePreference(PreferenceKey $key, Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|ClassicAdminBar $value): void
+    private function writePreference(PreferenceKey $key, Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|LookBackPosts|ClassicAdminBar $value): void
     {
         $this->preferences()->updateOrCreate(
             ['key' => $key->value],

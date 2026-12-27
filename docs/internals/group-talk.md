@@ -197,7 +197,7 @@ answered without reading a message. The counted set is the rendered set, per
 ([`TalkNotifyLevel`](../../app/Features/GroupTalk/TalkNotifyLevel.php)); null is no choice. It is made in the bar over the talk, beside the search, since a
 talk opens at its foot and a control above the messages would be out of sight.
 
-| | A message | A mention | A reaction | Nav badge |
+| | A message | A mention or a reply | A reaction | Nav badge |
 |---|---|---|---|---|
 | null | as the settings say | as the settings say | as the settings say | counted |
 | `all` | in the feed and pushed, mail as the settings say | the same | as the settings say | counted |
@@ -251,6 +251,14 @@ The control that opens this one stands in the bar that names the group (`find` i
 because a talk opens at its foot and the top of its page may be far away. It is Modern's alone: OpenPNE 3's
 community timeline had no search, and a Classic reader who opens the URL is sent to the talk.
 
+## Opening at a day
+
+`?day=2027-06-12` opens the Modern talk as a `?m=` link does, on the first message of that day on the site's clock, or on the next
+one after it, or on the newest where nothing was said since; the page then says that the day itself was silent. A talk already open asks
+for it by the same name at `messages` and is told the message in `opensOn`, so that what is being written stays. The control stands above the oldest
+message loaded, where whoever goes back page by page meets it, and on the search. An AI client has `day` of `read-talk-messages`.
+Classic, which shows the newest first and had no such thing in OpenPNE 3, passes it over.
+
 ## Mentions
 
 Talk has `@mentions` and no hashtags: a chat has no tag culture. The range storage, the resolver and
@@ -279,7 +287,12 @@ comes from the foot of the live window.
 
 ### What talk notifies
 
-`group_talk_mention` is sent by every site.
+`group_talk_mention` is sent by every site, for a message addressed to one member: it names them, or it
+replies to theirs (`reason: reply` in the row). A reply has a setting of its own, `group_talk_reply`, whose
+mail is off by default, since people reply far more often than they mention, and a mail template of its own. A
+message that does both is one mention. Whoever answers often has the other in front of them, so a reply waits
+`BroadcastGroupMessagePosted::GRACE_SECONDS` and is dropped on every channel once it is read; a mention
+is sent at once, and mails even so.
 `group_talk_new_message` — one per message to the room — only where asked for:
 `group_talk_notify_default` ([`GroupTalkNotifyDefault`](../../app/Features/GroupTalk/GroupTalkNotifyDefault.php))
 is its web default, `all` on a new site and mentions only where no row is stored, and its mail default
@@ -288,14 +301,15 @@ member of the room, about 3 s for 1,000 members without a push, which a site wit
 the request's process after the response. The administrator can put the setting back.
 The broadcast audience is
 [`GroupTalkBroadcastRecipients`](../../app/Features/GroupTalk/Queries/GroupTalkBroadcastRecipients.php);
-the members the message mentioned are left out because they get the mention instead.
+the members the message names or replies to are left out because they get the notification above instead,
+which therefore also goes out on the channels their choice for every message gives it.
 
 [`GroupTalkNotificationEligibility`](../../app/Features/GroupTalk/GroupTalkNotificationEligibility.php)
 is asked when the sender enqueues and again in `shouldSend()`, because a talk mail carries the body and
 a queued job can outlive the facts it was enqueued under
 ([notifications.md](notifications.md#delivery-time-re-checks)). Three asymmetries are deliberate:
 
-- **`mentions` gates the broadcast, `none` a mention too.** Being named is addressed to one person, so
+- **`mentions` gates the broadcast, `none` a mention and a reply too.** Both are addressed to one person, so
   the quiet that lets it through is a choice of its own
   ([One room's notifications](#one-rooms-notifications)).
 - **A block gates both**, though history does not filter by block: history is the record, a
@@ -327,8 +341,7 @@ takes the mention away and the range renders as the plain text it already is.
 ## Replies
 
 A reply is a reference, not a thread: it is an ordinary message for ordering, unread, the room list and
-the poll, and it adds no notification — the room's badge says something happened, and anyone who must
-reach a person @mentions them. MCP's `unreadMentions` counts replies to the caller as well, because an
+the poll. It notifies the member it replies to ([What talk notifies](#what-talk-notifies)). MCP's `unreadMentions` counts replies to the caller as well, because an
 agent has no screen to look at ([mcp.md](mcp.md#tools)).
 
 Nothing about the parent is stored on the reply; the header is read off the parent row each time, so it

@@ -6,6 +6,7 @@ use App\Features\Diary\DiarySearch;
 use App\Features\Diary\DiaryVisibilityScope;
 use App\Models\Diary;
 use App\Models\Member;
+use App\Support\Database\PageAndTotal;
 use App\Support\Database\SearchCollation;
 use App\Support\SearchInput;
 use App\Support\SearchInputRejected;
@@ -24,7 +25,7 @@ class SearchDiaries
     /** @return LengthAwarePaginator<int, Diary> */
     public function __invoke(?Member $viewer, string $keyword, int $perPage = self::PER_PAGE): LengthAwarePaginator
     {
-        $query = Diary::with('member.avatar.file')->withCount(['comments', 'pictures']);
+        $query = Diary::query();
 
         DiaryVisibilityScope::applyFeed($query, $viewer);
 
@@ -33,7 +34,15 @@ class SearchDiaries
         // The window is this screen's alone: applyTerms is shared with the member archive, which OpenPNE 3 never narrowed.
         $query->when(DiarySearch::periodLowerBound(), fn ($q, $lower) => $q->where('created_at', '>=', $lower));
 
-        return $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage)->withQueryString();
+        $page = PageAndTotal::keys($query, 'created_at', $perPage)->withQueryString();
+
+        return $page->setCollection(Diary::query()
+            ->whereKey($page->getCollection()->all())
+            ->with('member.avatar.file')
+            ->withCount(['comments', 'pictures'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get());
     }
 
     /**

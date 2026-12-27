@@ -4,20 +4,18 @@ import { HomeSection } from '@/components/sections/home-section';
 import { ActionLink } from '@/components/ui/action-link';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
-import { itemsOf } from './days';
+import { comingUp, itemsOf } from './days';
 import { EntryDialog, type Shown } from './entry-dialog';
 import { ItemRow } from './item-row';
 import type { CalendarEvent, Entry } from './types';
 import { useWhen } from './when';
-
-const MOST = 3;
 
 /** On the group's page: what comes next, by its day. With nothing soon it is drawn for who can add something, as a way to the calendar. */
 export function Upcoming({ group, today, canWrite, entries, events }: { group: { id: number; name: string }; today: string; canWrite: boolean; entries: Entry[]; events: CalendarEvent[] }) {
     const t = useT();
     const when = useWhen();
     const [shown, setShown] = useState<Shown | null>(null);
-    const items = itemsOf(entries, events).slice(0, MOST);
+    const items = comingUp(itemsOf(entries, events), today);
     if (items.length === 0 && !canWrite) {
         return null;
     }

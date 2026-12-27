@@ -38,8 +38,8 @@ it.each([
     const onSaved = vi.fn();
     renderWithProviders(<TalkNotifyMenu groupId={7} level="mentions" newMessagesNotified onSaved={onSaved} />);
 
-    open(screen.getByRole('button', { name: 'Notifications: Only mentions' }));
-    expect(screen.getByRole('menuitemradio', { name: 'Only mentions' }).getAttribute('aria-checked')).toBe('true');
+    open(screen.getByRole('button', { name: 'Notifications: Only mentions and replies' }));
+    expect(screen.getByRole('menuitemradio', { name: 'Only mentions and replies' }).getAttribute('aria-checked')).toBe('true');
     await act(async () => void fireEvent.click(screen.getByRole('menuitemradio', { name: option })));
 
     expect(fetch).toHaveBeenCalledExactlyOnceWith('/groups/7/talk/notify', expect.objectContaining({ body }));

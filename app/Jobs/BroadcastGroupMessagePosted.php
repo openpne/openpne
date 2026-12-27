@@ -42,7 +42,7 @@ class BroadcastGroupMessagePosted implements Broadcast, ShouldQueue
      */
     public const GRACE_SECONDS = 10;
 
-    /** @param list<int> $mentionedMemberIds the members the message named, snapshotted at dispatch time */
+    /** @param list<int> $mentionedMemberIds the members the message named or replied to, snapshotted at dispatch time */
     public function __construct(
         public readonly int $messageId,
         public readonly array $mentionedMemberIds = [],
