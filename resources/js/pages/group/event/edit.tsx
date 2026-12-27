@@ -88,14 +88,14 @@ export default function GroupEventEdit() {
     const unsaved = start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && field !== 'accepts_waiting' && !(field === 'open_date' && value === askedDay) && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0));
     useUnsavedGuard(unsaved);
     const url = isEdit ? `/events/${event.id}/edit` : `/groups/${group.id}/events`;
-    // The day that the address gave is not the member's writing: it follows the day the form is opened for.
-    const written = useMemo(() => (askedDay !== '' && form.data.open_date === askedDay ? { ...form.data, open_date: undefined } : form.data), [form.data, askedDay]);
-    const writing = useKeptWriting<Omit<typeof begun, 'open_date'> & { open_date?: string }>(
+    // A day left as the address gave it gives way to the one the form is opened for the next time.
+    const written = useMemo(() => ({ ...form.data, asked_day: askedDay }), [form.data, askedDay]);
+    const writing = useKeptWriting<typeof begun & { asked_day?: string }>(
         copyOf === null ? url : `${url}?copy=${copyOf.id}`,
         begun,
         written,
         unsaved,
-        (kept) => form.setData({ ...kept, open_date: kept.open_date ?? form.data.open_date }),
+        ({ asked_day, ...kept }) => form.setData(askedDay !== '' && kept.open_date === asked_day ? { ...kept, open_date: askedDay } : kept),
         isEdit ? 'edited' : 'new',
     );
 

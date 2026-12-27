@@ -59,6 +59,7 @@ export function TalkComposer({
     groupId,
     replyTo,
     replyPress,
+    replyAwaited = null,
     onCancelReply,
     onReplyBack,
     stickers = null,
@@ -70,6 +71,8 @@ export function TalkComposer({
     replyTo: TalkMessage | null;
     /** Changes with every press on Reply, which brings the caret to the field. */
     replyPress?: number;
+    /** The message answered while it is not here yet, to be kept with the writing. */
+    replyAwaited?: number | null;
     onCancelReply: () => void;
     /** The unfinished writing that came back was an answer to this message. */
     onReplyBack?: (id: number) => void;
@@ -99,7 +102,7 @@ export function TalkComposer({
     // Converted at submit, over the value actually being sent: the draft positions a mention
     // by UTF-16 offset, and the server measures code points.
     const send = (body: string, images: File[], ...as: [sticker?: string, poll?: PollDraft]) => onSend(body, toPayload(sent.current, body), images, ...as);
-    const beside = useMemo(() => ({ mentions, replyTo: replyTo?.id ?? null }), [mentions, replyTo?.id]);
+    const beside = useMemo(() => ({ mentions, replyTo: replyTo?.id ?? replyAwaited }), [mentions, replyTo?.id, replyAwaited]);
     const putBack = (offset: number) => setMentions((since) => [...sent.current, ...since.map((mention) => ({ ...mention, start: mention.start + offset }))]);
 
     return (

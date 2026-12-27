@@ -234,6 +234,13 @@ test('of what the page holds only what was sent is done with', async () => {
     letAllGo({ path: '/diary/5/comments', body: 'a comment' });
     act(() => void window.dispatchEvent(new Event('pagehide')));
     expect(left()).toEqual(['an entry']);
+    // The load was stopped, and the member writes on.
+    letAllGo();
+    act(() => void window.dispatchEvent(new Event('pagehide')));
+    expect(left()).toEqual([]);
+    fireEvent.change(screen.getAllByLabelText('Title')[0]!, { target: { value: 'a title' } });
+    act(() => void window.dispatchEvent(new Event('pagehide')));
+    expect(left()).toEqual(['an entry']);
     keepOn();
 });
 

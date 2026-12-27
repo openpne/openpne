@@ -118,6 +118,8 @@ export interface Sent {
 /** The page is on its way out, by a send or by the member's word, and what was sent, or else all that it still shows, is done with. */
 let done: Sent | 'all' | null = null;
 let stays: ReturnType<typeof setTimeout> | undefined;
+/** As it stood when it was done with. Written on after that, in a page whose load was stopped, it is kept again. */
+const released = new Map<string, string>();
 
 /** Whose writing it is and which form it belongs to. */
 export const placeOf = (member: number, form: string): string => `${PREFIX}${member}:${form}#`;
@@ -152,7 +154,7 @@ function listen(): void {
 }
 
 export function keep(name: string, kept: Kept): void {
-    if (signedOut || isDone(name, kept)) {
+    if (signedOut || (isDone(name, kept) && (released.get(name) ?? JSON.stringify(kept)) === JSON.stringify(kept))) {
         return;
     }
     const stored = attempt(() => {
@@ -183,7 +185,10 @@ export function letGo(name: string): void {
 export function letAllGo(sent: Sent | 'all' = 'all'): void {
     clearTimeout(stays);
     done = sent;
-    [...holding].filter(([name, kept]) => isDone(name, kept)).forEach(([name]) => letGo(name));
+    [...holding].filter(([name, kept]) => isDone(name, kept)).forEach(([name, kept]) => {
+        released.set(name, JSON.stringify(kept));
+        letGo(name);
+    });
 }
 
 /** The page stays after all, or did if it is still here after `ms`. */
@@ -191,6 +196,7 @@ export function keepOn(ms = 0): void {
     clearTimeout(stays);
     if (ms === 0) {
         done = null;
+        released.clear();
     } else {
         stays = setTimeout(keepOn, ms);
     }
