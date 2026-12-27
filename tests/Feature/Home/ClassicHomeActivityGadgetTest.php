@@ -150,6 +150,10 @@ class ClassicHomeActivityGadgetTest extends TestCase
         $response->assertDontSee('/timeline/deleteConfirm/'.$friendPost->getKey(), false);
         // public_flag appears (a below-Members post exists) but not for the Members-tier one.
         $response->assertSee('class="public_flag"', false);
+
+        // One stored as open is read by the members too.
+        TimelinePost::query()->update(['visibility' => Visibility::Open]);
+        $this->actingAs($viewer)->get('/')->assertOk()->assertSee('OwnMembersBody')->assertDontSee('class="public_flag"', false);
     }
 
     public function test_activity_box_guest_does_not_see_the_members_only_gadget(): void

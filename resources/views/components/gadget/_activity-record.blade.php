@@ -24,8 +24,8 @@
             <span class="info">
                 {{-- OpenPNE 3 showed a relative time; the Classic port links the absolute timestamp used across the timeline to the post permalink. --}}
                 <span class="time"><a href="{{ route('timeline.show', $post) }}">{{ \App\Support\LocalizedDate::dateTime($post->created_at) }}</a></span>
-                @if ($post->visibility !== \App\Support\Visibility::Members)
-                    <span class="public_flag">{{ __('Public flag') }} : {{ __($post->visibility->label()) }}</span>
+                @if ($post->audience() !== \App\Support\Visibility::Members)
+                    <span class="public_flag">{{ __('Public flag') }} : {{ __($post->audience()->label()) }}</span>
                 @endif
             </span>
         </p>
