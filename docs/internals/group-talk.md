@@ -79,6 +79,19 @@ The generation moves only when a read is applied, so it cannot order the reads t
 A second count does: the last intent wins, and a send retires an outstanding jump, because writing puts
 the reader at the live end, which a page fetched for an abandoned jump must not undo.
 
+### Sent once
+
+An answer can be lost after the message was written, and the page then cannot tell. The composer keeps
+the text, and the reader presses send again. So the page sends a `send_key` it made, and keeps the key for
+as long as the same thing is tried again: the same text, reply and pictures, with the field not written in
+since, or the same sticker with its panel still open. Without that second half, words the member says
+again later would be taken for the lost ones and never written. `group_message_sends` holds it, unique
+for each member and written in the message's own transaction. The same key again answers with the message
+already written, or 204 when it was deleted meanwhile or its group is closed to the author by now. Of two at
+once, the second waits on the unique index for the first. The rows are pruned after a week.
+
+The Classic form and the MCP tools send no key.
+
 ## Keeping what was said
 
 Messages chosen in the talk become the first draft of a topic or a diary
