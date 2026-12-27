@@ -71,11 +71,21 @@ it. Japanese dates and times are read in the forms people write in chat, and num
 day. "毎週水曜" and its like are read as a repeat; a rhythm of two days ("毎週火曜・木曜") is left in the title, as one entry
 cannot stand for both, and so is one with a date beside it ("1/13から毎週水曜").
 
+## Colors
+
+An entry is drawn in the color of its group, the one its header has without a picture (`derivedIdentityColor()`), and a
+member's own in gray. Whoever writes it may pick one of eight instead ([`EntryColor`](../../app/Features/GroupCalendar/EntryColor.php)):
+a family tells its people apart by it, a club its practices from its meetings. `color` is null until then, and picking the
+group's own puts it back to null, so that the entry goes on following the group. An event always has the color of its group.
+
+What lasts whole days is filled, with white text on it; what has its hour in one day is pale. A member's own has a lock in the table too. In the lists a dot before the
+title carries the color. **The color says nothing that is not written too**: two groups may have the same one, so on the calendar of every group a row names its group.
+
 ## The form
 
 It opens on the name and the days, with "All day" ticked: unticked, it is an hour from the next full one on. The end goes along when the start is
-moved. The repeats, a place and a
-note are each a button until wanted, and those an entry has are open when it is edited. Taking one off the form empties it.
+moved. The repeats, a place, a
+note and a color are each a button until wanted, and those an entry has are open when it is edited. Taking one off the form empties it.
 
 ## Repeats
 

@@ -211,12 +211,12 @@ test('older messages that land after the reader wrote do not take them off their
 /** A screen of 800 with a keyboard over its lower 300, and a conversation that ends at `end` on it above a composer at 440. */
 const writing = (end: number) => {
     const rect = (top: number, bottom: number) => () => ({ top, bottom }) as DOMRect;
-    document.body.innerHTML += '<div data-end style="position: static"></div><form data-composer><textarea></textarea></form>';
+    document.body.innerHTML += '<div data-conversation-end></div><form data-composer><textarea></textarea></form>';
     vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
     vi.stubGlobal('innerHeight', 800);
     vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { scale: 1, height: 500, pageTop: 0, offsetTop: 0 }));
     document.documentElement.getBoundingClientRect = rect(0, 1000);
-    const last = document.querySelector('[data-end]')!;
+    const last = document.querySelector('[data-conversation-end]')!;
     last.getBoundingClientRect = rect(0, end);
     document.querySelector('form')!.getBoundingClientRect = rect(440, 500);
     document.querySelector('textarea')!.focus();
@@ -276,7 +276,7 @@ test('a pan of the visual viewport, which is no scroll of the window, also says 
     act(() => void vi.advanceTimersByTime(400));
     expect(result.current.atBottom).toBe(false);
 
-    document.querySelector<HTMLElement>('[data-end]')!.getBoundingClientRect = () => ({ bottom: 430 }) as DOMRect;
+    document.querySelector<HTMLElement>('[data-conversation-end]')!.getBoundingClientRect = () => ({ bottom: 430 }) as DOMRect;
     pan();
     expect(result.current.atBottom).toBe(true);
 });

@@ -6,10 +6,16 @@ namespace App\Mcp\Tools;
 
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Friend\FriendStatus;
+use App\Features\Profile\AgeVisibility;
+use App\Features\Profile\Data\ProfileFieldValue;
+use App\Features\Profile\ProfileAccess;
 use App\Features\Profile\Queries\ShowProfile;
 use App\Features\Profile\Queries\VisibleAge;
 use App\Features\Profile\Serializers\ProfileSerializer;
 use App\Models\Member;
+use App\Services\PresetProfileService;
+use App\Support\PreferenceKey;
+use App\Support\Visibility;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Gate;
@@ -31,7 +37,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ReadMemberProfileTool extends MemberTool
 {
-    public function handle(Request $request, ShowProfile $show, VisibleAge $age): Response|ResponseFactory
+    public function handle(Request $request, ShowProfile $show, VisibleAge $age, PresetProfileService $presets): Response|ResponseFactory
     {
         $viewer = $this->member($request);
         $validated = $request->validate(['member_id' => ['sometimes', 'integer', 'min:1']]);
@@ -50,20 +56,35 @@ class ReadMemberProfileTool extends MemberTool
 
         $owner = OwnerDisclosure::ownerFor($viewer, $subject);
 
+        $own = $subject->is($viewer);
+        // Every audience is the one ShowProfile filtered by. By field name: a row of the serializer has none, as the page draws the same rows for others.
+        $shownTo = $own ? $fields->mapWithKeys(fn (ProfileFieldValue $field): array => [
+            $field->profile->name => self::shownTo($field->visibility(), $subject, (bool) $field->profile->is_public_web),
+        ]) : collect();
+        $years = $age($viewer, $subject);
+
         return Response::structured(['member' => [
             'id' => (int) $subject->getKey(),
             'name' => $subject->name,
             'isAi' => $subject->isAiAccount(),
             'owner' => $owner === null ? null : ['id' => (int) $owner->getKey(), 'name' => $owner->name],
-            'isYou' => $subject->is($viewer),
-            'age' => $age($viewer, $subject),
+            'isYou' => $own,
+            'age' => $years,
+            'ageVisibility' => $own && $years !== null ? self::shownTo($subject->preference(PreferenceKey::AgeVisibility), $subject, AgeVisibility::allowsWebPublic()) : null,
             'friendStatus' => FriendStatus::between($viewer, $subject),
             'selfIntroduction' => ProfileSerializer::bio($fields, $lang),
+            'selfIntroductionVisibility' => $shownTo[$presets->nameForKey('self_introduction')['name']] ?? null,
             'fields' => array_map(
-                fn (array $row): array => ['caption' => $row['caption'], 'value' => $row['value']],
+                fn (array $row): array => ['caption' => $row['caption'], 'value' => $row['value'], 'visibility' => $shownTo[$row['name']] ?? null],
                 ProfileSerializer::fieldRows($fields, $lang),
             ),
         ]]);
+    }
+
+    /** Who really sees it: what is set to the web is shown to members alone while the page, or the field, is not on the web. */
+    private static function shownTo(Visibility $visibility, Member $me, bool $mayBeOnTheWeb): string
+    {
+        return ($visibility === Visibility::Open && ! ($mayBeOnTheWeb && ProfileAccess::isWebPublic($me)) ? Visibility::Members : $visibility)->slug();
     }
 
     /**
@@ -92,12 +113,21 @@ class ReadMemberProfileTool extends MemberTool
             ])->nullable()->required()->description('The member an AI account belongs to. Null for a person, and for an AI account while the site has yet to start showing owners.'),
             'isYou' => $schema->boolean()->required(),
             'age' => $schema->integer()->nullable()->required()->description('Null where the member does not show it to you.'),
+            'ageVisibility' => self::audience($schema, 'your age'),
             'friendStatus' => $schema->string()->enum(['friend', 'sent', 'received', 'none', null])->nullable()->required()->description('sent: you have asked to be friends. received: they have. Both are answered on the site\'s own screens. Null for yourself and where neither can ask the other.'),
             'selfIntroduction' => $schema->string()->nullable()->required(),
+            'selfIntroductionVisibility' => self::audience($schema, 'it'),
             'fields' => $schema->array()->items($schema->object([
                 'caption' => $schema->string()->required(),
                 'value' => $schema->string()->required(),
+                'visibility' => self::audience($schema, 'the field'),
             ]))->required(),
         ])->required()];
+    }
+
+    private static function audience(JsonSchema $schema, string $what): Type
+    {
+        return $schema->string()->enum(['open', 'members', 'friends', 'private', null])->nullable()->required()
+            ->description("On your own profile, who is shown {$what}: open is anyone on the web, private only you. Null on another member's, and where there is none.");
     }
 }

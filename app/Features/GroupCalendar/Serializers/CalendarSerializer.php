@@ -57,6 +57,7 @@ final class CalendarSerializer
             'note' => $entry->note,
             'repeats' => $entry->repeats?->value,
             'until' => $entry->repeats_until?->format('Y-m-d'),
+            'color' => $entry->color?->value,
             'days' => $days,
             'author' => $entry->member === null ? null : MemberRefSerializer::ref($entry->member),
             'editor' => $entry->editor === null ? null : MemberRefSerializer::ref($entry->editor),

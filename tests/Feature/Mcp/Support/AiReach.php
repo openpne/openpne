@@ -277,7 +277,7 @@ final class AiReach
 
     private const CALENDAR_FIELDS = [
         'start' => 'date', 'end' => 'end_date', 'time' => 'start_time', 'endTime' => 'end_time',
-        'place' => 'place', 'note' => 'note', 'repeats' => 'repeats', 'until' => 'repeats_until',
+        'place' => 'place', 'note' => 'note', 'repeats' => 'repeats', 'until' => 'repeats_until', 'color' => 'color',
     ];
 
     /**

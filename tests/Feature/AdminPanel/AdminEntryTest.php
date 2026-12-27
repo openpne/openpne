@@ -92,6 +92,22 @@ class AdminEntryTest extends TestCase
         $this->get('/admin')->assertRedirect(route('member.admin_entry'));
     }
 
+    public function test_a_request_beside_the_page_leaves_the_mark_until_a_tenth_of_the_lifetime_has_passed(): void
+    {
+        config(['session.lifetime' => 120]);
+        $this->freezeSecond();
+        $this->actingAsAdmin();
+        $stamped = session(AdminEntry::SESSION_KEY.'.at');
+
+        $this->travel(719)->seconds();
+        $this->postJson('/admin/look/render')->assertOk();
+        $this->assertSame($stamped, session(AdminEntry::SESSION_KEY.'.at'));
+
+        $this->travel(1)->seconds();
+        $this->postJson('/admin/look/render')->assertOk();
+        $this->assertSame($stamped + 720, session(AdminEntry::SESSION_KEY.'.at'));
+    }
+
     public function test_a_mark_from_beyond_a_clock_skew_in_the_future_opens_nothing(): void
     {
         $this->freezeSecond();

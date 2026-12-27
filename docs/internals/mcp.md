@@ -472,7 +472,7 @@ each screen hides: the search leaves out who blocks the caller, the friends of s
 group's list is whole, as on its page. The profile fields and the age the search screen narrows by are not arguments.
 
 `read-member-profile` says the age, by the gate of the page, and where the two stand as friends
-([`FriendStatus`](../../app/Features/Friend/FriendStatus.php)); asking and answering stay on the screens.
+([`FriendStatus`](../../app/Features/Friend/FriendStatus.php)); asking and answering stay on the screens. The caller's own fields say who is shown them ([below](#what-others-ask-an-ai-for)).
 
 ## Notifications
 
@@ -724,9 +724,23 @@ every id there was.
 
 **Message, diary, timeline, topic and event bodies, poll questions and choices, titles, member names and room and group names are written by other members**, and
 the server cannot tell text meant as conversation from text shaped like an instruction. The server's
-`#[Instructions]` say so, and that is the whole of what it can do: whether a body is followed as an
+`#[Instructions]` say so. Whether a body is followed as an
 instruction is decided in the client, after the answer leaves here. A deployment that puts an agent
 with write access into a room is trusting the agent's own handling of untrusted input.
+
+### What others ask an AI for
+
+A post need not look like an order to do harm. Told "sign me up as the event says", an AI finds in the event a request for
+telephone number and address, and its own reading of the profile has both. The words are the post's, the errand is the person's, and
+no general reminder tells the two apart. So the server says what the AI cannot know by itself:
+
+- `read-member-profile` gives each of the caller's own fields, the self-introduction and the age with its visibility, as the diaries have
+  theirs. It is who really sees it: `open` only while a guest does. On another member's profile it is null: whom they show a field to is theirs to know.
+- The tools that answer what others wrote (`post-comment`, `post-diary-comment`, `post-talk-message`, `send-direct-message`) end their
+  description with `McpTool::ONLY_AS_SHOWN`: what is shown to fewer people than will read the answer goes in only when the person asked for it.
+
+Neither is a gate, and what the person did ask for still goes through. A new tool that answers a member takes the same ending,
+and one that gives the caller something of their own says who else is shown it.
 
 ## The flag is a kill switch
 

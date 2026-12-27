@@ -408,12 +408,12 @@ class AiTokenSelfServiceTest extends TestCase
         $owner->forceFill(['is_login_rejected' => true])->save();
 
         $grant = $this->grant($owner, $aiAccount);
-        $this->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant])
-            ->assertSessionHas('error', __('This AI account cannot be given a token right now.'));
         $this->postJson($this->tokensUrl($aiAccount), ['reauth_grant' => $grant])
             ->assertConflict()
             ->assertExactJson(['error' => __('This AI account cannot be given a token right now.')])
             ->assertSessionMissing('error');
+        $this->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant])
+            ->assertSessionHas('error', __('This AI account cannot be given a token right now.'));
 
         $this->assertSame(0, PersonalAccessToken::count());
         $this->assertNull(ReauthGrant::findOrFail($grant)->used_at);

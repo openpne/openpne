@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { HomeSection } from '@/components/sections/home-section';
+import { derivedIdentityColor } from '@/components/sections/identity-visual';
 import { AddRow } from '@/components/sections/section-row';
 import { List } from '@/components/ui/surface';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
@@ -13,7 +14,7 @@ import type { CalendarEvent, Entry } from './types';
 export function Upcoming({ group, today, canWrite, entries, events }: { group: { id: number; name: string }; today: string; canWrite: boolean; entries: Entry[]; events: CalendarEvent[] }) {
     const t = useT();
     const [shown, setShown] = useState<Shown | null>(null);
-    const items = comingUp(itemsOf(entries, events), today);
+    const items = comingUp(itemsOf(entries, events, () => derivedIdentityColor(group.name)), today);
     if (items.length === 0 && !canWrite) {
         return null;
     }

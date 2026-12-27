@@ -26,6 +26,7 @@ export function useFootKept(bar: RefObject<HTMLElement | null>): void {
 
         let height = element.offsetHeight;
         let y = window.scrollY;
+        let page = document.documentElement.scrollHeight;
         // What the reader last chose; a bar that grows leaves them off the foot without a scroll.
         let atFoot = fromFoot() <= ROUNDING_PX;
         let pressed = false;
@@ -55,6 +56,14 @@ export function useFootKept(bar: RefObject<HTMLElement | null>): void {
         const onScroll = () => {
             const up = window.scrollY < y;
             y = window.scrollY;
+            // Taken up by a page that got shorter, as the room for iOS's keyboard goes: no choice of the reader's either.
+            const shorter = document.documentElement.scrollHeight < page;
+            page = document.documentElement.scrollHeight;
+            if (up && shorter) {
+                restart();
+
+                return;
+            }
             // A scroll to the foot is reported a frame late, when a bar on the move has already gone past it.
             const moving = settling !== null || element.offsetHeight !== height;
             if (fromFoot() <= (!up && moving ? element.offsetHeight : ROUNDING_PX)) {

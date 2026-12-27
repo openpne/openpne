@@ -60,4 +60,4 @@ function titleIn(words: string, left: string): string {
     return name.length <= NAME && NOUN.test(name) && !ANSWER.test(name) ? name : '';
 }
 
-const draftOf = (day: string): EntryDraft => ({ title: '', start: day, end: day, time: null, endTime: null, place: null, note: null, repeats: null, until: null });
+const draftOf = (day: string): EntryDraft => ({ title: '', start: day, end: day, time: null, endTime: null, place: null, note: null, repeats: null, until: null, color: null });
