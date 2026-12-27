@@ -65,6 +65,20 @@ final class StoredDeliveries
 
     private const BACKOFF_SECONDS = 60;
 
+    /** From the start of the request, where the member gets no answer until this is over ({@see holdsTheAnswer()}). */
+    private const AWAITED_SECONDS = 3;
+
+    /** The same for a request that nobody waits for. Under the 30 seconds after which many hosts stop a process. */
+    private const UNAWAITED_SECONDS = 20;
+
+    /** Kept while such requests come in, for the others to leave broadcasts to them. */
+    private const TAKEN_UNAWAITED = 'deferred-taken-unawaited';
+
+    /** On the request, whose deliveries end there whichever of the ways to them it still takes. */
+    private const OUT_OF_TIME = 'deliveries_out_of_time';
+
+    private int $seconds = self::AWAITED_SECONDS;
+
     /** Whether the job asks another server for something, and so may take as long as that one likes. */
     public static function takes(mixed $job): bool
     {
@@ -113,6 +127,15 @@ final class StoredDeliveries
         $this->sendUrgent();
         // Before the mails: whoever takes those about a post may be at it for minutes.
         $this->empty(self::CARDS, self::LANES[self::CARDS]);
+        $this->sendBroadcasts();
+    }
+
+    private function sendBroadcasts(): void
+    {
+        if (self::holdsTheAnswer() && $this->seconds === self::AWAITED_SECONDS && Cache::has(self::TAKEN_UNAWAITED)) {
+            return;
+        }
+
         $this->empty(self::DELIVERIES, self::LANES[self::DELIVERIES]);
     }
 
@@ -137,6 +160,10 @@ final class StoredDeliveries
      */
     private function work(string $lane, array $queues): bool
     {
+        if (request()->attributes->has(self::OUT_OF_TIME)) {
+            return false;
+        }
+
         $lock = Cache::lock($lane, self::LOCK_SECONDS);
         if (! $lock->get()) {
             return false;
@@ -171,6 +198,13 @@ final class StoredDeliveries
                 // Reported here; the worker has put the job back for another try by the time it throws. Not as `database`: after
                 // a job of any other connection the framework runs what is deferred, and this runs among that itself.
                 rescue(fn () => app('queue.worker')->process('deferred', $job, $options));
+
+                // After a delivery and not before it, so that each request sends one however slow the site is.
+                if ($this->isOutOfTime()) {
+                    request()->attributes->set(self::OUT_OF_TIME, true);
+
+                    return false;
+                }
             }
 
             return false;
@@ -198,14 +232,37 @@ final class StoredDeliveries
     /**
      * Sends what a process that was stopped, or a mail server that was down, left behind. Asked after every
      * request, so not of the link cards: those go with the next one, and a page that shows the link asks again.
+     *
+     * @param  bool  $awaited  whether somebody waits for the answer of this request
      */
-    public function resume(): void
+    public function resume(bool $awaited = true): void
     {
+        if (! $awaited && self::holdsTheAnswer()) {
+            $this->seconds = self::UNAWAITED_SECONDS;
+            // With nothing waiting as well, for the next post to leave its mails from the start.
+            Cache::put(self::TAKEN_UNAWAITED, true, self::LOCK_SECONDS);
+        }
         // One question for both, as every request asks it.
         if ($this->isWaiting([self::CALLS => self::LANES[self::CALLS], self::DELIVERIES => self::LANES[self::DELIVERIES]])) {
             $this->sendUrgent();
-            $this->empty(self::DELIVERIES, self::LANES[self::DELIVERIES]);
+            $this->sendBroadcasts();
         }
+    }
+
+    /**
+     * PHP run as FastCGI by the web server itself (Apache's mod_fcgid), not by PHP-FPM or LiteSpeed: it has no way to
+     * end the answer before the process is done, and the server keeps a short one back until then, its length declared or not.
+     */
+    private static function holdsTheAnswer(): bool
+    {
+        return request()->server('FCGI_ROLE') !== null
+            && ! function_exists('fastcgi_finish_request')
+            && ! function_exists('litespeed_finish_request');
+    }
+
+    private function isOutOfTime(): bool
+    {
+        return self::holdsTheAnswer() && microtime(true) - (float) request()->server('REQUEST_TIME_FLOAT') > $this->seconds;
     }
 
     /**

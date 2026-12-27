@@ -479,6 +479,12 @@ mails still take as long as they take: they arrive one after the other.
   (`php_admin_value`), or stops a long process itself, the rest is taken up after a later request
   ([`TickHousekeeping`](../../app/Http/Middleware/TickHousekeeping.php)), within five minutes. The delivery it was at
   goes out again, so that one may arrive twice. A link card left behind goes with the next one.
+- **Under Apache's mod_fcgid the member waits for the process.** That server keeps a short answer back until PHP is done, whether
+  or not it declares its length, and PHP can end it early only under PHP-FPM or LiteSpeed. With a mail server that took a second, a post to 30
+  members was answered after 30, and a host that stops a process at 30 answered it with an error although it was made. So a
+  request there starts no further delivery once it is 3 seconds old, and one that nobody waits for, the
+  `GET /unread-counts` of an open Modern page, once it is 20. While those come in, the others leave the broadcasts to them. Mails about a
+  post to many members arrive a few at each request.
 - The queues have names of their own, `deferred-1-single`, `deferred-2-push`, `deferred-3-mail` and
   `deferred-link-card`: what an earlier `database` setting left in `default` is not sent months later. A site that moves
   to a worker with deliveries still waiting has it take them with

@@ -33,7 +33,7 @@ final class TickHousekeeping
 
         // A guest's request as well: who asked to have a password reset cannot sign in to have the mail sent.
         if (config('queue.default') === 'deferred') {
-            rescue(fn () => $this->deliveries->resume());
+            rescue(fn () => $this->deliveries->resume(awaited: ! $request->routeIs('unread.counts')));
         }
 
         // Any authenticated request, whichever guard answered; a guest's would pay the cache read for nothing.

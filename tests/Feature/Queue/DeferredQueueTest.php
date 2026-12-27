@@ -425,6 +425,60 @@ class DeferredQueueTest extends TestCase
         $this->assertSame(1, $reads);
     }
 
+    /** Under Apache's mod_fcgid the member gets the answer only once the process is done (docs/internals/runtime.md, "Queue"). */
+    public function test_an_answer_that_waits_for_the_process_is_not_held_back_for_every_mail(): void
+    {
+        $sent = $this->recordMails();
+        [$author, $reader] = Member::factory()->count(5)->create()->all();
+
+        $this->startedAsFastCgi(secondsAgo: 4);
+        $this->publish($author);
+        $this->assertCount(1, $sent(), 'one goes with each request, however slow the site is');
+
+        $this->actingAs($reader)->get(route('timeline.index'))->assertOk();
+        $this->assertCount(2, $sent(), 'nobody else may come to send them');
+
+        $this->actingAs($reader)->get(route('unread.counts'))->assertOk();
+        $this->assertCount(4, $sent(), 'nobody waits for this one');
+        $this->assertSame([], $this->waiting());
+    }
+
+    public function test_an_answer_that_waits_leaves_broadcasts_to_the_requests_nobody_waits_for(): void
+    {
+        $sent = $this->recordMails();
+        [$author, $reader] = $this->requested(others: 3);
+        $this->startedAsFastCgi(secondsAgo: 21);
+        $this->actingAs($reader)->get(route('unread.counts'))->assertOk();
+
+        $this->publish($author);
+        $this->actingAs($reader)->get(route('timeline.index'))->assertOk();
+        $this->assertSame([], $sent());
+
+        $this->actingAs($reader)->get(route('unread.counts'))->assertOk();
+        $this->assertCount(1, $sent());
+
+        $mail = new SendQueuedNotifications($reader, new FriendRequestedNotification($author), ['mail']);
+        app(StoredDeliveries::class)->storeSingle($mail);
+        $this->actingAs($author)->get(route('timeline.index'))->assertOk();
+        $this->assertSame($reader->getKey(), $sent()[1] ?? null, 'a mail to one member still goes at once');
+        $this->assertCount(2, $sent());
+
+        $this->travel(6)->minutes();
+        $this->actingAs($reader)->get(route('timeline.index'))->assertOk();
+        $this->assertCount(3, $sent(), 'no such request came for a while');
+    }
+
+    public function test_an_answer_that_is_out_before_the_mails_leaves_none(): void
+    {
+        $sent = $this->recordMails();
+        [$author] = Member::factory()->count(4)->create()->all();
+
+        $this->withServerVariables(['REQUEST_TIME_FLOAT' => microtime(true) - 60]);
+        $this->publish($author);
+
+        $this->assertCount(3, $sent());
+    }
+
     /** @return Closure(): list<int> the members mailed so far */
     private function recordMails(): Closure
     {
@@ -461,6 +515,12 @@ class DeferredQueueTest extends TestCase
     {
         $queue();
         app(DeferredCallbackCollection::class)->invoke();
+    }
+
+    /** What php-cgi reports under mod_fcgid. */
+    private function startedAsFastCgi(int $secondsAgo): void
+    {
+        $this->withServerVariables(['FCGI_ROLE' => 'RESPONDER', 'REQUEST_TIME_FLOAT' => microtime(true) - $secondsAgo]);
     }
 
     private function publish(Member $author): void
