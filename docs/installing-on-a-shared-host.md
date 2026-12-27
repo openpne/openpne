@@ -230,8 +230,9 @@ To hand the update to an AI agent, give it the text at the top of
   [What the host needs](#what-the-host-needs). From v4.0.0-alpha.2 that is 8.5 or 8.6: a site on
   8.3 or 8.4 moves to 8.5 first, for the web, on the command line and in the cron jobs, whose lines
   name the PHP by its path. v4.0.0-alpha.1 also runs on 8.5.
-- **Make room**: the update needs space for a second release, a copy of `site/storage` and a copy of
-  the database.
+- **Make room**: the update needs space for a second release (about 130 MB and 19,000 files), a copy of `site/storage` and
+  a copy of the database. Many hosts limit the number of files as well as the space, and the control panel shows both. With
+  none left the site takes no posts, and may not open at all, until something is deleted.
 - **Stop the cron jobs** in the control panel before step 2, the scheduler's and the backup's, so
   that nothing opens the database, and start them again once the site is open. A queue worker of
   your own stops and starts with them.
@@ -258,6 +259,9 @@ the archive with `shasum`, and a `.zip` is unpacked with `unzip`. Then unpack it
 ```
 tar -xzf openpne-4.0.0-alpha.N.tar.gz
 ```
+
+Where it prints an error, delete what it unpacked at once, with `rm -rf openpne-4.0.0-alpha.N`: with no room left, the
+site stops too, and works again as soon as there is.
 
 ### 2. Stop the site and back it up
 
@@ -337,9 +341,11 @@ Leave the site down.
 
 #### Before step 4
 
-Nothing has changed but that: open the site again.
+Nothing has changed but that. Delete the release that was made ready, for the room it takes and to start afresh the next time, and
+open the site again.
 
 ```
+rm -rf ~/openpne/openpne-4.0.0-alpha.N
 cd ~/openpne/site
 php artisan up
 ```
