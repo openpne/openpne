@@ -100,22 +100,25 @@ final class McpGroupCalendarSerializer
     }
 
     /**
-     * Of days that are over, that they are and what to do: a small AI puts "7 January" in the year that is ending.
+     * Of days that are over, that they are, and which call reads or writes them a year on where those come sooner than the past
+     * ones went: a small AI puts "7 January" in the year that is ending. Whether the past was meant is left to the caller.
      *
-     * @param  string  $then  with a %s for the first day and one for the last, as they next come
+     * @param  string|null  $then  with a %s for the first day and one for the last
      */
-    public static function over(Carbon $from, Carbon $to, string $then): ?string
+    public static function over(Carbon $from, Carbon $to, ?string $then): ?string
     {
         $today = now()->startOfDay();
         if ($to->greaterThanOrEqualTo($today)) {
             return null;
         }
-        for ($years = $today->year - $to->year; $to->copy()->addYearsNoOverflow($years)->lessThan($today);) {
-            $years++;
-        }
+        [$first, $last] = [$from->copy()->addYear(), $to->copy()->addYear()];
+        // 29 February has no such day.
+        $same = $first->day === $from->day && $last->day === $to->day;
 
-        return 'These days are over: today is '.$today->format('Y-m-d').'. If the person named no year, they mean the coming ones: '
-            .sprintf($then, ...array_map(static fn (Carbon $day): string => $day->copy()->addYearsNoOverflow($years)->format('Y-m-d'), [$from, $to])).'.';
+        return 'These days are over: today is '.$today->format('Y-m-d').'.'
+            .($then !== null && $same && $last->greaterThanOrEqualTo($today) && $today->diffInDays($first) < $to->diffInDays($today)
+                ? ' If the coming ones were meant, '.sprintf($then, $first->format('Y-m-d'), $last->format('Y-m-d')).'.'
+                : '');
     }
 
     private static function shortened(?string $text): ?string

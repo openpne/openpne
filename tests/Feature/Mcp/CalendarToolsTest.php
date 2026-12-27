@@ -264,7 +264,7 @@ class CalendarToolsTest extends McpTestCase
         foreach ([['start_time' => '11:00'], ['title' => null], ['date' => null], ['date' => 'soon'], ['date' => 5], ['repeats_until' => '2027-03-01'], ['start_time' => null, 'end_time' => '10:00'], ['date' => '2199-12-31', 'end_date' => '2200-01-01']] as $sent) {
             $this->calling(EditCalendarEntryTool::class, ['entry_id' => $id, ...$sent])->assertHasErrors();
         }
-        $this->calling(EditCalendarEntryTool::class, ['entry_id' => $id])->assertHasErrors(['Nothing to change']);
+        $this->calling(EditCalendarEntryTool::class, ['entry_id' => $id])->assertHasErrors(['Nothing to change was sent.'])->assertDontSee('skip-calendar-day');
         $this->assertEquals($entry->fresh()->getAttributes(), GroupCalendarEntry::sole()->getAttributes());
         $this->assertNull($entry->fresh()->editor_id);
     }
@@ -308,7 +308,7 @@ class CalendarToolsTest extends McpTestCase
         $edit(['only_day' => '2027-01-12', 'title' => 'x'])->assertHasErrors([__('This day is no longer among the repeats. Someone may have changed it.')]);
         $edit(['only_day' => '2027-01-19', 'repeats' => null])->assertHasErrors(['does not repeat']);
         $edit(['only_day' => 'soon', 'title' => 'x'])->assertHasErrors();
-        $edit(['only_day' => '2027-01-19'])->assertHasErrors(['Nothing to change']);
+        $edit(['only_day' => '2027-01-19'])->assertHasErrors(['Nothing to change was sent. To leave that day out, use skip-calendar-day.']);
         $this->assertDatabaseCount('group_calendar_entries', 2);
         // A client that sends a blank for what it leaves out means every day.
         $this->assertSame([$id, 'All'], [($all = $this->answer($edit(['only_day' => '', 'title' => 'All']))['entry'])['entryId'], $all['title']]);
@@ -398,13 +398,20 @@ class CalendarToolsTest extends McpTestCase
     public function test_days_that_are_over_are_said_to_be(): void
     {
         $read = fn (string $from, string $to): ?string => $this->answer($this->calling(ListCalendarEntriesTool::class, ['from' => $from, 'to' => $to]))['note'];
-        $this->assertSame('These days are over: today is 2026-12-26. If the person named no year, they mean the coming ones: call again with from=2027-01-01 and to=2027-01-31.', $read('2026-01-01', '2026-01-31'));
+        $this->assertSame('These days are over: today is 2026-12-26. If the coming ones were meant, call again with from=2027-01-01 and to=2027-01-31.', $read('2026-01-01', '2026-01-31'));
         $this->assertNull($read('2026-12-01', '2026-12-26'));
+        // Last week may well be what was asked for.
+        $this->assertSame('These days are over: today is 2026-12-26.', $read('2026-12-14', '2026-12-20'));
+        $this->assertStringEndsWith('from=2026-12-27 and to=2027-01-05.', (string) $read('2025-12-27', '2026-01-05'));
+        // Two years off, which year was meant is anybody's guess.
+        $this->assertSame('These days are over: today is 2026-12-26.', $read('2025-01-01', '2025-01-31'));
 
         $add = fn (string $date, array $more = []): ?string => $this->answer($this->calling(AddCalendarEntryTool::class, ['title' => 'Dentist', 'date' => $date, ...$more]))['note'];
-        $this->assertSame('These days are over: today is 2026-12-26. If the person named no year, they mean the coming ones: set it right with edit-calendar-entry, date=2027-01-07.', $add('2026-01-07'));
+        $this->assertSame('These days are over: today is 2026-12-26. If the coming ones were meant, set it right with edit-calendar-entry, date=2027-01-07.', $add('2026-01-07'));
         $this->assertStringStartsWith('These days are over', (string) $add('2026-01-07', ['group_id' => $this->group->getKey()]));
         $this->assertNull($add('2026-12-26'));
+        // Moved a year on, it would begin after its last day of repeating.
+        $this->assertSame('These days are over: today is 2026-12-26.', $add('2026-01-07', ['repeats' => 'week', 'repeats_until' => '2026-03-25']));
         // Still under way, and one whose next day is ahead.
         $this->assertNull($add('2026-12-25', ['end_date' => '2026-12-28']));
         $this->assertNull($add('1980-03-05', ['repeats' => 'year']));

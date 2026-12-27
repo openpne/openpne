@@ -92,7 +92,7 @@ class AddCalendarEntryTool extends GroupCalendarTool
             'added' => $added,
             'entry' => $told,
             // One that repeats may well begin long ago, as a birthday does.
-            'note' => $added && $told['comingDays'] === [] ? McpGroupCalendarSerializer::over($entry->start_date, $entry->end_date, 'set it right with edit-calendar-entry, date=%s') : null,
+            'note' => $added && $told['comingDays'] === [] ? McpGroupCalendarSerializer::over($entry->start_date, $entry->end_date, $entry->repeats === null ? 'set it right with edit-calendar-entry, date=%s' : null) : null,
         ]);
     }
 
