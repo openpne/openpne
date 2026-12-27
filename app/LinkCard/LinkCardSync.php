@@ -7,6 +7,7 @@ namespace App\LinkCard;
 use App\Jobs\FetchLinkCard;
 use App\Jobs\SyncLinkCard;
 use App\Support\LinkCardStatus;
+use App\Support\ReadOnlySite;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -42,10 +43,15 @@ final class LinkCardSync
      */
     public function ensure(?Model $record): void
     {
-        if ($record === null) {
+        if ($record === null || ReadOnlySite::declared()) {
             return;
         }
 
+        ReadOnlySite::skip(fn () => $this->start($record));
+    }
+
+    private function start(Model $record): void
+    {
         // Queued whatever the setting says: the job examines a body once in its life either way, and
         // only a fetch is the setting's to withhold.
         if ($record->getAttribute('link_card_synced_at') === null) {

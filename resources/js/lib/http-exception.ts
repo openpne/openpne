@@ -6,6 +6,8 @@ import { focused } from '@/lib/return-focus';
 export interface HttpFailure {
     /** 0 when no answer came at all. */
     status: number;
+    /** The site takes no write for now, and says so. */
+    readOnly?: boolean;
     /** Where focus goes back to once the dialog closes. */
     returnTo: HTMLElement | null;
 }
@@ -56,9 +58,9 @@ export function dismissHttpFailure(): void {
  * @param from what the request was made from, for one made outside a visit whose control was disabled meanwhile
  * @param focusGoes whether the focus is now in a dialog that closes with this
  */
-export function raiseHttpFailure(status: number, from: HTMLElement | null = null, focusGoes = false): void {
+export function raiseHttpFailure(status: number, from: HTMLElement | null = null, focusGoes = false, readOnly = false): void {
     // A second failure while the dialog is up finds focus inside the dialog.
-    current = { status, returnTo: current ? current.returnTo : ((focusGoes ? null : focused()) ?? from ?? focusedAtStart) };
+    current = { status, readOnly, returnTo: current ? current.returnTo : ((focusGoes ? null : focused()) ?? from ?? focusedAtStart) };
     emit();
 }
 
@@ -123,7 +125,7 @@ export function installHttpExceptionHandling(): () => void {
             return;
         }
         event.preventDefault();
-        raiseHttpFailure(event.detail.response.status);
+        raiseHttpFailure(event.detail.response.status, null, false, event.detail.response.headers['x-openpne-read-only'] === '1');
     });
     const forget = () => window.clearTimeout(unanswered);
     window.addEventListener('pagehide', forget);

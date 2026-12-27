@@ -67,7 +67,8 @@ return [
         'stack' => [
             'driver' => 'stack',
             'channels' => explode(',', (string) env('LOG_STACK', 'daily')),
-            'ignore_exceptions' => false,
+            // A log that cannot be written, as on a full disk, does not take the page with it.
+            'ignore_exceptions' => true,
         ],
 
         // Security event trail (App\Support\SecurityLog + the Security listeners). Kept off the

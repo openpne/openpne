@@ -6,6 +6,7 @@ image-fast-path.json*
 maintenance.php
 openpne-check.lock
 openpne-setup.lock
+read-only
 routes.php
 routes.scanned.php
 schedule-*
