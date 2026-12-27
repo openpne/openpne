@@ -21,6 +21,7 @@ use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Feature;
 use App\Support\LookBackPosts;
+use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -272,6 +273,31 @@ class HomeYearReviewTest extends TestCase
         $this->actingAs($this->viewer)->get('/member/config?category=general')->assertOk()->assertSee('name="look_back" value="left_out"', false);
         $this->post('/member/config/look-back', ['look_back' => 'left_out'])->assertRedirect('/member/config?category=general');
         $this->assertSame(LookBackPosts::LeftOut, $this->viewer->fresh()->lookBackPosts());
+    }
+
+    public function test_a_site_that_leaves_the_block_out_has_no_review_at_all(): void
+    {
+        config(['app.url' => 'https://sns.example.com', 'openpne.surface_mode' => 'classic_default']);
+        $this->diary('2026-05-10');
+        $this->assertCount(1, $this->told());
+        $this->setSnsSetting(SnsSettingKey::HomeBlocks, 'issue:-yearReview');
+        $this->freshRequestState();
+
+        $this->actingAs($this->viewer)->get('/home/2026')->assertNotFound();
+        $this->assertNull($this->card('/home/2026'));
+        $this->get('/member/config?category=general')->assertOk()->assertDontSee('look_back');
+        config(['openpne.surface_mode' => 'modern_only']);
+        $this->get('/member/config')->assertInertia(fn (AssertableInertia $page) => $page->missing('form.lookBack'));
+    }
+
+    public function test_the_timeline_is_offered_only_while_it_takes_posts(): void
+    {
+        $this->diary('2026-05-10');
+        foreach ([true, false] as $on) {
+            $this->setSnsSetting(SnsSettingKey::TimelinePostingEnabled, $on);
+            $this->freshRequestState();
+            $this->actingAs($this->viewer)->get('/home/2026')->assertInertia(fn (AssertableInertia $page) => $page->where('canPostToTimeline', $on));
+        }
     }
 
     public function test_cards_of_many_months_ask_no_more_than_the_card_of_one(): void

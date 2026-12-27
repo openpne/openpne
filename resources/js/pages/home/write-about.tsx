@@ -7,16 +7,16 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/
 import { Heading } from '@/components/ui/heading';
 import { useT } from '@/lib/i18n';
 import { withQuote } from '@/lib/quote';
-import type { PageProps } from '@/types';
+import type { YearPageProps } from './types';
 
 const ROW = 'flex min-h-12 items-center gap-3 rounded-lg px-2 text-foreground hover:bg-muted/60 active:bg-muted';
 
 /** Where to write one's thoughts on `path`, which goes along as a quotation. */
 export function WriteAbout({ path, title, quiet = false }: { path: string; title: string; quiet?: boolean }) {
     const t = useT();
-    const { enabledFeatures, talkNavRooms } = usePage<PageProps>().props;
+    const { enabledFeatures, talkNavRooms, canPostToTimeline } = usePage<YearPageProps>().props;
     const rooms = talkNavRooms?.rooms ?? [];
-    if (!enabledFeatures.diary && !enabledFeatures.timeline && rooms.length === 0) {
+    if (!enabledFeatures.diary && !canPostToTimeline && rooms.length === 0) {
         return null;
     }
 
@@ -48,7 +48,7 @@ export function WriteAbout({ path, title, quiet = false }: { path: string; title
                             {t('In a %diary%')}
                         </Place>
                     )}
-                    {enabledFeatures.timeline && (
+                    {canPostToTimeline && (
                         <Place href={withQuote('/timeline/new', path)} icon={<Activity className="size-5 text-muted-foreground" aria-hidden />}>
                             {t('On the %activity%')}
                         </Place>

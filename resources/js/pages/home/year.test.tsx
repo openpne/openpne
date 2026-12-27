@@ -47,6 +47,7 @@ function draw(over: Record<string, unknown> = {}) {
     inertia.page.props = {
         year: 2026,
         month: null,
+        canPostToTimeline: true,
         counts: { diaries: 3, events: 0, newMembers: 1, newGroups: 0 },
         months: [{ month: 5, stories: [story()] }],
         locale: 'en',
@@ -109,4 +110,12 @@ test('a post taken off earlier is met while choosing alone, to be put back', () 
     fireEvent.click(screen.getByRole('button', { name: 'Choose which posts are here' }));
     expect(screen.getByText('In the rain')).toBeTruthy();
     expect(screen.getAllByRole<HTMLInputElement>('checkbox', { name: 'Have it on this page' }).map((box) => box.checked)).toEqual([true, false]);
+});
+
+test('a timeline closed to new posts is not offered', () => {
+    draw({ canPostToTimeline: false });
+    fireEvent.click(screen.getAllByRole('button', { name: /Write your thoughts/ })[0]!);
+
+    expect(within(screen.getByRole('dialog')).queryByRole('link', { name: /timeline/ })).toBeNull();
+    expect(within(screen.getByRole('dialog')).getAllByRole('link')).toHaveLength(2);
 });

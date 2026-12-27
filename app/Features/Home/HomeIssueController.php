@@ -14,9 +14,11 @@ use App\Features\Home\Queries\ShowHomeIssue;
 use App\Features\Home\Queries\SummarizeHomeIssues;
 use App\Features\Home\Queries\YearReview;
 use App\Features\Home\Serializers\HomeIssueSerializer;
+use App\Features\Timeline\TimelinePosting;
 use App\Http\Controllers\Controller;
 use App\Models\HomeIssue;
 use App\Models\Member;
+use App\Support\Feature;
 use App\Support\ModernHome;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -60,6 +62,7 @@ class HomeIssueController extends Controller
         return Inertia::render('home/year', [
             ...$review->page($this->viewer(), $year, CarbonImmutable::now()) ?? throw new NotFoundHttpException,
             'month' => $month >= 1 && $month <= 12 ? $month : null,
+            'canPostToTimeline' => Feature::Timeline->enabled() && TimelinePosting::enabled(),
         ]);
     }
 

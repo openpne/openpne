@@ -203,6 +203,7 @@ export interface YearPageProps extends PageProps {
     year: number;
     /** The month the address asks for. */
     month: number | null;
+    canPostToTimeline: boolean;
     /** Of what every member may read, whoever asks. */
     counts: { diaries: number; events: number; newMembers: number; newGroups: number };
     /** January first; a month with nothing is not there. */

@@ -49,7 +49,8 @@ interface ConfigForm {
     connections?: { items: Connection[] };
     // Absent under modern_only and classic_only — the picker is only served while both surfaces are.
     surface?: { value: string; description: string; options: Option[] };
-    lookBack: { value: string; options: Option[] };
+    /** Absent where the site has no review. */
+    lookBack?: { value: string; options: Option[] };
     // Absent while the image processor drops frames (GD): nothing animates for the switch to stop.
     autoplayAnimations?: { value: string; options: Option[] };
 }
@@ -156,7 +157,7 @@ export default function MemberConfig() {
     const locale = useForm({ locale: form.locale.value });
     const surface = useForm({ preferred_surface: form.surface?.value ?? '' });
     const autoplay = useSavedChoice('autoplay_animations', form.autoplayAnimations?.value ?? '', '/member/config/autoplay');
-    const lookBack = useSavedChoice('look_back', form.lookBack.value, '/member/config/look-back');
+    const lookBack = useSavedChoice('look_back', form.lookBack?.value ?? '', '/member/config/look-back');
     const confirm = useConfirm();
     const { absolute } = useDateFormat();
     const [ending, setEnding] = useState<string | null>(null);
@@ -263,24 +264,26 @@ export default function MemberConfig() {
                         </FormSection>
                     </GroupItem>
                 )}
-                <GroupItem>
-                    <FormSection
-                        title={t('Your posts in the year in review')}
-                        headingLevel="h3"
-                        description={t('At the end of the year, posts of each month are gathered on one page. Only posts every member can already see are used.')}
-                    >
-                        <InstantRadioGroup
-                            legend={t('Your posts in the year in review')}
-                            name="look_back"
-                            options={form.lookBack.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
-                            value={lookBack.value}
-                            onChoose={lookBack.choose}
-                            disabled={lookBack.saving}
-                            error={lookBack.error}
-                        />
-                        <SavedIndicator show={lookBack.justSaved} />
-                    </FormSection>
-                </GroupItem>
+                {form.lookBack && (
+                    <GroupItem>
+                        <FormSection
+                            title={t('Your posts in the year in review')}
+                            headingLevel="h3"
+                            description={t('At the end of the year, posts of each month are gathered on one page. Only posts every member can already see are used.')}
+                        >
+                            <InstantRadioGroup
+                                legend={t('Your posts in the year in review')}
+                                name="look_back"
+                                options={form.lookBack.options.map((opt) => ({ value: opt.value, label: t(opt.label) }))}
+                                value={lookBack.value}
+                                onChoose={lookBack.choose}
+                                disabled={lookBack.saving}
+                                error={lookBack.error}
+                            />
+                            <SavedIndicator show={lookBack.justSaved} />
+                        </FormSection>
+                    </GroupItem>
+                )}
                 {/* Age visibility is edited next to the birthday it derives from, on the profile-edit page. */}
                 {form.blockList && (
                     <GroupItem>

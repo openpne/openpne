@@ -68,6 +68,12 @@ final class YearReview
         $this->kinds = [$diaries, $events, $topics, $timeline];
     }
 
+    /** Whether the site has it at all: an administrator who leaves its block out of the front page is asked for no second switch. */
+    public static function offered(): bool
+    {
+        return SurfaceResolver::modernAvailable() && (array_column(HomeBlocks::of(ModernHome::Issue), 'shown', 'id')['yearReview'] ?? true);
+    }
+
     /** @return array{year: int, href: string, images: list<array>}|null */
     public function invitation(Member $viewer, CarbonImmutable $now): ?array
     {
@@ -76,7 +82,7 @@ final class YearReview
             self::open($now->year, $now) => $now->year,
             default => null,
         };
-        if ($year === null || ! (array_column(HomeBlocks::of(ModernHome::Issue), 'shown', 'id')['yearReview'] ?? true)) {
+        if ($year === null || ! self::offered()) {
             return null;
         }
 
@@ -96,7 +102,7 @@ final class YearReview
     /** @return array{year: int, counts: array<string, int>, months: list<array{month: int, stories: list<array>}>}|null */
     public function page(Member $viewer, int $year, CarbonImmutable $now): ?array
     {
-        if ($year >= $now->year && ! self::open($year, $now)) {
+        if (! self::offered() || ($year >= $now->year && ! self::open($year, $now))) {
             return null;
         }
 
@@ -127,7 +133,7 @@ final class YearReview
      */
     public function quoted(Member $viewer, int $year, int $month, CarbonImmutable $now): ?array
     {
-        if (! SurfaceResolver::modernAvailable() || ($year >= $now->year && ! self::open($year, $now))) {
+        if (! self::offered() || ($year >= $now->year && ! self::open($year, $now))) {
             return null;
         }
 

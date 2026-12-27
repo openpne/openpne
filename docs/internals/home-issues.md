@@ -331,7 +331,8 @@ all the date and the visibility need; the member's own row is read only for thos
 ([`YearReview`](../../app/Features/Home/Queries/YearReview.php)), a diary, a topic, an event on the day it was held, or a
 timeline post with a picture or an answer. The page of a year opens on December 26 and stays. The front page leads there
 from that day to January 7, above the band and without a card around it, as it is no standing part of the page. A year with
-fewer than three posts is not led to.
+fewer than three posts is not led to. Leaving its block out in the look editor turns the whole of it off: the page is not
+found, its links are drawn as no card, nothing is chosen, and the members' setting is not there.
 
 **The same for everybody.** Which posts they are is chosen once a day, and once a month for a year that is over, and
 kept in the cache. A post with a picture goes first, then the most answered: answers alone would favour the saddest news a

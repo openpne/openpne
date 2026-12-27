@@ -10,6 +10,7 @@ use App\Features\AiAccount\AiAccountSettings;
 use App\Features\AiAccount\Serializers\AiAccountSerializer;
 use App\Features\Diary\DiaryVisibility;
 use App\Features\GroupTalk\Queries\TalkNotifyExceptions;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\ChangeMemberPassword;
 use App\Features\Member\Actions\RequestEmailChange;
@@ -170,7 +171,7 @@ class MemberConfigController extends Controller
                     'ageOptions' => AgeVisibility::optionsFor($viewer),
                     'locale' => app()->getLocale(),
                     'currentSurface' => $currentSurface,
-                    'lookBack' => $viewer->lookBackPosts(),
+                    'lookBack' => YearReview::offered() ? $viewer->lookBackPosts() : null,
                     'email' => $viewer->email,
                     'emailGrant' => $category === MemberConfigCategory::Email
                         ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::EmailChange)?->id

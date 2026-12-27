@@ -150,6 +150,7 @@
                 </form>
             </x-classic.parts>
             {{-- The review is a page of Modern alone, which holds what is written on Classic too. --}}
+            @if ($lookBack !== null)
             <x-classic.parts id="lookBackForm" name="form" :title="__('Your posts in the year in review')">
                 <form method="POST" action="{{ route('member.config.look_back') }}">
                     @csrf
@@ -165,6 +166,7 @@
                     </div>
                 </form>
             </x-classic.parts>
+            @endif
             @break
 
         @case(MemberConfigCategory::Notification)

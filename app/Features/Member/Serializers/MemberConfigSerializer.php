@@ -5,6 +5,7 @@ namespace App\Features\Member\Serializers;
 use App\Features\AiAccount\AiAccountSettings;
 use App\Features\Block\BlockLookup;
 use App\Features\Diary\DiaryVisibility;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Profile\ProfilePageVisibility;
 use App\Files\ImageProcessor;
 use App\Mcp\OAuth\ConnectGuide;
@@ -69,13 +70,15 @@ class MemberConfigSerializer
             ];
         }
 
-        $form['lookBack'] = [
-            'value' => $member->lookBackPosts()->value,
-            'options' => array_map(
-                static fn (LookBackPosts $choice): array => ['value' => $choice->value, 'label' => $choice->label()],
-                LookBackPosts::cases(),
-            ),
-        ];
+        if (YearReview::offered()) {
+            $form['lookBack'] = [
+                'value' => $member->lookBackPosts()->value,
+                'options' => array_map(
+                    static fn (LookBackPosts $choice): array => ['value' => $choice->value, 'label' => $choice->label()],
+                    LookBackPosts::cases(),
+                ),
+            ];
+        }
 
         // A member with no second factor has no codes to keep, so the row is absent rather than empty.
         if ($member->holdsSecondFactor()) {
