@@ -209,6 +209,8 @@ come cancels, and the place goes on.
 - It runs once what made the place free is committed: a cancellation, an administrator's removal, a withdrawal, an edit (a higher
   capacity or none, a later deadline). It has a transaction of its own under the event's row lock. In one with the
   cancellation, InnoDB's gap locks on the roster's index made two events canceled at the same moment deadlock.
+- A process that ends between the two leaves the place free with nobody coming to give it. The event's page looks for that
+  and gives it (`fillLeftFree()`), so whoever opens the event next puts it right.
 - Between the two a place is free and spoken for: joining counts those in turn as if they were in (`isFullFor()`).
 - After the deadline, or once the event is over, no place is given: the roster takes no change either way then, so whoever got one could not
   cancel.

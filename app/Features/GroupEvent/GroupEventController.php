@@ -101,13 +101,16 @@ class GroupEventController extends Controller
         ]);
     }
 
-    public function show(Request $request, int $event, ShowEvent $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions, FriendReactors $friendReactors): View|InertiaResponse
+    public function show(Request $request, int $event, ShowEvent $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions, FriendReactors $friendReactors, EventWaitingList $waiting): View|InertiaResponse
     {
         $found = $query($event);
         abort_if($found === null, 404);
         $viewer = $this->viewer();
         app(ViewerRelations::class)->warmRoles($viewer, [$found->group_id]);
         abort_unless(GroupEventAccess::canViewEvent($found, $viewer), 404);
+        if ($waiting->fillLeftFree($found)) {
+            $found = $query($event) ?? abort(404);
+        }
         $linkCards->ensure($found);
         $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::event((int) $found->getKey()));
 

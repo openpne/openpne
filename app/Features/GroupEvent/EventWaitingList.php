@@ -146,6 +146,26 @@ final class EventWaitingList
         return array_map(static fn (EventParticipationChanged $change): int => (int) $change->member->getKey(), $given);
     }
 
+    /**
+     * fill() where a place is free and somebody waits, which only a process that ended between a change and its fill()
+     * leaves behind: nothing else would give it before the next change. For the page that would show both.
+     */
+    public function fillLeftFree(GroupEvent $event): bool
+    {
+        if ($event->isClosed() || $event->isExpired() || GroupEventWait::query()->where('group_event_id', $event->getKey())->doesntExist()) {
+            return false;
+        }
+
+        foreach ($event->slots->isEmpty() ? [null] : $event->slots as $slot) {
+            $capacity = ($slot ?? $event)->capacity;
+            if (($capacity === null || self::taken($event, $slot) < $capacity) && self::of($event, $slot)->exists()) {
+                return $this->fill((int) $event->getKey()) !== [];
+            }
+        }
+
+        return false;
+    }
+
     /** @return list<EventParticipationChanged> */
     private function give(int $eventId): array
     {

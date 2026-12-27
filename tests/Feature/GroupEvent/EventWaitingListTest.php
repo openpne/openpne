@@ -117,6 +117,35 @@ class EventWaitingListTest extends TestCase
         $this->assertSame(['Fay'], $this->in());
     }
 
+    public function test_a_place_left_free_by_a_process_that_was_stopped_is_given_when_the_event_is_opened(): void
+    {
+        $aki = $this->waiter('Aki');
+        $this->waiter('Ben');
+        $reader = $this->member('Rie');
+        $page = route('group.events.show', $this->event);
+        // The cancellation is committed, and the process ended before it gave the place.
+        $this->event->participants()->detach($this->first);
+
+        $this->actingAs($reader)->get($page)->assertInertia(fn ($page) => $page
+            ->where('isFull', true)->where('waitingCount', 1)->where('event.participantCount', 1));
+        $this->assertSame(['Aki'], $this->in());
+        $this->assertSame(['Ben'], $this->waiting());
+        $this->assertCount(1, $this->newsOf($aki));
+
+        $this->actingAs($reader)->get($page)->assertOk();
+        $this->assertSame(['Aki'], $this->in());
+    }
+
+    public function test_opening_an_event_whose_deadline_has_passed_gives_no_place(): void
+    {
+        $this->waiter('Aki');
+        $this->event->participants()->detach($this->first);
+        $this->travel(6)->days();
+
+        $this->actingAs($this->organizer)->get(route('group.events.show', $this->event))->assertOk();
+        $this->assertSame([], $this->in());
+    }
+
     public function test_a_cancellation_gives_the_place_to_the_first_who_waits_and_tells_them_and_the_organizer(): void
     {
         [$aki, $ben] = [$this->waiter('Aki'), $this->waiter('Ben')];

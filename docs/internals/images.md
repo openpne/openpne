@@ -389,6 +389,13 @@ as the same user, and do not delete or replace `storage/framework/image-locks/` 
 When a lock file cannot be made or opened (one another user made), or `flock` fails other than by
 being taken, the call draws without the lock and the failure is reported.
 
+## What a power cut leaves
+
+A derived file is written beside its place and renamed into it, without an `fsync`, as it can be drawn again. A file
+system such as ext4 can then keep the rename and lose the bytes, and the file is there and empty. An empty file is
+therefore a miss everywhere the cache is read, the fast path included, and the next view draws it anew. Taken for a hit,
+the pictures posted in the last seconds before the cut stayed blank for good, though their stored bytes were safe.
+
 ## Cache keys and browser caching
 
 A variant's cache key ([`ImageTransform::cacheKey`](../../app/Files/ImageTransform.php)) carries the

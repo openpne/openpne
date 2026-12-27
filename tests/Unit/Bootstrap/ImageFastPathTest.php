@@ -167,6 +167,15 @@ class ImageFastPathTest extends TestCase
         $this->assertFalse(openpne_image_fast_path_serve($server, $query, $this->cookies(), $this->storage));
     }
 
+    public function test_an_empty_variant_is_left_to_the_application(): void
+    {
+        file_put_contents($this->root.'/'.self::NAME.'/g3/gd-q85/w76_h76_sq.png', '');
+        $query = ['v' => self::VERSION, 's' => self::signature('png/w76_h76_sq/'.self::NAME)];
+        $server = ['REQUEST_URI' => '/cache/img/png/w76_h76_sq/'.self::NAME.'.png'] + $this->server();
+
+        $this->assertFalse(openpne_image_fast_path_serve($server, $query, $this->cookies(), $this->storage));
+    }
+
     public function test_a_refused_request_sends_nothing(): void
     {
         ob_start();
