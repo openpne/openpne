@@ -50,6 +50,7 @@ use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupEvent\GroupEventNonMemberController;
 use App\Features\GroupEvent\GroupEventParticipationController;
 use App\Features\GroupEvent\GroupEventReactionController;
+use App\Features\GroupTalk\Call\TalkCallController;
 use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTalk\GroupTalkReactionController;
 use App\Features\GroupTalk\GroupTalkSearchController;
@@ -1256,6 +1257,14 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             ->whereNumber(['group', 'message'])->name('group.talk.delete.show');
         Route::post('/groups/{group}/talk/messages/{message}/delete', 'delete')
             ->whereNumber(['group', 'message'])->name('group.talk.delete');
+    });
+
+    Route::middleware(EnsureFeatureEnabled::class.':groupTalk')->controller(TalkCallController::class)->group(function () {
+        Route::post('/groups/{group}/talk/call', 'join')->whereNumber('group')->middleware('throttle:posting')->name('group.talk.call.join');
+        Route::post('/groups/{group}/talk/call/{person}', 'exchange')
+            ->whereNumber(['group', 'person'])->middleware('throttle:talk-call')->name('group.talk.call.exchange');
+        Route::post('/groups/{group}/talk/call/{person}/leave', 'leave')
+            ->whereNumber(['group', 'person'])->name('group.talk.call.leave');
     });
 
     // Add and remove are two URLs rather than one toggle, so a retry or a double tap settles at the

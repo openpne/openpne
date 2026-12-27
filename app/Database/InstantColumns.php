@@ -93,6 +93,8 @@ final class InstantColumns
         'second_factor_undos' => ['created_at'],
         'site_reactions' => ['created_at', 'updated_at'],
         'stickers' => ['created_at', 'updated_at'],
+        'talk_call_people' => ['seen_at', 'created_at'],
+        'talk_call_signals' => ['created_at'],
         'timeline_posts' => ['created_at', 'updated_at', 'link_card_synced_at', 'edited_at'],
     ];
 

@@ -156,6 +156,8 @@ final class AiReach
             'member.config.passkeys.*', 'member.config.password*', 'member.config.recovery-codes.*', 'member.config.withdrawal*',
         ]],
         [WithoutAi::LeftToThePerson, [
+            // Speaking. That a call began is a message of the talk, which read-talk-messages gives.
+            'group.talk.call.*',
             // Deleting.
             'diary.delete', 'diary.comment.delete', 'timeline.delete', 'group.delete', 'group.topics.delete', 'group.topics.comment.delete',
             'group.events.delete', 'group.events.comment.delete', 'group.talk.delete', 'message.chat.delete', 'message.chat.withdrawn.delete', 'polls.delete',

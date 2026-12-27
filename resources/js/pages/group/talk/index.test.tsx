@@ -83,6 +83,7 @@ beforeEach(() => {
         isMember: true,
         talkUnreadSnapshot: null,
         reactionsVersion: 0,
+        call: null,
         reactionVocabulary: offering('👍'),
         rowActionsHint: 'seen',
         locale: 'en',

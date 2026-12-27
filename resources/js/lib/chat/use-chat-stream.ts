@@ -74,7 +74,7 @@ export class SendFailed extends Error {
  * not refresh on return — the moment a stale chat is seen. This hook owns the network and nothing
  * else: what arrives is folded in by the pure merges in stream-state.ts.
  */
-export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndpoints, page: ChatPage<M>, reactions?: ChatReactions, ticket?: LiveTicket | null) {
+export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndpoints, page: ChatPage<M>, reactions?: ChatReactions, ticket?: LiveTicket | null, onPoll?: (arrived: ChatPage<M>) => void) {
     const [state, setState] = useState<ChatStreamState<M>>(() => initial(page, reactions?.initialVersion));
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [loadingNewer, setLoadingNewer] = useState(false);
@@ -83,6 +83,10 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
     // Reading state in the interval would capture the value the tick was created with.
     const stateRef = useRef(state);
+    const heard = useRef(onPoll);
+    useEffect(() => {
+        heard.current = onPoll;
+    }, [onPoll]);
     useEffect(() => {
         stateRef.current = state;
     }, [state]);
@@ -216,6 +220,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                     complete = !arrived.hasNewer;
                     setCaughtUp(true);
                     live.current?.renew(arrived.live);
+                    heard.current?.(arrived);
                     // The touched rows and the watermark ride the same fold, so a discarded response
                     // moves neither: a watermark moved alone would mark changes as read into a list
                     // that never saw them.

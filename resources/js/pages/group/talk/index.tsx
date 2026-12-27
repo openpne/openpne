@@ -18,6 +18,8 @@ import { atFoot, useChatPosition } from '@/lib/chat/use-chat-position';
 import { useChatStream } from '@/lib/chat/use-chat-stream';
 import { useScrollDay } from '@/lib/chat/use-scroll-day';
 import { useMarkRead } from '@/lib/chat/use-mark-read';
+import type { CallPerson } from '@/lib/call/types';
+import { useOfferCall } from '@/lib/call/use-call';
 import type { LiveTicket } from '@/lib/live';
 import { jumpToUnreadPhrase } from '@/lib/count-phrase';
 import { xsrfHeader } from '@/lib/csrf';
@@ -73,6 +75,8 @@ interface TalkProps extends PageProps {
     reactionsVersion: number;
     /** Lets the page hear at once of something new; null on a site without a hub (lib/live.ts). */
     live: LiveTicket | null;
+    /** Who is in the call of this talk; null where the member is offered none. */
+    call: CallPerson[] | null;
     /** The one set the site offers (docs/internals/reactions.md, "The vocabulary"). */
     reactionVocabulary: ReactionOption[];
     /** What a sticker may be made of; null while the site has them switched off. */
@@ -172,7 +176,7 @@ export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, canAddToCalendar, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, reactionVocabulary, stickers, enabledFeatures } =
+    const { group, page, anchor, canPost, canAddToCalendar, canPostTopic, membersOnly, isMember, joinPending, talkUnreadSnapshot, unreadDigest, reactionsVersion, live, call, reactionVocabulary, stickers, enabledFeatures } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -193,7 +197,9 @@ export default function GroupTalkIndex() {
         }),
         [group.id, reactionsVersion],
     );
-    const stream = useChatStream(endpoints, page, reactionEndpoints, live);
+    const [callPeople, setCallPeople] = useState(call);
+    const stream = useChatStream(endpoints, page, reactionEndpoints, live, (arrived) => setCallPeople((current) => (JSON.stringify(current) === JSON.stringify(arrived.call ?? null) ? current : (arrived.call ?? null))));
+    useOfferCall(group, callPeople);
     const messages = stream.messages;
     const streamSend = stream.send;
     const generation = stream.generation;

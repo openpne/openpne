@@ -12,6 +12,7 @@ use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTalk\Actions\MarkTalkRead;
 use App\Features\GroupTalk\Actions\SetTalkNotifyLevel;
 use App\Features\GroupTalk\Actions\UpdateGroupMessage;
+use App\Features\GroupTalk\Call\TalkCall;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\Queries\GroupTalkMentionCandidates;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
@@ -177,6 +178,7 @@ class GroupTalkController extends Controller
             // Sent whether or not reactions are on: a late link card is reported through it too.
             'reactionsVersion' => $reactionsVersion,
             'live' => LiveHub::ticket(LiveHub::room((int) $group->getKey()), $viewer),
+            'call' => TalkCall::forPage($group, $permissions->canPost),
         ];
 
         // Absent rather than null below the threshold, where no digest query runs at all.
@@ -300,6 +302,9 @@ class GroupTalkController extends Controller
         }
         if ($reactionsAfter !== null) {
             $payload += $this->touched($touched($group, $reactionsAfter), $group, $permissions, $snapshot ?? 0, $reactions, $replies);
+        }
+        if (($call = TalkCall::forPage($group, $permissions->canPost)) !== null) {
+            $payload['call'] = $call;
         }
         if ($request->boolean('live')) {
             $payload['live'] = LiveHub::ticket(LiveHub::room((int) $group->getKey()), $viewer);

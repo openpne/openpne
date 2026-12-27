@@ -372,6 +372,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('friend-request', $this->writeLimiter('friend', 'friend', 'friend_ip'));
         RateLimiter::for('group-join', $this->writeLimiter('group', 'group', 'group_ip'));
         RateLimiter::for('reaction-read', $this->writeLimiter('reaction-read', 'reaction_read', 'reaction_read_ip'));
+        RateLimiter::for('talk-call', $this->writeLimiter('talk-call', 'talk_call', 'talk_call_ip'));
         $search = $this->budgetLimiter(MemberBudget::Search);
         RateLimiter::for(MemberBudget::Search->limiter(), fn (Request $request): array|Limit => self::isUnfilteredMemberArchive($request) ? Limit::none() : $search($request));
         RateLimiter::for('mcp', $this->tokenLimiter());

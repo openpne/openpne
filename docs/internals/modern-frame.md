@@ -24,6 +24,11 @@ runs toward the site mark. There is no back control: swipe, the browser and the 
 out. A compose sheet keeps its own header and draws no bottom tabs
 ([feature-modules.md](feature-modules.md), "Surface responsibilities").
 
+## The call bar
+
+While this browser is in a call, or the talk on the screen has one ([talk-calls.md](talk-calls.md)), a bar stands under the phone
+header, and over the content at desk width. `--modern-top-offset` counts it, so whatever sticks below the header sticks below it.
+
 ## The site's logo
 
 The mark is the square logo, or a badge of the brand color with the site's initial. Where the mark

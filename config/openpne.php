@@ -265,6 +265,9 @@ return [
         // it more often than they react.
         'reaction_read' => (int) env('OPENPNE_THROTTLE_REACTION_READ', 120),
         'reaction_read_ip' => (int) env('OPENPNE_THROTTLE_REACTION_READ_IP', 240),
+        // A browser in a voice call asks every second while it connects; a family shares one address.
+        'talk_call' => (int) env('OPENPNE_THROTTLE_TALK_CALL', 150),
+        'talk_call_ip' => (int) env('OPENPNE_THROTTLE_TALK_CALL_IP', 600),
         // A search can read a whole table.
         'search' => (int) env('OPENPNE_THROTTLE_SEARCH', ThrottleDefaults::SEARCH),
         'search_ip' => (int) env('OPENPNE_THROTTLE_SEARCH_IP', 60),
@@ -398,6 +401,18 @@ return [
     'live' => [
         'url' => rtrim((string) env('OPENPNE_LIVE_URL', ''), '/'),
         'secret' => (string) env('OPENPNE_LIVE_SECRET', ''),
+    ],
+
+    // Voice calls in a group's talk (docs/internals/talk-calls.md).
+    'calls' => [
+        'enabled' => (bool) env('OPENPNE_CALLS', false),
+        // Tells a browser the address it is seen under. Without one, only the same network and IPv6 connect.
+        'stun' => (string) env('OPENPNE_CALL_STUN', ''),
+        // Carries the voices of those who cannot reach each other; `turn_secret` is coturn's `static-auth-secret`.
+        'turn' => (string) env('OPENPNE_CALL_TURN', ''),
+        'turn_secret' => (string) env('OPENPNE_CALL_TURN_SECRET', ''),
+        // Milliseconds between two questions of a browser: while it connects to somebody, while it is alone, and once connected to all.
+        'pace' => ['connecting' => 1000, 'alone' => 3000, 'connected' => 5000],
     ],
 
 ];

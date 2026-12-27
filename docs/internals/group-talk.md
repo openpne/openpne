@@ -19,6 +19,8 @@ conversation are many and the ones that go wrong are the ones nobody remembered 
 the next frame, which would show a frame at the top of the history first: under `preserveScroll`
 Inertia restores `[scroll-region]` elements rather than the document, and this app has none.
 
+Voice calls are in [talk-calls.md](talk-calls.md).
+
 ## The Classic screen
 
 Classic draws the OpenPNE 3 community timeline box server-side, **newest first**, in the shape of the

@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react';
 import { BrandMark } from '@/components/brand-mark';
+import { CallInBar } from '@/components/call/call-in-bar';
 import { useComposeExit, useComposeSlotRef } from '@/components/compose/compose-sheet-action';
 import { HeaderName } from '@/components/header-name';
 import { BAR_CONTROL, NavDrawer } from '@/components/nav-drawer';
@@ -52,7 +53,7 @@ function TopBar({
             ref={ref}
             inert={hidden || undefined}
             className={cn(
-                'sticky top-screen z-20 flex h-(--modern-top-offset) items-center gap-2 border-b bg-background pt-safe pr-safe-3 pl-safe-3 transition-transform duration-200 motion-reduce:transition-none lg:hidden',
+                'sticky top-screen z-20 flex h-[calc(var(--modern-top-offset)-var(--modern-call-bar,0px))] items-center gap-2 border-b bg-background pt-safe pr-safe-3 pl-safe-3 transition-transform duration-200 motion-reduce:transition-none lg:hidden',
                 seam ? 'border-border' : 'border-transparent',
                 // The padding restates the status-bar inset because it replaces the base padding
                 // rather than adding to it.
@@ -177,6 +178,7 @@ function HeaderBar({ chrome, hidden }: { chrome: Chrome; hidden?: boolean }) {
                 </div>
                 {header.type === 'none' ? <span /> : <HeaderName header={header} variant="phone" />}
                 <div className="flex min-w-11 justify-end">
+                    {!guest && chrome.roomNotify && <CallInBar look="phone" />}
                     {!guest && chrome.roomNotify && <TalkNotifyInBar look="phone" />}
                     {find && <FindLink find={find} />}
                     {end}

@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Admin\Look\LookScreen;
+use App\Features\GroupTalk\Call\CallSettings;
+use App\Support\AdminRealm;
 use App\Support\ScriptPolicy;
 use Closure;
 use Illuminate\Http\Request;
@@ -25,8 +27,10 @@ class SecurityHeaders
         $preview = $request->is(LookScreen::PREVIEW_PATH);
         $headers->set('X-Frame-Options', $preview ? 'SAMEORIGIN' : 'DENY');
 
-        // No feature needs the camera, microphone, or geolocation; deny them outright.
-        $headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+        // No feature needs the camera or geolocation; deny them outright. A call takes the microphone, on whatever page the
+        // document was opened, as the visits after it bring no headers of their own.
+        $microphone = CallSettings::enabled() && ! AdminRealm::matches($request) ? 'self' : '';
+        $headers->set('Permissions-Policy', "camera=(), microphone=({$microphone}), geolocation=()");
 
         // Isolate the browsing context: the app opens no cross-origin popups, so nothing
         // relies on window.opener, and same-origin blocks opener-based attacks.

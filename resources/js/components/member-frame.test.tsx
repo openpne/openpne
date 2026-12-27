@@ -116,9 +116,9 @@ test('the bar stands from the first paint where it sticks, so scrolling never mo
     arrive('group/topic/index', { group: cyclists });
 
     const bar = placeBar()?.className.split(' ') ?? [];
-    // Both are --modern-top-offset.
+    // Both are 4px, --modern-top-offset without a call; a call's own bar stands in the flow above the frame.
     expect(bar.filter((c) => c.startsWith('top-'))).toEqual(['top-offset-0']);
-    expect(deskTopPadding()).toEqual(['lg:pt-(--modern-top-offset)']);
+    expect(deskTopPadding()).toEqual(['lg:pt-1']);
     // One height wherever it stands, the one what sticks below it reads.
     expect(bar).toContain('h-(--modern-place-bar)');
     expect(bar).toContain('border-border');

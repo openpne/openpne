@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { type CSSProperties, type ReactNode, useEffect, useInsertionEffect, useState } from 'react';
 import { ActionFab } from '@/components/action-fab';
 import { BottomNav } from '@/components/bottom-nav';
+import { CallBar, useCallBar } from '@/components/call/call-bar';
 import { ComposeSheetProvider, useComposeExitState } from '@/components/compose/compose-sheet-action';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { LeftNav } from '@/components/left-nav';
@@ -31,6 +32,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
     const bottomNav = member && (hasBottomNav(chrome) || (conversationBar && !engaged));
     // One listener for the whole chrome, so the bars and the action cannot fall out of step.
     const hidden = useScrollDirection({ enabled: member && chromeRecedes(chrome) }) === 'down';
+    const calling = useCallBar() && member;
     const { exiting, exit, onAnimationEnd } = useComposeExitState(compose);
 
     // A picture dropped outside any target would otherwise open in the tab, over the draft; a file
@@ -91,7 +93,9 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                     'max-w-6xl lg:max-w-[61rem]',
                     // The phone header's height, its 4px site-color line included; at desk width no
                     // bar stands, and the var answers for the line alone.
-                    '[--modern-top-offset:calc(3rem+4px+env(safe-area-inset-top))] lg:[--modern-top-offset:4px]',
+                    calling
+                        ? '[--modern-call-bar:3.75rem] [--modern-top-offset:calc(6.75rem+4px+env(safe-area-inset-top))] lg:[--modern-top-offset:calc(3.75rem+4px)]'
+                        : '[--modern-top-offset:calc(3rem+4px+env(safe-area-inset-top))] lg:[--modern-top-offset:4px]',
                     placeBarOffset,
                     bottomOffset,
                     // What the floated action covers above that strip: its 56px and the 20px under it.
@@ -120,6 +124,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                     )}
                 >
                     <TopNav chrome={chrome} hidden={hidden} />
+                    {calling && <CallBar raised={hidden} />}
                     {children}
                 </div>
                 <ConfirmDialogHost />

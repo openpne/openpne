@@ -35,7 +35,14 @@ export interface Live {
     stop: () => void;
 }
 
-export function startLive(first: LiveTicket, told: () => void): Live {
+export interface LiveOptions {
+    /** Between two words passed on to the page. */
+    gapMs?: number;
+    /** For what goes on while the page is not looked at. */
+    whileHidden?: boolean;
+}
+
+export function startLive(first: LiveTicket, told: () => void, { gapMs = GAP_MS, whileHidden = false }: LiveOptions = {}): Live {
     let ticket: LiveTicket | null = null;
     let current: AbortController | null = null;
     let opening: AbortController | null = null;
@@ -52,7 +59,7 @@ export function startLive(first: LiveTicket, told: () => void): Live {
                 toldAt = Date.now();
                 told();
             },
-            Math.max(0, toldAt + GAP_MS - Date.now()) + Math.random() * SPREAD_MS,
+            Math.max(0, toldAt + gapMs - Date.now()) + (whileHidden ? 0 : Math.random() * SPREAD_MS),
         );
     };
 
@@ -67,7 +74,7 @@ export function startLive(first: LiveTicket, told: () => void): Live {
     const connect = async () => {
         clearTimeout(retrying);
         retrying = undefined;
-        if (ticket === null || opening !== null || document.visibilityState !== 'visible') {
+        if (ticket === null || opening !== null || (!whileHidden && document.visibilityState !== 'visible')) {
             return;
         }
         const mine = new AbortController();

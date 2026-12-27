@@ -14,7 +14,7 @@ use Tests\TestCase;
 class WriteThrottleRoutesTest extends TestCase
 {
     /** The limiters AppServiceProvider::configureRateLimiting() builds with writeLimiter(). */
-    private const LIMITERS = ['posting', 'preview', 'mention-search', 'direct-message-send', 'friend-request', 'group-join', 'reaction', 'reaction-read', 'search'];
+    private const LIMITERS = ['posting', 'preview', 'mention-search', 'direct-message-send', 'friend-request', 'group-join', 'reaction', 'talk-call', 'reaction-read', 'search'];
 
     /** @return array<string, array{string, string}> */
     public static function throttledRoutes(): array
@@ -50,6 +50,8 @@ class WriteThrottleRoutesTest extends TestCase
             'timeline.reply.store' => ['timeline.reply.store', 'throttle:posting'],
             'timeline.update' => ['timeline.update', 'throttle:posting'],
             'group.talk.update' => ['group.talk.update', 'throttle:posting'],
+            'group.talk.call.join' => ['group.talk.call.join', 'throttle:posting'],
+            'group.talk.call.exchange' => ['group.talk.call.exchange', 'throttle:talk-call'],
             'group.talk.store' => ['group.talk.store', 'throttle:posting'],
             'compose.preview' => ['compose.preview', 'throttle:preview'],
             'timeline.mention_candidates' => ['timeline.mention_candidates', 'throttle:mention-search'],

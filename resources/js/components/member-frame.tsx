@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+import { CallInBar } from '@/components/call/call-in-bar';
 import { FlashMessage } from '@/components/flash-message';
 import { PasswordHelpNotice } from '@/components/password-help-notice';
 import { PasswordUnprepared } from '@/components/password-unprepared';
@@ -64,7 +65,7 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
                 // 12px below sm only: the frame is the outermost of three paddings on the same line
                 // (frame → card body → field box) and gives up 4px of the usual 16 to the inner two.
                 'mx-auto px-3 py-8 max-lg:pt-4 sm:px-4',
-                hasPlaceBar(header) && 'lg:pt-(--modern-top-offset)',
+                hasPlaceBar(header) && 'lg:pt-1',
                 chrome.width === 'narrow' ? 'max-w-md' : STANDARD_COLUMN,
                 GAP[chrome.gap],
                 // The sheet's heading takes more air above than below it, so proximity groups it
@@ -91,6 +92,7 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
                         </div>
                     ) : chrome.roomNotify && props.auth.user ? (
                         <div className="flex items-center gap-2">
+                            <CallInBar look="desk" />
                             <TalkNotifyInBar look="desk" />
                             {findLink}
                         </div>

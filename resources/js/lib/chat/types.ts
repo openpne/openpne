@@ -1,3 +1,4 @@
+import type { CallPerson } from '@/lib/call/types';
 import type { LiveTicket } from '@/lib/live';
 import type { ReactionChip } from '@/lib/reactions/types';
 
@@ -30,6 +31,8 @@ export interface ChatPage<M extends ChatStreamRow> {
     reactionsVersion?: number;
     /** Only for a poll that asked for one; null where the site has no hub any more. */
     live?: LiveTicket | null;
+    /** Who is in the call of a talk; absent where the member is offered none. */
+    call?: CallPerson[];
 }
 
 /**
