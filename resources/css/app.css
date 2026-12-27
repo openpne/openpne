@@ -265,6 +265,10 @@
 @utility bottom-keyboard {
     bottom: calc(max(0px, var(--viewport-keyboard, 0px) - env(safe-area-inset-bottom)) - var(--viewport-pan, 0px));
 }
+/* Room to scroll the end of the page out from behind that keyboard: on iOS a script may not reach into the pan. It goes as iOS pans. */
+body {
+    padding-bottom: max(0px, var(--viewport-keyboard, 0px) - env(safe-area-inset-bottom));
+}
 /* Room for a finger around a small link or label, outside its box: nothing moves and nothing is drawn. `touch-room-3` adds
    12px above and below, and 8px at the sides whatever the number; two of them one above the other must not overlap. */
 @utility touch-room-* {

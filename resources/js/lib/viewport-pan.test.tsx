@@ -32,7 +32,7 @@ function pan(offset: number): void {
 /** A conversation whose last message ends `end` px below the top of the screen, with its composer's natural place under it. */
 function conversation(end: number) {
     const list = document.createElement('div');
-    list.style.position = 'static';
+    list.dataset.conversationEnd = '';
     const pill = document.createElement('div');
     pill.style.position = 'sticky';
     const form = document.createElement('form');

@@ -30,3 +30,44 @@ test('in the app on an iPhone an attachment goes to the share sheet, with the pa
     await expect(page.getByRole('heading', { name: 'Minutes' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+/** Runs in the page, before its scripts: an iPhone whose keyboard comes up over the page, which is not panned to the field. */
+function asIphoneWithKeyboard(): void {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' });
+    const viewport = window.visualViewport!;
+    const keyboard = () => (document.activeElement?.matches('textarea') ? 300 : 0);
+    Object.defineProperty(viewport, 'height', { get: () => document.documentElement.clientHeight - keyboard() });
+    for (const type of ['focusin', 'focusout']) {
+        document.addEventListener(type, () => setTimeout(() => viewport.dispatchEvent(new Event('resize')), 100));
+    }
+}
+
+test('on an iPhone the last message of a talk and of a direct message stays in sight above the keyboard', async ({ newMember }) => {
+    const { page } = await newMember('Uma');
+    const other = await newMember('Taro');
+    await page.goto('/groups/edit');
+    await page.getByLabel('Name').fill('Tide tables');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page.getByRole('heading', { name: 'Tide tables' })).toBeVisible();
+    const group = new URL(page.url()).pathname;
+
+    await page.addInitScript(asIphoneWithKeyboard);
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const path of [`${group}/talk`, `/messages/${other.id}`]) {
+        await page.goto(path);
+        const field = page.getByLabel('Message', { exact: true });
+        await field.fill('high water\n'.repeat(40));
+        await page.getByRole('button', { name: 'Send' }).click();
+        const last = page.getByRole('listitem').filter({ hasText: 'high water' });
+        await expect(last).toBeVisible();
+
+        // Opened anew: a reload would keep the place it was left at.
+        await page.goto('/groups');
+        await page.goto(path);
+        await field.click();
+        const composer = page.locator('[data-composer]');
+        const bottom = (of: typeof last) => of.evaluate((element) => element.getBoundingClientRect().bottom);
+        await expect.poll(() => bottom(composer)).toBeLessThanOrEqual(844 - 300);
+        await expect.poll(async () => (await bottom(last)) - (await composer.boundingBox())!.y).toBeLessThanOrEqual(0);
+    }
+});

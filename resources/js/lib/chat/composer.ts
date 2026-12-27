@@ -1,9 +1,12 @@
 /** The bar a conversation is written in (components/compose/chat-composer.tsx). */
 export const COMPOSER = '[data-composer]';
 
+/** Where its messages end. Marked, not looked for beside the composer: what wraps either may change. */
+const END = '[data-conversation-end]';
+
 /** How much of the conversation's end the composer hides; below zero is room between the two. */
 export function behindComposer(composer: Element): number {
-    const end = endAbove(composer);
+    const end = endOfConversation();
 
     return end === null ? 0 : end - composer.getBoundingClientRect().top;
 }
@@ -19,7 +22,7 @@ export function outOfSightWhileTyping(): number | null {
         return null;
     }
 
-    const end = endAbove(composer);
+    const end = endOfConversation();
     if (end === null) {
         return null;
     }
@@ -33,11 +36,4 @@ export function outOfSightWhileTyping(): number | null {
 /** Less than any soft keyboard, more than a browser's own bars come and go by. */
 const KEYBOARD_PX = 120;
 
-function endAbove(composer: Element): number | null {
-    let above = composer.previousElementSibling;
-    while (above !== null && getComputedStyle(above).position !== 'static') {
-        above = above.previousElementSibling;
-    }
-
-    return above === null ? null : above.getBoundingClientRect().bottom;
-}
+const endOfConversation = (): number | null => document.querySelector(END)?.getBoundingClientRect().bottom ?? null;
