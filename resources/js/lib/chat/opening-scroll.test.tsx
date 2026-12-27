@@ -22,12 +22,3 @@ test('a visit that asked to keep its scroll is left alone', () => {
     expect(conversationVisitOptions({ preserveScroll: 'errors' })).toEqual({});
     expect(conversationVisitOptions({ preserveScroll: () => true })).toEqual({});
 });
-
-test('the box is not put back to where the conversation before it stood', () => {
-    document.body.innerHTML = '<div data-page-box scroll-region></div>';
-    preserves({}, 'diary/list');
-    expect(document.querySelector('[scroll-region]')).not.toBeNull();
-    preserves({}, 'group/talk/index');
-    expect(document.querySelector('[scroll-region]')).toBeNull();
-    document.body.replaceChildren();
-});

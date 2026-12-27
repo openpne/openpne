@@ -24,6 +24,7 @@ import { installNotificationOpen } from '@/lib/notification-open';
 import { trackPageLanding } from '@/lib/page-landing';
 import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
 import { preloadPlaces } from '@/lib/preload-places';
+import { installPlaceReturn } from '@/lib/page-box';
 import { installPutKeyboardAway } from '@/lib/put-keyboard-away';
 import { installSubmitKey } from '@/lib/submit-key';
 import { installReferrerPolicy } from '@/lib/referrer-policy';
@@ -91,6 +92,7 @@ void createInertiaApp({
         installDragSelect();
         installKeepFocus();
         installPutKeyboardAway();
+        installPlaceReturn(router);
         installSubmitKey();
         installTapPutsAway();
         installFocusFirstError(router);
