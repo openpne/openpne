@@ -47,7 +47,7 @@ final class MemberFieldsForm
                     ? (new ProfileFieldValue($field->profile, $stored->get($field->profile->getKey())))->visibility()
                     : $field->profile->default_visibility)->label()),
             ])->all(),
-            'member' => ['id' => (int) $member->getKey(), 'email' => $member->email],
+            'member' => ['id' => (int) $member->getKey(), 'email' => $member->email, 'loginId' => $member->login_id],
         ];
     }
 

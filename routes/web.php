@@ -25,6 +25,7 @@ use App\Compat\Openpne3Address;
 use App\Features\AiAccount\AiAccountController;
 use App\Features\AiAccount\AiCallController;
 use App\Features\Auth\AdminEntryController;
+use App\Features\Auth\JoinWithoutEmailController;
 use App\Features\Auth\PasskeyChallengeController;
 use App\Features\Auth\PasskeyLoginController;
 use App\Features\Auth\RegistrationController;
@@ -79,6 +80,8 @@ use App\Features\Notifications\NotificationCenterController;
 use App\Features\Notifications\NotificationFeedController;
 use App\Features\Notifications\NotificationSettingsController;
 use App\Features\Notifications\PushSubscriptionController;
+use App\Features\PasswordHelp\PasswordCodeController;
+use App\Features\PasswordHelp\PasswordHelpController;
 use App\Features\Polls\PollController;
 use App\Features\Profile\ProfileController;
 use App\Features\Search\SearchController;
@@ -340,6 +343,15 @@ Route::middleware([NoReferrer::class, 'throttle:password-reset'])->group(functio
         ->middleware(['guest:member', 'throttle:passkey-login'])->name('passkey.login');
 });
 
+// For members no mail reaches.
+Route::middleware([NoReferrer::class, NoStore::class])->prefix('/password-help')->controller(PasswordHelpController::class)->group(function () {
+    Route::get('/', 'start')->name('password_help');
+    Route::post('/code', 'useCode')->middleware('throttle:password-help')->name('password_help.code');
+    Route::get('/done', 'done')->name('password_help.done');
+    Route::get('/{token}', 'show')->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('password_help.show');
+    Route::post('/{token}', 'setPassword')->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:password-page')->name('password_help.set');
+});
+
 // OpenPNE 3 member/login.
 Route::get('/member/login/{tail?}', fn () => redirect()->route('login'))
     ->where('tail', '.*')->name('member.login_compat');
@@ -399,6 +411,8 @@ Route::middleware([NoReferrer::class, EnsureMemberInviteAllowed::class])->contro
     Route::post('/invite/{token}', 'inviteRequest')->where('token', '[A-Za-z0-9]{24}')
         ->middleware(['guest', 'throttle:register-email'])->name('invite_link.request');
 });
+Route::post('/invite/{token}/join', [JoinWithoutEmailController::class, 'store'])->where('token', '[A-Za-z0-9]{24}')
+    ->middleware([NoReferrer::class, NoStore::class, 'guest', 'throttle:invite-link'])->name('invite_link.join');
 // Outside both the guest and the open-registration gates: a member on the invite screen sends it too.
 Route::post('/register/capacity-request', [RegistrationController::class, 'capacityRequest'])
     ->middleware([NoReferrer::class, 'throttle:capacity-request'])->name('register.capacity-request');
@@ -854,6 +868,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->middleware('throttle:member-credential-write')->name('member.config.withdrawal');
     Route::post('/member/config/email', [MemberConfigController::class, 'updateEmail'])
         ->middleware('throttle:email-change')->name('member.config.email');
+
+    Route::get('/member/config/password-help', [PasswordCodeController::class, 'edit'])
+        ->middleware(NoStore::class.':recorded')->name('member.config.password-help');
+    Route::post('/member/config/password-help/code', [PasswordCodeController::class, 'newCode'])
+        ->middleware('throttle:member-credential-write')->name('member.config.password-help.code');
 
     // Modern-only detail pages with no Classic twin, so no surface default and no `.modern.` name.
     Route::get('/member/config/connections', [MemberConfigController::class, 'connectAi'])->name('member.config.connections.guide');

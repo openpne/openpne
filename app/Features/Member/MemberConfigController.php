@@ -24,6 +24,7 @@ use App\Features\Member\Serializers\MemberRecoveryCodesSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\Serializers\NotificationSettingsSerializer;
+use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\Profile\AgeVisibility;
 use App\Features\Profile\ProfilePageVisibility;
 use App\Features\Profile\Queries\BirthdayFieldExists;
@@ -41,6 +42,7 @@ use App\Http\Requests\Member\UpdateProfileVisibilityRequest;
 use App\Http\Requests\Member\WithdrawalRequest;
 use App\Mcp\OAuth\ConnectGuide;
 use App\Mcp\OAuth\Connections;
+use App\Models\PasswordCode;
 use App\Notifications\Member\PasswordChangedNotification;
 use App\Notifications\Push\WebPushConfig;
 use App\Support\Feature;
@@ -48,6 +50,7 @@ use App\Support\PreferenceKey;
 use App\Support\PushDelivery;
 use App\Support\SecurityLog;
 use App\Support\SiteLocale;
+use App\Support\SiteMail;
 use App\Support\Surface;
 use App\Support\SurfaceResolver;
 use App\Support\UserAgentLabel;
@@ -139,6 +142,10 @@ class MemberConfigController extends Controller
                     $category = null;
                 }
 
+                if ($category === MemberConfigCategory::PasswordHelp && ! PasswordHelp::offeredTo($viewer)) {
+                    $category = null;
+                }
+
                 $aiAvailable = ConnectGuide::categoryOfferedTo($viewer);
                 if ($category === MemberConfigCategory::Ai && ! $aiAvailable) {
                     $category = null;
@@ -173,6 +180,13 @@ class MemberConfigController extends Controller
                     'currentSurface' => $currentSurface,
                     'lookBack' => YearReview::offered() ? $viewer->lookBackPosts() : null,
                     'email' => $viewer->email,
+                    'loginId' => $viewer->login_id,
+                    'passwordCode' => $category === MemberConfigCategory::PasswordHelp
+                        ? ['madeAt' => PasswordCode::find($viewer->getKey())?->created_at, 'shown' => PasswordHelp::shown(), 'joined' => $request->boolean('joined')]
+                        : null,
+                    'codeWillEnd' => $category === MemberConfigCategory::Password && PasswordHelp::hasCode($viewer)
+                        ? ($viewer->isReachedByMail() ? 'mail' : 'code')
+                        : null,
                     'emailGrant' => $category === MemberConfigCategory::Email
                         ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::EmailChange)?->id
                         : null,
@@ -218,7 +232,7 @@ class MemberConfigController extends Controller
         ]);
 
         // Only the render that shows codes is kept out of every cache, not the rest of the settings.
-        if ($response instanceof View && ($response->getData()['recoveryCodes']['codes'] ?? null) !== null) {
+        if ($response instanceof View && (($response->getData()['recoveryCodes']['codes'] ?? null) !== null || ($response->getData()['passwordCode']['shown'] ?? null) !== null)) {
             return response($response)->header('Cache-Control', NoStore::HEADER);
         }
 
@@ -232,8 +246,12 @@ class MemberConfigController extends Controller
         return Inertia::render('member/config/connect-ai', ConnectGuide::toArray());
     }
 
-    public function editEmail(): InertiaResponse
+    public function editEmail(): InertiaResponse|RedirectResponse
     {
+        // Only a mailed link confirms an address.
+        if (! SiteMail::enabled()) {
+            return redirect()->route('member.config');
+        }
         $viewer = $this->viewer();
 
         return Inertia::render('member/config/email', ['email' => $viewer->email, 'reauth' => ReauthMethods::of($viewer)]);
@@ -243,7 +261,7 @@ class MemberConfigController extends Controller
     {
         $viewer = $this->viewer();
 
-        return Inertia::render('member/config/password', ['email' => $viewer->email, 'reauth' => ReauthMethods::of($viewer)]);
+        return Inertia::render('member/config/password', ['loginName' => $viewer->email ?? $viewer->login_id ?? '', 'hasCode' => PasswordHelp::hasCode($viewer), 'byMail' => $viewer->isReachedByMail(), 'reauth' => ReauthMethods::of($viewer)]);
     }
 
     public function editWithdrawal(): InertiaResponse
@@ -313,6 +331,7 @@ class MemberConfigController extends Controller
     public function updatePassword(UpdatePasswordRequest $request, ChangeMemberPassword $change): RedirectResponse
     {
         $viewer = $this->viewer();
+        $hadCode = PasswordHelp::hasCode($viewer);
 
         try {
             // This device keeps its session: auth.session reads the committed hash synced onto $viewer.
@@ -335,6 +354,11 @@ class MemberConfigController extends Controller
         rescue(fn () => $viewer->notify((new PasswordChangedNotification(
             $viewer->locale ?? SiteLocale::default(), now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()),
         ))->sentTo($viewer->email)));
+
+        if ($hadCode && PasswordHelp::unprepared($viewer)) {
+            return redirect()->to(PasswordHelp::settingsUrl())
+                ->with('status', __('Your password was changed. The password reset code you had no longer works, so please make a new one.'));
+        }
 
         return $this->savedRedirect($request, MemberConfigCategory::Password);
     }
@@ -364,7 +388,9 @@ class MemberConfigController extends Controller
             : [];
 
         return redirect()->route('member.config', $params)
-            ->with('status', __('We sent a confirmation link to your new email address. Open it to finish the change.'));
+            ->with('status', filled($viewer->email)
+                ? __('We sent a confirmation link to your new email address. Open it to finish the change.')
+                : __('We sent a confirmation link to that email address. It is added once you open the link.'));
     }
 
     public function withdraw(WithdrawalRequest $request, WithdrawMember $withdraw): Response

@@ -1,5 +1,7 @@
 {{-- One method of an identity check, with links to the others; `$operation` is what submitting it runs, or null for the check that issues a grant. --}}
 @php
+    // A site's own view of the page around it may be older than the name.
+    $loginName ??= $email ?? '';
     $methodLabels = [
         'passkey' => __('Passkey'),
         'totp' => __('Password and authenticator app code'),
@@ -103,7 +105,7 @@
             @endforeach
         @endif
         {{-- Not sent: it tells a password manager which account the password belongs to. Without readonly, an address the browser calls invalid would stop the form. --}}
-        <input type="email" id="reauth_username" autocomplete="username" value="{{ $email }}" readonly hidden>
+        <input type="{{ str_contains((string) $loginName, '@') ? 'email' : 'text' }}" id="reauth_username" autocomplete="username" value="{{ $loginName }}" readonly hidden>
         <table>
             <tr data-reauth-once>
                 <th><label for="reauth_password">{{ __('Password') }}</label></th>

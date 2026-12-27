@@ -41,7 +41,7 @@ class McpNotificationSerializer
     {
         $target = NotificationTarget::of($row);
         // These show the face of the profile they are about, and nobody who did it.
-        $actor = in_array($target?->type, [NotificationTargetType::OwnProfileForm, NotificationTargetType::AiAccounts], true) ? null : $shown['actor'];
+        $actor = in_array($target?->type, [NotificationTargetType::OwnProfileForm, NotificationTargetType::AiAccounts, NotificationTargetType::Settings, NotificationTargetType::AdminPanel], true) ? null : $shown['actor'];
 
         return [
             'notificationId' => (string) $row->getKey(),
@@ -75,6 +75,8 @@ class McpNotificationSerializer
             NotificationTargetType::TimelinePost => 'timeline-post',
             NotificationTargetType::AiAccounts => 'ai-accounts',
             NotificationTargetType::OwnProfileForm => 'own-profile',
+            NotificationTargetType::Settings => 'settings',
+            NotificationTargetType::AdminPanel => 'admin-panel',
             null => 'none',
         };
     }

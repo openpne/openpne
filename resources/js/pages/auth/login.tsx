@@ -13,6 +13,10 @@ import { passkeyOptionsAnswered } from '@/lib/passkeys';
 import type { PageProps } from '@/types';
 
 type Props = {
+    /** False on a site that sends no mail. */
+    mail?: boolean;
+    /** Members may sign in with an ID in place of an address. */
+    loginId?: boolean;
     registrationOpen?: boolean;
     captchaRequired?: boolean;
     challengeUrl?: string;
@@ -20,7 +24,7 @@ type Props = {
     loginMessage: { body: string; bodyHtml: string | null } | null;
 };
 
-export default function Login({ registrationOpen = false, captchaRequired = false, challengeUrl, loginMessage }: Props) {
+export default function Login({ mail = true, loginId = false, registrationOpen = false, captchaRequired = false, challengeUrl, loginMessage }: Props) {
     const t = useT();
     // Classic renders these flashes in its layout, so without this a flow that ends at the
     // sign-in screen ends silently on Modern.
@@ -87,12 +91,14 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
             {status && <FlashMessage>{status}</FlashMessage>}
 
             <form onSubmit={(e) => void submit(e)} className="space-y-4">
-                <Field label={t('Email')} htmlFor="email" error={errors.email}>
+                <Field label={loginId ? t('Email or login ID') : t('Email')} htmlFor="email" error={errors.email}>
                     <Input
                         id="email"
-                        type="email"
+                        type={loginId ? 'text' : 'email'}
                         name="email"
-                        autoComplete="email webauthn"
+                        autoComplete={loginId ? 'username webauthn' : 'email webauthn'}
+                        autoCapitalize="none"
+                        spellCheck={false}
                         autoFocus
                         required
                         value={data.email}
@@ -105,7 +111,7 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
                 </Field>
 
                 <div className="flex justify-end">
-                    <Link href="/forgot-password" className="text-sm text-link hover:underline">
+                    <Link href={mail ? '/forgot-password' : '/password-help'} className="text-sm text-link hover:underline">
                         {t('Forgot your password?')}
                     </Link>
                 </div>

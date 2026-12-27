@@ -56,8 +56,10 @@ class ReauthController extends Controller
         return view('member.reauth', [
             'purpose' => $purpose,
             'subject' => $subject,
-            'email' => $viewer->email,
-            'lead' => $purpose->confirmLead($subject),
+            'loginName' => $viewer->email ?? $viewer->login_id,
+            'lead' => $purpose === ReauthPurpose::EmailChange && $viewer->email === null
+                ? __('Before you add an email address, we will confirm it is you.')
+                : $purpose->confirmLead($subject),
             'method' => $method,
             'pausedNote' => ReauthMethods::pausedNote($state, $purpose),
             'layout' => $purpose->configCategory() !== null ? RouteParityRegistry::layout('member.config') : null,

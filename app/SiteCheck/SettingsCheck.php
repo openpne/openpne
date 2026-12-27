@@ -6,6 +6,7 @@ namespace App\SiteCheck;
 
 use App\Services\SnsSettingService;
 use App\Support\MailFromAddress;
+use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -54,6 +55,9 @@ final class SettingsCheck
 
     public function administratorAddress(): Finding
     {
+        if (! SiteMail::enabled()) {
+            return Finding::ok('site.admin_mail', 'site_admin_mail_unused');
+        }
         if (MailFromAddress::isConfigured((string) SnsSettingKey::AdminMailAddress->decode($this->settings->stored(SnsSettingKey::AdminMailAddress)))) {
             return Finding::ok('site.admin_mail', 'site_admin_mail');
         }
@@ -88,6 +92,10 @@ final class SettingsCheck
 
     public function mail(): Finding
     {
+        if (! SiteMail::enabled()) {
+            return Finding::ok('mail', 'mail_off');
+        }
+
         $mailer = (string) config('mail.default');
         $transport = (string) config("mail.mailers.{$mailer}.transport");
 

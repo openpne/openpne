@@ -22,6 +22,8 @@ interface MemberRow {
     id: number;
     name: string;
     email: string | null;
+    loginId: string | null;
+    isMailed: boolean;
     isAdministrator: boolean;
     isLoginRejected: boolean;
     /** Null for a person. */
@@ -61,7 +63,7 @@ export default function MembersPage({ title, note, links, list, sameValueFields,
     const columns: Column<MemberRow>[] = [
         { key: 'id', label: 'ID', sortable: true, cell: (row) => row.id },
         { key: 'name', label: t('Name'), sortable: true, phone: 'title', cell: (row) => row.name },
-        { key: 'email', label: t('Email'), phone: 'plain', cell: (row) => row.email },
+        { key: 'email', label: t('Email or login ID'), phone: 'plain', cell: (row) => row.email ?? row.loginId },
         { key: 'state', label: t('Status'), phone: 'plain', cell: (row) => <States row={row} /> },
         { key: 'created_at', label: t('Registered at'), sortable: true, nowrap: true, cell: (row) => row.createdAt },
         { key: 'last_login_at', label: t('Last login'), sortable: true, nowrap: true, cell: (row) => row.lastLoginAt },
@@ -229,7 +231,7 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
                     { name },
                 ),
                 t('Anyone signed in as the member is signed out.'),
-                row.email ? t('The member is told by email.') : t('The member has no email address, so no email tells them.'),
+                row.isMailed ? t('The member is told by email.') : t('No mail reaches the member, so a notification on the site tells them.'),
             ].join('\n'),
             danger: true,
         },

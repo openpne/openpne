@@ -12,6 +12,7 @@ use App\Mail\Template\MailTemplateService;
 use App\Mail\Template\UnsupportedMailTemplateSyntaxException;
 use App\Models\Member;
 use App\Rules\MaxBytes;
+use App\Support\SiteMail;
 use Closure;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,11 @@ final class MailTemplateSettings extends Screen
     public static function getNavigationLabel(): string
     {
         return __('Mail template settings');
+    }
+
+    public static function canAccess(): bool
+    {
+        return SiteMail::enabled();
     }
 
     public static function editUrl(MailTemplate $template): string

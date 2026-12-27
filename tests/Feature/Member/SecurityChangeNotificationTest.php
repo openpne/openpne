@@ -192,7 +192,7 @@ class SecurityChangeNotificationTest extends TestCase
         $this->assertSame(AdministratorMfaResult::Disabled, app(DisableMemberMfaByAdministrator::class)($member, Member::factory()->administrator()->create()));
 
         $member = $this->memberWithTwoFactor();
-        $this->artisan('openpne:member:disable-mfa', ['email' => $member->email])->assertSuccessful();
+        $this->artisan('openpne:member:disable-mfa', ['member' => $member->email])->assertSuccessful();
 
         // Signing in from a new browser fails to mail too, so each is looked for by name.
         foreach ([PasskeyRegisteredNotification::class, PasskeyRemovedNotification::class, MfaEnabledNotification::class, MfaDisabledNotification::class, PasswordChangedNotification::class] as $mail) {

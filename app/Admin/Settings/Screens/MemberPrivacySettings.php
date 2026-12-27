@@ -38,7 +38,7 @@ final class MemberPrivacySettings extends SettingsScreen
             ),
             SettingSection::of(
                 SettingField::toggle(SnsSettingKey::AdministratorsEditMembers)
-                    ->help(__('From the member list: the %nickname% and the profile items, but never the email address or the password. The forms where members enter them say so, and a member is told in their notifications each time.')),
+                    ->help(__('From the member list: the %nickname% and the profile items, but never the email address, the login ID or the password. The forms where members enter them say so, and a member is told in their notifications each time.')),
             ),
         ];
     }

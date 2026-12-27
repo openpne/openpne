@@ -64,7 +64,7 @@ class MemberPasskeyController extends Controller
         // Logged before the enqueue, whose failure is reported: the passkey is stored by now.
         SecurityLog::event('passkey.registered', ['guard' => 'member', 'member_id' => $viewer->getKey(), 'passkey_id' => $passkey->getKey()]);
         RecoveryCodesPage::leadToPanel($request->session(), AdminEntry::completeSetup($request->session(), $viewer));
-        rescue(fn () => Notification::route('mail', $undo->email)->notify(new PasskeyRegisteredNotification($undo->rawToken, $viewer->locale ?? app()->getLocale())));
+        rescue(fn () => ($viewer->isReachedByMail() ? Notification::route('mail', $undo->email) : $viewer)->notify(new PasskeyRegisteredNotification($undo->rawToken, $viewer->locale ?? app()->getLocale())));
 
         return response()->json(['id' => $passkey->getKey(), 'name' => $passkey->name]);
     }

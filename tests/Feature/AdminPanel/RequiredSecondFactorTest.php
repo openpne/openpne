@@ -214,7 +214,7 @@ class RequiredSecondFactorTest extends TestCase
         $this->setUpApp($admin);
         $this->get('/admin')->assertOk();
 
-        $this->artisan('openpne:member:disable-mfa', ['email' => $admin->email])->assertSuccessful();
+        $this->artisan('openpne:member:disable-mfa', ['member' => $admin->email])->assertSuccessful();
         $this->flushSession();
         auth('member')->forgetUser();
 

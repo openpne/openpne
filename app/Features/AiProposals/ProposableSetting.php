@@ -72,7 +72,7 @@ final readonly class ProposableSetting
             SnsSettingKey::FeatureUploadFileEnabled => FeatureSettings::class,
             SnsSettingKey::UserAgreement, SnsSettingKey::PrivacyPolicy => SitePolicySettings::class,
             SnsSettingKey::LoginMessage, SnsSettingKey::HomeNotice => LookScreen::class,
-            SnsSettingKey::AdminMailAddress, SnsSettingKey::CaptchaEnabled, SnsSettingKey::AdministratorsEditMembers,
+            SnsSettingKey::AdminMailAddress, SnsSettingKey::CaptchaEnabled, SnsSettingKey::RegisterWithoutEmail, SnsSettingKey::AdministratorsEditMembers,
             SnsSettingKey::FeatureMcpEnabled, SnsSettingKey::AiAccountsEnabled, SnsSettingKey::AiAccountLimit,
             SnsSettingKey::MemberCapacity, SnsSettingKey::AiAccountCapacity,
             SnsSettingKey::CustomCss, SnsSettingKey::PcHtmlHead, SnsSettingKey::PcHtmlTop2, SnsSettingKey::PcHtmlTop,

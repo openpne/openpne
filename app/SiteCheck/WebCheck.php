@@ -9,6 +9,8 @@ use App\Files\ImageSourceLimit;
 use App\Files\PostImages;
 use App\Files\UploadLimit;
 use App\Live\LiveHub;
+use App\Support\SiteMail;
+use Dotenv\Dotenv;
 use Illuminate\Contracts\Filesystem\LockTimeoutException;
 use Illuminate\Filesystem\LockableFile;
 use Illuminate\Support\Facades\File;
@@ -249,6 +251,7 @@ final class WebCheck
                 ! filter_var($ini['opcache.enable'] ?? true, FILTER_VALIDATE_BOOLEAN) => Finding::warn('web.opcache', 'web_opcache_off'),
                 default => null,
             },
+            $this->mail(is_string($data['mail_enabled'] ?? null) ? $data['mail_enabled'] : null),
             $this->runner((bool) ($data['wrote'] ?? false), $owner, $this->layout->public.'/'.$name.'.php'),
             $this->proxy(
                 array_map('strval', is_array($data['proxy_headers'] ?? null) ? $data['proxy_headers'] : []),
@@ -320,6 +323,20 @@ final class WebCheck
         return $enough
             ? Finding::ok('web.upload', 'web_upload', $replace)
             : Finding::warn('web.upload', 'web_upload_low', $replace);
+    }
+
+    /** The variable set for one PHP and not for the other leaves half the site mailing. */
+    private function mail(?string $web): ?Finding
+    {
+        $stored = Dotenv::parse((string) @file_get_contents($this->layout->envFile))[SiteMail::ENV] ?? 'true';
+        $webMails = SiteMail::saysOn($web ?? $stored);
+        if ($webMails === SiteMail::enabled()) {
+            return null;
+        }
+
+        return $webMails
+            ? Finding::fail('web.mail', 'web_mail_on')
+            : Finding::fail('web.mail', 'web_mail_off');
     }
 
     private function runner(bool $wrote, string $owner, string $probe): Finding

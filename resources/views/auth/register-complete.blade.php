@@ -15,9 +15,9 @@
             <x-classic.required-notice />
             <table>
                 <tr>
-                    <th><label for="register_email">{{ __('Mail Address') }}</label></th>
+                    <th><label for="register_email">{{ ($loginId ?? false) ? __('Login ID') : __('Mail Address') }}</label></th>
                     <td>
-                        <input type="email" class="input_text" id="register_email" value="{{ $email }}" autocomplete="username" readonly>
+                        <input type="{{ ($loginId ?? false) ? 'text' : 'email' }}" class="input_text" id="register_email" value="{{ $email }}" autocomplete="username" readonly>
                     </td>
                 </tr>
                 <tr>

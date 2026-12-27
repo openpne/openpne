@@ -209,6 +209,15 @@ kind and belongs to no feature unit, so nothing turns it off, and it is never ma
 `profile_edited_by_administrator` is no catalog kind either and is `['database']` alone: a member cannot turn off being told that
 an administrator changed their profile ([member-profile.md](member-profile.md#edits-by-an-administrator)).
 
+A mail about the security of an account (a login from a new browser, a changed password, an added or
+removed second factor) becomes a feed row of the kind `account_security` for a member no mail reaches, and besides the mail for one with a login ID
+([`TellsOnSiteWithoutMail`](../../app/Notifications/Concerns/TellsOnSiteWithoutMail.php)). It carries no
+link that takes the change back, since whoever is signed in reads it. A new password reset code and a first email address are told
+by such a row whether or not mail reaches the member. An AI that marks every notification as read leaves these rows unread.
+
+On a site that sends no mail, what the administrator's address would have been told (a withdrawal, a request for more member
+seats) is a row of the kind `administrator_notice` for each administrator.
+
 A notification belonging to a feature unit an administrator switched off is dropped by its
 `shouldSend()`, not here — `via()` runs too early for a queued notification to see the change. That
 gate is orthogonal to everything above: template and opt-out channel dropping is unchanged, and the

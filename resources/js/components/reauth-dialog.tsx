@@ -81,7 +81,7 @@ const RELOGIN_URL = '/login';
 /** One method at a time, the strongest this device can use first (docs/internals/security.md, "Grants"). */
 export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed, onStale, action, codeHelp, opening, onGone, onClose, initialMethod, initialErrors }: PanelProps) {
     const t = useT();
-    const email = usePage<PageProps>().props.auth.user?.email;
+    const { user } = usePage<PageProps>().props.auth;
     const supported = useMemo(() => Passkeys.isSupported(), []);
     const usable = usableMethods(state, supported, purpose);
     // New recovery codes take an authenticator code whichever way the member proves themselves.
@@ -469,7 +469,7 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
                     <p className="text-sm text-foreground">{t('This device cannot use passkeys, so confirm with your password and a recovery code.')}</p>
                 )}
                 {/* Not sent: it tells a password manager which account the password belongs to. */}
-                <input type="email" id="reauth_username" autoComplete="username" value={email ?? ''} readOnly hidden />
+                <input type="text" id="reauth_username" autoComplete="username" value={user?.email ?? user?.loginId ?? ''} readOnly hidden />
                 {password}
                 {view === 'totp' && code}
                 {view === 'recovery' && (

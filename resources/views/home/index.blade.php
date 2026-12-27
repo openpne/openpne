@@ -9,7 +9,7 @@
 @php
     $zones ??= [];
     $hasGadgets = collect($zones)->flatten(1)->isNotEmpty();
-    $cautions = new HtmlString(trim(view('home.partials.caution-lines', Arr::only(get_defined_vars(), ['adminTransferGroups', 'pendingJoinGroups', 'unread', 'unreadMessages']))->render()));
+    $cautions = new HtmlString(trim(view('home.partials.caution-lines', Arr::only(get_defined_vars(), ['adminTransferGroups', 'pendingJoinGroups', 'unread', 'unreadMessages', 'passwordUnprepared']))->render()));
     $boxed = false;
     foreach (['top', 'sideMenu', 'contents', 'bottom'] as $zone) {
         foreach ($zones[$zone] ?? [] as $index => $item) {

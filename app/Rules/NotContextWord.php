@@ -21,7 +21,7 @@ class NotContextWord implements DataAwareRule, ValidationRule
     private const MIN_TOKEN = 4;
 
     /** Validation-data keys (last dot-segment) that carry a context word. */
-    private const CONTEXT_KEYS = ['email', 'name'];
+    private const CONTEXT_KEYS = ['email', 'login_id', 'name'];
 
     /** @var array<string, mixed> */
     private array $data = [];
@@ -42,7 +42,7 @@ class NotContextWord implements DataAwareRule, ValidationRule
         $candidate = mb_strtolower($value);
         foreach ($this->subtokens($this->tokens()) as $subtoken) {
             if (str_contains($candidate, $subtoken)) {
-                $fail(__('The password must not contain your name, your email address, or the name of this site.'));
+                $fail(__('The password must not contain your name, your login ID, your email address, or the name of this site.'));
 
                 return;
             }
@@ -65,6 +65,7 @@ class NotContextWord implements DataAwareRule, ValidationRule
         try {
             if (($member = Auth::guard('member')->user()) !== null) {
                 $tokens[] = Str::before((string) $member->email, '@');
+                $tokens[] = (string) $member->login_id;
                 $tokens[] = (string) $member->name;
             }
         } catch (Throwable) {

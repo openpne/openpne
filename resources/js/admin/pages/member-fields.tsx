@@ -13,7 +13,7 @@ interface Props extends ItemFormProps<Values> {
     fields: ProfileFormField[];
     /** Who sees each item, by its id. */
     audiences: Record<number, string>;
-    member: { id: number; email: string | null };
+    member: { id: number; email: string | null; loginId: string | null };
 }
 
 export default function MemberFieldsPage(props: Props) {
@@ -26,6 +26,7 @@ export default function MemberFieldsPage(props: Props) {
             <p className="text-sm break-words text-muted-foreground">
                 ID: {member.id}
                 {member.email !== null && ` / ${member.email}`}
+                {member.loginId !== null && ` / ${t('Login ID')}: ${member.loginId}`}
             </p>
             <Panel>
                 <div className="space-y-6">

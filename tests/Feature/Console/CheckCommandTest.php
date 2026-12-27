@@ -840,6 +840,25 @@ class CheckCommandTest extends TestCase
             ->assertFailed();
     }
 
+    public function test_mail_switched_off_for_one_php_and_not_for_the_other_fails(): void
+    {
+        $this->installEnv();
+        $this->fakeHost();
+        $this->assertStringNotContainsString('OPENPNE_MAIL_ENABLED', $this->runCheck(['--only' => 'web', '--lang' => 'en']));
+
+        $this->fakeHost(['php' => ['mail_enabled' => 'false']]);
+        $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
+            ->expectsOutputToContain('[FAIL] OPENPNE_MAIL_ENABLED is false for the web and not for the command line')
+            ->assertFailed();
+
+        config(['openpne.mail_enabled' => false]);
+        $this->assertStringNotContainsString('OPENPNE_MAIL_ENABLED', $this->runCheck(['--only' => 'web', '--lang' => 'en']));
+        $this->fakeHost();
+        $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
+            ->expectsOutputToContain('[FAIL] OPENPNE_MAIL_ENABLED is false for the command line and not for the web')
+            ->assertFailed();
+    }
+
     public function test_the_web_memory_limit_is_judged_against_the_gd_pixel_limit(): void
     {
         $this->installEnv();
@@ -1416,7 +1435,7 @@ class CheckCommandTest extends TestCase
             return Http::response('', 404);
         }
 
-        $php += ['version' => '8.5.0', 'sapi' => 'fpm-fcgi', 'missing' => [], 'extra' => [], 'ini' => [], 'gd_bundled' => true, 'wrote' => true, 'proxy_headers' => [], 'peer' => '127.0.0.1', 'prefix' => ''];
+        $php += ['version' => '8.5.0', 'sapi' => 'fpm-fcgi', 'missing' => [], 'extra' => [], 'ini' => [], 'gd_bundled' => true, 'wrote' => true, 'proxy_headers' => [], 'peer' => '127.0.0.1', 'prefix' => '', 'mail_enabled' => null];
         if ($php['wrote'] === 'another user') {
             // fileowner() follows the link to root's directory, and unlink() removes the link alone.
             symlink('/', $owner[1]);
@@ -1427,6 +1446,7 @@ class CheckCommandTest extends TestCase
         return Http::response($php['prefix'].json_encode([
             'token' => $token[1],
             'version' => $php['version'],
+            'mail_enabled' => $php['mail_enabled'],
             'sapi' => $php['sapi'],
             'extensions' => array_values(array_diff([...BeforeInstallCheck::EXTENSIONS, 'pdo_sqlite', 'pdo_mysql', 'bcmath', ...$php['extra']], $php['missing'])),
             'ini' => $php['ini'] + ['memory_limit' => '256M', 'upload_max_filesize' => '16M', 'post_max_size' => '32M', 'max_execution_time' => '30', 'opcache.enable' => '1', 'opcache.file_cache' => ''],

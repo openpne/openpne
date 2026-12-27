@@ -767,7 +767,7 @@ What the site has told you, the newest first: comments, replies, mentions, react
   - `text` (string): What happened, in the words the member reads.
   - `excerpt` (string or null): A little of what it is about; null when there is nothing to quote, or you may no longer read it.
   - `read` (boolean)
-  - `about` (string, one of `friend-requests`, `member`, `direct-message`, `diary`, `topic`, `event`, `group`, `group-join-requests`, `talk-message`, `talk-room`, `timeline-post`, `ai-accounts`, `own-profile`, `none`): What it leads to.
+  - `about` (string, one of `friend-requests`, `member`, `direct-message`, `diary`, `topic`, `event`, `group`, `group-join-requests`, `talk-message`, `talk-room`, `timeline-post`, `ai-accounts`, `own-profile`, `settings`, `admin-panel`, `none`): What it leads to.
   - `aboutId` (integer or null): The id of that. For a talk-room it is the group's, and a direct-message is read by memberId.
   - `groupId` (integer or null): The group it happened in, where it names one; read-talk-messages takes it with a talk-message.
   - `memberId` (integer or null): Who did it, the latest one where there are several.
@@ -1163,7 +1163,7 @@ Text only, no structured content.
 
 **Mark notifications as read**
 
-Mark some of your notifications as read, or all of them. It cannot be undone, and the member then no longer sees them as new, so mark what they have been told of or have asked you to clear. The messages and posts themselves are not marked.
+Mark some of your notifications as read, or all but those about the security of the account, which are the member's to see. It cannot be undone, and the member then no longer sees them as new, so mark what they have been told of or have asked you to clear. The messages and posts themselves are not marked.
 
 - Abilities: `mcp:read`, `mcp:write`, `mcp:member`
 - Feature switches: none beyond `mcp`
@@ -1171,8 +1171,8 @@ Mark some of your notifications as read, or all of them. It cannot be undone, an
 
 ### Arguments
 
-- `notification_ids` (array of strings, optional): The notificationId of each, at most 100, as list-notifications reports them; not with all. One that is not yours is passed over.
-- `all` (boolean, optional): true for every one of them, those you have not listed too.
+- `notification_ids` (array of strings, optional): The notificationId of each, at most 100, as list-notifications reports them; not with all. One that is not yours, or is about the security of the account, is passed over.
+- `all` (boolean, optional): true for all of them, those you have not listed too.
 
 ### Answer
 

@@ -33,7 +33,7 @@ function renderHub(passkeys: number, totp: boolean, push: object | null = null) 
             timezone: 'Asia/Tokyo',
             push,
             form: {
-                email: { value: 'rin@example.com' },
+                email: { value: 'rin@example.com', reached: true, changeable: true },
                 passkeys: { count: passkeys },
                 mfa: { enabled: totp },
                 recoveryCodes: { count: 0 },

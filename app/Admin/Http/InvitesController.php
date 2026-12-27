@@ -17,6 +17,7 @@ use App\Models\InviteLink;
 use App\Models\Member;
 use App\Rules\NewEmailAddress;
 use App\Support\SameOriginReferer;
+use App\Support\SiteMail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -41,6 +42,7 @@ final class InvitesController extends Controller
     public function send(Request $request, IssueRegistrationToken $issue): RedirectResponse
     {
         $this->authorizeScreen();
+        abort_unless(SiteMail::enabled(), 404);
         $input = $request->validate(['emails' => ['required', 'string']], attributes: ['emails' => __('Email addresses')]);
 
         [$valid, $invalid] = self::partitionAddresses($input['emails']);

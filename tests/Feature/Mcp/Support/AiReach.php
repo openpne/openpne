@@ -145,7 +145,7 @@ final class AiReach
      */
     public const WITHOUT = [
         [WithoutAi::NeverAnAis, [
-            'login*', 'logout', 'two-factor.*', 'passkey.*', 'password.*', 'register*', 'invite_link.*', 'passport.*', 'mcp.*',
+            'login*', 'logout', 'two-factor.*', 'passkey.*', 'password.*', 'password_help*', 'register*', 'invite_link.*', 'passport.*', 'mcp.*',
             'member.reauth.*', 'member.second-factor.*', 'member.admin_entry*',
             'member.config.ai*', 'member.config.connections.*', 'member.config.devices.*', 'member.config.email*', 'member.config.mfa.*',
             'member.config.passkeys.*', 'member.config.password*', 'member.config.recovery-codes.*', 'member.config.withdrawal*',
@@ -386,6 +386,10 @@ final class AiReach
         'GroupJoinRequests' => WithoutAi::LeftToThePerson,
         'AiAccounts' => WithoutAi::NeverAnAis,
         'OwnProfileForm' => WithoutAi::NeverAnAis,
+        // An administrator's own screens.
+        'AdminPanel' => WithoutAi::NeverAnAis,
+        // The account's own security, which only the person looks after.
+        'Settings' => WithoutAi::NeverAnAis,
     ];
 
     /**

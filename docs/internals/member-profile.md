@@ -159,7 +159,7 @@ Off until a site turns on `SnsSettingKey::AdministratorsEditMembers` in the memb
 the nickname and every profile item from the member list, one member at a time or one item to the same value for several
 ([`EditMemberByAdministrator`](../../app/Features/Profile/Actions/EditMemberByAdministrator.php)). What holds:
 
-- **Never the email address or the password.** Either would let an administrator into any account
+- **Never the email address, the login ID or the password.** An address or a password would let an administrator into any account
   ([security.md](security.md), "Lockout recovery").
 - **The member knows.** The forms for editing a profile and for registering say that administrators can change what is entered,
   and each edit writes a feed row in its own transaction, so none stands untold. The row names the items and no administrator, is

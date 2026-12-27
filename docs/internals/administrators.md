@@ -152,7 +152,8 @@ invite for the address, in the transaction that writes the link and under the ca
 has (grant that member the role instead). The address is asked again at the end of the transaction,
 so a registration that commits first leaves the command failing with neither a link nor an invite
 written. Stdout carries only the URL, or one line of JSON
-`{"email","url","expires_at"}`; every failure and the note go to stderr.
+`{"email","url","expires_at"}`; every failure and the note go to stderr. A login ID can stand in the place of the
+address ([security.md](security.md#registering-without-an-address)), and the line then has `login_id` instead of `email`.
 
 - **The invite belongs to the address, not to the link.** `admin_role_invites` holds one row per
   address with its expiry, the link's lifetime from the moment it was issued
@@ -218,8 +219,8 @@ rest of the [scheduled cleanup](runtime.md#scheduled-tasks).
 ## Command line
 
 `openpne:admin:list --json` prints one line, a contract hosting automation reads:
-`{"members":N,"admins":[{"id","email","name","two_factor","passkeys","granted_at"}],"invites":[{"email","expires_at","expired"}]}`.
-`members` counts every row of `members`, AI accounts included. `two_factor` is
+`{"members":N,"admins":[{"id","email","login_id","name","two_factor","passkeys","granted_at"}],"invites":[{"email","login_id","expires_at","expired"}]}`.
+`members` counts every row of `members`, AI accounts included. `email` and `login_id` are null where there is none; an invite has one of the two. `two_factor` is
 `Member::holdsSecondFactor()` and `passkeys` the member's count of them. Times are ISO 8601 in UTC. `invites` holds the
 administrator invites with their expiry, an expired one with `expired: true` until it is swept
 seven days later, whether or not housekeeping has run.
@@ -227,6 +228,7 @@ seven days later, whether or not housekeeping has run.
 A locked-out administrator recovers as a member does, with a password reset by mail, a recovery
 code, another administrator removing their second factors in the panel, or
 `openpne:member:disable-mfa` (where a second factor is required, they then sign in with the password
-and set up a new one; the requirement can stay on); one who lost the mailbox needs `openpne:member:change-email`. When no member who can open the panel is left,
+and set up a new one; the requirement can stay on); one who lost the mailbox needs `openpne:member:change-email`, and one no mail
+reaches, without a password reset code, `openpne:member:password-page`. When no member who can open the panel is left,
 `openpne:admin:grant` gives the role to one, and `openpne:admin:invite` to an address that is not
 a member yet.

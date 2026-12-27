@@ -13,6 +13,7 @@ use App\Models\EmailChangeRequest;
 use App\Models\InviteLink;
 use App\Models\KnownBrowser;
 use App\Models\OAuthConsentRequest;
+use App\Models\PasswordPage;
 use App\Models\ReauthEnding;
 use App\Models\ReauthGrant;
 use App\Models\RegistrationToken;
@@ -27,7 +28,7 @@ use Illuminate\Support\Facades\Cache;
 class Housekeeping
 {
     /** The scheduler's daily `model:prune` sweeps the same list. */
-    public const PRUNED = [RegistrationToken::class, EmailChangeRequest::class, AdminRoleInvite::class, InviteLink::class, ReauthGrant::class, ReauthEnding::class, OAuthConsentRequest::class, KnownBrowser::class, AdminOperation::class, SecondFactorUndo::class, AiProposal::class, AiCall::class, AiCallDestination::class];
+    public const PRUNED = [RegistrationToken::class, EmailChangeRequest::class, AdminRoleInvite::class, InviteLink::class, ReauthGrant::class, ReauthEnding::class, OAuthConsentRequest::class, KnownBrowser::class, AdminOperation::class, SecondFactorUndo::class, AiProposal::class, AiCall::class, AiCallDestination::class, PasswordPage::class];
 
     /** This runs in a member's request, after its answer: what is left waits for the next hour. */
     private const NOTIFICATION_SECONDS = 5.0;

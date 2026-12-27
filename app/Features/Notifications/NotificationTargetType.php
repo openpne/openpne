@@ -19,4 +19,6 @@ enum NotificationTargetType
     case TimelinePost;
     case AiAccounts;
     case OwnProfileForm;
+    case Settings;
+    case AdminPanel;
 }

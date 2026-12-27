@@ -13,6 +13,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\CreateInviteLinkRequest;
 use App\Http\Requests\Member\InviteRequest;
 use App\Models\InviteLink;
+use App\Support\QrImage;
+use App\Support\SiteMail;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,10 +33,12 @@ class InviteController extends Controller
     public function show(Request $request): View|InertiaResponse
     {
         $paused = $this->capacity->isFull();
+        $mail = SiteMail::enabled();
+        $withoutEmail = SiteMail::optionalForMembers();
         $links = InviteLink::open()->where('member_id', $this->viewer()->getKey())->orderByDesc('id')->get();
 
         if (SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC) {
-            return view('member.invite', ['paused' => $paused, 'links' => $links])
+            return view('member.invite', ['paused' => $paused, 'links' => $links, 'mail' => $mail, 'withoutEmail' => $withoutEmail])
                 ->with('pageId', RouteParityRegistry::bodyId('member.invite'));
         }
 
@@ -42,11 +46,15 @@ class InviteController extends Controller
             'paused' => $paused,
             'dayOptions' => InviteLink::DAYS,
             'maxUsesOptions' => InviteLink::MAX_USES,
+            'mail' => $mail,
+            'withoutEmail' => $withoutEmail ? ['dayOptions' => InviteLink::DAYS_WITHOUT_EMAIL, 'maxUsesOptions' => InviteLink::MAX_USES_WITHOUT_EMAIL] : null,
             'links' => $links->map(static fn (InviteLink $link): array => [
                 'id' => $link->id,
                 'url' => $link->url(),
                 'uses' => $link->uses,
                 'maxUses' => $link->max_uses,
+                'withoutEmail' => $link->without_email,
+                'qr' => $link->without_email ? QrImage::dataUri($link->url()) : null,
                 'expiresAt' => $link->expires_at->toIso8601String(),
             ])->all(),
         ]);
@@ -54,6 +62,7 @@ class InviteController extends Controller
 
     public function submit(InviteRequest $request, IssueRegistrationToken $issue): RedirectResponse
     {
+        abort_unless(SiteMail::enabled(), 404);
         $email = $request->validated('email');
 
         $result = $issue(
@@ -75,7 +84,7 @@ class InviteController extends Controller
     public function createLink(CreateInviteLinkRequest $request, CreateInviteLink $create): RedirectResponse
     {
         if (! $this->capacity->isFull()) {
-            $create($this->viewer(), $request->days(), $request->maxUses());
+            $create($this->viewer(), $request->days(), $request->maxUses(), $request->withoutEmail());
         }
 
         return redirect()->route('member.invite');

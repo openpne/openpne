@@ -4,6 +4,7 @@ namespace App\Notifications\Member;
 
 use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\RendersMailTemplate;
+use App\Notifications\Concerns\TellsOnSiteWithoutMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -13,16 +14,16 @@ class MfaLoginCodesPausedNotification extends Notification implements ShouldQueu
 {
     use Queueable;
     use RendersMailTemplate;
+    use TellsOnSiteWithoutMail;
 
     public function __construct(string $locale)
     {
         $this->locale($locale);
     }
 
-    /** @return list<string> */
-    public function via(object $notifiable): array
+    protected function securityEvent(): string
     {
-        return ['mail'];
+        return 'codes_paused';
     }
 
     public function toMail(object $notifiable): MailMessage

@@ -18,6 +18,7 @@ enum AdminOperationType: string
     case MemberEmailChanged = 'member.email_changed';
     case MemberEdited = 'member.edited';
     case MembersEdited = 'members.edited';
+    case PasswordPagePrinted = 'member.password_page_printed';
     case AdministratorGranted = 'administrator.granted';
     case AdministratorRevoked = 'administrator.revoked';
     case TokenIssued = 'token.issued';
@@ -47,7 +48,7 @@ enum AdminOperationType: string
     {
         return match ($this) {
             self::MemberBanned, self::MemberUnbanned, self::MemberWithdrawn, self::MemberMfaDisabled,
-            self::MemberEdited, self::MembersEdited, self::MemberEmailChanged, self::AdministratorGranted, self::AdministratorRevoked,
+            self::MemberEdited, self::MembersEdited, self::MemberEmailChanged, self::PasswordPagePrinted, self::AdministratorGranted, self::AdministratorRevoked,
             self::TokenIssued, self::TokenRevoked, self::MembersExported, self::ProposingAllowed, self::ProposingStopped,
             self::ProposingSettingsAllowed, self::ProposingSettingsStopped, self::InvitationsSent,
             self::InvitationLinkPrinted, self::InvitationsRevoked, self::InviteLinkStopped => AdminOperationCategory::Members,
@@ -64,7 +65,7 @@ enum AdminOperationType: string
     {
         return match ($this) {
             self::MemberBanned, self::MemberUnbanned, self::MemberWithdrawn, self::MemberMfaDisabled,
-            self::MemberEmailChanged, self::AdministratorGranted, self::AdministratorRevoked,
+            self::MemberEmailChanged, self::PasswordPagePrinted, self::AdministratorGranted, self::AdministratorRevoked,
             self::TokenIssued, self::TokenRevoked, self::MembersExported, self::ProposingAllowed, self::ProposingStopped,
             self::ProposingSettingsAllowed, self::ProposingSettingsStopped, self::InvitationLinkPrinted,
             self::InvitationsRevoked, self::InviteLinkStopped => true,

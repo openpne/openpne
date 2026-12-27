@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\AdminRoleInvite;
 use App\Models\Member;
+use App\Rules\NewLoginId;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -26,6 +27,7 @@ class ListAdminUsersCommand extends Command
             ->map(fn (Member $admin): array => [
                 'id' => (int) $admin->getKey(),
                 'email' => $admin->email,
+                'login_id' => $admin->login_id,
                 'name' => (string) $admin->name,
                 'two_factor' => $admin->holdsSecondFactor(),
                 'passkeys' => (int) $admin->passkeys_count,
@@ -39,7 +41,8 @@ class ListAdminUsersCommand extends Command
             ->orderBy('expires_at')
             ->get()
             ->map(fn (AdminRoleInvite $invite): array => [
-                'email' => $invite->email,
+                'email' => NewLoginId::accepts($invite->email) ? null : $invite->email,
+                'login_id' => NewLoginId::accepts($invite->email) ? $invite->email : null,
                 'expires_at' => Carbon::createFromTimestampUTC($invite->expires_at)->toIso8601ZuluString(),
                 'expired' => $invite->expires_at <= $now,
             ]);
@@ -63,10 +66,10 @@ class ListAdminUsersCommand extends Command
             $this->line('No administrators.');
         } else {
             $this->table(
-                ['ID', 'Email', 'Name', 'Two-factor', 'Passkeys', 'Granted'],
+                ['ID', 'Email or login ID', 'Name', 'Two-factor', 'Passkeys', 'Granted'],
                 $admins->map(fn (array $row): array => [
                     $row['id'],
-                    OutputFormatter::escape((string) $row['email']),
+                    OutputFormatter::escape((string) ($row['email'] ?? $row['login_id'])),
                     OutputFormatter::escape($row['name']),
                     $row['two_factor'] ? 'on' : 'off',
                     $row['passkeys'],
@@ -77,9 +80,9 @@ class ListAdminUsersCommand extends Command
 
         if ($invites->isNotEmpty()) {
             $this->table(
-                ['Invited email', 'Expires', 'Expired'],
+                ['Invited email or login ID', 'Expires', 'Expired'],
                 $invites->map(fn (array $row): array => [
-                    OutputFormatter::escape($row['email']),
+                    OutputFormatter::escape((string) ($row['email'] ?? $row['login_id'])),
                     $row['expires_at'],
                     $row['expired'] ? 'yes' : 'no',
                 ])->all(),
