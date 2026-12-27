@@ -60,6 +60,7 @@ export function TalkComposer({
     replyTo,
     replyPress,
     onCancelReply,
+    onReplyBack,
     stickers = null,
     takesPoll = false,
     onSend,
@@ -70,6 +71,8 @@ export function TalkComposer({
     /** Changes with every press on Reply, which brings the caret to the field. */
     replyPress?: number;
     onCancelReply: () => void;
+    /** The unfinished writing that came back was an answer to this message. */
+    onReplyBack?: (id: number) => void;
     /** Null while the site has stickers switched off. */
     stickers?: OfferedStickers | null;
     takesPoll?: boolean;
@@ -96,14 +99,20 @@ export function TalkComposer({
     // Converted at submit, over the value actually being sent: the draft positions a mention
     // by UTF-16 offset, and the server measures code points.
     const send = (body: string, images: File[], ...as: [sticker?: string, poll?: PollDraft]) => onSend(body, toPayload(sent.current, body), images, ...as);
-    const beside = useMemo(() => ({ mentions }), [mentions]);
+    const beside = useMemo(() => ({ mentions, replyTo: replyTo?.id ?? null }), [mentions, replyTo?.id]);
     const putBack = (offset: number) => setMentions((since) => [...sent.current, ...since.map((mention) => ({ ...mention, start: mention.start + offset }))]);
 
     return (
         <ChatComposer
             initialBody={quoted}
             beside={beside}
-            onBeside={(kept) => setMentions((kept as Partial<typeof beside>).mentions ?? [])}
+            onBeside={(kept) => {
+                const { mentions: named = [], replyTo: answered = null } = kept as Partial<typeof beside>;
+                setMentions(named);
+                if (answered !== null) {
+                    onReplyBack?.(answered);
+                }
+            }}
             onSend={send}
             onTake={take}
             onSendOffered={(words, sticker) => onSend(words, [], [], sticker)}

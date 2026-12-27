@@ -87,7 +87,7 @@ export default function GroupEventEdit() {
     const unsaved = start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && field !== 'accepts_waiting' && !(field === 'open_date' && value === askedDay) && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0));
     useUnsavedGuard(unsaved);
     const url = isEdit ? `/events/${event.id}/edit` : `/groups/${group.id}/events`;
-    const writing = useKeptWriting(copyOf === null ? url : `${url}?copy=${copyOf.id}`, begun, form.data, unsaved, form.setData);
+    const writing = useKeptWriting(copyOf === null ? url : `${url}?copy=${copyOf.id}`, begun, form.data, unsaved, form.setData, isEdit ? 'edited' : 'new');
 
     const submit = (e: FormEvent) => {
         e.preventDefault();

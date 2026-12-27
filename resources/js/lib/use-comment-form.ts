@@ -35,7 +35,7 @@ export function useCommentForm(url: string, offered: OfferedStickers | null, ext
     const begun: CommentFields = { body: '', images: [], poll: null };
     const form = useForm(begun);
     useUnsavedGuard(form.isDirty);
-    const writing = useKeptWriting(url, begun, form.data, form.isDirty, form.setData);
+    const writing = useKeptWriting(url, begun, form.data, form.isDirty, form.setData, 'new');
     const rows = useRef<HTMLUListElement>(null);
     const toOwnComment = useOwnComment(rows);
     const [shrinking, setShrinking] = useState(false);

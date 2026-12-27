@@ -20,7 +20,7 @@ export default function FriendLink() {
     const begun = { target_id: target.id, note: '' };
     const form = useForm(begun);
     useUnsavedGuard(form.isDirty);
-    useKeptWriting(`/friend/link?id=${target.id}`, begun, form.data, form.isDirty, form.setData);
+    useKeptWriting(`/friend/link?id=${target.id}`, begun, form.data, form.isDirty, form.setData, 'new');
 
     function submit() {
         form.post('/friend/link', { preserveState: true });

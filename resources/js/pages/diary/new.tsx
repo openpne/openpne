@@ -50,7 +50,7 @@ export default function DiaryNew({
     const unsaved = data.title !== '' || data.body !== quoted || data.images.length > 0 || data.poll !== null;
     useUnsavedGuard(unsaved);
     // What was said in a talk is not left behind on a shared computer (keep/kept.ts).
-    const writing = useKeptWriting(kept === null ? `/diary/create${quoted}` : null, begun, data, unsaved, setData);
+    const writing = useKeptWriting(kept === null ? `/diary/create${quoted}` : null, begun, data, unsaved, setData, 'new');
 
     return (
         <>

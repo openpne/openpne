@@ -92,7 +92,7 @@ export default function TimelineShow() {
         toOwnReply();
     };
     const replyUrl = `/timeline/${post.id}/reply`;
-    useKeptWriting(replyUrl, begun, form.data, form.isDirty, form.setData);
+    useKeptWriting(replyUrl, begun, form.data, form.isDirty, form.setData, 'new');
     const stickers = useCommentStickers(offeredStickers, {
         url: replyUrl,
         body: form.data.body,

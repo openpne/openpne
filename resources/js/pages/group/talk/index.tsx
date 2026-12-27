@@ -225,6 +225,12 @@ export default function GroupTalkIndex() {
     const [replyTo, setReplyTo] = useState<{ message: TalkMessage; press: number } | null>(null);
     const stageReply = (message: TalkMessage) => setReplyTo((current) => ({ message, press: (current?.press ?? 0) + 1 }));
     // Its author may edit the message while the answer to it is being written. Kept as last seen once it leaves the page.
+    const replyBack = (id: number) => {
+        const message = messages.find((one) => one.id === id);
+        if (message !== undefined) {
+            stageReply(message);
+        }
+    };
     const replyToNow = replyTo === null ? undefined : messages.find((message) => message.id === replyTo.message.id);
     if (replyTo !== null && replyToNow !== undefined && replyToNow !== replyTo.message) {
         setReplyTo({ ...replyTo, message: replyToNow });
@@ -659,7 +665,7 @@ export default function GroupTalkIndex() {
             {canPost ? (
                 // Kept while messages are chosen, with what is written in it.
                 <div className={choosing === null ? 'contents' : 'hidden'}>
-                    <TalkComposer groupId={group.id} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} onStartOver={stream.startOver} />
+                    <TalkComposer groupId={group.id} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} onReplyBack={replyBack} stickers={stickers} takesPoll={enabledFeatures.polls} onSend={send} onStartOver={stream.startOver} />
                 </div>
             ) : (
                 // With no composer standing on the screen's foot, this takes back both the padding the

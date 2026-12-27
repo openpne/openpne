@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { WritingBack } from '@/components/compose/writing-back';
-import { changed, installKeptWriting, isStale, restored } from './kept-writing';
+import { changed, installKeptWriting, isStale, keepOn, letAllGo, restored } from './kept-writing';
 import { fakeT } from './test-i18n';
 import { renderWithProviders } from './test-render';
 import { useKeptWriting } from './use-kept-writing';
@@ -14,7 +14,8 @@ vi.mock('@inertiajs/react', () => ({ usePage: () => ({ props: { auth: { user: re
 const listeners = new Map<string, (event: never) => void>();
 installKeptWriting({ on: (type: string, callback: (event: never) => void) => (listeners.set(type, callback), () => {}) } as unknown as Parameters<typeof installKeptWriting>[0]);
 const showPageTo = (id: number | null) => listeners.get('navigate')!({ detail: { page: { props: { auth: { user: id === null ? null : { id } } } } } } as never);
-const signOut = () => listeners.get('start')!({ detail: { visit: { url: new URL('/logout', window.location.href) } } } as never);
+const send = (path: string) => listeners.get('start')!({ detail: { visit: { url: new URL(path, window.location.href), method: 'post', async: false } } } as never);
+const answered = () => listeners.get('finish')!({ detail: { visit: { async: false } } } as never);
 
 interface Entry {
     title: string;
@@ -59,6 +60,7 @@ const endThePage = () => {
 
 beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     reader.id = 7;
     showPageTo(7);
 });
@@ -178,9 +180,50 @@ test('a sign-out and another member take it all away, a sign-in that ran out doe
     await open();
     write('Boats');
     await wait(500);
-    signOut();
+    send('/member/config/withdrawal');
+    showPageTo(null);
+    answered();
     act(() => void window.dispatchEvent(new Event('pagehide')));
     expect(stored()).toHaveLength(0);
+});
+
+test('a sign-out that did not go through leaves the writing', async () => {
+    await open();
+    write('Boats');
+    await wait(500);
+    send('/logout');
+    answered();
+    write('Boats at dusk');
+    endThePage();
+    await open();
+    expect(body()).toBe('Boats at dusk');
+});
+
+test('what the page still shows on its way out after a send is not kept', async () => {
+    await open();
+    write('Boats');
+    await wait(500);
+    letAllGo();
+    endThePage();
+    expect(stored()).toHaveLength(0);
+    keepOn();
+});
+
+test('a new entry comes back with the readers and the format it was written for', () => {
+    const was = { body: '', visibility: 1, format: 'markdown', images: [] };
+    expect(changed(was, { ...was, body: 'Boats' }, true)?.fields).toEqual({ body: 'Boats', visibility: 1, format: 'markdown', images: [] });
+    expect(changed(was, { ...was, body: 'Boats' })?.fields).toEqual({ body: 'Boats', format: 'markdown' });
+    expect(changed(was, was, true)).toBeNull();
+});
+
+test('two forms opened together take one text each', async () => {
+    const old = JSON.stringify({ fields: { title: '', body: 'One' }, was: {}, files: false, at: Date.now() });
+    window.localStorage.setItem('openpne:writing:7:/diary/create#a', old);
+    window.localStorage.setItem('openpne:writing:7:/diary/create#b', old.replace('One', 'Two'));
+    renderWithProviders(<><Form /><Form /></>);
+    await wait(200);
+
+    expect(screen.getAllByLabelText<HTMLTextAreaElement>('Body').map((field) => field.value).sort()).toEqual(['One', 'Two']);
 });
 
 test('a sign-out in another tab is not undone by the page that is still open', async () => {

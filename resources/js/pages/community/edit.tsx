@@ -68,7 +68,7 @@ export default function CommunityEdit() {
     };
     const form = useForm(begun);
     useUnsavedGuard(form.isDirty);
-    const writing = useKeptWriting(isEdit ? `/groups/edit?id=${group.id}` : '/groups/edit', begun, form.data, form.isDirty, form.setData);
+    const writing = useKeptWriting(isEdit ? `/groups/edit?id=${group.id}` : '/groups/edit', begun, form.data, form.isDirty, form.setData, isEdit ? 'edited' : 'new');
     const image = useCroppedPick(form.data.image, (file) => form.setData('image', file), GROUP_PICTURE_CROP);
 
     const submit = (e: FormEvent) => {

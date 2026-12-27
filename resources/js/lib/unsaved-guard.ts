@@ -5,7 +5,7 @@
  * (docs/internals/modern-frame.md, "Unsaved writing").
  */
 
-import { heldWhole } from './kept-writing.ts';
+import { heldWhole, keepOn, letAllGo } from './kept-writing.ts';
 
 /** What of Inertia's visit the guard reads; the rest is carried to the repeated visit as it is. */
 export interface GuardedVisit {
@@ -36,6 +36,9 @@ let leaving = false;
 
 /** Whether a visit that shows a page is under way. */
 let visiting = false;
+
+/** Whether what the page holds is done with once that visit is answered by a full load. */
+let ending = false;
 
 function rememberEntry(): void {
     entry = { state: window.history.state, url: window.location.href };
@@ -79,6 +82,7 @@ export async function confirmLeave(): Promise<boolean> {
         return false;
     }
     leaving = true;
+    letAllGo();
 
     return true;
 }
@@ -119,6 +123,7 @@ export function installUnsavedGuard(router: GuardRouter): void {
     const stayed = () => {
         setTimeout(() => {
             leaving = false;
+            keepOn();
         }, UNLOAD_GRACE_MS);
     };
 
@@ -134,12 +139,14 @@ export function installUnsavedGuard(router: GuardRouter): void {
 
     router.on('start', ({ detail: { visit } }) => {
         visiting ||= !visit.async;
+        ending ||= !visit.async && (visit.method !== 'get' || losesWriting(visit));
     });
     router.on('finish', ({ detail: { visit } }) => {
         if (visit.async) {
             return;
         }
         visiting = false;
+        ending = false;
         stayed();
     });
     // A visit answered by a prefetch has no finish of its own.
@@ -151,9 +158,13 @@ export function installUnsavedGuard(router: GuardRouter): void {
         if (visiting) {
             leaving = true;
         }
+        if (ending) {
+            letAllGo();
+        }
     });
     router.on('navigate', () => {
         leaving = false;
+        keepOn();
         rememberEntry();
     });
 
@@ -180,6 +191,7 @@ export function installUnsavedGuard(router: GuardRouter): void {
     window.addEventListener('pageshow', (event) => {
         if (event.persisted) {
             leaving = false;
+            keepOn();
         }
     });
 }

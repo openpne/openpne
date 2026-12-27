@@ -21,7 +21,7 @@ export default function MemberInvite({ paused, dayOptions, maxUsesOptions, links
     const begun: Record<string, string> = { email: '', message: '' };
     const { data, setData, post, processing, errors, isDirty } = useForm(begun);
     useUnsavedGuard(isDirty);
-    useKeptWriting('/invite', begun, data, isDirty, setData);
+    useKeptWriting('/invite', begun, data, isDirty, setData, 'new');
 
     function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();

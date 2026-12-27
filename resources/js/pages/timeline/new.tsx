@@ -43,7 +43,7 @@ export default function TimelineNew({
     const { data, setData, post, errors, processing, transform } = useForm(begun);
     const unsaved = data.body !== quoted || data.image !== null || data.poll !== null;
     useUnsavedGuard(unsaved);
-    const writing = useKeptWriting(`/timeline/create${quoted}`, begun, data, unsaved, setData);
+    const writing = useKeptWriting(`/timeline/create${quoted}`, begun, data, unsaved, setData, 'new');
     const tooLong = overBodyLimit(data.body);
     const image = useShrunkPick(data.image, (file) => setData('image', file));
 

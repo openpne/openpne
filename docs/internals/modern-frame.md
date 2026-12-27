@@ -160,10 +160,13 @@ opened again has it back ([`kept-writing.ts`](../../resources/js/lib/kept-writin
 diary, a topic, an event, a comment, a timeline post and its replies, talk, direct messages, the
 profile, a group, an invitation and a friend request do.
 
-- It is gone once it is sent, once the member says to leave the page, at a sign-out, when another
-  member is signed in on the same browser, and after seven days.
+- It is gone once it is sent, once the member says to leave the page, at a sign-out or a withdrawal,
+  when another member opens a Modern page signed in on the same browser, and after seven days. What was
+  sent but not answered when the page ended comes back, as nobody knows whether it arrived.
+- A new entry is kept whole, so that who will read it and its format come back with the text. Of an
+  edited one only what was changed is, and its format.
 - Two tabs keep apart: a form asks the other tabs over a `BroadcastChannel` before it takes anything
-  up, and what another one still holds is left to it.
+  up, and what another one still holds is left to it. Its own from before a reload goes first.
 - Files are not kept, and the form says so. Neither is a form filled from a talk, whose words are
   other members' too.
 - A long form says that the writing is back, as nothing else tells it from what is saved, and can

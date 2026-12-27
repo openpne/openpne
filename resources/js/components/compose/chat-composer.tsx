@@ -234,6 +234,7 @@ export function ChatComposer({
             setPoll(kept.poll);
             onBeside?.(kept.beside);
         },
+        initialBody === '' ? 'new' : 'begun',
     );
 
     const putBack = (unsent: string) => {
@@ -244,6 +245,7 @@ export function ChatComposer({
         // At once: a key pressed before a later render would write the field's old value over the text.
         flushSync(() => {
             setBody(text + since);
+            setOnItsWay(null);
             // Nobody is in the field, and the buttons may be under a finger.
             if (document.activeElement !== field) {
                 setWriting(false);

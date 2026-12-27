@@ -58,7 +58,7 @@ export default function GroupTopicEdit() {
     useUnsavedGuard(unsaved);
     const url = isEdit ? `/topics/${topic.id}/edit` : `/groups/${group.id}/topics`;
     // What was said in a talk is not left behind on a shared computer (keep/kept.ts).
-    const writing = useKeptWriting(kept === null ? url : null, begun, form.data, unsaved, form.setData);
+    const writing = useKeptWriting(kept === null ? url : null, begun, form.data, unsaved, form.setData, isEdit ? 'edited' : 'new');
 
     const submit = (e: FormEvent) => {
         e.preventDefault();

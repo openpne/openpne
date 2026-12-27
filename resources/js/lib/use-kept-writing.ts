@@ -22,12 +22,14 @@ export interface KeptWriting {
  * @param now the fields as they stand
  * @param unsaved whether they hold writing that leaving would lose
  * @param replace puts other fields in the form
+ * @param entry `new` for an entry that is not there yet, which is kept whole; `begun` for one that the address began, which takes up nothing
  */
-export function useKeptWriting<T extends object>(form: string | null, was: T, now: T, unsaved: boolean, replace: (fields: T) => void): KeptWriting {
+export function useKeptWriting<T extends object>(form: string | null, was: T, now: T, unsaved: boolean, replace: (fields: T) => void, entry: 'edited' | 'new' | 'begun' = 'edited'): KeptWriting {
     const member = usePage<PageProps>().props.auth?.user?.id;
     const [place] = useState(() => (form === null || member === undefined ? null : placeOf(member, form)));
     // What the site has: as it gave the form, and from a save on this page as that left it.
     const begun = useRef(was);
+    const edited = entry === 'edited';
     const [replaced, setReplaced] = useState(0);
     const [back, setBack] = useState<KeptWriting['back']>(null);
     const name = useRef(place === null ? '' : `${place}${Math.random().toString(36).slice(2)}`);
@@ -43,8 +45,9 @@ export function useKeptWriting<T extends object>(form: string | null, was: T, no
         setReplaced((times) => times + 1);
         setBack({ files: found.kept.files, stale: isStale(begun.current as Record<string, unknown>, found.kept.was) });
     });
+    const [takes] = useState(entry !== 'begun');
     useEffect(() => {
-        if (place === null) {
+        if (place === null || !takes) {
             return;
         }
         let gone = false;
@@ -57,10 +60,10 @@ export function useKeptWriting<T extends object>(form: string | null, was: T, no
         return () => {
             gone = true;
         };
-    }, [place]);
+    }, [place, takes]);
 
     const write = useEffectEvent(() => {
-        const kept = unsaved ? changed(begun.current as Record<string, unknown>, now as Record<string, unknown>) : null;
+        const kept = unsaved ? changed(begun.current as Record<string, unknown>, now as Record<string, unknown>, entry !== 'edited') : null;
         if (kept === null) {
             letGo(name.current);
         } else {
@@ -73,14 +76,16 @@ export function useKeptWriting<T extends object>(form: string | null, was: T, no
         }
         if (!unsaved) {
             write();
-            begun.current = now;
+            if (edited) {
+                begun.current = now;
+            }
 
             return;
         }
         const pause = setTimeout(write, PAUSE_MS);
 
         return () => clearTimeout(pause);
-    }, [place, now, unsaved]);
+    }, [place, now, unsaved, edited]);
     useEffect(() => {
         if (place === null) {
             return;
@@ -90,10 +95,13 @@ export function useKeptWriting<T extends object>(form: string | null, was: T, no
         const leaving = () => write();
         document.addEventListener('visibilitychange', now);
         window.addEventListener('pagehide', leaving);
+        // The answer may be that the sign-in ran out, and what is said then goes by what is kept.
+        document.addEventListener('submit', leaving, true);
 
         return () => {
             document.removeEventListener('visibilitychange', now);
             window.removeEventListener('pagehide', leaving);
+            document.removeEventListener('submit', leaving, true);
             // Left within the site: it was sent, or the member said to leave it.
             letGo(name.current);
         };
