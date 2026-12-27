@@ -61,6 +61,7 @@ use App\Features\Home\FirstStepsController;
 use App\Features\Home\HomeController;
 use App\Features\Home\HomeIssueController;
 use App\Features\Home\LookBackController;
+use App\Features\Home\MonthPaperController;
 use App\Features\Home\UnreadCountsController;
 use App\Features\Member\ClassicAdminBarController;
 use App\Features\Member\EmailChangeLinkController;
@@ -644,6 +645,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('/home/{year}/{month}', [HomeIssueController::class, 'month'])
         ->where(['year' => '[12][0-9]{3}', 'month' => '0?[1-9]|1[0-2]'])
         ->name('home.month');
+    Route::get('/home/{year}/{month}/paper/{layout}', MonthPaperController::class)
+        ->where(['year' => '[12][0-9]{3}', 'month' => '0?[1-9]|1[0-2]', 'layout' => 'sheet|reading|vertical'])
+        ->name('home.paper');
     Route::get('/home/{year}/{month}/{day}', [HomeIssueController::class, 'show'])
         ->where(['year' => '[12][0-9]{3}', 'month' => '0?[1-9]|1[0-2]', 'day' => '0?[1-9]|[12][0-9]|3[01]'])
         ->name('home.issue');

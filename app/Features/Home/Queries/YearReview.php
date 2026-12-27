@@ -61,6 +61,8 @@ final class YearReview
 
     private const TALK_LED_ROOM = 2;
 
+    private const ON_PAPER = 10;
+
     /** Enough of each member's messages of a month that one day's do not hide the other days'. */
     private const MOMENTS_OF_EACH = 100;
 
@@ -517,6 +519,87 @@ final class YearReview
             array_map(fn (array $refs): array => array_filter(array_combine($refs, array_map(fn (string $ref): ?HydratedItem => $hydrated[$ref] ?? null, $refs))), $told),
             $omitted,
         ];
+    }
+
+    /**
+     * What a month has for paper, best first: chosen as a month of the review is, but more of it, and made anew at every asking,
+     * so that nothing taken back since is printed. Who blocks whom is not asked: one print goes from hand to hand.
+     *
+     * @return list<HydratedItem>
+     */
+    public function forPaper(Member $viewer, CarbonImmutable $month): array
+    {
+        $from = $month->startOfMonth();
+        $until = $from->addMonth();
+
+        $rows = [];
+        $posts = 0;
+        foreach ($this->enabledKinds() as $kind) {
+            foreach ($this->bestOf($kind, $from, $until) as $row) {
+                $rows[] = [(int) $row->pictures_count > 0, (int) $row->answers, (int) $row->member_id, new SourceRef($kind->alias(), (int) $row->id)->key()];
+            }
+            $posts += self::within($kind->readableByEveryMember(), $from, $until)->toBase()->getCountForPagination();
+        }
+        usort($rows, fn (array $a, array $b): int => [$b[0], $b[1]] <=> [$a[0], $a[1]]);
+        $refs = $this->notOmitted(self::inTurn(array_map(fn (array $row): array => [$row[3], [$row[2]]], $rows)));
+
+        $said = [];
+        if (Feature::GroupTalk->enabled()) {
+            $moments = $this->talk->best($this->byWilling(...), $from, $until, self::MOMENTS_OF_EACH, self::MOMENTS)
+                ->sort(fn (object $a, object $b): int => [$b->pictures_count > 0, $b->answers] <=> [$a->pictures_count > 0, $a->answers]);
+            $answers = $moments->pluck('in_reply_to_id', 'id');
+            $said = $this->notOmitted(self::inTurn($moments
+                ->unique(function (object $row) use ($answers): int {
+                    for ($id = (int) $row->id; ($answers[$id] ?? null) !== null; $id = (int) $answers[$id]);
+
+                    return $id;
+                })
+                ->map(fn (object $row): array => [new SourceRef(TalkMoments::alias(), (int) $row->id)->key(), [(int) $row->member_id, StoredTime::parse((string) $row->told_on)->toDateString()]])
+                ->values()->all()));
+        }
+        $talkLed = self::TALK_LED * $posts <= self::within(TalkMoments::inOpenRooms(), $from, $until)->toBase()->getCountForPagination();
+        $room = $talkLed ? intdiv(self::ON_PAPER, 2) : 0;
+        $refs = array_slice($refs, 0, self::ON_PAPER - min($room, count($said)));
+        $said = array_slice($said, 0, self::ON_PAPER - count($refs));
+
+        $found = [];
+        foreach ($this->show->resolve($viewer, collect($refs)->map(function (string $ref): HomeIssueItem {
+            [$type, $id] = explode(':', $ref);
+
+            return new HomeIssueItem(['section' => HomeIssueSection::Stories, 'source_type' => $type, 'source_id' => (int) $id]);
+        }))->items(HomeIssueSection::Stories) as $item) {
+            $found[SourceRef::of($item->source)->key()] = $item;
+        }
+
+        $ids = array_map(fn (string $ref): int => (int) explode(':', $ref)[1], $said);
+        $around = array_map(
+            fn (array $lines): array => array_map(fn (string $ref): int => (int) explode(':', $ref)[1], $this->notOmitted(array_map(fn (int $id): string => new SourceRef(TalkMoments::alias(), $id)->key(), $lines))),
+            $this->talk->around($ids, $this->byWilling(...)),
+        );
+        $messages = $this->talk->read(array_values(array_unique([...$ids, ...array_merge(...array_values($around))])));
+        foreach ($ids as $id) {
+            $lines = array_values(array_filter(array_map(fn (int $line): ?GroupMessage => $messages->get($line), $around[$id] ?? [])));
+            $found[TalkMoments::alias().":$id"] = new HydratedItem(new HomeIssueItem, $messages[$id], $this->talk->story($viewer, $messages[$id], $lines));
+        }
+
+        // A month of talk leads with talk.
+        return array_values(array_filter(array_map(fn (string $ref): ?HydratedItem => $found[$ref] ?? null, $talkLed ? [...$said, ...$refs] : [...$refs, ...$said])));
+    }
+
+    /**
+     * @param  list<string>  $refs
+     * @return list<string>
+     */
+    private function notOmitted(array $refs): array
+    {
+        $ids = [];
+        foreach ($refs as $ref) {
+            [$type, $id] = explode(':', $ref);
+            $ids[$type][] = (int) $id;
+        }
+        $omitted = LookBackOmissions::among($ids);
+
+        return array_values(array_filter($refs, fn (string $ref): bool => ! isset($omitted[$ref])));
     }
 
     /** @return array<int, StoryCandidates> */
