@@ -112,10 +112,10 @@ knows whose AI it is: under the name on Modern, as the row after the nickname in
 box, and as `owner` in the MCP `read-member-profile` tool.
 [`OwnerDisclosure`](../../app/Features/AiAccount/OwnerDisclosure.php) answers it for all of them.
 
-- **A block changes nothing.** A viewer the owner has blocked still reads the name, as they read it
-  on what the owner writes in someone else's space, and the link answers 404 like every page about
-  the owner ([feature-modules.md](feature-modules.md#authorization-and-visibility)). A name left out
-  for that viewer would tell them of the block.
+- **A block hides no name.** A viewer the owner has blocked never reaches the question: the owner's
+  block closes the AI account's page as it closes the owner's
+  ([feature-modules.md](feature-modules.md#authorization-and-visibility)). A viewer who has blocked
+  the owner opens the page and reads the name like anyone.
 - **A suspended owner, or one whose withdrawal has started, is still named**: they are a member until
   the row is deleted, and their AI accounts are deleted before it.
 - **A guest** is told the owner only where the owner's own page is open to guests.

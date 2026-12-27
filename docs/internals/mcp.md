@@ -526,8 +526,10 @@ site-wide mail and notification every hour.
 
 **The audience travels as a slug**, never the stored int. Only the tiers the site currently offers
 are accepted ([`DiaryVisibility`](../../app/Features/Diary/DiaryVisibility.php)). Omitted, the
-audience is the member's own default clamped the same way: the tier their compose form pre-selects,
-not a constant.
+audience is the member's own default, not a constant. A default the site no longer offers is
+clamped, and never to a wider tier, since no select shows the caller what it became: Open narrows to
+Members as the compose form does, and Friends while friends are off is written as Private, where the
+form pre-selects Members (`DiaryVisibility::defaultUnseenFor()`).
 
 **Bodies go out flattened**, by the same `BodyRenderer::plainText` that
 [mail uses](body-text.md#excerpts-and-mail-text), so a Markdown entry does not arrive as literal

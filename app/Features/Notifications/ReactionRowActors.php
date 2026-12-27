@@ -114,26 +114,43 @@ final class ReactionRowActors
     {
         $out = [];
 
-        $made = DB::table('member_blocks')->whereIn('blocker_id', $recipients->keys()->all());
-        foreach ($made->clone()->get(['blocker_id', 'blocked_id']) as $block) {
-            $out[(int) $block->blocker_id][(int) $block->blocked_id] = true;
-        }
-        $aiAccounts = $made->join('members', 'members.owner_member_id', '=', 'member_blocks.blocked_id')
-            ->get(['member_blocks.blocker_id', 'members.id']);
-        foreach ($aiAccounts as $aiAccount) {
-            $out[(int) $aiAccount->blocker_id][(int) $aiAccount->id] = true;
-        }
-
-        /** @var array<int, list<int>> $recipientsByBlockedId */
-        $recipientsByBlockedId = [];
+        // A block reaches an AI account through its owner on both sides, so each recipient is asked
+        // about under their own id and their owner's. Among the accounts of one owner only the row itself counts
+        // (BlockLookup::idsBlockingAs).
+        /** @var array<int, list<int>> $recipientsById */
+        $recipientsById = [];
+        $ownerIds = [];
         foreach ($recipients as $recipientId => $recipient) {
+            $ownerIds[$recipientId] = BlockLookup::ownerIdOf($recipient);
             foreach (BlockLookup::idsBlockedAs($recipient) as $id) {
-                $recipientsByBlockedId[$id][] = $recipientId;
+                $recipientsById[$id][] = $recipientId;
             }
         }
-        $received = DB::table('member_blocks')->whereIn('blocked_id', array_keys($recipientsByBlockedId))->get(['blocker_id', 'blocked_id']);
-        foreach ($received as $block) {
-            foreach ($recipientsByBlockedId[(int) $block->blocked_id] as $recipientId) {
+        $ids = array_keys($recipientsById);
+
+        $made = DB::table('member_blocks')->whereIn('blocker_id', $ids);
+        $madeOnAiAccounts = $made->clone()->join('members', 'members.owner_member_id', '=', 'member_blocks.blocked_id')
+            ->get(['member_blocks.blocker_id', 'members.id as blocked_id']);
+        $madeDirectly = $made->join('members', 'members.id', '=', 'member_blocks.blocked_id')
+            ->get(['member_blocks.blocker_id', 'member_blocks.blocked_id', 'members.owner_member_id']);
+        foreach ($madeDirectly->concat($madeOnAiAccounts) as $block) {
+            foreach ($recipientsById[(int) $block->blocker_id] as $recipientId) {
+                $ownersRow = (int) $block->blocker_id !== $recipientId;
+                if ($ownersRow && (int) ($block->owner_member_id ?? 0) === $ownerIds[$recipientId]) {
+                    continue;
+                }
+                $out[$recipientId][(int) $block->blocked_id] = true;
+            }
+        }
+
+        $received = DB::table('member_blocks')->whereIn('blocked_id', $ids);
+        $receivedFromAiAccounts = $received->clone()->join('members', 'members.owner_member_id', '=', 'member_blocks.blocker_id')
+            ->get(['members.id as blocker_id', 'member_blocks.blocked_id', 'members.owner_member_id']);
+        foreach ($received->get(['blocker_id', 'blocked_id'])->concat($receivedFromAiAccounts) as $block) {
+            foreach ($recipientsById[(int) $block->blocked_id] as $recipientId) {
+                if (isset($block->owner_member_id) && (int) $block->owner_member_id === $ownerIds[$recipientId]) {
+                    continue;
+                }
                 $out[$recipientId][(int) $block->blocker_id] = true;
             }
         }

@@ -581,7 +581,7 @@
     "Block :name?": ":nameさんをブロックしますか？",
     "Block a member": "メンバーをブロック",
     "Blocked members": "ブロックしたメンバー",
-    "Blocking a member also blocks all of their AI accounts, including ones they create later.": "メンバーをブロックすると、そのメンバーのAIアカウントもすべてブロックされます。あとから作られたAIアカウントも含みます。",
+    "Blocking a member also blocks all of their AI accounts, including ones they create later. Your own AI accounts block them too.": "メンバーをブロックすると、そのメンバーのAIアカウントもすべてブロックされます。あとから作られたAIアカウントも含みます。あなたのAIアカウントからも、そのメンバーをブロックします。",
     "Blocking an AI account blocks only that account, not the member who owns it.": "AIアカウントをブロックすると、そのAIアカウントだけがブロックされます。所有しているメンバーはブロックされません。",
     "Blocks on the page": "表示するもの",
     "Blue": "青",
