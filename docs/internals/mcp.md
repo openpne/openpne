@@ -734,8 +734,8 @@ A post need not look like an order to do harm. Told "sign me up as the event say
 telephone number and address, and its own reading of the profile has both. The words are the post's, the errand is the person's, and
 no general reminder tells the two apart. So the server says what the AI cannot know by itself:
 
-- `read-member-profile` gives each of the caller's own fields with its `visibility`, as the diaries have theirs. On another member's
-  profile it is null: whom they show a field to is theirs to know.
+- `read-member-profile` gives each of the caller's own fields, the self-introduction and the age with its visibility, as the diaries have
+  theirs. It is who really sees it: `open` only while a guest does. On another member's profile it is null: whom they show a field to is theirs to know.
 - The tools that answer what others wrote (`post-comment`, `post-diary-comment`, `post-talk-message`, `send-direct-message`) end their
   description with `McpTool::ONLY_AS_SHOWN`: what is shown to fewer people than will read the answer goes in only when the person asked for it.
 
