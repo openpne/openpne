@@ -112,7 +112,7 @@ enum ReauthPurpose: string
     }
 
     /** After a helper's reset, what would make the account the helper's own is refused for a while. */
-    private function waitsForHold(): bool
+    public function waitsForHold(): bool
     {
         return in_array($this, [self::MfaSetup, self::PasskeyAdd, self::EmailChange, self::Withdrawal, self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive, self::AiAccountDelete], true);
     }

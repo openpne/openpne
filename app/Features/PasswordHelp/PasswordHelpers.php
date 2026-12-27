@@ -243,8 +243,7 @@ final class PasswordHelpers
         $id = (int) $locked->getKey();
         PasswordPage::whereKey($id)->delete();
         PasswordHelpRequest::where('member_id', $id)->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]);
-        // Whoever was in this account may have given its word to someone. Afterwards, as those are requests of members whose rows are not locked.
-        DB::afterCommit(static fn () => PasswordHelpRequest::where('helper_id', $id)->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]));
+        self::takeBackGiven($id);
 
         if ($authority instanceof RequestAuthority) {
             PasswordCode::usable()->whereKey($id)
@@ -265,5 +264,11 @@ final class PasswordHelpers
         $helpers = PasswordHelper::with('helper')->where('member_id', $id)->whereNotNull('accepted_at')->get();
         PasswordHelper::where('member_id', $id)->delete();
         DB::afterCommit(static fn () => $helpers->each(static fn (PasswordHelper $row) => self::tell($row->helper, 'help_ended', $locked)));
+    }
+
+    /** Whoever was in this account may have given its word to someone. After the commit, as the members who asked are not locked. */
+    public static function takeBackGiven(int $helperId): void
+    {
+        DB::afterCommit(static fn () => PasswordHelpRequest::where('helper_id', $helperId)->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]));
     }
 }

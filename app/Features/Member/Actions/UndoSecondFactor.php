@@ -9,6 +9,7 @@ use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
 use App\Features\Member\UndoableRegistration;
 use App\Features\Member\UndoableRegistrations;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Models\Member;
 use App\Models\PasswordCode;
 use App\Models\PasswordHelper;
@@ -67,6 +68,7 @@ class UndoSecondFactor
             PasswordCode::whereKey($member->getKey())->delete();
             PasswordHelper::where('member_id', $member->getKey())->delete();
             PasswordHelpRequest::where('member_id', $member->getKey())->whereNull('used_at')->update(['stopped_at' => now()]);
+            PasswordHelpers::takeBackGiven((int) $member->getKey());
 
             SessionRevocation::revokeMember($member);
             AiAccountTokens::revokeOwnedBy($member);

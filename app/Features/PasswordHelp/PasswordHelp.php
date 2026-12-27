@@ -49,7 +49,7 @@ final class PasswordHelp
         return (self::hasCode($member) || ! $member->isReachedByMail() && PasswordHelper::where('member_id', $member->getKey())->exists()) && PasswordHelpers::hold($member) === null;
     }
 
-    /** Whether a forgotten password would leave this member to the operator. */
+    /** Whether to ask this member to prepare for a forgotten password; not during a hold, when they cannot. */
     public static function unprepared(Member $member): bool
     {
         return ! $member->isAiAccount() && ! $member->isReachedByMail() && ! self::hasCode($member) && ! PasswordHelpers::has($member)

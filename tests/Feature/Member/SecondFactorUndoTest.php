@@ -154,6 +154,7 @@ class SecondFactorUndoTest extends TestCase
         PasswordHelp::openPage($this->member);
         PasswordHelper::insert(['member_id' => $this->member->id, 'helper_id' => Member::factory()->create()->id, 'created_at' => now(), 'accepted_at' => now()]);
         PasswordHelpRequest::insert(['member_id' => $this->member->id, 'token_hash' => 'x', 'digits' => '123456', 'created_at' => now()]);
+        PasswordHelpRequest::insert(['member_id' => Member::factory()->create()->id, 'helper_id' => $this->member->id, 'token_hash' => 'y', 'digits' => '123457', 'created_at' => now(), 'approved_at' => now(), 'usable_at' => now()]);
         $this->get('/member/config')->assertOk();
 
         // Pressed in the browser that is signed in as the member.

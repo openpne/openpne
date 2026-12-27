@@ -8,8 +8,10 @@ use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\Reauth\ReauthStale;
 use App\Auth\Reauth\ReauthTargetGone;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\PasskeyProofRequest;
+use App\Models\Member;
 use App\Support\SecurityLog;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
@@ -52,6 +54,7 @@ class ReauthPasskeyController extends Controller
         $raw = $request->query('subject');
         $subject = ($grant || $purpose->runsOnCheck()) && is_string($raw) ? $raw : null;
         if (($grant || $purpose->runsOnCheck()) && ! $purpose->admits($viewer, $subject)) {
+            self::refuseWhileHeld($viewer, $purpose);
             throw $purpose->takesSubject() && ! $grant ? new ReauthTargetGone : new NotFoundHttpException;
         }
 
@@ -112,6 +115,7 @@ class ReauthPasskeyController extends Controller
 
             // Before the assertion is verified, so a target gone since the options logs no verification.
             if ($purpose->runsOnCheck() && ! $purpose->admits($viewer, $subject)) {
+                self::refuseWhileHeld($viewer, $purpose);
                 throw $purpose->takesSubject() ? new ReauthTargetGone : new NotFoundHttpException;
             }
 
@@ -153,5 +157,12 @@ class ReauthPasskeyController extends Controller
         PasskeyProof::issue($request->session(), $viewer, $purpose, $subject);
 
         return response()->json(['purpose' => $purpose->value]);
+    }
+
+    private static function refuseWhileHeld(Member $viewer, ReauthPurpose $purpose): void
+    {
+        if ($purpose->waitsForHold() && PasswordHelpers::hold($viewer) !== null) {
+            throw ValidationException::withMessages(['credential' => $purpose->refusedBecause($viewer)]);
+        }
     }
 }

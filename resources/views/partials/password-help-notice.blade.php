@@ -21,7 +21,7 @@
             {{ __('Your password was changed at :time with the help of :name.', ['time' => $at($notice['at']), 'name' => $notice['helper'] ?? '-']) }}
             {{ __('To keep the account safe in case it was not you, you cannot add or change an email address, a passkey, the authenticator app or the ways to set a new password, or withdraw, until :time.', ['time' => $at($notice['until'])]) }}
             @if ($notice['codeMadeAt'] !== null)
-                {{ __('The password reset code made on :time works until then too. If you did not make it, ask whoever runs this site. After that, make a new one.', ['time' => $at($notice['codeMadeAt'])]) }}
+                {{ __('The password reset code made on :time works until then too; after that, make a new one. If you did not make it, ask whoever runs this site.', ['time' => $at($notice['codeMadeAt'])]) }}
             @endif
         </p>
     @endif

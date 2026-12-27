@@ -173,7 +173,7 @@ final class NotificationKindLabel
             'helper_declined' => __(':name declined to help with your password.', ['name' => $name]),
             'help_approved_at_once' => __(':name confirmed that you asked for a new password (:device), and it could be set at once. If you did not, set another with your password reset code, or ask whoever runs this site.', ['name' => $name, 'device' => $device]),
             'help_wanted' => __(':name asks you to help if they forget their password. Open the settings to answer.', ['name' => $name]),
-            'help_ended' => __('You no longer help with the password of :name.', ['name' => $name]),
+            'help_ended' => __('You were taken off the people who help if :name forgets their password.', ['name' => $name]),
             'help_approved' => __(':name confirmed that you asked for a new password (:device). If you did not, stop it now in the settings.', ['name' => $name, 'device' => $device]),
             'address_asked' => __('A confirmation link was sent to add an email address to your account. If it was not you, change your password.'),
             'address_added' => __('An email address was added to your account. If it was not you, change your password, and then the address in the settings.'),

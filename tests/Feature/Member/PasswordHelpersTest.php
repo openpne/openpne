@@ -537,6 +537,8 @@ class PasswordHelpersTest extends TestCase
         $this->taro->refresh()->forceFill(['email' => 'taro@example.com'])->save();
         $this->guest()->post('/login', ['email' => 'taro', 'password' => self::NEW]);
         $this->postJson('/member/reauth/email-change', ['current_password' => self::NEW])->assertUnprocessable()->assertJsonValidationErrors('current_password');
+        $this->taro->passkeys()->create(['name' => 'key', 'credential_id' => 'abc', 'credential' => []]);
+        $this->getJson('/member/reauth/passkey/options?purpose=email-change')->assertUnprocessable()->assertJsonValidationErrors('credential');
     }
 
     public function test_declining_is_told_as_such(): void
