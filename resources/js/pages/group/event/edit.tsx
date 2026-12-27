@@ -132,7 +132,7 @@ export default function GroupEventEdit() {
                         </Field>
 
                         <Field label={t('Start time (optional)')} htmlFor="open_time" help={zoneHint} error={form.errors.open_time} className="min-w-0 flex-1 basis-33">
-                            <Input id="open_time" type="time" value={form.data.open_time} onChange={(e) => form.setData('open_time', e.target.value)} />
+                            <Input id="open_time" type="time" emptiable={t('Start time (optional)')} value={form.data.open_time} onChange={(e) => form.setData('open_time', e.target.value)} />
                         </Field>
                     </div>
 
@@ -145,7 +145,7 @@ export default function GroupEventEdit() {
                     </Field>
 
                     <Field label={t('Application deadline (optional)')} htmlFor="application_deadline" error={form.errors.application_deadline}>
-                        <Input id="application_deadline" type="date" value={form.data.application_deadline} onChange={(e) => form.setData('application_deadline', e.target.value)} />
+                        <Input id="application_deadline" type="date" emptiable={t('Application deadline (optional)')} value={form.data.application_deadline} onChange={(e) => form.setData('application_deadline', e.target.value)} />
                     </Field>
 
                     {form.data.slots.length === 0 && <Field label={t('Capacity (optional)')} htmlFor="capacity" error={form.errors.capacity}>

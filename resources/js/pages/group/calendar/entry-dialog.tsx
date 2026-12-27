@@ -258,10 +258,10 @@ function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Show
                     <Input type="date" value={form.data.end} min={form.data.start} onChange={(e) => form.setData('end', e.target.value)} />
                 </Field>
                 <Field label={t('Start time (optional)')} error={form.errors.time} className="min-w-0">
-                    <Input type="time" value={form.data.time} onChange={(e) => form.setData((now) => ({ ...now, time: e.target.value, endTime: e.target.value === '' ? '' : now.endTime }))} />
+                    <Input type="time" emptiable={t('Start time (optional)')} value={form.data.time} onChange={(e) => form.setData((now) => ({ ...now, time: e.target.value, endTime: e.target.value === '' ? '' : now.endTime }))} />
                 </Field>
                 <Field label={t('End time (optional)')} error={form.errors.endTime} className="min-w-0">
-                    <Input type="time" value={form.data.endTime} disabled={form.data.time === ''} onChange={(e) => form.setData('endTime', e.target.value)} />
+                    <Input type="time" emptiable={t('End time (optional)')} value={form.data.endTime} disabled={form.data.time === ''} onChange={(e) => form.setData('endTime', e.target.value)} />
                 </Field>
             </div>
             {onlyDay !== null ? (
@@ -282,7 +282,7 @@ function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Show
                     </Field>
                     {form.data.repeats !== '' && (
                         <Field label={t('Repeats until (optional)')} error={form.errors.until}>
-                            <Input type="date" value={form.data.until} min={form.data.start} onChange={(e) => form.setData('until', e.target.value)} />
+                            <Input type="date" emptiable={t('Repeats until (optional)')} value={form.data.until} min={form.data.start} onChange={(e) => form.setData('until', e.target.value)} />
                         </Field>
                     )}
                     {shown.kind === 'entry' && shown.entry.repeats !== null && <p className="text-sm text-muted-foreground">{t('What you change here changes on every day it repeats on, past ones too.')}</p>}
