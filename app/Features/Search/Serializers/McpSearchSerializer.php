@@ -34,10 +34,11 @@ class McpSearchSerializer
      * @param  SearchPage<Model>  $page
      * @param  list<string>  $terms
      * @param  list<SearchKind>  $foundIn
+     * @param  list<array{term: string, kinds: non-empty-list<SearchKind>}>  $alone  where several words were not found together, what holds each
      * @param  bool  $first  false when reading on, where an empty last page is only the end
      * @return array{kind: string, results: list<array<string, mixed>>, foundIn: list<string>, tryNext: string|null, hasMore: bool, cursor: string|null, searchedTo: string|null}
      */
-    public static function results(SearchKind $kind, SearchPage $page, Member $viewer, array $terms, array $foundIn, bool $first = true): array
+    public static function results(SearchKind $kind, SearchPage $page, Member $viewer, array $terms, array $foundIn, bool $first = true, array $alone = []): array
     {
         if ($kind === SearchKind::Topic || $kind === SearchKind::Event || $kind === SearchKind::Calendar) {
             // The screen's rows name the group alone.
@@ -48,7 +49,7 @@ class McpSearchSerializer
             'kind' => $kind->value,
             'results' => $page->rows->map(fn (Model $row): array => self::row($row, $viewer, $terms))->values()->all(),
             'foundIn' => array_column($foundIn, 'value'),
-            'tryNext' => $page->rows->isEmpty() ? self::tryNext($page, $terms, $foundIn, $first) : null,
+            'tryNext' => $page->rows->isEmpty() ? self::tryNext($page, $terms, $foundIn, $first, $alone) : null,
             'hasMore' => $page->next !== null,
             'cursor' => SearchCursor::seal($page->next),
             'searchedTo' => $page->searchedTo?->toDateString(),
@@ -61,17 +62,21 @@ class McpSearchSerializer
      * @param  SearchPage<Model>  $page
      * @param  list<string>  $terms
      * @param  list<SearchKind>  $foundIn
+     * @param  list<array{term: string, kinds: non-empty-list<SearchKind>}>  $alone
      */
-    private static function tryNext(SearchPage $page, array $terms, array $foundIn, bool $first): ?string
+    private static function tryNext(SearchPage $page, array $terms, array $foundIn, bool $first, array $alone): ?string
     {
-        $kinds = implode(' or ', array_column($foundIn, 'value'));
+        $named = static fn (array $kinds): string => implode(' or ', array_column($kinds, 'value'));
+        $kinds = $named($foundIn);
 
         return match (true) {
             // Nothing in the part of the posts one call reads, which says nothing of the older ones.
             $page->next !== null => 'Older posts have not been looked at yet: search again with the same words and this cursor.'.($kinds === '' ? '' : " Or with kind={$kinds}, which has them."),
             ! $first => null,
-            $foundIn !== [] => "Search again with kind={$kinds}.",
-            count($terms) > 1 => 'Nothing was found that has all of these words. Search again with one of them alone.',
+            $foundIn !== [] => "Do not answer yet. Call search again with kind={$kinds}.",
+            $alone !== [] => 'Do not answer yet. Nothing was found that has all of these words. Call search again with one of them: '
+                .implode('; ', array_map(static fn (array $one): string => "keyword={$one['term']} with kind={$named($one['kinds'])}", array_slice($alone, 0, 3))).'.',
+            count($terms) > 1 => 'Nothing was found that has all of these words. Try one of them alone, or another word.',
             default => 'Try a shorter or another word. Comments, replies, polls and the talk of groups you have not joined are not searched.',
         };
     }

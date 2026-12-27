@@ -41,6 +41,9 @@ A search that found nothing, of members too, names the other tabs that do hold t
 for was said in talk. Each kind is asked for one row out of one window, and none is begun after half a second, so on a
 large site some may go unnamed; the page therefore says where something is and never that a kind has nothing. Members, one short query, are always asked.
 The MCP tool answers the same in `foundIn`, without the members, and says in `tryNext` what to do: read on, look in those kinds, or for one word alone.
+Where a first search came to its end and nothing was found that has all of several words, it names up to three of the words with the kinds that hold each alone,
+within another half second shared among them: an AI looks for the whole question at once,
+and a small one gives up after that.
 
 ## One window per request
 

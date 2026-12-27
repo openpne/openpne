@@ -120,10 +120,19 @@ class SearchToolTest extends McpTestCase
         $this->say($this->group, $this->other, 'By the harbour');
         $next = fn (?string $words, string $kind, string $keyword) => $this->search($kind, $keyword)->assertOk()->assertStructuredContent(fn (AssertableJson $json) => $json->where('tryNext', $words)->etc());
 
-        $next('Search again with kind=talk.', 'diary', 'harbour');
-        $next('Nothing was found that has all of these words. Search again with one of them alone.', 'talk', 'harbour lighthouse');
+        $next('Do not answer yet. Call search again with kind=talk.', 'diary', 'harbour');
+        $next('Nothing was found that has all of these words. Try one of them alone, or another word.', 'talk', 'ferry lighthouse');
+        $next('Do not answer yet. Nothing was found that has all of these words. Call search again with one of them: keyword=harbour with kind=talk.', 'diary', 'Harbour lighthouse harbour');
+        $this->say($this->group, $this->other, 'The lamp is out');
+        Diary::factory()->create(['member_id' => $this->other->getKey(), 'visibility' => Visibility::Members, 'body' => 'harbour']);
+        $next('Do not answer yet. Nothing was found that has all of these words. Call search again with one of them: keyword=lamp with kind=talk; keyword=harbour with kind=diary or talk.', 'diary', 'harbour lamp');
         $next('Try a shorter or another word. Comments, replies, polls and the talk of groups you have not joined are not searched.', 'talk', 'lighthouse');
         $next(null, 'talk', 'harbour');
+        // A kind this connection does not reach is not named for one word either.
+        $message = DirectMessage::factory()->create(['sender_id' => $this->other->getKey(), 'subject' => null, 'body' => 'anchor']);
+        DirectMessageRecipient::factory()->create(['direct_message_id' => $message->getKey(), 'recipient_id' => $this->me->getKey()]);
+        Sanctum::actingAs($this->me, array_values(array_diff(McpAbilities::granted(readOnly: true), [McpAbilities::MESSAGES])));
+        $next('Nothing was found that has all of these words. Try one of them alone, or another word.', 'diary', 'anchor ferry');
     }
 
     /** Told to try another word there, an AI would give up the one that finds the post. */
