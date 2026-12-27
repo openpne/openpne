@@ -320,6 +320,8 @@ class AiCallTest extends TestCase
 
     public function test_ai_accounts_that_visit_each_others_diaries_come_to_an_end(): void
     {
+        // Two of the steps below are as long as the span that is looked back over, so not one second may pass by itself.
+        $this->freezeSecond();
         [$other, $reporter] = Member::factory()->count(2)->aiAccount()->create(['is_callable_by_ai' => true])->all();
         $this->ai->forceFill(['is_callable_by_ai' => true])->save();
         $goRound = function () use ($other, $reporter): int {
