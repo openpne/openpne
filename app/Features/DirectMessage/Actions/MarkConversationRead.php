@@ -2,13 +2,13 @@
 
 namespace App\Features\DirectMessage\Actions;
 
+use App\Features\DirectMessage\ConversationCursor;
 use App\Features\DirectMessage\ConversationScope;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionException;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionFailure;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Member;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -31,8 +31,7 @@ class MarkConversationRead
             throw new DirectMessageActionException(DirectMessageActionFailure::UnknownMessage);
         }
 
-        $at = CarbonImmutable::instance($foot->created_at);
-        $id = (int) $foot->getKey();
+        $foot = ConversationCursor::of($foot);
 
         return DirectMessageRecipient::query()
             ->where('recipient_id', $viewer->getKey())
@@ -40,14 +39,9 @@ class MarkConversationRead
             // A trashed receipt is not on the chat screen to be read, and restoring it from the
             // mailbox should hand back a message that has never been opened.
             ->recipientLive()
-            ->whereHas('directMessage', function (Builder $message) use ($counterpart, $at, $id): void {
+            ->whereHas('directMessage', function (Builder $message) use ($counterpart, $foot): void {
                 ConversationScope::inbound($message, $counterpart);
-
-                $message->where(fn (Builder $upTo) => $upTo
-                    ->where('created_at', '<', $at)
-                    ->orWhere(fn (Builder $tie) => $tie
-                        ->where('created_at', '=', $at)
-                        ->where('id', '<=', $id)));
+                $foot->upTo($message);
             })
             ->update(['read_at' => now()]);
     }

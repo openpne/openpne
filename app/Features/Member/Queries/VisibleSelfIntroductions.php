@@ -3,6 +3,7 @@
 namespace App\Features\Member\Queries;
 
 use App\Features\Block\BlockLookup;
+use App\Features\Profile\Queries\FieldRows;
 use App\Models\Member;
 use App\Models\Profile;
 use App\Services\PresetProfileService;
@@ -33,10 +34,7 @@ class VisibleSelfIntroductions
             return []; // field not registered on this install
         }
 
-        $default = $profile->default_visibility->value;
-        $effVis = $profile->is_edit_public_flag
-            ? "COALESCE(member_profiles.visibility, {$default})"
-            : (string) $default;
+        $effVis = FieldRows::audience($profile);
         $viewerId = $viewer->getKey();
 
         /** @var array<int, string> $intros */
@@ -47,6 +45,9 @@ class VisibleSelfIntroductions
             ->where('value', '<>', '')
             ->whereRaw("{$effVis} <= {$this->clearanceCase()}", [$viewerId, $viewerId])
             ->tap(fn ($q) => BlockLookup::excludeOwnersBlockingViewer($q, $viewer, 'member_profiles.member_id'))
+            ->get(['id', 'member_id', 'value'])
+            // The first of several rows is the one kept. Sorted here: asked for the order, SQLite walks the field's rows of every member.
+            ->sortByDesc('id')
             ->pluck('value', 'member_id')
             ->all();
 

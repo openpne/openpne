@@ -4,6 +4,7 @@ namespace App\Features\Member\Queries;
 
 use App\Features\Block\BlockLookup;
 use App\Features\Profile\AgeVisibility;
+use App\Features\Profile\Queries\FieldRows;
 use App\Models\Member;
 use App\Models\Profile;
 use App\Services\PresetProfileService;
@@ -200,10 +201,7 @@ class SearchMembers
     private function applyVisibility(QueryBuilder $sub, Profile $profile, Member $viewer): void
     {
         $viewerId = $viewer->getKey();
-        $default = $profile->default_visibility->value;
-        $effVis = $profile->is_edit_public_flag
-            ? "COALESCE(member_profiles.visibility, {$default})"
-            : (string) $default;
+        $effVis = FieldRows::audience($profile);
 
         $sub->whereRaw("{$effVis} <= {$this->clearanceCase()}", [$viewerId, $viewerId]);
     }
@@ -318,6 +316,7 @@ class SearchMembers
             if ($lower !== null) {
                 $sub->where('member_profiles.value_datetime', '>=', $lower->toDateTimeString());
             }
+            FieldRows::firstOnly($sub);
         });
 
         $this->applyAgeVisibility($query, $viewer);

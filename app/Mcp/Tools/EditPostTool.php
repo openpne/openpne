@@ -88,7 +88,11 @@ class EditPostTool extends OwnPostTool
         return Response::structured(['post' => self::source($kind, $edited)]);
     }
 
-    /** @param  array<string, mixed>  $words */
+    /**
+     * What was not sent is taken from the post under the lock, here and in the two below: the owner may be saving it on a page.
+     *
+     * @param  array<string, mixed>  $words
+     */
     private static function diary(Member $member, Diary $diary, array $words): Diary
     {
         $words = Validator::make($words, [
@@ -96,10 +100,10 @@ class EditPostTool extends OwnPostTool
             'body' => [Rule::requiredIf(! array_key_exists('title', $words)), 'string', 'filled', new MaxBytes(self::BODY_MAX_BYTES)],
         ])->validate();
 
-        app(UpdateDiary::class)($member, $diary, new DiaryFormData(
-            title: $words['title'] ?? (string) $diary->title,
-            body: $words['body'] ?? $diary->body,
-            visibility: $diary->visibility,
+        app(UpdateDiary::class)($member, $diary, fn (Diary $now): DiaryFormData => new DiaryFormData(
+            title: $words['title'] ?? (string) $now->title,
+            body: $words['body'] ?? $now->body,
+            visibility: $now->visibility,
         ), ImageEdit::none());
 
         return $diary;
@@ -110,9 +114,9 @@ class EditPostTool extends OwnPostTool
     {
         $words = self::titled($words);
 
-        return app(UpdateTopic::class)($member, $topic, new GroupTopicFormData(
-            name: $words['title'] ?? $topic->name,
-            body: $words['body'] ?? $topic->body,
+        return app(UpdateTopic::class)($member, $topic, fn (GroupTopic $now): GroupTopicFormData => new GroupTopicFormData(
+            name: $words['title'] ?? $now->name,
+            body: $words['body'] ?? $now->body,
         ), ImageEdit::none());
     }
 
@@ -120,17 +124,21 @@ class EditPostTool extends OwnPostTool
     private static function event(Member $member, GroupEvent $event, array $words): GroupEvent
     {
         $words = self::titled($words);
-        $now = GroupEventFormData::of($event);
+        $whole = function (GroupEvent $event) use ($words): GroupEventFormData {
+            $now = GroupEventFormData::of($event);
 
-        return app(UpdateEvent::class)($member, $event, new GroupEventFormData(
-            name: $words['title'] ?? $now->name,
-            body: $words['body'] ?? $now->body,
-            open_date: $now->open_date,
-            open_date_comment: $now->open_date_comment,
-            area: $now->area,
-            application_deadline: $now->application_deadline,
-            capacity: $now->capacity,
-        ), ImageEdit::none());
+            return new GroupEventFormData(
+                name: $words['title'] ?? $now->name,
+                body: $words['body'] ?? $now->body,
+                open_date: $now->open_date,
+                open_date_comment: $now->open_date_comment,
+                area: $now->area,
+                application_deadline: $now->application_deadline,
+                capacity: $now->capacity,
+            );
+        };
+
+        return app(UpdateEvent::class)($member, $event, $whole, ImageEdit::none());
     }
 
     /**

@@ -33,6 +33,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Session\Middleware\AuthenticatesSessions;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -135,6 +136,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToPriorityList(AuthenticatesRequests::class, EnsureFeatureEnabled::class);
         $middleware->appendToPriorityList(EnsureFeatureEnabled::class, EnsureTimelinePostingEnabled::class);
 
+        // Around the binding, so a record that does not exist is answered with the same headers (`Vary`)
+        // as one the visitor may not see.
+        $middleware->appendToPriorityList(AuthenticatesSessions::class, HandleInertiaRequests::class);
+
         // After the session's credential check and before route-model binding, so a refused visitor
         // learns nothing of whether the bound record exists.
         $middleware->appendToPriorityList(AuthenticatesSessions::class, EnsureAdministrator::class);
@@ -179,6 +184,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $exceptions->map(ImageProcessingException::class, fn (ImageProcessingException $e) => new NotFoundHttpException('', $e));
         $exceptions->map(CanonicalUnavailableException::class, fn (CanonicalUnavailableException $e) => new NotFoundHttpException('', $e));
         $exceptions->map(ImageProcessorUnavailableException::class, fn (ImageProcessorUnavailableException $e) => new HttpException(503, '', $e, ['Retry-After' => '30']));
+
+        // Its message names the model and the id, which would set a record that does not exist apart from
+        // one the visitor may not see.
+        $exceptions->map(ModelNotFoundException::class, fn (ModelNotFoundException $e) => new NotFoundHttpException('', $e));
 
         // The database takes no write (a full disk, a server made read-only): what was sent is still on the page. A commit
         // fails without a query.
