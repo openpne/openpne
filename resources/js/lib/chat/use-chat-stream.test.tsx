@@ -383,7 +383,7 @@ test('send posts multipart with the images in pick order and folds the row answe
     const first = new File(['a'], 'a.png', { type: 'image/png' });
     const second = new File(['b'], 'b.png', { type: 'image/png' });
 
-    let sent!: Promise<number>;
+    let sent!: Promise<number | null>;
     act(() => {
         sent = result.current.send('hi', [first, second], (form) => form.append('replyTo', '1'));
     });
@@ -405,7 +405,7 @@ test('what others wrote just before a send is asked for at once, from before the
     const net = wire();
     const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)])));
 
-    let sent!: Promise<number>;
+    let sent!: Promise<number | null>;
     act(() => {
         sent = result.current.send('mine');
     });
@@ -421,7 +421,7 @@ test('a 422 surfaces the first message per field; any other refusal surfaces non
     const net = wire();
     const { result } = renderHook(() => useChatStream(endpoints, page([])));
 
-    let sent!: Promise<number>;
+    let sent!: Promise<number | null>;
     act(() => {
         sent = result.current.send('x');
     });
@@ -438,6 +438,47 @@ test('a 422 surfaces the first message per field; any other refusal surfaces non
     expect(result.current.messages).toEqual([]);
 });
 
+test('the same message sent again after a lost answer keeps its key, and any other has its own', async () => {
+    const keys: (string | null)[] = [];
+    const answers = [() => Promise.reject(new TypeError('lost')), () => Promise.resolve(answer({}, 502)), () => Promise.resolve(answer(row(2, 1, 'hi'))), () => Promise.resolve(answer(row(3, 2, 'hi'))), () => Promise.reject(new TypeError('lost')), () => Promise.resolve(answer(row(4, 3, 'hey')))];
+    vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
+        if (init?.method !== 'POST') {
+            return Promise.resolve(answer(page([])));
+        }
+        keys.push((init.body as FormData).get('send_key') as string | null);
+        return answers.shift()!();
+    });
+    const once = { ...endpoints, sendsOnce: true };
+    const { result } = renderHook(() => useChatStream(once, page([row(1, 0)])));
+    const picture = new File(['a'], 'a.png', { type: 'image/png' });
+    const send = (body: string) => act(() => result.current.send(body, [picture]).catch(() => null));
+
+    for (const body of ['hi', 'hi', 'hi', 'hi', 'hi', 'hey']) {
+        await send(body);
+    }
+
+    expect(keys[0]).toMatch(/^[0-9a-f]{32}$/);
+    // Lost, failed, then written: one message.
+    expect(keys.slice(1, 3)).toEqual([keys[0], keys[0]]);
+    // The same words again once that is written, and others after a lost answer.
+    expect(new Set(keys.slice(2)).size).toBe(4);
+});
+
+test('one deleted since it was written ends the sending and shows nothing', async () => {
+    const net = wire();
+    const once = { ...endpoints, sendsOnce: true };
+    const { result } = renderHook(() => useChatStream(once, page([row(1, 0)])));
+
+    let sent!: Promise<number | null>;
+    act(() => {
+        sent = result.current.send('hi');
+    });
+    await net.settle(0, new Response(null, { status: 204 }));
+
+    expect(await sent).toBeNull();
+    expect(bodies(result)).toEqual(['m1']);
+});
+
 test('a message sent from history is folded under the newest page', async () => {
     const net = wire();
     const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)])));
@@ -449,7 +490,7 @@ test('a message sent from history is folded under the newest page', async () => 
     await net.settle(0, answer(page([row(5, 4)], true, true)));
     await opened;
 
-    let sent!: Promise<number>;
+    let sent!: Promise<number | null>;
     act(() => {
         sent = result.current.send('hi');
     });
@@ -473,7 +514,7 @@ test('when the newest page cannot be re-read after a send from history, the list
     await net.settle(0, answer(page([row(5, 4)], true, true)));
     await opened;
 
-    let sent!: Promise<number>;
+    let sent!: Promise<number | null>;
     act(() => {
         sent = result.current.send('hi');
     });
@@ -563,7 +604,7 @@ test("a reaction on the reader's own new message outlives the read that was alre
     const mine = { ...row(3, 2, 'mine'), reactions: [] };
     const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)]), reactions));
 
-    let sent!: Promise<number>;
+    let sent!: Promise<number | null>;
     act(() => {
         sent = result.current.send('mine');
     });

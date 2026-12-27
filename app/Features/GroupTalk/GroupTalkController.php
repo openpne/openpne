@@ -39,6 +39,7 @@ use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
 use App\Models\Group;
 use App\Models\GroupMessage;
+use App\Models\GroupMessageSend;
 use App\Models\Member;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
@@ -46,6 +47,7 @@ use App\Support\Feature;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -127,6 +129,18 @@ class GroupTalkController extends Controller
             'loadMoreUrl' => $olderCursor === null ? null : route('group.talk.rows', ['group' => $group, 'before' => $olderCursor]),
             'pollUrl' => $isHead ? $this->pollUrl($group, $messages->first()) : null,
         ]);
+    }
+
+    /** 204 for one deleted since, or of a group the author may no longer read: written, and nothing to show. */
+    private function alreadyWritten(GroupMessageSend $send, Member $viewer, ReplyReferences $replies): JsonResponse|Response
+    {
+        $message = $send->message;
+        if ($message === null || ! GroupTalkAccess::canView($message->group, $viewer)) {
+            return response()->noContent();
+        }
+        $reactions = app(ReactionAggregates::class)($viewer, GroupMessage::class, [$message->getKey()]);
+
+        return response()->json(GroupMessageSerializer::message($message, GroupTalkPermissions::for($message->group, $viewer), $reactions[$message->getKey()] ?? [], $replies->of($message->group, $message)));
     }
 
     private function modernScreen(Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, ?string $day, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards): InertiaResponse
@@ -339,9 +353,14 @@ class GroupTalkController extends Controller
         ]);
     }
 
-    public function store(StoreGroupMessageRequest $request, Group $group, CreateGroupMessage $action, ReplyReferences $replies): JsonResponse|RedirectResponse
+    public function store(StoreGroupMessageRequest $request, Group $group, CreateGroupMessage $action, ReplyReferences $replies): JsonResponse|RedirectResponse|Response
     {
         $viewer = $this->viewer();
+        $sendKey = $request->validated('send_key');
+        // Ahead of the gate: whether it was written is answered to its author wherever they stand now.
+        if ($sendKey !== null && ($written = GroupMessageSend::named($viewer, $sendKey)) !== null) {
+            return $this->alreadyWritten($written, $viewer, $replies);
+        }
         // Gated before the reply id is resolved: the resolve's 422 would otherwise be an existence
         // oracle over a group the viewer may not post to.
         abort_unless(GroupTalkAccess::canPost($group, $viewer), 404);
@@ -351,10 +370,15 @@ class GroupTalkController extends Controller
 
         try {
             $message = $picture === null
-                ? $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->pollDraft() === null ? $request->sticker() : null, poll: $request->pollDraft())
-                : $action($viewer, $group, $picture->name, inReplyTo: $inReplyTo, sticker: $picture);
+                ? $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->pollDraft() === null ? $request->sticker() : null, poll: $request->pollDraft(), sendKey: $sendKey)
+                : $action($viewer, $group, $picture->name, inReplyTo: $inReplyTo, sticker: $picture, sendKey: $sendKey);
         } catch (GroupTalkActionException) {
             abort(404);
+        } catch (UniqueConstraintViolationException $e) {
+            // The same message, sent twice at once: the other request wrote it.
+            $written = $sendKey === null ? null : GroupMessageSend::named($viewer, $sendKey);
+
+            return $written === null ? throw $e : $this->alreadyWritten($written, $viewer, $replies);
         }
 
         // The Classic form: back to the head of the conversation, where the message now leads.

@@ -259,6 +259,7 @@ final class AiReach
         // The form of a reply, whose sticker an edit does not read.
         'timeline.update' => ['sticker' => WithoutAi::PartOfAnother],
         'group.topics.store' => ['talk_from' => 'first_talk_message_id', 'talk_to' => 'last_talk_message_id'],
+        'group.talk.store' => ['send_key' => WithoutAi::PartOfAnother],
         'group.topics.update' => ['format' => WithoutAi::PartOfAnother],
         'group.events.update' => ['format' => WithoutAi::PartOfAnother],
     ];
