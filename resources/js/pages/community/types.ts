@@ -113,6 +113,8 @@ export interface TopicDetail extends CarriesCards {
     createdAt: string;
     editedAt: string | null; // set by a name or body edit
     reactions: ReactionChip[];
+    /** Where in the group's talk it was made from. */
+    talk: { messageId: number; at: string } | null;
 }
 
 export interface TopicComment extends MaybeSticker {
@@ -154,6 +156,9 @@ export interface TopicThread {
 export type EventComment = TopicComment;
 export type EventThread = TopicThread;
 
+/** What the viewer has in an event of a list. */
+export type OwnPart = 'in' | 'waiting';
+
 export interface EventSummary {
     id: number;
     name: string;
@@ -163,6 +168,7 @@ export interface EventSummary {
     bumpedAt: string; // ISO 8601: the last comment's instant, or the post's when there is none
     openDate: string; // Y-m-d civil date, no instant — format with civilDate, never as an instant
     openTime: string | null; // H:i on the site's clock
+    part: OwnPart | null;
 }
 
 export interface EventDetail extends CarriesCards {
@@ -185,7 +191,24 @@ export interface EventDetail extends CarriesCards {
     participantCount: number;
 }
 
+/** A job or a time of an event, with a capacity of its own. */
+export interface EventSlot {
+    id: number;
+    name: string;
+    capacity: number | null;
+    participantCount: number;
+    waitingCount: number;
+}
+
+/** Those the organizer signed up, who have no account. `people` is null for who may not see their names. */
+export interface NonMembers {
+    count: number;
+    people: { id: number; name: string; slotId: number | null }[] | null;
+}
+
 export interface EventParticipant {
+    /** Null where the event has no slots, and for who has not chosen one. */
+    slotId: number | null;
     id: number;
     name: string;
     imageUrl: string | null;

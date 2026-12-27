@@ -16,6 +16,7 @@ use App\Features\Home\Data\HydratedIssue;
 use App\Features\Home\Data\HydratedItem;
 use App\Features\Home\Data\TalkStretch;
 use App\Features\Home\HomeIssueSection;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Timeline\Serializers\TimelinePostSerializer;
 use App\Files\FileOwners;
@@ -33,6 +34,7 @@ use App\Support\ChatPreview;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * The issue page's payload: a story travels as a headline, a dek and a picture — never a body, no
@@ -338,6 +340,12 @@ final class HomeIssueSerializer
         ];
     }
 
+    /** One story outside an issue, in the same shape ({@see YearReview}). */
+    public static function storyOf(HydratedItem $hydrated): array
+    {
+        return self::story($hydrated);
+    }
+
     private static function story(HydratedItem $hydrated): array
     {
         $source = $hydrated->source;
@@ -388,7 +396,7 @@ final class HomeIssueSerializer
      */
     private static function postLines(TimelinePost $post): array
     {
-        $lead = trim(self::firstLine($post->body));
+        $lead = Str::trim(self::firstLine($post->body));
         $rest = self::dek(self::afterFirstLine($post->body), BodyFormat::Plain);
 
         return $lead === '' ? [$rest, ''] : [$lead, $rest];

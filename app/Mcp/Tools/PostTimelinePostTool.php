@@ -70,19 +70,13 @@ class PostTimelinePostTool extends TimelineTool
         ]]);
     }
 
-    /**
-     * Without the web-public tier: opening a post to people outside the site stays a choice made on its screen.
-     *
-     * @return array<string, Visibility>
-     */
+    /** @return array<string, Visibility> */
     private static function offeredBySlug(): array
     {
         $offered = [];
 
         foreach (TimelineVisibility::options() as $tier) {
-            if ($tier !== Visibility::Open) {
-                $offered[$tier->slug()] = $tier;
-            }
+            $offered[$tier->slug()] = $tier;
         }
 
         return $offered;

@@ -14,6 +14,15 @@ streams through the app, so an install never needs `storage:link` and the storag
 anywhere `LARAVEL_STORAGE_PATH` points, and the image fast path, which `public/index.php` answers
 before the autoloader, finds its files under the same `LARAVEL_STORAGE_PATH`.
 
+**A `storage/` that outlives a release keeps the views that release compiled**, in `framework/views`. The name of
+most of them comes from the path of their source, so a release at another path makes its own. That of a
+dynamic component comes from its content alone, and the next release then runs what the last one compiled: where
+that names a class of a package that is gone, the page answers 500. So the update empties the directory with
+`view:clear` and reloads PHP-FPM, since OPcache goes on running the old file until it looks at its time again
+(`opcache.revalidate_freq`). Or `VIEW_COMPILED_PATH` names another directory for each release, within the site's own
+storage, in the environment of the web server and of `artisan` alike. The views then need no reload, and the old
+directory is removed with the old release.
+
 ## Migrations and maintenance mode
 
 A migration that drops a column the old code still writes, or adds a NOT NULL column the new code
@@ -21,10 +30,51 @@ needs, runs with the site in maintenance mode (`php artisan down`): neither vers
 run against the other's table ([group-boards.md](group-boards.md#the-board-key-is-bumped_at) is
 one).
 
+A migration can be run again after it was cut off at any point, by a shared host's time limit for one: until it is
+through, every request answers 503. MySQL and MariaDB commit each statement by itself, and finish a long
+`ALTER TABLE` after the client is gone, so a run started again at once can fail until that is over. So
+each step looks first whether it is done: `Schema::hasColumn()` before a column, `Schema::hasIndex()` before an
+index, each in a `Schema::table()` of its own, and `Schema::dropIfExists()` before a new table.
+`InterruptedMigrationTest` cuts each migration that is not released yet after each of its statements, the last
+included, and runs it again. What a migration does to rows needs a test of its own.
+
+On SQLite a Blueprint outside a transaction is one transaction (`App\Database\SQLiteSchemaBuilder`), so a
+rebuild that is cut off leaves the table as it was.
+
+### Updating an open site
+
+`docs/updating.md` takes the site down for every update. `php artisan openpne:migrate-before-switch`, run from the
+new release's directory while the last release still serves the site, is the first half of an update that does not:
+
+1. `openpne:migrate-before-switch` runs every migration without a mark: most add a table, a column or an index.
+   `--check` only says whether the update can be made this way. Where the SQLite database is inside the site's
+   directory, the new release's has none, so `DB_DATABASE` names the live file for the command.
+2. The new release takes the old one's place, and the last requests and queue workers of the old one end.
+3. `migrate --force` runs the rest.
+
+A site that runs only `migrate` gets every migration at once, in the order of their names. Two marks on the
+migration's class say what cannot run in step 1:
+
+- `App\Database\RunsAfterTheSwitch`: for step 3. The new release has to run while it is still to come.
+  - It takes away what the last release uses. A migration that moves values and then drops their column becomes two:
+    one that adds and copies, and a marked one that copies again what the old code wrote meanwhile, then drops. What
+    the old code took back in between cannot be told from what the new code chose. Where that matters, use the
+    other mark.
+  - It has the code do stored work again, as one that clears `link_card_synced_at` does
+    ([link-cards.md](link-cards.md)). Before the switch the old code would do that work its own way and record it as done.
+- `App\Database\NeedsTheSiteDown`: neither release can run across it, as with the move to UTC. The command then
+  names it and changes nothing.
+
+A missing mark of the first kind shows in the last release's own tests, run with the new migrations but the marked ones,
+and a new release that cannot wait for step 3 shows in its own, run without the marked ones. The second kind shows in no
+test. A site that skips releases runs the unmarked migrations of all of them first, so a marked one can come after a
+later one without a mark: `MigrationOrderTest` holds that both orders end in the same schema.
+
 ## OAuth signing keys
 
 An AI client that signs in rather than pasting a token ([mcp.md](mcp.md), "Signing in from a
-client") needs the site to hold an RSA pair. `php artisan passport:keys` writes
+client") needs the site to hold an RSA pair. `openpne:install`, and `openpne:setup` through it, makes one where there is none,
+and goes on without where it cannot; `openpne:check` warns of a site without. `php artisan passport:keys` writes
 `storage/oauth-private.key` and `storage/oauth-public.key` (so `LARAVEL_STORAGE_PATH` relocates
 them with the rest); `PASSPORT_PRIVATE_KEY` and `PASSPORT_PUBLIC_KEY` carry the same pair in the
 environment instead. The command is OpenPNE's own (`App\Console\Commands\PassportKeysCommand`): Passport's
@@ -162,6 +212,14 @@ how the web server sends them decides how long that visit takes. Three things ar
 and `mod_setenvif` are loaded, and nothing where they are not. Any other server (nginx, Caddy) needs
 the same three rules in its own configuration.
 
+A build also puts a brotli copy beside each script and stylesheet there
+([`brotliCopies()`](../../resources/js/build/brotli-copies.ts)), `app-….js.br` beside `app-….js`, about 14%
+smaller than what gzip makes of it at level 6. The `.htaccess` answers with the copy where the browser takes brotli,
+which browsers do over HTTPS alone, and `mod_rewrite`, `mod_mime` and `mod_headers` are loaded. LiteSpeed reads the same file and is left
+out by its name, as it may pass over the rule that labels the copy, and the scripts would then not run. nginx sends the copies
+with `brotli_static on;`, from a module of its own ([installing.md](../installing.md)). A server that knows nothing of
+them goes on with the plain files.
+
 The scripts and stylesheets the Classic screens load from elsewhere under `public/` keep their paths
 and are linked with a `?v=` digest of the file's bytes keyed with the application key
 (`versioned_asset()`). A file whose bytes are new has a URL no cache has seen, so a page from a new
@@ -183,8 +241,15 @@ digest from the settings cache. Saving the CSS, `OPENPNE_OPERATOR_RAW_HTML` and 
 once; a release that changes how the CSS is filtered does within the hour that cache lives.
 
 The shipped rules leave responses from `index.php` alone. Compressing a page that carries a CSRF
-token next to reflected input is the BREACH side channel, so whether to compress dynamic responses
-is the operator's decision.
+token, or anything else private, next to reflected input is the BREACH side channel, so whether to
+compress dynamic responses is the operator's decision. Two things to know when making it:
+
+- **Compress only what the site's own pages or the member asked for**: a request whose `Sec-Fetch-Site`
+  is `same-origin` or `none`. The side channel needs another site to make the browser send the request,
+  and such a request says `cross-site` or `same-site`. Leave one without the header uncompressed too.
+- **A CDN or proxy in front may compress what the server did not.** `no-transform` in `Cache-Control`
+  asks it not to; add it to the answers left uncompressed, keeping the directives the application sent.
+  Not every proxy heeds it, so look at the `Content-Encoding` a browser receives.
 
 ## Apache .htaccess files
 
@@ -237,8 +302,26 @@ the content of `.env`, the time or size of a file in `config/`, `routes/`, `boot
 `app/Listeners/`, the list of admin screens in `AdminApp`, the packages, the OAuth keys, the release or the site's path changed since. The site then runs without them, a little
 slower, until `optimize` is run again.
 
-- What to compare with is in `bootstrap/cache/openpne-stamp`, written by `optimize`, `config:cache`, `route:cache` and
+- What to compare with is in `openpne-stamp` beside the settings, in `bootstrap/cache` unless moved, written by `optimize`, `config:cache`, `route:cache` and
   `event:cache`. Caches without one are left alone, as they are where there is no `.env` to read.
+- **Several sites that share one checkout** need files of their own: give every site its own `APP_CONFIG_CACHE`,
+  `APP_ROUTES_CACHE` and `APP_EVENTS_CACHE` in the environment of the process, for the web server and for `artisan` alike. In
+  `.env` they come too late to be watched. The stamp is written beside the settings and covers the three, so a change to one
+  site drops that site's files and no other's.
+- **OPcache is one memory for every pool under one PHP-FPM master**, and it keeps a settings file, `APP_KEY` and the
+  database password in it, like any other. It answers from there without asking who may read the file, so the file's mode
+  and `open_basedir` do not keep one site's settings from another's PHP. Where sites must not reach each other, keep no
+  settings file, or name the files in `opcache.blacklist_filename`, which costs reading them at each request.
+  `opcache.validate_permission=1` alone leaves the values in the shared memory.
+- **Such sites may read one file of routes and one of listeners** instead, which hold no secret, give most of what
+  `optimize` saves and spare OPcache about 1 MB a site, where these come with a release that is replaced whole. Nothing
+  then watches them: make them with the release, by `route:cache` and `event:cache` under the same `APP_ENV`, in a folder no
+  site's account can write to. Point `APP_CONFIG_CACHE` outside the release for those two commands, so that no stamp stays
+  where the sites look for theirs. A site with OAuth keys has more routes and needs a file made with keys. No site then
+  runs `optimize`, which would try to write all three.
+- **Compiled views stay in each site's own storage**, where they are by default. In a folder that several sites write to, the
+  PHP of one could put code into the pages of all. A folder made by `view:cache` and closed to writing is not enough
+  either: Classic's gadgets, among others, compile views of their own when first shown, and the page answers 500.
 - A setting that comes from the environment of the web server and not from `.env` is not noticed, and a command line with
   another environment caches its own.
 - Where PHP runs as an account that cannot write to `bootstrap/cache`, or OPcache never looks at the files again
@@ -255,6 +338,11 @@ but do not depend on it: the first signed-in request of each site day runs the s
 response (`TickHousekeeping`, one cache lock per day), and the first of each hour removes old
 notifications for at most five seconds, until it has reached the end of the table that day. Nor does
 the daily home issue ([home-issues.md](home-issues.md#publish-on-read)).
+
+One sweep has no scheduled task and runs on that first request of the day alone, with cron or without: the rows
+of the database cache store, where it is the site's default store, that expired more than a day ago ([`PruneExpiredCache`](../../app/Support/PruneExpiredCache.php)).
+The store itself drops one only when its key is asked for again, which never happens to a rate limit counted
+for an address that does not return.
 
 Every task is due at a minute that is a multiple of five (`ScheduleTimesTest`), so cron every five
 minutes, the line `openpne:setup` prints, reaches each one.
@@ -286,8 +374,7 @@ where the engine would not:
   ([changing-database-engine.md](../changing-database-engine.md#copying-the-database)).
 - On SQLite, Laravel rebuilds a table to apply `change()`, an added or dropped foreign key, a
   primary key change, or (before SQLite 3.35) `dropColumn()`, and the rebuild resets the mark to
-  the highest id left. `App\Database\SQLiteConnection` restores it after each schema Blueprint,
-  failed ones included, so an insert later in the same migration does not reuse an id. Only a
+  the highest id left. `App\Database\SQLiteSchemaBuilder` restores it after each schema Blueprint, so an insert later in the same migration does not reuse an id. Only a
   rebuild inside one Blueprint is covered: a migration that rebuilds a table across several
   (creating a copy, copying the rows, dropping the original, renaming the copy) or in raw SQL
   restores the mark itself.
@@ -300,8 +387,7 @@ restore, which is one reason an update runs in maintenance mode ([updating.md](.
 ## Triggers
 
 On SQLite some rules that MySQL holds as a `CHECK` are triggers, and the rebuild above drops the
-table's triggers. `App\Database\SQLiteSchemaBuilder` puts them back after the Blueprint, failed ones
-included, as long as the table is there. Before the first statement it refuses two kinds of rebuild:
+table's triggers. `App\Database\SQLiteSchemaBuilder` puts them back after the Blueprint, as long as the table is there. Before the first statement it refuses two kinds of rebuild:
 
 - **Inside a transaction with foreign keys on**, of a table that another one, or the table itself, refers to. SQLite ignores the
   pragma that turns them off there, so the rebuild's `DROP TABLE` would delete or clear the referring
@@ -348,13 +434,14 @@ runs an artisan command in-process drops the jobs queued before it, and `max_exe
 the deferred work with the request: a timeout there is fatal and takes the remaining jobs with it.
 
 **What waits for another server is stored and done by one PHP process at a time**
-([`StoredDeliveries`](../../app/Queue/StoredDeliveries.php)): mails and pushes by one, link cards by one of their own.
+([`StoredDeliveries`](../../app/Queue/StoredDeliveries.php)): mails and pushes by one, link cards and [calls of AI accounts](ai-calls.md) each by one of their own.
 Done by each request itself, it held a process for as long as the other server took. On a host with five of them a mail
 server that did not answer stopped the whole site for a minute at the fifth comment, and 2,000 mails at 0.15 s about a
 post held one for five minutes. Now a request puts them into the `jobs` table, and the process that gets a lock sends what is
 there until nothing is left, while whoever finds the lock taken leaves its own to that one. A mail or push to one member goes first,
 then the pushes of broadcasts, then their mails.
-A process with both kinds stored fetches the link cards first.
+A process with several kinds stored sends the mails and pushes to one member first, then the calls of AI accounts, the link cards, and what
+broadcasts stored.
 
 A job that announces to an audience ([`Broadcast`](../../app/Queue/Broadcast.php)) runs behind the request's other jobs and
 writes the rows of the notification page before it stores anything, in about a second for 2,000 members. A thousand
@@ -369,9 +456,9 @@ mails still take as long as they take: they arrive one after the other.
 - The queues have names of their own, `deferred-1-single`, `deferred-2-push`, `deferred-3-mail` and
   `deferred-link-card`: what an earlier `database` setting left in `default` is not sent months later. A site that moves
   to a worker with deliveries still waiting has it take them with
-  `queue:work --queue=default,deferred-1-single,deferred-2-push,deferred-3-mail,deferred-link-card`.
+  `queue:work --queue=default,deferred-ai-call,deferred-1-single,deferred-2-push,deferred-3-mail,deferred-link-card`.
 
-A delayed job runs at once on `deferred` as on `sync`, so only a worker waits a delay. `sync` itself
+A delayed job runs at once on `deferred`, a notification's too, as on `sync`, so only a worker waits a delay. `sync` itself
 — every job inside the request, a failing job failing the request — is kept for tests. A host with
 cron but no worker keeps the delays by running `php artisan queue:work --stop-when-empty` from cron
 instead.
@@ -404,6 +491,24 @@ Where `openpne-data/` exists beside the release
 ([`SiteLayout`](../../app/SiteCheck/SiteLayout.php)), the check takes it for a directory that must
 stay unserved even where a host serves the release's parent, and requires it closed to other users
 with the release's top `.htaccess` in it.
+
+### Report for an AI
+
+`php artisan openpne:report` prints what someone who helps with the site needs, to be pasted to an AI by an operator who does not
+want it to see the members' data: versions, drivers, the settings that differ from the standard, the lines of the check, and the
+errors of the last week. *System → Report for an AI* in the admin panel shows the same without what needs a program, a file's mode or the web.
+[`SiteReport`](../../app/SiteReport/SiteReport.php) builds it. Everything is left out unless something decided to show it:
+
+- **A line of the check** keeps its words, and each of its values is shown as [`Shown::PLACEHOLDERS`](../../app/SiteReport/Shown.php) says:
+  an address and a host name never, a path by its place in the site, the words of a server or library by their error number
+  alone. A placeholder without an entry is left out, and `SiteReportTest` fails for it. `openpne:check` itself prints all of these.
+- **A setting** shows the value of a switch, a number or a choice, and of a text only that there is one.
+- **An error** ([`LoggedErrors`](../../app/SiteReport/LoggedErrors.php)) is its class, its number, and the lines of the site's own code it
+  passed. Its message is not read into the report: a failed query quotes what a member wrote. As such a text can also imitate a line of the log, a class is shown
+  only if the code has it, looked up without loading it, and a file only if it is there. The log of security events is not opened.
+- **A word of `.env`** is shown only if the software knows it: a host or a password can stand on the wrong line.
+- **A site that does not start**: Laravel would print the value that is wrong. `artisan` asks [`FailedStart`](../../app/SiteReport/FailedStart.php)
+  first, which starts the application itself and answers with the name set by the broken line of `.env`, or the error's class and place.
 
 ### Test mail
 

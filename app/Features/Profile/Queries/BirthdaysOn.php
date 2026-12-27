@@ -38,6 +38,9 @@ final class BirthdaysOn
             ->where(fn (Builder $q) => $this->fallsOn($q, $day));
         $this->shownToEveryMember($query, $field);
         BlockLookup::excludeOwnersBlockingViewer($query, $viewer, 'member_profiles.member_id');
+        $query->whereNotExists(DB::table('members')
+            ->whereColumn('members.id', 'member_profiles.member_id')
+            ->where('members.is_login_rejected', true));
 
         // Friends first, so that a cut falls on the members the viewer is least likely to know.
         $ids = $query

@@ -9,16 +9,23 @@ use App\Features\Polls\PollDraft;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
+use App\Mcp\Tools\AddCalendarEntryTool;
 use App\Mcp\Tools\AddReactionTool;
 use App\Mcp\Tools\AddTalkReactionTool;
+use App\Mcp\Tools\DeleteCalendarEntryTool;
+use App\Mcp\Tools\EditCalendarEntryTool;
 use App\Mcp\Tools\EditEventTool;
 use App\Mcp\Tools\EditPostTool;
+use App\Mcp\Tools\ListCalendarEntriesTool;
 use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
 use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\ListGroupsTool;
+use App\Mcp\Tools\ListMemberDiariesTool;
+use App\Mcp\Tools\ListMembersTool;
 use App\Mcp\Tools\ListNotificationsTool;
+use App\Mcp\Tools\ListPollsTool;
 use App\Mcp\Tools\ListProposalsTool;
 use App\Mcp\Tools\ListSettingsTool;
 use App\Mcp\Tools\ListStickersTool;
@@ -32,18 +39,22 @@ use App\Mcp\Tools\PostCommentTool;
 use App\Mcp\Tools\PostDiaryCommentTool;
 use App\Mcp\Tools\PostDiaryTool;
 use App\Mcp\Tools\PostEventTool;
+use App\Mcp\Tools\PostPollTool;
 use App\Mcp\Tools\PostTalkMessageTool;
 use App\Mcp\Tools\PostTimelinePostTool;
 use App\Mcp\Tools\PostTopicTool;
 use App\Mcp\Tools\ProposePostDeletionTool;
 use App\Mcp\Tools\ProposeSettingChangeTool;
 use App\Mcp\Tools\ProposeStoppingLoginTool;
+use App\Mcp\Tools\ReadCalendarEntryTool;
 use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
 use App\Mcp\Tools\ReadDirectMessageImagesTool;
 use App\Mcp\Tools\ReadDirectMessagesTool;
 use App\Mcp\Tools\ReadEventImagesTool;
 use App\Mcp\Tools\ReadEventTool;
+use App\Mcp\Tools\ReadFrontPageTool;
+use App\Mcp\Tools\ReadGroupTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
 use App\Mcp\Tools\ReadPollTool;
 use App\Mcp\Tools\ReadPostSourceTool;
@@ -58,12 +69,15 @@ use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SearchTool;
 use App\Mcp\Tools\SendDirectMessageTool;
 use App\Mcp\Tools\SendStickerTool;
+use App\Mcp\Tools\SetEventNonMemberTool;
 use App\Mcp\Tools\SetEventParticipationTool;
+use App\Mcp\Tools\SkipCalendarDayTool;
 use App\Mcp\Tools\VoteInPollTool;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
+use App\Models\GroupCalendarEntry;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupMember;
@@ -83,6 +97,7 @@ class ToolDeclarationTest extends McpTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['openpne.throttle.mcp' => 0]);
 
         foreach ([Feature::DirectMessage, Feature::Reactions, Feature::Polls, Feature::GroupEvent] as $feature) {
             $this->setSnsSetting($feature->settingKey(), true);
@@ -163,6 +178,26 @@ class ToolDeclarationTest extends McpTestCase
             collect(self::BEFORE_MEMBER)->concat($since->reject(fn (McpTool $tool): bool => $tool->writes())->keys())->sort()->values()->all(),
             $offered(McpAbilities::granted(readOnly: true)),
         );
+    }
+
+    /** A tool added here gives an AI that was let see no post whatever it answers. */
+    private const WITH_SETTINGS_ONLY = ['list-proposals', 'list-settings', 'propose-setting-change'];
+
+    public function test_a_token_for_the_settings_alone_is_offered_nothing_else(): void
+    {
+        $this->assertSame(self::WITH_SETTINGS_ONLY, collect($this->tools())->filter(fn (McpTool $tool): bool => $tool->withSettingsOnly())->keys()->sort()->values()->all());
+
+        $aiAccount = Member::factory()->aiAccount()->create();
+        // Every leave there is, and what an account has of its own.
+        $aiAccount->forceFill(['proposes_since' => now(), 'proposes_settings_since' => now()])->save();
+        $token = ['Authorization' => 'Bearer '.$this->token($aiAccount, McpAbilities::settingsOnly())];
+
+        $this->assertSame(self::WITH_SETTINGS_ONLY, collect($this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], $token)->assertOk()->json('result.tools'))->pluck('name')->sort()->values()->all());
+        foreach (array_diff(array_keys($this->tools()), self::WITH_SETTINGS_ONLY) as $name) {
+            $this->freshRequestState();
+            $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => []]], $token)
+                ->assertJsonPath('error.message', "Tool [{$name}] not found.");
+        }
     }
 
     public function test_an_ai_account_is_not_offered_what_only_a_person_answers_for(): void
@@ -286,13 +321,15 @@ class ToolDeclarationTest extends McpTestCase
 
         $mine = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'member_id' => $me->getKey(), 'open_date' => today()->addWeek()]);
         $own = $this->say($group, $me, 'Mine');
+        $weekly = fn (): GroupCalendarEntry => GroupCalendarEntry::factory()->create(['group_id' => $group->getKey(), 'start_date' => '2026-05-05', 'end_date' => '2026-05-05', 'repeats' => 'week']);
+        [$entry, $doomed] = [$weekly(), $weekly()];
 
         $proposer = Member::factory()->aiAccount()->create();
         $proposer->forceFill(['proposes_since' => now(), 'proposes_settings_since' => now()])->save();
 
         foreach ($this->cases() as $class => $arguments) {
             Sanctum::actingAs(in_array(app($class)->name(), self::PROPOSING, true) ? $proposer : $me, McpAbilities::granted(readOnly: false));
-            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm', 'own', 'mine')))
+            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm', 'own', 'mine', 'entry', 'doomed')))
                 ->assertHasNoErrors();
         }
     }
@@ -316,6 +353,7 @@ class ToolDeclarationTest extends McpTestCase
             ReadDirectMessageImagesTool::class => fn (array $f): array => ['member_id' => $f['other']->getKey(), 'message_id' => $f['dm']->getKey()],
             SendDirectMessageTool::class => fn (array $f): array => ['member_id' => $f['other']->getKey(), 'body' => 'Reply'],
             ListDiariesTool::class => fn (array $f): array => [],
+            ListMemberDiariesTool::class => fn (array $f): array => [],
             ReadDiaryTool::class => fn (array $f): array => ['diary_id' => $f['diary']->getKey()],
             ReadDiaryImagesTool::class => fn (array $f): array => ['diary_id' => $f['diary']->getKey()],
             ListDiaryCommentsTool::class => fn (array $f): array => [],
@@ -330,8 +368,12 @@ class ToolDeclarationTest extends McpTestCase
             ListTopicCommentsTool::class => fn (array $f): array => [],
             ListEventsTool::class => fn (array $f): array => [],
             ListGroupsTool::class => fn (array $f): array => [],
+            ReadFrontPageTool::class => fn (array $f): array => [],
+            ReadGroupTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey()],
+            ListMembersTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey()],
             ReadEventTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey()],
             ReadEventImagesTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey()],
+            ListPollsTool::class => fn (array $f): array => [],
             ReadPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey()],
             ReadMemberProfileTool::class => fn (array $f): array => [],
             AddReactionTool::class => fn (array $f): array => [...$topic($f), 'emoji' => $emoji],
@@ -344,7 +386,15 @@ class ToolDeclarationTest extends McpTestCase
             PostTopicTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Title', 'body' => 'Body'],
             PostEventTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Title', 'body' => 'Body', 'date' => today()->addWeek()->format('Y-m-d'), 'place' => 'Hall'],
             EditEventTool::class => fn (array $f): array => ['event_id' => $f['mine']->getKey(), 'place' => 'Hall'],
+            SetEventNonMemberTool::class => fn (array $f): array => ['event_id' => $f['mine']->getKey(), 'name' => 'Toshi', 'participating' => true],
             SetEventParticipationTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey(), 'participating' => true],
+            ListCalendarEntriesTool::class => fn (array $f): array => ['from' => '2026-05-01'],
+            ReadCalendarEntryTool::class => fn (array $f): array => ['entry_id' => $f['entry']->getKey()],
+            AddCalendarEntryTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'title' => 'Practice', 'date' => '2026-05-12'],
+            EditCalendarEntryTool::class => fn (array $f): array => ['entry_id' => $f['entry']->getKey(), 'place' => 'Hall'],
+            SkipCalendarDayTool::class => fn (array $f): array => ['entry_id' => $f['entry']->getKey(), 'day' => '2026-05-12'],
+            DeleteCalendarEntryTool::class => fn (array $f): array => ['entry_id' => $f['doomed']->getKey()],
+            PostPollTool::class => fn (array $f): array => ['to' => 'talk-room', 'to_id' => $f['group']->getKey(), 'question' => 'Go on?', 'options' => ['Yes', 'No']],
             VoteInPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey(), 'option_id' => $f['poll']->options->first()->getKey()],
             SearchTool::class => fn (array $f): array => ['kind' => 'timeline', 'keyword' => 'e'],
             ListNotificationsTool::class => fn (array $f): array => [],

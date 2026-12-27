@@ -8,6 +8,7 @@ use App\Support\Database\SearchCollation;
 use App\Support\Feature;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 
 /**
  * The first of the two gates a message passes: it restates `DirectMessageAccess::canSend` as a
@@ -21,7 +22,7 @@ class RecipientCandidates
     /** @return Collection<int, Member> */
     public function __invoke(Member $viewer, string $q): Collection
     {
-        $term = trim($q);
+        $term = Str::trim($q);
 
         $friends = $this->friends($viewer, $term);
 

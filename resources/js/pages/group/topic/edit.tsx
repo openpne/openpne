@@ -1,4 +1,4 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 import { BodyField } from '@/components/compose/body-field';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
@@ -6,18 +6,22 @@ import { initialComposeFormat, type ComposeEditorPreference, type RecordFormat }
 import { CurrentImagesField } from '@/components/current-images-field';
 import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
+import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
 import type { PageProps } from '@/types';
+import { KeptAttachments, useKeptFiles } from '@/pages/group/talk/keep/kept-attachments';
+import { KeptNote } from '@/pages/group/talk/keep/kept-note';
+import { useKept } from '@/pages/group/talk/keep/use-kept';
 import type { CommunitySummary, TopicDetail } from '@/pages/community/types';
 
 interface EditProps extends PageProps {
@@ -28,19 +32,23 @@ interface EditProps extends PageProps {
 
 export default function GroupTopicEdit() {
     const t = useT();
-    const { group, topic, composeEditor } = usePage<EditProps>().props;
+    const { group, topic, composeEditor, enabledFeatures } = usePage<EditProps>().props;
     const isEdit = topic !== null;
     // op3 is a migration-only format with no author-facing editor: initialComposeFormat returns
     // undefined so `format` is omitted from the form, and the update preserves the stored format.
     const recordFormat = topic?.format as RecordFormat | undefined;
     const format = initialComposeFormat(composeEditor, recordFormat);
 
+    const { kept, body: keptBody } = useKept('topic', format, isEdit ? null : group.id);
+    const keptFiles = useKeptFiles(kept);
+
     const form = useForm({
         name: topic?.name ?? '',
-        body: topic?.body ?? '',
+        body: topic?.body ?? keptBody,
         images: [] as File[],
         poll: null as PollDraft | null,
         remove_images: [] as number[],
+        ...(kept === null ? {} : { talk_from: kept.fromId, talk_to: kept.toId }),
         ...(format === undefined ? {} : { format }),
     });
     useUnsavedGuard(isEdit ? form.isDirty : form.data.name !== '' || form.data.body !== '' || form.data.images.length > 0 || form.data.poll !== null);
@@ -76,6 +84,13 @@ export default function GroupTopicEdit() {
 
             <Panel overflow="visible" variant="sheet">
                 <form id={COMPOSE_FORM_ID} onSubmit={submit} onKeyDown={enterGoesOn} className="space-y-4">
+                    {kept !== null && <KeptNote kept={kept} />}
+                    {!isEdit && kept === null && enabledFeatures.groupTalk && (
+                        <Link href={`/groups/${group.id}/talk?keep=1`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                            <CONTENT_KINDS.talk.icon className="size-4 shrink-0" aria-hidden />
+                            {t('Choose from the talk')}
+                        </Link>
+                    )}
                     <Field label={t('Title')} htmlFor="name" error={form.errors.name}>
                         <Input id="name" type="text" autoFocus={!isEdit && !hasCoarsePointer()} required value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
                     </Field>
@@ -97,7 +112,9 @@ export default function GroupTopicEdit() {
 
                     <CurrentImagesField images={topic?.images ?? []} files={topic?.files ?? []} removedIds={form.data.remove_images} onToggle={toggleRemove} />
 
-                    <ImagesField id="images" label={t('Add attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
+                    {keptFiles.items.length > 0 && <KeptAttachments kept={keptFiles} files={form.data.images} onChange={(files) => form.setData('images', files)} />}
+
+                    <ImagesField shownElsewhere={keptFiles.has} id="images" label={t('Add attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
 
                     {!topic?.poll && <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />}
 

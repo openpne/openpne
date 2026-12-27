@@ -100,7 +100,7 @@ since a waiting notification names the connection it was written on and fails on
 ```console
 $ php artisan down
 $ php artisan queue:work database --stop-when-empty --force --tries=3 \
-    --queue=default,deferred-1-single,deferred-2-push,deferred-3-mail,deferred-link-card
+    --queue=default,deferred-ai-call,deferred-1-single,deferred-2-push,deferred-3-mail,deferred-link-card
 ```
 
 The names after `default` hold what a site without a worker (`QUEUE_CONNECTION=deferred`) still has to send. Without
@@ -108,7 +108,7 @@ The names after `default` hold what a site without a worker (`QUEUE_CONNECTION=d
 run the command again until this shows `[0]` for each name.
 
 ```console
-$ php artisan queue:monitor database:default,database:deferred-1-single,database:deferred-2-push,database:deferred-3-mail,database:deferred-link-card
+$ php artisan queue:monitor database:default,database:deferred-ai-call,database:deferred-1-single,database:deferred-2-push,database:deferred-3-mail,database:deferred-link-card
 ```
 
 Then copy:

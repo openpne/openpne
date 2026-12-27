@@ -29,7 +29,7 @@ describe('each axis renders the class set its call sites used to add by hand', (
         ['a divided label', cn(HEADING.label, 'border-b border-border pb-2'), cn(headingVariants({ variant: 'label', divided: true }))],
         ['the default heading', HEADING.page, cn(headingVariants())],
         ['a display heading', HEADING.display, cn(headingVariants({ variant: 'display' }))],
-        ['a destructive item', cn(ITEM, 'text-destructive focus:bg-destructive/10 focus:text-destructive'), cn(dropdownMenuItemVariants({ variant: 'destructive' }))],
+        ['a destructive item', cn(ITEM, 'text-destructive focus:bg-destructive-tint/10 focus:text-destructive'), cn(dropdownMenuItemVariants({ variant: 'destructive' }))],
         ['the default item', ITEM, cn(dropdownMenuItemVariants())],
     ])('%s', (_name, before, after) => {
         expect(withoutWeight(after)).toEqual(withoutWeight(before));

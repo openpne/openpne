@@ -11,9 +11,12 @@ use App\Features\Polls\Serializers\McpPollSerializer;
 use App\Features\Reactions\Serializers\McpReactionSerializer;
 use App\Features\Stickers\StickerKind;
 use App\Files\PostAttachments;
+use App\Models\GroupCalendarEntry;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageMention;
+use App\Models\GroupTopic;
 use App\Models\Member;
+use App\Support\Feature;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -31,7 +34,7 @@ class McpTalkSerializer
     /**
      * @param  array<int, GroupMessage>  $parents
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions
-     * @return array{id: int, body: string, sticker: string|null, poll: array<string, mixed>|null, authorId: int|null, authorName: string|null, authorIsAi: bool, createdAt: string, editedAt: string|null, cursor: string, hasImages: bool, imageCount: int, fileCount: int, mentions: list<int>, inReplyTo: array{id: int, authorId: int|null}|null, reactions: list<array{emoji: string, count: int, mine: bool, name?: string}>}
+     * @return array{id: int, body: string, sticker: string|null, poll: array<string, mixed>|null, authorId: int|null, authorName: string|null, authorIsAi: bool, createdAt: string, editedAt: string|null, cursor: string, hasImages: bool, imageCount: int, fileCount: int, mentions: list<int>, calendarEntry: array{entryId: int, title: string, day: string}|null, keptTopics: list<array{topicId: int, title: string}>, inReplyTo: array{id: int, authorId: int|null}|null, reactions: list<array{emoji: string, count: int, mine: bool, name?: string}>}
      */
     public static function message(GroupMessage $message, array $parents, Member $viewer, array $reactions = []): array
     {
@@ -56,9 +59,29 @@ class McpTalkSerializer
                 ->map(fn (GroupMessageMention $mention): int => (int) $mention->member_id)
                 ->values()
                 ->all(),
+            'calendarEntry' => self::calendarEntry($message->calendarEntry),
+            'keptTopics' => self::keptTopics($message),
             'inReplyTo' => self::inReplyTo($message, $parents),
             'reactions' => McpReactionSerializer::chips($reactions),
         ];
+    }
+
+    /** @return array{entryId: int, title: string, day: string}|null */
+    private static function calendarEntry(?GroupCalendarEntry $entry): ?array
+    {
+        return $entry === null || ! Feature::GroupCalendar->enabled() ? null : [
+            'entryId' => (int) $entry->getKey(),
+            'title' => $entry->title,
+            'day' => $entry->firstDay() ?? $entry->start_date->format('Y-m-d'),
+        ];
+    }
+
+    /** @return list<array{topicId: int, title: string}> */
+    private static function keptTopics(GroupMessage $message): array
+    {
+        return Feature::GroupTopic->enabled()
+            ? $message->keptTopics->map(fn (GroupTopic $topic): array => ['topicId' => (int) $topic->getKey(), 'title' => $topic->name])->values()->all()
+            : [];
     }
 
     /**
@@ -184,6 +207,15 @@ class McpTalkSerializer
             'imageCount' => $schema->integer()->required(),
             'fileCount' => $schema->integer()->required(),
             'mentions' => $schema->array()->items($schema->integer())->required(),
+            'calendarEntry' => $schema->object([
+                'entryId' => $schema->integer()->required(),
+                'title' => $schema->string()->required(),
+                'day' => $schema->string()->required()->description('The first day it is on.'),
+            ])->nullable()->required()->description('The entry of the group\'s calendar made from this message; null while there is none.'),
+            'keptTopics' => $schema->array()->items($schema->object([
+                'topicId' => $schema->integer()->required(),
+                'title' => $schema->string()->required(),
+            ]))->required()->description('The topics made from a stretch of talk that ends with this message.'),
             'inReplyTo' => $schema->object([
                 'id' => $schema->integer()->required(),
                 'authorId' => $schema->integer()->nullable()->required(),

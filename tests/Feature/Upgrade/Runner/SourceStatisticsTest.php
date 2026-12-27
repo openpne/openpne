@@ -28,7 +28,7 @@ class SourceStatisticsTest extends UpgradeSqlTestCase
         DB::statement('SET FOREIGN_KEY_CHECKS = 1');
 
         DB::statement('ALTER TABLE `member_config` COMMENT = "makes the server read the stored count again"');
-        $estimate = fn (): int => (int) ((array) DB::selectOne('explain select * from `member_config`'))['rows'];
+        $estimate = fn (): int => (int) ((array) DB::selectOne('explain format=traditional select * from `member_config`'))['rows'];
         $this->assertLessThan(100, $estimate());
 
         $this->assertSame(['member_config'], (new SourceStatistics)->refresh('', null, ['member_config', 'member']));

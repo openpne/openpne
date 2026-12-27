@@ -7,9 +7,11 @@ import { longNames, type Records } from './long-names';
 // What site/seed.php wrote, as far as it is the same in every row.
 const FRIEND = '週末だけ山に登っている会社員の佐藤さん';
 const STRANGER = 'はじめましてよろしくお願いします田中です';
+const ASSISTANT = '集まりの予定と持ち物を毎週まとめてお知らせする案内係';
 const GROUP = '写真とカメラと旅の思い出をゆっくり語り合うための大人の集まり';
 const TOPIC = '次に集まる場所と持ち物についてみんなで決めるためのトピック';
 const EVENT = '秋の紅葉を見ながらゆっくり歩いて写真を撮る日帰りの集まり';
+const PLAN = '山の上のロッジに泊まって星と朝焼けの写真を撮る週末の合宿';
 const DIARY = '朝早く起きて山に登り、下りてから温泉に入ってきた長い一日のこと';
 const POST = '山頂に着きました';
 
@@ -28,11 +30,13 @@ const SCREENS: Record<string, [(of: Records) => string, string[]]> = {
     'the members of a group': [(of) => `/groups/${of.group}/members`, [FRIEND]],
     'the talk of a group': [(of) => `/groups/${of.group}/talk`, [FRIEND, GROUP]],
     'the topics of all groups': [() => '/topics', [GROUP, TOPIC]],
-    'the topics of a group': [(of) => `/groups/${of.group}/topics`, [FRIEND, TOPIC]],
+    'the topics of a group': [(of) => `/groups/${of.group}/topics`, [FRIEND, ASSISTANT, TOPIC]],
     'a topic': [(of) => `/topics/${of.topic}`, [FRIEND, TOPIC]],
     'the events of all groups': [() => '/events', [GROUP, EVENT]],
-    'the events of a group': [(of) => `/groups/${of.group}/events`, [FRIEND, EVENT]],
+    'the events of a group': [(of) => `/groups/${of.group}/events`, [FRIEND, ASSISTANT, EVENT]],
     'an event': [(of) => `/events/${of.event}`, [FRIEND, EVENT]],
+    'the calendar of all groups': [() => '/calendar', [PLAN, GROUP]],
+    'the calendar of a group': [(of) => `/groups/${of.group}/calendar`, [PLAN]],
     'a member': [(of) => `/member/${of.friend}`, [FRIEND, DIARY]],
     'my friends': [() => '/friend/list', [FRIEND]],
     'friend requests': [() => '/friend/requests', [STRANGER]],
@@ -105,7 +109,7 @@ test('every main screen can be read on a phone whose text is set to twice the si
 });
 
 // The ones that carry more than the rest does: a composer or a bar over the end of the page, rows that act on their own.
-const WALKED = ['the dashboard', 'a diary entry', 'the diary form', 'a timeline post', 'a topic', 'the talk of a group', 'a conversation', 'the settings'];
+const WALKED = ['the dashboard', 'a diary entry', 'the diary form', 'a timeline post', 'a topic', 'the talk of a group', 'the calendar of a group', 'a conversation', 'the settings'];
 
 test('what the keyboard stands on is not hidden on a phone, going on or back', async ({ newVisitor }) => {
     test.setTimeout(120_000);

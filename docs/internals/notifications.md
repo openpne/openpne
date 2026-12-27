@@ -16,7 +16,7 @@ document covers the delivery model around it.
    No notification table, no seen state: acting on the item (accept / reject / read) is what
    makes the count drop. [`App\Features\Home\UnreadCounts`](../../app/Features/Home/UnreadCounts.php).
 2. **Display surfaces over layer 1** — Modern's nav badges, its dashboard notice panel, and the
-   Classic home cautions. The notice panel reads layer 1 alone: "needs action" items only, so the
+   Classic home cautions. The notice panel reads layer 1 alone, and the polls that wait for the member (home-issues.md): "needs action" items only, so the
    layer-3 unread-row count stays with the bell — a panel row would restate that badge without
    adding anything. The Classic header's notification center reads
    layer 3 alone (below).
@@ -93,8 +93,9 @@ and nothing else, then pushes both into the shared props client-side
 layer-3 unread-row count as a `(N) ` prefix, applied through Inertia's title callback because the
 head manager owns that DOM write. A failed refresh keeps what it has, and one
 answered while another page is landing is read again once it has: a client-side prop write in that
-gap cancels the visit ([`page-landing.ts`](../../resources/js/lib/page-landing.ts)). There is no
-websocket at this layer; a closed tab is reached by web push instead (below).
+gap cancels the visit ([`page-landing.ts`](../../resources/js/lib/page-landing.ts)). The
+process that tells an open conversation of something new ([live-updates.md](live-updates.md)) does not
+reach this layer; a closed tab is reached by web push instead (below).
 
 **Read-state separation is the invariant**: layer-1 counts never consume `read_at`, and reading
 the feed never mutates domain state. The other direction is the rule, not a violation of it —
@@ -303,7 +304,7 @@ kind and a mail template of its own.
 
 A talk message broadcasts to its room where the site asked for it. The audience
 ([`GroupTalkBroadcastRecipients`](../../app/Features/GroupTalk/Queries/GroupTalkBroadcastRecipients.php))
-is the group's members minus the author / banned / blocked / already mentioned, and minus anyone who
+is the group's members minus the author / banned / blocked / named or replied to by the message, and minus anyone who
 quieted the room. Because the kind's default can be false, the queued
 [`BroadcastGroupMessagePosted`](../../app/Jobs/BroadcastGroupMessagePosted.php) reads each chunk's
 rows in both polarities (`explicit ?? default`) rather than an opted-out set; with both defaults off
@@ -378,7 +379,7 @@ kinds that gap is harmless: the recipient already holds the thing being announce
 where the mail carries content the recipient's access to can lapse — a ban, a new block, a revoked
 friendship on a Friends thread, a member who has left the group, a message the recipient has purged —
 so every timeline notification, every topic, event and board-comment notice, the event date-or-place
-notice, the event participation notice, both group talk notifications (the mention and the per-message
+notice, the event participation notice, the notice of a place from a waiting list, both group talk notifications (the mention or reply, and the per-message
 broadcast, which additionally re-checks whether the room was quieted and whether the message has since been read), the direct
 message, the new-diary broadcast and the diary comment (the author may since have narrowed the diary)
 re-run their eligibility in `shouldSend()`, the one hook `NotificationSender` consults
@@ -394,7 +395,7 @@ at enqueue time, and `SendQueuedNotifications` replays the channels decided back
 Two of those re-checks are **`database`-only**, and are the delivery-time half of the rule that a read
 target spends its rows: a direct message whose receipt is already read, and a talk mention the
 recipient's cursor has passed, write no feed row — the row would otherwise arrive already spent. Mail
-still goes in both cases, so the branch is on the channel rather than folded into the shared gate.
+still goes in both cases (a talk reply is the exception: once read it is dropped whole), so the branch is on the channel rather than folded into the shared gate.
 
 The three request notices (friend request, join request, admin-transfer request) also send only while
 their request is still pending when the queued job runs — and a join notice only to a member the

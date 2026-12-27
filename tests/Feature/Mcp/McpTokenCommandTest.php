@@ -66,6 +66,19 @@ class McpTokenCommandTest extends TestCase
         $this->assertSame(['mcp:read', 'mcp:write', 'mcp:member'], PersonalAccessToken::sole()->abilities);
     }
 
+    public function test_a_token_for_the_settings_alone_is_an_ai_accounts(): void
+    {
+        $aiAccount = Member::factory()->aiAccount()->create();
+        Member::factory()->create(['email' => 'pilot@example.com']);
+
+        $this->assertSame(1, $this->runCommand(['email' => 'pilot@example.com', '--settings-only' => true])[0]);
+        $this->assertSame(1, $this->runCommand(['--id' => $aiAccount->getKey(), '--settings-only' => true, '--read-only' => true])[0]);
+        $this->assertSame(0, PersonalAccessToken::count());
+
+        $this->assertSame(0, $this->runCommand(['--id' => $aiAccount->getKey(), '--settings-only' => true])[0]);
+        $this->assertSame(['mcp:settings', 'mcp:write'], PersonalAccessToken::sole()->abilities);
+    }
+
     public function test_the_email_lookup_ignores_case_and_surrounding_space(): void
     {
         // Mixed-case on the STORED side: the app's own creation paths lowercase, but an upgraded

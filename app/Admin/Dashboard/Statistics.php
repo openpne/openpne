@@ -18,6 +18,7 @@ use App\Features\Auth\RegistrationMode;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
@@ -45,19 +46,22 @@ final class Statistics
             self::statistic(
                 __('Active %communities% (last 30 days)'),
                 number_format(self::activeGroupCount(now()->subDays(30))),
-                __('%Topics%, events, or comments in the last 30 days'),
+                __('%Topics%, events, comments, or talk in the last 30 days'),
             ),
             $this->registrationMode(),
         ]));
     }
 
     /**
-     * Keyed on bumped_at, so a fresh comment on an old thread counts as activity and an edit does not.
+     * Topics and events by bumped_at, so a fresh comment on an old thread counts as activity and an edit does
+     * not. Talk by each group's newest message, which MySQL finds with one step into an index per group; an EXISTS
+     * or a LIMIT 1 for each group made it read every message there is.
      */
     public static function activeGroupCount(CarbonInterface $since): int
     {
         return GroupTopic::query()->where('bumped_at', '>=', $since)->distinct()->pluck('group_id')
             ->merge(GroupEvent::query()->where('bumped_at', '>=', $since)->distinct()->pluck('group_id'))
+            ->merge(GroupMessage::query()->groupBy('group_id')->havingRaw('max(created_at) >= ?', [$since])->pluck('group_id'))
             ->unique()
             ->count();
     }

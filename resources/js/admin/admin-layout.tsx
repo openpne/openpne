@@ -78,7 +78,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                 <aside className="sticky top-14 h-[calc(100dvh-3.5rem)] w-64 shrink-0 overflow-y-auto border-r border-border p-3 max-lg:hidden">
                     <Navigation />
                 </aside>
-                <main id="main" className="min-w-0 flex-1 space-y-4 px-3 py-5 pb-safe-4 outline-none sm:px-6 lg:px-8">
+                <main id="main" className="group/main min-w-0 flex-1 space-y-4 px-3 py-5 pb-safe-4 outline-none sm:px-6 lg:px-8">
                     <Notice flash={flash} />
                     {children}
                 </main>
@@ -112,7 +112,12 @@ function Notice({ flash }: { flash: PageProps['flash'] }) {
     return (
         <div ref={ref} className={cn(shown.pinned && 'sticky top-offset-2 z-20 flex items-start gap-1 rounded-md border border-border bg-background shadow-md')}>
             <div className="min-w-0 flex-1 space-y-4">
-                {flash.status && <FlashMessage>{lines(flash.status)}</FlashMessage>}
+                {flash.status && (
+                    // "Saved" is not true of what was changed since. Its place stays, or the form would jump at the first key.
+                    <div className={cn(flash.status === t('Saved') && 'group-has-data-[save-bar=unsaved]/main:invisible')}>
+                        <FlashMessage>{lines(flash.status)}</FlashMessage>
+                    </div>
+                )}
                 {flash.error && <FlashMessage variant="error">{lines(flash.error)}</FlashMessage>}
             </div>
             {shown.pinned && (
@@ -183,7 +188,7 @@ function Rows({ rows, here, onNavigate }: { rows: ScreenRow[]; here: string; onN
                             aria-current={current ? (pathOf(row) === here ? 'page' : 'true') : undefined}
                             onClick={onNavigate}
                         >
-                            <span className="min-w-0 flex-1">{row.label}</span>
+                            <span className="min-w-0 flex-1 wrap-anywhere">{row.label}</span>
                             {row.badge !== undefined && (
                                 <span className="ml-2 shrink-0 rounded-full bg-primary/15 px-2 text-xs text-foreground">
                                     {row.badge}

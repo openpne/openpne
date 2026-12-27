@@ -35,7 +35,7 @@ class UpcomingGroupEvents
 
         return $ids->setCollection(GroupEvent::query()
             ->whereIn('id', $ids->getCollection()->modelKeys())
-            ->withCount(['comments', 'participants'])
+            ->withCount(['comments', ...GroupEvent::HEADS])
             ->orderBy('open_date')
             ->orderBy('open_time')
             ->orderBy('id')

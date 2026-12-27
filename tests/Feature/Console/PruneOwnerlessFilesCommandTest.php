@@ -33,7 +33,6 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -52,6 +51,17 @@ class PruneOwnerlessFilesCommandTest extends TestCase
 
         $this->assertDatabaseMissing('files', ['id' => $file->id]);
         $this->assertDatabaseMissing('file_bin', ['file_id' => $file->id]);
+    }
+
+    public function test_a_sweep_goes_past_its_chunk(): void
+    {
+        File::factory()->count(201)->create(['byte_size' => 1]);
+
+        $this->artisan('openpne:prune-ownerless-files')
+            ->expectsOutputToContain('Pruned 201 ownerless file(s), 201 bytes.')
+            ->assertSuccessful();
+
+        $this->assertDatabaseEmpty('files');
     }
 
     public function test_an_owned_file_a_public_asset_and_an_openpne3_admin_image_are_kept(): void
@@ -82,56 +92,35 @@ class PruneOwnerlessFilesCommandTest extends TestCase
         $this->assertSame(2, File::count());
     }
 
-    /** @return array<string, array{class-string<Model>}> */
-    public static function owners(): array
+    public function test_a_file_goes_only_once_its_owner_row_is_gone(): void
     {
-        return [
-            'member' => [Member::class],
-            'diary' => [Diary::class],
-            'diary comment' => [DiaryComment::class],
-            'group' => [Group::class],
-            'topic' => [GroupTopic::class],
-            'topic comment' => [GroupTopicComment::class],
-            'event' => [GroupEvent::class],
-            'event comment' => [GroupEventComment::class],
-            'banner image' => [BannerImage::class],
-            'reaction' => [SiteReaction::class],
-            'sticker' => [Sticker::class],
-            'direct message' => [DirectMessage::class],
-            'timeline post' => [TimelinePost::class],
-            'talk message' => [GroupMessage::class],
-        ];
-    }
-
-    /** @param  class-string<Model>  $class */
-    #[DataProvider('owners')]
-    public function test_a_file_goes_only_once_its_owner_row_is_gone(string $class): void
-    {
-        $owner = $class::factory()->create();
-        $aliases = array_keys(Relation::morphMap(), $class, true);
-        $this->assertNotEmpty($aliases);
-        $files = array_map(fn (string $alias): File => $this->ownedBy($alias, (int) $owner->getKey()), $aliases);
+        $owners = $files = [];
+        foreach ([
+            Member::class, Diary::class, DiaryComment::class, Group::class, GroupTopic::class, GroupTopicComment::class,
+            GroupEvent::class, GroupEventComment::class, BannerImage::class, SiteReaction::class, Sticker::class,
+            DirectMessage::class, TimelinePost::class, GroupMessage::class,
+        ] as $at => $class) {
+            // An id no row of another table has, so that an owner looked for in the wrong table is not found.
+            $owners[$class] = $class::factory()->create(['id' => 1001 + $at]);
+        }
+        $this->assertEqualsCanonicalizing(array_values(array_unique(Relation::morphMap())), array_keys($owners), 'an owner type of the morph map is not covered here');
+        foreach (Relation::morphMap() as $alias => $class) {
+            $files[$alias] = $this->ownedBy($alias, (int) $owners[$class]->getKey());
+        }
+        $left = fn (): array => array_keys(array_filter($files, fn (File $file): bool => File::query()->whereKey($file->getKey())->exists()));
 
         $this->artisan('openpne:prune-ownerless-files')->assertSuccessful();
-        foreach ($files as $file) {
-            $this->assertModelExists($file);
-        }
+        $this->assertSame(array_keys($files), $left());
 
         // Past the model, so no observer deletes the files first.
-        DB::table($owner->getTable())->where($owner->getKeyName(), $owner->getKey())->delete();
+        Schema::withoutForeignKeyConstraints(function () use ($owners): void {
+            foreach ($owners as $owner) {
+                DB::table($owner->getTable())->where($owner->getKeyName(), $owner->getKey())->delete();
+            }
+        });
 
         $this->artisan('openpne:prune-ownerless-files')->assertSuccessful();
-        foreach ($files as $file) {
-            $this->assertModelMissing($file);
-        }
-    }
-
-    public function test_every_owner_type_of_the_morph_map_is_covered_above(): void
-    {
-        $this->assertEqualsCanonicalizing(
-            array_values(array_unique(Relation::morphMap())),
-            array_column(array_values(self::owners()), 0),
-        );
+        $this->assertSame([], $left());
     }
 
     public function test_a_gone_owner_does_not_release_a_public_an_admin_or_a_still_referenced_file(): void

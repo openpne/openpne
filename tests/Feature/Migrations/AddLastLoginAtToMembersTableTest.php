@@ -8,10 +8,10 @@ use App\Models\Member;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /**
@@ -20,7 +20,7 @@ use Tests\TestCase;
  */
 class AddLastLoginAtToMembersTableTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     /** SQLite 3.35 and later drop the column in place and keep the triggers, so only an older SQLite fails this when down() does not put them back. */
     public function test_an_ai_account_still_refuses_a_credential_after_down_and_up(): void

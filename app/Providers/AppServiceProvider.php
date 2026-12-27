@@ -15,6 +15,7 @@ use App\Database\PatientConnector;
 use App\Database\SQLiteConnection;
 use App\Database\TimesToUtc;
 use App\Features\GroupTalk\GroupTalkNotifyDefault;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Home\UnreadCounts;
 use App\Features\Polls\Queries\PollReader;
 use App\Features\Reactions\ClassicPicker;
@@ -22,6 +23,7 @@ use App\Files\FileOwners;
 use App\Files\SniffedType;
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Http\Middleware\StartSession;
+use App\Http\Middleware\ThrottleMcpByIp;
 use App\LinkCard\InternalCardResolver;
 use App\LinkCard\LinkCardSettings;
 use App\Listeners\Http\DeclareContentLength;
@@ -57,6 +59,7 @@ use App\Models\Vendor\PersonalAccessToken;
 use App\Observers\MemberObserver;
 use App\Policies\FilePolicy;
 use App\Policies\MemberPolicy;
+use App\Queue\DeferredCallbacks;
 use App\Queue\DeferredConnector;
 use App\Rules\MaxBytes;
 use App\Rules\NotCommonPassword;
@@ -92,6 +95,7 @@ use Illuminate\Pagination\Paginator;
 use Illuminate\Queue\QueueManager;
 use Illuminate\Session\Middleware\StartSession as FrameworkStartSession;
 use Illuminate\Session\SessionManager;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -99,6 +103,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Translation\Translator;
 use Illuminate\Validation\Rules\Password;
 use Inertia\ResponseFactory as InertiaResponseFactory;
@@ -130,6 +135,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind('db.connector.mariadb', fn () => new PatientConnector(new MariaDbConnector));
 
         SniffedType::install();
+
+        $this->app->scoped(DeferredCallbackCollection::class, DeferredCallbacks::class);
 
         $this->app->singleton(TermService::class);
         // Rebinds the package singleton: app providers register after package ones.
@@ -172,6 +179,7 @@ class AppServiceProvider extends ServiceProvider
         // Same scope, same reason it is not static: it holds records read for this page's internal
         // cards, and a worker serves many jobs (see InternalCardResolver).
         $this->app->scoped(InternalCardResolver::class);
+        $this->app->scoped(YearReview::class);
         $this->app->scoped(PollReader::class);
         $this->app->scoped(ClassicPicker::class);
 
@@ -338,6 +346,7 @@ class AppServiceProvider extends ServiceProvider
             McpAbilities::WRITE => 'Write as this member',
             McpAbilities::MEMBER => 'Take part as this member does on the screens',
             McpAbilities::MESSAGES => 'Read and write this member\'s direct messages',
+            McpAbilities::SETTINGS => 'Read the settings of the site and propose changes, and nothing else',
         ]);
         // Intervals: Passport makes one of a time by its wall clock, an hour off where the clocks are set back.
         Passport::tokensExpireIn(new DateInterval('PT1H'));
@@ -374,7 +383,7 @@ class AppServiceProvider extends ServiceProvider
         }
         $keyword = $request->query('keyword');
 
-        return ! is_string($keyword) || trim($keyword) === '';
+        return ! is_string($keyword) || Str::trim($keyword) === '';
     }
 
     /**
@@ -385,6 +394,7 @@ class AppServiceProvider extends ServiceProvider
     private function tokenLimiter(): Closure
     {
         return function (Request $request): Limit {
+            $request->attributes->set(ThrottleMcpByIp::HAS_TOKEN_LIMIT, true);
             $perMinute = max(0, (int) config('openpne.throttle.mcp'));
             if ($perMinute === 0) {
                 return Limit::none();

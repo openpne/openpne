@@ -234,7 +234,11 @@ session's URL only for a page the visitor is on. Its check of the response is wh
 without Fetch Metadata from recording an image, a stylesheet, the manifest or a JSON poll. What it
 cannot tell apart is an HTML fragment (the Classic timeline's rows and replies): those are 2xx
 `text/html`, and stay out only because their scripts send `X-Requested-With`; a fragment endpoint
-fetched without it would be recorded for such a client.
+fetched without it would be recorded for such a client. A page the Modern menu fetches on a press is not
+recorded, since the visit may never follow, and when it does it sends nothing: the session then holds an older
+page. The `Referer` is what names the right one, so
+[`referrer-policy.ts`](../../resources/js/lib/referrer-policy.ts) lifts the login screen's `no-referrer`, which a
+client-side visit would otherwise carry into every page until a full load.
 
 It is swapped in by container binding (`AppServiceProvider`), not by replacing the class in the `web`
 group, so the middleware priority list still finds the session middleware under the framework's name.

@@ -87,7 +87,7 @@ export default function CommunityEdit() {
     };
 
     // One choice decides for all of these, so the label names what this site has of them.
-    const boards = [enabledFeatures.groupTopic && t('%Topic%'), enabledFeatures.groupEvent && t('Event')].filter((name) => name !== false);
+    const boards = [enabledFeatures.groupTopic && t('%Topic%'), enabledFeatures.groupEvent && t('Event'), enabledFeatures.groupCalendar && t('Calendar')].filter((name) => name !== false);
     const readable = enabledFeatures.groupTalk ? [t('Talk'), ...boards] : boards;
 
     const title = isEdit ? t('Edit %community%') : t('Create a %community%');

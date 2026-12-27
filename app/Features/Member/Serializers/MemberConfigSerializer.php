@@ -5,14 +5,17 @@ namespace App\Features\Member\Serializers;
 use App\Features\AiAccount\AiAccountSettings;
 use App\Features\Block\BlockLookup;
 use App\Features\Diary\DiaryVisibility;
+use App\Features\Home\Queries\YearReview;
 use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\Profile\ProfilePageVisibility;
 use App\Files\ImageProcessor;
+use App\Mcp\OAuth\ConnectGuide;
 use App\Mcp\OAuth\Connections;
 use App\Models\Member;
 use App\Models\PasswordHelper;
 use App\Support\Autoplay;
 use App\Support\Feature;
+use App\Support\LookBackPosts;
 use App\Support\SiteMail;
 use App\Support\Surface;
 use App\Support\SurfaceResolver;
@@ -75,6 +78,16 @@ class MemberConfigSerializer
             ];
         }
 
+        if (YearReview::offered()) {
+            $form['lookBack'] = [
+                'value' => $member->lookBackPosts()->value,
+                'options' => array_map(
+                    static fn (LookBackPosts $choice): array => ['value' => $choice->value, 'label' => $choice->label()],
+                    LookBackPosts::cases(),
+                ),
+            ];
+        }
+
         // A member with no second factor has no codes to keep, so the row is absent rather than empty.
         if ($member->holdsSecondFactor()) {
             $form['recoveryCodes'] = ['count' => count($member->recoveryCodes())];
@@ -83,6 +96,8 @@ class MemberConfigSerializer
         if ($aiSettings->availableTo($member)) {
             $form['ai'] = ['count' => $member->aiAccounts()->count()];
         }
+
+        $form['connectAi'] = ConnectGuide::offered();
 
         // Offered only while something is connected; the section is a list, not a setting.
         $connections = Connections::listFor($member);

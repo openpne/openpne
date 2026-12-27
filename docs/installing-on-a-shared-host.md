@@ -47,7 +47,7 @@ Make a folder for the site, outside the folders the host already serves where it
 its path for `~/openpne` throughout. Where the host serves the domain from a folder it names and
 offers no other, make it beside that folder, as [the section after this
 step](#where-the-host-fixes-the-document-root) says. `4.0.0-alpha.N` is the release: write its
-version, from [Releases](https://github.com/openpne/openpne/releases), in each line. For the `.zip`,
+version, from the top of [Releases](https://github.com/openpne/openpne/releases) although GitHub marks it as a pre-release, in each line. For the `.zip`,
 write `.zip` for `.tar.gz` and unpack it with `unzip`.
 
 ```
@@ -158,7 +158,8 @@ site's first member and its administrator, and land on the admin panel.
   the control panel's file manager or an editor over SSH. Until then the site sends none, and what
   needs it, a forgotten password and an invitation by mail among them, does not work.
 - **Keep the site safe**: go through [the list in installing.md](installing.md#keep-the-site-safe) before
-  the first members come. Requiring two-factor authentication of administrators, a line in `.env`, is
+  the first members come. If an AI helped you over SSH, [take its access away](ai-help-without-members-data.md#installing) before
+  that. Requiring two-factor authentication of administrators, a line in `.env`, is
   there too.
 - **Make every page cheaper** with `php artisan optimize`, in `~/openpne/site`. Run it again after each edit of
   `.env` and each update: the site notices such a change and goes on without it, a little slower
@@ -378,6 +379,9 @@ php artisan up
 ```
 
 ## When something goes wrong
+
+To ask an AI, or anyone else, give them the output of `php artisan openpne:report`, which leaves out what members wrote
+([ai-help-without-members-data.md](ai-help-without-members-data.md)). The log and `openpne:check` do not.
 
 - **`Composer detected issues in your platform`**: the command ran on a PHP older than 8.5. Use 8.5 or
   8.6, as [step 1](#1-check-the-php-of-the-command-line) says.

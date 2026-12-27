@@ -86,7 +86,7 @@ class DiaryRouteParity extends RouteParity
                 new ScreenElement('POST form with the CSRF token', L::One, S::Ported, "form action url_for('diary_comment_delete', \$diaryComment) + \$form[getCSRFFieldName()]"),
                 new ScreenElement('Delete submit in ul.moreInfo.button', L::One, S::Ported, 'div.operation > ul.moreInfo.button > input.input_submit'),
                 new ScreenElement('backLink line back to the previous page', L::Two, S::Ported, "op_include_line('backLink', link_to_function('Back to previous page', 'history.back()'))", 'x-classic.history-back; the href falls back to the entry'),
-                new ScreenElement('comment author or entry author only, others 404', L::One, S::Ported, 'executeDeleteConfirm forward404Unless(DiaryComment::isDeletable) — comment member_id or Diary::isAuthor', 'DiaryComment::isDeletableBy'),
+                new ScreenElement('comment author or entry author only, others 404', L::One, S::Ported, 'executeDeleteConfirm forward404Unless(DiaryComment::isDeletable) — comment member_id or Diary::isAuthor', 'DiaryComment::isDeletableBy, which also admits the owner of the AI account that wrote it'),
                 new ScreenElement("friend localNav on another member's entry", L::Two, S::Ported, "opDiaryPluginActions::setNavigation sf_nav_type='friend'", 'markLocalNavSubject on the entry owner; a comment on your own entry keeps the default nav'),
                 new ScreenElement('delete returns to the entry with a notice', L::Two, S::Ported, "executeDelete redirectToDiaryShow + flash 'The comment was deleted successfully.'", 'OpenPNE 3 appends &comment_count= to that URL; OpenPNE returns to the bare entry'),
             ],
@@ -147,7 +147,7 @@ class DiaryRouteParity extends RouteParity
                 new ScreenElement('POST form with the CSRF token', L::One, S::Ported, "form action url_for('@diary_delete?id=') + \$form[getCSRFFieldName()]"),
                 new ScreenElement('Delete submit in ul.moreInfo.button', L::One, S::Ported, 'div.operation > ul.moreInfo.button > input.input_submit'),
                 new ScreenElement('backLink line back to the previous page', L::Two, S::Ported, "op_include_line('backLink', link_to_function('Back to previous page', 'history.back()'))", 'x-classic.history-back; the href falls back to the entry'),
-                new ScreenElement('author only, anyone else 404s', L::One, S::Ported, 'executeDeleteConfirm forward404Unless(isDiaryAuthor())'),
+                new ScreenElement('author only, anyone else 404s', L::One, S::Ported, 'executeDeleteConfirm forward404Unless(isDiaryAuthor())', 'DiaryAccess::canDelete, which also admits the owner of the AI account that wrote it'),
                 new ScreenElement("delete returns to the author's archive with a notice", L::Two, S::Ported, "executeDelete redirect('@diary_list_member?id=') + flash 'The diary was deleted successfully.'"),
             ],
             // listSuccess.php (all-member feed; the search variant shares it) → diary/feed.blade.php

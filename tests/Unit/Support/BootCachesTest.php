@@ -147,6 +147,53 @@ class BootCachesTest extends TestCase
         $this->assertFileDoesNotExist("{$this->base}/bootstrap/cache/openpne-stamp");
     }
 
+    /** @param array{string, string} $settings */
+    #[DataProvider('settingsOfTwoSites')]
+    public function test_sites_that_share_the_code_drop_only_their_own(array $settings): void
+    {
+        $sites = [];
+        foreach ($settings as $n => $path) {
+            $sites[$n] = new class($this->base, "{$this->base}/{$path}") extends Application
+            {
+                public function __construct(string $base, private readonly string $settings)
+                {
+                    $running = Container::getInstance();
+                    parent::__construct($base);
+                    Container::setInstance($running);
+                    Facade::setFacadeApplication($running);
+                }
+
+                public function getCachedConfigPath(): string
+                {
+                    return $this->settings;
+                }
+            };
+            @mkdir("{$this->base}/env/{$n}", recursive: true);
+            @mkdir(dirname("{$this->base}/{$path}"), recursive: true);
+            file_put_contents("{$this->base}/env/{$n}/.env", "APP_NAME={$n}");
+            $sites[$n]->useEnvironmentPath("{$this->base}/env/{$n}");
+            $this->during('config:cache', fn () => file_put_contents("{$this->base}/{$path}", '<?php return [];'), $sites[$n]);
+        }
+
+        array_map(BootCaches::dropStale(...), $sites);
+        $this->assertFileExists("{$this->base}/{$settings[0]}");
+        $this->assertFileExists("{$this->base}/{$settings[1]}");
+
+        file_put_contents("{$this->base}/env/1/.env", 'APP_NAME=b');
+        array_map(BootCaches::dropStale(...), $sites);
+        $this->assertFileExists("{$this->base}/{$settings[0]}");
+        $this->assertFileDoesNotExist("{$this->base}/{$settings[1]}");
+    }
+
+    /** @return array<string, array{array{string, string}}> */
+    public static function settingsOfTwoSites(): array
+    {
+        return [
+            'a folder each' => [['sites/0/config.php', 'sites/1/config.php']],
+            'one folder' => [['sites/config-0.php', 'sites/config-1.php']],
+        ];
+    }
+
     private function optimize(?Closure $meanwhile = null): void
     {
         $this->during('optimize', function () use ($meanwhile): void {
@@ -157,10 +204,10 @@ class BootCachesTest extends TestCase
         });
     }
 
-    private function during(string $command, Closure $work): void
+    private function during(string $command, Closure $work, ?Application $site = null): void
     {
         $events = new Dispatcher;
-        BootCaches::listen($events, $this->site);
+        BootCaches::listen($events, $site ?? $this->site);
 
         $events->dispatch(new CommandStarting($command, new ArrayInput([]), new NullOutput));
         $work();

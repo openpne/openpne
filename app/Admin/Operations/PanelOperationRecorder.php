@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin\Operations;
 
+use App\Admin\Items\ItemsScreen;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationType;
@@ -41,7 +42,8 @@ final class PanelOperationRecorder
         $this->editing[$this->keyOf($record)] = $this->contentsOf($record);
     }
 
-    public function saved(Model $record, bool $created): void
+    /** @param  ItemsScreen<Model>|null  $screen  the screen it was saved on, which names what is no subject of OpenPNE's */
+    public function saved(Model $record, bool $created, ?ItemsScreen $screen = null): void
     {
         $before = $this->editing[$this->keyOf($record)] ?? null;
         unset($this->editing[$this->keyOf($record)]);
@@ -58,15 +60,16 @@ final class PanelOperationRecorder
                 default => AdminOperationType::ItemUpdated,
             },
             PanelActor::current(),
-            ...$this->describe($record->fresh() ?? $record), // its labels are written past the loaded relations
+            ...$this->describe($record->fresh() ?? $record, $screen), // its labels are written past the loaded relations
         );
     }
 
     /**
      * @param  class-string<Model>  $model
      * @param  Closure(): void  $reorder
+     * @param  ItemsScreen<Model>|null  $screen
      */
-    public function reordering(string $model, Closure $reorder): void
+    public function reordering(string $model, Closure $reorder, ?ItemsScreen $screen = null): void
     {
         $order = static fn (): array => $model::query()->orderBy('id')->pluck('sort_order', 'id')->all();
         $before = $order();
@@ -80,18 +83,19 @@ final class PanelOperationRecorder
             AdminOperationType::ItemsReordered,
             PanelActor::current(),
             subject: $subject,
-            details: $subject === null ? ['label' => class_basename($model)] : [],
+            details: $subject === null ? ['label' => $screen === null ? class_basename($model) : $screen::itemLabel()] : [],
         );
     }
 
     /**
      * @param  Closure(): mixed  $delete
      * @param  array<string, mixed>  $by  what led to it, for the record's details
+     * @param  ItemsScreen<Model>|null  $screen
      */
-    public function deleting(Model $record, Closure $delete, array $by = []): void
+    public function deleting(Model $record, Closure $delete, array $by = [], ?ItemsScreen $screen = null): void
     {
         // Gone already when another administrator deleted it since the list was drawn: then it is their record.
-        $described = $record->newQuery()->whereKey($record->getKey())->exists() ? $this->describe($record) : null;
+        $described = $record->newQuery()->whereKey($record->getKey())->exists() ? $this->describe($record, $screen) : null;
         $delete();
         if ($described !== null) {
             $described['details'] += $by;
@@ -148,15 +152,18 @@ final class PanelOperationRecorder
      * Whose it was, when it was written and where, or an administrator's item by its name. Never the
      * title or text of what a member wrote, which would outlive its deletion here.
      *
+     * @param  ItemsScreen<Model>|null  $screen
      * @return array{memberId: int|null, subject: AdminOperationSubject|null, subjectId: int, details: array<string, mixed>}
      */
-    private function describe(Model $record): array
+    private function describe(Model $record, ?ItemsScreen $screen = null): array
     {
         $subject = AdminOperationSubject::of($record);
-        $details = $subject === null ? ['label' => class_basename($record)] : [];
+        $details = $subject === null ? ['label' => $screen === null ? class_basename($record) : $screen::itemLabel()] : [];
 
         if ($subject === AdminOperationSubject::Group || $subject?->isConfiguration()) {
             $details['name'] = $this->nameOf($record);
+        } elseif ($subject === null && $screen !== null) {
+            $details['name'] = $screen->nameOf($record);
         } elseif ($subject !== AdminOperationSubject::File && $record->getAttribute('created_at') !== null) {
             $details['posted_at'] = $record->getAttribute('created_at')->getTimestamp();
         }

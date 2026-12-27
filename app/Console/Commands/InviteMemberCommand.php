@@ -53,7 +53,7 @@ class InviteMemberCommand extends Command
         }
 
         app(RecordAdminOperation::class)(AdminOperationType::InvitationLinkPrinted, null);
-        rescue(fn () => SecurityLog::event('registration.link_printed', ['email' => $email, 'via' => 'cli']));
+        SecurityLog::event('registration.link_printed', ['email' => $email, 'via' => 'cli']);
 
         $lifetime = CarbonInterval::minutes((int) config('openpne.registration.token_ttl_minutes'))->cascade()->locale('en')->forHumans();
         $this->line($link);

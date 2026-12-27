@@ -69,8 +69,7 @@ class DeferredQueue extends SyncQueue
     private function sendLast(): void
     {
         defer(function (): void {
-            // Itself is still counted while it runs.
-            if (count(app(DeferredCallbackCollection::class)) > 1) {
+            if (count(app(DeferredCallbackCollection::class)) > 0) {
                 $this->sendLast();
 
                 return;

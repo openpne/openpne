@@ -68,6 +68,12 @@ class Group extends Model
         return $this->hasMany(GroupTopic::class);
     }
 
+    /** @return HasMany<GroupCalendarEntry, $this> */
+    public function calendarEntries(): HasMany
+    {
+        return $this->hasMany(GroupCalendarEntry::class);
+    }
+
     /** @return HasMany<GroupEvent, $this> */
     public function events(): HasMany
     {

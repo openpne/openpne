@@ -9,6 +9,7 @@ use App\Models\Member;
 use App\Support\Database\SearchCollation;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * What this offers has to be exactly what `ResolveMentions` accepts for the same group — same
@@ -24,7 +25,7 @@ class GroupTalkMentionCandidates
     /** @return Collection<int, Member> */
     public function __invoke(Member $viewer, Group $group, string $q): Collection
     {
-        $term = trim($q);
+        $term = Str::trim($q);
 
         // Code points, to match the body cap the name must fit into — sqlite's LENGTH counts them;
         // MySQL's counts bytes and needs CHAR_LENGTH.

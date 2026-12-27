@@ -10,9 +10,11 @@ use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
 use App\Features\AiAccount\Actions\BindConsentActor;
 use App\Features\AiAccount\Actions\CreateAiAccount;
+use App\Features\AiAccount\Calls\CallCredential;
 use App\Features\AiAccount\Exceptions\AiAccountActionException;
 use App\Http\Requests\OAuth\ConsentRequest;
 use App\Mcp\McpAbilities;
+use App\Models\AiCallDestination;
 use App\Models\Member;
 use App\Support\CapacityLock;
 use App\Support\SecurityLog;
@@ -61,7 +63,9 @@ class ApproveController
         // An AI account's messages are written to it, and are what it is there to answer; a person's are asked about.
         $messages = $actor !== 'self' || $request->boolean('messages');
 
-        $approve = function () use ($request, $session, $psrResponse, $viewer, $actor, $readOnly, $messages, $token, $id): ?array {
+        $settingsOnly = $request->boolean('settings_only');
+
+        $approve = function () use ($request, $session, $psrResponse, $viewer, $actor, $readOnly, $messages, $settingsOnly, $token, $id): ?array {
             $locked = Member::whereKey($viewer->getKey())->lockForUpdate()->first();
             if ($locked === null || ! SessionCredential::stillHolds($session, $locked)) {
                 throw new AuthenticationException;
@@ -82,9 +86,14 @@ class ApproveController
             $authRequest->setUser(new User((string) $member->getKey()));
             $authRequest->setScopes(array_map(
                 fn (string $scope): Scope => new Scope($scope),
-                [Registrar::OAUTH_SCOPE, ...McpAbilities::granted($readOnly, $messages)],
+                [Registrar::OAUTH_SCOPE, ...($settingsOnly ? McpAbilities::settingsOnly() : McpAbilities::granted($readOnly, $messages))],
             ));
             $authRequest->setAuthorizationApproved(true);
+            if ($settingsOnly) {
+                // The earlier connection's tokens live on, longer than what it subscribed to: nothing else would end it.
+                AiCallDestination::where('member_id', $member->getKey())
+                    ->where('credential', CallCredential::ofClient($authRequest->getClient()->getIdentifier()))->delete();
+            }
 
             return [
                 $this->withErrorHandling(fn (): Response => $this->convertResponse(
@@ -125,8 +134,9 @@ class ApproveController
             'member_id' => (int) $viewer->getKey(),
             'actor_id' => (int) $member->getKey(),
             'client_id' => $clientId,
-            'read_only' => $readOnly,
-            'messages' => $messages,
+            'read_only' => ! $settingsOnly && $readOnly,
+            'messages' => ! $settingsOnly && $messages,
+            'settings_only' => $settingsOnly,
         ]);
 
         return $response;

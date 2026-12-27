@@ -8,6 +8,7 @@ use App\Features\Diary\Queries\SearchDiaries;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Features\Search\Data\SearchPage;
+use App\Features\Search\Queries\FoundElsewhere;
 use App\Features\Search\Queries\SearchEntries;
 use App\Features\Search\Serializers\SearchSerializer;
 use App\Http\Controllers\Controller;
@@ -28,7 +29,7 @@ use Inertia\ScrollProp;
 
 class SearchController extends Controller
 {
-    public function show(Request $request, SearchKind $kind, SearchEntries $query, ReactionAggregates $reactions): InertiaResponse|RedirectResponse
+    public function show(Request $request, SearchKind $kind, SearchEntries $query, FoundElsewhere $elsewhere, ReactionAggregates $reactions): InertiaResponse|RedirectResponse
     {
         abort_unless($kind->available(), 404);
 
@@ -43,22 +44,34 @@ class SearchController extends Controller
         // Like any stream's, a cursor that does not read is the head.
         $before = SearchCursor::open($request->query(StreamRequest::PARAM));
         $terms = SearchDiaries::terms($keyword);
-        $page = $terms === [] ? new SearchPage(new Collection, null, null) : $query($viewer, $kind, $terms, $before);
+        $page = $terms === [] ? new SearchPage(new Collection, null, null) : $query->readOn($viewer, $kind, $terms, $before);
 
         return Inertia::render('search/index', [
             'kind' => $kind->value,
             'searchKinds' => SearchKind::availableValues(),
             'keyword' => $keyword,
             'hasKeyword' => $terms !== [],
+            'foundIn' => $terms !== [] && $before === null && $page->rows->isEmpty() ? $this->foundIn($elsewhere, $kind, $viewer, $keyword, $terms) : [],
             'entries' => $this->stream($page, $kind, $viewer, $terms, $before, $reactions),
             'streamGeneration' => StreamProps::generation(),
             'headUrl' => $before === null || $terms === [] ? null : route('search.show', ['kind' => $kind->value, 'keyword' => $keyword]),
-            'viewerId' => $viewer->getKey(),
             'reactionVocabulary' => $kind === SearchKind::Timeline ? ReactionVocabulary::offered() : [],
         ]);
     }
 
-    /** Classic keeps OpenPNE 3's search per screen, which had none for the timeline, the talk or messages. */
+    /**
+     * @param  non-empty-list<string>  $terms
+     * @return list<string> the tabs, by the kind or `member`
+     */
+    private function foundIn(FoundElsewhere $elsewhere, SearchKind $kind, Member $viewer, string $keyword, array $terms): array
+    {
+        return [
+            ...array_column($elsewhere($viewer, $terms, SearchKind::besides($kind)), 'value'),
+            ...($elsewhere->member($viewer, $keyword) ? ['member'] : []),
+        ];
+    }
+
+    /** Classic keeps OpenPNE 3's search per screen, which had none for the timeline, the calendar, the talk or messages. */
     private function classicCounterpart(SearchKind $kind, string $keyword): RedirectResponse
     {
         $query = $keyword === '' ? [] : ['keyword' => $keyword];
@@ -68,6 +81,7 @@ class SearchController extends Controller
             SearchKind::Timeline => redirect()->route('timeline.index'),
             SearchKind::Topic => redirect()->route('group.board_search.topics', $query),
             SearchKind::Event => redirect()->route('group.board_search.events', $query),
+            SearchKind::Calendar => redirect()->route('group.list_mine'),
             SearchKind::Group => redirect()->route('group.search', $query),
             SearchKind::Talk => redirect()->route('group.list_mine'),
             SearchKind::Message => redirect()->route('message.index'),

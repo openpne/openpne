@@ -24,7 +24,7 @@ const allOn: Record<FeatureKey, boolean> = {
     group: true,
     groupTopic: true,
     groupEvent: true,
-    groupTalk: true,
+    groupTalk: true, groupCalendar: true,
     friend: true,
     mcp: true,
     reactions: true,
@@ -64,7 +64,11 @@ test('the untoggleable sections survive every unit being off', () => {
 
     // What's new leads the list with every unit off too: no unit owns it, and with nothing to
     // digest it still stands its welcome panel.
-    assert.deepEqual(hrefs(allOff), ['/dashboard', '/notifications', '/search', '/member/config']);
+    assert.deepEqual(
+        hrefs(allOff),
+        ['/dashboard', '/notifications', '/search', '/member/config'],
+        'The menu entries that no feature switches off changed: add yours to the list above, or give it a `feature`.',
+    );
 });
 
 test('the groups section stays while only a board is off', () => {
@@ -273,7 +277,7 @@ test('a month of issues and a past day are titled as a hub alike', () => {
 
 test('a community-scoped page is scoped to the group, in the section it stands in', () => {
     const group = { id: 7, name: 'Cyclists', imageUrl: '/f/7' };
-    const openSections = { talk: true, topic: true, event: false };
+    const openSections = { talk: true, calendar: true, topic: true, event: false };
 
     assert.deepEqual(chrome('group/topic/index', { group, canPost: true, openSections }).scope, {
         kind: 'group',
@@ -291,7 +295,7 @@ test('a page that does not say which boards are open offers none of them', () =>
     const scope = chrome('community/members', { group: cyclists }).scope;
 
     assert.equal(scope?.kind, 'group');
-    assert.deepEqual(scope?.kind === 'group' ? scope.open : null, { talk: false, topic: false, event: false });
+    assert.deepEqual(scope?.kind === 'group' ? scope.open : null, { talk: false, calendar: false, topic: false, event: false });
 });
 
 test("another member's list is scoped to that member", () => {
@@ -334,6 +338,7 @@ const FORM_SCREENS: Record<string, Record<string, unknown>> = {
     'member/config/password': {},
     'member/config/mfa': {},
     'member/config/recovery-codes': {},
+    'member/config/connect-ai': {},
     'member/config/devices': {},
     'member/config/notifications': {},
     'member/config/withdrawal': {},

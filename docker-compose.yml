@@ -15,7 +15,7 @@
 
 services:
   app:
-    build: .
+    build: ./docker
     user: "${OPENPNE_UID:-1000}:${OPENPNE_GID:-1000}"
     # Override .env for the container only: deliver all mail to Mailpit and run queued
     # work inline, so registration/reset mail shows up at :8025 with no worker. php-fpm

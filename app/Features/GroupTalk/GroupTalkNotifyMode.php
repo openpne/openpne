@@ -18,7 +18,7 @@ enum GroupTalkNotifyMode: string
     public function label(): string
     {
         return match ($this) {
-            self::Mentions => 'Only mentions',
+            self::Mentions => 'Only mentions and replies',
             self::All => 'Every message',
         };
     }
@@ -26,7 +26,7 @@ enum GroupTalkNotifyMode: string
     public function description(): string
     {
         return match ($this) {
-            self::Mentions => 'Members are notified only when a message names them.',
+            self::Mentions => 'Members are notified only when a message names them or replies to theirs.',
             self::All => 'Members are notified of every message, which suits a small site. A member can still choose for each room or turn the notification off.',
         };
     }

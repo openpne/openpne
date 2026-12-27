@@ -12,7 +12,7 @@ use Tests\TestCase;
 /**
  * Says so when a name that a release had is gone, since a member's link, an AI client, a site's CSS or its .env may
  * hold it. The lists in tests/Fixtures/released-names are of the last release, so what only `main` had goes freely.
- * A name goes on purpose with a line in removed.txt, which says why. RELEASE.md says when the lists are brought up.
+ * A name goes on purpose with a line in removed.txt, which says why. docs/releasing.md says when the lists are brought up.
  */
 class ReleasedNamesTest extends TestCase
 {
@@ -77,7 +77,7 @@ class ReleasedNamesTest extends TestCase
         $this->assertSame([], array_filter($wrong), self::DIRECTORY.'removed.txt');
     }
 
-    /** The section of a release opens once the one before it has been cut (RELEASE.md). */
+    /** The section of a release opens once the one before it has been cut (docs/releasing.md). */
     public function test_the_lists_are_of_the_release_before_the_one_in_the_making(): void
     {
         preg_match_all('/^## (\d\S+)$/m', (string) file_get_contents(base_path('docs/upgrade-notes.md')), $sections);

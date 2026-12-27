@@ -7,6 +7,7 @@ namespace App\Features\GroupEvent;
 use App\Models\GroupEvent;
 use App\Support\LocalizedDate;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 /**
  * When and where an event is held. The free text beside the date counts as part of the date: OpenPNE 3's
@@ -55,7 +56,7 @@ final readonly class EventArrangements
      */
     private static function collapse(string $text): string
     {
-        return trim(preg_replace('/\s++/u', ' ', $text) ?? $text);
+        return Str::trim(preg_replace('/\s++/u', ' ', $text) ?? $text);
     }
 
     public function dateLine(string $locale): string

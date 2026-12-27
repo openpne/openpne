@@ -13,13 +13,16 @@ import { useT } from '@/lib/i18n';
 import { focused } from '@/lib/return-focus';
 
 /** App\Admin\Content\ContentKind */
-type Kind = 'diaries' | 'diary-comments' | 'topics' | 'topic-comments' | 'events' | 'event-comments' | 'participants';
+type Kind = 'diaries' | 'diary-comments' | 'timeline' | 'timeline-replies' | 'topics' | 'topic-comments' | 'events' | 'event-comments' | 'participants';
+
+/** The kinds that hang on a post; the others but one have what hangs on them. */
+const hangs = (kind: Kind) => kind.endsWith('comments') || kind === 'timeline-replies';
 
 /** App\Admin\Content\ContentList::row() */
 interface PostRow {
     id: number;
     text: string;
-    /** Null for what an administrator cannot read: a diary for its author only, the comments on it, and a participant. */
+    /** Null for what an administrator cannot read: a diary or a timeline post for its author only, what hangs on it, and a participant. */
     readUrl: string | null;
     /** The name leads to the member's row in the member list. */
     member: { name: string; url: string } | null;
@@ -52,20 +55,21 @@ type ColumnKey = 'id' | 'text' | 'parent' | 'group' | 'member' | 'visibility' | 
 /** App\Admin\Content\ContentScreen::toProps() */
 interface Props extends ScreenProps {
     kind: Kind;
+    kindLabel: string;
     tabs: (TabItem & { label: string })[];
     columns: ColumnKey[];
     sortable: string[];
     list: ListProps<PostRow>;
 }
 
-export default function PostsPage({ title, note, links, url, kind, tabs, columns, sortable, list }: Props) {
+export default function PostsPage({ title, note, links, url, kind, kindLabel, tabs, columns, sortable, list }: Props) {
     const t = useT();
     const askToDelete = useDelete(kind, url);
     const [reading, setReading] = useState<PostRow | null>(null);
     const all: Record<ColumnKey, Omit<Column<PostRow>, 'key'>> = {
         id: { label: 'ID', cell: (row) => row.id },
         text: {
-            label: kind.endsWith('comments') ? t('Body') : t('Title'),
+            label: hangs(kind) || kind === 'timeline' ? t('Body') : t('Title'),
             phone: 'title',
             cell: (row) =>
                 row.readUrl === null ? (
@@ -82,7 +86,8 @@ export default function PostsPage({ title, note, links, url, kind, tabs, columns
                 ),
         },
         parent: {
-            label: kind === 'diary-comments' ? t('%Diary%') : kind === 'topic-comments' ? t('%Topic%') : t('Event'),
+            label:
+                kind === 'timeline-replies' ? t('%Activity% post') : kind === 'diary-comments' ? t('%Diary%') : kind === 'topic-comments' ? t('%Topic%') : t('Event'),
             cell: (row) => row.parent && <Inner url={row.parent.url}>{row.parent.name}</Inner>,
         },
         group: { label: t('%Community%'), cell: (row) => row.group && <Clamped>{row.group}</Clamped> },
@@ -94,7 +99,7 @@ export default function PostsPage({ title, note, links, url, kind, tabs, columns
         visibility: { label: t('Visibility'), nowrap: true, cell: (row) => row.visibility },
         open_date: { label: t('Event Date'), nowrap: true, cell: (row) => row.openDate },
         participants: { label: t('Participants'), cell: (row) => <Count {...row.participants} /> },
-        comments: { label: t('Comments'), cell: (row) => <Count {...row.comments} /> },
+        comments: { label: kind === 'timeline' ? t('Replies') : t('Comments'), cell: (row) => <Count {...row.comments} /> },
         created_at: { label: t('Created At'), nowrap: true, cell: (row) => row.createdAt },
     };
 
@@ -117,7 +122,7 @@ export default function PostsPage({ title, note, links, url, kind, tabs, columns
                     key={reading.id}
                     row={reading}
                     url={reading.readUrl}
-                    name={tabs.find((tab) => tab.active)?.label ?? title}
+                    name={kindLabel}
                     onClose={() => setReading(null)}
                     onDelete={(opener) => void askToDelete(reading, opener)}
                 />
@@ -162,9 +167,11 @@ function useDelete(kind: Kind, url: string) {
                   }
                 : {
                       title: t('Delete :name?', { name }),
-                      description: kind.endsWith('comments')
+                      description: hangs(kind)
                           ? t('The pictures in it are deleted with it. This cannot be undone.')
-                          : t('The comments and pictures on it are deleted with it. This cannot be undone.'),
+                          : kind === 'timeline'
+                            ? t('The replies and pictures on it are deleted with it. This cannot be undone.')
+                            : t('The comments and pictures on it are deleted with it. This cannot be undone.'),
                       confirmLabel: t('Delete'),
                   };
         if (await confirm({ ...question, danger: true, opener })) {
@@ -200,7 +207,7 @@ function ReadDialog({
 }: {
     row: PostRow;
     url: string;
-    /** What heads a comment, which has no title. */
+    /** What heads a post that has no title. */
     name: string;
     onClose: () => void;
     onDelete: (opener: HTMLElement | null) => void;
@@ -256,7 +263,15 @@ function ReadDialog({
                     </Heading>
                 </DialogTitle>
                 <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                    {[row.member?.name, row.createdAt, row.visibility].filter(Boolean).join(' / ')}
+                    {row.member && (
+                        <>
+                            <Link href={row.member.url} className="underline underline-offset-4">
+                                {row.member.name}
+                            </Link>
+                            {' / '}
+                        </>
+                    )}
+                    {[row.createdAt, row.visibility].filter(Boolean).join(' / ')}
                 </p>
                 <div aria-live="polite" aria-busy={post === null} className="my-4 space-y-4 text-sm leading-relaxed">
                     {post === null ? (

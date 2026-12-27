@@ -15,6 +15,7 @@ use App\Admin\Http\MembersController;
 use App\Admin\Http\OperationHistoryController;
 use App\Admin\Http\ProposalsController;
 use App\Admin\Http\SettingsController;
+use App\Admin\Http\SiteReportController;
 use App\Admin\Http\SurfaceModeController;
 use App\Admin\Members\MemberOperation;
 use App\Auth\PassportKeys;
@@ -22,6 +23,7 @@ use App\Auth\Reauth\ReauthPurpose;
 use App\Captcha\Captcha;
 use App\Compat\Openpne3Address;
 use App\Features\AiAccount\AiAccountController;
+use App\Features\AiAccount\AiCallController;
 use App\Features\Auth\AdminEntryController;
 use App\Features\Auth\JoinWithoutEmailController;
 use App\Features\Auth\PasskeyChallengeController;
@@ -41,8 +43,10 @@ use App\Features\Group\GroupController;
 use App\Features\Group\GroupCoverController;
 use App\Features\Group\GroupMemberManageController;
 use App\Features\Group\GroupPhotoController;
+use App\Features\GroupCalendar\GroupCalendarController;
 use App\Features\GroupEvent\GroupEventCommentController;
 use App\Features\GroupEvent\GroupEventController;
+use App\Features\GroupEvent\GroupEventNonMemberController;
 use App\Features\GroupEvent\GroupEventParticipationController;
 use App\Features\GroupEvent\GroupEventReactionController;
 use App\Features\GroupTalk\GroupTalkController;
@@ -55,6 +59,7 @@ use App\Features\GroupTopic\GroupTopicReactionController;
 use App\Features\Home\FirstStepsController;
 use App\Features\Home\HomeController;
 use App\Features\Home\HomeIssueController;
+use App\Features\Home\LookBackController;
 use App\Features\Home\UnreadCountsController;
 use App\Features\Member\ClassicAdminBarController;
 use App\Features\Member\EmailChangeLinkController;
@@ -269,6 +274,7 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
     });
     Route::get('/admin/cache-tools', [CacheToolsController::class, 'show'])->name('admin.cache_tools');
     Route::post('/admin/cache-tools/clear', [CacheToolsController::class, 'clear'])->name('admin.cache_tools.clear');
+    Route::get('/admin/site-report', SiteReportController::class)->name('admin.site_report');
     Route::put('/admin/sns-base-settings/surface-mode', SurfaceModeController::class)->name('admin.surface_mode');
 });
 
@@ -622,6 +628,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // (docs/internals/home-issues.md).
     Route::get('/home/issues', [HomeIssueController::class, 'index'])->name('home.issues');
     Route::get('/home/latest', [HomeController::class, 'latest'])->name('home.latest');
+    Route::post('/home/look-back/{type}/{id}/omit', [LookBackController::class, 'omit'])->whereNumber('id')->name('home.look_back.omit');
+    Route::post('/home/look-back/{type}/{id}/restore', [LookBackController::class, 'restore'])->whereNumber('id')->name('home.look_back.restore');
+    Route::get('/home/{year}', [HomeIssueController::class, 'year'])
+        ->where('year', '[12][0-9]{3}')
+        ->name('home.year');
     Route::get('/home/{year}/{month}', [HomeIssueController::class, 'month'])
         ->where(['year' => '[12][0-9]{3}', 'month' => '0?[1-9]|1[0-2]'])
         ->name('home.month');
@@ -742,6 +753,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // Which unit the poll's post belongs to is asked in the controller (docs/internals/polls.md).
     Route::prefix('polls/{poll}')->whereNumber('poll')->middleware(EnsureFeatureEnabled::class.':polls')->controller(PollController::class)->group(function () {
         Route::post('/vote', 'vote')->middleware('throttle:reaction')->name('polls.vote');
+        Route::post('/pass', 'pass')->middleware('throttle:reaction')->name('polls.pass');
         Route::post('/close', 'close')->middleware('throttle:reaction')->name('polls.close');
         Route::post('/reopen', 'reopen')->middleware('throttle:reaction')->name('polls.reopen');
         Route::post('/delete', 'delete')->name('polls.delete');
@@ -836,6 +848,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/member/config/profile-visibility', [MemberConfigController::class, 'updateProfileVisibility'])->name('member.config.profile_visibility');
     Route::post('/member/config/surface', [MemberConfigController::class, 'updateSurface'])->name('member.config.surface');
     Route::post('/member/config/autoplay', [MemberConfigController::class, 'updateAutoplayAnimations'])->name('member.config.autoplay');
+    Route::post('/member/config/look-back', [MemberConfigController::class, 'updateLookBack'])->name('member.config.look_back');
     Route::post('/member/config/admin-bar/hide', [ClassicAdminBarController::class, 'hide'])->name('member.config.admin_bar.hide');
     Route::post('/member/config/admin-bar/show', [ClassicAdminBarController::class, 'show'])->name('member.config.admin_bar.show');
     // Unthrottled and bodyless, like /compose/editor: the first-use hint, dismissed once per member.
@@ -867,6 +880,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     });
 
     // Modern-only detail pages with no Classic twin, so no surface default and no `.modern.` name.
+    Route::get('/member/config/connections', [MemberConfigController::class, 'connectAi'])->name('member.config.connections.guide');
     Route::get('/member/config/email', [MemberConfigController::class, 'editEmail'])->name('member.config.email.edit');
     Route::get('/member/config/password', [MemberConfigController::class, 'editPassword'])->name('member.config.password.edit');
     Route::get('/member/config/withdrawal', [MemberConfigController::class, 'editWithdrawal'])->name('member.config.withdrawal.edit');
@@ -894,6 +908,16 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
                 ->whereNumber('member')->middleware('throttle:ai-manage')->name('member.config.ai.avatar.delete');
             Route::post('/member/config/ai/{member}/delete', 'destroy')
                 ->whereNumber('member')->middleware('throttle:ai-manage')->name('member.config.ai.destroy');
+            // Who is told when the account is called.
+            Route::controller(AiCallController::class)->middleware('throttle:ai-calls')->group(function () {
+                Route::post('/member/config/ai/{member}/calls', 'store')->whereNumber('member')->middleware(NoStore::class)->name('member.config.ai.calls.store');
+                Route::post('/member/config/ai/{member}/calls/start', 'start')->whereNumber('member')->name('member.config.ai.calls.start');
+                Route::post('/member/config/ai/{member}/calls/test', 'test')->whereNumber('member')->name('member.config.ai.calls.test');
+                Route::post('/member/config/ai/{member}/calls/delete', 'destroy')->whereNumber('member')->name('member.config.ai.calls.destroy');
+                Route::post('/member/config/ai/{member}/calls/by-ai', 'byAi')->whereNumber('member')->name('member.config.ai.calls.by-ai');
+                Route::post('/member/config/ai/{member}/calls/groups/{group}', 'hearOwner')->whereNumber(['member', 'group'])
+                    ->middleware(EnsureFeatureEnabled::class.':group')->name('member.config.ai.calls.hear-owner');
+            });
             // The token pair spends the same budget and carries no `mcp` feature gate on purpose: the
             // unit is the endpoint's kill switch, and revoking a token has to keep working while it
             // is off.
@@ -1229,6 +1253,18 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             ->whereNumber(['group', 'message'])->middleware('throttle:reaction-read')->name('group.talk.reactions.index');
     });
 
+    Route::middleware(EnsureFeatureEnabled::class.':groupCalendar')->controller(GroupCalendarController::class)->group(function () {
+        Route::get('/calendar', 'mine')->name('group.calendar.mine');
+        Route::get('/groups/{group}/calendar', 'show')->whereNumber('group')->name('group.calendar.show');
+        Route::post('/groups/{group}/calendar', 'store')->whereNumber('group')->middleware('throttle:posting')->name('group.calendar.store');
+        Route::post('/groups/{group}/talk/messages/{message}/calendar', 'storeFromMessage')->whereNumber(['group', 'message'])
+            ->middleware('throttle:posting')->name('group.calendar.store_from_message');
+        Route::post('/groups/{group}/calendar/{entry}/edit', 'update')->whereNumber(['group', 'entry'])->middleware('throttle:posting')->name('group.calendar.update');
+        Route::post('/groups/{group}/calendar/{entry}/delete', 'delete')->whereNumber(['group', 'entry'])->name('group.calendar.delete');
+        Route::post('/groups/{group}/calendar/{entry}/change-day', 'changeDay')->whereNumber(['group', 'entry'])->middleware('throttle:posting')->name('group.calendar.change_day');
+        Route::post('/groups/{group}/calendar/{entry}/skip', 'skip')->whereNumber(['group', 'entry'])->name('group.calendar.skip');
+    });
+
     Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventController::class)->group(function () {
         Route::get('/events', 'recent')->name('group.events.recent');
         Route::get('/groups/{group}/events', 'index')->whereNumber('group')->name('group.events.index');
@@ -1247,6 +1283,13 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventParticipationController::class)->group(function () {
         Route::post('/events/{event}/participation', 'store')->whereNumber('event')->middleware('throttle:posting')->name('group.events.participation.store');
         Route::post('/events/{event}/participation/delete', 'delete')->whereNumber('event')->middleware('throttle:posting')->name('group.events.participation.delete');
+        Route::post('/events/{event}/waiting', 'wait')->whereNumber('event')->middleware('throttle:posting')->name('group.events.waiting.store');
+        Route::post('/events/{event}/waiting/delete', 'stopWaiting')->whereNumber('event')->middleware('throttle:posting')->name('group.events.waiting.delete');
+    });
+
+    Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventNonMemberController::class)->group(function () {
+        Route::post('/events/{event}/non-members', 'store')->whereNumber('event')->middleware('throttle:posting')->name('group.events.non_members.store');
+        Route::post('/events/{event}/non-members/{person}/delete', 'delete')->whereNumber(['event', 'person'])->middleware('throttle:posting')->name('group.events.non_members.delete');
     });
 
     // OpenPNE 3 communityEventComment; the post carries the merged RSVP form.

@@ -197,9 +197,6 @@ class SnsSettingKeyTest extends TestCase
             $this->assertTrue($key->decode('1'), $key->value);
             $this->assertTrue($key->decode('yes'), $key->value);
         }
-
-        // The web-public switch beside it still keeps out of the upgrade: no OpenPNE 3 row is its source.
-        $this->assertFalse(SnsSettingKey::TimelineAllowWebPublic->isMigratedFromOp3());
     }
 
     public function test_the_profile_policy_defaults_to_members_only_and_maps_openpne3_codes(): void

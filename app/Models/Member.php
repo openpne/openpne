@@ -19,6 +19,7 @@ use App\Support\AvatarColor;
 use App\Support\ClassicAdminBar;
 use App\Support\ComposeEditor;
 use App\Support\FirstStepsCard;
+use App\Support\LookBackPosts;
 use App\Support\PreferenceKey;
 use App\Support\PushDelivery;
 use App\Support\RowActionsHint;
@@ -196,6 +197,7 @@ class Member extends Authenticatable implements PasskeyUser
             'proposes_since' => 'datetime',
             'proposes_settings_since' => 'datetime',
             'inviter_id' => 'integer',
+            'is_callable_by_ai' => 'boolean',
         ];
     }
 
@@ -381,6 +383,19 @@ class Member extends Authenticatable implements PasskeyUser
         $this->writePreference(PreferenceKey::AutoplayAnimations, $autoplay);
     }
 
+    public function lookBackPosts(): LookBackPosts
+    {
+        $value = PreferenceKey::LookBack->decode($this->storedPreference(PreferenceKey::LookBack));
+        assert($value instanceof LookBackPosts);
+
+        return $value;
+    }
+
+    public function setLookBackPosts(LookBackPosts $posts): void
+    {
+        $this->writePreference(PreferenceKey::LookBack, $posts);
+    }
+
     public function rowActionsHint(): RowActionsHint
     {
         $value = PreferenceKey::RowActionsHint->decode($this->storedPreference(PreferenceKey::RowActionsHint));
@@ -425,7 +440,7 @@ class Member extends Authenticatable implements PasskeyUser
         return $this->preferences->firstWhere('key', $key->value)?->value;
     }
 
-    private function writePreference(PreferenceKey $key, Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|ClassicAdminBar $value): void
+    private function writePreference(PreferenceKey $key, Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|LookBackPosts|ClassicAdminBar $value): void
     {
         $this->preferences()->updateOrCreate(
             ['key' => $key->value],
@@ -548,6 +563,12 @@ class Member extends Authenticatable implements PasskeyUser
     public function isAiAccount(): bool
     {
         return $this->owner_member_id !== null;
+    }
+
+    /** What the account wrote, its owner may delete where they can see it (docs/internals/mcp.md, "Running a bot member"). */
+    public function isOwnerOf(?self $account): bool
+    {
+        return $account?->owner_member_id !== null && (int) $account->owner_member_id === (int) $this->getKey();
     }
 
     /** Whether an administrator lets this AI account propose to them (docs/internals/ai-proposals.md, "Who proposes"). */

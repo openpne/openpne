@@ -6,6 +6,7 @@ import { LayoutHook } from '@/components/layout-hook';
 import { PageHeading } from '@/components/page-heading';
 import { PageTabs } from '@/components/page-tabs';
 import { PlaceBar } from '@/components/place-bar';
+import { TalkNotifyInBar } from '@/components/talk-notify-menu';
 import { ActionLink } from '@/components/ui/action-link';
 import { hasPlaceBar, headerOf } from '@/lib/member-chrome';
 import type { Chrome, ChromeLabel } from '@/lib/member-chrome';
@@ -87,6 +88,11 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
                         <div className="flex items-center gap-2">
                             {findLink}
                             {actionLink}
+                        </div>
+                    ) : chrome.roomNotify && props.auth.user ? (
+                        <div className="flex items-center gap-2">
+                            <TalkNotifyInBar look="desk" />
+                            {findLink}
                         </div>
                     ) : (
                         (hub && actionLink) || findLink

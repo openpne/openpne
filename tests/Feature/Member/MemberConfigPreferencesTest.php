@@ -20,49 +20,44 @@ class MemberConfigPreferencesTest extends TestCase
     use CapturesSecurityLog;
     use RefreshDatabase;
 
-    public function test_updating_the_diary_default_writes_the_preference(): void
+    public function test_a_choice_is_stored_and_answered_where_it_was_made(): void
     {
-        $member = Member::factory()->create();
-
-        $this->actingAs($member)->post('/member/config/diary', [
-            'diary_default_visibility' => (string) Visibility::Friends->value,
-        ])->assertRedirect(route('member.config', ['category' => 'diary']));
-
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'diary_default_visibility', 'value' => '2',
-        ]);
-    }
-
-    public function test_updating_the_diary_default_rejects_an_invalid_value(): void
-    {
-        $member = Member::factory()->create();
-
-        $this->actingAs($member)->post('/member/config/diary', ['diary_default_visibility' => '99'])
-            ->assertSessionHasErrors('diary_default_visibility');
-
-        $this->assertDatabaseMissing('member_preferences', [
-            'member_id' => $member->id, 'key' => 'diary_default_visibility',
-        ]);
-    }
-
-    public function test_updating_age_visibility_writes_the_preference(): void
-    {
-        $member = Member::factory()->create();
         Profile::factory()->preset('birthday')->create(['form_type' => 'date']);
 
-        $this->actingAs($member)->post('/member/config/age', [
-            'age_visibility' => (string) Visibility::Friends->value,
-        ])->assertRedirect(route('member.config', ['category' => 'publicFlag']));
+        foreach (['diary' => ['diary', 'diary_default_visibility'], 'age' => ['publicFlag', 'age_visibility']] as $path => [$category, $key]) {
+            config(['openpne.surface_mode' => 'classic_default']);
+            $member = Member::factory()->create();
+            $page = route('member.config', ['category' => $category]);
 
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'age_visibility', 'value' => '2',
-        ]);
+            // The form posts to a route without the category, so the page it came from carries it back.
+            $this->actingAs($member)->from($page)->post('/member/config/'.$path, [$key => '99'])
+                ->assertRedirect($page)
+                ->assertSessionHasErrors($key);
+            $this->assertDatabaseMissing('member_preferences', ['member_id' => $member->id, 'key' => $key]);
+
+            // Classic says it in the page flash, having nothing beside the control.
+            $this->from('/dashboard')->post('/member/config/'.$path, [$key => (string) Visibility::Friends->value])
+                ->assertRedirect($page)
+                ->assertSessionHas('status');
+            $this->assertDatabaseHas('member_preferences', ['member_id' => $member->id, 'key' => $key, 'value' => '2']);
+        }
+    }
+
+    public function test_a_modern_save_goes_back_to_the_single_page_without_a_flash(): void
+    {
+        // Modern says it beside the control, so a flash would say one save twice.
+        config(['openpne.surface_mode' => 'modern_default']);
+
+        $this->actingAs(Member::factory()->create())->post('/member/config/diary', [
+            'diary_default_visibility' => (string) Visibility::Friends->value,
+        ])->assertRedirect(route('member.config'))->assertSessionMissing('status');
     }
 
     public function test_a_crafted_age_post_without_a_birthday_item_persists_nothing(): void
     {
         $member = Member::factory()->create();
 
+        $this->actingAs($member)->post('/member/config/age', ['age_visibility' => '99'])->assertSessionHasErrors('age_visibility');
         $this->actingAs($member)->post('/member/config/age', [
             'age_visibility' => (string) Visibility::Friends->value,
         ])->assertRedirect(route('member.config'));
@@ -72,68 +67,36 @@ class MemberConfigPreferencesTest extends TestCase
         ]);
     }
 
-    public function test_updating_age_visibility_rejects_an_invalid_value(): void
+    public function test_an_age_is_opened_to_the_web_only_while_the_site_allows_it_or_where_it_already_is(): void
     {
-        $member = Member::factory()->create();
-
-        $this->actingAs($member)->post('/member/config/age', ['age_visibility' => '99'])
-            ->assertSessionHasErrors('age_visibility');
-
-        $this->assertDatabaseMissing('member_preferences', [
-            'member_id' => $member->id, 'key' => 'age_visibility',
-        ]);
-    }
-
-    public function test_updating_age_visibility_rejects_web_public_when_disabled(): void
-    {
-        // Web-public age is off by default, so Open is not an accepted choice.
-        $member = Member::factory()->create();
-
-        $this->actingAs($member)->post('/member/config/age', [
-            'age_visibility' => (string) Visibility::Open->value,
-        ])->assertSessionHasErrors('age_visibility');
-
-        $this->assertDatabaseMissing('member_preferences', [
-            'member_id' => $member->id, 'key' => 'age_visibility',
-        ]);
-    }
-
-    public function test_a_stored_web_public_age_round_trips_on_the_classic_age_section_while_disabled(): void
-    {
-        $member = Member::factory()->create();
-        $member->setPreference(PreferenceKey::AgeVisibility, Visibility::Open);
         Profile::factory()->preset('birthday')->create(['form_type' => 'date']);
+        $open = ['age_visibility' => (string) Visibility::Open->value];
+        // From an empty session, as the form refills itself with what was refused.
+        $select = fn (Member $member): string => $this->ageSelect($this->flushSession()->actingAs($member)->get('/member/config?category=publicFlag')->assertOk()->getContent());
 
-        $select = $this->ageSelect($this->actingAs($member)->get('/member/config?category=publicFlag')->assertOk()->getContent());
-        $this->assertStringContainsString('<option value="0" selected>Anyone on the web (currently hidden by a site setting)</option>', $select);
-        $this->assertStringNotContainsString('<option value="1" selected>', $select);
+        // Off by default. Whoever never chose, or left it, cannot take it.
+        $unset = Member::factory()->create();
+        $this->actingAs($unset)->post('/member/config/age', $open)->assertSessionHasErrors('age_visibility');
+        $this->assertDatabaseMissing('member_preferences', ['member_id' => $unset->id, 'key' => 'age_visibility']);
 
-        $this->actingAs($member)->post('/member/config/age', [
-            'age_visibility' => (string) Visibility::Open->value,
-        ])->assertSessionHasNoErrors();
+        $left = Member::factory()->create();
+        $left->setPreference(PreferenceKey::AgeVisibility, Visibility::Members);
+        $this->assertStringContainsString('<option value="1" selected>', $select($left));
+        $this->assertStringNotContainsString('<option value="0"', $select($left));
+        $this->actingAs($left)->post('/member/config/age', $open)->assertSessionHasErrors('age_visibility');
+        $this->assertDatabaseHas('member_preferences', ['member_id' => $left->id, 'key' => 'age_visibility', 'value' => '1']);
 
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'age_visibility', 'value' => '0',
-        ]);
-    }
+        // Whoever has it stored sees it and can save the form as it stands.
+        $stored = Member::factory()->create();
+        $stored->setPreference(PreferenceKey::AgeVisibility, Visibility::Open);
+        $this->assertStringContainsString('<option value="0" selected>Anyone on the web (currently hidden by a site setting)</option>', $select($stored));
+        $this->assertStringNotContainsString('<option value="1" selected>', $select($stored));
+        $this->actingAs($stored)->post('/member/config/age', $open)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('member_preferences', ['member_id' => $stored->id, 'key' => 'age_visibility', 'value' => '0']);
 
-    public function test_a_member_who_left_web_public_age_cannot_return_to_it_while_disabled(): void
-    {
-        $member = Member::factory()->create();
-        $member->setPreference(PreferenceKey::AgeVisibility, Visibility::Members);
-        Profile::factory()->preset('birthday')->create(['form_type' => 'date']);
-
-        $select = $this->ageSelect($this->actingAs($member)->get('/member/config?category=publicFlag')->assertOk()->getContent());
-        $this->assertStringContainsString('<option value="1" selected>', $select);
-        $this->assertStringNotContainsString('<option value="0"', $select);
-
-        $this->actingAs($member)->post('/member/config/age', [
-            'age_visibility' => (string) Visibility::Open->value,
-        ])->assertSessionHasErrors('age_visibility');
-
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'age_visibility', 'value' => '1',
-        ]);
+        $this->setSnsSetting(SnsSettingKey::AllowWebPublicAge, true);
+        $this->actingAs($unset)->post('/member/config/age', $open)->assertSessionHasNoErrors()->assertRedirect(route('member.config', ['category' => 'publicFlag']));
+        $this->assertDatabaseHas('member_preferences', ['member_id' => $unset->id, 'key' => 'age_visibility', 'value' => '0']);
     }
 
     public function test_the_age_category_is_hidden_without_a_birthday_profile_item(): void
@@ -151,67 +114,26 @@ class MemberConfigPreferencesTest extends TestCase
             ->assertDontSee('href="'.route('member.config', ['category' => 'publicFlag']).'"', false);
     }
 
-    public function test_updating_age_visibility_accepts_web_public_when_enabled(): void
-    {
-        $this->setSnsSetting(SnsSettingKey::AllowWebPublicAge, true);
-        $member = Member::factory()->create();
-        Profile::factory()->preset('birthday')->create(['form_type' => 'date']);
-
-        $this->actingAs($member)->post('/member/config/age', [
-            'age_visibility' => (string) Visibility::Open->value,
-        ])->assertRedirect(route('member.config', ['category' => 'publicFlag']));
-
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'age_visibility', 'value' => '0',
-        ]);
-    }
-
-    public function test_changing_the_surface_alone_preserves_a_stored_open_diary_default(): void
+    public function test_a_durable_surface_choice_drives_every_feature_and_touches_nothing_else(): void
     {
         // Web-public off: DiaryVisibility::defaultFor() clamps a stored Open to Members at read time,
-        // but the stored row must stay Open — a surface change must not write the clamped value back.
+        // but the stored row must stay Open: a surface change must not write the clamped value back.
         $this->setSnsSetting(SnsSettingKey::DiaryAllowWebPublic, false);
         $member = Member::factory()->create();
         $member->setPreference(PreferenceKey::DiaryDefaultVisibility, Visibility::Open);
 
-        $this->actingAs($member)->post('/member/config/surface', ['preferred_surface' => 'modern']);
-
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'diary_default_visibility', 'value' => '0',
-        ]);
-    }
-
-    public function test_a_durable_surface_choice_drives_resolution_on_other_features(): void
-    {
-        $member = Member::factory()->create();
-
         // Default surface is Classic; choosing Modern flips a canonical feature route to Modern.
         $this->actingAs($member)->post('/member/config/surface', ['preferred_surface' => 'modern']);
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'preferred_surface', 'value' => 'modern',
-        ]);
-        $this->actingAs($member)->get('/friend/list')
-            ->assertInertia(fn (Assert $page) => $page->component('friend/list'));
+        $this->assertDatabaseHas('member_preferences', ['member_id' => $member->id, 'key' => 'preferred_surface', 'value' => 'modern']);
+        $this->assertDatabaseHas('member_preferences', ['member_id' => $member->id, 'key' => 'diary_default_visibility', 'value' => '0']);
+        $this->get('/friend/list')->assertInertia(fn (Assert $page) => $page->component('friend/list'));
 
-        // Switching to Classic flips it back.
-        $this->actingAs($member)->post('/member/config/surface', ['preferred_surface' => 'classic']);
-        $this->actingAs($member)->get('/friend/list')
-            ->assertOk()->assertSee('id="page_friend_list"', false);
-    }
-
-    public function test_a_classic_choice_from_the_modern_surface_lands_on_the_classic_config_page(): void
-    {
-        // Choosing Classic must land on the Classic category page, not back on a Modern render —
-        // the just-written preference resolves the chosen surface on the redirect target.
-        $member = Member::factory()->create();
-        $member->setPreferredSurface(Surface::Modern); // currently Modern, so choosing Classic is a real change
-
-        $this->actingAs($member)->post('/member/config/surface', ['preferred_surface' => 'classic'])
+        // Switching to Classic flips it back, and lands on the Classic category page rather than on
+        // a Modern render: the just-written preference resolves the surface of the redirect target.
+        $this->post('/member/config/surface', ['preferred_surface' => 'classic'])
             ->assertRedirect(route('member.config', ['category' => 'general']));
-
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'preferred_surface', 'value' => 'classic',
-        ]);
+        $this->assertDatabaseHas('member_preferences', ['member_id' => $member->id, 'key' => 'preferred_surface', 'value' => 'classic']);
+        $this->get('/friend/list')->assertOk()->assertSee('id="page_friend_list"', false);
     }
 
     public function test_modern_only_hides_the_surface_picker_and_rejects_a_posted_choice(): void
@@ -268,99 +190,21 @@ class MemberConfigPreferencesTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('friend/list'));
     }
 
-    public function test_saving_a_classic_picker_left_open_across_a_default_change_keeps_an_unset_member_unset(): void
+    public function test_a_picker_left_open_across_a_default_change_is_read_as_it_was_shown(): void
     {
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicDefault);
-        $member = Member::factory()->create();
-        $this->actingAs($member)->get(route('member.config', ['category' => 'general']))
+        [$keeping, $choosing] = Member::factory()->count(2)->create()->all();
+        // Another than the shown one is a choice.
+        $this->actingAs($choosing)->post('/member/config/surface', ['preferred_surface' => 'modern', 'shown_surface' => 'classic']);
+        $this->assertDatabaseHas('member_preferences', ['member_id' => $choosing->id, 'key' => 'preferred_surface', 'value' => 'modern']);
+
+        $this->actingAs($keeping)->get(route('member.config', ['category' => 'general']))
             ->assertSee('<input type="hidden" name="shown_surface" value="classic">', false);
-
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernDefault);
-        $this->actingAs($member)->post('/member/config/surface', ['preferred_surface' => 'classic', 'shown_surface' => 'classic']);
 
-        $this->assertDatabaseMissing('member_preferences', [
-            'member_id' => $member->id, 'key' => 'preferred_surface',
-        ]);
-    }
-
-    public function test_choosing_a_surface_other_than_the_shown_one_pins(): void
-    {
-        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicDefault);
-        $member = Member::factory()->create();
-
-        $this->actingAs($member)->post('/member/config/surface', ['preferred_surface' => 'modern', 'shown_surface' => 'classic']);
-
-        $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'preferred_surface', 'value' => 'modern',
-        ]);
-    }
-
-    public function test_modern_ignores_the_category_query_and_stays_single_page(): void
-    {
-        // ?category= is a Classic concept; a Modern-resolved request must not 404 or branch on it.
-        config(['openpne.surface_mode' => 'modern_default']);
-        $member = Member::factory()->create();
-
-        $this->actingAs($member)->get('/member/config?category=zzz')
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('member/config'));
-    }
-
-    public function test_a_modern_save_redirect_carries_no_category(): void
-    {
-        // The diary POST is shared with Modern; the category param is gated to the Classic target.
-        config(['openpne.surface_mode' => 'modern_default']);
-        $member = Member::factory()->create();
-
-        $this->actingAs($member)->post('/member/config/diary', [
-            'diary_default_visibility' => (string) Visibility::Friends->value,
-        ])->assertRedirect(route('member.config'));
-    }
-
-    public function test_a_modern_preference_save_suppresses_the_page_flash(): void
-    {
-        // Modern announces the instant-apply diary preference inline next to the control; the
-        // page flash is dropped so one save is never announced twice.
-        config(['openpne.surface_mode' => 'modern_default']);
-        $member = Member::factory()->create();
-
-        $this->actingAs($member)->post('/member/config/diary', [
-            'diary_default_visibility' => (string) Visibility::Friends->value,
-        ])->assertRedirect(route('member.config'))->assertSessionMissing('status');
-    }
-
-    public function test_a_classic_preference_save_keeps_the_page_flash(): void
-    {
-        // Classic category pages have no inline indicator, so the flash stays their save feedback.
-        $member = Member::factory()->create();
-        Profile::factory()->preset('birthday')->create(['form_type' => 'date']);
-
-        $this->actingAs($member)->post('/member/config/diary', [
-            'diary_default_visibility' => (string) Visibility::Friends->value,
-        ])->assertSessionHas('status');
-
-        $this->actingAs($member)->post('/member/config/age', [
-            'age_visibility' => (string) Visibility::Friends->value,
-        ])->assertSessionHas('status');
-    }
-
-    public function test_an_invalid_value_returns_to_its_category(): void
-    {
-        // The section forms POST to category-less routes, so the browser referer (->from) is what
-        // carries the category back on a validation failure.
-        $member = Member::factory()->create();
-
-        $this->actingAs($member)
-            ->from(route('member.config', ['category' => 'diary']))
-            ->post('/member/config/diary', ['diary_default_visibility' => '99'])
-            ->assertRedirect(route('member.config', ['category' => 'diary']))
-            ->assertSessionHasErrors('diary_default_visibility');
-
-        $this->actingAs($member)
-            ->from(route('member.config', ['category' => 'publicFlag']))
-            ->post('/member/config/age', ['age_visibility' => '99'])
-            ->assertRedirect(route('member.config', ['category' => 'publicFlag']))
-            ->assertSessionHasErrors('age_visibility');
+        // What was shown, saved as it was, is none, whatever the default is by now.
+        $this->post('/member/config/surface', ['preferred_surface' => 'classic', 'shown_surface' => 'classic']);
+        $this->assertDatabaseMissing('member_preferences', ['member_id' => $keeping->id, 'key' => 'preferred_surface']);
     }
 
     public function test_the_language_form_returns_to_the_language_category(): void

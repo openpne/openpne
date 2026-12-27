@@ -34,9 +34,9 @@ class MemberWithoutMailTest extends TestCase
     public static function notices(): array
     {
         return [
-            'login' => [fn () => new NewBrowserLoginNotification(time(), 'Chrome (Windows)', 'ja'), '新しい端末（Chrome (Windows)）でログインがありました。'],
-            'password' => [fn () => new PasswordChangedNotification('ja', time(), 'Chrome (Windows)'), 'パスワードが変更されました（Chrome (Windows)）。'],
-            'second step' => [fn () => new SecondStepFailedNotification(time(), null, 'ja'), '2段階認証を通りませんでした（不明な端末）'],
+            'login' => [fn () => new NewBrowserLoginNotification(now()->getTimestamp(), 'Chrome (Windows)', 'ja'), '新しい端末（Chrome (Windows)）でログインがありました。'],
+            'password' => [fn () => new PasswordChangedNotification('ja', now()->getTimestamp(), 'Chrome (Windows)'), 'パスワードが変更されました（Chrome (Windows)）。'],
+            'second step' => [fn () => new SecondStepFailedNotification(now()->getTimestamp(), null, 'ja'), '2段階認証を通りませんでした（不明な端末）'],
             'app added' => [fn () => new MfaEnabledNotification('token', 'ja'), '認証アプリが登録されました。'],
             'app removed' => [fn () => new MfaDisabledNotification('ja'), '認証アプリの登録が解除されました。'],
             'passkey added' => [fn () => new PasskeyRegisteredNotification('token', 'ja'), 'パスキーが登録されました。'],
@@ -61,7 +61,7 @@ class MemberWithoutMailTest extends TestCase
     {
         Mail::fake();
         $member = $this->member('taro@example.com');
-        $member->notify(new PasswordChangedNotification('ja', time(), null));
+        $member->notify(new PasswordChangedNotification('ja', now()->getTimestamp(), null));
 
         $this->assertSame(0, $member->notifications()->count());
     }

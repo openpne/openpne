@@ -15,8 +15,10 @@ use App\Features\Home\Queries\FirstSteps;
 use App\Features\Home\Queries\JoinedGroupActivity;
 use App\Features\Home\Queries\RecentPosts;
 use App\Features\Home\Queries\ShowHomeIssue;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Home\Serializers\HomeIssueSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
+use App\Features\Polls\Queries\ListPolls;
 use App\Features\Profile\Queries\BirthdaysOn;
 use App\Features\Timeline\Queries\HomeFeed;
 use App\Http\Controllers\Controller;
@@ -33,6 +35,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -127,6 +130,7 @@ class HomeController extends Controller
         return Inertia::render('home/issue', [
             ...$page,
             'birthdays' => HomeSerializer::birthdays($birthdays($viewer, $now), $now),
+            'yearReview' => app(YearReview::class)->invitation($viewer, $now),
             'notice' => $notice,
             'blocks' => HomeBlocks::of(ModernHome::Issue),
         ]);
@@ -138,6 +142,7 @@ class HomeController extends Controller
         DiaryCommentHistory $commented,
         UnreadCounts $unread,
         PendingJoinRequestCounts $pendingApprovals,
+        ListPolls $polls,
     ): Response {
         /** @var Member $viewer */
         $viewer = $request->user();
@@ -164,6 +169,7 @@ class HomeController extends Controller
             ($friendOn || $groupOn)
                 && ! ($friendOn && $viewer->friendships()->exists())
                 && ! ($groupOn && $viewer->groupMemberships()->exists()),
+            $groupOn && Feature::Polls->enabled() ? $polls->awaiting($viewer, self::PREVIEW) : [collect(), 0],
         ), 'firstSteps' => app(FirstSteps::class)($viewer, CarbonImmutable::now()), 'notice' => $this->notice(ModernHome::WhatsNew), 'blocks' => HomeBlocks::of(ModernHome::WhatsNew)]);
     }
 
@@ -181,12 +187,12 @@ class HomeController extends Controller
         }
 
         $body = (string) $settings->get(SnsSettingKey::HomeNotice);
-        if (trim($body) === '') {
+        if (Str::trim($body) === '') {
             return null;
         }
         $html = MarkdownText::renderOperator($body)->toHtml();
 
-        return trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
+        return Str::trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
     }
 
     /** Rows shown on the community activity page — the dashboard digest's full "View all" target. */

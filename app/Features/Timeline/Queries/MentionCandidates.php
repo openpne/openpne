@@ -9,6 +9,7 @@ use App\Support\Feature;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Two queries rather than one UNION: the friend tier joins the pivot, so both selects would have to
@@ -29,7 +30,7 @@ class MentionCandidates
     @return Collection<int, Member> */
     public function __invoke(Member $viewer, string $q): Collection
     {
-        $term = trim($q);
+        $term = Str::trim($q);
 
         $friends = $this->friends($viewer, $term);
 

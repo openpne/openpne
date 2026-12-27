@@ -10,6 +10,7 @@ use App\Features\AiAccount\AiAccountSettings;
 use App\Features\AiAccount\Serializers\AiAccountSerializer;
 use App\Features\Diary\DiaryVisibility;
 use App\Features\GroupTalk\Queries\TalkNotifyExceptions;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\ChangeMemberPassword;
 use App\Features\Member\Actions\RequestEmailChange;
@@ -34,10 +35,12 @@ use App\Http\Requests\Member\RequestEmailChangeRequest;
 use App\Http\Requests\Member\UpdateAgeVisibilityRequest;
 use App\Http\Requests\Member\UpdateAutoplayAnimationsRequest;
 use App\Http\Requests\Member\UpdateDiaryDefaultRequest;
+use App\Http\Requests\Member\UpdateLookBackRequest;
 use App\Http\Requests\Member\UpdatePasswordRequest;
 use App\Http\Requests\Member\UpdatePreferredSurfaceRequest;
 use App\Http\Requests\Member\UpdateProfileVisibilityRequest;
 use App\Http\Requests\Member\WithdrawalRequest;
+use App\Mcp\OAuth\ConnectGuide;
 use App\Mcp\OAuth\Connections;
 use App\Notifications\Member\PasswordChangedNotification;
 use App\Notifications\Push\WebPushConfig;
@@ -137,10 +140,7 @@ class MemberConfigController extends Controller
                     $category = null;
                 }
 
-                // The category also carries the OAuth connections, which a member may hold with
-                // AI accounts switched off, so it stays reachable while one exists.
-                $connections = Connections::listFor($viewer);
-                $aiAvailable = $this->aiSettings->availableTo($viewer) || $connections !== [];
+                $aiAvailable = ConnectGuide::categoryOfferedTo($viewer);
                 if ($category === MemberConfigCategory::Ai && ! $aiAvailable) {
                     $category = null;
                 }
@@ -157,11 +157,14 @@ class MemberConfigController extends Controller
                     'profileDefault' => ProfilePageVisibility::defaultFor($viewer),
                     'profileOptions' => ProfilePageVisibility::options(),
                     'aiAvailable' => $aiAvailable,
-                    'ai' => $category === MemberConfigCategory::Ai
+                    'ai' => $category === MemberConfigCategory::Ai && $this->aiSettings->availableTo($viewer)
                         ? AiAccountSerializer::list($viewer, $this->aiSettings)
                         : null,
                     'connections' => $category === MemberConfigCategory::Ai
-                        ? ['items' => $connections]
+                        ? ['items' => Connections::listFor($viewer)]
+                        : null,
+                    'connectAi' => $category === MemberConfigCategory::Ai && ConnectGuide::offered()
+                        ? ConnectGuide::toArray()
                         : null,
                     'diaryDefault' => DiaryVisibility::defaultFor($viewer),
                     'diaryOptions' => DiaryVisibility::options(),
@@ -169,6 +172,7 @@ class MemberConfigController extends Controller
                     'ageOptions' => AgeVisibility::optionsFor($viewer),
                     'locale' => app()->getLocale(),
                     'currentSurface' => $currentSurface,
+                    'lookBack' => YearReview::offered() ? $viewer->lookBackPosts() : null,
                     'email' => $viewer->email,
                     'loginId' => $viewer->login_id,
                     'passwordHelp' => PasswordHelp::serves($viewer) && SurfaceResolver::modernAvailable(),
@@ -224,6 +228,13 @@ class MemberConfigController extends Controller
         return $response;
     }
 
+    public function connectAi(): InertiaResponse
+    {
+        abort_unless(ConnectGuide::offered(), 404);
+
+        return Inertia::render('member/config/connect-ai', ConnectGuide::toArray());
+    }
+
     public function editEmail(): InertiaResponse
     {
         $viewer = $this->viewer();
@@ -261,6 +272,13 @@ class MemberConfigController extends Controller
     public function updateAutoplayAnimations(UpdateAutoplayAnimationsRequest $request): RedirectResponse
     {
         $this->viewer()->setAutoplayAnimations($request->autoplay());
+
+        return $this->savedRedirect($request, MemberConfigCategory::General, flashOnModern: false);
+    }
+
+    public function updateLookBack(UpdateLookBackRequest $request): RedirectResponse
+    {
+        $this->viewer()->setLookBackPosts($request->posts());
 
         return $this->savedRedirect($request, MemberConfigCategory::General, flashOnModern: false);
     }
@@ -433,7 +451,7 @@ class MemberConfigController extends Controller
             'via' => 'connections',
         ]);
 
-        return $this->savedRedirect($request, MemberConfigCategory::Ai)->with('status', __('Connection ended.'));
+        return $this->savedRedirect($request, MemberConfigCategory::Ai)->with('status', __('Disconnected.'));
     }
 
     /**

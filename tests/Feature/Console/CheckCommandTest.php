@@ -14,6 +14,7 @@ use App\SiteCheck\SettingsCheck;
 use App\SiteCheck\SiteLayout;
 use App\SiteCheck\SqliteSupport;
 use App\SiteCheck\WebCheck;
+use App\Support\Feature;
 use App\Support\SnsSettingKey;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\MaintenanceMode;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
+use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Symfony\Component\Process\Process as SymfonyProcess;
@@ -113,6 +115,7 @@ class CheckCommandTest extends TestCase
 
     public function test_a_directory_that_cannot_be_written_fails_and_the_parent_counts_only_before_install(): void
     {
+        $this->skipUnlessModeBitsBind();
         rmdir($this->layout->storage.'/logs');
         chmod($this->layout->parent(), 0o555);
 
@@ -564,6 +567,36 @@ class CheckCommandTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_a_site_without_the_keys_ai_apps_sign_in_with_is_told_unless_its_mcp_server_is_off(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        $before = Passport::$keyPath;
+        $this->beforeApplicationDestroyed(function () use ($before): void {
+            Passport::$keyPath = $before;
+        });
+        $check = fn () => $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en']);
+
+        $check()->expectsOutputToContain('[ OK ] AI apps can sign in.');
+
+        Passport::loadKeysFrom(sys_get_temp_dir().'/openpne-check-keys-none');
+        $check()->expectsOutputToContain('[WARN] Members cannot connect their own AI');
+
+        $dir = sys_get_temp_dir().'/openpne-check-keys-'.bin2hex(random_bytes(6));
+        mkdir($dir);
+        $this->beforeApplicationDestroyed(fn () => (new Filesystem)->deleteDirectory($dir));
+        Passport::loadKeysFrom($dir);
+        file_put_contents($dir.'/oauth-private.key', 'a key');
+        $check()->expectsOutputToContain('[WARN] This account cannot use the keys');
+        file_put_contents($dir.'/oauth-public.key', '');
+        $check()->expectsOutputToContain('[WARN] This account cannot use the keys');
+
+        $this->setSnsSetting(Feature::Mcp->settingKey(), false);
+        $check()->doesntExpectOutputToContain('This account cannot use the keys');
+        Passport::loadKeysFrom($dir.'/none');
+        $check()->doesntExpectOutputToContain('Members cannot connect their own AI');
+    }
+
     public function test_an_administrator_who_cannot_sign_in_is_not_counted(): void
     {
         $this->installEnv();
@@ -938,8 +971,33 @@ class CheckCommandTest extends TestCase
         $this->assertStringNotContainsString('sentinel-Pa55word', $output);
     }
 
+    /** @return iterable<string, array{array<string, int|null>, string, string}> */
+    public static function liveCases(): iterable
+    {
+        $secret = str_repeat('s', 32);
+        yield 'both ways work' => [[], $secret, '[ OK ] An open talk or message conversation is told at once'];
+        yield 'a short secret' => [[], 'short', '[FAIL] OPENPNE_LIVE_URL is set, but OPENPNE_LIVE_SECRET has fewer than 32 characters'];
+        yield 'not running' => [['hub' => null], $secret, '[WARN] bin/live-hub.php does not answer at http://127.0.0.1:7070'];
+        yield 'another secret' => [['hub' => 401], $secret, '[FAIL] bin/live-hub.php answers 401'];
+        yield 'the web server does not pass it on' => [['live' => 404], $secret, '[FAIL] /.well-known/mercure answers 404'];
+    }
+
+    /** @param array<string, int|null> $host */
+    #[DataProvider('liveCases')]
+    public function test_the_way_to_the_live_hub_is_tried_from_php_and_from_the_web(array $host, string $secret, string $expected): void
+    {
+        $this->installEnv();
+        $this->fakeHost($host);
+        $this->assertStringNotContainsString('live-hub', $this->runCheck(['--only' => 'web']));
+
+        config(['openpne.live.url' => 'http://127.0.0.1:7070', 'openpne.live.secret' => $secret]);
+
+        $this->assertStringContainsString($expected, $this->runCheck(['--only' => 'web']));
+    }
+
     public function test_a_web_php_running_as_another_user_fails(): void
     {
+        $this->skipUnlessModeBitsBind();
         $this->installEnv();
         $this->assertNotSame(fileowner($this->layout->envFile), fileowner('/'));
         $this->fakeHost(['php' => ['wrote' => 'another user']]);
@@ -1050,6 +1108,7 @@ class CheckCommandTest extends TestCase
 
     public function test_the_parent_address_is_not_judged_without_its_proof(): void
     {
+        $this->skipUnlessModeBitsBind();
         $this->installEnv();
         $this->fakeHost(['parent' => 'deny']);
         foreach ([$this->layout->parent(), $this->layout->base] as $unwritable) {
@@ -1114,6 +1173,7 @@ class CheckCommandTest extends TestCase
 
     public function test_a_lock_file_this_account_cannot_open_is_named(): void
     {
+        $this->skipUnlessModeBitsBind();
         $this->installEnv();
         $lock = $this->layout->storage.'/framework/'.WebCheck::LOCK_FILE;
         touch($lock);
@@ -1283,13 +1343,16 @@ class CheckCommandTest extends TestCase
      */
     private function fakeHost(array $host = []): void
     {
-        $host += ['root' => 'public', 'deny' => true, 'status' => null, 'php' => [], 'up' => [200, '{}'], 'parent' => 'deny'];
+        $host += ['root' => 'public', 'deny' => true, 'status' => null, 'php' => [], 'up' => [200, '{}'], 'parent' => 'deny', 'hub' => 200, 'live' => 401];
         $layout = $this->layout;
         // Http::fake() adds to the stubs already there, the first that answers winning.
         Http::swap(new HttpFactory($this->app->make(Dispatcher::class)));
 
         Http::fake(function (Request $request) use ($host, $layout) {
             $url = $request->url();
+            if (str_starts_with($url, 'http://127.0.0.1:7070/')) {
+                return $host['hub'] === null ? (Http::failedConnection())($request) : Http::response('', $host['hub']);
+            }
             if (str_starts_with($url, self::PARENT_URL.'/')) {
                 $path = substr($url, strlen(self::PARENT_URL));
                 $inSite = str_starts_with($path, '/site/') || str_starts_with($path, '/'.SiteLayout::DATA_DIRECTORY.'/');
@@ -1306,6 +1369,9 @@ class CheckCommandTest extends TestCase
             }
             if (is_int($host['status']) && str_ends_with($path, '.txt')) {
                 return Http::response('<html>elsewhere</html>', $host['status'], $host['status'] === 301 ? ['Location' => 'https://www.sns.example.com/'] : []);
+            }
+            if (str_starts_with($path, '/.well-known/mercure')) {
+                return Http::response('', $host['live']);
             }
             if ($path === '/up') {
                 return Http::response($host['up'][1], $host['up'][0]);

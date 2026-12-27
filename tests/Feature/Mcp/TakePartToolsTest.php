@@ -6,19 +6,25 @@ namespace Tests\Feature\Mcp;
 
 use App\Features\Group\GroupRole;
 use App\Features\GroupTopic\TopicPostAuthority;
+use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
 use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\EditEventTool;
+use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\PostDiaryTool;
 use App\Mcp\Tools\PostEventTool;
 use App\Mcp\Tools\PostTimelinePostTool;
 use App\Mcp\Tools\PostTopicTool;
+use App\Mcp\Tools\ReadEventTool;
+use App\Mcp\Tools\SetEventNonMemberTool;
 use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\VoteInPollTool;
 use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\GroupEventSlot;
+use App\Models\GroupEventWait;
 use App\Models\GroupMember;
 use App\Models\GroupTopic;
 use App\Models\Member;
@@ -75,8 +81,6 @@ class TakePartToolsTest extends McpTestCase
 
     public function test_a_timeline_post_cannot_be_opened_to_the_web_from_here(): void
     {
-        $this->setSnsSetting(SnsSettingKey::TimelineAllowWebPublic, true);
-
         $this->assertSame(['members', 'friends', 'private'], $this->audiences());
         OpenPneServer::tool(PostTimelinePostTool::class, ['body' => 'x', 'visibility' => 'open'])->assertHasErrors();
         $this->setSnsSetting(Feature::Friend->settingKey(), false);
@@ -130,7 +134,7 @@ class TakePartToolsTest extends McpTestCase
             ->assertStructuredContent(['event' => [
                 'eventId' => GroupEvent::query()->sole()->getKey(), 'groupId' => $this->group->getKey(), 'title' => 'Picnic',
                 'date' => '2026-06-20', 'startTime' => '10:30', 'timezone' => config('app.timezone'), 'dateNote' => 'to noon', 'place' => 'Park',
-                'applicationDeadline' => '2026-06-18', 'deadlinePassed' => false, 'capacity' => 5, 'ended' => false,
+                'applicationDeadline' => '2026-06-18', 'deadlinePassed' => false, 'capacity' => 5, 'waitingList' => true, 'ended' => false, 'slots' => [],
             ]]);
 
         $this->assertSame(0, GroupEvent::query()->sole()->participants()->count());
@@ -300,7 +304,7 @@ class TakePartToolsTest extends McpTestCase
         $say = fn (bool $participating): TestResponse => OpenPneServer::tool(SetEventParticipationTool::class, ['event_id' => $event->getKey(), 'participating' => $participating]);
 
         foreach ([[true, 1], [true, 1], [false, 0], [false, 0]] as [$participating, $count]) {
-            $say($participating)->assertOk()->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => $participating, 'participantCount' => $count]);
+            $say($participating)->assertOk()->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => $participating, 'slotId' => null, 'waitingPosition' => null, 'participantCount' => $count]);
         }
     }
 
@@ -310,11 +314,35 @@ class TakePartToolsTest extends McpTestCase
         $full = $this->announced(['capacity' => 1]);
         $full->participants()->attach($this->other);
 
-        $join($full)->assertHasErrors([__('This event is full.')]);
+        $join($full)->assertHasErrors([__('This event is full.').' wait_if_full puts you on its waiting list.']);
+        $full->update(['accepts_waiting' => false]);
+        $join($full)->assertHasErrors([__('This event is full.').' It has no waiting list.']);
+        GroupEventWait::create(['group_event_id' => $full->getKey(), 'member_id' => $this->me->getKey()]);
+        $join($full)->assertHasErrors([__('This event is full.').' You are on its waiting list and keep your turn.']);
         $join($this->announced(['application_deadline' => '2026-06-01']))->assertHasErrors([__('The application deadline has passed.')]);
         $join($this->announced(['open_date' => '2026-06-01', 'application_deadline' => null]))->assertHasErrors([__('This event has closed.')]);
         $join($this->announced(['group_id' => $this->group()->getKey()]))->assertHasErrors([self::NO_EVENT]);
         $this->assertDatabaseMissing('group_event_members', ['member_id' => $this->me->getKey()]);
+    }
+
+    public function test_a_full_event_takes_the_member_on_its_waiting_list_when_asked_to(): void
+    {
+        $event = $this->announced(['capacity' => 1]);
+        $event->participants()->attach($this->other);
+        $say = fn (array $arguments): TestResponse => OpenPneServer::tool(SetEventParticipationTool::class, ['event_id' => $event->getKey(), ...$arguments])->assertOk();
+        $read = fn (): TestResponse => OpenPneServer::tool(ReadEventTool::class, ['event_id' => $event->getKey()])->assertOk();
+        $listed = fn (bool $waiting): TestResponse => OpenPneServer::tool(ListEventsTool::class, [])->assertStructuredContent(fn ($json) => $json->where('events.0.waiting', $waiting)->etc());
+
+        $say(['participating' => true, 'wait_if_full' => true])->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => false, 'slotId' => null, 'waitingPosition' => 1, 'participantCount' => 1]);
+        $read()->assertStructuredContent(fn ($json) => $json->where('event.waitingPosition', 1)->where('event.waitingCount', 1)->has('event.waitingMembers', 1)->etc());
+        $listed(true);
+
+        $say(['participating' => false])->assertStructuredContent(fn ($json) => $json->where('waitingPosition', null)->etc());
+        $read()->assertStructuredContent(fn ($json) => $json->where('event.waitingCount', 0)->etc());
+        $listed(false);
+
+        $event->update(['capacity' => 2]);
+        $say(['participating' => true, 'wait_if_full' => true])->assertStructuredContent(['eventId' => $event->getKey(), 'participating' => true, 'slotId' => null, 'waitingPosition' => null, 'participantCount' => 2]);
     }
 
     private function poll(?GroupTopic $topic = null, bool $multiple = false): Poll
@@ -353,5 +381,70 @@ class TakePartToolsTest extends McpTestCase
         $poll->update(['closed_at' => now()]);
         $this->vote($poll, $option)->assertHasErrors([__('This poll has ended.')]);
         $this->assertDatabaseCount('poll_votes', 0);
+    }
+
+    public function test_an_event_with_slots_is_joined_in_one_of_them(): void
+    {
+        $event = $this->announced();
+        [$desk, $kitchen] = array_map(fn (string $name, int $position): int => GroupEventSlot::query()->create(['group_event_id' => $event->getKey(), 'name' => $name, 'capacity' => 1, 'position' => $position])->getKey(), ['Desk', 'Kitchen'], [0, 1]);
+        $say = fn (array $with): TestResponse => OpenPneServer::tool(SetEventParticipationTool::class, ['event_id' => $event->getKey(), 'participating' => true, ...$with]);
+
+        $say([])->assertHasErrors([__('Choose a slot of this event.').' read-event lists them in slots; name one with slot_id.']);
+        $say(['slot_id' => $desk])->assertStructuredContent(fn ($json) => $json->where('slotId', $desk)->etc());
+        $say(['slot_id' => $kitchen])->assertStructuredContent(fn ($json) => $json->where('slotId', $kitchen)->where('participantCount', 1)->etc());
+        $say(['slot_id' => $desk, 'wait_if_full' => true])->assertStructuredContent(fn ($json) => $json->where('slotId', $desk)->etc());
+        $event->participants()->attach($this->other, ['group_event_slot_id' => $kitchen]);
+        $say(['slot_id' => $kitchen, 'wait_if_full' => true])->assertHasErrors([__('This slot is full.').' You keep the slot you are in.']);
+        $event->participants()->detach($this->other);
+        $say(['slot_id' => $kitchen])->assertOk();
+        OpenPneServer::tool(ReadEventTool::class, ['event_id' => $event->getKey()])->assertStructuredContent(fn ($json) => $json->where('event.slots.1', ['slotId' => $kitchen, 'name' => 'Kitchen', 'capacity' => 1, 'participantCount' => 1, 'waitingCount' => 0])->where('event.slotId', $kitchen)->where('event.participants.0.slotId', $kitchen)->etc());
+    }
+
+    public function test_slots_are_announced_and_edited_as_a_whole_list(): void
+    {
+        OpenPneServer::tool(PostEventTool::class, $this->event(['slots' => [['name' => 'Desk', 'capacity' => 1], ['name' => 'Kitchen']]]))->assertOk();
+        $event = GroupEvent::query()->latest('id')->firstOrFail();
+        $edit = fn (array $with): TestResponse => OpenPneServer::tool(EditEventTool::class, ['event_id' => $event->getKey(), ...$with]);
+        $desk = $event->slots->first()->getKey();
+
+        $edit(['capacity' => 5])->assertHasErrors([__('This event has slots, each with a capacity of its own.')]);
+        $edit(['place' => 'Park', 'slots' => null])->assertOk();
+        $edit(['slots' => [['slot_id' => $desk, 'name' => 'Desk'], ['name' => 'Desk ']]])->assertHasErrors();
+        $this->assertCount(2, $event->fresh()->slots);
+        $edit(['slots' => [['slot_id' => $desk, 'name' => 'Front desk', 'capacity' => 2]]])->assertOk();
+        $this->assertSame([[$desk, 'Front desk', 2]], $event->fresh()->slots->map(fn (GroupEventSlot $slot): array => [$slot->getKey(), $slot->name, $slot->capacity])->all());
+        $edit(['slots' => []])->assertOk();
+        $this->assertCount(0, $event->fresh()->slots);
+    }
+
+    public function test_an_event_with_a_capacity_is_split_by_its_slots_alone(): void
+    {
+        $event = $this->announced(['member_id' => $this->me->getKey(), 'capacity' => 5]);
+
+        OpenPneServer::tool(EditEventTool::class, ['event_id' => $event->getKey(), 'slots' => [['name' => 'Desk', 'capacity' => '']]])->assertOk()
+            ->assertStructuredContent(fn ($json) => $json->where('event.capacity', null)->where('event.slots.0.name', 'Desk')->where('event.slots.0.capacity', null)->etc());
+    }
+
+    public function test_an_organizer_signs_up_somebody_without_an_account(): void
+    {
+        $mine = GroupEvent::factory()->create(['group_id' => $this->group->getKey(), 'member_id' => $this->me->getKey(), 'open_date' => today()->addWeek(), 'application_deadline' => null, 'capacity' => 1]);
+        $set = fn (GroupEvent $event, string $name, bool $in = true): TestResponse => OpenPneServer::tool(SetEventNonMemberTool::class, ['event_id' => $event->getKey(), 'name' => $name, 'participating' => $in]);
+
+        $set($mine, " Toshi\u{3000}")->assertOk()->assertStructuredContent(fn ($json) => $json->where('name', 'Toshi')->where('changed', true)->where('participantCount', 1)->etc());
+        $set($mine, 'Toshi')->assertOk()->assertStructuredContent(fn ($json) => $json->where('changed', false)->where('participantCount', 1)->etc());
+        $set($mine, 'Ume')->assertHasErrors([__('This event is full.')]);
+        OpenPneServer::tool(ReadEventTool::class, ['event_id' => $mine->getKey()])->assertStructuredContent(fn ($json) => $json
+            ->where('event.participantCount', 1)->where('event.nonMemberCount', 1)->where('event.nonMembers', [['name' => 'Toshi', 'slotId' => null]])->etc());
+
+        Sanctum::actingAs($this->other, McpAbilities::granted(readOnly: false));
+        $set($mine, 'Ume')->assertHasErrors(['Only who announced this event and the administrators of its group add people to it.']);
+        $set(GroupEvent::factory()->create(['group_id' => $this->group(TopicReadAccess::MembersOnly)->getKey()]), 'Ume')->assertHasErrors([self::NO_EVENT]);
+        OpenPneServer::tool(ReadEventTool::class, ['event_id' => $mine->getKey()])->assertStructuredContent(fn ($json) => $json
+            ->where('event.nonMemberCount', 1)->where('event.nonMembers', null)->etc())->assertDontSee('Toshi');
+
+        Sanctum::actingAs($this->me, McpAbilities::granted(readOnly: false));
+        $mine->update(['capacity' => null]);
+        OpenPneServer::tool(SetEventParticipationTool::class, ['event_id' => $mine->getKey(), 'participating' => true])->assertStructuredContent(fn ($json) => $json->where('participantCount', 2)->etc());
+        $set($mine, 'Toshi', false)->assertOk()->assertStructuredContent(fn ($json) => $json->where('changed', true)->where('participantCount', 1)->etc());
     }
 }

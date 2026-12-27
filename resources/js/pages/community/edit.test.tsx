@@ -54,7 +54,7 @@ function renderEdit(group: (Omit<typeof existing, 'categoryId'> & { categoryId: 
             topicReadChoices: [{ slug: 'everyone', label: 'Everyone' }],
             topicPostChoices: [{ slug: 'members', label: 'Members' }],
             canDelete: false,
-            enabledFeatures: { groupTalk: true, groupTopic: true, groupEvent: true, ...features },
+            enabledFeatures: { groupTalk: true, groupCalendar: true, groupTopic: true, groupEvent: true, ...features },
             auth: { user: { id: 1 } },
             locale: 'en',
             timezone: 'Asia/Tokyo',
@@ -101,11 +101,11 @@ test('the category is submitted under the key the server validates', () => {
 
 test('the reading and posting choices name what they decide for, as far as the site has it', () => {
     renderEdit(null);
-    expect(screen.getByLabelText('Who can read: Talk, %Topic%, Event')).toBeTruthy();
-    expect(screen.getByLabelText('Who can create: %Topic%, Event')).toBeTruthy();
+    expect(screen.getByLabelText('Who can read: Talk, %Topic%, Event, Calendar')).toBeTruthy();
+    expect(screen.getByLabelText('Who can create: %Topic%, Event, Calendar')).toBeTruthy();
     cleanup();
 
-    renderEdit(null, { groupTopic: false, groupEvent: false });
+    renderEdit(null, { groupTopic: false, groupEvent: false, groupCalendar: false });
     expect(screen.getByLabelText('Who can read: Talk')).toBeTruthy();
     expect(screen.queryByLabelText(/Who can create/)).toBeNull();
 });

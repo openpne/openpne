@@ -2,12 +2,12 @@
      ?category=. The privacy category is offered only while it has something to set (an age to
      gate, or a profile-page choice the policy allows), the access block category while the unit is
      switched on or the member has a block to lift, the diary category only while the unit is
-     switched on, the AI category to a member the site offers them to or who already owns one, the
-     recovery codes to a member holding a second factor, and the general category (the surface
+     switched on, the AI category while an AI can sign in to the site, or to a member with AI accounts or
+     connections to look after, the recovery codes to a member holding a second factor, and the general category (the surface
      picker) only while both surfaces are served. --}}
 @props(['current' => null, 'publicFlagAvailable' => null, 'aiAvailable' => null])
 @php($publicFlagAvailable ??= \App\Features\Profile\ProfilePageVisibility::privacyCategoryAvailable())
-@php($aiAvailable ??= app(\App\Features\AiAccount\AiAccountSettings::class)->availableTo(auth()->user()))
+@php($aiAvailable ??= \App\Mcp\OAuth\ConnectGuide::categoryOfferedTo(auth()->user()))
 <x-classic.parts id="pageNav" name="pageNav">
     <ul>
         @foreach (\App\Features\Member\MemberConfigCategory::cases() as $category)

@@ -7,6 +7,7 @@ use App\Features\Group\BoardReadScope;
 use App\Models\GroupEvent;
 use App\Models\GroupTopic;
 use App\Models\Member;
+use App\Support\Database\PageAndTotal;
 use App\Support\Database\SearchCollation;
 use App\Support\SearchInputRejected;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -26,7 +27,6 @@ class SearchGroupBoards
         $terms = SearchDiaries::terms($keyword);
 
         $query = $model::query()
-            ->select('id')
             ->tap(fn ($q) => BoardReadScope::apply($q, $viewer))
             ->when($groupId !== null, fn ($q) => $q->where('group_id', $groupId));
 
@@ -38,14 +38,11 @@ class SearchGroupBoards
         }
 
         // The ids first and the counts after (docs/internals/ordering.md, "Counts after the cut").
-        $page = $query->orderByDesc('bumped_at')->orderByDesc('id')->paginate($perPage)->withQueryString();
-        if ($page->isEmpty()) {
-            return $page;
-        }
+        $page = PageAndTotal::keys($query, 'bumped_at', $perPage)->withQueryString();
 
         return $page->setCollection($model::query()
-            ->whereIn('id', $page->getCollection()->modelKeys())
-            ->withCount($model === GroupEvent::class ? ['comments', 'participants'] : ['comments'])
+            ->whereIn('id', $page->getCollection()->all())
+            ->withCount($model === GroupEvent::class ? ['comments', ...GroupEvent::HEADS] : ['comments'])
             ->with(['group.image', 'member.avatar.file'])
             ->orderByDesc('bumped_at')
             ->orderByDesc('id')

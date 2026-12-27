@@ -20,6 +20,7 @@ use App\Features\Timeline\TimelineReactionSurface;
 use App\LinkCard\CardContext;
 use App\Models\Diary;
 use App\Models\DiaryComment;
+use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupMessage;
@@ -79,10 +80,17 @@ final class PollHost
         };
     }
 
-    /** Its author's alone; someone who moderates the place deletes the post. */
+    /** Its author's alone, or the owner's of the AI account that made it, which has no screen; someone who moderates the place deletes the post. */
     public static function canManage(Poll $poll, ?Member $viewer): bool
     {
-        return $viewer !== null && $poll->pollable?->member_id === $viewer->getKey() && self::canVote($poll, $viewer);
+        if ($viewer === null || $poll->pollable === null) {
+            return false;
+        }
+
+        return $poll->pollable->member_id === $viewer->getKey()
+            ? self::canVote($poll, $viewer)
+            // Not asked to be in the group themselves, where they have only the account take part.
+            : $viewer->isOwnerOf(self::author($poll)) && self::canView($poll, $viewer);
     }
 
     public static function author(Poll $poll): ?Member
@@ -112,6 +120,17 @@ final class PollHost
             Diary::class => DiaryTitle::label($host),
             DiaryComment::class => DiaryTitle::label($host->diary),
             default => __('%Activity%'),
+        };
+    }
+
+    /** The group a post of a group is in; null for a diary, the timeline and their comments. */
+    public static function group(Model $host): ?Group
+    {
+        return match ($host::class) {
+            GroupMessage::class, GroupTopic::class, GroupEvent::class => $host->group,
+            GroupTopicComment::class => $host->topic->group,
+            GroupEventComment::class => $host->event->group,
+            default => null,
         };
     }
 

@@ -8,6 +8,7 @@ use App\Features\DirectMessage\Exceptions\DirectMessageActionException;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionFailure;
 use App\Features\Stickers\SentSticker;
 use App\Files\PostImages;
+use App\Live\LiveHub;
 use App\Models\DirectMessage;
 use App\Models\Member;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
@@ -59,6 +60,8 @@ class SendDirectMessage
         );
 
         if (! $asDraft) {
+            LiveHub::changed(LiveHub::conversation((int) $sender->getKey(), (int) $recipient->getKey()));
+
             // After the attach transaction commits, so the queued notification sees the rows.
             $recipient->notify(
                 (new DirectMessageReceivedNotification($sender, $message))

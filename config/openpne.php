@@ -269,7 +269,7 @@ return [
         'search' => (int) env('OPENPNE_THROTTLE_SEARCH', ThrottleDefaults::SEARCH),
         'search_ip' => (int) env('OPENPNE_THROTTLE_SEARCH_IP', 60),
         // The MCP endpoint, in two layers that answer different questions: `mcp` is what one token
-        // may spend and `mcp_ip` is what an unauthenticated caller may try, so the per-IP one runs
+        // may spend and `mcp_ip` is how often an address may be refused for its token, so the per-IP one runs
         // ahead of authentication (App\Http\Middleware\ThrottleMcpByIp).
         'mcp' => (int) env('OPENPNE_THROTTLE_MCP', ThrottleDefaults::MCP),
         'mcp_ip' => (int) env('OPENPNE_THROTTLE_MCP_IP', ThrottleDefaults::MCP_IP),
@@ -381,6 +381,23 @@ return [
         // alone permits 5000 x 5000, some 200 MB under GD (docs/internals/security.md, "Decoding an upload").
         'max_image_pixels' => (int) env('OPENPNE_OUTBOUND_MAX_IMAGE_PIXELS', 4_000_000),
         'denied_cidrs' => array_filter(explode(',', (string) env('OPENPNE_OUTBOUND_DENIED_CIDRS', ''))),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Live updates
+    |--------------------------------------------------------------------------
+    |
+    | An open conversation is told at once of something new by a process that runs
+    | beside the site (bin/live-hub.php). 'url' is where PHP reaches that process,
+    | and 'secret' is what the two share, of at least 32 characters. Without both,
+    | the page asks at an interval (docs/internals/live-updates.md).
+    |
+    */
+
+    'live' => [
+        'url' => rtrim((string) env('OPENPNE_LIVE_URL', ''), '/'),
+        'secret' => (string) env('OPENPNE_LIVE_SECRET', ''),
     ],
 
 ];

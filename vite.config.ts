@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
+import { brotliCopies } from './resources/js/build/brotli-copies.ts';
 import { reactDictionaryOnly } from './resources/js/build/react-dictionary.ts';
 
 /** Emitted as a plain asset, not an entry: a module script runs deferred, after the head insert that calls `$`. */
@@ -75,6 +76,7 @@ export default defineConfig(({ mode }) => {
             tailwindcss(),
             operatorJquery(),
             classicWithoutTheApp(),
+            brotliCopies(),
         ],
         build: {
             license: true,

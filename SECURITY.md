@@ -2,8 +2,9 @@
 
 ## Supported versions
 
-OpenPNE is in alpha. A fix is published as a new release (`v4.0.0-alpha.N`); an earlier alpha is
-not patched, and `main` between releases is the development line.
+Security fixes go into the newest [release](https://github.com/openpne/openpne/releases) only. A fix
+is published as a new release; earlier ones are not patched, and `main` between releases is the
+development line.
 
 ## Reporting a vulnerability
 

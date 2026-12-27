@@ -15,6 +15,7 @@ use App\Features\Stickers\StickerLook;
 use App\Features\Timeline\Actions\ResolveMentions;
 use App\Files\PostImages;
 use App\Jobs\SyncLinkCard;
+use App\Live\LiveHub;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -99,6 +100,9 @@ class CreateGroupMessage
                 );
 
                 $this->rows->markRead((int) $author->getKey(), (int) $group->getKey());
+
+                // Ahead of the notices, which another server delivers.
+                LiveHub::changed(LiveHub::room((int) $group->getKey()));
 
                 // Dispatched from inside the write so the snapshot is the rows just stored; delivery
                 // waits for the commit (ShouldDispatchAfterCommit).

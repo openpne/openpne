@@ -10,6 +10,7 @@ use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Home\Queries\YearReview;
 use App\Features\Polls\PollHost;
 use App\Features\Polls\Queries\PollReader;
 use App\Features\Profile\ProfileAccess;
@@ -56,6 +57,9 @@ enum InternalCardTarget: string
 
     case TalkMessage = 'talk';
 
+    /** The review of a year, `year * 100 + month`, month 0 for the whole; no record, so {@see LinkCardSerializer} asks {@see YearReview}. */
+    case Year = 'year';
+
     /** Drawn as the poll itself, not as a card ({@see BodyAttachments}). */
     case Poll = 'poll';
 
@@ -75,7 +79,7 @@ enum InternalCardTarget: string
             self::Group => Feature::Group,
             self::TalkMessage => Feature::GroupTalk,
             self::Poll => Feature::Polls,
-            self::Member => null,
+            self::Member, self::Year => null,
         };
     }
 
@@ -101,6 +105,7 @@ enum InternalCardTarget: string
             self::Member => Member::with('avatar.file')->findMany($ids),
             self::TalkMessage => GroupMessage::with(['group', 'author', 'images.file'])->findMany($ids),
             self::Poll => Poll::with(PollReader::withPosts())->findMany($ids),
+            self::Year => new Collection,
         };
     }
 
@@ -130,7 +135,7 @@ enum InternalCardTarget: string
             // Asked whatever the group's read column says: reading the column here to skip the
             // groups that admit everyone would be a second copy of the board rule, and one query for
             // a page is not worth that.
-            self::Group => null,
+            self::Group, self::Year => null,
             self::Poll => PollReader::warm($records, $viewer),
         };
     }
@@ -152,6 +157,7 @@ enum InternalCardTarget: string
             self::Group => $record instanceof Group && $viewer !== null,
             self::Member => $record instanceof Member && ProfileAccess::canView($viewer, $record),
             self::Poll => $record instanceof Poll && PollHost::canView($record, $viewer),
+            self::Year => false,
         };
     }
 
@@ -219,6 +225,7 @@ enum InternalCardTarget: string
                 'image' => $this->firstImage($record),
             ],
             self::Poll => ['title' => $record->question, 'description' => null, 'image' => null],
+            self::Year => ['title' => '', 'description' => null, 'image' => null],
         };
 
         if ($content['title'] === '') {

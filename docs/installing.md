@@ -132,7 +132,8 @@ From here on, the commands without `sudo` are run in that shell, as `www-data`, 
 ### Either: from the release's archive
 
 As the site user, download the [release](https://github.com/openpne/openpne/releases), check it and
-unpack it (`4.0.0-alpha.N` stands for its version in every line; the `.zip` does as well):
+unpack it (`4.0.0-alpha.N` stands for its version in every line; the `.zip` does as well). Take the one at the top of the list, although
+GitHub marks it as a pre-release:
 
 ```bash
 cd /srv/openpne
@@ -258,8 +259,7 @@ A MySQL server shared by many sites needs its table definition cache sized as
 
 ```bash
 php artisan key:generate
-php artisan openpne:install               # the schema and the initial data of a new site
-php artisan passport:keys                 # optional: lets AI clients sign in to the MCP server
+php artisan openpne:install               # the schema, the initial data and the keys AI apps sign in with
 ```
 
 `key:generate` writes `APP_KEY` into `.env`. Sessions and everything the site encrypts depend on
@@ -359,9 +359,12 @@ server {
     gzip on;
     gzip_types text/css application/javascript text/javascript image/svg+xml;
     gzip_comp_level 6;
+    gzip_vary on;
 
     location /build/assets/ {
         try_files $uri =404;
+        # Optional: send the smaller brotli copies the release has. First: sudo apt install libnginx-mod-http-brotli-static
+        # brotli_static on;
         add_header Cache-Control "public, max-age=31536000, immutable";
         add_header X-Content-Type-Options nosniff;
     }
@@ -613,6 +616,85 @@ REDIS_PREFIX=sns-example-com-
   about 15 seconds: `REDIS_TIMEOUT` (3 seconds) for a connection and `REDIS_READ_TIMEOUT` (5 seconds) for an
   answer, each tried again.
 
+### Live updates (optional)
+
+A talk or a message conversation that is open on Modern asks the site every 8 seconds whether something new was written. Where
+a process can be kept running, it is told at once instead, and asks once a minute besides. In `.env`, with a secret of the
+site's own (`openssl rand -hex 32`):
+
+```ini
+OPENPNE_LIVE_URL=http://127.0.0.1:7070
+OPENPNE_LIVE_SECRET=...
+```
+
+The process reads the same file, and holds the connections of the open pages, up to 950:
+
+```ini
+# /etc/systemd/system/openpne-live.service
+[Unit]
+Description=OpenPNE live updates
+After=network.target
+
+[Service]
+# What the site needs: the hub as the site user, started again whenever it exits. It answers on
+# this server alone; members reach it through the web server.
+User=openpne
+Group=openpne
+ExecStart=/usr/bin/php -n /srv/openpne/site/bin/live-hub.php --listen=127.0.0.1:7070
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`-n` leaves out PHP's extensions, none of which it needs, and with them half its memory. For nginx, inside `server`:
+
+```nginx
+    location = /.well-known/mercure {
+        proxy_pass http://127.0.0.1:7070;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        # What was told goes out at once, and a connection stays open for as long as the page.
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        # Yours: nginx keeps this much for each open page, and the messages are a few bytes.
+        proxy_buffer_size 1k;
+        gzip off;
+    }
+```
+
+```bash
+sudo systemctl enable --now openpne-live
+sudo systemctl reload nginx
+php artisan openpne:check --only=web     # as the site user: says whether both ways to it work
+```
+
+- **HTTP/2** (`http2 on;` beside `listen 443 ssl`) keeps the connections of one browser from using up the six it allows a site.
+- nginx needs a connection to the browser and one to the hub for each open page: raise `worker_connections` for many.
+- **Apache** gives each open page a thread or a process of its own for as long as it is open. Leave this off there, or put
+  nginx in front.
+- **Behind a CDN or a proxy**, that one has to pass the answer on as it comes, and leave the connection open for a minute without
+  a word.
+- While the process is stopped, pages go back to asking every 8 seconds. Restart it after an update.
+- **More than 950 open pages**: `--workers=4` holds four times as many, and 16 is the most. It needs PHP's `pcntl`, which `php -n` has on Debian
+  and Ubuntu.
+
+**Several sites on one server** can share one process. Give each a secret of its own and the same `OPENPNE_LIVE_URL`, and
+start the process, as a user of its own, with a file that has a line for each site, its `APP_URL` and its secret:
+
+```
+https://sns.example.com 5f0c...
+https://club.example.org 9b71...
+```
+
+```
+ExecStart=/usr/bin/php -n /srv/openpne/live-hub.php --listen=127.0.0.1:7070 --sites=/etc/openpne-live-sites
+```
+
+The file is read again when it changes, so a site is added or taken out without a restart. Let only that user read it. No site hears of
+another's messages, as each proves itself with its own secret. The script needs nothing beside it, so a copy outside the sites will do.
+
 ## 7. Mail
 
 Until mail is set up, `MAIL_MAILER=log` sends nothing, and the site still says a message was sent
@@ -741,7 +823,11 @@ the role, in the admin panel's member list or with `php artisan openpne:admin:gr
 
 ## After the install
 
-Go through [Keep the site safe](#keep-the-site-safe) before the first members come.
+Go through [Keep the site safe](#keep-the-site-safe) before the first members come. If an AI helped on the server,
+[take its access away](ai-help-without-members-data.md#installing) first: from then on it could read what members write.
+
+- **When something does not work**, `php artisan openpne:check` says what the site lacks. To ask an AI, or anyone else, give them the output of
+  `php artisan openpne:report` instead, which leaves out what members wrote and the site's addresses; a log does not.
 
 - **A member who can use neither their password nor their mailbox** cannot reset the password by mail.
   Once you are sure who is asking, `php artisan openpne:member:change-email <id or current address> <new address>`
@@ -752,7 +838,7 @@ Go through [Keep the site safe](#keep-the-site-safe) before the first members co
   texts that administrators insert, and `php artisan openpne:clear-html <name>` empties one. It prints what the text held, to be
   corrected and saved again.
 - **Back up** the database, `.env` (it holds `APP_KEY`), `storage/oauth-private.key` and
-  `storage/oauth-public.key` if step 3 made them. The stored files are in the database. For SQLite,
+  `storage/oauth-public.key`, which step 3 made. The stored files are in the database. For SQLite,
   `php artisan openpne:backup-sqlite /path/to/copy.sqlite` in the app root writes a consistent copy
   while the site runs, in place of an earlier copy at that path once it is whole, and leaves
   `copy.sqlite.lock` beside it for the next run; without
@@ -835,6 +921,26 @@ OPENPNE_VAPID_PRIVATE_KEY=
 
 A site that uses [Redis](#redis-optional) also takes `CACHE_STORE=database` and `QUEUE_CONNECTION=database` here:
 on the same Redis, the trial would take the running site's mails and lose them.
+
+## Let AI apps sign in
+
+This is about members' own AI. Nothing needs switching on: a member can connect the AI they use to the site, from "Connect your AI" in their settings. The AI signs in with
+their consent, which takes a pair of keys in `storage/`. `openpne:install` and `openpne:setup` make them. A site
+installed before they did, or one where they could not be made, has them made by hand, and `openpne:check` says so while
+they are missing. Run it as the account the site runs as, since only their owner can read them:
+
+```bash
+php artisan passport:keys
+php artisan optimize        # only where the site uses it
+```
+
+Until then members are not offered the setting. Members of a site without the keys can still give an AI account an access
+token. What an AI reads is sent to the service it runs on, other members' posts included, as the page of the consent says. AI accounts, which take part
+under a name of their own, are off on a new site (*Settings → AI account settings*). To offer no AI connection at all, switch off "MCP server" in the admin panel (*Settings → Feature settings*). An AI that
+runs on a service of its maker's reaches only a site that is open to the internet.
+
+To have an AI help with the site itself without it reading what members write, see
+[ai-help-without-members-data.md](ai-help-without-members-data.md).
 
 ## When many people use the site at once
 

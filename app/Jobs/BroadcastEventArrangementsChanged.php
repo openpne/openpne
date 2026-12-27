@@ -31,6 +31,8 @@ class BroadcastEventArrangementsChanged implements Broadcast, ShouldQueue
         public readonly int $editorId,
         public readonly EventArrangements $previous,
         public readonly CarbonImmutable $changedAt,
+        /** @var list<int> unset in a job queued by a release without the field: read it through `??` */
+        public readonly array $seated = [],
     ) {}
 
     public function handle(GroupNewPostFanout $fanout, EventArrangementRecipients $recipients, MailTemplateService $templates): void
@@ -50,7 +52,7 @@ class BroadcastEventArrangementsChanged implements Broadcast, ShouldQueue
         }
 
         $fanout->run(
-            fn () => $recipients->query($event, $this->editorId, $this->changedAt),
+            fn () => $recipients->query($event, $this->editorId, $this->changedAt, $this->seated ?? []),
             null,
             NotificationKind::GroupEventArrangementsChanged,
             $templates->isEnabled(MailTemplate::GroupEventArrangementsChanged),

@@ -63,6 +63,10 @@ final class MailTemplateDefaults
             'en' => '{{ member_name }} mentioned you in {{ community_name }}',
             'ja' => '【{{ op_config.sns_name }}】{{ community_name }}で{{ member_name }}さんからのメンション',
         ],
+        'group-talk-reply' => [
+            'en' => '{{ member_name }} replied to you in {{ community_name }}',
+            'ja' => '【{{ op_config.sns_name }}】{{ community_name }}で{{ member_name }}さんからの返信',
+        ],
         'group-talk-message' => [
             'en' => '{{ member_name }} posted in {{ community_name }}',
             'ja' => '【{{ op_config.sns_name }}】{{ community_name }}のトークに{{ member_name }}さんが投稿',
@@ -83,6 +87,10 @@ final class MailTemplateDefaults
         'group-event-participation' => [
             'en' => '[{{ op_config.sns_name }}] Participants changed: {{ event_name }}',
             'ja' => '【{{ op_config.sns_name }}】イベントの参加者の変更「{{ event_name }}」',
+        ],
+        'group-event-place-given' => [
+            'en' => '[{{ op_config.sns_name }}] You are taking part: {{ event_name }}',
+            'ja' => '【{{ op_config.sns_name }}】キャンセル待ちから参加になりました「{{ event_name }}」',
         ],
         'group-join' => [
             'en' => '{{ new_member.name }} registered your {{ op_term.community }}, {{ community.name }}',

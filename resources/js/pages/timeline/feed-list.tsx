@@ -14,12 +14,10 @@ import type { ReactionOption } from '@/lib/reactions/types';
 /** The feed's rows and the sheet a press on one raises, shared by every page that lists posts. */
 export function TimelineFeedList({
     posts,
-    viewerId,
     reactions: pageReactions,
     reactionVocabulary,
 }: {
     posts: TimelinePostEntry[];
-    viewerId: number;
     reactions: ReturnType<typeof useReactions>;
     reactionVocabulary: ReactionOption[];
 }) {
@@ -27,7 +25,7 @@ export function TimelineFeedList({
     const hint = useRowActionsHint();
     const reactions = hint.learnedFrom(pageReactions);
     const { edit, dialog: editDialog } = useEditTimelinePost();
-    const deletePost = useDeleteTimelinePost(viewerId);
+    const deletePost = useDeleteTimelinePost();
 
     return (
         <>
@@ -38,7 +36,7 @@ export function TimelineFeedList({
                         <TimelinePostCard
                             key={post.id}
                             post={post}
-                            viewerId={viewerId}
+                           
                             reactions={rowReactions(post.id, post.reactions, reactionVocabulary, reactions)}
                             onEdit={() => edit(post)}
                             onOpenActions={(row) => {

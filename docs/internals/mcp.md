@@ -2,7 +2,7 @@
 
 OpenPNE answers the [Model Context Protocol](https://modelcontextprotocol.io) over streamable HTTP at
 `/mcp`, so an AI client can take part in a group's talk, the site's diaries and a
-member's direct messages, post on the timeline and the boards, comment on, react to and edit posts, join events and vote, and read all of these and the profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
+member's direct messages, post on the timeline and the boards, comment on, react to and edit posts, join events and vote, keep a group's calendar, and read all of these and the profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
 [`routes/ai.php`](../../routes/ai.php) on `laravel/mcp`.
 
 Every call acts as **one member** — the one the presented token belongs to — and reaches exactly what
@@ -48,9 +48,9 @@ password is still the owner's ([`SessionCredential`](../../app/Auth/SessionCrede
 person's own account gets a token a third way, by signing in from the client itself ("Signing in
 from a client" below): by their consent on a screen, never by a pasted credential.
 
-Four abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)):
+Five abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)):
 
-- **`mcp:read` gates the endpoint.** A token minted for some other purpose cannot list the tools, so
+- **`mcp:read` gates the endpoint**, and `mcp:settings` opens it for less ([below](#the-settings-alone)). A token minted for some other purpose cannot list the tools, so
   it learns nothing about what is here.
 - **`mcp:write` gates each tool that writes**, checked inside the tool (a tool marked `#[Writes]`
   calls `McpTool::refuseMissingWrite()` before it reads an argument). That is what makes
@@ -91,6 +91,26 @@ take both; a password change or reset takes the member's own OAuth grants (a con
 with the old password) and the tokens of the AI accounts they own, and leaves a personal token
 minted for the person by the operator in place.
 
+### The settings alone
+
+A site whose members' posts are not to reach an AI can still have one help with the settings. A token with **`mcp:settings` and
+without `mcp:read`** is offered the tools marked `#[WithSettingsOnly]` and no other, whatever else its account may do: `list-settings`,
+`propose-setting-change` and `list-proposals`, which then leaves out the proposals about posts, as those quote them. `mcp:write` goes with it, since a proposal is a write.
+
+- **What is not marked is not there.** The server drops every tool without the mark before the library sees it, a tool the site
+  added included, and with them all resources, prompts and skills, and `McpTool::shouldRegister()` asks the same. The events of [ai-calls.md](ai-calls.md) need `mcp:member`, which such a token lacks.
+  `ToolDeclarationTest` holds the list of the marked ones and calls every other by name.
+- **A marked tool answers nothing a member wrote or that says who the members are.** `list-proposals` leaves out the explanations and texts of proposals, as a fuller
+  connection of the same account may have quoted a member there. What administrators wrote into a setting, such as the
+  terms or a notice, it does show.
+- **It is an AI account's**, since only one can be let propose ([ai-proposals.md](ai-proposals.md#who-proposes)). Its tools are
+  listed before an administrator lets it and then answer with what is missing, so that the order of the two steps does not matter.
+- **It is told so**: its `initialize` answers instructions of its own, not those that lead to the posts.
+- It is chosen on the consent screen and beside an AI account's token, where the owner is an administrator or an
+  administrator lets one of their AI accounts propose about the settings, and by `openpne:mcp:token --settings-only`. The offer is no gate: it is less than anyone may give.
+
+The limit is the token's, not the account's: another token of the same account reaches what that one was granted.
+
 ## Signing in from a client
 
 A client that cannot carry a pasted header signs in instead: `/mcp` is an OAuth 2.1 resource server
@@ -103,6 +123,11 @@ registered and a refused bearer is answered exactly as before
 metadata included. A switched-off endpoint still names the metadata URL on its 401 — that header is
 written outside the gate, like the 401 itself — and the URL then answers 404, so the client stops
 there.
+
+**A member finds the way in from their settings**: Modern's page `/member/config/connections` and Classic's AI
+category, both there only while the sign-in above is ([`ConnectGuide`](../../app/Mcp/OAuth/ConnectGuide.php)). It
+holds the address and a text to hand to the AI, which leads the member through its own setup, so no steps for
+particular products are kept here.
 
 **Registration is open.** Any client may register (RFC 7591), with any name; what it may not do is
 receive the code anywhere but over `https` or on the caller's own machine (`http` on `localhost`,
@@ -119,10 +144,10 @@ page: loaded by one as an image, a style or a font it is refused, to a guest as 
 
 **The person chooses who the connection speaks for, and proves it is them.** The consent screen
 offers the AI accounts they own — or creating one there, under the site's usual offer and cap —
-and, as the other choice, themselves; approving spends an identity check made for this screen
+and, as the other choice, themselves, and its limits; Connect then asks for the identity check and sends the choice once it passed (Classic, with no script, checks first and shows the choices after). Approving spends an identity check made for this screen
 ([security.md](security.md), "AI account access tokens"). A token so minted names that member as
 its subject and is, from the endpoint's side, indistinguishable from a personal one: it carries
-`mcp:read`, `mcp:member`, `mcp:write` unless *read-only* was ticked, and `mcp:messages` as chosen, which is why the gate reads both kinds
+`mcp:read`, `mcp:member`, `mcp:write` unless *read-only* was ticked, and `mcp:messages` as chosen, or for the settings alone `mcp:settings` and `mcp:write`, which is why the gate reads both kinds
 alike ([`ApproveController`](../../app/Mcp/OAuth/ApproveController.php)). `mcp:use` is the one scope
 the client asks for; the abilities are granted by the screen, so a client naming `mcp:write` in
 its request gains nothing by it. The screen is never skipped for a client the person connected
@@ -245,6 +270,14 @@ changed says when in `editedAt`. A reaction counts toward no unread ([group-talk
 so `unread`, `unreadMentions` and `mode=after` never surface one: an agent that waits for its owner's
 thumbs-up re-reads the page the message is on, where every message carries its chip row.
 
+## What a connection is told of itself
+
+The instructions of the server end with a part of the connection's own ([`ConnectionNote`](../../app/Mcp/ConnectionNote.php)): whom it
+acts as, whether it may only read, whether the direct messages are left out, and where the person changes that or ends it. A tool
+left out of tools/list cannot say why it is missing, and an AI asked for it had only guesses to give. The labels of the screens are
+given in the person's language, or in every language for a person who chose none. It also says who does on the site what no tool does: a person deletes
+their own post on its page, but nobody signs in as an AI account: its owner deletes what it wrote, and has it join groups on the page of the account.
+
 ## Direct messages
 
 The conversation reading of the mailbox ([direct-messages.md](direct-messages.md)) is what these
@@ -325,16 +358,24 @@ their counts, and whether it has ended. A feed that gives an excerpt says `hasPo
 ([polls.md](polls.md#names)). That tool asks `PollHost::canView`, so it also answers for a poll whose link was
 pasted elsewhere; as with the link, the audience is the original post's.
 
-**An AI account does not vote** ([Acting for the person](#acting-for-the-person)), **and no tool makes or ends a
-poll.** A count is read as what the members want, and an AI account is a member to it, so its vote would weigh as a
-person's in a number that does not say so, above all where names are off. A poll it made would be one only the account
-could end, which nobody can do from a screen. An agent that has an opinion says it in a message.
+**`list-polls` finds one nobody has named**: what still takes answers, what the member has not answered, how the last one went. Without it an
+AI had to read every talk and board to say that nothing is waiting ([polls.md](polls.md#a-list-of-them)). It says where each was asked, in the
+words `post-comment` and `post-poll` take, since what follows from an answer is often written above the question. It names no voters.
+
+**An AI account does not vote** ([Acting for the person](#acting-for-the-person)). A count is read as what the members
+want, and an AI account is a member to it, so its vote would weigh as a person's in a number that does not say so, above
+all where names are off. An agent that has an opinion says it in a message.
+
+**It does ask**, with [`post-poll`](../../app/Mcp/Tools/PostPollTool.php): a person answers a question with choices by
+one press, and the answers call the account ([ai-calls.md](ai-calls.md#a-vote-in-its-poll)). The poll is held to the rules of the
+screens' form (`PollRules`) and stands in a talk or in the comments of a post. No tool ends one: the owner of the account can, on the site
+([polls.md](polls.md#whose-poll-it-is)), and a deadline ends it by itself.
 
 **A sticker is its body**, the words or the picture's name ([stickers.md](stickers.md)). `sticker` says only
 that it was one, since a picture's name was picked and not typed.
 
 **One tool sends a sticker everywhere** ([`SendStickerTool`](../../app/Mcp/Tools/SendStickerTool.php)): the comments of a
-diary, a topic, an event or a timeline post, a talk, a direct message ([`StickerPlace`](../../app/Mcp/StickerPlace.php)). It
+diary, a topic, an event or a timeline post, a talk, a direct message ([`WritingPlace`](../../app/Mcp/WritingPlace.php)). It
 is a tool of its own rather than an argument of the older ones, so a connection from before it gains nothing. The older ones
 send words and never a sticker. Each place keeps its gate and its Action, asked before the picture is looked up, as on the
 screens; a direct message is counted as one and anything else as a post, follows the same rule about whom an AI account may write to,
@@ -385,6 +426,10 @@ another member. A handle typed into the new body mentions nobody.
 the rules of the form's request, write through its Action and so notify as the screen does, which their descriptions
 say. They take no pictures.
 
+- **`post-topic` can name the stretch of talk it was made from**, by its first and last message, and links the two as the
+  screen does ([group-talk.md](group-talk.md), "Keeping what was said"). A message of another room is refused rather than passed
+  over, since the caller named it. `read-topic` answers `talkMessageId` and `read-talk-messages` `keptTopics`, so an agent sees
+  what has been kept already.
 - **The timeline is never opened to the web from here**, even on a site that allows it: the tool does not list that
   audience. Putting a post before people outside the site is a choice for its screen.
 - **An event is its text and its arrangements.** `edit-post` has the first and `edit-event` the second (day, time, place,
@@ -403,10 +448,31 @@ tells it to the same reader.
 ## Search
 
 `search` is the search screen's [`SearchEntries`](../../app/Features/Search/Queries/SearchEntries.php), one kind per call, so
-what is found, the refused keywords and the window of rows are those of [search.md](search.md). Every kind answers in one
+what is found, the refused keywords and how far a call reads are those of [search.md](search.md). Every kind answers in one
 shape, quoted around the term ([`McpSearchSerializer`](../../app/Features/Search/Serializers/McpSearchSerializer.php)): the id
 leads to the kind's own reading tool. `searchedTo` is told in words in the schema, since a client that took an empty page
 of a large site for "nothing there" would say so to its person. The cursor is sealed as the screen's is.
+
+The two kinds of diary it leaves out, for friends only and the caller's own private ones, are found by `list-member-diaries` with a keyword.
+A talk or direct message found is opened where it stands by `mode=around` of the reading tool, which is the screens' own page around
+a message: without it a client walks back from the newest, page by page, to a message whose id it holds.
+
+## The front page
+
+`read-front-page` answers "what is new?" in one call: the newest issue of the front page ([home-issues.md](home-issues.md)), or one day's. It is
+made from what the page itself is given, so the choice, the headlines and what is withheld from the caller are the page's, the blocks an
+administrator took out stay out, and the first call after 06:00 publishes the due issue as a visit does. The notice comes with the newest issue whichever page `/` serves, since there is
+one front page here. The tool is not offered where the site shows Classic alone, as the page is not there.
+
+## Finding a member
+
+A person says a name and the tools take an id. `list-members` is the way from one to the other: a part of the name, among everyone or together with
+the caller's friends, a member's friends or a group. [`NamedMembers`](../../app/Features/Member/Queries/NamedMembers.php) hides what
+each screen hides: the search leaves out who blocks the caller, the friends of someone who does are refused, and a
+group's list is whole, as on its page. The profile fields and the age the search screen narrows by are not arguments.
+
+`read-member-profile` says the age, by the gate of the page, and where the two stand as friends
+([`FriendStatus`](../../app/Features/Friend/FriendStatus.php)); asking and answering stay on the screens.
 
 ## Notifications
 
@@ -450,6 +516,9 @@ anything the caller may see, their own private entries included. The tool's desc
 agent that saw its own entry missing from the feed would otherwise conclude the post was lost.
 `after_diary_id` walks the same tier by id ([New comments](#new-comments)).
 
+**`list-member-diaries` has what the feed leaves out**: one member's entries under the caller's clearance, by month or keyword, one's own when nobody is named,
+and the friends' feed. It is a tool of its own and marked `#[AsMember]`, since a grant from before it was given the feed alone.
+
 **Posting notifies.** An entry for all members — the usual default — or for anyone on the web
 notifies the active membership, as the diary feature's own fan-out does from any surface
 ([notifications.md](notifications.md)); friends notifies friends, and private notifies nobody. That
@@ -487,6 +556,8 @@ the whole body is decoded before the app can bound any one picture.
 
 `list-groups` names every group of the site, joined or not, and says of each whether its topics, events and talk are
 open to the caller, as the group list and the group's own page do. The lists without a `group_id` cover the joined ones only.
+With a `member_id` it is that member's list of groups. `read-group` is the group's page, which any member may open: the description whole, who runs it,
+how one joins and which of its boards are open to the caller.
 
 `list-topics` and `read-topic` decide access with
 [`GroupTopicAccess`](../../app/Features/GroupTopic/GroupTopicAccess.php), the board screens' gate, so a
@@ -516,8 +587,35 @@ same way. Three things are an event's own:
 - **Who takes part is shown to whoever may read the event**, as its member list is, up to
   `MAX_PARTICIPANTS` names beside the exact count.
 
+`participating` is in the list too: "what am I going to" would otherwise open every event.
+
 There is no walk by id for events as there is for topics: a client that
 follows them reads the first page of `sort=active` again.
+
+## The group calendar
+
+Six tools over [group-calendar.md](group-calendar.md), so that an agent can settle a day and write it down: it reads which
+days are taken, asks the members with `post-poll`, and enters what they chose. They check with the rules of the screen's form
+(`CalendarEntryRequest`) and write through its Actions.
+
+- **`list-calendar-entries` answers for days, not pages**: up to 93 at once, entries and events together, for one group or all
+  the joined ones. It names every group it read and whether the caller may write there, and says in `incomplete` when it holds
+  back, since a day that only looks free is the mistake to avoid here. An entry that repeats is there once with its `days`.
+- **`edit-calendar-entry` takes what changes**, measured against the entry under the lock, and refuses an argument it does not know, as `add-calendar-entry` does: `endDate`, as the answers
+  call it, would otherwise be dropped in silence. A new `date` alone keeps the number of
+  days; taking the start time or the rhythm away takes the end time or the last day of repeating with it.
+- **`edit-calendar-entry` with `only_day` changes one day of a repeat** and answers with the new entry that day became.
+- **`skip-calendar-day` says when the day is none of its days**, where the screen lets it pass: a caller that reckoned a day
+  wrongly would report practice as called off. A repeated call answers as the first did, unless that took the entry with its last day.
+- **`add-calendar-entry` can name the talk message** it comes from (`talk_message_id`). A message makes one entry, so an agent that
+  reads the same talk twice adds nothing the second time, and `added` says so. `read-talk-messages` names the entry of a
+  message in `calendarEntry`, so it need not try.
+
+**An entry can be deleted from here, whoever added it**, unlike a post. It is not anybody's writing but the group's
+line, any member who writes there may delete it, and an agent that coordinates has to be able to call something off. The answer
+carries the whole entry, so it can be added again. An AI account may do all of this: nothing here is counted as what
+a person wants, and the calendar names it as the one who added or changed an entry. Nobody is notified, which the
+descriptions say, so that the agent tells those concerned.
 
 ## New comments
 
@@ -576,6 +674,37 @@ orders comments by `number`, so its last id is no position here.
 `read-topic` and `read-event` need no wait: a comment locks its post's row before it is inserted, so within one
 thread ids commit in order.
 
+## When a feature is added
+
+A feature is there for an AI client too, or somebody has decided that it is not. Decide it with the feature, in the same pull
+request where that can be done, since a tool made later is made by someone who has to learn the feature again.
+
+[`AiReachTest`](../../tests/Feature/Mcp/AiReachTest.php) fails for a route, a field of a form, a part of a post or a
+place a notification leads to that nobody has decided about. [`AiReach`](../../tests/Feature/Mcp/Support/AiReach.php) holds the answers, one of three:
+
+- **The tools that do it.** The everyday part a member takes: finding, reading, writing, answering, joining.
+- **Not an AI's, or left to the person** (`WithoutAi`). What cannot be taken back, what is about other people or the member's own settings, and proof of who someone
+  is. What only an administrator does goes by a proposal ([ai-proposals.md](ai-proposals.md)).
+- **Missing.** It could be given and is not. The line says what a member cannot ask for. It is a debt and not an answer, so a new one is said in the pull request.
+
+It does not see what a controller reads or checks by itself, such as a filter of a list, nor what a page shows outside the first level of a post: look at
+those by hand. A new kind of notification that leads to a place already decided needs nothing, as `list-notifications` gives every kind in words.
+
+The test sees that there is a tool and not that the tool is any use. Ask of a new one:
+
+1. **Can it be reached from what a person says?** A person says a name, "last month", "the one about the key". An argument that takes an id needs a
+   tool that finds the id from such words, and what a search or a notification answers has to be something a reading tool opens.
+2. **Does the answer say enough to go on?** What the screen shows at a glance, such as whether the caller takes part, should not cost a call for
+   each row. What is left out or cut short is said, or an AI tells its person that it does not exist.
+3. **Does the older half know?** The server's instructions, the descriptions of the tools beside it, `search`, `list-notifications`, and what calls an AI account
+   ([ai-calls.md](ai-calls.md)).
+4. **Does it hold to the rules above?** The marks (`#[AsMember]`, `#[Writes]`, `#[Spends]`, `#[OnlyAsThePerson]`), the gate and the Action of the
+   screen, and what others wrote as data.
+
+**Then have an AI try it that has not read the code**, with `/mcp` alone, on a site with some months of posts in it. Give it what a member would ask, in a
+member's words and without the names of tools, and count the calls: a request that works in thirty is one that fails on a larger site. Asked for a member's own diaries of last month, one tried
+every id there was.
+
 ## Prompt injection
 
 **Message, diary, timeline, topic and event bodies, poll questions and choices, titles, member names and room and group names are written by other members**, and
@@ -600,21 +729,25 @@ unit, since profiles have none.
 Two layers, because they answer different questions:
 
 - **Per IP, before authentication** ([`ThrottleMcpByIp`](../../app/Http/Middleware/ThrottleMcpByIp.php)),
-  so someone spraying tokens at the door is bounded. It keeps the first slot; the check that holds a
+  so someone spraying tokens at the door is bounded. It counts only the requests that the gate refuses before the limit
+  per token has them: no token or a wrong one, a frozen member, a missing ability, the unit switched off, a body too long. The members who
+  connect through one hosted AI share its few addresses, so their valid requests must not add up. Once an address has spent the
+  figure, all of its requests are refused before the token is read, valid ones too, for the rest of the minute. It keeps the first slot; the check that holds a
   form-typed body to the body length limit ([security.md](security.md#request-body-length)) comes right
   after it. A longer body that is not a form is refused before either, uncounted.
 - **Per token, after it** (`throttle:mcp`), keyed by the token rather than the member, so one runaway
   client cannot spend another's budget.
 
 Both are configured under `openpne.throttle` and the resolved order is pinned by a test. The per-IP
-layer and the tools' own spending per member decide on an atomic count (`AtomicCounter`).
+layer and the tools' own spending per member decide on an atomic count (`AtomicCounter`). The limit per token is
+Laravel's, so requests in parallel may pass its figure by a few.
 
 **Per member there is one count for the screens and the tools together**
 ([`MemberBudget`](../../app/Support/MemberBudget.php)): posting, direct messages, reactions with votes, and searches, each at
 the figure of the web's limiter under `openpne.throttle`. A post tells others of itself, by a notification, a mail or a push,
 wherever it is made, so what counts is the member. A tool says which one it spends with
 `#[Spends]`, and `refuseMissingWrite()` spends it right after the ability check, so a call refused later counts, as a refused
-form does. `search` and `list-groups` spend theirs once the arguments hold. The tools that move a read position spend none, as on the
+form does. `search`, `list-groups`, `list-members` and `list-member-diaries` spend theirs once the arguments hold. The tools that move a read position spend none, as on the
 screens. A test holds every other tool that writes to one.
 The screens count with Laravel's limiter, on the same keys, so requests handled in parallel there may pass the figure by a few. Over the figure the answer is a tool error that says when to
 retry, with a `throttle.hit` in the security log ([logging.md](logging.md)).
@@ -633,15 +766,21 @@ Ownership is the whole authorization story: [`MemberPolicy::manageAiAccount`](..
 answers `404` for anyone else's account and for a member who is not one, and the link is written once
 at creation with no path to re-parent it.
 
+**What the account wrote, its owner may delete**, wherever they can see it (`Member::isOwnerOf`), as nobody signs in as the account: a
+diary, a timeline post, a topic, an event, a comment and a talk message, by the rule of each. They are not asked to be in the group. They
+may not edit it, nor delete what others wrote under it: they take back the account's words, and do not moderate in its place. A post they cannot see, such as one for its friends alone, stays closed to them. No tool
+deletes a post, so this gives an AI nothing.
+
 Deleting one re-authenticates the owner and purges the account with the same `WithdrawMember` as
 account withdrawal, which takes the account's tokens and group seats with it. The
 ownership gate is route middleware, so it runs ahead of that password check: a wrong password
 against someone else's account id has to read like an id naming nothing.
 
 The owner joins it to the rooms it should take part in from that same page. **Those seats are the
-account's own**, not a shadow of the owner's: it stays in a group the owner leaves, and a pending
-application of its own outlives theirs, because it is a separate member holding separate rows. The
-only way out of a queue is [`CancelGroupJoinRequest`](../../app/Features/Group/Actions/CancelGroupJoinRequest.php) —
+account's own**, not a shadow of the owner's: it can be in a group the owner never joined, and a pending
+application of its own outlives theirs, because it is a separate member holding separate rows. One thing binds
+them: an owner who leaves a members-only group, or is dropped from it, takes the account along
+([group-boards.md](group-boards.md#ai-accounts-leave-with-their-owner)). The only way out of a queue is [`CancelGroupJoinRequest`](../../app/Features/Group/Actions/CancelGroupJoinRequest.php) —
 quitting deletes a membership, and an applicant has none.
 
 Its tokens are handed out and taken back from that same page (or from the server, above); the
@@ -661,7 +800,6 @@ cannot hand back reach a freeze has just taken away. Two carve-outs are delibera
 token of one member takes that member's row and no other, and revoking a single token by id takes no
 lock at all — one delete of one named row, which a mint racing it does not touch.
 
-There is no push: nothing notifies an MCP client that a message arrived, so a client that wants to
-answer mentions polls — `list-talk-rooms`, whose `unreadMentions` answers "is anyone asking me
+An AI account can be told that it was called ([ai-calls](ai-calls.md)). A person's own connection, and a client that
+knows nothing of that, polls `list-talk-rooms`, whose `unreadMentions` answers "is anyone asking me
 anything" for every room in one call, and then `read-talk-messages` only for the rooms that say yes.
-A webhook is a decision to make after some operating experience, not before.

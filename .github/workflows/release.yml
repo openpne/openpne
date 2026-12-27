@@ -1,5 +1,5 @@
 # Checks the tip of release/<version> and, when everything passes, leaves a draft prerelease for a
-# maintainer to publish (RELEASE.md). Publishing is what creates the tag; this workflow never does.
+# maintainer to publish (docs/releasing.md). Publishing is what creates the tag; this workflow never does.
 name: Release
 
 on:

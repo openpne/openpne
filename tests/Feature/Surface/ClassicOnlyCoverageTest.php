@@ -28,10 +28,10 @@ class ClassicOnlyCoverageTest extends TestCase
     /** Canonical GET route names with no Classic twin: 404 under classic_only, by the Inertia render gate. */
     private const MODERN_ONLY = [
         'dashboard', 'home.issues', 'home.latest',
-        'group.recent',
+        'group.recent', 'group.calendar.mine',
         'message.chat.index', 'message.chat.new', 'message.chat.withdrawn',
         'member.config.email.edit', 'member.config.password.edit', 'member.config.password-help', 'member.config.withdrawal.edit',
-        'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.devices.edit', 'member.config.notifications.edit',
+        'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.devices.edit', 'member.config.connections.guide', 'member.config.notifications.edit',
     ];
 
     /** Same set as ModernOnlyCoverageTest: fetched by a shell's or a form's own script, not pages. */
@@ -148,6 +148,7 @@ class ClassicOnlyCoverageTest extends TestCase
             'back issues' => ['/home/issues'],
             'latest issue' => ['/home/latest'],
             'community recent activity' => ['/groups/recent'],
+            'calendar of every group' => ['/calendar'],
             'conversation list' => ['/messages'],
             'new message picker' => ['/messages/new'],
             'withdrawn conversation' => ['/messages/withdrawn'],
@@ -158,6 +159,7 @@ class ClassicOnlyCoverageTest extends TestCase
             'mfa edit' => ['/member/config/mfa'],
             'recovery codes' => ['/member/config/recovery-codes'],
             'devices' => ['/member/config/devices'],
+            'connect an AI' => ['/member/config/connections'],
             'passkeys' => ['/member/config/passkeys'],
             'notifications edit' => ['/member/config/notifications'],
         ];

@@ -35,7 +35,7 @@ class DisableMemberMfaCommand extends Command
         if ($forceDisable($member)) {
             // Recorded before the enqueue, whose failure is reported: the factors are gone by now.
             app(RecordAdminOperation::class)(AdminOperationType::MemberMfaDisabled, null, (int) $member->getKey());
-            rescue(fn () => SecurityLog::event('mfa.disabled', ['guard' => 'member', 'member_id' => $member->getKey(), 'via' => 'cli']));
+            SecurityLog::event('mfa.disabled', ['guard' => 'member', 'member_id' => $member->getKey(), 'via' => 'cli']);
             rescue(fn () => $member->notify(new MfaDisabledNotification($member->locale ?? config('app.locale'))));
         }
 

@@ -265,6 +265,7 @@ class AiAccountSelfServiceTest extends TestCase
             'member.config.ai.groups.join',
             'member.config.ai.groups.quit',
             'member.config.ai.groups.cancel',
+            'member.config.ai.calls.hear-owner',
         ];
 
         foreach ($names as $name) {

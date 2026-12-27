@@ -28,6 +28,10 @@ export interface TalkMessage extends ChatStreamRow, MaybeSticker {
     linkedPoll: PollData | null;
     /** The emoji on this message, in the order they first appeared. Always sent, empty for none. */
     reactions: ChatReactionChip[];
+    /** The entry of the group's calendar made from it. */
+    calendarEntry: { title: string; day: string } | null;
+    /** The topics made from what was said up to this message. */
+    keptTopics: { id: number; name: string }[];
     /** The answered message, or null. A reply always starts a fresh turn (lib/chat/message-grouping). */
     inReplyTo: TalkReplyReference | null;
     isOwn: boolean;

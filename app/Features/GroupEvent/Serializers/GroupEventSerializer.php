@@ -4,6 +4,7 @@ namespace App\Features\GroupEvent\Serializers;
 
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\GroupEventCommentThread;
+use App\Features\GroupEvent\OwnEventParts;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
@@ -28,23 +29,24 @@ use Illuminate\Support\Collection;
 class GroupEventSerializer
 {
     /**
-     * Callers eager-load comments_count, participants_count and member. openDate is date-only
+     * Callers eager-load comments_count, the counts of GroupEvent::HEADS and member. openDate is date-only
      * Y-m-d, not an ISO datetime: an ISO midnight rendered in the browser's timezone would shift
      * the date a day west of UTC.
      *
-     * @return array{id: int, name: string, commentCount: int, participantCount: int, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, bumpedAt: string, openDate: string}
+     * @return array{id: int, name: string, commentCount: int, participantCount: int, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, bumpedAt: string, openDate: string, openTime: string|null, part: 'in'|'waiting'|null}
      */
-    public static function summary(GroupEvent $event): array
+    public static function summary(GroupEvent $event, ?string $part = null): array
     {
         return [
             'id' => $event->getKey(),
             'name' => $event->name,
             'commentCount' => $event->comments_count ?? $event->loadCount('comments')->comments_count,
-            'participantCount' => $event->participants_count ?? $event->loadCount('participants')->participants_count,
+            'participantCount' => $event->headcount(),
             'author' => self::author($event->member),
             'bumpedAt' => $event->bumped_at->toIso8601String(),
             'openDate' => $event->open_date->format('Y-m-d'),
             'openTime' => $event->open_time,
+            'part' => $part,
         ];
     }
 
@@ -166,20 +168,21 @@ class GroupEventSerializer
     public static function participantPaginator(LengthAwarePaginator $paginator): array
     {
         return [
-            'data' => array_map([self::class, 'participant'], $paginator->items()),
+            'data' => array_map(static fn (Member $member): array => [...self::participant($member), 'slotId' => $member->pivot->group_event_slot_id], $paginator->items()),
             'meta' => self::meta($paginator),
         ];
     }
 
     /**
      * @param  iterable<GroupEvent>  $events
+     * @param  array<int, 'in'|'waiting'>  $parts  {@see OwnEventParts}
      * @return list<array>
      */
-    public static function summaries(iterable $events): array
+    public static function summaries(iterable $events, array $parts): array
     {
         $rows = [];
         foreach ($events as $event) {
-            $rows[] = self::summary($event);
+            $rows[] = self::summary($event, $parts[$event->getKey()] ?? null);
         }
 
         return $rows;
@@ -187,12 +190,13 @@ class GroupEventSerializer
 
     /**
      * @param  LengthAwarePaginator<int, GroupEvent>  $paginator
+     * @param  array<int, 'in'|'waiting'>  $parts  {@see OwnEventParts}
      * @return array{data: list<array>, meta: array{currentPage: int, lastPage: int, perPage: int, total: int}}
      */
-    public static function paginator(LengthAwarePaginator $paginator): array
+    public static function paginator(LengthAwarePaginator $paginator, array $parts): array
     {
         return [
-            'data' => array_map([self::class, 'summary'], $paginator->items()),
+            'data' => self::summaries($paginator->items(), $parts),
             'meta' => self::meta($paginator),
         ];
     }

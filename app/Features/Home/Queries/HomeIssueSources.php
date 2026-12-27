@@ -44,7 +44,7 @@ final class HomeIssueSources
                 ->withCount('comments'),
             (new GroupEvent)->getMorphClass() => fn (): Builder => GroupEvent::query()
                 ->with(['group.image', 'images.file'])
-                ->withCount(['comments', 'participants']),
+                ->withCount(['comments', ...GroupEvent::HEADS]),
             (new Member)->getMorphClass() => fn (): Builder => Member::query()->with('avatar.file'),
             (new Group)->getMorphClass() => fn (): Builder => Group::query()->with('image'),
         ]);

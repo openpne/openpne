@@ -87,6 +87,8 @@ interface ImagesFieldProps {
     onBusy?: (busy: boolean) => void;
     /** Draws only what was picked: the form has a button of its own that opens the input. */
     bare?: boolean;
+    /** A file the form shows and takes away in another place of its own. */
+    shownElsewhere?: (file: File) => boolean;
 }
 
 /**
@@ -95,7 +97,7 @@ interface ImagesFieldProps {
  * value is cleared on every pick (nothing stale survives a reset after posting), oversized photos
  * are shrunk client-side with a submit waiting for it, and server errors keyed `images` and `images.N` are both surfaced.
  */
-export function ImagesField({ id, label, files, onChange, errors, name = 'images', max = MAX_POST_IMAGES, onBusy, bare = false }: ImagesFieldProps) {
+export function ImagesField({ id, label, files, onChange, errors, name = 'images', max = MAX_POST_IMAGES, onBusy, bare = false, shownElsewhere }: ImagesFieldProps) {
     const t = useT();
     const upload = useImageUpload();
     const [busy, setBusy] = useState(false);
@@ -188,7 +190,7 @@ export function ImagesField({ id, label, files, onChange, errors, name = 'images
                     {files.map((file, index) => (
                         <li
                             key={`${file.name}-${index}`}
-                            className="flex items-center gap-2 rounded-md bg-secondary px-3 py-1.5 text-sm text-secondary-foreground"
+                            className={cn('flex items-center gap-2 rounded-md bg-secondary px-3 py-1.5 text-sm text-secondary-foreground', shownElsewhere?.(file) && 'hidden')}
                         >
                             <span className="min-w-0 flex-1 truncate">{file.name}</span>
                             <Tip label={t('Remove :name', { name: file.name })}>

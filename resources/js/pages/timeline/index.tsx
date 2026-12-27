@@ -12,7 +12,6 @@ import type { TimelineStream } from './types';
 import type { ReactionOption } from '@/lib/reactions/types';
 
 interface IndexProps extends PageProps {
-    viewerId: number;
     variant: 'all' | 'friends';
     posts: TimelineStream;
     streamGeneration: string;
@@ -24,7 +23,7 @@ interface IndexProps extends PageProps {
 
 export default function TimelineIndex() {
     const t = useT();
-    const { viewerId, variant, posts, streamGeneration, headUrl, pollUrl, reactionVocabulary } = usePage<IndexProps>().props;
+    const { variant, posts, streamGeneration, headUrl, pollUrl, reactionVocabulary } = usePage<IndexProps>().props;
     const reactions = useReactions(timelineReactionEndpoints, streamGeneration);
     const title = variant === 'friends' ? t('%Activity% of %Friend%') : t('%Activity%');
 
@@ -38,7 +37,7 @@ export default function TimelineIndex() {
                 <>
                     <StreamHead headUrl={headUrl} />
                     <LoadOlder data="posts" generation={streamGeneration}>
-                        <TimelineFeedList posts={posts.data} viewerId={viewerId} reactions={reactions} reactionVocabulary={reactionVocabulary} />
+                        <TimelineFeedList posts={posts.data} reactions={reactions} reactionVocabulary={reactionVocabulary} />
                     </LoadOlder>
                 </>
             )}

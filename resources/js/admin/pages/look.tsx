@@ -6,10 +6,11 @@ import type { ScreenProps } from '@/admin/components/screen-head';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { SortableList } from '@/admin/components/sortable-list';
 import { Toggle } from '@/admin/components/toggle';
-import { changesOf, type Draft, fromSaved, type Logo, type LogoName, type Saved, step, withLogos } from '@/admin/look-history';
+import { changesOf, type Draft, fromSaved, type Logo, type LogoName, type Saved, step, withLogos, withLook } from '@/admin/look-history';
 import { lightLogo, siteIcon } from '@/admin/look-pictures';
 import { useSaveKey } from '@/admin/use-save-key';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
+import { CopyButton } from '@/components/copy-button';
 import { FlashMessage } from '@/components/flash-message';
 import { Button } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
@@ -33,6 +34,8 @@ interface Props extends ScreenProps {
     defaultColor: string;
     /** What the home and login tabs say where Classic is shown too, which has its own. */
     elsewhere: { note: string; link: ScreenRow } | null;
+    /** For the administrator to hand to their AI. */
+    lookBrief: string;
     saved: Saved;
 }
 
@@ -50,6 +53,7 @@ const SWATCHES: Record<string, string> = {
 
 const BLOCK_NAMES: Record<string, string> = {
     birthdays: 'Birthdays today',
+    yearReview: 'The year in review (December 26 to January 7)',
     stories: 'Featured posts',
     talk: 'Busy talks',
     upcomingEvents: 'Upcoming events',
@@ -63,7 +67,7 @@ const BLOCK_NAMES: Record<string, string> = {
     timeline: '%Activity%',
 };
 
-export default function LookPage({ title, url, note, links, modern, defaultColor, elsewhere, saved: savedProps }: Props) {
+export default function LookPage({ title, url, note, links, modern, defaultColor, elsewhere, lookBrief, saved: savedProps }: Props) {
     const t = useT();
     const { flash, imageUpload } = usePage<PageProps>().props;
     const [{ saved, past, draft, future }, dispatch] = useReducer(step, savedProps, (props) => {
@@ -115,7 +119,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     };
     const changeLogo = (name: LogoName, file: File | null) => (file ? void pick(name, file, (picked) => lightLogo(picked, imageUpload)) : remove(name));
     const page = tab === 'login' ? 'login' : draft.home;
-    const text = useRendered(draft.notice, draft.loginMessage);
+    const text = useRendered(draft.notice, draft.loginMessage, draft.look);
 
     const open = useCallback((id: string) => {
         setActive(id);
@@ -138,6 +142,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
         blocks: tab === 'login' ? null : draft.blocks[draft.home],
         notice: tab === 'login' ? undefined : text.notice,
         loginMessage: tab === 'login' ? text.loginMessage : undefined,
+        css: text.look?.css,
         dark,
         active,
     };
@@ -253,6 +258,15 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                 />
                                 {modern && (
                                     <>
+                                        <AiLookField
+                                            brief={lookBrief}
+                                            value={draft.look}
+                                            problems={text.look?.problems ?? []}
+                                            ready={draft.look !== saved.look && text.look?.of === draft.look && text.look.problems.length === 0}
+                                            onPreview={() => setEditing(false)}
+                                            onChange={(look) => change((now) => withLook(now, saved, look), 'look')}
+                                            onRemove={() => change((now) => withLook(now, saved, ''))}
+                                        />
                                         <LogoField
                                             label={t('Square logo')}
                                             help={t('Shown at the top of a phone.')}
@@ -316,6 +330,11 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                             key={home}
                                             name="home"
                                             label={home === 'issue' ? t('What happened') : t("What's new")}
+                                            description={
+                                                home === 'issue'
+                                                    ? t('A page a day of what happened on the site, published each morning.')
+                                                    : t('The latest posts of each kind, those of %my_friends% and %communities% first.')
+                                            }
                                             checked={draft.home === home}
                                             onChange={() => {
                                                 change({ home });
@@ -398,12 +417,15 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
     );
 }
 
+interface Rendered {
+    notice: SiteNoticeBody | null;
+    loginMessage: SiteNoticeBody | null;
+    look: { css: string; problems: string[] };
+}
+
 /** The two texts as the server prints them, a moment after the last key. */
-function useRendered(notice: string, loginMessage: string) {
-    const [html, setHtml] = useState<{
-        notice?: SiteNoticeBody | null;
-        loginMessage?: SiteNoticeBody | null;
-    }>({});
+function useRendered(notice: string, loginMessage: string, look: string) {
+    const [html, setHtml] = useState<Partial<Rendered> & { look?: { /** The text it was read from. */ of: string } }>({});
 
     useEffect(() => {
         const stop = new AbortController();
@@ -415,11 +437,11 @@ function useRendered(notice: string, loginMessage: string) {
                     Accept: 'application/json',
                     ...xsrfHeader(),
                 },
-                body: JSON.stringify({ notice, loginMessage }),
+                body: JSON.stringify({ notice, loginMessage, look }),
                 signal: stop.signal,
             })
-                .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
-                .then(setHtml)
+                .then((response) => (response.ok ? (response.json() as Promise<Rendered>) : Promise.reject(new Error(String(response.status)))))
+                .then((answer: Rendered) => setHtml({ ...answer, look: { ...answer.look, of: look } }))
                 .catch(() => {});
         }, 250);
 
@@ -427,9 +449,82 @@ function useRendered(notice: string, loginMessage: string) {
             window.clearTimeout(timer);
             stop.abort();
         };
-    }, [notice, loginMessage]);
+    }, [notice, loginMessage, look]);
 
     return html;
+}
+
+function AiLookField({
+    brief,
+    value,
+    problems,
+    ready,
+    onPreview,
+    onChange,
+    onRemove,
+}: {
+    brief: string;
+    value: string;
+    problems: string[];
+    /** Pasted, read and not saved yet. */
+    ready: boolean;
+    onPreview: () => void;
+    onChange: (look: string) => void;
+    onRemove: () => void;
+}) {
+    const t = useT();
+    const id = useId();
+
+    return (
+        <Named label={t('Look made by an AI')} htmlFor={id} help={t('Colors, corners and text size of the Modern screens. Copy the text for your AI, tell it what you would like, and paste its answer here.')}>
+            <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">{t('For your AI')}</span>
+                <CopyButton value={brief} />
+            </div>
+            <details className="text-xs">
+                <summary className="flex min-h-6 w-fit cursor-pointer items-center text-muted-foreground underline underline-offset-4">{t('Read it')}</summary>
+                <p tabIndex={0} className="mt-2 max-h-60 overflow-y-auto rounded-field border border-border p-3 whitespace-pre-wrap wrap-anywhere">
+                    {brief}
+                </p>
+            </details>
+            <Textarea
+                id={id}
+                rows={value === '' ? 3 : 8}
+                value={value}
+                spellCheck={false}
+                aria-invalid={problems.length > 0 || undefined}
+                aria-describedby={problems.length > 0 ? `${id}-problems` : undefined}
+                placeholder={t('Paste the answer of your AI')}
+                onChange={(event) => onChange(event.target.value)}
+            />
+            {problems.length > 0 && (
+                <div role="alert" id={`${id}-problems`} className="space-y-2 text-xs text-destructive">
+                    <p>{t('This look cannot be used yet. Hand these lines to your AI:')}</p>
+                    <ul className="list-disc space-y-1 pl-4 wrap-anywhere">
+                        {problems.map((problem) => (
+                            <li key={problem}>{problem}</li>
+                        ))}
+                    </ul>
+                    <CopyButton value={problems.join('\n')} />
+                </div>
+            )}
+            <div role="status" className={cn('space-y-2 text-xs', !(ready && value !== '') && 'sr-only')}>
+                {ready && value !== '' && (
+                    <>
+                        <p>{t('This look can be used. See it in the preview, then save.')}</p>
+                        <Button type="button" variant="outline" size="sm" className="lg:hidden" onClick={onPreview}>
+                            {t('See the preview')}
+                        </Button>
+                    </>
+                )}
+            </div>
+            {value !== '' && (
+                <Button type="button" variant="outline" size="sm" onClick={onRemove}>
+                    {t('Back to the standard look')}
+                </Button>
+            )}
+        </Named>
+    );
 }
 
 const WIDTH = { phone: 390, computer: 1280 };
@@ -874,7 +969,7 @@ function BlockList({
                         const name = nameOf(block);
 
                         return (
-                            <div className={cn('flex min-h-12 items-center gap-1', active === `block:${id}` && 'bg-selected/10')}>
+                            <div className={cn('flex min-h-12 items-center gap-1', active === `block:${id}` && 'bg-tint/10')}>
                                 {handle}
                                 <button
                                     type="button"

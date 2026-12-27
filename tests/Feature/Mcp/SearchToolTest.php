@@ -12,6 +12,7 @@ use App\Models\Diary;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Group;
+use App\Models\GroupCalendarEntry;
 use App\Models\GroupEvent;
 use App\Models\GroupTopic;
 use App\Models\Member;
@@ -73,6 +74,8 @@ class SearchToolTest extends McpTestCase
         GroupEvent::factory()->create(['group_id' => $foreign->getKey(), 'body' => $words]);
         $said = $this->say($this->group, $this->other, $words);
         $this->say($foreign, $this->other, $words);
+        $planned = GroupCalendarEntry::factory()->create(['group_id' => $this->group->getKey(), 'member_id' => $this->other->getKey(), 'title' => 'Walk', 'place' => 'Harbour', 'note' => null, 'start_date' => '2027-01-09', 'end_date' => '2027-01-09']);
+        GroupCalendarEntry::factory()->create(['group_id' => $foreign->getKey(), 'title' => $words]);
         $named = Group::factory()->create(['name' => 'Harbour club', 'description' => 'We walk']);
         $message = DirectMessage::factory()->create(['sender_id' => $this->other->getKey(), 'subject' => null, 'body' => $words]);
         DirectMessageRecipient::factory()->create(['direct_message_id' => $message->getKey(), 'recipient_id' => $this->me->getKey()]);
@@ -84,6 +87,7 @@ class SearchToolTest extends McpTestCase
         $this->assertFound('timeline', [$post->getKey()], $by($this->other));
         $this->assertFound('topic', [$topic->getKey()], fn (array $row) => $this->assertSame([$this->group->getKey(), $this->other->getKey()], [$row['groupId'], $row['authorId']]));
         $this->assertFound('event', [$event->getKey()], $by(null));
+        $this->assertFound('calendar', [$planned->getKey()], fn (array $row) => $this->assertSame(['Walk', 'Harbour', '2027-01-09', $this->group->getKey(), $this->other->getKey()], [$row['title'], $row['excerpt'], $row['day'], $row['groupId'], $row['authorId']]));
         $this->assertFound('talk', [$said->getKey()], fn (array $row) => $this->assertSame($this->group->name, $row['groupName']));
         $this->assertFound('group', [$named->getKey()], fn (array $row) => $this->assertSame('We walk', $row['excerpt']));
         $this->assertFound('message', [$message->getKey()], fn (array $row) => $this->assertSame($this->other->getKey(), $row['conversationMemberId']));
@@ -91,6 +95,19 @@ class SearchToolTest extends McpTestCase
         // What the member wrote is in the conversation of the one they wrote it to.
         Sanctum::actingAs($this->other, McpAbilities::granted(readOnly: true));
         $this->assertFound('message', [$theirs->getKey(), $message->getKey()], fn (array $row) => $this->assertNotSame($this->other->getKey(), $row['conversationMemberId']));
+    }
+
+    public function test_a_first_call_that_finds_nothing_names_the_kinds_that_do(): void
+    {
+        $this->say($this->group, $this->other, 'By the harbour');
+        $message = DirectMessage::factory()->create(['sender_id' => $this->other->getKey(), 'subject' => null, 'body' => 'harbour']);
+        DirectMessageRecipient::factory()->create(['direct_message_id' => $message->getKey(), 'recipient_id' => $this->me->getKey()]);
+        $foundIn = fn (array $kinds) => $this->search('diary')->assertOk()->assertStructuredContent(fn (AssertableJson $json) => $json->where('foundIn', $kinds)->etc());
+
+        $foundIn(['talk', 'message']);
+        // One that does not reach the messages is not told of them.
+        Sanctum::actingAs($this->me, array_values(array_diff(McpAbilities::granted(readOnly: true), [McpAbilities::MESSAGES])));
+        $foundIn(['talk']);
     }
 
     public function test_an_author_who_blocks_the_member_is_not_found(): void

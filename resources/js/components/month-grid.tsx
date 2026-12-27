@@ -22,7 +22,7 @@ interface Props {
 }
 
 // Opacity ramp per bucket over the chosen-state token (bucket 0 = no fill).
-export const BUCKET_FILL = ['', 'bg-selected/10', 'bg-selected/20', 'bg-selected/30', 'bg-selected/45'] as const;
+export const BUCKET_FILL = ['', 'bg-tint/10', 'bg-tint/20', 'bg-tint/30', 'bg-tint/45'] as const;
 
 const RECENT_YEARS = 2;
 
@@ -90,7 +90,7 @@ export function MonthGridBody({ rows, selected, bucket, countPhrase, countText =
                                         href={cell.href}
                                         aria-label={label}
                                         aria-current={isSelected ? 'true' : undefined}
-                                        className={cn(cellClass, 'transition-colors hover:bg-selected/60')}
+                                        className={cn(cellClass, 'transition-colors hover:bg-tint/60')}
                                     >
                                         {inner}
                                     </Link>

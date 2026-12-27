@@ -63,9 +63,9 @@ class RejectMemberLogin
         }
 
         app(RecordAdminOperation::class)(AdminOperationType::MemberBanned, $actor, (int) $member->getKey(), details: $by);
-        rescue(fn () => SecurityLog::event('member.banned', [
+        SecurityLog::event('member.banned', [
             'member_id' => $member->getKey(),
             'admin_member_id' => $actor->getKey(),
-        ]));
+        ]);
     }
 }

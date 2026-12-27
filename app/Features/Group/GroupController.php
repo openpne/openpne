@@ -20,7 +20,10 @@ use App\Features\Group\Queries\SearchGroups;
 use App\Features\Group\Queries\ShowGroup;
 use App\Features\Group\Serializers\GroupPageSerializer;
 use App\Features\Group\Serializers\GroupSerializer;
+use App\Features\GroupCalendar\CalendarWindow;
+use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\GroupEvent\OwnEventParts;
 use App\Features\GroupEvent\Queries\RecentGroupEvents;
 use App\Features\GroupTalk\Queries\JoinedTalkRooms;
 use App\Features\GroupTalk\Queries\LatestGroupMessage;
@@ -63,7 +66,12 @@ class GroupController extends Controller
 
     public function __construct(private readonly ListPendingMembers $pendingList) {}
 
-    public function show(Request $request, int $group, ShowGroup $query, RecentGroupTopics $recentTopics, RecentGroupEvents $recentEvents, LatestGroupMessage $latestMessage, TalkUnreadSnapshot $talkUnread, ConsumeNotificationRows $feedRows): View|InertiaResponse
+    /** What the group page names of its calendar, and how far ahead it looks. */
+    private const UPCOMING = 3;
+
+    private const UPCOMING_DAYS = 60;
+
+    public function show(Request $request, int $group, ShowGroup $query, RecentGroupTopics $recentTopics, RecentGroupEvents $recentEvents, LatestGroupMessage $latestMessage, TalkUnreadSnapshot $talkUnread, ConsumeNotificationRows $feedRows, CalendarItems $calendar): View|InertiaResponse
     {
         $found = $query($group);
         abort_if($found === null, 404);
@@ -126,7 +134,7 @@ class GroupController extends Controller
                     'canViewTalk' => $canViewTalk,
                 ]);
             },
-            SurfaceResolver::MODERN => function () use ($found, $viewer, $role, $isPending, $isTransferNominee, $transferNote, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk, $talkPreview, $talkUnreadCount) {
+            SurfaceResolver::MODERN => function () use ($found, $viewer, $role, $isPending, $isTransferNominee, $transferNote, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk, $talkPreview, $talkUnreadCount, $openSections, $calendar) {
                 $canManage = $role?->canManage() ?? false;
                 $canJoin = $role === null && ! $isPending;
                 $canLeave = $role !== null && $role !== GroupRole::Admin;
@@ -136,6 +144,8 @@ class GroupController extends Controller
                     'authorName' => $talkPreview->author?->name,
                     'createdAt' => $talkPreview->created_at->toIso8601String(),
                 ];
+
+                $upcoming = $openSections['calendar'] ? $calendar->next((int) $found->getKey(), CalendarWindow::ahead(self::UPCOMING_DAYS), self::UPCOMING) : null;
 
                 return Inertia::render('group/show', GroupPageSerializer::page(
                     viewer: $viewer,
@@ -147,6 +157,7 @@ class GroupController extends Controller
                     canManage: $canManage,
                     canJoin: $canJoin,
                     canLeave: $canLeave,
+                    leavingAiAccounts: $canLeave ? $this->leavingAiAccounts($found, $viewer) : [],
                     members: $sidebarMembers,
                     recentTopics: $topics,
                     canPostTopic: $canPostTopic,
@@ -156,6 +167,8 @@ class GroupController extends Controller
                     talkPreview: $preview,
                     talkUnread: $talkUnreadCount,
                     about: GroupSerializer::about($found, $staff),
+                    upcoming: $upcoming,
+                    eventParts: OwnEventParts::of($viewer, [...$events ?? [], ...$upcoming['events'] ?? []]),
                 ));
             },
         ]);
@@ -429,7 +442,13 @@ class GroupController extends Controller
             return redirect()->route('group.show', $group);
         }
 
-        return $this->classic('group.quit', ['group' => $group]);
+        return $this->classic('group.quit', ['group' => $group, 'leavingAiAccounts' => $this->leavingAiAccounts($group, $viewer)]);
+    }
+
+    /** @return list<string> */
+    private function leavingAiAccounts(Group $group, Member $viewer): array
+    {
+        return SeatRemoval::aiAccountsLeavingWith($group, [(int) $viewer->getKey()])->pluck('name')->all();
     }
 
     public function quit(Request $request, QuitGroup $action): RedirectResponse

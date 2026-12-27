@@ -330,7 +330,7 @@ class SecondFactorUndoTest extends TestCase
     public function test_an_earlier_registration_still_open_to_undo_is_named_as_staying(): void
     {
         $stays = __('These were registered earlier and will stay. If you do not recognize them either, use the link in the mail about the oldest one you do not recognize instead of this page.');
-        $this->freezeSecond();
+        $start = $this->freezeSecond();
         [, $firstToken] = $this->registerPasskey();
         $this->travel(1)->day();
         [, $token] = $this->registerPasskey();
@@ -341,7 +341,7 @@ class SecondFactorUndoTest extends TestCase
         $this->travel(6)->days();
         $this->travel(1)->second();
         $this->get($this->url($token))->assertOk()->assertDontSee($stays);
-        $this->travelBack();
+        $this->travelTo($start);
 
         $this->post($this->url($token))->assertSessionHas('status', __('The registration has been cancelled and every device logged out. An earlier registration is still there: if you do not recognize it either, cancel it from its own mail first. The previous password no longer works, so please set a new one.'));
         $this->post($this->url($firstToken))->assertRedirect(route('password.request'));

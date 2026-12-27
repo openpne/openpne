@@ -67,6 +67,8 @@ export interface Chrome {
     action?: ChromeAction;
     /** The search of what this screen lists or holds, a control in the bar at every width: a conversation opens at its foot, away from its heading. */
     find?: ChromeAction;
+    /** The choice of the room's notifications beside it, for a member of the room. */
+    roomNotify?: boolean;
     width: 'standard' | 'narrow';
     gap: '4' | '6' | '8';
     foreground?: boolean;
@@ -166,6 +168,8 @@ const SEARCH_SECTION: NavSection = {
     label: SEARCH,
 };
 
+const CALENDAR = t('Calendar');
+
 // No unit owns either: with every unit switched off each still renders.
 const WHATS_NEW_SECTION: NavSection = { href: '/dashboard', match: ['/dashboard'], icon: Rss, label: WHATS_NEW };
 const HAPPENINGS_SECTION: NavSection = { href: '/home/latest', match: ['/home/'], icon: CONTENT_KINDS.issue.icon, label: HAPPENINGS };
@@ -176,6 +180,7 @@ const navSections = (home: ModernHomeId): NavSection[] => [home === 'whats_new' 
 const UNIT_SECTIONS: NavSection[] = [
     { href: '/diary/list', match: ['/diary'], icon: CONTENT_KINDS.diary.icon, label: DIARIES, feature: 'diary' },
     GROUPS_SECTION,
+    { href: '/calendar', match: ['/calendar'], icon: CONTENT_KINDS.calendar.icon, label: CALENDAR, feature: 'groupCalendar' },
     { href: '/timeline', match: ['/timeline'], icon: CONTENT_KINDS.timeline.icon, label: ACTIVITY, feature: 'timeline' },
     {
         href: '/friend/list',
@@ -300,13 +305,14 @@ const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events', units:
 
 const boardUnits = (props: Record<string, unknown>) => ({ topic: enabled(props, 'groupTopic'), event: enabled(props, 'groupEvent') });
 
-export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'group' | 'talk' | 'message';
+export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'calendar' | 'group' | 'talk' | 'message';
 
-const SEARCH_KIND_LABELS: Record<SearchKind, ChromeLabel> = {
+export const SEARCH_KIND_LABELS: Record<SearchKind, ChromeLabel> = {
     diary: DIARIES,
     timeline: ACTIVITY,
     topic: t('%Topics%'),
     event: t('Events'),
+    calendar: CALENDAR,
     group: COMMUNITIES,
     talk: t('Talk'),
     message: MESSAGES,
@@ -346,7 +352,7 @@ const communityContext = (group: CommunityRef): Chrome['context'] => [
     { href: `/groups/${group.id}`, label: group.name },
 ];
 
-const CLOSED_BOARDS: GroupOpenSections = { talk: false, topic: false, event: false };
+const CLOSED_BOARDS: GroupOpenSections = { talk: false, calendar: false, topic: false, event: false };
 
 /** A page that does not say which boards are open offers none of them. */
 const groupScope = (props: Record<string, unknown>, section: GroupSection): ChromeScope => {
@@ -408,6 +414,7 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         return isHomeComponent('dashboard', homeOf(props)) ? { mode: 'embedded', action } : { mode: 'section', title: WHATS_NEW, action };
     },
     'home/issues': () => ({ mode: 'section', title: HAPPENINGS }),
+    'home/year': () => ({ mode: 'section', title: HAPPENINGS }),
     'home/archive': () => ({ mode: 'section', title: HAPPENINGS }),
     'policy/show': (props) => ({ mode: 'contextual', title: POLICY_TITLES[(props as { kind: PolicyKind }).kind], gap: '6' }),
     'diary/feed': (props) => ({
@@ -492,6 +499,11 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
                 : undefined,
         };
     },
+    // One screen, of a group or of every group the member is in.
+    'group/calendar/index': (props) =>
+        props.group === null
+            ? { mode: 'section', title: CALENDAR }
+            : { mode: 'contextual', title: CALENDAR, scope: groupScope(props, 'calendar') },
     'group/event/index': (props) => {
         const { group, canPost } = props as unknown as { group: CommunityRef; canPost: boolean };
         return {
@@ -510,6 +522,7 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         scope: groupScope(props, 'talk'),
         conversation: true,
         find: { href: `/groups/${(props as unknown as { group: CommunityRef }).group.id}/talk/search`, label: t('Search the talk'), icon: Search },
+        roomNotify: props.isMember === true,
     }),
     'group/talk/search': (props) => ({ mode: 'contextual', title: t('Search the talk'), scope: groupScope(props, 'talk') }),
     'group/topic/show': (props) => ({ scope: groupScope(props, 'topic') }),
@@ -625,6 +638,7 @@ const STATIC_CHROME: Record<string, Partial<Chrome>> = {
     'member/config/password-help': { gap: '6', form: true, context: CONFIG_CONTEXT },
     'member/config/passkeys': { gap: '6', form: true, context: CONFIG_CONTEXT },
     'member/config/recovery-codes': { gap: '6', form: true, context: CONFIG_CONTEXT },
+    'member/config/connect-ai': { gap: '6', form: true, context: CONFIG_CONTEXT },
     'member/config/devices': { gap: '6', form: true, context: CONFIG_CONTEXT },
     'member/config/notifications': { gap: '6', form: true, context: CONFIG_CONTEXT },
     'member/config/withdrawal': { gap: '6', form: true, context: CONFIG_CONTEXT },
@@ -649,6 +663,7 @@ export const NO_CONTEXT_COMPONENTS: readonly string[] = [
     'home/issue',
     'home/archive',
     'home/issues',
+    'home/year',
     'diary/feed',
     'community/search',
     'group/topic/recent',

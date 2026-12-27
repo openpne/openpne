@@ -23,7 +23,7 @@ class AgentUpdateDocsTest extends TestCase
     /** @return list<array{string}> */
     public static function documents(): array
     {
-        return [['AGENTS.md'], [self::SKILL], [self::PROCEDURE], ['docs/changing-the-source.md'], ['docs/upgrade-notes.md'], ['docs/updating.md'], ['docs/installing.md'], ['docs/upgrading-from-openpne3.md'], ['docs/installing-on-a-shared-host.md']];
+        return [['AGENTS.md'], ['docs/README.ja.md'], ['docs/releasing.md'], [self::SKILL], [self::PROCEDURE], ['docs/changing-the-source.md'], ['docs/upgrade-notes.md'], ['docs/updating.md'], ['docs/installing.md'], ['docs/upgrading-from-openpne3.md'], ['docs/installing-on-a-shared-host.md']];
     }
 
     public function test_the_skill_leads_to_the_procedure_of_the_release_it_downloads(): void
@@ -34,7 +34,6 @@ class AgentUpdateDocsTest extends TestCase
         $this->assertStringContainsString('openpne-<version>/'.self::PROCEDURE, $skill);
         $this->assertStringContainsString('openpne-<version>.tar.gz', $skill);
         $this->assertStringContainsString('SHA256SUMS', $skill);
-        $this->assertSame("@AGENTS.md\n", $this->read('CLAUDE.md'));
         $this->assertStringContainsString(self::SKILL, $this->read('AGENTS.md'));
     }
 

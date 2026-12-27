@@ -29,7 +29,7 @@ class DisableMemberMfaCommandTest extends TestCase
 
         DB::table('sessions')->insert([
             'id' => 'device', 'user_id' => $member->getKey(),
-            'payload' => base64_encode('{}'), 'last_activity' => time(),
+            'payload' => base64_encode('{}'), 'last_activity' => now()->getTimestamp(),
         ]);
 
         // The email argument is canonicalized like the login form's (stored emails are lowercase).
@@ -107,7 +107,7 @@ class DisableMemberMfaCommandTest extends TestCase
 
         DB::table('sessions')->insert([
             'id' => 'device', 'user_id' => $member->getKey(),
-            'payload' => base64_encode('{}'), 'last_activity' => time(),
+            'payload' => base64_encode('{}'), 'last_activity' => now()->getTimestamp(),
         ]);
 
         $this->artisan('openpne:member:disable-mfa', ['email' => 'amy@example.com'])->assertSuccessful();

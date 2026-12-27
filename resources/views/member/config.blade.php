@@ -1,6 +1,7 @@
 @extends('layouts.classic')
 
 @use('App\Features\GroupTalk\TalkNotifyLevel')
+@use('App\Support\LookBackPosts')
 @use('App\Support\Surface')
 @use('App\Features\Member\MemberConfigCategory')
 @use('App\Support\LocalizedDate')
@@ -148,6 +149,24 @@
                     </div>
                 </form>
             </x-classic.parts>
+            {{-- The review is a page of Modern alone, which holds what is written on Classic too. --}}
+            @if ($lookBack !== null)
+            <x-classic.parts id="lookBackForm" name="form" :title="__('Your posts in the year in review')">
+                <form method="POST" action="{{ route('member.config.look_back') }}">
+                    @csrf
+                    <p>{{ __('At the end of the year, posts and talk of each month are gathered on one page. Only what every member can already see is used.') }}</p>
+                    @foreach (LookBackPosts::cases() as $option)
+                        <p><label><input type="radio" name="look_back" value="{{ $option->value }}" @checked($lookBack === $option)> {{ __($option->label()) }}</label></p>
+                    @endforeach
+                    @error('look_back')<p class="error">{{ $message }}</p>@enderror
+                    <div class="operation">
+                        <ul class="moreInfo button">
+                            <li><input type="submit" class="input_submit" value="{{ __('Save') }}"></li>
+                        </ul>
+                    </div>
+                </form>
+            </x-classic.parts>
+            @endif
             @break
 
         @case(MemberConfigCategory::Notification)
@@ -165,19 +184,21 @@
                             <tr><th colspan="2">{{ $group['caption'] }}</th></tr>
                             @if ($group['key'] === 'group_talk')
                                 <tr>
-                                    <td colspan="2">{{ __('Applies to every %community% you belong to. A %community%\'s talk screen has a choice for that %community% alone.') }}</td>
+                                    <td colspan="2">{{ __('Applies to every %community% you belong to. The bell at the top of a %community%\'s talk is for that %community% alone.') }}</td>
                                 </tr>
                             @endif
                             @foreach ($group['kinds'] as $kind)
                                 <tr>
                                     <th>{{ $kind['caption'] }}</th>
                                     <td>
-                                        <label>
-                                            <input type="hidden" name="settings[{{ $kind['kind'] }}][web]" value="0">
-                                            <input type="checkbox" name="settings[{{ $kind['kind'] }}][web]" value="1" @checked($kind['web'])>
-                                            {{ __('In-app notifications') }}
-                                            @if ($kind['siteDefault']['web']) {{ __('(default)') }} @endif
-                                        </label>
+                                        @if (in_array('web', $kind['channels'], true))
+                                            <label>
+                                                <input type="hidden" name="settings[{{ $kind['kind'] }}][web]" value="0">
+                                                <input type="checkbox" name="settings[{{ $kind['kind'] }}][web]" value="1" @checked($kind['web'])>
+                                                {{ __('In-app notifications') }}
+                                                @if ($kind['siteDefault']['web']) {{ __('(default)') }} @endif
+                                            </label>
+                                        @endif
                                         @if (in_array('mail', $kind['channels'], true))
                                             <label>
                                                 <input type="hidden" name="settings[{{ $kind['kind'] }}][mail]" value="0">
@@ -220,58 +241,88 @@
                  another. Each row links to the account's page, which holds its groups and its
                  delete button. The create form is offered only while the site offers creation —
                  the list and the links stay whatever the setting says. --}}
-            <x-classic.parts id="member_config_ai" name="box" :title="__('AI accounts')">
-                <div class="body">
-                    <p>{{ __(':used of :limit used', ['used' => $ai['used'], 'limit' => $ai['limit']]) }}</p>
-                    @if ($ai['ownerShownFrom'] !== null)
-                        <p>{{ __('From :date, your name is shown as the owner on your AI accounts\' profiles.', ['date' => LocalizedDate::date(Carbon::parse($ai['ownerShownFrom']))]) }}</p>
-                    @endif
-                    @if (count($ai['accounts']) === 0)
-                        <p>{{ __('You have no AI accounts.') }}</p>
-                    @else
-                        <ul>
-                            @foreach ($ai['accounts'] as $account)
-                                <li>
-                                    <a href="{{ route('member.config.ai.show', ['member' => $account['id']]) }}">{{ $account['name'] }}</a>
-                                    — {{ $account['groupCount'] === 1 ? __('In 1 %community%') : __('In :count %communities%', ['count' => $account['groupCount']]) }}
-                                </li>
-                            @endforeach
-                        </ul>
-                    @endif
-                </div>
-            </x-classic.parts>
-            @if ($ai['canCreate'])
-                <x-classic.parts id="member_config_ai_create" name="form" :title="__('Create an AI account')">
-                    <form method="POST" action="{{ route('member.config.ai.store') }}">
-                        @csrf
-                        <table>
-                            <tr>
-                                <th><label for="ai_name">{{ __('Name') }}</label></th>
-                                <td>
-                                    <input type="text" id="ai_name" name="name" class="input_text" value="{{ old('name') }}">
-                                    @error('name')<p class="error" role="alert">{{ $message }}</p>@enderror
-                                </td>
-                            </tr>
-                        </table>
-                        <p>{{ __('It appears on this site as a member marked AI, and its profile will name you as the owner. It cannot sign in — you speak for it.') }}</p>
-                        <div class="operation">
-                            <ul class="moreInfo button">
-                                <li><input type="submit" class="input_submit" value="{{ __('Create') }}"></li>
+            @if ($ai !== null)
+                <x-classic.parts id="member_config_ai" name="box" :title="__('AI accounts')">
+                    <div class="body">
+                        <p>{{ __(':used of :limit used', ['used' => $ai['used'], 'limit' => $ai['limit']]) }}</p>
+                        @if ($ai['ownerShownFrom'] !== null)
+                            <p>{{ __('From :date, your name is shown as the owner on your AI accounts\' profiles.', ['date' => LocalizedDate::date(Carbon::parse($ai['ownerShownFrom']))]) }}</p>
+                        @endif
+                        @if (count($ai['accounts']) === 0)
+                            <p>{{ __('You have no AI accounts.') }}</p>
+                        @else
+                            <ul>
+                                @foreach ($ai['accounts'] as $account)
+                                    <li>
+                                        <a href="{{ route('member.config.ai.show', ['member' => $account['id']]) }}">{{ $account['name'] }}</a>
+                                        — {{ $account['groupCount'] === 1 ? __('In 1 %community%') : __('In :count %communities%', ['count' => $account['groupCount']]) }}
+                                    </li>
+                                @endforeach
                             </ul>
-                        </div>
-                    </form>
+                        @endif
+                    </div>
                 </x-classic.parts>
-            @elseif (! $ai['enabled'])
-                <x-classic.parts id="member_config_ai_disabled" name="box" :title="__('Create an AI account')">
-                    <div class="body">{{ __('This site is not offering new AI accounts right now. The ones you already have keep working.') }}</div>
-                </x-classic.parts>
-            @elseif ($ai['siteFull'])
-                <x-classic.parts id="member_config_ai_site_full" name="box" :title="__('Create an AI account')">
-                    <div class="body">{{ __('This site has as many AI accounts as it can hold.') }}</div>
-                </x-classic.parts>
-            @else
-                <x-classic.parts id="member_config_ai_limit" name="box" :title="__('Create an AI account')">
-                    <div class="body">{{ __('You already have as many AI accounts as this site allows.') }}</div>
+                @if ($ai['canCreate'])
+                    <x-classic.parts id="member_config_ai_create" name="form" :title="__('Create an AI account')">
+                        <form method="POST" action="{{ route('member.config.ai.store') }}">
+                            @csrf
+                            <table>
+                                <tr>
+                                    <th><label for="ai_name">{{ __('Name') }}</label></th>
+                                    <td>
+                                        <input type="text" id="ai_name" name="name" class="input_text" value="{{ old('name') }}">
+                                        @error('name')<p class="error" role="alert">{{ $message }}</p>@enderror
+                                    </td>
+                                </tr>
+                            </table>
+                            <p>{{ __('It appears on this site as a member marked AI, and its profile will name you as the owner. Then connect the AI you use to it, and that AI reads and writes under this name.') }}</p>
+                            <div class="operation">
+                                <ul class="moreInfo button">
+                                    <li><input type="submit" class="input_submit" value="{{ __('Create') }}"></li>
+                                </ul>
+                            </div>
+                        </form>
+                    </x-classic.parts>
+                @elseif (! $ai['enabled'])
+                    <x-classic.parts id="member_config_ai_disabled" name="box" :title="__('Create an AI account')">
+                        <div class="body">{{ __('This site is not offering new AI accounts right now. The ones you already have keep working.') }}</div>
+                    </x-classic.parts>
+                @elseif ($ai['siteFull'])
+                    <x-classic.parts id="member_config_ai_site_full" name="box" :title="__('Create an AI account')">
+                        <div class="body">{{ __('This site has as many AI accounts as it can hold.') }}</div>
+                    </x-classic.parts>
+                @else
+                    <x-classic.parts id="member_config_ai_limit" name="box" :title="__('Create an AI account')">
+                        <div class="body">{{ __('You already have as many AI accounts as this site allows.') }}</div>
+                    </x-classic.parts>
+                @endif
+            @endif
+            @if ($connectAi !== null)
+                <x-classic.parts id="member_config_connect_ai" name="form" :title="__('Connect your AI')">
+                    <div class="body">
+                        <p>{{ __('The AI you already use can read what you can see on this site, and post, reply and join events for you.') }}</p>
+                        <p>{{ __('What it reads is sent to the service your AI runs on, including what other members wrote.') }}</p>
+                        <ol>
+                            <li>{{ __('Copy the text below and paste it to your AI. Some AI cannot connect, and it tells you so.') }}</li>
+                            <li>{{ __('Follow what your AI says to set it up.') }}</li>
+                            <li>{{ __('A page of this site opens. Choose there what the AI may do, and press “Connect”. You can let it only read.') }}</li>
+                        </ol>
+                    </div>
+                    <table>
+                        <tr>
+                            <th><label for="connect_ai_brief">{{ __('For your AI') }}</label></th>
+                            <td>
+                                <textarea id="connect_ai_brief" class="input_textarea" rows="12" cols="50" readonly>{{ $connectAi['brief'] }}</textarea>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th><label for="connect_ai_address">{{ __('Address of the MCP server') }}</label></th>
+                            <td>
+                                <input type="text" id="connect_ai_address" class="input_text" value="{{ $connectAi['address'] }}" readonly>
+                                <p>{{ __('Enter it where your AI asks for the address of an MCP server or a connector.') }}</p>
+                            </td>
+                        </tr>
+                    </table>
                 </x-classic.parts>
             @endif
             @if ($connections !== null && count($connections['items']) > 0)
@@ -282,8 +333,8 @@
                                 <li>
                                     <form method="POST" action="{{ route('member.config.connections.destroy', ['client' => $c['client'], 'subject' => $c['subject']]) }}">
                                         @csrf
-                                        {{ $c['host'] ?: $c['clientName'] }}「{{ $c['clientName'] }}」 — {{ $c['actor'] ? __('As :name', ['name' => $c['actor']['name']]) : __('As yourself') }}@if ($c['readOnly']) · {{ __('Read-only') }}@endif @if ($c['withoutMessages']) · {{ __('Without direct messages') }}@endif @if ($c['older']) · {{ __('Connect again to use the newer tools') }}@endif
-                                        <input type="submit" class="input_submit" value="{{ __('End') }}">
+                                        {{ $c['host'] ?: $c['clientName'] }}「{{ $c['clientName'] }}」 — {{ $c['actor'] ? __('As :name', ['name' => $c['actor']['name']]) : __('As yourself') }}@if ($c['settingsOnly']) · {{ __('Site settings only') }}@endif @if ($c['readOnly']) · {{ __('Read-only') }}@endif @if ($c['withoutMessages']) · {{ __('Without direct messages') }}@endif @if ($c['older']) · {{ __('Connect again to use the newer tools') }}@endif
+                                        <input type="submit" class="input_submit" value="{{ __('Disconnect') }}">
                                     </form>
                                 </li>
                             @endforeach
@@ -520,6 +571,9 @@
                             </div>
                             @php($back = ['passkey' => [MemberConfigCategory::Passkey, __('Back to passkeys')], 'mfa' => [MemberConfigCategory::Mfa, __('Back to the authenticator app')]][$recoveryCodes['arrivedFrom'] ?? ''] ?? [MemberConfigCategory::RecoveryCodes, __('Done')])
                             <ul>
+                                @if ($recoveryCodes['panelUrl'] !== null)
+                                    <li><a href="{{ $recoveryCodes['panelUrl'] }}">{{ __('Open the admin panel') }}</a></li>
+                                @endif
                                 <li><a href="{{ route('member.config', ['category' => $back[0]->value]) }}">{{ $back[1] }}</a></li>
                             </ul>
                         @else

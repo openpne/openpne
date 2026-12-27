@@ -40,7 +40,7 @@ class TimelinePostSerializer
      * The caller has already gated the viewer's read of the post, which `canEdit` and `canDelete` rely on.
      *
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions  the row's chips, passed rather than read off the model so a page costs one grouped read
-     * @return array{id: int, body: string, mentions: list<array{memberId: int, offset: int, length: int}>, tags: list<array{tag: string, offset: int, length: int}>, visibility: string, hasImages: bool, replyCount: int, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>, files: list<array{id: int, url: string, name: string, byteSize: int, sizeLabel: string, type: string}>, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}, linkCard: array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null, createdAt: string, editedAt: string|null, reactions: list<array{emoji: string, count: int, mine: bool}>, canEdit: bool, canDelete: bool}
+     * @return array{id: int, body: string, mentions: list<array{memberId: int, offset: int, length: int}>, tags: list<array{tag: string, offset: int, length: int}>, visibility: string, hasImages: bool, replyCount: int, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>, files: list<array{id: int, url: string, name: string, byteSize: int, sizeLabel: string, type: string}>, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}, linkCard: array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null, createdAt: string, editedAt: string|null, reactions: list<array{emoji: string, count: int, mine: bool}>, canEdit: bool, canDelete: bool, deletesAsAdministrator: bool}
      */
     public static function entry(TimelinePost $post, ?Member $viewer, array $reactions): array
     {
@@ -64,7 +64,7 @@ class TimelinePostSerializer
                 'offset' => $tag->offset,
                 'length' => $tag->length,
             ])->all(),
-            'visibility' => $post->visibility->slug(),
+            'visibility' => $post->audience()->slug(),
             'hasImages' => $images !== [],
             // Top-level list queries eager-load withCount('replies'); a reply (never shown with a
             // count — the thread is flat) or a single route-bound post reports 0 rather than firing
@@ -79,6 +79,7 @@ class TimelinePostSerializer
             'reactions' => $reactions,
             'canEdit' => TimelineAccess::offersEdit($viewer, $post),
             'canDelete' => TimelineAccess::offersDelete($viewer, $post),
+            'deletesAsAdministrator' => $viewer !== null && TimelineAccess::offersDelete($viewer, $post) && TimelineAccess::deletesAsAdministrator($viewer, $post),
         ];
     }
 

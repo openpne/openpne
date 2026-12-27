@@ -36,7 +36,7 @@ final class UpcomingEventCandidates
             // window runs to the day after it (GroupEvent::isClosed).
             ->where('group_events.open_date', '>=', $now->startOfDay()->toDateTimeString())
             ->where('group_events.open_date', '<=', $now->addDays($days)->toDateTimeString())
-            ->withCount(['comments', 'participants'])
+            ->withCount(['comments', ...GroupEvent::HEADS])
             ->orderBy('group_events.open_date')
             // An event without a time leads its day: null sorts first on every engine served.
             ->orderBy('group_events.open_time')
@@ -49,7 +49,7 @@ final class UpcomingEventCandidates
                 // No ranking by engagement, so no score; the counts are kept as the source's own
                 // provenance, which a section reads only where it ranked by it.
                 0,
-                ['comments' => (int) $event->comments_count, 'participants' => (int) $event->participants_count],
+                ['comments' => (int) $event->comments_count, 'participants' => $event->headcount()],
                 CarbonImmutable::parse($event->created_at),
             ));
     }

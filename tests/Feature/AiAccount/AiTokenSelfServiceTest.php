@@ -268,6 +268,23 @@ class AiTokenSelfServiceTest extends TestCase
         $this->assertNotNull(Route::getRoutes()->getByName('member.config.ai.tokens.store')->locksFor());
     }
 
+    public function test_a_token_for_the_settings_alone_reads_no_post(): void
+    {
+        [$owner, $aiAccount] = $this->ownerWithAccount();
+        $page = fn () => $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}");
+        $page()->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.offersSettingsOnly', false));
+        $aiAccount->forceFill(['proposes_settings_since' => now()])->save();
+
+        $this->actingAs($owner)->postJson($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount), 'settings_only' => true])->assertCreated();
+
+        $this->assertSame([McpAbilities::SETTINGS, McpAbilities::WRITE], PersonalAccessToken::sole()->abilities);
+        $page()->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.offersSettingsOnly', true)
+            ->where('tokens.tokens.0.settingsOnly', true)->where('tokens.tokens.0.older', false));
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->grant($owner, $aiAccount);
+        $page()->assertSee('Site settings only')->assertSee('name="settings_only"', false);
+    }
+
     public function test_a_read_only_token_carries_only_the_read_ability(): void
     {
         [$owner, $aiAccount] = $this->ownerWithAccount();
@@ -487,7 +504,7 @@ class AiTokenSelfServiceTest extends TestCase
         // The password changes after auth.session let the request in and before the rows are locked.
         $this->app->bind(IssueMcpToken::class, fn () => new class extends IssueMcpToken
         {
-            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null, bool $messages = true): NewAccessToken
+            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null, bool $messages = true, bool $settingsOnly = false): NewAccessToken
             {
                 $owner = ($member instanceof Member ? $member : $member->member())->owner;
                 Member::whereKey($owner->getKey())->update(['password' => bcrypt('changed-elsewhere')]);
@@ -530,7 +547,7 @@ class AiTokenSelfServiceTest extends TestCase
         [$owner, $account] = $this->passwordlessOwnerWithAccount();
         $this->app->bind(IssueMcpToken::class, fn () => new class extends IssueMcpToken
         {
-            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null, bool $messages = true): NewAccessToken
+            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null, bool $messages = true, bool $settingsOnly = false): NewAccessToken
             {
                 Member::whereKey(($member instanceof Member ? $member : $member->member())->owner->getKey())->increment('session_generation');
 

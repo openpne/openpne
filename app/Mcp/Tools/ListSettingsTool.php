@@ -7,6 +7,7 @@ namespace App\Mcp\Tools;
 use App\Features\AiProposals\ProposableSetting;
 use App\Features\AiProposals\ProposalLeave;
 use App\Mcp\Attributes\AsMember;
+use App\Mcp\Attributes\WithSettingsOnly;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -19,9 +20,10 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-settings')]
 #[Title('List the settings of the site')]
-#[Description('For an AI account an administrator lets propose changes of the settings. The settings you may propose to change with propose-setting-change, each with its value now, what it takes and what the settings screen says of it. A long text is left out of the whole list: name its key to read it. The settings of security, AI, design, HTML and limits are not listed; an administrator changes those on their own screens.')]
+#[Description('For an AI account an administrator lets propose changes of the settings. The settings you may propose to change with propose-setting-change, each with its value now, what it takes and what the settings screen says of it. A long text is left out of the whole list: name its key to read it. The settings of security, AI, design, HTML and limits are not listed; an administrator changes those on their own screens, the colors, logos and home page at /admin/look of the site. An empty text means that the site shows nothing there, save for the title of the site: while it is empty, the name of the site stands in for it.')]
 #[IsReadOnly]
 #[AsMember]
+#[WithSettingsOnly]
 class ListSettingsTool extends McpTool
 {
     /** Characters of a text given in the whole list. */
@@ -39,6 +41,9 @@ class ListSettingsTool extends McpTool
 
     public function handle(Request $request): Response|ResponseFactory
     {
+        if (($refused = $this->refuseMissingLeave($this->member($request))) !== null) {
+            return $refused;
+        }
         $name = $request->validate(['key' => ['sometimes', 'nullable', 'string', 'max:64']])['key'] ?? null;
         $setting = $name === null ? null : ProposableSetting::find($name);
         if ($name !== null && $setting === null) {

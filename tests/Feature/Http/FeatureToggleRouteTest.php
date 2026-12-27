@@ -171,6 +171,7 @@ class FeatureToggleRouteTest extends TestCase
             'group' => ['/groups', '/groups/edit'],
             'groupTopic' => ["/groups/{$group}/topics", "/groups/{$group}/topics"],
             'groupEvent' => ["/groups/{$group}/events", "/groups/{$group}/events"],
+            'groupCalendar' => ['/calendar', "/groups/{$group}/calendar"],
             'friend' => ['/friend/list', '/friend/link'],
         ];
     }

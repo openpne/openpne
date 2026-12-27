@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
+use App\Admin\Members\MemberListScreen;
 use App\Features\AiProposals\ProposalLeave;
 use App\Http\Middleware\ScrubMalformedInput;
 use App\Http\Middleware\SetLocale;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\OnlyAsThePerson;
 use App\Mcp\Attributes\Spends;
+use App\Mcp\Attributes\WithSettingsOnly;
 use App\Mcp\Attributes\Writes;
 use App\Mcp\McpAbilities;
 use App\Models\Member;
@@ -96,6 +98,10 @@ abstract class McpTool extends Tool
      */
     final public function shouldRegister(): bool
     {
+        if (self::reachesSettingsOnly()) {
+            // Offered before an administrator lets the account propose, so that it can say what is missing (refuseMissingLeave()).
+            return $this->withSettingsOnly();
+        }
         $any = $this->anyOfFeatures();
 
         return array_all($this->features(), fn (Feature $feature): bool => $feature->enabled())
@@ -105,6 +111,27 @@ abstract class McpTool extends Tool
             && (! $this->readsMessages() || self::tokenReachesMessages())
             && ($this->leaves() === [] || self::holdsOne($this->leaves()))
             && (! $this->onlyAsThePerson() || self::speaksForAPerson());
+    }
+
+    final public function withSettingsOnly(): bool
+    {
+        return (new ReflectionClass($this))->getAttributes(WithSettingsOnly::class) !== [];
+    }
+
+    protected static function reachesSettingsOnly(): bool
+    {
+        $member = Auth::user();
+
+        return $member instanceof Member && McpAbilities::reachesSettingsOnly($member);
+    }
+
+    /** For a tool a token for the settings alone is offered whether or not an administrator lets its account propose. */
+    protected function refuseMissingLeave(Member $member): ?Response
+    {
+        return ! McpAbilities::reachesSettingsOnly($member) || $member->mayPropose(ProposalLeave::Settings) ? null : Response::error(
+            'An administrator of the site has not let this AI account propose changes of the settings yet, or has stopped it. Ask the person you work for to do that in the member list, '
+            .MemberListScreen::getUrl().', in the menu of the AI account "'.$member->name.'" (member '.$member->getKey().'). Then call again.',
+        );
     }
 
     final public function asMember(): bool

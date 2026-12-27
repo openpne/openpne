@@ -22,6 +22,7 @@ class I18nCountPhraseTest extends TestCase
         ':names and :count more' => null,
         'Invitations sent: :count' => null,
         ':count in use' => null,
+        'People without an account (:count)' => null,
         'Connected apps: :count' => null,
         ':count selected' => null,
         'Digit :number of :count' => null,
@@ -30,6 +31,8 @@ class I18nCountPhraseTest extends TestCase
         'Revoked registration links (links: :count)' => null,
         'Deleted files (files: :count)' => null,
         'Added every member to %community% ":name" (added: :count)' => null,
+        // Said only of what runs for two days or more.
+        'Day :n of :count' => null,
         // Read by the framework, not the app: the reset mail's expiry is config (60), and the validation
         // summary carries its own singular.
         'This password reset link will expire in :count minutes.' => null,

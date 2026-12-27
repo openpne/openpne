@@ -22,6 +22,7 @@ class GroupMember extends Model
     {
         return [
             'role' => GroupRole::class,
+            'hears_owner' => 'boolean',
         ];
     }
 

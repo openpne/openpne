@@ -32,7 +32,7 @@ export const dropdownMenuItemVariants = cva(
         variants: {
             variant: {
                 default: 'text-foreground focus:bg-accent focus:text-accent-foreground',
-                destructive: 'text-destructive focus:bg-destructive/10 focus:text-destructive',
+                destructive: 'text-destructive focus:bg-destructive-tint/10 focus:text-destructive',
             },
         },
         defaultVariants: { variant: 'default' },

@@ -11,7 +11,7 @@ use App\Casts\CivilDate;
  * "Site timezone"). A new one is added here. One that goes stays listed: a site that updates across the move
  * to UTC still has it then.
  *
- * Not here: `group_events.open_date`, `group_events.application_deadline`, `member_profiles.value_datetime`
+ * Not here: `group_calendar_entries.start_date`, `end_date` and `repeats_until`, `group_events.open_date`, `group_events.application_deadline`, `member_profiles.value_datetime`
  * and `home_issues.issue_date` name a day ({@see CivilDate}), and `file_bin` holds two times that nothing
  * reads, in rows as large as the files.
  */
@@ -21,6 +21,9 @@ final class InstantColumns
     public const TABLES = [
         'admin_operations' => ['created_at'],
         'admin_role_invites' => ['created_at'],
+        'ai_call_deliveries' => ['delivered_at', 'given_up_at'],
+        'ai_call_destinations' => ['expires_at', 'paused_at', 'failed_at', 'created_at', 'updated_at'],
+        'ai_calls' => ['created_at'],
         'ai_proposals' => ['expires_at', 'decided_at', 'created_at', 'updated_at'],
         'banner_images' => ['created_at', 'updated_at'],
         'banner_use_images' => ['created_at', 'updated_at'],
@@ -35,10 +38,14 @@ final class InstantColumns
         'friend_requests' => ['created_at'],
         'friendships' => ['created_at'],
         'gadgets' => ['created_at', 'updated_at'],
+        'group_calendar_entries' => ['created_at', 'updated_at'],
         'group_categories' => ['created_at', 'updated_at'],
         'group_covers' => ['created_at', 'updated_at'],
         'group_event_comments' => ['created_at', 'updated_at', 'link_card_synced_at'],
         'group_event_members' => ['created_at', 'updated_at'],
+        'group_event_non_members' => ['created_at', 'updated_at'],
+        'group_event_slots' => ['created_at', 'updated_at'],
+        'group_event_waits' => ['created_at', 'updated_at'],
         'group_events' => ['created_at', 'updated_at', 'link_card_synced_at', 'bumped_at', 'edited_at'],
         'group_join_requests' => ['created_at'],
         'group_members' => ['created_at', 'updated_at', 'talk_read_at'],

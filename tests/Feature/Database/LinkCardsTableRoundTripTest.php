@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Database;
 
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /** DatabaseMigrations rather than RefreshDatabase, whose transaction SQLite may not rebuild a referenced table in. */
 class LinkCardsTableRoundTripTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     public function test_the_tables_round_trip(): void
     {

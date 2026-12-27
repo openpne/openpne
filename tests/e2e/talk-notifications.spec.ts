@@ -35,7 +35,7 @@ test('a room notifies of every message, of mentions only, or of nothing, as the 
     await say('The water is warm');
     await expect(told('The water is warm')).toBeVisible();
 
-    await choose('Only mentions');
+    await choose('Only mentions and replies');
     await say('Bring a towel');
     await expect(told('Bring a towel')).toHaveCount(0);
     await say('see you at six', true);

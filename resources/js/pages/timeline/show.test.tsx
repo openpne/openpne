@@ -58,11 +58,11 @@ const post: TimelinePostEntry = {
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-05T12:00:00+09:00',
     reactions: [],
-    editedAt: null, canEdit: false, canDelete: false,
+    editedAt: null, canEdit: false, canDelete: false, deletesAsAdministrator: false,
 };
 
 function renderShow(canPost: boolean, over: Record<string, unknown> = {}) {
-    inertia.page = { component: 'timeline/show', url: '/timeline/7', props: { enabledFeatures: { polls: true }, post, replies: { data: [] }, landedOn: null, viewerId: 1, canPost, stickers: null, reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', ...over } };
+    inertia.page = { component: 'timeline/show', url: '/timeline/7', props: { enabledFeatures: { polls: true }, post, replies: { data: [] }, landedOn: null, canPost, stickers: null, reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', ...over } };
 
     return renderWithProviders(<TimelineShow />);
 }
@@ -121,13 +121,13 @@ test('a reaction on the post itself is not the hint followed; one on a reply is'
 });
 
 test('the author deletes the post from the kebab in its header, with nothing to edit; a reader can copy its link', () => {
-    renderShow(true, { viewerId: post.author.id, post: { ...post, canDelete: true } });
+    renderShow(true, { post: { ...post, canDelete: true } });
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
 
     cleanup();
-    renderShow(true, { viewerId: post.author.id + 1 });
+    renderShow(true, {});
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Copy link']);
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
@@ -154,7 +154,7 @@ test('an edited reply changes where it stands and keeps its chips', async () => 
 test('the reply the address asked for is picked out, for a moment', () => {
     vi.useFakeTimers();
     renderShow(true, { replies: { data: [{ ...post, id: 8, body: 'before it' }, { ...post, id: 9, body: 'the one' }] }, landedOn: 9 });
-    const lit = () => [...document.querySelectorAll('li[id^="timeline-"]')].filter((row) => row.classList.contains('bg-selected/8')).map((row) => row.id);
+    const lit = () => [...document.querySelectorAll('li[id^="timeline-"]')].filter((row) => row.classList.contains('bg-tint/8')).map((row) => row.id);
 
     expect(lit()).toEqual(['timeline-9']);
     act(() => {

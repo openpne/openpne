@@ -8,6 +8,8 @@
 /* Class-based dark mode: `dark:` responds to a `.dark` class on <html> (set by lib/color-mode.ts and
    the pre-paint script in app.blade.php), not prefers-color-scheme, so a member can choose the mode. */
 @custom-variant dark (&:where(.dark, .dark *));
+/* A phone or a tablet: nothing hovers and the finger is the pointer. */
+@custom-variant handheld (@media (hover: none) and (pointer: coarse));
 
 @theme inline {
     --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
@@ -50,6 +52,12 @@
        overrides --primary / --primary-foreground only (inline on <html>), because an arbitrary admin
        color carries no AA guarantee as selection or text accent. */
     --color-selected: var(--selected);
+    /* The same accent as a fill behind text, at any strength. A site's own look (App\Support\SiteLook) sets these fills
+       apart from the accent, so that what stands on them can still be read. */
+    --color-tint: var(--look-tint, var(--selected));
+    --color-destructive-tint: var(--look-destructive-tint, var(--destructive));
+    --color-initials: var(--look-initials, color-mix(in oklab, var(--muted-foreground) 20%, transparent));
+    --color-initials-foreground: var(--look-initials-foreground, color-mix(in oklab, var(--foreground) 75%, transparent));
     --color-sunday: var(--sunday);
     --color-saturday: var(--saturday);
     /* Form-field surface: bg-field is the recessed control fill (background-only — no text-field),
@@ -57,10 +65,10 @@
        well. Asymmetric by mode: light = near-white raised, dark = darker-than-card recessed. */
     --color-field: var(--field);
     --color-field-border: var(--field-border);
-    /* Named radius scale (additive — leaves the raw rounded-md the rest of the app uses untouched). */
-    --radius-field: 0.5rem;
-    --radius-card: 0.875rem;
-    --radius-tile: 1.25rem;
+    /* The --look-* are a site's own (App\Support\SiteLook). Named radius scale (additive — leaves the raw rounded-md the rest of the app uses untouched). */
+    --radius-field: var(--look-field, 0.5rem);
+    --radius-card: var(--look-card, 0.875rem);
+    --radius-tile: var(--look-tile, 1.25rem);
     /* Two steps under text-xs; neither sets a line-height, so a site keeps the one it inherits. */
     --text-2xs: 0.6875rem;
     --text-3xs: 0.625rem;
@@ -174,6 +182,25 @@
     }
 }
 
+/* The icon of a date or time field on a phone (components/ui/input.tsx). A background cannot take currentColor, so each mode
+   has a grey that stands out from its field, one that a site's own look tints included. */
+@utility picker-icon {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23696969' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3Crect width='18' height='18' x='3' y='4' rx='2'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 1.25rem;
+    background-color: var(--color-field);
+
+    &[type='time'] {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23696969' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E");
+    }
+
+    @variant dark {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a0a0a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3Crect width='18' height='18' x='3' y='4' rx='2'/%3E%3C/svg%3E");
+
+        &[type='time'] {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a0a0a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E");
+        }
+    }
+}
+
 /* Every utility below is registered in lib/utils.ts, so cn() merges it like the built-in one it extends. */
 @utility pt-safe {
     padding-top: env(safe-area-inset-top);
@@ -268,6 +295,13 @@
     bottom: calc(
         --spacing(--value(number)) + var(--modern-bottom-offset) + max(0px, var(--viewport-keyboard, 0px) - env(safe-area-inset-bottom)) -
             var(--viewport-pan, 0px)
+    );
+}
+/* Over the bar a message is written in, however tall its draft, attachments or stickers make it (lib/chat/use-composer-height.ts). */
+@utility bottom-composer-* {
+    bottom: calc(
+        --spacing(--value(number)) + var(--modern-composer, --spacing(15) + var(--modern-bottom-offset)) +
+            max(0px, var(--viewport-keyboard, 0px) - env(safe-area-inset-bottom)) - var(--viewport-pan, 0px)
     );
 }
 @utility mb-offset-* {
@@ -616,10 +650,10 @@ html body[data-scroll-locked] {
 }
 /* Stands in for the native selection while a UI that acts on it holds the editor (heldSelection
    plugin): the "More" sheet blurs on purpose to drop the keyboard, and blurring clears the range.
-   Translucent so the text keeps its own contrast, from --color-selected — the chosen-state accent,
+   Translucent so the text keeps its own contrast, from --color-tint — the chosen-state accent,
    which follows the link blue across the light/dark switch. */
 .ProseMirror .held-selection {
-    background: color-mix(in oklab, var(--color-selected) 30%, transparent);
+    background: color-mix(in oklab, var(--color-tint) 30%, transparent);
 }
 
 /* The member frame's ground (AppShell sets `member-ground` on <html> beside `dark`, and clears it for the

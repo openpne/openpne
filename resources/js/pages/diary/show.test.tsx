@@ -47,6 +47,7 @@ const diary: DiaryDetail = {
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-19T10:00:00+09:00',
+    canDelete: false,
     reactions: [{ emoji: '\u{1F44D}', count: 2, mine: false }],
 };
 
@@ -152,7 +153,7 @@ test('the hint stands above the comments until a comment is held, and is written
 });
 
 test('the owner edits and deletes the entry from the kebab in its header; a reader can copy its link', () => {
-    renderShow({ id: 3 });
+    renderShow({ id: 3 }, { ...diary, canDelete: true });
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
     expect(screen.getByRole('menuitem', { name: 'Edit' }).getAttribute('href')).toBe('/diary/edit/5');
@@ -165,11 +166,18 @@ test('the owner edits and deletes the entry from the kebab in its header; a read
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
 });
 
+test('the owner of the AI account that wrote the entry deletes it and does not edit it', () => {
+    renderShow({ id: 9 }, { ...diary, canDelete: true });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
+});
+
 test('the kebab\'s delete asks the page\'s own question', async () => {
     const asked = vi.fn();
     window.addEventListener('modern:confirm-request', asked);
     try {
-        renderShow({ id: 3 });
+        renderShow({ id: 3 }, { ...diary, canDelete: true });
         fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
         fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
         await act(() => new Promise((resolve) => setTimeout(resolve, 0)));

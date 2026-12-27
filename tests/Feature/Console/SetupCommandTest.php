@@ -25,15 +25,19 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Env;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\PendingCommand;
+use Laravel\Passport\Passport;
 use Minishlink\WebPush\VAPID;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\Concerns\FakesDatabaseServer;
+use Tests\Support\PassportTestKeys;
 use Tests\TestCase;
 
 class SetupCommandTest extends TestCase
@@ -566,6 +570,29 @@ class SetupCommandTest extends TestCase
         $this->assertCount(1, $this->hostState['spawned']);
     }
 
+    /** With the console mocked, what openpne:install says into setup's buffer would count as said. */
+    public function test_a_host_that_cannot_make_the_keys_ai_apps_sign_in_with_is_told_so(): void
+    {
+        $this->withEnv();
+        $this->fakeWeb();
+        $this->fakeTools();
+        $this->versionedPhp();
+        Member::factory()->create();
+        $before = Passport::$keyPath;
+        Passport::loadKeysFrom($this->layout->base.'/none');
+        PassportTestKeys::shortByDefault();
+        $this->withoutMockingConsoleOutput();
+
+        try {
+            $code = Artisan::call('openpne:setup', ['--lang' => 'en'], $output = new BufferedOutput);
+        } finally {
+            Passport::$keyPath = $before;
+        }
+
+        $this->assertSame(0, $code);
+        $this->assertStringContainsString('The keys an AI app signs in with could not be made', $output->fetch());
+    }
+
     public function test_the_first_process_fails_when_the_one_it_started_does(): void
     {
         $this->sqliteState['extension'] = true;
@@ -695,6 +722,7 @@ class SetupCommandTest extends TestCase
 
     public function test_a_parent_directory_that_cannot_be_written_stops_before_any_question(): void
     {
+        $this->skipUnlessModeBitsBind();
         $this->sqliteState['extension'] = true;
         chmod($this->layout->parent(), 0o555);
 
@@ -1095,6 +1123,7 @@ class SetupCommandTest extends TestCase
 
     public function test_a_web_php_running_as_another_user_stops_before_the_directories_are_closed(): void
     {
+        $this->skipUnlessModeBitsBind();
         $this->withEnv();
         $this->fakeWeb(['runner' => 'other']);
         Member::factory()->create();

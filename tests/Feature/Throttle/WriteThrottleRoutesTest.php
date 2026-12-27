@@ -32,6 +32,14 @@ class WriteThrottleRoutesTest extends TestCase
             'group.events.comment.store' => ['group.events.comment.store', 'throttle:posting'],
             'group.events.participation.store' => ['group.events.participation.store', 'throttle:posting'],
             'group.events.participation.delete' => ['group.events.participation.delete', 'throttle:posting'],
+            'group.events.waiting.store' => ['group.events.waiting.store', 'throttle:posting'],
+            'group.events.waiting.delete' => ['group.events.waiting.delete', 'throttle:posting'],
+            'group.events.non_members.store' => ['group.events.non_members.store', 'throttle:posting'],
+            'group.events.non_members.delete' => ['group.events.non_members.delete', 'throttle:posting'],
+            'group.calendar.change_day' => ['group.calendar.change_day', 'throttle:posting'],
+            'group.calendar.store' => ['group.calendar.store', 'throttle:posting'],
+            'group.calendar.store_from_message' => ['group.calendar.store_from_message', 'throttle:posting'],
+            'group.calendar.update' => ['group.calendar.update', 'throttle:posting'],
             'timeline.store' => ['timeline.store', 'throttle:posting'],
             'upload_file.store' => ['upload_file.store', 'throttle:posting'],
             'timeline.reply.store' => ['timeline.reply.store', 'throttle:posting'],
@@ -61,6 +69,7 @@ class WriteThrottleRoutesTest extends TestCase
             'group.talk.reactions.delete' => ['group.talk.reactions.delete', 'throttle:reaction'],
             'linkCard.visibility' => ['linkCard.visibility', 'throttle:reaction'],
             'polls.vote' => ['polls.vote', 'throttle:reaction'],
+            'polls.pass' => ['polls.pass', 'throttle:reaction'],
             'polls.close' => ['polls.close', 'throttle:reaction'],
             'polls.reopen' => ['polls.reopen', 'throttle:reaction'],
             'timeline.reactions.store' => ['timeline.reactions.store', 'throttle:reaction'],
@@ -141,6 +150,6 @@ class WriteThrottleRoutesTest extends TestCase
         $listed = array_keys(self::throttledRoutes());
         sort($listed);
 
-        $this->assertSame($listed, $carrying);
+        $this->assertSame($listed, $carrying, 'A route carries a limiter and is not in throttledRoutes() above, or the other way round.');
     }
 }

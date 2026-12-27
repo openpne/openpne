@@ -7,6 +7,7 @@ use App\Files\ImageProcessor;
 use App\Models\Member;
 use App\Support\Autoplay;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\FrameKeepingProcessor;
 use Tests\TestCase;
@@ -15,43 +16,28 @@ class AutoplayAnimationsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_switching_it_off_writes_the_preference_without_a_modern_flash(): void
+    public function test_the_choice_is_written_on_one_row_without_a_modern_flash(): void
     {
         config(['openpne.surface_mode' => 'modern_default']);
         $member = Member::factory()->create();
-
-        $this->actingAs($member)->post('/member/config/autoplay', ['autoplay_animations' => 'off'])
-            ->assertRedirect(route('member.config'))
-            ->assertSessionMissing('status');
-
-        $this->assertDatabaseHas('member_preferences', ['member_id' => $member->id, 'key' => 'autoplay_animations', 'value' => 'off']);
-    }
-
-    public function test_switching_it_back_on_stores_an_explicit_row(): void
-    {
-        $member = Member::factory()->create();
-
-        $this->actingAs($member)->post('/member/config/autoplay', ['autoplay_animations' => 'off']);
-        $this->actingAs($member)->post('/member/config/autoplay', ['autoplay_animations' => 'on']);
-
-        $this->assertSame(1, $member->preferences()->where('key', 'autoplay_animations')->count());
-        $this->assertDatabaseHas('member_preferences', ['member_id' => $member->id, 'key' => 'autoplay_animations', 'value' => 'on']);
-    }
-
-    public function test_a_crafted_value_is_rejected_and_nothing_is_written(): void
-    {
-        $member = Member::factory()->create();
+        $stored = fn (): array => DB::table('member_preferences')->where('member_id', $member->id)->where('key', 'autoplay_animations')->pluck('value')->all();
 
         $this->actingAs($member)->from('/member/config')->post('/member/config/autoplay', ['autoplay_animations' => 'sometimes'])
             ->assertRedirect('/member/config')
             ->assertSessionHasErrors('autoplay_animations');
+        $this->assertSame([], $stored());
 
-        $this->assertDatabaseMissing('member_preferences', ['member_id' => $member->id, 'key' => 'autoplay_animations']);
-    }
+        foreach (['off', 'on'] as $choice) { // on is the default, and stored all the same
+            $this->from('/dashboard')->post('/member/config/autoplay', ['autoplay_animations' => $choice])
+                ->assertRedirect(route('member.config'))
+                ->assertSessionMissing('status');
+            $this->assertSame([$choice], $stored());
+        }
 
-    public function test_a_guest_cannot_post_it(): void
-    {
-        $this->post('/member/config/autoplay', ['autoplay_animations' => 'off'])->assertRedirect(route('login'));
+        // The switch is Modern's, but no less the member's whose pages are Classic by now.
+        config(['openpne.surface_mode' => 'classic_default']);
+        $this->post('/member/config/autoplay', ['autoplay_animations' => 'off'])->assertSessionHasNoErrors();
+        $this->assertSame(['off'], $stored());
     }
 
     public function test_the_config_page_offers_the_switch_only_where_the_processor_keeps_frames(): void
@@ -87,11 +73,12 @@ class AutoplayAnimationsTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('autoplayAnimations', false));
     }
 
-    public function test_a_guest_is_never_started_on_motion(): void
+    public function test_a_guest_neither_chooses_nor_is_started_on_motion(): void
     {
+        $this->post('/member/config/autoplay', ['autoplay_animations' => 'off'])->assertRedirect(route('login'));
+
         // The switch is behind login, so a reader who cannot reach it gets stills whatever the default.
         config()->set('openpne.surface_mode', 'modern_only');
-
         $this->get('/login')->assertInertia(fn (Assert $page) => $page->where('autoplayAnimations', false));
     }
 }

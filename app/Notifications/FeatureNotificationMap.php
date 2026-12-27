@@ -19,6 +19,7 @@ use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use App\Notifications\GroupEvent\EventCommentedNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
+use App\Notifications\GroupEvent\EventPlaceGivenNotification;
 use App\Notifications\GroupEvent\EventPostedNotification;
 use App\Notifications\GroupEvent\EventReactedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
@@ -52,6 +53,7 @@ final class FeatureNotificationMap
         EventCommentBroadcastNotification::class,
         EventCommentedNotification::class,
         EventParticipationNotification::class,
+        EventPlaceGivenNotification::class,
         EventPostedNotification::class,
         EventReactedNotification::class,
         GroupTalkMentionedNotification::class,

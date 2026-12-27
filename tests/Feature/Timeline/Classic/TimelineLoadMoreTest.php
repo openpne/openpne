@@ -51,43 +51,41 @@ class TimelineLoadMoreTest extends TestCase
         return $link === null ? null : substr($link, 1, strpos($link, '>') - 1);
     }
 
-    public function test_a_rows_page_is_bare_uncached_and_names_the_page_after_it_by_cursor(): void
+    public function test_the_rows_pages_follow_each_other_bare_and_uncached(): void
     {
         $author = Member::factory()->create();
         $this->posts($author, 41);
+        $this->actingAs($author)->withHeaders(self::FETCH);
 
-        $response = $this->actingAs($author)->withHeaders(self::FETCH)->get('/timeline/rows')->assertOk();
+        $first = $this->get('/timeline/rows')->assertOk();
+        $first->assertHeader('Cache-Control', 'no-store, private');
+        $first->assertHeader('Link', '<'.route('timeline.index.rows', ['per_page' => 20, 'before' => $this->cursorOf('Row 22')]).'>; rel="next"');
+        $this->assertSame(20, substr_count($first->getContent(), '<div class="timeline-post"'));
+        $first->assertSee('Row 41')->assertSee('Row 22')->assertDontSee('Row 21');
+        $first->assertDontSee('<script', false)->assertDontSee('data-timeline-loadmore-box', false)->assertDontSee('pagerRelative', false);
 
-        $response->assertHeader('Cache-Control', 'no-store, private');
-        $response->assertHeader('Link', '<'.route('timeline.index.rows', ['per_page' => 20, 'before' => $this->cursorOf('Row 22')]).'>; rel="next"');
-        $this->assertSame(20, substr_count($response->getContent(), '<div class="timeline-post"'));
-        $response->assertSee('Row 41')->assertSee('Row 22')->assertDontSee('Row 21');
-        $response->assertDontSee('<script', false)->assertDontSee('data-timeline-loadmore-box', false)->assertDontSee('pagerRelative', false);
-    }
-
-    public function test_the_url_a_page_hands_out_reads_back_as_the_same_position(): void
-    {
-        $author = Member::factory()->create();
-        $this->posts($author, 41);
-
-        $second = $this->actingAs($author)->withHeaders(self::FETCH)->get($this->nextOf($this->actingAs($author)->withHeaders(self::FETCH)->get('/timeline/rows')))->assertOk();
-        $second->assertSee('Row 21')->assertSee('Row 02')->assertDontSee('Row 22')->assertDontSee('Row 01');
+        // A post made meanwhile does not shift the next page.
+        $this->posts($author, 1, 'Meanwhile');
+        $second = $this->get($this->nextOf($first))->assertOk();
+        $second->assertSee('Row 21')->assertSee('Row 02')->assertDontSee('Row 22')->assertDontSee('Row 01')->assertDontSee('Meanwhile');
         $this->assertSame(20, substr_count($second->getContent(), '<div class="timeline-post"'));
 
-        $last = $this->actingAs($author)->withHeaders(self::FETCH)->get($this->nextOf($second))->assertOk();
+        $last = $this->get($this->nextOf($second))->assertOk();
         $last->assertSee('Row 01')->assertDontSee('Row 02')->assertHeaderMissing('Link');
     }
 
-    public function test_a_post_made_meanwhile_does_not_shift_the_next_page(): void
+    public function test_a_page_size_survives_to_the_page_after_and_a_malformed_cursor_reads_as_the_head(): void
     {
+        // A gadget with limit=5 fetches its second page at five; its third must stay at five.
         $author = Member::factory()->create();
-        $this->posts($author, 41);
-        $next = $this->nextOf($this->actingAs($author)->withHeaders(self::FETCH)->get('/timeline/rows'));
+        $this->posts($author, 7);
 
-        $this->posts($author, 1, 'Meanwhile');
+        $response = $this->actingAs($author)->withHeaders(self::FETCH)->get('/timeline/rows?per_page=5')->assertOk();
+        $this->assertSame(5, substr_count($response->getContent(), '<div class="timeline-post"'));
+        $response->assertHeader('Link', '<'.route('timeline.index.rows', ['per_page' => 5, 'before' => $this->cursorOf('Row 03')]).'>; rel="next"');
 
-        $this->actingAs($author)->withHeaders(self::FETCH)->get($next)->assertOk()
-            ->assertSee('Row 21')->assertSee('Row 02')->assertDontSee('Row 22')->assertDontSee('Row 01')->assertDontSee('Meanwhile');
+        $this->get('/timeline/rows?before=nonsense')->assertOk()->assertSee('Row 07');
+        $this->get('/timeline?before[]=x')->assertOk()->assertSee('Row 07');
     }
 
     public function test_a_boundary_inside_one_second_loses_and_repeats_nothing(): void
@@ -105,18 +103,6 @@ class TimelineLoadMoreTest extends TestCase
         $this->assertSame(TimelinePost::query()->orderByDesc('id')->pluck('id')->map(fn (int $id) => (string) $id)->all(), $ids);
     }
 
-    public function test_a_page_size_survives_to_the_page_after(): void
-    {
-        // A gadget with limit=5 fetches its second page at five; its third must stay at five.
-        $author = Member::factory()->create();
-        $this->posts($author, 12);
-
-        $response = $this->actingAs($author)->withHeaders(self::FETCH)->get('/timeline/rows?per_page=5')->assertOk();
-
-        $this->assertSame(5, substr_count($response->getContent(), '<div class="timeline-post"'));
-        $response->assertHeader('Link', '<'.route('timeline.index.rows', ['per_page' => 5, 'before' => $this->cursorOf('Row 08')]).'>; rel="next"');
-    }
-
     public function test_a_page_size_is_capped_and_a_stale_page_url_is_refused(): void
     {
         $author = Member::factory()->create();
@@ -125,15 +111,6 @@ class TimelineLoadMoreTest extends TestCase
         // A tab from before the list became a stream still holds a ?page= load-more URL; the head served twice would double the rows.
         $this->actingAs($author)->getJson('/timeline/rows?page=2')->assertStatus(400);
         $this->actingAs($author)->getJson('/timeline/rows?page=1')->assertStatus(400);
-    }
-
-    public function test_a_malformed_cursor_reads_as_the_head(): void
-    {
-        $author = Member::factory()->create();
-        $this->posts($author, 3);
-
-        $this->actingAs($author)->withHeaders(self::FETCH)->get('/timeline/rows?before=nonsense')->assertOk()->assertSee('Row 03');
-        $this->actingAs($author)->get('/timeline?before[]=x')->assertOk()->assertSee('Row 03');
     }
 
     public function test_the_rows_are_gated_like_the_screens(): void

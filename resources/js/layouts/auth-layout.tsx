@@ -43,7 +43,7 @@ export function AuthLayout({ title, intro, width = 'standard', children }: AuthL
     // dvh, not vh: 100vh is the URL-bar-hidden height on a phone, so centering against it drops the
     // card below the fold.
     return (
-        <div className="flex min-h-dvh flex-col items-center justify-center bg-muted pt-safe-6 pr-safe-4 pb-safe-6 pl-safe-4 sm:pt-safe-12 sm:pb-safe-12">
+        <div className="flex min-h-dvh flex-col items-center justify-center bg-(--look-page,var(--muted)) pt-safe-6 pr-safe-4 pb-safe-6 pl-safe-4 sm:pt-safe-12 sm:pb-safe-12">
             <LayoutHook name="modern.auth_start" landmark />
             <header data-look="logo" className={cn('mb-6 flex w-full flex-col items-center gap-3', column)}>
                 <BrandLockup size="lg" nameClassName="max-w-full text-center break-words" />

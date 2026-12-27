@@ -18,6 +18,7 @@ use App\Notifications\Member\PasswordChangedNotification;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
@@ -197,6 +198,35 @@ class SecurityChangeNotificationTest extends TestCase
         foreach ([PasskeyRegisteredNotification::class, PasskeyRemovedNotification::class, MfaEnabledNotification::class, MfaDisabledNotification::class, PasswordChangedNotification::class] as $mail) {
             Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === $mail);
         }
+    }
+
+    public function test_a_change_is_made_and_told_although_no_log_can_be_written(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        $grant = $this->logInMember($member)->postJson('/member/reauth/mfa-setup', ['current_password' => 'password', 'subject' => '0'])->assertCreated()->json('grant');
+        config(['logging.default' => 'single', 'logging.channels.single.path' => '/dev/null/laravel.log',
+            'logging.channels.security' => ['driver' => 'single', 'path' => '/dev/null/security.log']]);
+        Log::forgetChannel('single');
+        Log::forgetChannel('security');
+
+        $this->post('/member/config/mfa/confirm', ['code' => $this->currentOtp($member->fresh()), 'reauth_grant' => $grant])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertNotNull($member->fresh()->two_factor_confirmed_at);
+        Notification::assertSentOnDemand(MfaEnabledNotification::class);
+
+        $this->post('/member/config/password', [
+            'reauth_grant' => $this->grantFor($member->fresh(), ReauthPurpose::PasswordChange),
+            'password' => 'a-fresh-strong-password',
+            'password_confirmation' => 'a-fresh-strong-password',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        Notification::assertSentTo($member, PasswordChangedNotification::class);
+
+        // Signing out and in are logged as well.
+        $this->post('/logout')->assertRedirect();
+        $other = Member::factory()->create();
+        $this->post('/login', ['email' => $other->email, 'password' => 'password'])->assertRedirect();
+        $this->assertAuthenticatedAs($other);
     }
 
     public function test_cancelling_a_pending_setup_sends_no_disable_alert(): void

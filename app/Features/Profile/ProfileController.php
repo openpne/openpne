@@ -4,7 +4,7 @@ namespace App\Features\Profile;
 
 use App\Admin\Members\MemberListScreen;
 use App\Features\AiAccount\OwnerDisclosure;
-use App\Features\Block\BlockLookup;
+use App\Features\Friend\FriendStatus;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Profile\Actions\SaveMemberProfile;
@@ -20,7 +20,6 @@ use App\Http\Requests\Profile\UpdateProfileRequest;
 use App\Models\Member;
 use App\Models\Profile;
 use App\Services\GadgetService;
-use App\Support\Feature;
 use App\Support\GuestLoginRedirect;
 use App\Support\PreferenceKey;
 use App\Support\SurfaceResolver;
@@ -62,16 +61,7 @@ class ProfileController extends Controller
         $isSelf = $viewer?->is($member) ?? false;
         $age = $visibleAge($viewer, $member);
 
-        // memberSubject only 404s the owner→viewer block, and the friend form refuses either
-        // direction, so a viewer who blocks the owner gets no entry either.
-        $friendStatus = (Feature::Friend->enabled() && $viewer !== null && ! $isSelf && ! BlockLookup::hasAnyBlockBetween($viewer, $member)) ? match (true) {
-            $viewer->isFriendsWith($member) => 'friend',
-            $member->hasPendingRequestFrom($viewer) => 'sent',
-            $viewer->hasPendingRequestFrom($member) => 'received',
-            // Nothing signs in as an AI account to answer a request, so none is offered.
-            $member->isAiAccount() => null,
-            default => 'none',
-        } : null;
+        $friendStatus = FriendStatus::between($viewer, $member);
 
         $adminUrl = $viewer !== null && ! $isSelf && $viewer->canAccessAdmin()
             ? MemberListScreen::urlFor($member)

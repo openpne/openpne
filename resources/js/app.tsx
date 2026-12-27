@@ -26,6 +26,7 @@ import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
 import { preloadPlaces } from '@/lib/preload-places';
 import { installPutKeyboardAway } from '@/lib/put-keyboard-away';
 import { installSubmitKey } from '@/lib/submit-key';
+import { installReferrerPolicy } from '@/lib/referrer-policy';
 import { installRefreshOnReturn } from '@/lib/refresh-on-return';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { withUnreadPrefix } from '@/lib/unread-title';
@@ -107,6 +108,7 @@ void createInertiaApp({
             void import('@/lib/look-preview').then(({ installLookPreview }) => installLookPreview());
         }
         installDocumentLocale(router);
+        installReferrerPolicy(router);
         preloadPlaces(router);
         createRoot(el).render(
             // One provider for the whole app: `skipDelayDuration` is shared state, so

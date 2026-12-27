@@ -60,3 +60,18 @@ test('a row reads the excerpt after its sentence, inside the one button, and add
     rerender(<NotificationRow item={item('diary')} />);
     expect(screen.getByRole('button').querySelector('.line-clamp-2')).toBeNull();
 });
+
+test('a row about an event keeps the title, the date and the place in sight', () => {
+    renderWithProviders(<NotificationRow item={{ ...item('event'), kind: 'group_event_place_given', excerpt: 'Pottery\n2027-01-30\nTown hall' }} />);
+
+    expect(screen.getByText(/Town hall/).className).toContain('line-clamp-3');
+});
+
+test('a notice that names no member shows its kind and not the blank face of a withdrawn one', () => {
+    renderWithProviders(<NotificationRow item={{ ...item('event'), kind: 'group_event_place_given' }} />);
+    expect(screen.getByRole('button').querySelectorAll('svg')).toHaveLength(2);
+    cleanup();
+
+    renderWithProviders(<NotificationRow item={item('event')} />);
+    expect(screen.getByRole('button').querySelectorAll('svg')).toHaveLength(1);
+});

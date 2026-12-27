@@ -7,7 +7,7 @@ export type FlashVariant = 'success' | 'error';
 // mid success/destructive color on its own /10 tint fails AA.
 const variantClass: Record<FlashVariant, string> = {
     success: 'border-success/30 bg-success/10',
-    error: 'border-destructive/30 bg-destructive/10',
+    error: 'border-destructive/30 bg-destructive-tint/10',
 };
 
 type Props = {

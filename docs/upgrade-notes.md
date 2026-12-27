@@ -50,6 +50,10 @@ the rest. Class names leave out the leading `App\`.
     work on these pages.
   - A server or proxy that puts scripts into the pages, for statistics for example, stops working there. Leave the
     site out of it and add the script to `app.blade.php`.
+- **The admin panel loads `resources/css/app.css`**, as the Modern pages do. Colors and sizes the site changed there, or in a file it imports, now show in the panel
+  too: put the light colors under `html:root:not([data-admin]):not(.dark)` and the dark ones under `html:root:not([data-admin]).dark` to keep them out.
+- **The borders of fields are darker** (`--input` and `--field-border` in `resources/css/app.css`), so that they stand out from the page at 3:1. A site that set these
+  two itself still has its old, paler ones.
 - **Thirteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,
   `MemberPrivacySettings`, `SitePolicySettings`, `HtmlInsertionSettings`,
   `FeatureSettings`, `TimelineSettings`, `DiarySettings`, `GroupSettings`, `StickerSettings`, `ImageSettings`,
@@ -172,7 +176,7 @@ the rest. Class names leave out the leading `App\`.
   - **A model** of the site's own needs `use App\Models\Concerns\StoresTimesInUtc;`, and its table a line in
     `App\Database\InstantColumns` (below). **Do both in the same update**: one without the other shows the older times hours off. With
     neither, the page looks right, but a query that compares its times with `now()` is hours off. The
-    test `tests/Feature/Database/StoredTimesTest.php` names a model that lacks the trait. The models of Passport, Sanctum, passkeys, notifications and push are
+    test `tests/Feature/Database/StoredTimesTest.php` names a model that lacks the trait, and asks for it on one without times too. The models of Passport, Sanctum, passkeys, notifications and push are
     subclasses in `App\Models\Vendor` for the same reason: use those.
   - **A time read without a model** (`DB::table('diaries')->value('created_at')`, `toBase()`) is a string in UTC: read it with
     `App\Database\StoredTime::parse()` instead of `Carbon::parse()`. The same `value()` on a model's query gives the site's time as before. A time bound to a query as a Carbon object is right as it
@@ -204,6 +208,7 @@ the rest. Class names leave out the leading `App\`.
   - A group's stickers no longer need its talk: their screen stays while `stickers` and `group` are on.
 - **MCP tools of the site's own.** `add-reaction`, `remove-reaction`, `post-comment`, `edit-post`, `read-post-source`,
   `post-timeline-post`, `post-topic`, `post-event`, `edit-event`, `set-event-participation`, `vote-in-poll`, `search`,
+  `list-calendar-entries`, `read-calendar-entry`, `add-calendar-entry`, `edit-calendar-entry`, `skip-calendar-day`, `delete-calendar-entry`,
   `list-notifications`, `mark-notifications-read`, `list-stickers`, `send-sticker`, `list-timeline-posts`, `read-timeline-post`,
   `read-timeline-post-images`, `read-topic-images`, `read-event-images` and `read-direct-message-images` are now tools of OpenPNE: rename one of the site's that has such a name.
   `refuseImages()` moved from `Mcp\Tools\DiaryTool` up to `McpTool`, so a class of the site's that extends `McpTool` and has a `private` method of that name stops with a fatal error:
@@ -219,6 +224,27 @@ the rest. Class names leave out the leading `App\`.
 
 - **`AiAccount\Actions\IssueMcpToken`** and **`Notifications\Queries\CountUnreadNotifications`** take one more optional argument,
   which a class of the site's own that extends one needs too.
+- **A member's settings show how to connect their own AI**: `Mcp\OAuth\ConnectGuide`, the page
+  `resources/js/pages/member/config/connect-ai.tsx` and a box in `resources/views/member/config.blade.php`, whose `$ai` is now null for a
+  member with no AI accounts who is not offered any. `x-member.config-sidemenu` asks `ConnectGuide::categoryOfferedTo()` for the AI category.
+- **A site can have a look made by the administrator's own AI** (`Support\SiteLook`, *Settings → Site look settings*; [site-look.md](internals/site-look.md)).
+  `resources/views/app.blade.php` prints it in `<style id="site-look">` right after the build's stylesheet: a site that changed this view keeps that
+  line. A fill behind text is `bg-tint/…` instead of `bg-selected/…`, which a look keeps readable. Without a saved look nothing changes. With one, its colors win over those of a stylesheet of the site's own under the same selectors.
+- **Several files left the top directory**: `Dockerfile` is in `docker/` and builds from there (its `COPY` paths no longer start with
+  `docker/`, and `.dockerignore` is gone), `eslint.config.js` and `vitest.config.ts` in `tests/js/`, `playwright.config.ts` in
+  `tests/e2e/`, `components.json` in `resources/js/`, `tools/git-hooks/pre-commit` in `bin/` (run `composer install-hooks` again),
+  `RELEASE.md` is `docs/releasing.md`, and `README.ja.md` is in `docs/`. The `npm run` commands are the same; ESLint, Vitest or
+  Playwright called by itself needs the path (`npx eslint -c tests/js/eslint.config.js …`). `CLAUDE.md` is gone, as Claude Code
+  2.1.277 or later reads `AGENTS.md` where there is none: with an older one, or for instructions of the site's own, keep a `CLAUDE.md` that says `@AGENTS.md`.
+  - **An image of the site's own that is built from the top directory** needs a `.dockerignore` of its own: without one, `COPY . …` takes
+    `.env`, the database and the logs into the image. Bring the old one back: `git show v4.0.0-alpha.5:.dockerignore > .dockerignore`.
+  - **The `shadcn` command** looks for `components.json` beside `package.json`. Put it there while you use it:
+    `git show v4.0.0-alpha.5:components.json > components.json`.
+- **A timeline post cannot be made open to the web any more**, as no timeline page ever opened without a login. `SnsSettingKey::TimelineAllowWebPublic`
+  (*Allow members to make activity posts public to the web*) and `TimelineVisibility::allowsWebPublic()` are gone, and `TimelineAccess::canView()` refuses a
+  guest. A post stored that way is read by all members, and `TimelinePost::audience()` says so where a site's own view printed `$post->visibility`.
+- **AI accounts leave a members-only group with their owner** (`Features\Group\SeatRemoval`). A `group/quit.blade.php` or `group/member-action.blade.php` of the site's own
+  can say so with `$leavingAiAccounts` and `$detail`, as the shipped ones do. A site's own code that ends a membership calls `SeatRemoval::of()` under the group row's lock.
 
 ## 4.0.0-alpha.5
 

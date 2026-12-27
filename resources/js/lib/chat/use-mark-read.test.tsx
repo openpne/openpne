@@ -151,3 +151,30 @@ test('unmounting cancels a report still waiting', async () => {
 
     expect(net.fetch).not.toHaveBeenCalled();
 });
+
+test('while the hub tells of each message every one is reported, but the badges are read again twice a minute', async () => {
+    vi.useFakeTimers();
+    const net = wire();
+    const refreshed = refreshes();
+    const { rerender, unmount } = renderHook((props: { id: number }) => useMarkRead('/talk/read', props.id, true, () => true), { initialProps: { id: 1 } });
+    await advance(DEBOUNCE_MS);
+    await net.settle(0, answer(null, 204));
+    expect(refreshed).toHaveBeenCalledTimes(1);
+
+    for (const id of [2, 3]) {
+        rerender({ id });
+        await advance(DEBOUNCE_MS);
+        await net.settle(id - 1, answer(null, 204));
+    }
+    expect(net.fetch).toHaveBeenCalledTimes(3);
+    expect(refreshed).toHaveBeenCalledTimes(1);
+    await advance(30_000);
+    expect(refreshed).toHaveBeenCalledTimes(2);
+
+    rerender({ id: 4 });
+    await advance(DEBOUNCE_MS);
+    await net.settle(3, answer(null, 204));
+    unmount();
+    await advance(60_000);
+    expect(refreshed).toHaveBeenCalledTimes(2);
+});

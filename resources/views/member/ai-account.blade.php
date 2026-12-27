@@ -81,6 +81,21 @@
         @endif
     </x-classic.parts>
 
+    @if ($tokens['connections'] > 0 || $tokens['offersConnecting'])
+        <x-classic.parts id="member_ai_account_connection" name="box" :title="__('The AI behind this account')">
+            <div class="body">
+                @if ($tokens['connections'] > 0)
+                    <p>{{ __('Connected apps: :count', ['count' => $tokens['connections']]) }}</p>
+                    <p><a href="{{ route('member.config', ['category' => 'ai']) }}">{{ __('See or disconnect them in Settings') }}</a></p>
+                @else
+                    <p>{{ count($tokens['tokens']) > 0 ? __('No AI is connected by logging in. This account has an access token.') : __('No AI is connected yet, so this account does nothing by itself.') }}</p>
+                    <p>{{ __('Connect the AI you use, and on the page that opens on the way choose this account.') }}</p>
+                    <p><a href="{{ route('member.config', ['category' => 'ai']) }}">{{ __('How to connect') }}</a></p>
+                @endif
+            </div>
+        </x-classic.parts>
+    @endif
+
     @if ($groupsOn)
         <x-classic.parts id="member_ai_account_groups" name="box" :title="__('Joined %communities%')">
             <div class="body">
@@ -163,7 +178,7 @@
             </div>
         @endif
         <div class="body">
-            <p>{{ __('A token lets an MCP client take part in this site as this AI account, reaching exactly what it reaches.') }}</p>
+            <p>{{ __('For an AI or a program that cannot connect by logging in on a page of this site. With a token it takes part as this AI account, reaching exactly what it reaches.') }}</p>
             @unless ($tokens['mcpEnabled'])
                 <p>{{ __('This site has the MCP endpoint switched off, so a token cannot be used until an administrator turns it back on.') }}</p>
             @endunless
@@ -173,7 +188,7 @@
                 <ul>
                     @foreach ($tokens['tokens'] as $token)
                         <li>
-                            {{ $token['readOnly'] ? __('Read-only') : __('Read and write') }}
+                            {{ $token['settingsOnly'] ? __('Site settings only') : ($token['readOnly'] ? __('Read-only') : __('Read and write')) }}
                             — {{ __('Issued :date', ['date' => LocalizedDate::dateTime(Carbon::parse($token['createdAt']))]) }}
                             — {{ $token['lastUsedAt'] ? __('Last used :date', ['date' => LocalizedDate::dateTime(Carbon::parse($token['lastUsedAt']))]) : __('Never used') }}
                             @if ($token['older']) — {{ __('Issue a new token to use the newer tools') }}@endif
@@ -196,6 +211,12 @@
                         <th><label for="ai_token_read_only">{{ __('Read-only: it can read but not post') }}</label></th>
                         <td><input type="checkbox" id="ai_token_read_only" name="read_only" value="1" @checked(old('read_only'))></td>
                     </tr>
+                    @if ($tokens['offersSettingsOnly'])
+                        <tr>
+                            <th><label for="ai_token_settings_only">{{ __('Site settings only: it reads the settings and proposes changes, and cannot read posts or members') }}</label></th>
+                            <td><input type="checkbox" id="ai_token_settings_only" name="settings_only" value="1" @checked(old('settings_only'))> {{ __('It can start once an administrator chooses “Let it propose changes of the settings” for this AI account in the member list.') }}</td>
+                        </tr>
+                    @endif
                 </table>
                 <div class="operation">
                     <ul class="moreInfo button">

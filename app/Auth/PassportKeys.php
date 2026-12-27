@@ -19,7 +19,25 @@ final class PassportKeys
             return true;
         }
 
-        return is_readable(Passport::keyPath('oauth-private.key'))
-            && is_readable(Passport::keyPath('oauth-public.key'));
+        foreach (self::files() as $path) {
+            // An empty one is what a full disk left of it.
+            if (! is_readable($path) || (int) @filesize($path) === 0) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Whether files are there that present() does not take: half a pair, an empty one, or another account's. */
+    public static function unusable(): bool
+    {
+        return ! self::present() && array_filter(self::files(), file_exists(...)) !== [];
+    }
+
+    /** @return list<string> */
+    private static function files(): array
+    {
+        return [Passport::keyPath('oauth-private.key'), Passport::keyPath('oauth-public.key')];
     }
 }

@@ -9,6 +9,7 @@ use App\Features\GroupEvent\EventArrangementChange;
 use App\Features\GroupEvent\Notifications\EventParticipationNews;
 use App\Notifications\CommentReason;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
+use App\Notifications\GroupEvent\EventPlaceGivenNotification;
 use App\Support\LocalizedDate;
 
 /**
@@ -57,7 +58,10 @@ final class NotificationKindLabel
             'diary_posted' => __(':name posted a new %diary%.', ['name' => $name]),
             'group_topic_posted' => __(':name posted a new %topic%.', ['name' => $name]),
             'group_event_posted' => __(':name posted a new event.', ['name' => $name]),
-            'group_talk_mention' => __(':name mentioned you in a %community% talk message.', ['name' => $name]),
+            EventPlaceGivenNotification::KIND => __('A place opened in an event you waited for, and you are taking part now.'),
+            'group_talk_mention' => $cause === CommentReason::Reply
+                ? __(':name replied to your message in %community% talk.', ['name' => $name])
+                : __(':name mentioned you in a %community% talk message.', ['name' => $name]),
             'group_talk_new_message' => __(':name posted in %community% talk.', ['name' => $name]),
             'timeline_mentioned' => __(':name mentioned you in a %activity% post.', ['name' => $name]),
             'timeline_posted' => __(':name posted to the %activity%.', ['name' => $name]),
@@ -89,7 +93,10 @@ final class NotificationKindLabel
             'group_sub_admin_appointed' => __(':name appointed you as a sub-administrator of :group.', $names),
             'group_topic_posted' => __(':name posted a new %topic% in :group.', $names),
             'group_event_posted' => __(':name posted a new event in :group.', $names),
-            'group_talk_mention' => __(':name mentioned you in the talk of :group.', $names),
+            EventPlaceGivenNotification::KIND => __('A place opened in an event you waited for in :group, and you are taking part now.', $names),
+            'group_talk_mention' => $cause === CommentReason::Reply
+                ? __(':name replied to your message in the talk of :group.', $names)
+                : __(':name mentioned you in the talk of :group.', $names),
             'group_talk_new_message' => __(':name posted in the talk of :group.', $names),
             default => null,
         };

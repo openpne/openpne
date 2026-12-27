@@ -83,6 +83,24 @@ class ProfileItemsTest extends TestCase
         $this->assertSame([$last->id, $profile->id], array_slice(array_column($this->props('/admin/profiles')['groups'][0]['items'], 'id'), -2));
     }
 
+    public function test_without_an_english_name_the_japanese_one_stands_in_until_one_is_given(): void
+    {
+        $this->post('/admin/profiles', [...self::CUSTOM, 'caption_en' => ''])->assertSessionHasNoErrors();
+        $names = static fn (): array => array_map(Profile::where('name', 'fav_color')->sole()->getCaption(...), ['ja_JP', 'en']);
+        $this->assertSame(['好きな色', '好きな色'], $names());
+
+        $url = '/admin/profiles/'.Profile::where('name', 'fav_color')->sole()->id;
+        $this->assertSame('', $this->props("{$url}/edit")['values']['caption_en']);
+        $this->post($url, ['caption_ja' => '色の好み'])->assertSessionHasNoErrors();
+        $this->assertSame(['色の好み', '色の好み'], $names());
+        // The old name moved over to the English side is kept as typed.
+        $this->post($url, ['caption_ja' => '好きな色', 'caption_en' => '色の好み'])->assertSessionHasNoErrors();
+        $this->assertSame(['好きな色', '色の好み'], $names());
+        $this->post($url, ['caption_en' => 'Color'])->assertSessionHasNoErrors();
+        $this->post($url, ['caption_ja' => '好きな色'])->assertSessionHasNoErrors();
+        $this->assertSame(['好きな色', 'Color'], $names());
+    }
+
     public function test_a_choice_field_is_added_with_its_options_in_order(): void
     {
         $this->post('/admin/profiles', [...self::CUSTOM, 'form_type' => 'select', 'options' => [
@@ -149,7 +167,7 @@ class ProfileItemsTest extends TestCase
             'bounds the wrong way round' => [['value_min' => '10', 'value_max' => '9'], 'value_max'],
             'dates the wrong way round' => [['form_type' => 'date', 'value_min' => '2026-02-01', 'value_max' => '2026-01-31'], 'value_max'],
             'a length for a date' => [['form_type' => 'date', 'value_min' => '3'], 'value_min'],
-            'no caption' => [['caption_en' => ''], 'caption_en'],
+            'no caption' => [['caption_ja' => ''], 'caption_ja'],
             'an option without a label' => [['form_type' => 'radio', 'options' => [['id' => -1, 'caption_ja' => '', 'caption_en' => 'Red']]], 'options.0.caption_ja'],
             'an unknown visibility' => [['default_visibility' => 9], 'default_visibility'],
             'arrays' => [['name' => ['x'], 'form_type' => ['x'], 'value_min' => ['x'], 'options' => 'x'], 'name'],

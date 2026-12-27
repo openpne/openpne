@@ -67,8 +67,24 @@
                     @endif
                 </td>
             </tr>
+            @if ($waitingCount > 0)
+                <tr>
+                    <th>{{ __('Waiting list') }}</th>
+                    <td>
+                        {{ $waitingCount }}
+                        @if ($waitingPosition !== null && $isFull && ! $isClosed && ! $isExpired)
+                            <br>{{ __('You are number :position on the waiting list. When a place opens on your turn, you take part at once and are told so.', ['position' => $waitingPosition]) }}
+                        @elseif ($waitingPosition !== null && ($isClosed || $isExpired))
+                            <br>{{ __('No place opened for you on the waiting list.') }}
+                        @endif
+                    </td>
+                </tr>
+            @endif
         </table>
     </x-classic.parts>
+    @if ($slots !== [])
+        @include('group-event._slots')
+    @endif
     {{-- showSuccess.php puts the Edit button after the box, not inside it. --}}
     @if ($canEdit)
         <div class="operation">
@@ -83,6 +99,18 @@
             <form action="{{ route('group.events.delete.show', $event) }}" method="get">
                 <ul class="moreInfo button">
                     <li><input class="input_submit" type="submit" value="{{ __('Delete') }}"></li>
+                </ul>
+            </form>
+        </div>
+    @endif
+
+    {{-- OpenPNE 3 had no waiting list. A form of its own, as the comment form requires a comment. --}}
+    @if ($canComment && ! $isParticipant && ! $isClosed && ! $isExpired && $isFull && ($acceptsWaiting || $waitingPosition !== null))
+        <div class="operation">
+            <form action="{{ route($waitingPosition === null ? 'group.events.waiting.store' : 'group.events.waiting.delete', $event) }}" method="post">
+                @csrf
+                <ul class="moreInfo button">
+                    <li><input class="input_submit" type="submit" value="{{ $waitingPosition === null ? __('Join the waiting list') : __('Leave the waiting list') }}"></li>
                 </ul>
             </form>
         </div>
@@ -168,7 +196,7 @@
                         @if (! $isClosed && ! $isExpired)
                             @if ($isParticipant)
                                 <li><input type="submit" name="cancel" class="input_submit" value="{{ __('Cancel participation') }}"></li>
-                            @elseif (! $isFull)
+                            @elseif (! $isFull && $slots === [])
                                 <li><input type="submit" name="participate" class="input_submit" value="{{ __('Participate in this event') }}"></li>
                             @endif
                         @endif

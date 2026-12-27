@@ -37,10 +37,12 @@ class ItemsScreensTest extends TestCase
         $this->actingAsAdmin();
     }
 
-    /** @return array<string, array{string}> */
+    /** @return array<string, array{string}> OpenPNE's own: a screen of a site's own has its tests beside it */
     public static function screens(): array
     {
-        return array_map(static fn (string $slug): array => [$slug], array_combine(array_keys(AdminApp::items()), array_keys(AdminApp::items())));
+        $own = array_keys(array_filter(AdminApp::items(), static fn (string $screen): bool => str_starts_with($screen, 'App\\Admin\\')));
+
+        return array_map(static fn (string $slug): array => [$slug], array_combine($own, $own));
     }
 
     /** @return array<string, array{string}> */

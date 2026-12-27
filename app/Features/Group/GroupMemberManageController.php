@@ -2,6 +2,7 @@
 
 namespace App\Features\Group;
 
+use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Group\Actions\AcceptAdminTransfer;
 use App\Features\Group\Actions\AppointSubAdmin;
 use App\Features\Group\Actions\CancelAdminTransfer;
@@ -62,6 +63,7 @@ class GroupMemberManageController extends Controller
                 'members' => GroupSerializer::memberPaginator($members),
                 'viewerRole' => $role?->slug(),
                 'pendingAdminId' => $found->pending_admin_member_id,
+                'leavingAiAccounts' => $this->leavingAiAccounts($found, $members->pluck('member_id')->map(intval(...))->all()),
                 'openSections' => GroupPlace::openSections($found, $this->viewer()),
             ]),
         ]);
@@ -124,6 +126,11 @@ class GroupMemberManageController extends Controller
             actionRoute: 'group.members.drop',
             boxKind: 'yesNo',
             boxId: 'dropMemberConfirmForm',
+            detail: function (Group $c, Member $t): ?string {
+                $names = $this->leavingAiAccounts($c, [(int) $t->getKey()])[$t->getKey()] ?? [];
+
+                return $names === [] ? null : __('Their AI accounts are dropped too: :names', ['names' => implode(__(', '), $names)]);
+            },
         );
     }
 
@@ -211,7 +218,7 @@ class GroupMemberManageController extends Controller
      * $boxKind / $boxId are the Classic parts kind and id of the OpenPNE 3 input page this confirm
      * replaces, which a site's skin targets.
      */
-    private function confirm(Request $request, string $ability, Closure $targetOk, string $title, string $messageKey, string $submitLabel, string $actionRoute, string $boxKind, string $boxId, ?string $noteForm = null): View|RedirectResponse
+    private function confirm(Request $request, string $ability, Closure $targetOk, string $title, string $messageKey, string $submitLabel, string $actionRoute, string $boxKind, string $boxId, ?string $noteForm = null, ?Closure $detail = null): View|RedirectResponse
     {
         $group = $this->groupFrom($request);
         $target = Member::findOrFail($request->integer('member_id'));
@@ -233,7 +240,24 @@ class GroupMemberManageController extends Controller
             'boxKind' => $boxKind,
             'boxId' => $boxId,
             'noteForm' => $noteForm,
+            'detail' => $detail === null ? null : $detail($group, $target),
         ]);
+    }
+
+    /**
+     * Whose they are is left out until profiles say it.
+     *
+     * @param  list<int>  $ownerIds
+     * @return array<int, list<string>> names by the owner's id
+     */
+    private function leavingAiAccounts(Group $group, array $ownerIds): array
+    {
+        $accounts = SeatRemoval::aiAccountsLeavingWith($group, $ownerIds);
+        if ($accounts->isEmpty() || OwnerDisclosure::ownerFor($this->viewer(), $accounts->first()) === null) {
+            return [];
+        }
+
+        return $accounts->groupBy('owner_member_id')->map(fn ($of): array => $of->pluck('name')->all())->all();
     }
 
     /** @param  (Closure(Group, Member, string): Response)|null  $refused  answers a repeat-limit refusal instead of the roster */

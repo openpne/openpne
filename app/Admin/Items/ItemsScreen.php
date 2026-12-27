@@ -149,6 +149,12 @@ abstract class ItemsScreen extends Screen
     }
 
     /** @param  TModel  $item */
+    final public function nameOf(Model $item): string
+    {
+        return $this->row($item)->name;
+    }
+
+    /** @param  TModel  $item */
     final public function listUrl(?Model $item = null): string
     {
         $tab = $item === null ? '' : $this->tabOf($item);
@@ -211,7 +217,7 @@ abstract class ItemsScreen extends Screen
             'list' => ['label' => static::getNavigationLabel(), 'url' => $this->listUrl($item)],
             'saveUrl' => self::getUrl().($item->exists ? '/'.$item->getKey() : ''),
             'isNew' => ! $item->exists,
-            'itemName' => $item->exists ? $this->row($item)->name : '',
+            'itemName' => $item->exists ? $this->nameOf($item) : '',
             'deletable' => $item->exists && $this->deletable($item),
             'deleteNote' => $this->deleteNote(),
             'values' => $this->values($item),

@@ -144,7 +144,7 @@ function Rows<Row extends { id: number }>({
             <Panel flush>
                 {/* One bar whether or not rows are chosen, so choosing one does not move the list. */}
                 <div className="flex min-h-14 flex-wrap items-center gap-3 border-b border-border px-4 py-2 text-sm">
-                    {bulkActions && <label className="flex min-h-11 items-center gap-3 md:hidden">{all}</label>}
+                    {bulkActions && list.rows.length > 0 && <label className="flex min-h-11 items-center gap-3 md:hidden">{all}</label>}
                     <p role="status" className="text-muted-foreground">
                         {ids.length > 0 ? t(':count selected', { count: ids.length }) : entriesPhrase(t, list.meta.total)}
                     </p>
@@ -155,7 +155,7 @@ function Rows<Row extends { id: number }>({
                         </Button>
                     )}
                 </div>
-                {list.rows.length === 0 && <p className="px-4 py-10 text-center text-sm text-muted-foreground">{t('Nothing found.')}</p>}
+                {list.rows.length === 0 && <p className="px-4 py-10 text-center text-sm text-muted-foreground">{list.state.q === '' && Object.keys(list.state.filters).length === 0 ? t('Nothing here yet.') : t('Nothing found.')}</p>}
 
                 <div className={cn('relative overflow-x-auto max-md:hidden', list.rows.length === 0 && 'hidden')}>
                     <table aria-label={title} className="w-full text-sm">

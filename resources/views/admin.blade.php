@@ -1,5 +1,6 @@
 {{-- The admin screens served by Inertia. Nothing an operator or a package adds to the member pages is
-     printed here: no head insert, no layout hook, no brand color. --}}
+     printed here: no head insert, no layout hook, no brand color.
+     The key of the light or dark choice is as the browsers have it, and a package's page may read it (docs/internals/admin-navigation.md). --}}
 @php(\App\Support\ScriptPolicy::open())
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-admin data-theme-color-light="#b45309" data-color-mode-key="filament:theme:mode">

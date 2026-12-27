@@ -7,6 +7,8 @@ namespace App\Features\Home\Queries;
 use App\Features\Home\Data\HomeIssueWindow;
 use App\Features\Home\Data\PlannedItem;
 use App\Models\Member;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 /**
@@ -40,4 +42,11 @@ interface StoryCandidates
      * override.
      */
     public function find(int $id): ?PlannedItem;
+
+    /**
+     * Every row of this kind that every member may read, with its answers counted.
+     *
+     * @return Builder<covariant Model>
+     */
+    public function readableByEveryMember(): Builder;
 }

@@ -49,6 +49,7 @@ class FeatureRouteMiddlewarePinTest extends TestCase
         'member.config.ai.groups.join' => ['group'],
         'member.config.ai.groups.quit' => ['group'],
         'member.config.ai.groups.cancel' => ['group'],
+        'member.config.ai.calls.hear-owner' => ['group'],
     ];
 
     /** A route whose name carries this segment, or whose controller's name ends so, is a reaction route, gated by the reactions unit beside its owner. */

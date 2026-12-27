@@ -137,7 +137,8 @@ final class Profiles extends ItemsScreen
         return [
             ...($item->exists ? [] : ['creation_mode' => $this->presets->unregisteredOptions() === [] ? 'custom' : 'preset', 'preset_key' => '']),
             'caption_ja' => $item->exists ? $item->getCaption('ja_JP') : '',
-            'caption_en' => $item->exists ? $item->getCaption('en') : '',
+            // Empty where the Japanese name stands in, so that it goes on doing so when that is changed.
+            'caption_en' => $item->exists && $item->getCaption('en') !== $item->getCaption('ja_JP') ? $item->getCaption('en') : '',
             'info_ja' => (string) $item->getInfo('ja_JP'),
             'info_en' => (string) $item->getInfo('en'),
             ...($this->isLocked($item) ? [] : array_map(static fn (mixed $value): mixed => $value ?? '', $item->only(self::STRUCTURE))),
@@ -247,7 +248,7 @@ final class Profiles extends ItemsScreen
             ...($item->exists ? [] : ['creation_mode' => ['required', Rule::in(['preset', 'custom'])]]),
             ...($isPreset ? ['preset_key' => ['required', 'string', Rule::in(array_keys($this->presets->unregisteredOptions()))]] : []),
             'caption_ja' => ['required', 'string', 'max:255'],
-            'caption_en' => ['required', 'string', 'max:255'],
+            'caption_en' => ['nullable', 'string', 'max:255'],
             'info_ja' => ['nullable', 'string', 'max:1000'],
             'info_en' => ['nullable', 'string', 'max:1000'],
             ...($isPreset || $this->isLocked($item) ? [] : $this->structureRules($item, $values)),
@@ -374,6 +375,10 @@ final class Profiles extends ItemsScreen
             if (($values[$name] ?? null) === '') {
                 $values[$name] = null;
             }
+        }
+
+        if ((string) $values['caption_en'] === '') {
+            $values['caption_en'] = $values['caption_ja'];
         }
 
         DB::transaction(function () use ($item, $values, $isPreset): void {

@@ -15,6 +15,7 @@ interface ManageProps extends PageProps {
     group: CommunitySummary;
     members: PaginatedCommunityMembers;
     viewerRole: 'admin' | 'sub_admin'; // a plain member cannot reach this screen
+    leavingAiAccounts: Record<number, string[]>; // names by the owner's id: they are dropped with the owner
     pendingAdminId: number | null; // a pending transfer nominee cannot be appointed sub-admin
 }
 
@@ -30,7 +31,7 @@ function RoleBadge({ role }: { role: CommunityRoleSlug }) {
 export default function CommunityManage() {
     const t = useT();
     const confirm = useConfirm();
-    const { members, group, viewerRole, pendingAdminId } = usePage<ManageProps>().props;
+    const { members, group, viewerRole, pendingAdminId, leavingAiAccounts } = usePage<ManageProps>().props;
 
     const post = (path: 'appoint' | 'demote' | 'drop' | 'transfer' | 'transfer/cancel', memberId: number) =>
         router.post(`/groups/${group.id}/members/${path}`, { member_id: memberId, page: members.meta.currentPage }, { preserveScroll: true });
@@ -46,7 +47,9 @@ export default function CommunityManage() {
         }
     };
     const drop = async (member: CommunityMemberRow) => {
-        if (await confirm({ title: t('Drop :name from this %community%?', { name: member.name }), confirmLabel: t('Drop this member'), danger: true })) {
+        const names = leavingAiAccounts[member.id];
+        const description = names ? t('Their AI accounts are dropped too: :names', { names: names.join(t(', ')) }) : undefined;
+        if (await confirm({ title: t('Drop :name from this %community%?', { name: member.name }), description, confirmLabel: t('Drop this member'), danger: true })) {
             post('drop', member.id);
         }
     };

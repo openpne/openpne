@@ -7,8 +7,8 @@ namespace Tests\Feature\Migrations;
 use App\Models\Member;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /**
@@ -17,7 +17,7 @@ use Tests\TestCase;
  */
 class DropTheDatabaseClockDefaultFromRelationTimestampsTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     private const PAIRS = [
         'friendships' => ['member_id', 'friend_id'],

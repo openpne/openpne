@@ -19,7 +19,7 @@ one column at the middle of the row in one type. Only a place's name can be pres
 [`headerOf`](../../resources/js/lib/member-chrome.ts) chooses that name for both the header and the
 place bar, and [`HeaderName`](../../resources/js/components/header-name.tsx) draws it in both. The
 header ends in the menu, which the search of a talk, of the list of rooms or of the conversations stands
-beside; there a name too long for the middle
+beside, a talk's own notifications too; there a name too long for the middle
 runs toward the site mark. There is no back control: swipe, the browser and the site mark are the ways
 out. A compose sheet keeps its own header and draws no bottom tabs
 ([feature-modules.md](feature-modules.md), "Surface responsibilities").
@@ -131,7 +131,7 @@ A page holding writing that is not saved asks before it is left. The form calls
 sign-out, back and forward, and the document's own unload, where the browser asks in its own words.
 A form where a member writes text of their own calls it: the compose sheets, the comment and reply
 boxes, the composers of talk and direct messages, the profile, an AI account's profile, a group's
-settings, an invitation and the friend request page. A settings form of choices alone does not.
+settings, an invitation, the friend request page and a group's calendar. A settings form of choices alone does not.
 
 - A new form counts what was written, not a picker moved. Choosing the input method is a saved
   preference, so on a blank page it is nothing to lose.
@@ -162,7 +162,7 @@ reload either. A screen must not need one of them:
 
 At `lg` and up no header stands. The site-color line runs full width over the sidebar
 ([`LeftNav`](../../resources/js/components/left-nav.tsx)). A page under `pages/` takes no `lg:` or
-`max-lg:` class of its own, apart from the few listed in `eslint.config.js` that held one already:
+`max-lg:` class of its own, apart from the few listed in `tests/js/eslint.config.js` that held one already:
 the frame and the shared components answer to the width.
 
 Wherever `headerOf` names something other than the site, a compose sheet included, that name stands

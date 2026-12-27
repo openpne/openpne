@@ -31,6 +31,8 @@ class TimesToUtcTest extends TestCase
 
         $this->siteIn('Asia/Tokyo');
         $this->travelTo('2026-12-27 12:00:00');
+        // The migrations wrote these by the machine's clock, which goes past the one above.
+        DB::table('site_reactions')->update(['created_at' => '2026-12-01 00:00:00', 'updated_at' => '2026-12-01 00:00:00']);
         DB::table(StoredTimeConversion::PROGRESS)->delete();
         StoredTime::inZone('Asia/Tokyo');
     }

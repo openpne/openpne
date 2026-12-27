@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools\Concerns;
 
+use App\Features\GroupEvent\EventSlots;
 use App\Http\Requests\GroupEvent\StoreEventRequest;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 
@@ -17,7 +19,7 @@ trait TakesArrangements
     /** The tool's argument => the form's field. */
     private const ARRANGEMENTS = [
         'date' => 'open_date', 'start_time' => 'open_time', 'date_note' => 'open_date_comment', 'place' => 'area',
-        'application_deadline' => 'application_deadline', 'capacity' => 'capacity',
+        'application_deadline' => 'application_deadline', 'capacity' => 'capacity', 'waiting_list' => 'accepts_waiting',
     ];
 
     /**
@@ -43,7 +45,17 @@ trait TakesArrangements
             }
         }
 
-        $rules = array_intersect_key($form->rules(), array_flip(['name', 'body', 'format', ...array_values(self::ARRANGEMENTS)]));
+        // Null, as some clients fill what they leave out, is not the empty list that takes the slots away.
+        if (($slots = $request->get('slots')) !== null) {
+            $fields['slots'] = ! is_array($slots) ? $slots : array_map(static fn (mixed $slot): mixed => is_array($slot) ? [
+                'id' => $slot['slot_id'] ?? null,
+                ...array_diff_key($slot, ['slot_id' => 0]),
+                // The form's fields come trimmed.
+                ...(is_string($slot['name'] ?? null) ? ['name' => Str::trim($slot['name'])] : []),
+            ] : $slot, $slots);
+        }
+
+        $rules = array_intersect_key($form->rules(), array_flip([...array_keys(EventSlots::rules()), 'name', 'body', 'format', ...array_values(self::ARRANGEMENTS)]));
 
         foreach ($optional as $field) {
             array_unshift($rules[$field], 'sometimes');
@@ -74,7 +86,13 @@ trait TakesArrangements
             'date_note' => $schema->string()->description('What to say beside the date, such as when it ends.'),
             'place' => $needed($schema->string())->description('Where it is held.'),
             'application_deadline' => $clearable($schema->string())->description('The last day to join, as YYYY-MM-DD; today or later, and no later than the date.'.$clears),
-            'capacity' => $clearable($schema->integer()->min(0))->description('How many may take part; without one there is no limit.'.$clears),
+            'capacity' => $clearable($schema->integer()->min(0))->description('How many may take part; without one there is no limit. Not for an event with slots.'.$clears),
+            'waiting_list' => $schema->boolean()->description('Whether members may wait for a place once the event, or a slot of it, is full'.($creating ? '; true when left out.' : '. With false nobody new goes on the list, and who waits already keeps the turn.')),
+            'slots' => $schema->array()->items($schema->object([
+                ...($creating ? [] : ['slot_id' => $schema->integer()->description('An existing slot, as read-event reports it, which keeps those in it; without one the slot is new.')]),
+                'name' => $schema->string()->required()->description('The job or the time, at most '.EventSlots::NAME_MAX.' characters.'),
+                'capacity' => $schema->integer()->min(0)->nullable()->description('How many may take part in it; without one there is no limit.'),
+            ]))->max(EventSlots::MAX)->description('Splits the event into jobs or times that each take a number of people, one for each member.'.($creating ? '' : ' Send the whole list, in order: a slot left out is removed, which is refused while somebody takes part in it, and one without a capacity has no limit. Those taking part are not told. An empty list takes them all away.')),
         ];
     }
 }

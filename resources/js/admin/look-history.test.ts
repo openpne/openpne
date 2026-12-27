@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changesOf, type Draft, fromSaved, type History, type Saved, step, withLogos } from './look-history.ts';
+import { changesOf, type Draft, fromSaved, type History, type Saved, step, withLogos, withLook } from './look-history.ts';
 
 const stored = (part: Partial<Saved> = {}): Saved => ({
     color: '',
@@ -10,6 +10,7 @@ const stored = (part: Partial<Saved> = {}): Saved => ({
     notice: '',
     blocks: { issue: [{ id: 'talk', shown: true }], whats_new: [{ id: 'timeline', shown: true }] },
     loginMessage: '',
+    look: '',
     ...part,
 });
 const opened = (saved: Saved = stored()): History => ({ saved: fromSaved(saved), past: [], draft: fromSaved(saved), future: [], last: null });
@@ -64,4 +65,27 @@ test('a picture made ready meanwhile goes on the draft as it is by then, and a d
     const without = withLogos(later.draft.logos, { wide: null });
     assert.equal(without.wideDark, null);
     assert.equal(withLogos(without, { wideDark: logo }).wideDark, null);
+});
+
+test('a look brings its site color and takes it away again', () => {
+    const [a, b] = ['{"siteColor":"#D94A5F"}', '{"siteColor":"#1f6f8b"}'];
+    const put = (history: History, look: string) => change(history, withLook(history.draft, history.saved, look));
+    const before = opened(stored({ color: '#16a34a' }));
+    const pasted = put(before, `Here it is: ${a}`);
+
+    assert.equal(pasted.draft.color, '#d94a5f');
+    assert.deepEqual(changes(put(pasted, '')), {});
+    // Also when the text cannot be read for a moment, and when the same look is pasted again after an undo.
+    assert.deepEqual(changes(put(put(pasted, '{"siteCol'), '')), {});
+    assert.equal(put(step(pasted, { type: 'undo' }), a).draft.color, '#d94a5f');
+
+    const byHand = change(pasted, { color: '#000000' });
+    assert.equal(put(put(byHand, '{"siteCol'), `${a} `).draft.color, '#000000');
+    assert.equal(put(byHand, '').draft.color, '#000000');
+    assert.equal(put(byHand, b).draft.color, '#1f6f8b');
+
+    // What the site had before a saved look is not known any more: the standard color.
+    const kept = opened(stored({ color: '#d94a5f', look: a }));
+    assert.deepEqual(changes(put(kept, '')), { color: '', look: '' });
+    assert.deepEqual(changes(put(kept, `${a} `)), { look: `${a} ` });
 });

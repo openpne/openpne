@@ -80,6 +80,8 @@ interface Answered {
 /** App\Admin\AiProposals\ProposalsScreen::toProps() */
 interface Props extends ScreenProps {
     accounts: Account[];
+    /** What to say to an AI that may propose, by what it may. */
+    examples: string[];
     proposals: Proposal[];
     more: number;
     recent: Answered[];
@@ -88,7 +90,7 @@ interface Props extends ScreenProps {
 /** Characters of a long body shown at first. */
 const FOLD = 600;
 
-export default function ProposalsPage({ title, note, links, url, accounts, proposals, more, recent }: Props) {
+export default function ProposalsPage({ title, note, links, url, accounts, examples, proposals, more, recent }: Props) {
     const t = useT();
     const confirm = useConfirm();
     const declineAll = useRef<HTMLButtonElement>(null);
@@ -116,8 +118,18 @@ export default function ProposalsPage({ title, note, links, url, accounts, propo
                 )}
             </ScreenHead>
             {proposals.length === 0 ? (
-                <Panel>
+                <Panel bodyClassName="space-y-3">
                     <p>{t('No proposal is waiting.')}</p>
+                    {examples.length > 0 && (
+                        <>
+                            <p>{t('An AI proposes when it is asked to. Whoever has it connected says to it, for example:')}</p>
+                            <ul className="list-disc space-y-1 pl-5">
+                                {examples.map((example) => (
+                                    <li key={example}>{t('“:text”', { text: example })}</li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
                 </Panel>
             ) : (
                 <>
@@ -341,7 +353,7 @@ function TextChange({ before, after }: { before: string; after: string }) {
                     return (
                         <li
                             key={index}
-                            className={`flex gap-2 px-4 ${side === 'gone' ? 'bg-destructive/10' : side === 'new' ? 'bg-success/10' : ''}`}
+                            className={`flex gap-2 px-4 ${side === 'gone' ? 'bg-destructive-tint/10' : side === 'new' ? 'bg-success/10' : ''}`}
                         >
                             <span className="w-3 shrink-0 text-muted-foreground" aria-hidden>
                                 {side === 'gone' ? '−' : side === 'new' ? '+' : ''}

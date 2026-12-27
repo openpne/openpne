@@ -6,6 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\Data\GroupEventFormData;
+use App\Features\GroupEvent\Data\SlotData;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
 use App\Http\Requests\GroupEvent\StoreEventRequest;
@@ -67,6 +68,8 @@ class PostEventTool extends GroupEventTool
                 capacity: isset($form['capacity']) ? (int) $form['capacity'] : null,
                 format: isset($form['format']) ? BodyFormat::from($form['format']) : null,
                 open_time: $form['open_time'] ?? null,
+                slots: SlotData::listOf($form['slots'] ?? []),
+                accepts_waiting: isset($form['accepts_waiting']) ? (bool) $form['accepts_waiting'] : null,
             ));
         } catch (GroupEventActionException|QueryException $e) {
             // The group may go between the check and the write, which its foreign key then refuses.

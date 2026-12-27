@@ -5,12 +5,12 @@ namespace Tests\Feature\Upgrade;
 use App\Models\Diary;
 use App\Models\Member;
 use App\Upgrade\SourceSchema;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /**
@@ -21,7 +21,7 @@ use Tests\TestCase;
 class UpgradeGuideCommandsTest extends TestCase
 {
     // The run drops and rewires file_bin, which a truncating reset cannot undo.
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     private const GUIDE = 'docs/upgrading-from-openpne3.md';
 
@@ -121,7 +121,7 @@ class UpgradeGuideCommandsTest extends TestCase
 
     private function dropSource(): void
     {
-        // file_bin goes with the app's tables: DatabaseMigrations starts the next test from migrate:fresh.
+        // file_bin goes with the app's tables: the next test has them put back.
         $this->withoutForeignKeyChecks(function (): void {
             foreach (array_diff(SourceSchema::default()->tables(), ['file_bin']) as $table) {
                 DB::statement("DROP TABLE IF EXISTS `{$table}`");
