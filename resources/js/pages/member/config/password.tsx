@@ -55,7 +55,7 @@ export default function ConfigPassword({ loginName, hasCode, byMail, reauth }: P
                 <p className="text-sm text-muted-foreground">
                     {byMail
                         ? t('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.')
-                        : t('When you change your password, the password reset code you have stops working. You can make a new one in the settings.')}
+                        : t('When you change your password, the password reset code you have stops working, and whoever helps with your password no longer does. You can prepare them again in the settings.')}
                 </p>
             )}
             {!formShown ? (

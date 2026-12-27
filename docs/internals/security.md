@@ -539,8 +539,8 @@ an address is what the filters against mass registration rest on, so here someon
 - **It lasts a day and serves one person unless the maker chooses more**, up to a limit: unlike the other kind, there is no
   mailbox between the link and the account. A link for one names its maker and makes the two friends, as a mailed invitation does.
 - **The login ID** ([`NewLoginId`](../../app/Rules/NewLoginId.php)) holds no `@`, so that a login ID and an address are told apart by
-  what was typed. It may not be one a stored address without `@` or a live administrator invite uses. Only the member and
-  administrators see it. The registration page does tell whether one is taken, to someone who holds a live link.
+  what was typed. It may not be one a stored address without `@` or a live administrator invite uses. Only the member, their
+  [helpers](#a-helper) and administrators see it. The registration page does tell whether one is taken, to someone who holds a live link.
 - **The seat is taken under the capacity lock** with the live registration links counted
   ([capacity.md](capacity.md#where-a-seat-is-taken)).
 - **An administrator invited by a login ID** (`openpne:admin:invite hanako`) gets a registration link as for an address. The
@@ -572,25 +572,30 @@ A member with neither a code nor a helper is asked on the home page to prepare o
 A member no mail reaches can choose friends who may let them set a new password
 ([`PasswordHelpers`](../../app/Features/PasswordHelp/PasswordHelpers.php), `password_helpers`). An administrator cannot, since their
 helper would hold the site too. A person who registers by a link for one person can ask its maker on the same page.
-Asking and removing take an [identity check](#member-re-authentication), and the helper has to agree. Both sides are told in the
-notifications. The help ends with the friendship and with a block, and is asked for again when a password is set.
+Asking and removing take an [identity check](#member-re-authentication), and the helper has to agree. Each is
+told in the notifications what the other did. The help ends with the friendship and with a block, of which nobody is told, and
+with any change of the password that is not a helper's, since whoever knew the old password may have chosen them. It is asked for
+again when a password is set. A helper sees the login ID of the member, or the address without one.
 
 1. The person who cannot sign in gives their login ID, and their page shows six digits for 15 minutes (`password_help_requests`). A
-   name nobody has, or one without a helper, gets the same page, and nothing is stored for it.
+   name nobody has, or one without a helper, gets the same page, and nothing is stored for it. The page repeats the name, since nobody else
+   can say that it was mistyped.
 2. They read the digits to the helper, who enters them after an identity check of their own. The proof is bound to that member and those digits.
 3. With no device signed in, the new password can be set at once, on the page that showed the digits, for 24 hours. While one is, every
-   page there asks "Is it you?" and it takes 24 hours, or "It is me" pressed there. "Stop" ends it. Where the session driver cannot
+   page there asks and it takes 24 hours, or "It is me" pressed there. "Not me, stop it" ends every request that waits. Where the session driver cannot
    list devices, it always takes the 24 hours.
 
 A helper could do all this for themselves, so for seven days after it the ways into the account **hold**: no second factor or
-passkey added, no address change, no new code, no change of helpers and no withdrawal (`ReauthPurpose::admits()`). The code the member had goes on
+passkey added, no address change, no new code, no new or removed helper, no help given to
+others, no deletion of an AI account, no administrator's role and no withdrawal (`ReauthPurpose::admits()`, `GrantAdministrator`). The code the member had goes on
 working for those seven days and no longer, so with it they take the account back. Using the code, or the operator's page, ends the hold
-and removes that helper. A password changed from inside ends neither the hold nor the code during it.
+and the help. A password changed from inside ends neither the hold nor the code during it.
 
 Any change of the password stops the requests that wait.
 
 What this does not cover:
 
+- Someone in a hold can still end a friendship, and the help with it, as the member does to be rid of a helper.
 - Whoever is signed in as the member on a device can press "Stop" as well. The way left is the code or the operator's page.
 - A helper who misuses it when no device is signed in is not stopped, only undone: by the code within seven days, or by the operator's page.
 - A second factor that an intruder added before stays, as after every reset.

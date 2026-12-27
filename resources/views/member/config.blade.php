@@ -19,7 +19,7 @@
 @endsection
 
 @section('content')
-    @if ($passwordHelpNotice !== null)
+    @if (($passwordHelpNotice['kind'] ?? null) === 'held')
         <x-classic.parts id="member_config_password_help_notice" name="box" :title="__('About your password')">
             <div class="body">@include('partials.password-help-notice', ['notice' => $passwordHelpNotice])</div>
         </x-classic.parts>
@@ -441,7 +441,7 @@
         @case(MemberConfigCategory::Password)
             <x-classic.parts id="passwordForm" name="form" :title="__('Password')">
                 @if ($codeWillEnd !== null)
-                    <p>{{ $codeWillEnd === 'mail' ? __('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.') : __('When you change your password, the password reset code you have stops working. You can make a new one in the settings.') }}</p>
+                    <p>{{ $codeWillEnd === 'mail' ? __('When you change your password, the password reset code you have stops working. If you forget the new password, your email address lets you set another.') : __('When you change your password, the password reset code you have stops working, and whoever helps with your password no longer does. You can prepare them again in the settings.') }}</p>
                 @endif
                 @if ($passwordGrant !== null)
                     <form method="POST" action="{{ route('member.config.password') }}">
@@ -542,6 +542,9 @@
             @break
 
         @case(MemberConfigCategory::PasswordHelp)
+            {{-- What waits for this member's answer comes before their own settings. --}}
+            @php($helpingFirst = array_filter($passwordHelpers['helping'], fn (array $person): bool => ! $person['accepted']) !== [] && $passwordCode['shown'] === null)
+            @includeWhen($helpingFirst, 'member.partials.password-helping')
             <x-classic.parts id="member_config_password_help" name="box" :title="$passwordCode['joined'] && $passwordCode['shown'] !== null ? __('Your account is ready.') : __('If you forget your password')">
                 <div class="body">
                     @if ($passwordCode['shown'] !== null)
@@ -556,7 +559,7 @@
                         @if (! $passwordCode['offered'])
                             <p>{{ __('Your email address lets you set a new password.') }}</p>
                         @else
-                        <p>{{ __('Password reset code') }}: {{ $passwordCode['madeAt'] === null ? __('Not made yet') : __('Made on :time', ['time' => LocalizedDate::dateTime($passwordCode['madeAt'])]) }}</p>
+                        <p>{{ __('Password reset code') }}: {{ $passwordCode['expired'] ? __('It no longer works. Make a new one.') : ($passwordCode['madeAt'] === null ? __('Not made yet') : __('Made on :time', ['time' => LocalizedDate::dateTime($passwordCode['madeAt'])])) }}</p>
                         <p>{{ __('A code you keep on paper. With it you can set a new password by yourself.') }}</p>
                         @endif
                     @endif
@@ -578,6 +581,7 @@
             </x-classic.parts>
             @endif
             @include('member.partials.password-helpers')
+            @includeWhen(! $helpingFirst, 'member.partials.password-helping')
             @endif
             @break
 
@@ -748,6 +752,8 @@
                 @endif
                 @if ($withdrawalStarted)
                     <p>{{ __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.') }}</p>
+                @elseif ($heldBecause !== null)
+                    <p>{{ $heldBecause }}</p>
                 @elseif (! $withdrawable)
                     <p>{{ __('This account cannot withdraw: it is an administrator or the site\'s first member.') }}</p>
                 @elseif ($withdrawalGrant !== null)

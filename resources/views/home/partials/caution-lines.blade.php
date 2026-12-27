@@ -8,7 +8,7 @@
     $friendRequests = $unread['friendRequests'] ?? 0;
     $unreadMessages = $unreadMessages ?? 0;
 @endphp
-@include('partials.password-help-notice', ['notice' => $passwordHelpNotice ?? null])
+@includeWhen(($passwordHelpNotice['kind'] ?? null) === 'held', 'partials.password-help-notice', ['notice' => $passwordHelpNotice ?? null])
 {{-- Not of OpenPNE 3, where a mail always reached the member. --}}
 @if ($passwordUnprepared ?? false)
     <p class="caution">

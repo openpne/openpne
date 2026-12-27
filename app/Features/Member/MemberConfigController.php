@@ -183,11 +183,11 @@ class MemberConfigController extends Controller
                     'email' => $viewer->email,
                     'loginId' => $viewer->login_id,
                     'passwordCode' => $category === MemberConfigCategory::PasswordHelp
-                        ? ['offered' => PasswordHelp::offeredTo($viewer), 'madeAt' => PasswordCode::usable()->find($viewer->getKey())?->created_at, 'shown' => PasswordHelp::shown(), 'joined' => $request->boolean('joined')]
+                        ? ['offered' => PasswordHelp::offeredTo($viewer), 'madeAt' => PasswordCode::usable()->find($viewer->getKey())?->created_at, 'expired' => PasswordCode::where('expires_at', '<=', now())->whereKey($viewer->getKey())->exists(), 'shown' => PasswordHelp::shown(), 'joined' => $request->boolean('joined')]
                         : null,
-                    'passwordHelpers' => $category === MemberConfigCategory::PasswordHelp ? PasswordHelpers::page($viewer) : null,
+                    'passwordHelpers' => $category === MemberConfigCategory::PasswordHelp ? PasswordHelpers::page($viewer, classic: true) : null,
                     'passwordHelpNotice' => PasswordHelpers::notice($viewer),
-                    'codeWillEnd' => $category === MemberConfigCategory::Password && PasswordHelp::hasCode($viewer)
+                    'codeWillEnd' => $category === MemberConfigCategory::Password && (PasswordHelp::hasCode($viewer) || PasswordHelpers::has($viewer)) && PasswordHelpers::hold($viewer) === null
                         ? ($viewer->isReachedByMail() ? 'mail' : 'code')
                         : null,
                     'emailGrant' => $category === MemberConfigCategory::Email
@@ -200,6 +200,7 @@ class MemberConfigController extends Controller
                         ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::Withdrawal)?->id
                         : null,
                     'ownsAiAccounts' => $category === MemberConfigCategory::Withdrawal && $viewer->aiAccounts()->exists(),
+                    'heldBecause' => $category === MemberConfigCategory::Withdrawal ? ReauthPurpose::Withdrawal->refusedBecause($viewer) : null,
                     'withdrawable' => ReauthPurpose::Withdrawal->admits($viewer, null),
                     'withdrawalStarted' => $viewer->withdrawal_started_at !== null,
                     'mfa' => $category === MemberConfigCategory::Mfa
@@ -274,6 +275,7 @@ class MemberConfigController extends Controller
         return Inertia::render('member/config/withdrawal', [
             'reauth' => ReauthMethods::of($viewer),
             'ownsAiAccounts' => $viewer->aiAccounts()->exists(),
+            'heldBecause' => ReauthPurpose::Withdrawal->refusedBecause($viewer),
             'withdrawable' => ReauthPurpose::Withdrawal->admits($viewer, null),
             'withdrawalStarted' => $viewer->withdrawal_started_at !== null,
         ]);

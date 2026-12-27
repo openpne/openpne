@@ -70,11 +70,11 @@ class PasswordHelpersController extends Controller
         $member = $approved->member;
         $ready = $approved->state() === 'ready';
         SecurityLog::event('password.help_approved', ['member_id' => $memberId, 'helper_id' => (int) $viewer->getKey(), 'waits' => ! $ready]);
-        rescue(fn () => $member->notify(new AccountSecurityNotification('help_approved', $approved->device, $viewer->name)));
+        rescue(fn () => $member->notify(new AccountSecurityNotification($ready ? 'help_approved_at_once' : 'help_approved', $approved->device, $viewer->name)));
 
         return $this->toSettings()->with('status', $ready
             ? __(':name can now set a new password on the screen that shows the number.', ['name' => $member->name])
-            : __(':name is still logged in on another device, so they can set a new password 24 hours from now, or at once if they answer there.', ['name' => $member->name]));
+            : __(':name may still be logged in on another device, so they can set a new password 24 hours from now, or at once if they answer there.', ['name' => $member->name]));
     }
 
     public function accept(int $member): RedirectResponse
@@ -83,20 +83,25 @@ class PasswordHelpersController extends Controller
         if (PasswordHelper::of($member, (int) $viewer->getKey())->whereNull('accepted_at')->update(['accepted_at' => now()]) === 1) {
             SecurityLog::event('password.helper_agreed', ['member_id' => $member, 'helper_id' => (int) $viewer->getKey()]);
             PasswordHelpers::tell(Member::find($member), 'helper_agreed', $viewer);
+
+            return $this->toSettings()->with('status', __('You agreed to help.'));
         }
 
-        return $this->toSettings();
+        return $this->toSettings()->with('error', __('This request has already ended.'));
     }
 
     public function leave(int $member): RedirectResponse
     {
         $viewer = $this->viewer();
-        if (PasswordHelper::of($member, (int) $viewer->getKey())->delete() === 1) {
+        $agreed = PasswordHelper::of($member, (int) $viewer->getKey())->whereNotNull('accepted_at')->exists();
+        if (PasswordHelper::end($member, (int) $viewer->getKey())) {
             SecurityLog::event('password.helper_removed', ['member_id' => $member, 'helper_id' => (int) $viewer->getKey(), 'actor' => (int) $viewer->getKey()]);
-            PasswordHelpers::tell(Member::find($member), 'helper_left', $viewer);
+            PasswordHelpers::tell(Member::find($member), $agreed ? 'helper_left' : 'helper_declined', $viewer);
+
+            return $this->toSettings()->with('status', $agreed ? __('You stopped helping.') : __('You declined to help.'));
         }
 
-        return $this->toSettings();
+        return $this->toSettings()->with('error', __('This request has already ended.'));
     }
 
     /** On a device still signed in: it is me, or stop it. */
@@ -107,6 +112,10 @@ class PasswordHelpersController extends Controller
         $changed = PasswordHelpRequest::whereKey($id)->where('member_id', $viewer->getKey())->approved()
             ->when($mine, fn ($waiting) => $waiting->where('usable_at', '>', now()))
             ->update($mine ? ['usable_at' => now()] : ['stopped_at' => now()]);
+        if (! $mine) {
+            // Whoever asked may have asked more than once.
+            PasswordHelpRequest::where('member_id', $viewer->getKey())->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]);
+        }
         if ($changed === 1) {
             SecurityLog::event($mine ? 'password.help_confirmed' : 'password.help_stopped', ['member_id' => (int) $viewer->getKey()]);
 

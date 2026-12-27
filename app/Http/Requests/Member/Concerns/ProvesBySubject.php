@@ -7,7 +7,9 @@ namespace App\Http\Requests\Member\Concerns;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\Reauth\ReauthTargetGone;
 use App\Auth\Reauth\RequiresReauth;
+use App\Features\PasswordHelp\PasswordHelp;
 use App\Models\Member;
+use Illuminate\Http\Exceptions\HttpResponseException;
 
 /** An operation run by its own check, whose subject is in the address. */
 trait ProvesBySubject
@@ -23,7 +25,8 @@ trait ProvesBySubject
             return false;
         }
         if (! $this->reauthPurpose()->admits($viewer, $this->reauthSubject())) {
-            throw new ReauthTargetGone;
+            $why = $this->reauthPurpose()->refusedBecause($viewer);
+            throw $why === null ? new ReauthTargetGone : new HttpResponseException(redirect()->to(PasswordHelp::settingsUrl())->with('error', $why));
         }
 
         return true;

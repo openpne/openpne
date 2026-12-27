@@ -131,8 +131,8 @@ class HandleInertiaRequests extends Middleware
                     'canAccessAdmin' => $user->canAccessAdmin(),
                 ] : null,
             ],
-            // On the first page alone, as it stays until they do something.
             'passwordHelpNotice' => fn () => $user === null ? null : PasswordHelpers::notice($user),
+            // On the first page alone, as it stays until they do something.
             'passwordUnprepared' => fn () => $user !== null && $request->routeIs('home') && PasswordHelp::unprepared($user),
             // A guest gets a constant all-false map in the same shape, so this prop discloses no toggle
             // state and the client type stays non-nullable.

@@ -94,6 +94,8 @@ export interface PasswordHelpNoticeProps {
     /** From when the password can be set, or until when the account stays as it is. */
     until: string;
     usable: boolean;
+    /** The identity checks refused until then. */
+    refuses?: string[];
 }
 
 export interface PageProps {

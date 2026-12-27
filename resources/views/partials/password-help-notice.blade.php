@@ -19,7 +19,7 @@
     @else
         <p class="caution">
             {{ __('Your password was changed at :time with the help of :name.', ['time' => $at($notice['at']), 'name' => $notice['helper'] ?? '-']) }}
-            {{ __('To keep the account safe in case it was not you, you cannot change your email address, two-factor authentication or the ways to set a new password, or withdraw, until :time.', ['time' => $at($notice['until'])]) }}
+            {{ __('To keep the account safe in case it was not you, you cannot add or change an email address, a passkey, the authenticator app or the ways to set a new password, or withdraw, until :time. A password reset code you made before works until then too. After that, make a new one.', ['time' => $at($notice['until'])]) }}
         </p>
     @endif
 @endif

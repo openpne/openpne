@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Tests\Feature\Member;
 
 use App\Auth\MemberSessions;
+use App\Auth\PasswordResetLinkUnusable;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionGuard;
 use App\Features\Block\Actions\BlockMember;
 use App\Features\Friend\Actions\Unfriend;
+use App\Features\Member\Actions\AdministratorRoleResult;
+use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Notifications\NotificationKindLabel;
 use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\PasswordHelp\PasswordHelpers;
+use App\Features\PasswordHelp\RequestAuthority;
 use App\Models\InviteLink;
 use App\Models\Member;
 use App\Models\PasswordCode;
@@ -123,7 +127,7 @@ class PasswordHelpersTest extends TestCase
     {
         $other = Member::factory()->create(['name' => 'Hanako']);
         $this->befriend($this->taro, $other);
-        $this->assertEqualsCanonicalizing(["Hanako (ID {$this->hanako->id})", "Hanako (ID {$other->id})"], array_column(PasswordHelpers::page($this->taro)['candidates'], 'name'));
+        $this->assertEqualsCanonicalizing(["Hanako (ID {$this->hanako->id})", "Hanako (ID {$other->id})"], array_column(PasswordHelpers::page($this->taro, classic: false)['candidates'], 'name'));
     }
 
     #[DataProvider('surfaces')]
@@ -160,6 +164,7 @@ class PasswordHelpersTest extends TestCase
         $this->give($this->digits());
         $this->assertSame('waiting', PasswordHelpRequest::sole()->state());
         $this->assertContains('help_approved', $this->told($this->taro));
+        $this->as($this->taro)->get('/member/search')->assertSee('Hanako');
         $this->guest()->post($url, $this->newPassword());
         $this->assertPasswordIs(self::PASSWORD);
 
@@ -253,7 +258,7 @@ class PasswordHelpersTest extends TestCase
         $other = Member::factory()->create(['password' => Hash::make(self::PASSWORD)]);
         PasswordHelper::insert(['member_id' => $this->taro->id, 'helper_id' => $other->id, 'created_at' => now()]);
         $this->ask('taro');
-        $this->give($this->digits(), by: $other)->assertNotFound();
+        $this->give($this->digits(), by: $other)->assertRedirect()->assertSessionHas('error');
         $this->assertNull(PasswordHelpRequest::sole()->approved_at);
     }
 
@@ -277,14 +282,13 @@ class PasswordHelpersTest extends TestCase
         $this->assertDatabaseCount('password_help_requests', 0);
     }
 
-    public function test_requests_without_end_do_not_make_a_number_easy_to_hit(): void
+    public function test_many_requests_leave_room_for_the_members_own(): void
     {
         $this->helped();
         for ($i = 0; $i < 25; $i++) {
             PasswordHelpers::ask($this->taro);
         }
-        $this->assertSame(20, PasswordHelpRequest::count());
-        $this->assertSame(20, PasswordHelpRequest::distinct()->count('digits'));
+        $this->assertSame(25, PasswordHelpRequest::distinct()->count('digits'), 'a stranger who asks over and over does not use up the requests of the member');
     }
 
     public function test_after_a_helpers_reset_the_ways_in_stay_and_the_code_takes_the_account_back(): void
@@ -333,6 +337,131 @@ class PasswordHelpersTest extends TestCase
         $this->assertPasswordIs(self::THIRD);
         $this->assertNull(PasswordHelpers::hold($this->taro->fresh()));
         $this->assertDatabaseCount('password_helpers', 0);
+    }
+
+    /** Whoever knew the old password may have chosen the helper. */
+    public function test_a_password_set_by_the_members_own_ways_ends_the_help(): void
+    {
+        $this->helped();
+        $this->as($this->taro)->changePassword(self::PASSWORD, self::NEW);
+        $this->assertDatabaseCount('password_helpers', 0);
+        $this->assertContains('help_ended', $this->told($this->hanako));
+
+        $this->helped();
+        $this->guest()->post('/password-help/code', ['login' => 'taro', 'code' => PasswordHelp::makeCode($this->taro)] + $this->newPassword(self::THIRD));
+        $this->assertPasswordIs(self::THIRD);
+        $this->assertDatabaseCount('password_helpers', 0);
+    }
+
+    public function test_one_whose_password_a_helper_set_helps_nobody_and_deletes_no_ai_account(): void
+    {
+        $jiro = Member::factory()->create(['email' => null, 'login_id' => 'jiro']);
+        $ai = Member::factory()->aiAccount($this->taro)->create();
+        PasswordHelper::insert(['member_id' => $jiro->id, 'helper_id' => $this->taro->id, 'created_at' => now(), 'accepted_at' => now()]);
+        $this->assertTrue(ReauthPurpose::PasswordHelpGive->admits($this->taro, "{$jiro->id}-123456"));
+        $this->assertTrue(ReauthPurpose::AiAccountDelete->admits($this->taro, (string) $ai->id));
+        $this->helped();
+        $this->resetByHelper();
+        $taken = $this->taro->fresh();
+        $this->assertFalse(ReauthPurpose::PasswordHelpGive->admits($taken, "{$jiro->id}-123456"));
+        $this->assertFalse(ReauthPurpose::AiAccountDelete->admits($taken, (string) $ai->id));
+        $this->assertSame(AdministratorRoleResult::PasswordHeld, app(GrantAdministrator::class)($taken));
+        // Mail turned on by the operator, or a mailbox gained some other way, ends none of it.
+        $taken->forceFill(['email' => 'taro@example.com'])->save();
+        $this->assertFalse(ReauthPurpose::PasskeyAdd->admits($taken, null));
+    }
+
+    public function test_classic_says_why_something_is_refused(): void
+    {
+        $this->useSurface('classic');
+        $this->helped();
+        $this->resetByHelper();
+        $this->as($this->taro->fresh(), self::NEW);
+        foreach (['email-change', 'mfa-setup', 'passkey-add', 'password-code'] as $purpose) {
+            $this->get("/member/reauth/{$purpose}")->assertRedirect()->assertSessionHas('error');
+        }
+        $this->get('/member/config?category=withdrawal')->assertOk()->assertDontSee('first member');
+        $this->post("/member/config/password-help/helpers/{$this->hanako->id}/remove", ['current_password' => self::NEW])->assertRedirect()->assertSessionHas('error');
+    }
+
+    public function test_stopping_one_stops_all_that_were_asked(): void
+    {
+        $this->helped();
+        $this->signedInElsewhere($this->taro);
+        foreach ([1, 2] as $_) {
+            $this->ask('taro');
+            $this->give($this->digits());
+        }
+        $this->ask('taro');
+        $this->as($this->taro)->post('/member/config/password-help/requests/'.PasswordHelpRequest::firstOrFail()->id, ['answer' => 'stop']);
+        $this->assertSame(3, PasswordHelpRequest::whereNotNull('stopped_at')->count());
+    }
+
+    public function test_help_that_ended_is_no_longer_asked_about(): void
+    {
+        $this->helped();
+        $this->signedInElsewhere($this->taro);
+        $this->ask('taro');
+        $this->give($this->digits());
+        $this->assertSame('asked', PasswordHelpers::notice($this->taro)['kind'] ?? null);
+        app(Unfriend::class)($this->hanako, $this->taro);
+        $this->assertNull(PasswordHelpers::notice($this->taro));
+        $this->as($this->taro)->answer('mine')->assertSessionHas('status', __('This request has already ended.'));
+    }
+
+    public function test_a_request_ended_before_it_was_confirmed_goes_on_like_any_other(): void
+    {
+        $this->useSurface('modern');
+        $this->helped();
+        $url = $this->ask('taro');
+        $this->as($this->taro)->changePassword(self::PASSWORD, self::THIRD);
+        $this->guest()->get($url)->assertInertia(fn (Assert $page) => $page->where('state', 'asking'));
+    }
+
+    public function test_where_devices_cannot_be_listed_it_always_waits(): void
+    {
+        $this->helped();
+        $this->ask('taro');
+        config(['session.driver' => 'file']);
+        PasswordHelpers::approve($this->hanako, $this->taro, $this->digits());
+        $this->assertSame('waiting', PasswordHelpRequest::sole()->state());
+    }
+
+    public function test_an_approval_is_spent_once_even_when_it_was_read_twice(): void
+    {
+        $this->helped();
+        $this->ask('taro');
+        $this->give($this->digits());
+        $authority = new RequestAuthority(PasswordHelpRequest::sole()->id);
+        $authority->spend($this->taro);
+        $this->expectException(PasswordResetLinkUnusable::class);
+        $authority->spend($this->taro);
+    }
+
+    public function test_an_ai_account_or_one_who_is_leaving_does_not_help(): void
+    {
+        $ai = Member::factory()->aiAccount($this->taro)->create();
+        $this->befriend($this->taro, $ai);
+        $this->assertFalse(PasswordHelpers::propose($this->taro, $ai));
+        $this->helped();
+        $this->assertTrue(PasswordHelpers::has($this->taro));
+        $this->hanako->forceFill(['withdrawal_started_at' => now()])->save();
+        $this->assertFalse(PasswordHelpers::has($this->taro));
+    }
+
+    public function test_where_friends_are_off_nobody_new_is_asked(): void
+    {
+        $this->setSnsSetting(Feature::Friend->settingKey(), false);
+        $this->assertSame([], PasswordHelpers::page($this->taro, classic: false)['candidates']);
+        $this->assertFalse(ReauthPurpose::PasswordHelperAdd->admits($this->taro, (string) $this->hanako->id));
+    }
+
+    public function test_declining_is_told_as_such(): void
+    {
+        PasswordHelper::insert(['member_id' => $this->taro->id, 'helper_id' => $this->hanako->id, 'created_at' => now()]);
+        $this->as($this->hanako)->post("/member/config/password-help/helping/{$this->taro->id}/leave")->assertSessionHas('status');
+        $this->assertSame(['helper_declined'], $this->told($this->taro));
+        $this->post("/member/config/password-help/helping/{$this->taro->id}/accept")->assertSessionHas('error');
     }
 
     public function test_a_changed_password_stops_what_was_asked(): void
@@ -411,7 +540,7 @@ class PasswordHelpersTest extends TestCase
 
     public function test_every_notice_has_words_and_leads_to_the_settings(): void
     {
-        foreach (['helper_asked', 'helper_agreed', 'helper_left', 'help_wanted', 'help_ended', 'help_approved'] as $reason) {
+        foreach (['helper_asked', 'helper_agreed', 'helper_left', 'help_wanted', 'help_ended', 'help_approved', 'help_approved_at_once', 'helper_declined'] as $reason) {
             $this->assertStringContainsString('Hanako', NotificationKindLabel::accountSecurity(['reason' => $reason, 'name' => 'Hanako']));
             $this->assertTrue(PasswordHelpers::isAbout($reason));
         }

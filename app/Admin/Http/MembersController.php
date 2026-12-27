@@ -189,6 +189,7 @@ final class MembersController extends Controller
             AdministratorRoleResult::Revoked, AdministratorRoleResult::NotAdministrator => __('The member is no longer an administrator'),
             AdministratorRoleResult::MemberGone => __('The member no longer exists'),
             AdministratorRoleResult::AiAccount => __('An AI account cannot be an administrator'),
+            AdministratorRoleResult::PasswordHeld => __('The password of this member was set with the help of another member in the last seven days. The member can become an administrator after that.'),
             AdministratorRoleResult::Withdrawing => __('The member is being withdrawn'),
             AdministratorRoleResult::LoginRejected => __('A member whose login is rejected cannot be an administrator'),
             AdministratorRoleResult::LastAdministrator => __('The last administrator cannot lose the role'),

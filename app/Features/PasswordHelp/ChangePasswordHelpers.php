@@ -16,6 +16,7 @@ use App\Models\PasswordHelpRequest;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 /** What a member does about helpers once they have shown that it is them. */
@@ -33,7 +34,7 @@ final class ChangePasswordHelpers
     public function remove(Member $viewer, int $helperId, ReauthProof $proof, Session $session): ?Member
     {
         return $this->proven($viewer, $helperId, ReauthPurpose::PasswordHelperRemove, (string) $helperId, $proof, $session,
-            static fn (Member $locked, Member $helper): ?Member => PasswordHelper::of((int) $locked->getKey(), $helperId)->delete() === 1 ? $helper : null);
+            static fn (Member $locked, Member $helper): ?Member => PasswordHelper::end((int) $locked->getKey(), $helperId) ? $helper : null);
     }
 
     /** @return PasswordHelpRequest|null null when the digits are not on a page that waits */
@@ -52,8 +53,12 @@ final class ChangePasswordHelpers
     private function proven(Member $viewer, int $otherId, ReauthPurpose $purpose, string $subject, ReauthProof $proof, Session $session, Closure $write): mixed
     {
         return DB::transaction(function () use ($viewer, $otherId, $purpose, $subject, $proof, $session, $write): mixed {
-            $other = Member::find($otherId) ?? throw new ReauthTargetGone;
-            FriendRequestLock::acquire($viewer, $other);
+            // Before any plain read, which would show what was there before the wait for the lock.
+            try {
+                FriendRequestLock::acquire($viewer, (new Member)->forceFill(['id' => $otherId]));
+            } catch (ModelNotFoundException) {
+                throw new ReauthTargetGone;
+            }
             $locked = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
             if (! SessionCredential::stillHolds($session, $locked)) {
                 throw new AuthenticationException;

@@ -11,11 +11,12 @@ interface Props {
     reauth: ReauthState;
     ownsAiAccounts: boolean;
     /** False for an administrator, the site's first member and a withdrawal already started, whom the identity check refuses. */
+    heldBecause: string | null;
     withdrawable: boolean;
     withdrawalStarted: boolean;
 }
 
-export default function ConfigWithdrawal({ reauth, ownsAiAccounts, withdrawable, withdrawalStarted }: Props) {
+export default function ConfigWithdrawal({ reauth, ownsAiAccounts, heldBecause, withdrawable, withdrawalStarted }: Props) {
     const t = useT();
     const form = useForm({ confirm: false, reauth_grant: '' });
     const [grant, setGrant] = useState<ReauthGrant | null>(null);
@@ -52,6 +53,8 @@ export default function ConfigWithdrawal({ reauth, ownsAiAccounts, withdrawable,
     let action;
     if (withdrawalStarted) {
         action = <p className="text-sm text-foreground">{t('The withdrawal of this account has already started. If it does not finish, ask the site administrator.')}</p>;
+    } else if (heldBecause) {
+        action = <p className="text-sm text-foreground">{heldBecause}</p>;
     } else if (!withdrawable) {
         action = <p className="text-sm text-foreground">{t("This account cannot withdraw: it is an administrator or the site's first member.")}</p>;
     } else if (!formShown) {

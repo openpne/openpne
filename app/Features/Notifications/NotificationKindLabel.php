@@ -170,6 +170,8 @@ final class NotificationKindLabel
             'helper_asked' => __('You asked :name to help if you forget your password. If it was not you, remove them in the settings and change your password.', ['name' => $name]),
             'helper_agreed' => __(':name agreed to help if you forget your password.', ['name' => $name]),
             'helper_left' => __(':name no longer helps with your password.', ['name' => $name]),
+            'helper_declined' => __(':name declined to help with your password.', ['name' => $name]),
+            'help_approved_at_once' => __(':name confirmed that you asked for a new password (:device), and it could be set at once. If you did not, set another with your password reset code, or ask whoever runs this site.', ['name' => $name, 'device' => $device]),
             'help_wanted' => __(':name asks you to help if they forget their password. Open the settings to answer.', ['name' => $name]),
             'help_ended' => __(':name no longer needs your help with their password.', ['name' => $name]),
             'help_approved' => __(':name confirmed that you asked for a new password (:device). If you did not, stop it now in the settings.', ['name' => $name, 'device' => $device]),

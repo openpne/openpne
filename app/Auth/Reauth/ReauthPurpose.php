@@ -10,8 +10,10 @@ use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\PasswordHelp\PasswordHelpers;
 use App\Models\Member;
 use App\Models\PasswordHelper;
+use App\Models\PasswordHelpRequest;
 use App\Models\Vendor\Passkey;
 use App\Support\Feature;
+use App\Support\LocalizedDate;
 use App\Support\SiteMail;
 use Illuminate\Support\Facades\Gate;
 
@@ -87,7 +89,7 @@ enum ReauthPurpose: string
 
         return match ($this) {
             self::PasswordCode => $subject === null && PasswordHelp::offeredTo($member),
-            self::PasswordHelperAdd => ($id = self::canonicalId($subject)) !== null && PasswordHelpers::mayHave($member) && $member->friendships()->whereNull('owner_member_id')->whereKey($id)->exists(),
+            self::PasswordHelperAdd => ($id = self::canonicalId($subject)) !== null && PasswordHelpers::mayHave($member) && Feature::Friend->enabled() && $member->friendships()->whereNull('owner_member_id')->whereKey($id)->exists(),
             self::PasswordHelperRemove => ($id = self::canonicalId($subject)) !== null && PasswordHelper::of((int) $member->getKey(), $id)->exists(),
             self::PasswordHelpGive => ($given = self::helpGiven($subject)) !== null && ($asker = Member::find($given[0])) !== null && PasswordHelpers::helps((int) $member->getKey(), $asker),
             // Only a mailed link confirms an address.
@@ -112,7 +114,26 @@ enum ReauthPurpose: string
     /** After a helper's reset, what would make the account the helper's own is refused for a while. */
     private function waitsForHold(): bool
     {
-        return in_array($this, [self::MfaSetup, self::PasskeyAdd, self::EmailChange, self::Withdrawal, self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove], true);
+        return in_array($this, [self::MfaSetup, self::PasskeyAdd, self::EmailChange, self::Withdrawal, self::PasswordCode, self::PasswordHelperAdd, self::PasswordHelperRemove, self::PasswordHelpGive, self::AiAccountDelete], true);
+    }
+
+    /** @return list<string> */
+    public static function heldValues(): array
+    {
+        return array_values(array_map(static fn (self $purpose): string => $purpose->value, array_filter(self::cases(), static fn (self $purpose): bool => $purpose->waitsForHold())));
+    }
+
+    /** Why admits() refused, for a page that can say it; null where only its absence can be told. */
+    public function refusedBecause(Member $member): ?string
+    {
+        $hold = $this->waitsForHold() ? PasswordHelpers::hold($member) : null;
+
+        return match (true) {
+            $hold !== null => __('Your password was set with the help of another member, so this cannot be done until :time.', ['time' => LocalizedDate::dateTime($hold->used_at->addDays(PasswordHelpRequest::HOLD_DAYS))]),
+            $this === self::PasswordHelpGive => __('You no longer help with their password.'),
+            in_array($this, [self::PasswordHelperAdd, self::PasswordHelperRemove], true) => __('This has changed meanwhile. Please look at the list again.'),
+            default => null,
+        };
     }
 
     /** @return array{int, string}|null the member and the digits a helper typed, as one subject so that a proof serves no other digits */

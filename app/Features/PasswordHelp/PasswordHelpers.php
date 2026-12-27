@@ -6,12 +6,15 @@ namespace App\Features\PasswordHelp;
 
 use App\Auth\MemberSessions;
 use App\Auth\PasswordAuthority;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Models\Member;
 use App\Models\PasswordCode;
 use App\Models\PasswordHelper;
 use App\Models\PasswordHelpRequest;
 use App\Models\PasswordPage;
 use App\Notifications\Member\AccountSecurityNotification;
+use App\Support\Feature;
+use App\Support\SiteMail;
 use App\Support\UserAgentLabel;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,8 +26,8 @@ use SensitiveParameter;
 /** A new password with the word of a member chosen before (docs/internals/security.md, "A helper"). */
 final class PasswordHelpers
 {
-    /** Requests of one member that can wait for digits at once, so that a right number stays hard to hit. */
-    private const ASKING = 20;
+    /** Requests of one member that can wait for digits at once: far more than one person can make, so that a stranger does not use them up, and few beside the million numbers. */
+    private const ASKING = 1000;
 
     /**
      * Someone a mail reaches has the mailed link. An administrator's helper would hold the site too, so whoever runs
@@ -67,14 +70,13 @@ final class PasswordHelpers
     /** Whether a notification of this reason is answered on the page of the settings about a forgotten password. */
     public static function isAbout(mixed $reason): bool
     {
-        return in_array($reason, ['helper_asked', 'helper_agreed', 'helper_left', 'help_wanted', 'help_ended', 'help_approved', 'code_made'], true);
+        return in_array($reason, ['helper_asked', 'helper_agreed', 'helper_left', 'helper_declined', 'help_wanted', 'help_ended', 'help_approved', 'help_approved_at_once', 'code_made'], true);
     }
 
     /** The last reset with a helper's word that still holds the ways into the account. */
     public static function hold(Member $member): ?PasswordHelpRequest
     {
-        return $member->isReachedByMail() ? null
-            : PasswordHelpRequest::with('helper')->where('member_id', $member->getKey())->holding()->latest('used_at')->first();
+        return PasswordHelpRequest::with('helper')->where('member_id', $member->getKey())->holding()->latest('used_at')->first();
     }
 
     /**
@@ -90,14 +92,14 @@ final class PasswordHelpers
         // One query, as this is asked on every page.
         $rows = PasswordHelpRequest::with('helper')->where('member_id', $member->getKey())->where('approved_at', '>', now()->subDays(PasswordHelpRequest::HOLD_DAYS + 3))->latest('id')->get();
         $asked = self::mayHave($member) ? $rows->first(static fn (PasswordHelpRequest $row): bool => in_array($row->state(), ['waiting', 'ready'], true)) : null;
-        if ($asked !== null) {
+        if ($asked !== null && $asked->helper_id !== null && self::helps($asked->helper_id, $member)) {
             return ['kind' => 'asked', 'id' => $asked->id, 'helper' => $asked->helper?->name, 'device' => $asked->device, 'at' => $asked->created_at->toIso8601String(),
                 'until' => $asked->usable_at?->toIso8601String(), 'usable' => $asked->state() === 'ready'];
         }
         $hold = $rows->filter->holds()->sortBy('used_at')->last();
 
         return $hold === null ? null : ['kind' => 'held', 'id' => $hold->id, 'helper' => $hold->helper?->name, 'device' => $hold->device, 'at' => $hold->used_at?->toIso8601String(),
-            'until' => $hold->used_at?->addDays(PasswordHelpRequest::HOLD_DAYS)->toIso8601String(), 'usable' => false];
+            'until' => $hold->used_at?->addDays(PasswordHelpRequest::HOLD_DAYS)->toIso8601String(), 'usable' => false, 'refuses' => ReauthPurpose::heldValues()];
     }
 
     /**
@@ -105,11 +107,11 @@ final class PasswordHelpers
      *
      * @return array<string, mixed>
      */
-    public static function page(Member $viewer): array
+    public static function page(Member $viewer, bool $classic): array
     {
         $mayHave = self::mayHave($viewer);
         $own = $mayHave ? PasswordHelper::with('helper')->where('member_id', $viewer->getKey())->orderBy('created_at')->orderBy('helper_id')->get() : collect();
-        $candidates = $mayHave
+        $candidates = $mayHave && Feature::Friend->enabled()
             ? $viewer->friendships()->whereNull('owner_member_id')->whereNotIn('members.id', $own->pluck('helper_id'))->orderBy('name')->orderBy('members.id')->limit(500)->get(['members.id', 'members.name'])
             : collect();
         $shared = $candidates->countBy('name');
@@ -121,8 +123,12 @@ final class PasswordHelpers
             // The number tells apart those who share a name; it is the one in the address of their profile.
             'candidates' => $candidates->map(static fn (Member $friend): array => ['id' => (int) $friend->getKey(), 'name' => $shared[$friend->name] > 1 ? "{$friend->name} (ID {$friend->getKey()})" : $friend->name])->values()->all(),
             // Someone who may have no helper by now, as a mail reaches them, keeps their row and is not shown.
+            // By the labels each look has, as the helper reads them out.
+            'path' => collect([$classic ? __('Can not access your account?') : __('Forgot your password?'), SiteMail::enabled() ? __('If you sign in with a login ID') : null, __('If someone helps you')])
+                ->filter()->map(static fn (string $label): string => __('":label"', ['label' => $label]))->implode(' → '),
             'helping' => PasswordHelper::with('member')->where('helper_id', $viewer->getKey())->orderBy('created_at')->orderBy('member_id')->get()
                 ->filter(static fn (PasswordHelper $row): bool => self::mayHave($row->member))
+                ->sortBy(static fn (PasswordHelper $row): bool => $row->accepted_at !== null)
                 ->map(static fn (PasswordHelper $row): array => ['id' => $row->member_id, 'name' => $row->member->name, 'accepted' => $row->accepted_at !== null,
                     'loginName' => $row->accepted_at === null ? null : $row->member->login_id ?? $row->member->email])->values()->all(),
         ];
@@ -136,21 +142,31 @@ final class PasswordHelpers
      */
     public static function ask(?Member $member): string
     {
-        $stored = $member !== null && self::has($member)
-            && PasswordHelpRequest::where('member_id', $member->getKey())->asking()->count() < self::ASKING;
-        do {
-            $raw = sprintf('%08x', now()->getTimestamp()).Str::random(32);
-            $digits = self::digits($raw);
-        } while ($stored && PasswordHelpRequest::where('member_id', $member->getKey())->asking()->where('digits', $digits)->exists());
-
-        if ($stored) {
-            PasswordHelpRequest::create([
-                'member_id' => $member->getKey(), 'token_hash' => hash('sha256', $raw), 'digits' => $digits,
-                'device' => UserAgentLabel::for(request()->userAgent()), 'created_at' => now(),
-            ]);
+        if ($member === null || ! self::has($member)) {
+            return self::token();
         }
 
-        return $raw;
+        return DB::transaction(static function () use ($member): string {
+            Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
+            $taken = PasswordHelpRequest::where('member_id', $member->getKey())->asking()->pluck('digits')->flip();
+            do {
+                $raw = self::token();
+            } while ($taken->has(self::digits($raw)));
+
+            if ($taken->count() < self::ASKING) {
+                PasswordHelpRequest::create([
+                    'member_id' => $member->getKey(), 'token_hash' => hash('sha256', $raw), 'digits' => self::digits($raw),
+                    'device' => UserAgentLabel::for(request()->userAgent()), 'created_at' => now(),
+                ]);
+            }
+
+            return $raw;
+        }, attempts: 3);
+    }
+
+    private static function token(): string
+    {
+        return sprintf('%08x', now()->getTimestamp()).Str::random(32);
     }
 
     public static function find(#[SensitiveParameter] string $raw): ?PasswordHelpRequest
@@ -193,7 +209,7 @@ final class PasswordHelpers
     /** Friends only, and never one who could not agree. */
     public static function propose(Member $member, Member $helper): bool
     {
-        if (! self::mayHave($member) || $helper->isAiAccount() || ! DB::table('friendships')->where('member_id', $member->getKey())->where('friend_id', $helper->getKey())->exists()) {
+        if (! Feature::Friend->enabled() || ! self::mayHave($member) || $helper->isAiAccount() || ! DB::table('friendships')->where('member_id', $member->getKey())->where('friend_id', $helper->getKey())->exists()) {
             return false;
         }
 
@@ -212,9 +228,9 @@ final class PasswordHelpers
     }
 
     /**
-     * What a new password leaves of the other ways to set one, in the transaction that wrote it. A helper's word is
-     * worth less than the member's own code, which goes on working through the hold; the code and the operator's page
-     * end the hold and the help of whoever brought it about.
+     * What a new password leaves of the other ways to set one, in the transaction that wrote it. Whoever knew the old
+     * password may have made the code or chosen the helpers, so both end with it. A helper's word is worth less: the code
+     * goes on working through the hold it begins, and a password set from inside changes nothing of that.
      */
     public static function settle(Member $locked, Session|PasswordAuthority $authority): void
     {
@@ -233,11 +249,13 @@ final class PasswordHelpers
         if ($authority instanceof Session && $holding->exists()) {
             return;
         }
-        // Whoever knew the old password may have made the code. The one just used has made room for its successor.
+        // The code just used has made room for its successor.
         if (! $authority instanceof CodeAuthority) {
             PasswordCode::whereKey($id)->delete();
         }
-        PasswordHelper::where('member_id', $id)->whereIn('helper_id', (clone $holding)->whereNotNull('helper_id')->pluck('helper_id'))->delete();
         $holding->update(['hold_ended_at' => now()]);
+        $helpers = PasswordHelper::with('helper')->where('member_id', $id)->whereNotNull('accepted_at')->get();
+        PasswordHelper::where('member_id', $id)->delete();
+        DB::afterCommit(static fn () => $helpers->each(static fn (PasswordHelper $row) => self::tell($row->helper, 'help_ended', $locked)));
     }
 }

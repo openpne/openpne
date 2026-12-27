@@ -58,7 +58,7 @@ export function OwnHelpers({ helpers, candidates, held, reauth }: { helpers: Hel
     return (
         <FormSection
             title={t('Who helps you')}
-            description={t('A %friend% who can let you set a new password if you forget it. Only choose someone you trust completely: helping you means they could also sign in as you.')}
+            description={`${t('A %friend% who can let you set a new password if you forget it. Only choose someone you trust completely: helping you means they could also sign in as you.')} ${t('They see the name you sign in with.')}`}
         >
             {helpers.length > 0 ? (
                 <ul className="divide-y divide-border">
@@ -66,14 +66,14 @@ export function OwnHelpers({ helpers, candidates, held, reauth }: { helpers: Hel
                         <li key={helper.id} className="flex items-center justify-between gap-3 py-2">
                             <span className="min-w-0 wrap-anywhere text-foreground">
                                 {helper.name}
-                                {!helper.accepted && <span className="block text-sm text-muted-foreground">{t('Has not agreed yet')}</span>}
+                                <span className="block text-sm text-muted-foreground">{helper.accepted ? t('Agreed to help') : t('Has not agreed yet')}</span>
                             </span>
                             {!held && (
                                 <Button
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    aria-label={t('Remove :name', { name: helper.name })}
+                                    aria-label={t('Stop having :name help', { name: helper.name })}
                                     onClick={() =>
                                         ask({
                                             purpose: 'password-helper-remove',
@@ -83,7 +83,7 @@ export function OwnHelpers({ helpers, candidates, held, reauth }: { helpers: Hel
                                         })
                                     }
                                 >
-                                    {t('Remove')}
+                                    {t('Stop having them help')}
                                 </Button>
                             )}
                         </li>
@@ -128,7 +128,7 @@ export function OwnHelpers({ helpers, candidates, held, reauth }: { helpers: Hel
     );
 }
 
-export function Helping({ helping, reauth }: { helping: Helped[]; reauth: ReauthState }) {
+export function Helping({ helping, path, reauth }: { helping: Helped[]; path: string; reauth: ReauthState }) {
     const t = useT();
     const confirm = useConfirm();
     const [open, setOpen] = useState<number | null>(null);
@@ -203,9 +203,10 @@ export function Helping({ helping, reauth }: { helping: Helped[]; reauth: Reauth
                                 }}
                             >
                                 <p className="text-sm text-foreground">
-                                    {t('Meet or call :name. They press "Forgot your password?" on the login page, and read you the number they see under "If someone helps you".', { name: person.name })}
+                                    {t('Meet or call :name. On the login page they open :path, and read you the number they see.', { name: person.name, path })}
                                 </p>
                                 <p className="text-sm text-foreground">{t('If the number came in a message, it may not be from them.')}</p>
+                                <p className="text-sm text-muted-foreground">{t('If it is refused, ask them whether the name they typed is the one shown here too.')}</p>
                                 <Field label={t('The number on their screen')} htmlFor="digits">
                                     <OtpInput id="digits" label={t('The number on their screen')} value={digits} onChange={setDigits} />
                                 </Field>

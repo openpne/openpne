@@ -35,13 +35,13 @@ export function PasswordHelpNotice() {
                             {notice.usable ? t('The new password can be set now.') : t('If you do nothing, it can be set from :time.', { time: absolute(notice.until) })}
                         </p>
                     ) : (
-                        <p>{t('To keep the account safe in case it was not you, you cannot change your email address, two-factor authentication or the ways to set a new password, or withdraw, until :time.', { time: absolute(notice.until) })}</p>
+                        <p>{t('To keep the account safe in case it was not you, you cannot add or change an email address, a passkey, the authenticator app or the ways to set a new password, or withdraw, until :time. A password reset code you made before works until then too. After that, make a new one.', { time: absolute(notice.until) })}</p>
                     )}
                 </div>
             </div>
             {asked && (
                 <div className="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" loading={sending === 'stop'} disabled={sending !== null} onClick={() => answer('stop')}>
+                    <Button type="button" size="sm" variant={notice.usable ? 'outline' : 'default'} loading={sending === 'stop'} disabled={sending !== null} onClick={() => answer('stop')}>
                         {t('Not me, stop it')}
                     </Button>
                     {!notice.usable && (

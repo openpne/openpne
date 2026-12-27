@@ -28,7 +28,8 @@ class PasswordCodeController extends Controller
             'loginId' => $viewer->login_id,
             'joined' => $request->boolean('joined'),
             'codeMadeAt' => PasswordCode::usable()->find($viewer->getKey())?->created_at->toIso8601String(),
-            ...PasswordHelpers::page($viewer),
+            'codeExpired' => PasswordCode::where('expires_at', '<=', now())->whereKey($viewer->getKey())->exists(),
+            ...PasswordHelpers::page($viewer, classic: false),
             'reauth' => ReauthMethods::of($viewer),
         ]);
     }

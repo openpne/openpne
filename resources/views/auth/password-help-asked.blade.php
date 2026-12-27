@@ -11,6 +11,9 @@
             @case('asking')
                 <meta http-equiv="refresh" content="10">
                 <div class="block">{{ __('Read this number to your helper, in person or by phone. Do not send it in a message.') }}</div>
+                @if ($typed !== null)
+                    <div class="block">{{ __('The name you typed: :name', ['name' => $typed]) }}</div>
+                @endif
                 <div class="block" style="font-size: 200%; text-align: center;"><strong>{{ $digits }}</strong></div>
                 <div class="block">{{ __('They enter it on the site, under Settings, "If you forget your password".') }}</div>
                 <div class="block">{{ __('Keep this page open. Once they have entered it, you set a new password here. The number works for 15 minutes.') }}</div>
@@ -19,7 +22,7 @@
             @case('waiting')
                 <meta http-equiv="refresh" content="30">
                 <div class="block">{{ __('Your helper has confirmed that it is you. You can set a new password on this page from :time.', ['time' => LocalizedDate::dateTime(Carbon::parse($usableAt))]) }}</div>
-                <div class="block">{{ __('You are still signed in on another device. If you have it, press "It is me" there and you need not wait.') }}</div>
+                <div class="block">{{ __('You may still be signed in on another device. If you have it, press "It is me" there and you need not wait.') }}</div>
                 <div class="block">{{ __('Otherwise bookmark this page and come back then.') }}</div>
                 @break
 

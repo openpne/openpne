@@ -41,8 +41,16 @@ class PasswordHelper extends Model
     /** Neither helps the other any more, as they are no longer friends. */
     public static function sever(int $aId, int $bId): void
     {
-        static::of($aId, $bId)->delete();
-        static::of($bId, $aId)->delete();
+        self::end($aId, $bId);
+        self::end($bId, $aId);
+    }
+
+    /** With what they have confirmed and nobody has used, so that no page goes on offering it. */
+    public static function end(int $memberId, int $helperId): bool
+    {
+        PasswordHelpRequest::where('member_id', $memberId)->where('helper_id', $helperId)->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]);
+
+        return static::of($memberId, $helperId)->delete() === 1;
     }
 
     public function member(): BelongsTo

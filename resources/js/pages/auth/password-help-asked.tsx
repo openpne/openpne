@@ -10,13 +10,14 @@ import { useDateFormat } from '@/lib/use-date-format';
 
 interface Props {
     state: 'asking' | 'waiting' | 'ready' | 'stopped' | 'over';
+    typed: string | null;
     digits: string | null;
     usableAt: string | null;
     loginName: string | null;
     action: string;
 }
 
-export default function PasswordHelpAsked({ state, digits, usableAt, loginName, action }: Props) {
+export default function PasswordHelpAsked({ state, typed, digits, usableAt, loginName, action }: Props) {
     const t = useT();
     const { absolute } = useDateFormat();
     const { data, setData, post, processing, errors } = useForm({ password: '', password_confirmation: '' });
@@ -47,6 +48,7 @@ export default function PasswordHelpAsked({ state, digits, usableAt, loginName, 
                 {state === 'asking' && (
                     <>
                         <p>{t('Read this number to your helper, in person or by phone. Do not send it in a message.')}</p>
+                        {typed && <p className="text-muted-foreground wrap-anywhere">{t('The name you typed: :name', { name: typed })}</p>}
                         <p className="text-center font-mono text-4xl tracking-widest">{digits}</p>
                         <p>{t('They enter it on the site, under Settings, "If you forget your password".')}</p>
                         <p className="text-muted-foreground">{t('Keep this page open. Once they have entered it, you set a new password here. The number works for 15 minutes.')}</p>
@@ -55,7 +57,7 @@ export default function PasswordHelpAsked({ state, digits, usableAt, loginName, 
                 {state === 'waiting' && (
                     <>
                         <p>{t('Your helper has confirmed that it is you. You can set a new password on this page from :time.', { time: usableAt ? absolute(usableAt) : '' })}</p>
-                        <p>{t('You are still signed in on another device. If you have it, press "It is me" there and you need not wait.')}</p>
+                        <p>{t('You may still be signed in on another device. If you have it, press "It is me" there and you need not wait.')}</p>
                         <p className="text-muted-foreground">{t('Otherwise bookmark this page and come back then.')}</p>
                     </>
                 )}
