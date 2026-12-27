@@ -14,6 +14,8 @@ import { VisibilitySelect } from './visibility-select';
 
 interface EditProps extends PageProps {
     form: ProfileForm;
+    /** The site lets administrators change what is entered here. */
+    administratorsEdit: boolean;
 }
 
 const BIRTHDAY_FIELD = 'op_preset_birthday';
@@ -63,7 +65,7 @@ function AgeVisibilityBlock({
 
 export default function MemberEditProfile() {
     const t = useT();
-    const { form } = usePage<EditProps>().props;
+    const { form, administratorsEdit } = usePage<EditProps>().props;
 
     const { data, setData, post, errors, processing, isDirty } = useForm({
         name: form.name,
@@ -95,6 +97,9 @@ export default function MemberEditProfile() {
                     }}
                     className="space-y-5"
                 >
+                    {administratorsEdit && (
+                        <p className="text-sm text-muted-foreground">{t('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.')}</p>
+                    )}
                     {/* Hairline between field blocks so the trailing visibility control on each caption
                         row is unambiguously tied to the field it sits above (not the one below it). */}
                     <div className="divide-y divide-border">

@@ -26,12 +26,13 @@ use Illuminate\Support\Collection;
 final class GroupPageSerializer
 {
     /**
+     * @param  list<string>  $leavingAiAccounts  names of the viewer's AI accounts that leave with them
      * @param  Collection<int, GroupMember>  $members  the 9-face preview, `member.avatar.file` loaded
      * @param  Collection<int, GroupTopic>|null  $recentTopics  null = the viewer may not read the boards
      * @param  Collection<int, GroupEvent>|null  $recentEvents
      * @param  array{body: string, authorName: string|null, createdAt: string}|null  $talkPreview
      * @param  array{entries: Collection<int, GroupCalendarEntry>, days: array<int, list<string>>, events: Collection<int, GroupEvent>, cut: bool}|null  $upcoming  null = the viewer may not read the calendar
-     * @return array{group: array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, bioVideos: list<array{id: string, start: int|null, url: string, source: string, card: null}>, memberCount: int, categoryName: string|null, registerPolicy: string}, viewerRole: string|null, isPending: bool, isTransferNominee: bool, transferNote: string|null, canManage: bool, canJoin: bool, canLeave: bool, members: list<array>, categoryGroups: list<array>, recentTopics: list<array>|null, canPostTopic: bool, recentEvents: list<array>|null, canPostEvent: bool, canViewTalk: bool, talkPreview: array|null, talkUnread: int, about: array, upcoming: array{entries: list<array>, events: list<array>}|null, recentPhotos: list<array>}
+     * @return array{group: array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, bioVideos: list<array{id: string, start: int|null, url: string, source: string, card: null}>, memberCount: int, categoryName: string|null, registerPolicy: string}, viewerRole: string|null, isPending: bool, isTransferNominee: bool, transferNote: string|null, canManage: bool, canJoin: bool, canLeave: bool, leavingAiAccounts: list<string>, members: list<array>, categoryGroups: list<array>, recentTopics: list<array>|null, canPostTopic: bool, recentEvents: list<array>|null, canPostEvent: bool, canViewTalk: bool, talkPreview: array|null, talkUnread: int, about: array, upcoming: array{entries: list<array>, events: list<array>}|null, recentPhotos: list<array>}
      */
     public static function page(
         Member $viewer,
@@ -43,6 +44,7 @@ final class GroupPageSerializer
         bool $canManage,
         bool $canJoin,
         bool $canLeave,
+        array $leavingAiAccounts,
         Collection $members,
         ?Collection $recentTopics,
         bool $canPostTopic,
@@ -64,6 +66,7 @@ final class GroupPageSerializer
             'canManage' => $canManage,
             'canJoin' => $canJoin,
             'canLeave' => $canLeave,
+            'leavingAiAccounts' => $leavingAiAccounts,
             'members' => PageSections::people($members->pluck('member')),
             'categoryGroups' => self::categoryGroups($group),
             'recentTopics' => $recentTopics === null ? null : GroupTopicSerializer::summaries($recentTopics),

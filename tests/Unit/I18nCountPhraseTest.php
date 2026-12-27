@@ -28,7 +28,7 @@ class I18nCountPhraseTest extends TestCase
         'Digit :number of :count' => null,
         'Exported the member list (members: :count)' => null,
         'Change (members: :count)' => null,
-        'Changed, and told in their notifications (members: :count).' => null,
+        'Changed (members: :count)' => null,
         'Edited what members entered (members: :count)' => null,
         'Sent invitations (addresses: :count)' => null,
         'Revoked registration links (links: :count)' => null,

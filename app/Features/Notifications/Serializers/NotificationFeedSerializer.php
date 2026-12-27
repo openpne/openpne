@@ -153,7 +153,8 @@ class NotificationFeedSerializer
             EventArrangementsChangedNotification::KIND => $data['editor_id'] ?? null,
             EventParticipationNotification::KIND => EventParticipationNews::fromRow($data)->newestId(),
             // About the reader's own accounts, so the row wears the reader's own face.
-            OwnerDisclosure::NOTIFICATION, ProfileEditedByAdministratorNotification::KIND => (int) $row->notifiable_id,
+            OwnerDisclosure::NOTIFICATION => (int) $row->notifiable_id,
+            ProfileEditedByAdministratorNotification::KIND => (int) ($data['ai_account_id'] ?? $row->notifiable_id),
             default => null,
         };
     }
@@ -187,7 +188,7 @@ class NotificationFeedSerializer
             NotificationTargetType::TalkRoom => self::groupTalkRoomUrl($row, $target->id),
             NotificationTargetType::TimelinePost => self::timelineUrl($row, $target->id),
             NotificationTargetType::AiAccounts => '/member/config/ai',
-            NotificationTargetType::OwnFields => '/member/edit/profile',
+            NotificationTargetType::OwnProfileForm => '/member/edit/profile',
             null => null,
         };
     }
@@ -242,7 +243,7 @@ class NotificationFeedSerializer
     private static function contentKindOf(DatabaseNotification $row): ?string
     {
         return match (NotificationTarget::of($row)?->type) {
-            NotificationTargetType::FriendRequests, NotificationTargetType::Member, NotificationTargetType::AiAccounts, NotificationTargetType::OwnFields => 'member',
+            NotificationTargetType::FriendRequests, NotificationTargetType::Member, NotificationTargetType::AiAccounts, NotificationTargetType::OwnProfileForm => 'member',
             NotificationTargetType::DirectMessage => 'directMessage',
             NotificationTargetType::Diary => 'diary',
             NotificationTargetType::Topic => 'topic',
@@ -277,7 +278,7 @@ class NotificationFeedSerializer
         }
 
         if (($data['kind'] ?? null) === ProfileEditedByAdministratorNotification::KIND) {
-            return NotificationKindLabel::profileEdited(array_map(intval(...), (array) ($data['profile_ids'] ?? [])));
+            return NotificationKindLabel::profileEdited($data, MemberDisplayName::of($actors->get(self::actorId($row))));
         }
 
         if (($data['kind'] ?? null) === EventParticipationNotification::KIND) {

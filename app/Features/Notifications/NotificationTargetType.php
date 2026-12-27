@@ -18,5 +18,5 @@ enum NotificationTargetType
     case TalkRoom;
     case TimelinePost;
     case AiAccounts;
-    case OwnFields;
+    case OwnProfileForm;
 }

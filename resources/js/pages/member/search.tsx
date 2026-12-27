@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
+import { FoundIn } from '@/components/found-in';
 import { Pagination, type PaginationMeta } from '@/components/pagination';
 import { SearchSubmitButton } from '@/components/search-submit-button';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { List, ListRow, Panel, stretchedLink } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import type { SearchKind } from '@/lib/member-chrome';
 import { useSearchDraft } from '@/lib/search-draft';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
@@ -22,11 +24,13 @@ interface SearchProps extends PageProps {
     members: { data: MemberRow[]; meta: PaginationMeta };
     criteria: SearchCriteria;
     showAge: boolean;
+    /** The tabs that hold the name asked for, where no member was found. */
+    foundIn: SearchKind[];
 }
 
 export default function MemberSearch() {
     const t = useT();
-    const { profiles, members, criteria, showAge } = usePage<SearchProps>().props;
+    const { profiles, members, criteria, showAge, foundIn } = usePage<SearchProps>().props;
 
     const [name, setName] = useState(criteria.name ?? '');
     useSearchDraft(name);
@@ -181,6 +185,7 @@ export default function MemberSearch() {
                         </List>
                     )}
                 </Panel>
+                <FoundIn kinds={foundIn} keyword={criteria.name ?? ''} />
                 {members.data.length > 0 && <Pagination meta={members.meta} />}
             </section>
         </>

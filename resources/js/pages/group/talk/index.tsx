@@ -40,6 +40,7 @@ import { TalkComposer } from './composer';
 import { ChooseBar } from './keep/choose-bar';
 import { asOfNow, hand, HttpFailed, keepable, keepFor, letGo } from './keep/kept';
 import { TalkMessageRow } from './message-row';
+import { OpenDayButton } from './open-day';
 import { TalkMessageSheet } from './message-sheet';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { FirstUseHint } from '@/components/row/first-use-hint';
@@ -54,8 +55,8 @@ import type { ReactionOption } from '@/lib/reactions/types';
 interface TalkProps extends PageProps {
     group: CommunitySummary;
     page: TalkPage;
-    /** The message a `?m=` link opened on; `page` is the slice it sits in. */
-    anchor: { messageId: number } | null;
+    /** The message a `?m=` link, or the `day` of a `?day=` one, opened on; `page` is the slice it sits in. */
+    anchor: { messageId: number; day: string | null } | null;
     canPost: boolean;
     canAddToCalendar: boolean;
     canPostTopic: boolean;
@@ -227,6 +228,29 @@ export default function GroupTalkIndex() {
     if (replyTo !== null && replyToNow !== undefined && replyToNow !== replyTo.message) {
         setReplyTo({ ...replyTo, message: replyToNow });
     }
+
+    // The day last asked for and where it opened, for a day on which nothing was said.
+    const [openedDay, setOpenedDay] = useState(() => (anchor?.day == null ? null : { day: anchor.day, id: anchor.messageId }));
+    const openDay = async (day: string) => {
+        const id = await position.jumpToDay(day);
+        if (id !== null) {
+            setOpenedDay({ day, id });
+        }
+
+        return id !== null;
+    };
+    const silentDay = (at: number): string | null => {
+        if (openedDay === null || openedDay.id !== messages[at]!.id || days[at] === openedDay.day) {
+            return null;
+        }
+        const day = date.civilDate(openedDay.day, true);
+        if (days[at]! > openedDay.day) {
+            return t('Nothing was said on :day. This is what came next.', { day });
+        }
+
+        // Until something newer comes.
+        return atLatest && at === messages.length - 1 ? t('Nothing was said on :day or since. This is the newest message.', { day }) : null;
+    };
 
     const jumpToReply = (parent: { id: number; cursor: string }) => {
         if (!position.jumpToRow(parent.id)) {
@@ -468,6 +492,7 @@ export default function GroupTalkIndex() {
                 two cannot end on different lines (components/card.tsx). */}
             <PostHere value={canPost ? postHere : null}>
                 <Panel flush variant="bleed" className="mb-0 lg:mb-4">
+                    {(stream.hasOlder || openedDay !== null || !atLatest) && <OpenDayButton onOpen={openDay} />}
                     {stream.hasOlder && (
                         <Button variant="row" size="row" edge="bottom" loading={stream.loadingOlder} onClick={position.loadOlder}>
                             {t('Load older messages')}
@@ -496,10 +521,12 @@ export default function GroupTalkIndex() {
                                 const above = separatorsAbove({ opensDay, isUnreadBoundary: message.id === dividerId });
                                 // Whatever stands above the row holds its run open (message-grouping):
                                 // the row says again who is speaking.
-                                const restartsHere = above.length > 0;
+                                const silent = silentDay(index);
+                                const restartsHere = above.length > 0 || silent !== null;
 
                                 return (
                                 <Fragment key={message.id}>
+                                    {silent !== null && <li className="px-4 py-4 text-center text-sm text-muted-foreground sm:px-5">{silent}</li>}
                                     <ChatSeparators above={above} at={message.createdAt}>
                                         {digestAt === 'divider' && unreadDigest !== undefined && (
                                             // No jump here: the reader is already standing on the

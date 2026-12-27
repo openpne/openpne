@@ -164,11 +164,15 @@ final class ContentList extends AdminList
             );
         }
         if (in_array($this->kind, [ContentKind::Diaries, ContentKind::Timeline], true)) {
+            $timeline = $this->kind === ContentKind::Timeline;
+            $tiers = array_filter(Visibility::cases(), static fn (Visibility $case): bool => ! $timeline || $case !== Visibility::Open);
             $filters[] = ListFilter::choice(
                 'visibility',
                 __('Visibility'),
-                array_column(array_map(static fn (Visibility $case): array => [$case->value, __($case->label())], Visibility::cases()), 1, 0),
-                fn (Builder $query, string $value) => $query->where('visibility', $value),
+                array_column(array_map(static fn (Visibility $case): array => [$case->value, __($case->label())], $tiers), 1, 0),
+                fn (Builder $query, string $value) => $timeline && (int) $value === Visibility::Members->value
+                    ? $query->where('visibility', '<=', $value) // TimelinePost::audience()
+                    : $query->where('visibility', $value),
             );
         }
 
@@ -194,7 +198,11 @@ final class ContentList extends AdminList
                 'name' => self::name($parent),
                 'url' => ContentScreen::urlFor($this->kind->parent(), [self::ID_FILTER => $parent->getKey()]),
             ],
-            'visibility' => $record instanceof Diary || $this->kind === ContentKind::Timeline ? __($record->visibility->label()) : null,
+            'visibility' => match (true) {
+                $record instanceof Diary => __($record->visibility->label()),
+                $this->kind === ContentKind::Timeline => __($record->audience()->label()),
+                default => null,
+            },
             'openDate' => $record instanceof GroupEvent ? $record->open_date?->format('Y-m-d') : null,
             'comments' => $this->hanging($record, 'comments_count', match ($this->kind) {
                 ContentKind::Diaries => ContentKind::DiaryComments,

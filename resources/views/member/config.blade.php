@@ -1,6 +1,7 @@
 @extends('layouts.classic')
 
 @use('App\Features\GroupTalk\TalkNotifyLevel')
+@use('App\Support\LookBackPosts')
 @use('App\Support\Surface')
 @use('App\Features\Member\MemberConfigCategory')
 @use('App\Support\LocalizedDate')
@@ -148,6 +149,24 @@
                     </div>
                 </form>
             </x-classic.parts>
+            {{-- The review is a page of Modern alone, which holds what is written on Classic too. --}}
+            @if ($lookBack !== null)
+            <x-classic.parts id="lookBackForm" name="form" :title="__('Your posts in the year in review')">
+                <form method="POST" action="{{ route('member.config.look_back') }}">
+                    @csrf
+                    <p>{{ __('At the end of the year, posts and talk of each month are gathered on one page. Only what every member can already see is used.') }}</p>
+                    @foreach (LookBackPosts::cases() as $option)
+                        <p><label><input type="radio" name="look_back" value="{{ $option->value }}" @checked($lookBack === $option)> {{ __($option->label()) }}</label></p>
+                    @endforeach
+                    @error('look_back')<p class="error">{{ $message }}</p>@enderror
+                    <div class="operation">
+                        <ul class="moreInfo button">
+                            <li><input type="submit" class="input_submit" value="{{ __('Save') }}"></li>
+                        </ul>
+                    </div>
+                </form>
+            </x-classic.parts>
+            @endif
             @break
 
         @case(MemberConfigCategory::Notification)

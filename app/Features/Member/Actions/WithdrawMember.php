@@ -417,6 +417,8 @@ class WithdrawMember
 
                 $successor = GroupMember::query()
                     ->where('group_id', $group->getKey())
+                    // A person before an AI account, which nobody can sign in to and hand the group over from.
+                    ->orderBy(Member::query()->selectRaw('owner_member_id is not null')->whereColumn('members.id', 'group_members.member_id'))
                     ->orderBy('id') // longest-tenured remaining member
                     ->firstOrFail();
 

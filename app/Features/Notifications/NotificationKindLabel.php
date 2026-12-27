@@ -7,11 +7,12 @@ namespace App\Features\Notifications;
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\GroupEvent\EventArrangementChange;
 use App\Features\GroupEvent\Notifications\EventParticipationNews;
-use App\Models\Profile;
+use App\Features\Profile\AdministratorEdits;
 use App\Notifications\CommentReason;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventPlaceGivenNotification;
 use App\Support\LocalizedDate;
+use Illuminate\Support\Str;
 
 /**
  * Resolved server-side so both surfaces print one sentence from one source; an unknown kind still gets a
@@ -60,7 +61,9 @@ final class NotificationKindLabel
             'group_topic_posted' => __(':name posted a new %topic%.', ['name' => $name]),
             'group_event_posted' => __(':name posted a new event.', ['name' => $name]),
             EventPlaceGivenNotification::KIND => __('A place opened in an event you waited for, and you are taking part now.'),
-            'group_talk_mention' => __(':name mentioned you in a %community% talk message.', ['name' => $name]),
+            'group_talk_mention' => $cause === CommentReason::Reply
+                ? __(':name replied to your message in %community% talk.', ['name' => $name])
+                : __(':name mentioned you in a %community% talk message.', ['name' => $name]),
             'group_talk_new_message' => __(':name posted in %community% talk.', ['name' => $name]),
             'timeline_mentioned' => __(':name mentioned you in a %activity% post.', ['name' => $name]),
             'timeline_posted' => __(':name posted to the %activity%.', ['name' => $name]),
@@ -93,7 +96,9 @@ final class NotificationKindLabel
             'group_topic_posted' => __(':name posted a new %topic% in :group.', $names),
             'group_event_posted' => __(':name posted a new event in :group.', $names),
             EventPlaceGivenNotification::KIND => __('A place opened in an event you waited for in :group, and you are taking part now.', $names),
-            'group_talk_mention' => __(':name mentioned you in the talk of :group.', $names),
+            'group_talk_mention' => $cause === CommentReason::Reply
+                ? __(':name replied to your message in the talk of :group.', $names)
+                : __(':name mentioned you in the talk of :group.', $names),
             'group_talk_new_message' => __(':name posted in the talk of :group.', $names),
             default => null,
         };
@@ -152,15 +157,18 @@ final class NotificationKindLabel
         return __('From :date, your name is shown as the owner on your AI accounts\' profiles.', ['date' => LocalizedDate::date(OwnerDisclosure::day($shownFrom))]);
     }
 
-    /** @param  list<int>  $profileIds */
-    public static function profileEdited(array $profileIds): string
+    /**
+     * Names no administrator: it is the site's act.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function profileEdited(array $data, ?string $account): string
     {
-        $names = Profile::query()->with('translations')->whereKey($profileIds)->orderBy('sort_order')->get()
-            ->map(static fn (Profile $profile): string => $profile->getCaption(Profile::translationLang()));
+        $items = Str::limit(AdministratorEdits::names($data), 100, '…');
 
-        return $names->isEmpty()
-            ? __('An administrator changed your profile.')
-            : __('An administrator changed your profile: :items', ['items' => $names->implode(__(', '))]);
+        return ($data['ai_account_id'] ?? null) === null
+            ? __('An administrator changed your profile: :items', ['items' => $items])
+            : __('An administrator changed the profile of your AI account :name: :items', ['name' => $account ?? __('%Withdrawn_member%'), 'items' => $items]);
     }
 
     /** A hidden reactor (a block between the two) leaves a sentence without a name. */

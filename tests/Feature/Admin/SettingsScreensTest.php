@@ -155,8 +155,7 @@ class SettingsScreensTest extends TestCase
         app(SnsSettingService::class)->clearCache();
 
         $this->assertSame(['registration_mode' => 'invite', 'captcha_enabled' => true], $this->values('registration-settings'));
-        $this->assertSame(['allow_web_public_age' => false, 'profile_visibility_policy' => 'members'], $this->values('member-privacy-settings'));
-        $this->assertFalse($this->values('timeline-settings')['timeline_allow_web_public']);
+        $this->assertSame(['allow_web_public_age' => false, 'profile_visibility_policy' => 'members', 'administrators_edit_members' => false], $this->values('member-privacy-settings'));
         $this->assertFalse($this->values('link-card-settings')['link_card_enabled']);
         $this->assertSame(['ai_accounts_enabled' => false, 'ai_account_limit' => 3], $this->values('ai-settings'));
     }

@@ -69,7 +69,7 @@ final class NotificationTarget
             'timeline_mentioned', 'timeline_posted', 'timeline_replied' => self::at(NotificationTargetType::TimelinePost, $data['post_id'] ?? null),
             ReactionReceivedNotification::KIND => self::reacted($data),
             OwnerDisclosure::NOTIFICATION => self::aiAccounts(),
-            ProfileEditedByAdministratorNotification::KIND => new self(NotificationTargetType::OwnFields, 0),
+            ProfileEditedByAdministratorNotification::KIND => ($data['ai_account_id'] ?? null) === null ? new self(NotificationTargetType::OwnProfileForm, 0) : self::aiAccounts(),
             default => null,
         };
     }
@@ -160,8 +160,8 @@ final class NotificationTarget
             NotificationTargetType::TalkMessage => [GroupTalkMentionedNotification::class],
             NotificationTargetType::TalkRoom => [GroupTalkMessagePostedNotification::class],
             NotificationTargetType::TimelinePost => [TimelineMentionedNotification::class, TimelinePostedNotification::class, TimelineReactedNotification::class, TimelineRepliedNotification::class],
-            NotificationTargetType::AiAccounts => [OwnerDisclosure::NOTIFICATION],
-            NotificationTargetType::OwnFields => [ProfileEditedByAdministratorNotification::class],
+            NotificationTargetType::AiAccounts => [OwnerDisclosure::NOTIFICATION, ProfileEditedByAdministratorNotification::class],
+            NotificationTargetType::OwnProfileForm => [ProfileEditedByAdministratorNotification::class],
         };
     }
 

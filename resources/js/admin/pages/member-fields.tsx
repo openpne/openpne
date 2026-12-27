@@ -1,4 +1,6 @@
 import { ItemForm, useItemForm, type ItemFormProps } from '@/admin/components/item-form';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import { ProfileFieldInput } from '@/pages/member/profile-field-input';
@@ -9,8 +11,9 @@ type Values = Record<string, string | string[]>;
 /** App\Admin\Members\MemberFieldsForm::props() */
 interface Props extends ItemFormProps<Values> {
     fields: ProfileFormField[];
+    /** Who sees each item, by its id. */
     audiences: Record<number, string>;
-    member: { id: number; name: string; email: string | null };
+    member: { id: number; email: string | null };
 }
 
 export default function MemberFieldsPage(props: Props) {
@@ -20,19 +23,18 @@ export default function MemberFieldsPage(props: Props) {
 
     return (
         <ItemForm page={props} form={form}>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm break-words text-muted-foreground">
                 ID: {member.id}
                 {member.email !== null && ` / ${member.email}`}
             </p>
             <Panel>
                 <div className="space-y-6">
                     <p className="text-sm text-muted-foreground">
-                        {props.fields.length === 0
-                            ? t('No items may be edited by administrators.')
-                            : t('Only the items that administrators may edit are here. Who sees each one stays as :name chose, and :name is told of a change.', {
-                                  name: member.name,
-                              })}
+                        {t('Who sees each item stays as the member chose. The member is told in their notifications which items were changed.')}
                     </p>
+                    <Field label={t('%nickname%')} error={form.errors.name} required>
+                        <Input maxLength={255} autoComplete="off" {...form.field('name')} />
+                    </Field>
                     {props.fields.map((field) => (
                         <ProfileFieldInput
                             key={field.id}

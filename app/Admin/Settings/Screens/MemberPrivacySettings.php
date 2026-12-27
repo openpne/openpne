@@ -36,6 +36,10 @@ final class MemberPrivacySettings extends SettingsScreen
                 ))
                     ->help(__('A member\'s own choice is kept while the site decides for everyone, and applies again once members may choose.')),
             ),
+            SettingSection::of(
+                SettingField::toggle(SnsSettingKey::AdministratorsEditMembers)
+                    ->help(__('From the member list: the %nickname% and the profile items, but never the email address or the password. The forms where members enter them say so, and a member is told in their notifications each time.')),
+            ),
         ];
     }
 }

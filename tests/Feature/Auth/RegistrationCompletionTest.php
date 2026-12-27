@@ -8,6 +8,7 @@ use App\Models\Member;
 use App\Models\Profile;
 use App\Models\RegistrationToken;
 use App\Services\TermService;
+use App\Support\SnsSettingKey;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -68,6 +69,18 @@ class RegistrationCompletionTest extends TestCase
                 ->component('auth/register-complete')
                 ->where('email', 'newcomer@example.com')
                 ->where('token', $token));
+    }
+
+    public function test_the_form_says_that_administrators_may_change_what_is_entered_while_they_may(): void
+    {
+        $token = $this->issueToken('newcomer@example.com');
+        $this->get("/register/{$token}")->assertDontSee('You are told in your notifications when they do.');
+
+        $this->setSnsSetting(SnsSettingKey::AdministratorsEditMembers, true);
+        $this->get("/register/{$token}")->assertSee('You are told in your notifications when they do.');
+
+        config()->set('openpne.surface_mode', 'modern_default');
+        $this->get("/register/{$token}")->assertInertia(fn (AssertableInertia $page) => $page->where('administratorsEdit', true)->etc());
     }
 
     public function test_the_password_is_hashed_before_the_transaction_opens(): void

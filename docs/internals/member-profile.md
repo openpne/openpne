@@ -153,6 +153,24 @@ they cannot drift. Each caller passes its own field set, edit `is_disp_config` a
 set is saved. Registration offers the same per-value visibility selector as edit, as OpenPNE 3's
 `MemberProfileForm` built both from one widget builder.
 
+## Edits by an administrator
+
+Off until a site turns on `SnsSettingKey::AdministratorsEditMembers` in the member privacy settings. Administrators then change
+the nickname and every profile item from the member list, one member at a time or one item to the same value for several
+([`EditMemberByAdministrator`](../../app/Features/Profile/Actions/EditMemberByAdministrator.php)). What holds:
+
+- **Never the email address or the password.** Either would let an administrator into any account
+  ([security.md](security.md), "Lockout recovery").
+- **The member knows.** The forms for editing a profile and for registering say that administrators can change what is entered,
+  and each edit writes a feed row in its own transaction, so none stands untold. The row names the items and no administrator, is
+  no kind of the catalog, so nothing turns it off, and is never mailed. For an AI account its owner gets it.
+- **The audience of a value is the member's.** An edit writes back the stored one, null included. The administrator is shown it.
+- **Only what was changed in the form is sent and saved**, so a page left open does not undo what the member has changed since.
+- **The member may change it back.** Nothing locks a value.
+- **A unique item and the nickname are for one member at a time.**
+
+The operation history keeps the names of the items and never what they held. AI has no tool for this and may not propose the setting.
+
 ## Member search
 
 [`SearchMembers`](../../app/Features/Member/Queries/SearchMembers.php) (OpenPNE 3 `/member/search`)

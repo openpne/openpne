@@ -92,6 +92,30 @@ test('a jump lands once the window it asked for is drawn: on the unread line, or
     expect(result.current.highlightId).toBe(3);
 });
 
+test('a day opens on the message its read names, and on none where it brought nothing', async () => {
+    const openDay = vi.fn(async (_day: string, onMessage: (id: number) => void) => {
+        onMessage(3);
+
+        return true;
+    });
+    const { result, rerender } = position(stream({ openDay }));
+    leaveTheFoot();
+
+    let opened: number | null = null;
+    await act(async () => {
+        opened = await result.current.jumpToDay('2027-06-12');
+    });
+    rerender({ on: stream({ openDay, generation: 1, window: { kind: 'history' } }) });
+    expect([opened, result.current.highlightId]).toEqual([3, 3]);
+    expect(scrolled).toHaveBeenLastCalledWith('3', { block: 'center' });
+
+    rerender({ on: stream({ openDay: vi.fn(async () => false), generation: 1 }) });
+    await act(async () => {
+        opened = await result.current.jumpToDay('2027-06-12');
+    });
+    expect(opened).toBeNull();
+});
+
 test('a jump whose read brought nothing back is given up, so a later window moves nobody', async () => {
     const { result, rerender } = position(stream({ openContext: vi.fn(async () => false) }));
     leaveTheFoot();

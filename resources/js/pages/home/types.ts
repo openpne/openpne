@@ -114,6 +114,8 @@ export interface IssuePageProps extends PageProps {
     blocks?: HomeBlock[];
     /** The front page's alone, and null there on a day with none; not part of the issue. */
     birthdays?: TodaysBirthdays | null;
+    /** The same: null outside the days around New Year. */
+    yearReview?: YearReviewInvitation | null;
     /** Null unless this page is the one `/` serves; a past day's page sends null too. */
     notice: SiteNoticeBody | null;
     /** A past day's page alone: the issues of its month, for the band's calendar. */
@@ -175,4 +177,49 @@ export interface IssuesPageProps extends PageProps {
     days: DaySummary[];
     /** Every month that holds an issue, with how many: what exists, not what this reader may see. */
     months: IssueMonth[];
+}
+
+/** The way in to the review of a year, on the front page. */
+export interface YearReviewInvitation {
+    year: number;
+    href: string;
+    /** At most one of a month, in the order of the year. */
+    images: GridImage[];
+}
+
+/** What a message of talk is read with: the one it answers, `before` it, or what was said to it. */
+export interface TalkLine {
+    id: number;
+    author: MemberRef;
+    text: string;
+    before: boolean;
+}
+
+export interface YearStory extends Omit<IssueStory, 'kind'> {
+    kind: IssueStory['kind'] | 'talk';
+    /** A message of talk alone has these three. */
+    images?: GridImage[];
+    lines?: TalkLine[];
+    /** Pictures and no words: the headline only names the link. */
+    wordless?: boolean;
+    /** The day it is told under, `Y-m-d`: an event's is the day it was held. */
+    day: string;
+    /** The story's kind as the server names it. */
+    source: string;
+    /** The one of its month that is drawn large. */
+    leads: boolean;
+    mayOmit: boolean;
+    /** Taken off the page; sent only to who may put it back. */
+    omitted: boolean;
+}
+
+export interface YearPageProps extends PageProps {
+    year: number;
+    /** The month the address asks for. */
+    month: number | null;
+    canPostToTimeline: boolean;
+    /** Of what every member may read, whoever asks. */
+    counts: { diaries: number; events: number; talk: number; newMembers: number; newGroups: number };
+    /** January first; a month with nothing is not there. */
+    months: { month: number; stories: YearStory[] }[];
 }

@@ -4,82 +4,94 @@ declare(strict_types=1);
 
 namespace App\Admin\Members;
 
-use App\Features\Profile\Actions\EditMemberFields;
+use App\Features\Member\MemberNameRules;
+use App\Features\Profile\Actions\EditMemberByAdministrator;
 use App\Features\Profile\Data\EditableField;
+use App\Features\Profile\Data\ProfileFieldValue;
 use App\Features\Profile\ProfileFieldRules;
 use App\Features\Profile\Queries\EditProfileFields;
 use App\Features\Profile\Serializers\ProfileFormSerializer;
 use App\Models\Member;
 use App\Models\Profile;
-use App\Support\Visibility;
 
-/** The items of the member profile an administrator may edit, for one member or for several at once. */
+/** What a member entered, as an administrator edits it: for one member, or one item for several at once. */
 final class MemberFieldsForm
 {
-    /** @return array<string, mixed> */
+    /**
+     * @param  string  $query  of the list the page was opened from, to go back to it as it was
+     * @return array<string, mixed> what resources/js/admin/components/item-form.tsx takes, and the items
+     */
     public static function props(Member $member, string $query): array
     {
-        $fields = app(EditProfileFields::class)->of($member, EditMemberFields::open());
-        $lang = Profile::translationLang();
-        $audience = $fields->mapWithKeys(static fn (EditableField $field): array => [$field->profile->getKey() => __(self::audienceOf($field)->label())]);
+        $fields = app(EditProfileFields::class)->of($member, EditMemberByAdministrator::items());
+        $stored = $member->memberProfiles()->orderBy('id')->get()->groupBy('profile_id');
+        $suffix = $query === '' ? '' : '?'.$query;
 
         return [
             'title' => __('Edit what :name entered', ['name' => $member->name]),
-            'url' => MemberListScreen::getUrl().'/'.$member->getKey().'/edit',
+            'url' => MemberListScreen::getUrl(),
             'note' => null,
             'links' => [],
-            'list' => ['label' => MemberListScreen::getNavigationLabel(), 'url' => MemberListScreen::getUrl().($query === '' ? '' : '?'.$query)],
-            'saveUrl' => MemberListScreen::getUrl().'/'.$member->getKey().'/fields'.($query === '' ? '' : '?'.$query),
+            'list' => ['label' => MemberListScreen::getNavigationLabel(), 'url' => MemberListScreen::getUrl().$suffix],
+            'saveUrl' => MemberListScreen::getUrl().'/'.$member->getKey().'/fields'.$suffix,
             'isNew' => false,
             'itemName' => $member->name,
             'deletable' => false,
             'deleteNote' => null,
-            'values' => (object) $fields->mapWithKeys(static fn (EditableField $field): array => [
-                'field_'.$field->profile->getKey() => is_array($field->value) ? array_map(strval(...), $field->value) : $field->value,
+            'values' => ['name' => $member->name, ...$fields->mapWithKeys(static fn (EditableField $field): array => [
+                self::key($field->profile) => is_array($field->value) ? array_map(strval(...), $field->value) : $field->value,
+            ])->all()],
+            'fields' => ProfileFormSerializer::fields($fields, Profile::translationLang()),
+            'audiences' => (object) $fields->mapWithKeys(static fn (EditableField $field): array => [
+                $field->profile->getKey() => __(($stored->has($field->profile->getKey())
+                    ? (new ProfileFieldValue($field->profile, $stored->get($field->profile->getKey())))->visibility()
+                    : $field->profile->default_visibility)->label()),
             ])->all(),
-            'fields' => ProfileFormSerializer::fields($fields, $lang),
-            'audiences' => (object) $audience->all(),
-            'member' => ['id' => (int) $member->getKey(), 'name' => $member->name, 'email' => $member->email],
+            'member' => ['id' => (int) $member->getKey(), 'email' => $member->email],
         ];
     }
 
-    /** @return list<array<string, mixed>> those one value can be given to several members in, as an empty form */
+    /** @return list<array<string, mixed>> the items several members can be given the same value in, as an empty form */
     public static function forSeveral(): array
     {
-        $fields = EditMemberFields::open()->where('is_unique', false)->get()->map(static fn (Profile $profile): EditableField => new EditableField(
-            $profile,
-            $profile->form_type === 'checkbox' ? [] : '',
-            $profile->default_visibility,
-        ));
-
-        return ProfileFormSerializer::fields($fields, Profile::translationLang());
+        return ProfileFormSerializer::fields(
+            EditMemberByAdministrator::items()->where('is_unique', false)->get()->map(static fn (Profile $profile): EditableField => new EditableField(
+                $profile,
+                $profile->form_type === 'checkbox' ? [] : '',
+                $profile->default_visibility,
+            )),
+            Profile::translationLang(),
+        );
     }
 
     /**
-     * @param  array<array-key, mixed>  $sent  `field_{id}` by item
-     * @return array{array<int, mixed>, array<string, mixed>, array<string, string>} the values, their rules and their names
+     * @param  array<array-key, mixed>  $sent  what was changed in the form alone
+     * @param  Member|null  $member  null for several, whose items hold nothing that must be unique
+     * @return array{array<int, mixed>, array<string, mixed>, array<string, string>} the values by item, the rules and the names of what was sent
      */
     public static function read(array $sent, ?Member $member): array
     {
-        $rules = app(ProfileFieldRules::class);
-        $values = $all = $names = [];
-        foreach (EditMemberFields::open()->get() as $profile) {
-            $key = 'field_'.$profile->getKey();
+        $values = [];
+        $rules = $member === null ? [] : ['name' => ['sometimes', ...MemberNameRules::rules()]];
+        $names = MemberNameRules::nicknameAttribute();
+        $items = EditMemberByAdministrator::items()->when($member === null, fn ($query) => $query->where('is_unique', false));
+        foreach ($items->get() as $profile) {
+            $key = self::key($profile);
             if (! array_key_exists($key, $sent)) {
                 continue;
             }
             $values[(int) $profile->getKey()] = $sent[$key];
-            foreach ($rules->forValue($profile, $member === null ? null : (int) $member->getKey()) as $name => $of) {
-                $all[str_replace('profile.'.$profile->getKey(), $key, $name)] = $of;
+            foreach (app(ProfileFieldRules::class)->forValue($profile, $member === null ? null : (int) $member->getKey()) as $name => $rule) {
+                $rules[$key.substr($name, strlen('profile.'.$profile->getKey()))] = $rule;
             }
             $names[$key] = $names[$key.'.*'] = $profile->getCaption(Profile::translationLang());
         }
 
-        return [$values, $all, $names];
+        return [$values, $rules, $names];
     }
 
-    private static function audienceOf(EditableField $field): Visibility
+    private static function key(Profile $profile): string
     {
-        return $field->profile->is_edit_public_flag ? $field->visibility : $field->profile->default_visibility;
+        return 'field_'.$profile->getKey();
     }
 }

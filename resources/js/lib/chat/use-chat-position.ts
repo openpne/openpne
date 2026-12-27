@@ -222,13 +222,14 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
 
     // The move is claimed before the read, since what it lands on may be committed before the read
     // resolves; a read that brings nothing back gives it up again, if it is still the one asked for.
-    const move = (asked: Move, read: () => Promise<boolean>) => {
+    const move = async (asked: Move, read: () => Promise<boolean>): Promise<boolean> => {
         goTo.current = asked;
-        void read().then((moved) => {
-            if (!moved && goTo.current === asked) {
-                goTo.current = null;
-            }
-        });
+        const moved = await read();
+        if (!moved && goTo.current === asked) {
+            goTo.current = null;
+        }
+
+        return moved;
     };
 
     return {
@@ -252,7 +253,18 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
         },
         /** To the unread line, or to one message, in the window the cursor opens. */
         jumpToContext: (cursor: string, id?: number) => {
-            move(id === undefined ? { target: 'unread', from: generation } : { target: 'row', id, from: generation }, () => stream.openContext(cursor));
+            void move(id === undefined ? { target: 'unread', from: generation } : { target: 'row', id, from: generation }, () => stream.openContext(cursor));
+        },
+        /** To what was said on a day; answers with the message it opened on, or null when it did not come to it. */
+        jumpToDay: async (day: string): Promise<number | null> => {
+            const asked = { target: 'row' as const, id: 0, from: generation };
+            const moved = await move(asked, () =>
+                stream.openDay(day, (id) => {
+                    asked.id = id;
+                }),
+            );
+
+            return moved ? asked.id : null;
         },
         /** False when the message is not among the loaded ones. */
         jumpToRow: (id: number): boolean => {
@@ -276,7 +288,7 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
                 return;
             }
 
-            move({ target: 'bottom', from: generation }, stream.returnToLatest);
+            void move({ target: 'bottom', from: generation }, stream.returnToLatest);
         },
     };
 }

@@ -6,6 +6,14 @@ reply always attaches to the thread root (a permalink to a reply re-centers ther
 its parent's `visibility` so a thread is gated as one audience. The feeds
 ([`app/Features/Timeline/Queries`](../../app/Features/Timeline/Queries)) list top-level rows only.
 
+## Who may read one
+
+A post is for all members, the author's friends or the author alone. Unlike OpenPNE 3 with
+`op_activity_is_open`, no post is open to the web: every timeline page asks for a login. A row that
+OpenPNE 3 or an earlier release stored as `Visibility::Open` keeps that value and reads as one for all
+members ([`TimelinePost::audience()`](../../app/Models/TimelinePost.php)); a guest gets neither the
+post nor its picture.
+
 ## A mention is a range, not text
 
 A member chosen in the compose form's mention picker becomes a `timeline_post_mentions` row: the
@@ -211,9 +219,7 @@ included, before the title goes in, so `%Diary%` in a title stays text. OpenPNE 
 title render through the upgrade's `EmojiMap`, the one table for them, which is why runtime code
 reaches into `App\Upgrade` here. Hashtags in the line are parsed like any other body.
 
-Audience: a diary's line copies the diary's visibility, except that Open falls to Members while
-`TimelineAllowWebPublic` is off (OpenPNE 3 did the same with `op_activity_is_open`); a line stored
-Open stays Open if the diary's own web-public switch is turned off later, as in OpenPNE 3. A topic or
+Audience: a diary's line copies the diary's visibility, except that Open falls to Members. A topic or
 event in a group anyone may read is announced to Members; a members-only group gets no line at
 all, where OpenPNE 3 wrote one only its author could read. `NotifyTimelinePosted` skips an
 announcement: a diary's own notification already reaches the same audience, and a topic's or

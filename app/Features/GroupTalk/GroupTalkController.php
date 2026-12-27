@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupTalk;
 
+use App\Casts\CivilDate;
 use App\Features\Group\GroupMembership;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
@@ -75,7 +76,7 @@ class GroupTalkController extends Controller
 
         return $this->respondWith($request, 'group', [
             SurfaceResolver::CLASSIC => fn (): View => $this->classicScreen($request, $group, $viewer, $permissions, $anchor, $query, $reactions, $replies, $linkCards, $markRead, $friendReactors),
-            SurfaceResolver::MODERN => fn (): InertiaResponse => $this->modernScreen($group, $viewer, $permissions, $anchor, $query, $unread, $reactions, $digest, $replies, $linkCards),
+            SurfaceResolver::MODERN => fn (): InertiaResponse => $this->modernScreen($group, $viewer, $permissions, $anchor, $anchor === null ? CivilDate::named($request->query('day')) : null, $query, $unread, $reactions, $digest, $replies, $linkCards),
         ]);
     }
 
@@ -128,9 +129,10 @@ class GroupTalkController extends Controller
         ]);
     }
 
-    private function modernScreen(Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards): InertiaResponse
+    private function modernScreen(Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, ?string $day, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards): InertiaResponse
     {
         $reactionsVersion = TalkReactionVersion::of($group);
+        $anchor ??= $day === null ? null : $query->firstFrom($group, $day);
         $page = $anchor === null ? $query->latest($group) : $query->around($group, GroupTalkCursor::of($anchor));
         // Talk has no detail page, so its reads are where a card is asked for, and only for the rows
         // they render (docs/internals/link-cards.md, "The conversation page is talk's detail page").
@@ -140,7 +142,7 @@ class GroupTalkController extends Controller
         $props = [
             'group' => GroupSerializer::summary($group),
             'page' => GroupMessageSerializer::page($page, $permissions, $reactions($viewer, GroupMessage::class, $page->messages->map(fn (GroupMessage $message): int => (int) $message->getKey())->all()), $replies($group, $page->messages)),
-            'anchor' => $anchor === null ? null : ['messageId' => $anchor->getKey()],
+            'anchor' => $anchor === null ? null : ['messageId' => $anchor->getKey(), 'day' => $day],
             'canPost' => $permissions->canPost,
             'canAddToCalendar' => Feature::GroupCalendar->enabled() && GroupCalendarAccess::canWrite($group, $viewer),
             'canPostTopic' => Feature::GroupTopic->enabled() && GroupTopicAccess::canPostTopic($group, $viewer),
@@ -259,12 +261,15 @@ class GroupTalkController extends Controller
         $after = GroupTalkCursor::tryParse($request->query('after'));
         $before = GroupTalkCursor::tryParse($request->query('before'));
         $only = $request->query('only');
+        $day = CivilDate::named($request->query('day'));
+        $opensOn = $day === null ? null : $query->firstFrom($group, $day);
         $reactionsAfter = $this->reactionsAfter($request->query('reactionsAfter'));
 
         $snapshot = $reactionsAfter === null ? null : TalkReactionVersion::of($group);
 
         $page = match (true) {
             is_string($only) => $query->only($group, array_map(intval(...), explode(',', $only))),
+            $opensOn !== null => $query->around($group, GroupTalkCursor::of($opensOn)),
             $context !== null => $query->around($group, $context),
             $after !== null => $query->after($group, $after),
             $before !== null => $query->before($group, $before),
@@ -276,6 +281,9 @@ class GroupTalkController extends Controller
         $permissions = GroupTalkPermissions::for($group, $viewer);
         $payload = GroupMessageSerializer::page($page, $permissions, $reactions($viewer, GroupMessage::class, $page->messages->map(fn (GroupMessage $message): int => (int) $message->getKey())->all()), $replies($group, $page->messages));
 
+        if ($opensOn !== null) {
+            $payload['opensOn'] = $opensOn->getKey();
+        }
         if ($reactionsAfter !== null) {
             $payload += $this->touched($touched($group, $reactionsAfter), $group, $permissions, $snapshot ?? 0, $reactions, $replies);
         }

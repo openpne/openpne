@@ -46,6 +46,8 @@ turns to its month, unless the member has gone on to another day or line meanwhi
 On the calendar of every group the member picks the group an entry goes to, with none chosen beforehand: a family's plan would
 otherwise go to a club unseen. A link beside the line begins an event on the open day (`?open_date=` of its form), for a plan that needs people to sign up.
 
+An entry of any week is found by the [search](search.md), which opens the calendar on its day.
+
 ## The line
 
 "1/20 16:00 Meeting" typed in one line becomes an entry
@@ -92,5 +94,7 @@ The MCP tools read and write the calendar as the member does ([mcp.md](mcp.md#th
 ## On the group's page
 
 "Coming up" names the next three in 60 days, entries and events. Of the entries under way it names only the one that
-ends first, or long ones would keep tomorrow off the list. One that repeats may stand there more than once. With nothing in those days it is there only for who may add an entry, as a way to the calendar. The list of
+ends first, or long ones would keep tomorrow off the list. One that repeats may stand there more than once. Below them
+stand, up to three, the ones of the next 14 days that come once, or once a year, where the three did not reach them: a group with
+something on every weekday would otherwise never see its one appointment. With nothing in those days it is there only for who may add an entry, as a way to the calendar. The list of
 recent events stays beside it: that one is ordered by what was last written, which is where a talk about an event is found.

@@ -51,6 +51,9 @@ class SetWaiting
                 $wait = GroupEventWait::query()->where('group_event_id', $id)->where('member_id', $member->getKey())->first();
                 // One list at a time, and at the end of another slot's.
                 if ($wait === null || $wait->group_event_slot_id !== $slot?->getKey()) {
+                    if (! $locked->accepts_waiting) {
+                        throw new GroupEventActionException($slot === null ? GroupEventActionFailure::EventAtCapacity : GroupEventActionFailure::SlotAtCapacity);
+                    }
                     $wait?->delete();
                     GroupEventWait::query()->create(['group_event_id' => $id, 'member_id' => $member->getKey(), 'group_event_slot_id' => $slot?->getKey()]);
                 }

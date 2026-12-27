@@ -145,7 +145,11 @@ final readonly class ProposedPost
     {
         $record = $this->record instanceof TimelinePost ? $this->record->parent ?? $this->record : $this->record;
 
-        return $record instanceof Diary || $record instanceof TimelinePost ? $record->visibility : null;
+        return match (true) {
+            $record instanceof Diary => $record->visibility,
+            $record instanceof TimelinePost => $record->audience(),
+            default => null,
+        };
     }
 
     /** What others wrote on it, which goes with it. */

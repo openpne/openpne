@@ -65,7 +65,7 @@ final class DiaryStoryCandidates implements StoryCandidates
      *
      * @return Builder<Diary>
      */
-    private function readableByEveryMember(): Builder
+    public function readableByEveryMember(): Builder
     {
         return Diary::query()
             ->where('diaries.visibility', '<=', Visibility::Members->value)

@@ -7,6 +7,7 @@ use App\Compat\RouteParityRegistry;
 use App\Features\Auth\Actions\CompleteRegistration;
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\Actions\IssueResult;
+use App\Features\Profile\AdministratorEdits;
 use App\Features\Profile\Queries\RegistrationFields;
 use App\Features\Profile\Serializers\ProfileFormSerializer;
 use App\Http\Controllers\Controller;
@@ -163,6 +164,7 @@ class RegistrationController extends Controller
             'token' => $token,
             'email' => $pending->email,
             'fields' => ProfileFormSerializer::fields($list, $lang),
+            'administratorsEdit' => AdministratorEdits::allowed(),
         ]);
     }
 

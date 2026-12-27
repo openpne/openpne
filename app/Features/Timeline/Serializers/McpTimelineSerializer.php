@@ -86,7 +86,7 @@ class McpTimelineSerializer
     {
         return [
             ...self::entry($post, $viewer, $reactions),
-            'visibility' => $post->visibility->slug(),
+            'visibility' => $post->audience()->slug(),
             'replyCount' => (int) $post->replies_count,
         ];
     }
@@ -145,7 +145,7 @@ class McpTimelineSerializer
     {
         return [
             ...self::entryProperties($schema),
-            'visibility' => $schema->string()->enum(array_map(fn (Visibility $tier): string => $tier->slug(), Visibility::cases()))->required(),
+            'visibility' => $schema->string()->enum(array_map(fn (Visibility $tier): string => $tier->slug(), [Visibility::Members, Visibility::Friends, Visibility::Private]))->required(),
             'replyCount' => $schema->integer()->required(),
         ];
     }

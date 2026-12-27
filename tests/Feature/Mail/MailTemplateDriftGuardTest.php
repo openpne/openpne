@@ -139,6 +139,7 @@ class MailTemplateDriftGuardTest extends TestCase
             [new NewBrowserLoginNotification(0, null, 'en'), $recipient],
             [new SecondStepFailedNotification(0, 'Chrome (Windows)', 'en'), $recipient],
             [new GroupTalkMentionedNotification($sender, $talkMessage), $recipient],
+            [GroupTalkMentionedNotification::ofReply($sender, $talkMessage), $recipient],
             [new GroupTalkMessagePostedNotification($sender, $talkMessage, ['mail']), $recipient],
             [new TimelineMentionedNotification($sender, $post), $recipient],
             [new TimelinePostedNotification($post, $sender, ['mail']), $recipient],

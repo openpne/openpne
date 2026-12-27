@@ -240,6 +240,11 @@ the rest. Class names leave out the leading `App\`.
     `.env`, the database and the logs into the image. Bring the old one back: `git show v4.0.0-alpha.5:.dockerignore > .dockerignore`.
   - **The `shadcn` command** looks for `components.json` beside `package.json`. Put it there while you use it:
     `git show v4.0.0-alpha.5:components.json > components.json`.
+- **A timeline post cannot be made open to the web any more**, as no timeline page ever opened without a login. `SnsSettingKey::TimelineAllowWebPublic`
+  (*Allow members to make activity posts public to the web*) and `TimelineVisibility::allowsWebPublic()` are gone, and `TimelineAccess::canView()` refuses a
+  guest. A post stored that way is read by all members, and `TimelinePost::audience()` says so where a site's own view printed `$post->visibility`.
+- **AI accounts leave a members-only group with their owner** (`Features\Group\SeatRemoval`). A `group/quit.blade.php` or `group/member-action.blade.php` of the site's own
+  can say so with `$leavingAiAccounts` and `$detail`, as the shipped ones do. A site's own code that ends a membership calls `SeatRemoval::of()` under the group row's lock.
 
 ## 4.0.0-alpha.5
 

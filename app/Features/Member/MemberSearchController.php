@@ -3,13 +3,16 @@
 namespace App\Features\Member;
 
 use App\Features\Auth\RegistrationMode;
+use App\Features\Diary\Queries\SearchDiaries;
 use App\Features\Member\Queries\SearchMembers;
 use App\Features\Member\Queries\VisibleSelfIntroductions;
 use App\Features\Member\Serializers\MemberSearchSerializer;
+use App\Features\Search\Queries\FoundElsewhere;
 use App\Features\Search\SearchKind;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
+use App\Support\SearchInputRejected;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,7 +23,7 @@ class MemberSearchController extends Controller
 {
     use RespondsWithSurface;
 
-    public function search(Request $request, SearchMembers $query, VisibleSelfIntroductions $selfIntroductions): View|InertiaResponse
+    public function search(Request $request, SearchMembers $query, VisibleSelfIntroductions $selfIntroductions, FoundElsewhere $elsewhere): View|InertiaResponse
     {
         $viewer = $this->viewer();
         $nameParam = $request->query('name', '');
@@ -59,6 +62,7 @@ class MemberSearchController extends Controller
                 'profiles' => MemberSearchSerializer::formFields($profiles, $lang, $birthdayName),
                 'showAge' => $showAge,
                 'searchKinds' => SearchKind::availableValues(),
+                'foundIn' => $members->total() > 0 ? [] : $this->foundIn($elsewhere, $viewer, $name),
                 'canInvite' => RegistrationMode::current()->allowsMemberInvite(),
                 // Cast to object so an empty filter set serialises as {} (a keyed map), not [].
                 'criteria' => [
@@ -70,6 +74,18 @@ class MemberSearchController extends Controller
                 ],
             ]),
         ]);
+    }
+
+    /** @return list<string> the kinds of the search; a name is not held to its limits, and one beyond them is not looked for there */
+    private function foundIn(FoundElsewhere $elsewhere, Member $viewer, string $name): array
+    {
+        try {
+            $terms = SearchDiaries::terms($name);
+        } catch (SearchInputRejected) {
+            return [];
+        }
+
+        return $terms === [] ? [] : array_column($elsewhere($viewer, $terms, SearchKind::besides(null)), 'value');
     }
 
     /** @return array<int|string, mixed> */

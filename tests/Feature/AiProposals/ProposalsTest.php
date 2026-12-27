@@ -14,6 +14,7 @@ use App\Features\AiProposals\ProposalCategory;
 use App\Features\AiProposals\ProposalLeave;
 use App\Features\AiProposals\ProposalRefused;
 use App\Features\AiProposals\ProposalState;
+use App\Features\AiProposals\ProposedPost;
 use App\Features\AiProposals\Standing;
 use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\GroupTopic\TopicReadAccess;
@@ -268,6 +269,13 @@ class ProposalsTest extends TestCase
         AiProposal::query()->whereKey($proposal->id)->update(['state' => ProposalState::Declined, 'waiting_target' => null]);
         $this->assertSame(DecisionResult::NotWaiting, $approve($stale, $this->admin, $shown));
         $this->assertSame(1, Diary::query()->count());
+    }
+
+    public function test_a_timeline_post_stored_as_open_is_shown_as_one_for_all_members(): void
+    {
+        $post = TimelinePost::factory()->create(['visibility' => Visibility::Open]);
+
+        $this->assertSame(Visibility::Members, ProposedPost::standing(PostKind::TimelinePost, $post->getKey())?->visibility());
     }
 
     public function test_an_operation_that_fails_leaves_the_proposal_waiting(): void

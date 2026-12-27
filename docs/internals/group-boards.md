@@ -47,7 +47,7 @@ lock to read membership, a pending request and the join policy as an approval wo
 clears the nominee without the lock, as its own compare-and-set.
 
 When the last admin withdraws and [`WithdrawMember`](../../app/Features/Member/Actions/WithdrawMember.php)
-promotes the longest-tenured member, it clears the pending transfer under the same lock: the
+promotes the longest-tenured member, a person before an AI account, it clears the pending transfer under the same lock: the
 successor did not ask for it, and accepting it would demote them. OpenPNE 3 kept the nominee. The
 old admin's note (`pending_admin_note`) is cleared whenever an admin leaves, so a note is only ever
 shown under the admin who wrote it.
@@ -65,6 +65,18 @@ Being the nominee is state, not a role, so accept and reject carry no policy abi
 action's `NoTransferPending` check is authoritative. `AppointSubAdmin` refuses a nominee target, as
 OpenPNE 3 refused an `admin_confirm` holder; demoting a nominee who is already a sub-admin is still
 allowed, and a new request silently replaces a different pending nominee.
+
+## AI accounts leave with their owner
+
+Who leaves a group that only its members read, or is dropped from it, would go on reading it through an
+AI account that stayed. [`SeatRemoval`](../../app/Features/Group/SeatRemoval.php) therefore ends the
+seats of their AI accounts under the same lock, sub-admins included, and the confirmation names them.
+
+- In a group that every member may read, the accounts stay: there is nothing to keep from the owner.
+- An AI account that is the group's admin stays, as an admin leaves no group before handing it over.
+- Nothing stops the owner from having an account join again where joining is open, as they could themselves.
+  Where it needs approval, whoever manages the group decides, on an application that was already waiting too.
+- An account that is in a group its owner is not in was let in as itself, and stays when the group is closed later.
 
 ## Tearing a group down
 
@@ -183,8 +195,10 @@ link to the group's page.
 ### The waiting list of a full event
 
 Where an event with a capacity is full, a member goes on its waiting list (`group_event_waits`, in the order of the
-ids) instead of being turned away. There is no switch for it: an event without a capacity never has one, and nobody is on
-it without a press. A row there is not participation, so everything that reads the roster stays as it was.
+ids) instead of being turned away. An event without a capacity never has one, and nobody is on it without a press. The
+organizer can do without one (`accepts_waiting`, on by default): a place that comes free then goes to whoever presses first,
+or to someone the organizer asks. Turned off later, it takes nobody new, and those already in turn keep their place in it,
+which was promised to them. A row there is not participation, so everything that reads the roster stays as it was.
 
 [`EventWaitingList::fill()`](../../app/Features/GroupEvent/EventWaitingList.php) gives a place that comes free to the
 first in turn, who takes part from then on and is told so

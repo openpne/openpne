@@ -16,11 +16,13 @@ interface RegisterCompleteProps extends PageProps {
     /** Address fixed by the token — shown, never entered. */
     email: string;
     fields: ProfileFormField[];
+    /** The site lets administrators change the nickname and the profile items. */
+    administratorsEdit: boolean;
 }
 
 export default function RegisterComplete() {
     const t = useT();
-    const { token, email, fields } = usePage<RegisterCompleteProps>().props;
+    const { token, email, fields, administratorsEdit } = usePage<RegisterCompleteProps>().props;
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
         password: '',
@@ -48,6 +50,9 @@ export default function RegisterComplete() {
             <Head title={title} />
 
             <form onSubmit={submit} className="space-y-5">
+                {administratorsEdit && (
+                    <p className="text-sm text-muted-foreground">{t('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.')}</p>
+                )}
                 {/* Hairline between blocks, as in the profile editor: on this column width the fields
                     need a boundary of their own, and it ties each caption-row visibility control to the
                     field it sits above (not the one below it). */}

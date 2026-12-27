@@ -49,7 +49,6 @@ type Values = {
     is_disp_search: boolean;
     is_public_web: boolean;
     is_edit_public_flag: boolean;
-    is_admin_editable: boolean;
     default_visibility: number;
 };
 
@@ -85,7 +84,7 @@ export default function ProfileFormPage(props: Props) {
     };
     const isRegion = formType === 'region_select';
     const isDate = formType === 'date';
-    const toggle = (name: 'is_required' | 'is_unique' | 'is_disp_regist' | 'is_disp_config' | 'is_disp_search' | 'is_public_web' | 'is_edit_public_flag' | 'is_admin_editable') => ({
+    const toggle = (name: 'is_required' | 'is_unique' | 'is_disp_regist' | 'is_disp_config' | 'is_disp_search' | 'is_public_web' | 'is_edit_public_flag') => ({
         on: values[name] ?? false,
         error: errors[name],
         onChange: (on: boolean) => form.change({ [name]: on }),
@@ -240,13 +239,6 @@ export default function ProfileFormPage(props: Props) {
                         ))}
                     </Select>
                 </Field>
-            </Section>
-            <Section title={t('Who may edit')}>
-                <Toggle
-                    label={t('Administrators may edit')}
-                    help={t('Members see “Administrators can also change this.” where they enter it, and are told in their notifications each time an administrator changes it.')}
-                    {...toggle('is_admin_editable')}
-                />
             </Section>
             <Section title={t('Display targets')}>
                 <Toggle label={t('Show on Registration')} {...toggle('is_disp_regist')} />

@@ -186,3 +186,102 @@ test('either end of a list read both ways says that its page did not come', () =
 
     expect(container.textContent).toBe('EarlierCould not load. Try again.rowsLaterCould not load. Try again.');
 });
+
+const seek = (slot: Partial<Slot>, found: number, view?: ReturnType<typeof render>, cursor: unknown = {}) => {
+    scroll.slot = { fetch: () => {}, loading: false, hasMore: true, ...slot };
+    const list = (
+        <LoadOlder data="entries" generation="g1" seek={{ found, cursor }}>
+            rows
+        </LoadOlder>
+    );
+    view?.rerender(list);
+    return view ?? render(list);
+};
+
+test('one press goes on past loads that bring no row, and stops at the first that does', () => {
+    const fetch = vi.fn();
+    const view = seek({ fetch }, 0);
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    seek({ fetch, loading: true }, 0, view);
+    seek({ fetch }, 0, view);
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    seek({ fetch, loading: true }, 0, view);
+    seek({ fetch }, 1, view);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+});
+
+test('Stop ends it after the load under way, and gives the focus back', () => {
+    const fetch = vi.fn();
+    const view = seek({ fetch }, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    seek({ fetch, loading: true }, 0, view);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Loading…' }));
+
+    seek({ fetch }, 0, view);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeTruthy();
+});
+
+test.each([
+    ['a load that did not come', { failed: true }],
+    ['the end', { hasMore: false }],
+])('%s ends it', (_, slot) => {
+    const fetch = vi.fn();
+    const view = seek({ fetch }, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    seek({ fetch, loading: true }, 0, view);
+    seek({ fetch, ...slot }, 0, view);
+
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+});
+
+test('Stop hands its focus on when the search ends by itself', () => {
+    const view = seek({}, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    seek({ loading: true }, 0, view);
+    screen.getByRole('button', { name: 'Stop' }).focus();
+    seek({}, 1, view);
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Load more' }));
+});
+
+test('an answer that brought no page, as after an update of the site, reloads instead of asking again', () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    const fetch = vi.fn();
+    const view = seek({ fetch }, 0, undefined, 'a');
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    seek({ fetch, loading: true }, 0, view, 'a');
+    seek({ fetch }, 0, view, 'a');
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+});
+
+test('a stream whose load always brings rows asks once a press', () => {
+    const fetch = vi.fn();
+    scroll.slot = { fetch, loading: false, hasMore: true };
+    const list = (
+        <LoadOlder data="posts" generation="g1">
+            rows
+        </LoadOlder>
+    );
+    const view = render(list);
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    scroll.slot = { fetch, loading: true, hasMore: true };
+    view.rerender(<LoadOlder data="posts" generation="g1">rows</LoadOlder>);
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    scroll.slot = { fetch, loading: false, hasMore: true };
+    view.rerender(<LoadOlder data="posts" generation="g1">rows</LoadOlder>);
+
+    expect(fetch).toHaveBeenCalledOnce();
+});

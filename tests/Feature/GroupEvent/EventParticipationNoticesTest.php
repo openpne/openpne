@@ -160,6 +160,16 @@ class EventParticipationNoticesTest extends GroupEventTestCase
         $this->assertContains('Aki and 1 other joined your event in Hikers.', $this->news());
     }
 
+    public function test_a_button_that_changes_nothing_leaves_the_news(): void
+    {
+        $this->join($member = $this->named('Aki'));
+
+        // From a page opened before the joining.
+        $this->actingAs($member)->post(route('group.events.comment.store', $this->event), ['body' => 'See you', 'participate' => 'x'])->assertSessionHas('status', 'You joined the event.');
+
+        $this->assertContains('Aki joined your event in Hikers.', $this->news());
+    }
+
     public function test_an_administrators_removal_takes_the_member_out_of_the_row(): void
     {
         $this->join($this->named('Aki'));

@@ -299,12 +299,9 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         }
     }, [fetchPressed, fold, loadingOlder]);
 
-    /**
-     * The cursor is one the server handed over, echoed back as `before` and `after` are. What comes
-     * back replaces the list rather than joining it.
-     */
-    const openContext = useCallback(
-        async (cursor: string): Promise<boolean> => {
+    /** What comes back replaces the list rather than joining it. */
+    const openAt = useCallback(
+        async (query: string, takes: (page: ChatPage<M>) => boolean = () => true): Promise<boolean> => {
             const epoch = claimMove();
             const controller = new AbortController();
             navigating.current = controller;
@@ -312,8 +309,8 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             const at = stateRef.current.generation;
             // A refusal, a dropped connection and an abort all mean the same thing to the caller: the
             // move did not happen, so it can put back whatever it was holding for it.
-            const around = await fetchPressed(`?context=${encodeURIComponent(cursor)}`, controller.signal);
-            if (around === null || !isCurrentIntent(intents.current, epoch)) {
+            const around = await fetchPressed(query, controller.signal);
+            if (around === null || !isCurrentIntent(intents.current, epoch) || !takes(around)) {
                 return false;
             }
             fold(at, (current) => enterHistory(current, around));
@@ -321,6 +318,24 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             return true;
         },
         [claimMove, fetchPressed, fold],
+    );
+
+    /** The cursor is one the server handed over, echoed back as `before` and `after` are. */
+    const openContext = useCallback((cursor: string): Promise<boolean> => openAt(`?context=${encodeURIComponent(cursor)}`), [openAt]);
+
+    /** `onMessage` is told, before the list is replaced, which message the server opens the day on. */
+    const openDay = useCallback(
+        (day: string, onMessage: (id: number) => void): Promise<boolean> =>
+            openAt(`?day=${day}`, ({ opensOn }) => {
+                // A page without it is only the newest one, and no reason to leave where the reader is.
+                if (opensOn === undefined) {
+                    return false;
+                }
+                onMessage(opensOn);
+
+                return true;
+            }),
+        [openAt],
     );
 
     const loadNewer = useCallback(async () => {
@@ -481,6 +496,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         loadOlder,
         loadNewer,
         openContext,
+        openDay,
         returnToLatest,
         send,
         remove,

@@ -37,7 +37,7 @@ interface MemberRow {
     profileUrl: string | null;
     /** What the member wrote, in the panel. */
     postsUrl: string;
-    /** Null while the site lets administrators edit no item. */
+    /** Null while the site does not let administrators edit what members entered. */
     editUrl: string | null;
     operations: Operation[];
 }
@@ -46,13 +46,13 @@ interface MemberRow {
 interface Props extends ScreenProps {
     list: ListProps<MemberRow>;
     /** The items one value can be given to several members in. */
-    bulkFields: ProfileFormField[];
+    sameValueFields: ProfileFormField[];
     export: { url: string; maxSelected: number };
 }
 
 const NEEDS_PROOF: Operation[] = ['grant-administrator', 'remove-second-factor'];
 
-export default function MembersPage({ title, note, links, list, bulkFields, export: exporter }: Props) {
+export default function MembersPage({ title, note, links, list, sameValueFields, export: exporter }: Props) {
     const t = useT();
     const [exporting, setExporting] = useState<number[] | 'all' | null>(null);
     const [editing, setEditing] = useState<number[] | null>(null);
@@ -87,7 +87,7 @@ export default function MembersPage({ title, note, links, list, bulkFields, expo
                 maxChosen={exporter.maxSelected}
                 bulkActions={(ids) => (
                     <>
-                        {bulkFields.length > 0 && (
+                        {sameValueFields.length > 0 && (
                             <Button variant="secondary" size="sm" onClick={() => setEditing(ids)}>
                                 <Pencil className="size-4" aria-hidden />
                                 {t('Change an item of the selected members')}
@@ -100,7 +100,7 @@ export default function MembersPage({ title, note, links, list, bulkFields, expo
                     </>
                 )}
             />
-            {editing !== null && <BulkEditDialog ids={editing} fields={bulkFields} onClose={() => setEditing(null)} />}
+            {editing !== null && <BulkEditDialog ids={editing} fields={sameValueFields} onClose={() => setEditing(null)} />}
             <ExportDialog which={exporting} url={exporter.url} onClose={() => setExporting(null)} />
         </>
     );

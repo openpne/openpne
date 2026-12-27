@@ -206,6 +206,9 @@ One row has no notification class: `ai_owner_shown`, which a migration writes to
 an AI account ([member-profile.md](member-profile.md#the-owner-of-an-ai-account)). It is no catalog
 kind and belongs to no feature unit, so nothing turns it off, and it is never mailed or pushed.
 
+`profile_edited_by_administrator` is no catalog kind either and is `['database']` alone: a member cannot turn off being told that
+an administrator changed their profile ([member-profile.md](member-profile.md#edits-by-an-administrator)).
+
 A notification belonging to a feature unit an administrator switched off is dropped by its
 `shouldSend()`, not here — `via()` runs too early for a queued notification to see the change. That
 gate is orthogonal to everything above: template and opt-out channel dropping is unchanged, and the
@@ -299,7 +302,7 @@ kind and a mail template of its own.
 
 A talk message broadcasts to its room where the site asked for it. The audience
 ([`GroupTalkBroadcastRecipients`](../../app/Features/GroupTalk/Queries/GroupTalkBroadcastRecipients.php))
-is the group's members minus the author / banned / blocked / already mentioned, and minus anyone who
+is the group's members minus the author / banned / blocked / named or replied to by the message, and minus anyone who
 quieted the room. Because the kind's default can be false, the queued
 [`BroadcastGroupMessagePosted`](../../app/Jobs/BroadcastGroupMessagePosted.php) reads each chunk's
 rows in both polarities (`explicit ?? default`) rather than an opted-out set; with both defaults off
@@ -374,7 +377,7 @@ kinds that gap is harmless: the recipient already holds the thing being announce
 where the mail carries content the recipient's access to can lapse — a ban, a new block, a revoked
 friendship on a Friends thread, a member who has left the group, a message the recipient has purged —
 so every timeline notification, every topic, event and board-comment notice, the event date-or-place
-notice, the event participation notice, the notice of a place from a waiting list, both group talk notifications (the mention and the per-message
+notice, the event participation notice, the notice of a place from a waiting list, both group talk notifications (the mention or reply, and the per-message
 broadcast, which additionally re-checks whether the room was quieted and whether the message has since been read), the direct
 message, the new-diary broadcast and the diary comment (the author may since have narrowed the diary)
 re-run their eligibility in `shouldSend()`, the one hook `NotificationSender` consults
@@ -390,7 +393,7 @@ at enqueue time, and `SendQueuedNotifications` replays the channels decided back
 Two of those re-checks are **`database`-only**, and are the delivery-time half of the rule that a read
 target spends its rows: a direct message whose receipt is already read, and a talk mention the
 recipient's cursor has passed, write no feed row — the row would otherwise arrive already spent. Mail
-still goes in both cases, so the branch is on the channel rather than folded into the shared gate.
+still goes in both cases (a talk reply is the exception: once read it is dropped whole), so the branch is on the channel rather than folded into the shared gate.
 
 The three request notices (friend request, join request, admin-transfer request) also send only while
 their request is still pending when the queued job runs — and a join notice only to a member the

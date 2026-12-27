@@ -105,7 +105,7 @@
     @endif
 
     {{-- OpenPNE 3 had no waiting list. A form of its own, as the comment form requires a comment. --}}
-    @if ($canComment && ! $isParticipant && ! $isClosed && ! $isExpired && $isFull)
+    @if ($canComment && ! $isParticipant && ! $isClosed && ! $isExpired && $isFull && ($acceptsWaiting || $waitingPosition !== null))
         <div class="operation">
             <form action="{{ route($waitingPosition === null ? 'group.events.waiting.store' : 'group.events.waiting.delete', $event) }}" method="post">
                 @csrf

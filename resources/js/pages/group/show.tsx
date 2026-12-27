@@ -42,6 +42,7 @@ interface GroupShowProps extends PageProps {
     canManage: boolean;
     canJoin: boolean;
     canLeave: boolean;
+    leavingAiAccounts: string[];
     members: PersonTile[];
     categoryGroups: (HomeGroup & { memberCount: number })[];
     recentTopics: TopicSummary[] | null; // null → the viewer may not read the boards
@@ -62,7 +63,7 @@ export default function GroupShow() {
     const confirm = useConfirm();
     const today = useDateFormat().siteDay(new Date().toISOString())!;
     const {
-        group, viewerRole, isPending, isTransferNominee, transferNote, canManage, canJoin, canLeave, members,
+        group, viewerRole, isPending, isTransferNominee, transferNote, canManage, canJoin, canLeave, leavingAiAccounts, members,
         categoryGroups, recentTopics, canPostTopic, recentEvents, canPostEvent, canViewTalk,
         talkPreview, talkUnread, recentPhotos, about, upcoming, enabledFeatures,
     } = usePage<GroupShowProps>().props;
@@ -71,7 +72,8 @@ export default function GroupShow() {
     const awaiting = useRef<HTMLParagraphElement>(null);
     const join = () => (group.registerPolicy === 'approval' ? setAsking(true) : router.post(`/groups/${group.id}/join`));
     const leave = async () => {
-        if (await confirm({ title: t('Leave this %community%?'), confirmLabel: t('Leave this %community%'), danger: true })) {
+        const description = leavingAiAccounts.length > 0 ? t('Your AI accounts leave with you: :names', { names: leavingAiAccounts.join(t(', ')) }) : undefined;
+        if (await confirm({ title: t('Leave this %community%?'), description, confirmLabel: t('Leave this %community%'), danger: true })) {
             router.post(`/groups/${group.id}/quit`);
         }
     };

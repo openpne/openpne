@@ -42,7 +42,7 @@ final class SendWebPushNudge
             }
 
             $member->notify(
-                (new WebPushNudge($row->data, NotificationFeedSerializer::actorId($row)))->locale($member->locale ?? app()->getLocale()),
+                (new WebPushNudge($row->data, NotificationFeedSerializer::actorId($row)))->afterCommit()->locale($member->locale ?? app()->getLocale()),
             );
         } catch (Throwable $e) {
             report($e);

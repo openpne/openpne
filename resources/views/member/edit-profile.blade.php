@@ -6,6 +6,9 @@
     <x-classic.parts id="profileForm" name="form" :title="__('Edit Profile')">
         <form method="POST" action="{{ route('member.profile.update') }}">
             @csrf
+            @if (\App\Features\Profile\AdministratorEdits::allowed())
+                <p>{{ __('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.') }}</p>
+            @endif
             <x-classic.required-notice />
             <table>
                 <tr>

@@ -296,7 +296,7 @@ test("a talk's search stands at the end of the bar beside the group's name, and 
 test('a talk has its notifications in the bar for a member of the room, and not for a visitor', () => {
     const talk = { group: cyclists, notifyLevel: 'mentions', newMessagesNotified: true };
     arrive('group/talk/index', { ...talk, isMember: true });
-    expect(within(placeBar()!).getByRole('button', { name: 'Notifications: Only mentions' })).toBeTruthy();
+    expect(within(placeBar()!).getByRole('button', { name: 'Notifications: Only mentions and replies' })).toBeTruthy();
 
     cleanup();
     arrive('group/talk/index', { ...talk, isMember: false });

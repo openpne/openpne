@@ -61,6 +61,9 @@ class UpdateEvent
             if ($data->open_time !== null) {
                 $event->open_time = $data->open_time ?: null;
             }
+            if ($data->accepts_waiting !== null) {
+                $event->accepts_waiting = $data->accepts_waiting;
+            }
             // An op3 body keeps its format regardless of input: op3 is a migration-only format with no
             // author-facing editor, so an edit must never convert it (invariant, not just validation).
             if ($data->format !== null && $event->format !== BodyFormat::Op3) {

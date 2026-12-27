@@ -8,6 +8,7 @@ use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
 use App\Models\Concerns\HasSticker;
 use App\Models\Concerns\StoresTimesInUtc;
+use App\Support\ChatPreview;
 use Database\Factories\GroupMessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -76,5 +77,11 @@ class GroupMessage extends Model
     public function pictures(): HasMany
     {
         return PostAttachments::pictures($this->images());
+    }
+
+    /** Nothing but pictures or files would leave the mail blank. */
+    public function mailBody(): string
+    {
+        return (string) $this->body !== '' ? $this->body : ChatPreview::imagesLine($this->pictures()->exists(), $this->images()->exists());
     }
 }
