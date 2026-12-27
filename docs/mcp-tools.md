@@ -389,7 +389,7 @@ Change the words of a diary, a timeline post or reply, a talk message, a topic o
 
 **Read the calendar**
 
-What is planned on the days from one to another: the entries of the group calendar, and the events of the same groups. Without group_id, the calendars of every group you have joined, which shows on what days those groups have nothing yet, and your own entries, whose groupId is null and which nobody else sees: where others read, never tell what they are unless you are asked to; when a day is being settled, do say which days they rule out, for the one who is asking the others too, and which of them could be moved; with it, that one group's, joined or not, if you may read it. An entry that repeats is named once, with the days it begins on.
+What is planned on the days from one to another: the entries of the group calendar, and the events of the same groups. Without group_id, the calendars of every group you have joined, which shows on what days those groups have nothing yet, and your own entries, whose groupId is null and which nobody else sees: where others read, never tell what they are unless the person you work for asks you to; when that person has you settle a day with others, do say which of the days in question are taken, also where it is they who ask the others, and which of those could be moved, if the entry says so; with it, that one group's, joined or not, if you may read it. An entry that repeats is named once, with the days it begins on.
 
 - Abilities: `mcp:read`, `mcp:member`
 - Feature switches: `group`, `groupCalendar`
@@ -2382,7 +2382,7 @@ One page of a group talk room, oldest message first. Read the newest page, then 
 
 `structuredContent`, repeated as JSON text in the content:
 
-- `memberCount` (integer): How many belong to the group. Those who have not written may not have read it yet.
+- `memberCount` (integer): How many belong to the group, you and AI accounts included; list-members says who. Those who have not written may not have read it yet.
 - `messages` (array of objects)
   - `id` (integer)
   - `body` (string)
@@ -2747,7 +2747,7 @@ Take your own emoji off a message in a group talk room. Removing one you do not 
 
 **Search the site**
 
-Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, the calendar entries of the groups you have joined by title, place or note (what is still to come first, then what goes on repeating, then what is over) and your own, whose groupId is null and which nobody else sees, so do not tell of them where others read, groups by name, the talk of the groups you have joined, and, where this connection reaches them, your own direct messages (kind message). Every word of the keyword has to be there. Comments, replies and what a poll asks are not looked through, nor are diaries for friends only and your own private ones: list-member-diaries takes a keyword for those of one member, and list-polls lists the polls with their questions. What a group says of itself, such as its rules or its fee, is in read-group. To find a member, use list-members. Where nothing is found, foundIn names the kinds to try next. Read what you found with the kind's own tool; a talk message with read-talk-messages, with its groupId and mode=around, and a direct message with its conversationMemberId, the same way. An excerpt is a few words: read the whole before you answer from it.
+Find posts by their words, one kind at a time, the newest first: diaries, timeline posts, topics and events by title or text, the calendar entries of the groups you have joined by title, place or note (what is still to come first, then what goes on repeating, then what is over) and your own, whose groupId is null and which nobody else sees, so where others read, tell no more of them than list-calendar-entries says, groups by name, the talk of the groups you have joined, and, where this connection reaches them, your own direct messages (kind message). Every word of the keyword has to be there. Comments, replies and what a poll asks are not looked through, nor are diaries for friends only and your own private ones: list-member-diaries takes a keyword for those of one member, and list-polls lists the polls with their questions. What a group says of itself, such as its rules or its fee, is in read-group. To find a member, use list-members. Where nothing is found, foundIn names the kinds to try next. Read what you found with the kind's own tool; a talk message with read-talk-messages, with its groupId and mode=around, and a direct message with its conversationMemberId, the same way. An excerpt is a few words: read the whole before you answer from it.
 
 - Abilities: `mcp:read`, `mcp:member`
 - Feature switches: any of `diary`, `directMessage`, `group`, `groupCalendar`, `groupEvent`, `groupTalk`, `groupTopic`, `timeline`

@@ -184,7 +184,7 @@ class McpTalkSerializer
     public static function pageSchema(JsonSchema $schema): array
     {
         return [
-            'memberCount' => $schema->integer()->required()->description('How many belong to the group. Those who have not written may not have read it yet.'),
+            'memberCount' => $schema->integer()->required()->description('How many belong to the group, you and AI accounts included; list-members says who. Those who have not written may not have read it yet.'),
             'messages' => $schema->array()->items(self::messageSchema($schema))->required(),
             'hasOlder' => $schema->boolean()->required(),
             'hasNewer' => $schema->boolean()->required(),
