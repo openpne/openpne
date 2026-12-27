@@ -278,6 +278,18 @@ class CheckCommandTest extends TestCase
         $check()->expectsOutputToContain('[WARN] '.$said)->assertSuccessful();
     }
 
+    public function test_a_site_left_read_only_warns(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        $check = fn () => $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en']);
+        $check()->doesntExpectOutputToContain('can only be read')->assertSuccessful();
+
+        $this->app->useStoragePath($this->layout->storage);
+        Artisan::call('openpne:read-only', ['state' => 'on']);
+        $check()->expectsOutputToContain('[WARN] The site can only be read. php artisan openpne:read-only off lets members write again.')->assertSuccessful();
+    }
+
     public function test_maintenance_mode_kept_in_a_store_that_does_not_answer_leaves_the_rest_checked(): void
     {
         $this->installEnv();

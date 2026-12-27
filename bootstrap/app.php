@@ -15,6 +15,7 @@ use App\Http\Middleware\NoStore;
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Http\Middleware\PreventRequestForgery as AppPreventRequestForgery;
 use App\Http\Middleware\RefuseOversizedIds;
+use App\Http\Middleware\RefuseWritesWhileReadOnly;
 use App\Http\Middleware\RemoveCookiesFromPublicFileResponses;
 use App\Http\Middleware\ScrubMalformedInput;
 use App\Http\Middleware\SecurityHeaders;
@@ -25,6 +26,7 @@ use App\Models\Member;
 use App\Support\BootCaches;
 use App\Support\ClassicErrorPage;
 use App\Support\GuestLoginRedirect;
+use App\Support\ReadOnlySite;
 use App\Support\SecurityLog;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -89,6 +91,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(SecurityHeaders::class);
         // Before anything that writes.
         $middleware->append(WaitForTimesInUtc::class);
+        $middleware->append(RefuseWritesWhileReadOnly::class);
         $middleware->append(LoadAdminRealmInFull::class);
         $middleware->append(ScrubMalformedInput::class);
 
@@ -172,9 +175,13 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $exceptions->map(CanonicalUnavailableException::class, fn (CanonicalUnavailableException $e) => new NotFoundHttpException('', $e));
         $exceptions->map(ImageProcessorUnavailableException::class, fn (ImageProcessorUnavailableException $e) => new HttpException(503, '', $e, ['Retry-After' => '30']));
 
-        // A 405 from the router or a body over PHP's limit comes before the session, so before SetLocale.
+        // The database takes no write (a full disk, a server made read-only): what was sent is still on the page. A commit
+        // fails without a query.
+        $exceptions->map(PDOException::class, fn (PDOException $e) => ReadOnlySite::refusal($e) ?? $e);
+
+        // A 405 from the router or a body over PHP's limit comes before the session, so before SetLocale, and so does what a read-only site refuses.
         $exceptions->render(function (HttpExceptionInterface $e, Request $request): void {
-            if ($e->getStatusCode() < 500 && ! $request->hasSession()) {
+            if (! $request->hasSession() && ($e->getStatusCode() < 500 || isset($e->getHeaders()[ReadOnlySite::HEADER]))) {
                 App::setLocale(SetLocale::browserLocale($request));
             }
         });

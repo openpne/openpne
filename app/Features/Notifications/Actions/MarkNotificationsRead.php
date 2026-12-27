@@ -6,6 +6,7 @@ namespace App\Features\Notifications\Actions;
 
 use App\Features\Notifications\Queries\VisibleNotifications;
 use App\Models\Member;
+use App\Support\ReadOnlySite;
 use Illuminate\Database\DetectsConcurrencyErrors;
 use Throwable;
 
@@ -26,7 +27,7 @@ class MarkNotificationsRead
             if ($ids !== null) {
                 $unread->whereKey($ids);
             }
-            $unread->update(['read_at' => now()]);
+            ReadOnlySite::skip(fn () => $unread->update(['read_at' => now()]));
         }, when: fn (Throwable $e): bool => $this->causedByConcurrencyError($e));
     }
 }

@@ -102,6 +102,11 @@
                          `#flashNotice` are customization ids skins and customer CSS target). The
                          icon cell is decorative — the message text is what a screen reader gets,
                          through the role OpenPNE 3 had no equivalent of. --}}
+                    @if (\App\Support\ReadOnlySite::declared())
+                        <x-classic.parts id="readOnlyNotice" name="alertBox">
+                            <table><tr><th><img src="{{ asset('images/icon_alert.gif') }}" alt=""></th><td role="status">{{ __('You can read everything, but nothing can be posted or saved just now. Try again later.') }}</td></tr></table>
+                        </x-classic.parts>
+                    @endif
                     @if (session('error'))
                         <x-classic.parts id="flashError" name="alertBox">
                             <table><tr><th><img src="{{ asset('images/icon_alert.gif') }}" alt=""></th><td role="alert">{{ session('error') }}</td></tr></table>

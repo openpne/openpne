@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi, type MockInstance } from 'vitest';
 import { useChatPosition } from './use-chat-position';
 
 type Stream = Parameters<typeof useChatPosition>[0];
@@ -9,16 +9,25 @@ const message = (id: number) => ({ id, createdAt: `2026-08-10T00:00:0${id}+00:00
 const stream = (over: object = {}) =>
     ({ messages: [message(1), message(2), message(3)], window: { kind: 'latest' }, generation: 0, loadOlder: vi.fn(async () => {}), ...over }) as unknown as Stream;
 
+/** What is seen of the box, whose content is `height`. */
+const SEEN = 600;
 let height = 1000;
+let box: HTMLElement;
+let moved: MockInstance;
 const scrolled = vi.fn();
+const foot = () => ({ top: height - SEEN });
 
 beforeEach(() => {
     height = 1000;
     scrolled.mockClear();
-    vi.stubGlobal('scrollTo', vi.fn());
-    vi.stubGlobal('scrollBy', vi.fn());
-    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockImplementation(() => height);
-    document.body.innerHTML = '<ul><li data-row="1"></li><li data-chat-unread></li><li data-row="2"></li><li data-row="3"></li></ul>';
+    document.body.innerHTML = '<div data-page-box></div><ul><li data-row="1"></li><li data-chat-unread></li><li data-row="2"></li><li data-row="3"></li></ul>';
+    box = document.querySelector<HTMLElement>('[data-page-box]')!;
+    vi.spyOn(box, 'scrollHeight', 'get').mockImplementation(() => height);
+    vi.spyOn(box, 'clientHeight', 'get').mockReturnValue(SEEN);
+    moved = vi.fn(({ top }: ScrollToOptions) => {
+        box.scrollTop = Math.min(top ?? 0, height - SEEN);
+    });
+    box.scrollTo = moved as unknown as typeof box.scrollTo;
     for (const row of document.querySelectorAll('li')) {
         row.scrollIntoView = (options) => scrolled(row.dataset.row ?? 'unread', options);
     }
@@ -27,7 +36,6 @@ beforeEach(() => {
 afterEach(() => {
     cleanup();
     document.body.innerHTML = '';
-    Reflect.deleteProperty(document.documentElement, 'getBoundingClientRect');
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -38,20 +46,20 @@ const position = (first: Stream, opensOn: number | null = null) =>
 
 const leaveTheFoot = () => {
     height = 5000;
-    fireEvent.scroll(window);
+    fireEvent.scroll(box);
 };
 
 test('a conversation opens at its foot, and one opened on a message opens there and marks it for a while', () => {
     vi.useFakeTimers();
     position(stream());
-    expect(window.scrollTo).toHaveBeenCalledWith({ top: 1000 });
+    expect(moved).toHaveBeenCalledWith(foot());
     cleanup();
-    vi.mocked(window.scrollTo).mockClear();
+    moved.mockClear();
 
     height = 5000;
     const { result } = position(stream({ window: { kind: 'history' } }), 2);
     expect(scrolled.mock.calls).toEqual([['2', { block: 'center' }]]);
-    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(moved).not.toHaveBeenCalled();
     expect([result.current.highlightId, result.current.atBottom]).toEqual([2, false]);
 
     act(() => void vi.advanceTimersByTime(2_000));
@@ -61,18 +69,18 @@ test('a conversation opens at its foot, and one opened on a message opens there 
 test('what arrives is counted for a reader who left the foot, and followed for one who has not', () => {
     const { result, rerender } = position(stream());
     leaveTheFoot();
-    vi.mocked(window.scrollTo).mockClear();
+    moved.mockClear();
 
     const grown = stream({ messages: [message(1), message(2), message(3), message(4), message(5)] });
     rerender({ on: grown });
-    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(moved).not.toHaveBeenCalled();
     expect([result.current.arrivals, result.current.atEnd]).toEqual([2, false]);
 
     act(() => result.current.jumpToLatest());
-    expect(window.scrollTo).toHaveBeenCalledWith({ top: 5000 });
+    expect(moved).toHaveBeenCalledWith(foot());
     height = 5100;
     rerender({ on: stream({ messages: [...grown.messages, message(6)] }) });
-    expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 5100 });
+    expect(moved).toHaveBeenLastCalledWith(foot());
 });
 
 test('a jump lands once the window it asked for is drawn: on the unread line, or on a message, which it marks', () => {
@@ -130,13 +138,13 @@ test('from a history window the way back to the newest goes through the read tha
     const returnToLatest = vi.fn(async () => true);
     const { result, rerender } = position(stream({ returnToLatest, window: { kind: 'history' } }), 2);
     leaveTheFoot();
-    vi.mocked(window.scrollTo).mockClear();
+    moved.mockClear();
 
     act(() => result.current.jumpToLatest());
     expect(returnToLatest).toHaveBeenCalledOnce();
-    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(moved).not.toHaveBeenCalled();
     rerender({ on: stream({ returnToLatest, generation: 1 }) });
-    expect(window.scrollTo).toHaveBeenCalledWith({ top: 5000 });
+    expect(moved).toHaveBeenCalledWith(foot());
 });
 
 test('older messages push the page up and leave the reader on the row they were on', () => {
@@ -145,11 +153,12 @@ test('older messages push the page up and leave the reader on the row they were 
     const row = document.querySelector('[data-row="2"]')!;
     const top = vi.spyOn(row, 'getBoundingClientRect').mockReturnValue({ top: 40 } as DOMRect);
 
+    const at = box.scrollTop;
     act(() => result.current.loadOlder());
     top.mockReturnValue({ top: 640 } as DOMRect);
     rerender({ on: stream() });
 
-    expect(window.scrollBy).toHaveBeenCalledWith({ top: 600 });
+    expect(moved).toHaveBeenLastCalledWith({ top: at + 600 });
 });
 
 test('a message that is not loaded cannot be jumped to by its row', () => {
@@ -166,32 +175,33 @@ test('a message that is not loaded cannot be jumped to by its row', () => {
 test('the reader who writes is brought to their words once the write is answered, and only then', () => {
     const { result, rerender } = position(stream());
     leaveTheFoot();
-    vi.mocked(window.scrollTo).mockClear();
+    moved.mockClear();
 
     // Someone else wrote while the reader's own was out.
     rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4)] }) });
-    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(moved).not.toHaveBeenCalled();
 
     height = 5100;
     const answered = stream({ messages: [message(1), message(2), message(3), message(4), message(5)] });
     rerender({ on: answered });
     act(() => result.current.landOn(5));
-    expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 5100 }]]);
+    expect(moved.mock.calls).toEqual([[foot()]]);
 
-    fireEvent.scroll(window);
-    vi.mocked(window.scrollTo).mockClear();
+    box.scrollTop = 0;
+    fireEvent.scroll(box);
+    moved.mockClear();
     rerender({ on: stream({ messages: [...answered.messages, message(6)] }) });
-    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(moved).not.toHaveBeenCalled();
 });
 
 test('a write answered after the reader went back to a history window moves nobody, then or later', () => {
     const { result, rerender } = position(stream({ window: { kind: 'history' } }), 2);
     leaveTheFoot();
-    vi.mocked(window.scrollTo).mockClear();
+    moved.mockClear();
 
     act(() => result.current.landOn(5));
     rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4), message(5)] }) });
-    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(moved).not.toHaveBeenCalled();
 });
 
 test('older messages that land after the reader wrote do not take them off their words', () => {
@@ -200,83 +210,9 @@ test('older messages that land after the reader wrote do not take them off their
     act(() => result.current.loadOlder());
     rerender({ on: stream({ messages: [message(2), message(3), message(4)] }) });
     act(() => result.current.landOn(4));
-    vi.mocked(window.scrollTo).mockClear();
+    moved.mockClear();
 
     height = 6000;
     rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4)] }) });
-    expect(window.scrollBy).not.toHaveBeenCalled();
-    expect(window.scrollTo).toHaveBeenCalledWith({ top: 6000 });
-});
-
-/** A screen of 800 with a keyboard over its lower 300, and a conversation that ends at `end` on it above a composer at 440. */
-const writing = (end: number) => {
-    const rect = (top: number, bottom: number) => () => ({ top, bottom }) as DOMRect;
-    document.body.innerHTML += '<div data-conversation-end></div><form data-composer><textarea></textarea></form>';
-    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
-    vi.stubGlobal('innerHeight', 800);
-    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { scale: 1, height: 500, pageTop: 0, offsetTop: 0 }));
-    document.documentElement.getBoundingClientRect = rect(0, 1000);
-    const last = document.querySelector('[data-conversation-end]')!;
-    last.getBoundingClientRect = rect(0, end);
-    document.querySelector('form')!.getBoundingClientRect = rect(440, 500);
-    document.querySelector('textarea')!.focus();
-
-    return (to: number) => {
-        last.getBoundingClientRect = rect(0, to);
-    };
-};
-
-test('with the keyboard up, a reader less than its height above the foot is left where they are', () => {
-    const { result, rerender } = position(stream());
-    const ends = writing(440 + 200);
-    height = 850;
-    fireEvent.scroll(window);
-    vi.mocked(window.scrollTo).mockClear();
-
-    ends(440 + 240);
-    height = 890;
-    rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4)] }) });
-
-    expect(window.scrollTo).not.toHaveBeenCalled();
-    expect(window.scrollBy).not.toHaveBeenCalled();
-    expect([result.current.arrivals, result.current.atEnd]).toEqual([1, false]);
-});
-
-test('with the keyboard up, what arrives moves a reader at the foot only as far as the composer hides it', () => {
-    const { result, rerender } = position(stream());
-    const ends = writing(300);
-    fireEvent.scroll(window);
-    vi.mocked(window.scrollTo).mockClear();
-
-    ends(340);
-    height = 1040;
-    rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4)] }) });
-    expect(window.scrollBy).not.toHaveBeenCalled();
-
-    ends(470);
-    height = 1170;
-    rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4), message(5)] }) });
-    expect(window.scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 30 });
-    expect(window.scrollTo).not.toHaveBeenCalled();
-    expect(result.current.atEnd).toBe(true);
-});
-
-test('a pan of the visual viewport, which is no scroll of the window, also says whether the reader is at the foot', () => {
-    vi.useFakeTimers();
-    writing(440 + 200);
-    const { result } = position(stream());
-    const pan = (type = 'scroll') => act(() => void window.visualViewport!.dispatchEvent(new Event(type)));
-
-    pan('resize');
-    act(() => void vi.advanceTimersByTime(400));
-    expect(result.current.atBottom).toBe(true);
-
-    pan();
-    expect(result.current.atBottom).toBe(true);
-    act(() => void vi.advanceTimersByTime(400));
-    expect(result.current.atBottom).toBe(false);
-
-    document.querySelector<HTMLElement>('[data-conversation-end]')!.getBoundingClientRect = () => ({ bottom: 430 }) as DOMRect;
-    pan();
-    expect(result.current.atBottom).toBe(true);
+    expect(moved.mock.calls).toEqual([[foot()]]);
 });

@@ -64,10 +64,16 @@ test('on an iPhone the last message of a talk and of a direct message stays in s
         // Opened anew: a reload would keep the place it was left at.
         await page.goto('/groups');
         await page.goto(path);
-        await field.click();
         const composer = page.locator('[data-composer]');
         const bottom = (of: typeof last) => of.evaluate((element) => element.getBoundingClientRect().bottom);
-        await expect.poll(() => bottom(composer)).toBeLessThanOrEqual(844 - 300);
-        await expect.poll(async () => (await bottom(last)) - (await composer.boundingBox())!.y).toBeLessThanOrEqual(0);
+        const inSight = () => expect.poll(async () => (await bottom(last)) - (await composer.boundingBox())!.y).toBeLessThanOrEqual(0);
+        for (let time = 0; time < 2; time++) {
+            await field.click();
+            await expect.poll(() => bottom(composer)).toBeLessThanOrEqual(844 - 300);
+            await inSight();
+            await field.blur();
+            await expect.poll(() => bottom(composer)).toBe(844);
+            await inSight();
+        }
     }
 });
