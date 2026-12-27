@@ -1,8 +1,9 @@
 import { Link } from '@inertiajs/react';
 import { CalendarCheck, CalendarPlus, Check, Link as LinkIcon, NotebookPen, Pencil, Reply, Trash2, X } from 'lucide-react';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { speakerName } from '@/components/speaker-name';
+import { useAtRest } from '@/components/chat-list';
 import { Avatar } from '@/components/avatar';
 import { Timestamp } from '@/components/timestamp';
 import { EditedMark } from '@/components/edited-mark';
@@ -142,6 +143,11 @@ function CopyLinkButton({ messageId }: { messageId: number }) {
     );
 }
 
+/** Most of what a row is made of, so a row at rest goes without. */
+function AwakeBar({ children }: { children: ReactNode }) {
+    return useAtRest() ? null : <RevealBar>{children}</RevealBar>;
+}
+
 export function TalkMessageRow({
     message,
     groupId,
@@ -185,7 +191,7 @@ export function TalkMessageRow({
     const author = message.author;
     const hasBody = message.body.trim() !== '';
     const asSticker = isSticker(message);
-    const row = useRef<HTMLLIElement>(null);
+    const row = useRef<HTMLDivElement>(null);
     // An empty vocabulary is reactions switched off: no way to add, wherever the row offers one.
     const canReact = reactions.canReact && reactions.vocabulary.length > 0;
     const pressOpens = rowSheetOpens({
@@ -257,7 +263,7 @@ export function TalkMessageRow({
     // canCopyLink puts the bar on rows whose reader has no other power — an Everyone room's
     // non-member — deliberately: an address is takeable by anyone who may read the message.
     const actions = choice === null && (canReact || canReply || message.canDelete || canCopyLink()) && (
-        <RevealBar>
+        <AwakeBar>
             {canReact && (
                 <>
                     {/* A short way for the mouse alone, so a screen reader and the keyboard are left out: the
@@ -321,13 +327,14 @@ export function TalkMessageRow({
                     </button>
                 </Tip>
             )}
-        </RevealBar>
+        </AwakeBar>
     );
 
     return (
         // The id is the scroll anchor "load older" holds while the page grows above it.
-        <li
+        <div
             ref={row}
+            role="listitem"
             tabIndex={-1}
             data-talk-message-id={message.id}
             {...press}
@@ -439,6 +446,6 @@ export function TalkMessageRow({
                 </div>
             </div>
             {actions}
-        </li>
+        </div>
     );
 }
