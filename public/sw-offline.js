@@ -344,7 +344,7 @@ async function keptPage(url, room, asInertia) {
 /** What every page carries, without what was said once. */
 function sharedOf(shell) {
     const names = new Set(shell.page.sharedProps);
-    return { ...Object.fromEntries(Object.entries(shell.page.props).filter(([name]) => names.has(name))), flash: { status: null, error: null }, errors: {}, passwordUnprepared: false };
+    return { ...Object.fromEntries(Object.entries(shell.page.props).filter(([name]) => names.has(name))), flash: { status: null, error: null }, errors: {}, passwordUnprepared: false, readOnly: false };
 }
 
 /** At the address of a page that is not kept, for a member whose pages may still be read here. */
@@ -469,6 +469,9 @@ async function refreshOnce(memberId, force) {
                     rows.put({ at: startedAt, readAt: startedAt, stamp: told.rooms[id], gone: goneSince(now, room), props: room }, name);
                 } else if (now !== undefined && now.stamp === before?.stamp && !changed.includes(id)) {
                     rows.put({ ...now, at: startedAt }, name);
+                } else if (now !== undefined && changed.includes(id)) {
+                    // Asked for and not given: the member has left it since the stamps were told.
+                    rows.delete(name);
                 }
             };
         }

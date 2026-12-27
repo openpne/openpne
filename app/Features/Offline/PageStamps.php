@@ -146,9 +146,12 @@ final class PageStamps
             $talk = array_map(fn (string $name): string => (string) $group->getAttribute($name), ['latest_message_id', 'talk_reaction_seq', 'talk_read_message_id', 'talk_notify_level']);
             $pages["/groups/{$group->getKey()}"] = $this->stamp($today, $heads[$group->getKey()], $numbers[PageNumbers::GROUP][$group->getKey()] ?? '', ...$talk);
         }
-        // One whose author has left stays, without a name.
-        $said = $said->groupBy('group_id')->map(fn (iterable $of): string => collect($of)->map(fn (object $one): string => $one->id.($one->member_id === null ? '-' : ''))->implode(','))->all();
-        foreach ($groups as $group) {
+        // One whose author has left stays, without a name. An answer shows the message it answers, however old that one is.
+        $answered = DB::table('group_messages')->whereIn('id', $said->pluck('in_reply_to_id')->filter()->unique()->values()->all())->pluck('member_id', 'id')->all();
+        $name = fn (?int $id, ?int $member): string => $id.($member === null ? '-' : '');
+        $said = $said->groupBy('group_id')->map(fn (iterable $of): string => collect($of)->map(fn (object $one): string => $name($one->id, $one->member_id)
+            .(array_key_exists((int) $one->in_reply_to_id, $answered) ? '<'.$name($one->in_reply_to_id, $answered[$one->in_reply_to_id]) : ''))->implode(','))->all();
+        foreach (Feature::GroupTalk->enabled() ? $groups : [] as $group) {
             $rooms[(int) $group->getKey()] = $this->stamp($pages["/groups/{$group->getKey()}"], $said[$group->getKey()] ?? '', ...$through('room '.$group->getKey()));
         }
         $talks = Feature::DirectMessage->enabled() ? $this->conversations($viewer) : [];
@@ -269,13 +272,13 @@ final class PageStamps
      * may have been going on for years.
      *
      * @param  list<int>  $groups
-     * @return SupportCollection<int, object{id: int, group_id: int, member_id: int|null}>
+     * @return SupportCollection<int, object{id: int, group_id: int, member_id: int|null, in_reply_to_id: int|null}>
      */
     private function said(array $groups): SupportCollection
     {
         $all = null;
         foreach (array_unique($groups) as $group) {
-            $newest = DB::query()->fromSub(DB::table('group_messages')->where('group_id', $group)->orderByDesc('created_at')->orderByDesc('id')->limit(GroupTalkMessages::PER_PAGE + 1)->select(['id', 'group_id', 'member_id']), 'one');
+            $newest = DB::query()->fromSub(DB::table('group_messages')->where('group_id', $group)->orderByDesc('created_at')->orderByDesc('id')->limit(GroupTalkMessages::PER_PAGE + 1)->select(['id', 'group_id', 'member_id', 'in_reply_to_id']), 'one');
             $all = $all === null ? $newest : $all->unionAll($newest);
         }
 

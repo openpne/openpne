@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Offline;
 
+use App\Features\GroupTalk\Actions\CreateGroupMessage;
+use App\Features\GroupTalk\Queries\GroupTalkMessages;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Http\Middleware\KeepPageForDevice;
@@ -12,6 +14,7 @@ use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupMember;
+use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\LinkCard;
 use App\Models\Member;
@@ -248,5 +251,67 @@ class PageStampsTest extends TestCase
         $topic = GroupTopic::factory()->create(['group_id' => $this->group->id, 'member_id' => $this->author->id, 'body' => $url, 'link_card_id' => $card->id, 'link_card_synced_at' => now()]);
 
         $this->probe("/topics/{$topic->id}", 'Surprise party', fn () => $diary->update(['visibility' => Visibility::Private]));
+    }
+
+    /** @return array{string|null, string} the stamp of the talk, and what a device is given of it */
+    private function talk(): array
+    {
+        $stamp = $this->all()['rooms'][$this->group->id] ?? null;
+
+        return [$stamp, $this->actingAs($this->viewer)->getJson("/offline/talk?only={$this->group->id}")->assertOk()->getContent()];
+    }
+
+    private function probeTalk(string $taken, callable $act): void
+    {
+        [$stamp, $talk] = $this->talk();
+        $this->assertNotNull($stamp);
+        $this->assertStringContainsString($taken, $talk, 'shown before');
+        $act();
+        [$after, $talkAfter] = $this->talk();
+        $this->assertStringNotContainsString($taken, $talkAfter);
+        $this->assertNotSame($stamp, $after, "the talk no longer shows \"$taken\", but its stamp did not change");
+    }
+
+    /** A message answered by one the talk opens with, and itself too old to be among those. */
+    private function answeredLongAgo(string $body): GroupMessage
+    {
+        $create = app(CreateGroupMessage::class);
+        $first = $create($this->author, $this->group, $body);
+        foreach (range(1, GroupTalkMessages::PER_PAGE + 2) as $number) {
+            $create($this->viewer, $this->group, "message $number");
+        }
+        $this->actingAs($this->viewer)->postJson("/groups/{$this->group->id}/talk", ['body' => 'Agreed', 'reply_to_message_id' => $first->id])->assertCreated();
+
+        return $first;
+    }
+
+    public function test_an_old_message_taken_back_seen_in_the_answer_to_it(): void
+    {
+        $first = $this->answeredLongAgo('Embarrassing words');
+        $this->probeTalk('Embarrassing words', fn () => $this->actingAs($this->author)->postJson("/groups/{$this->group->id}/talk/messages/{$first->id}/delete")->assertSuccessful());
+    }
+
+    public function test_the_author_of_an_old_message_leaves_seen_in_the_answer_to_it(): void
+    {
+        $this->answeredLongAgo('Old words');
+        $this->probeTalk('Authorname', fn () => app(WithdrawMember::class)($this->author));
+    }
+
+    public function test_the_card_of_a_diary_narrowed_since_seen_in_the_talk(): void
+    {
+        $diary = Diary::factory()->create(['member_id' => $this->author->getKey(), 'title' => 'Surprise party', 'visibility' => Visibility::Members]);
+        $url = LinkUrl::normalize("http://localhost/diary/{$diary->id}");
+        $card = LinkCard::factory()->create(['url' => $url, 'url_hash' => LinkUrl::hash($url), 'status' => LinkCardStatus::Internal, 'internal_context' => 'diary', 'internal_record_id' => $diary->id]);
+        app(CreateGroupMessage::class)($this->author, $this->group, $url)->forceFill(['link_card_id' => $card->id, 'link_card_synced_at' => now()])->save();
+
+        $this->probeTalk('Surprise party', fn () => $diary->update(['visibility' => Visibility::Private]));
+    }
+
+    public function test_a_talk_has_no_stamp_on_a_site_without_talk(): void
+    {
+        $this->assertNotSame([], $this->all()['rooms']);
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupTalkEnabled, false);
+
+        $this->assertSame([], $this->all()['rooms']);
     }
 }
