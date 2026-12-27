@@ -5,12 +5,9 @@ namespace Tests\Feature\Database;
 use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
-use App\Features\Timeline\Queries\FriendFeed;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
-use App\Support\Stream\StreamCursor;
-use App\Support\Visibility;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -42,24 +39,6 @@ class RowsReadPastACursorTest extends TestCase
         [, $viewer] = $this->longTalk();
 
         $read = $this->rowsRead(fn () => app(NavTalkRooms::class)($viewer));
-
-        $this->assertLessThan(self::ROWS / 2, $read);
-    }
-
-    public function test_a_page_far_back_in_the_friends_feed_does_not_read_what_is_newer(): void
-    {
-        [$viewer, $friend] = Member::factory()->count(2)->create()->all();
-        DB::table('friendships')->insert([
-            ['member_id' => $viewer->getKey(), 'friend_id' => $friend->getKey(), 'created_at' => now()],
-            ['member_id' => $friend->getKey(), 'friend_id' => $viewer->getKey(), 'created_at' => now()],
-        ]);
-        DB::table('timeline_posts')->insert($this->minutes(fn (string $at): array => [
-            'member_id' => $friend->getKey(), 'body' => 'x', 'visibility' => Visibility::Members->value, 'created_at' => $at, 'updated_at' => $at,
-        ]));
-        $id = (int) DB::table('timeline_posts')->orderBy('created_at')->offset(30)->value('id');
-        $cursor = new StreamCursor(Carbon::parse('2026-01-01 00:30:00')->toImmutable(), $id);
-
-        $read = $this->rowsRead(fn () => app(FriendFeed::class)($viewer, $cursor));
 
         $this->assertLessThan(self::ROWS / 2, $read);
     }

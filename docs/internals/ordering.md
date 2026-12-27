@@ -196,9 +196,7 @@ the parent's values, and each engine misses something it would use for a bound o
   MySQL and MariaDB sort.
 - **A range from a per-parent boundary** (a read cursor) is not correlated. MySQL and MariaDB read the
   whole parent and filter; with the boundary bound as a value they read from it. `UnreadTalkCounts`
-  counts the rooms already chosen that way, one statement holding a subselect a room. The friends'
-  feed names its authors before a cursor that way too: 20 friends with 270 newer posts each, 27,000 rows
-  and 46 ms correlated on MariaDB, 62 rows and 2 ms with each friend a value in one union.
+  counts the rooms already chosen that way, one statement holding a subselect a room.
 - **"Is there anything after the boundary"** asks for the newest matching row and compares it, rather
   than `EXISTS`, which reads a parent whole to answer no: `CountGroupsWithUnreadTalk` went from 405 ms
   to 1 ms on SQLite, 297 ms to 1 ms on MariaDB and 35 ms to 5 ms on MySQL.

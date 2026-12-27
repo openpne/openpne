@@ -14,7 +14,7 @@ import { Timestamp } from '@/components/timestamp';
 import { BoardStamp } from '@/pages/community/board-stamp';
 import { Button } from '@/components/ui/button';
 import { List } from '@/components/ui/surface';
-import { commentsPhrase, membersPhrase, participantsPhrase, unreadMessagesPhrase } from '@/lib/count-phrase';
+import { commentsPhrase, membersPhrase, participantsPhrase, unreadTalkPhrase } from '@/lib/count-phrase';
 import { markedName } from '@/lib/identity-mark';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
@@ -184,7 +184,7 @@ export default function GroupShow() {
                             {t('Talk')}
                             {/* The pill in `right` is beside the heading, not inside a control, so
                                 its number would belong to nothing. */}
-                            {talkUnread > 0 && <span className="sr-only"> {unreadMessagesPhrase(t, talkUnread)}</span>}
+                            {talkUnread > 0 && <span className="sr-only"> {unreadTalkPhrase(t, talkUnread)}</span>}
                         </>
                     }
                     icon={CONTENT_KINDS.talk.icon}
