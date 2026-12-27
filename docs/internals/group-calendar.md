@@ -46,6 +46,8 @@ turns to its month, unless the member has gone on to another day or line meanwhi
 On the calendar of every group the member picks the group an entry goes to, with none chosen beforehand: a family's plan would
 otherwise go to a club unseen. A link beside the line begins an event on the open day (`?open_date=` of its form), for a plan that needs people to sign up.
 
+An entry of any week is found by the [search](search.md), which opens the calendar on its day.
+
 ## The line
 
 "1/20 16:00 Meeting" typed in one line becomes an entry

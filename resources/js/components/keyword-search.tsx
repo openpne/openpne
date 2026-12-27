@@ -60,6 +60,7 @@ export function KeywordResults({
     generation,
     headUrl,
     nothing,
+    foundIn,
     elsewhere,
     children,
 }: {
@@ -69,6 +70,8 @@ export function KeywordResults({
     headUrl: string | null;
     /** What to say when nothing matched, where more than the keyword is worth naming. */
     nothing?: string;
+    /** Said right under it: where the same search does find something. */
+    foundIn?: ReactNode;
     /** Where else to look, under either way of having found nothing. */
     elsewhere?: string;
     /** The rows, drawn only when there are any. */
@@ -106,6 +109,7 @@ export function KeywordResults({
                             ? t('Searched back to :date.', { date: date.civilDate(searchedTo) })
                             : t('Nothing found back to :date.', { date: date.civilDate(searchedTo) }))}
                 </p>
+                {!found && !headUrl && foundIn}
                 {!found && !headUrl && elsewhere !== undefined && <p className="pt-4 text-center text-sm text-balance text-muted-foreground">{elsewhere}</p>}
             </LoadOlder>
         </>

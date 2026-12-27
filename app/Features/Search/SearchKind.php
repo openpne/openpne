@@ -19,6 +19,9 @@ enum SearchKind: string
 
     case Event = 'event';
 
+    /** The entries of the calendars of every group the reader has joined. */
+    case Calendar = 'calendar';
+
     case Group = 'group';
 
     /** The talk of every group the reader has joined. */
@@ -34,6 +37,7 @@ enum SearchKind: string
             self::Timeline => Feature::Timeline->enabled(),
             self::Topic => Feature::GroupTopic->enabled(),
             self::Event => Feature::GroupEvent->enabled(),
+            self::Calendar => Feature::GroupCalendar->enabled(),
             self::Group => Feature::Group->enabled(),
             self::Talk => Feature::GroupTalk->enabled(),
             self::Message => Feature::DirectMessage->enabled(),
@@ -43,10 +47,26 @@ enum SearchKind: string
     /** @return list<string> */
     public static function availableValues(): array
     {
-        return array_values(array_map(
-            fn (self $kind): string => $kind->value,
-            array_filter(self::cases(), fn (self $kind): bool => $kind->available()),
-        ));
+        return array_column(self::offered(), 'value');
+    }
+
+    /** @return list<self> */
+    private static function offered(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $kind): bool => $kind->available()));
+    }
+
+    /**
+     * Where to look when one, or the members, hold nothing: talk first, as most of what a small site says is said there.
+     *
+     * @return list<self>
+     */
+    public static function besides(?self $searched): array
+    {
+        $others = array_filter(self::offered(), fn (self $kind): bool => $kind !== $searched);
+        usort($others, fn (self $a, self $b): int => ($b === self::Talk) <=> ($a === self::Talk));
+
+        return $others;
     }
 
     /**
