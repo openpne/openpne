@@ -10,7 +10,7 @@ type Props = {
 
 export function PageHeading({ title, action, className }: Props) {
     return (
-        <div className={cn('flex items-center justify-between gap-3', className)}>
+        <div className={cn('flex items-center justify-between gap-3 lg:min-h-11', className)}>
             <Heading variant="page" className="min-w-0">
                 {title}
             </Heading>
