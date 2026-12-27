@@ -59,7 +59,7 @@ class MemberSearchController extends Controller
                 'profiles' => MemberSearchSerializer::formFields($profiles, $lang, $birthdayName),
                 'showAge' => $showAge,
                 'searchKinds' => SearchKind::availableValues(),
-                'canInvite' => RegistrationMode::current()->allowsMemberInvite(),
+                'canInvite' => RegistrationMode::current()->allowsInviteLinkOf($this->viewer()),
                 // Cast to object so an empty filter set serialises as {} (a keyed map), not [].
                 'criteria' => [
                     'name' => $name,

@@ -9,6 +9,7 @@ use App\Database\DatabaseServer;
 use App\Database\DatabaseServerProbe;
 use App\Database\SqliteBackup;
 use App\Rules\NewEmailAddress;
+use App\Rules\NewLoginId;
 use App\Setup\BackupLine;
 use App\Setup\EnvFile;
 use App\Setup\EnvValue;
@@ -25,6 +26,7 @@ use App\SiteCheck\PhpCommand;
 use App\SiteCheck\SiteLayout;
 use App\SiteCheck\SqliteSupport;
 use App\SiteCheck\Verdict;
+use App\Support\SiteMail;
 use Closure;
 use Database\Seeders\InstallSeeder;
 use DateTimeZone;
@@ -503,7 +505,12 @@ class SetupCommand extends Command
     /** @return array<string, string> */
     private function askMail(): array
     {
-        $choice = (string) select($this->text('mail'), ['later' => $this->text('mail_later'), 'smtp' => $this->text('mail_smtp')], 'later');
+        $choice = (string) select($this->text('mail'), ['later' => $this->text('mail_later'), 'smtp' => $this->text('mail_smtp'), 'never' => $this->text('mail_never')], 'later');
+        if ($choice === 'never') {
+            $this->say('mail_never_note');
+
+            return ['OPENPNE_MAIL_ENABLED' => 'false'];
+        }
         if ($choice === 'later') {
             $this->say('mail_later_note');
 
@@ -792,15 +799,28 @@ class SetupCommand extends Command
         }
     }
 
+    private static function adminProblem(string $value, bool $mail): ?string
+    {
+        if (! $mail && NewLoginId::accepts($value)) {
+            return null;
+        }
+        if (Validator::make(['email' => $value], ['email' => NewEmailAddress::rules()])->fails()) {
+            return $mail ? 'admin_invalid' : 'admin_no_mail_invalid';
+        }
+
+        return null;
+    }
+
     private function inviteAdmin(): void
     {
+        $mail = SiteMail::enabled();
         $this->newLine();
         for ($attempt = 1; $attempt <= self::ADMIN_ATTEMPTS; $attempt++) {
             $email = Str::lower(Str::trim($this->until(
-                fn (): string => text($this->text('admin'), required: true, hint: $this->text('admin_hint')),
-                fn (string $value): ?string => Validator::make(['email' => Str::lower(Str::trim($value))], ['email' => NewEmailAddress::rules()])->fails() ? 'admin_invalid' : null,
+                fn (): string => text($this->text($mail ? 'admin' : 'admin_no_mail'), required: true, hint: $this->text($mail ? 'admin_hint' : 'admin_no_mail_hint')),
+                fn (string $value): ?string => self::adminProblem(Str::lower(Str::trim($value)), $mail),
             )));
-            $this->say('admin_link');
+            $this->say($mail ? 'admin_link' : 'admin_no_mail_link');
             if ($this->call('openpne:admin:invite', ['email' => $email]) === self::SUCCESS) {
                 return;
             }

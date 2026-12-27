@@ -23,7 +23,12 @@ final class PasswordNotice
         }
         $hold = PasswordHelp::hold($member);
 
-        return $hold === null ? null : ['kind' => 'held', 'helper' => $hold->helper?->name, 'at' => $hold->used_at?->toIso8601String(),
+        if ($hold === null) {
+            // On the first page alone, as it stays until they do something.
+            return request()->routeIs('home') && ! PasswordHelp::prepared($member) ? ['kind' => 'unprepared'] : null;
+        }
+
+        return ['kind' => 'held', 'helper' => $hold->helper?->name, 'at' => $hold->used_at?->toIso8601String(),
             'until' => $hold->used_at?->addDays(PasswordHelpRequest::HOLD_DAYS)->toIso8601String()];
     }
 }

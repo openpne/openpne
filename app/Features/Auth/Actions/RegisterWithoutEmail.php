@@ -42,7 +42,7 @@ class RegisterWithoutEmail
             if ($link === null) {
                 throw new RegistrationLinkUnusable(refused: false);
             }
-            if (! RegistrationMode::locked()->allowsMemberInvite()) {
+            if (! RegistrationMode::locked()->allowsInviteLinkOf($link->member)) {
                 throw new RegistrationLinkUnusable(refused: true);
             }
 

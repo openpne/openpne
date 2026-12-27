@@ -11,7 +11,9 @@ use App\Models\PasswordCode;
 use App\Models\PasswordHelper;
 use App\Models\PasswordHelpRequest;
 use App\Support\SecurityLog;
+use App\Support\SiteMail;
 use App\Support\UserAgentLabel;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use SensitiveParameter;
@@ -26,6 +28,23 @@ final class PasswordHelp
     public static function serves(Member $member): bool
     {
         return ! $member->isAiAccount() && ! $member->isReachedByMail();
+    }
+
+    /** Whether the member could set a new password without the operator. */
+    public static function prepared(Member $member): bool
+    {
+        return PasswordCode::whereKey($member->getKey())->exists()
+            || PasswordHelper::where('member_id', $member->getKey())->whereNotNull('accepted_at')->exists();
+    }
+
+    /** How many members a forgotten password would leave to the operator. */
+    public static function unpreparedMembers(): int
+    {
+        return Member::query()->whereNull('owner_member_id')
+            ->when(SiteMail::enabled(), static fn (Builder $unmailed): Builder => $unmailed->whereNull('email'))
+            ->whereNotIn('id', PasswordCode::query()->select('member_id'))
+            ->whereNotIn('id', PasswordHelper::query()->whereNotNull('accepted_at')->select('member_id'))
+            ->count();
     }
 
     public static function find(string $login): ?Member

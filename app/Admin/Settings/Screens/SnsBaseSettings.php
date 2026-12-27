@@ -10,6 +10,7 @@ use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
+use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 
@@ -30,6 +31,10 @@ final class SnsBaseSettings extends SettingsScreen
 
     public function note(): string
     {
+        if (! SiteMail::enabled()) {
+            return __('The SNS name and title, and the surface mode: whether the site serves the Classic screens, the Modern screens or both.');
+        }
+
         return __('The SNS name, title and administrator email address, and the surface mode: whether the site serves the Classic screens, the Modern screens or both.');
     }
 
@@ -39,7 +44,7 @@ final class SnsBaseSettings extends SettingsScreen
             SettingSection::of(
                 SettingField::text(SnsSettingKey::SnsName)->storedByAnySave(),
                 SettingField::text(SnsSettingKey::SnsTitle),
-                SettingField::text(SnsSettingKey::AdminMailAddress),
+                ...SiteMail::enabled() ? [SettingField::text(SnsSettingKey::AdminMailAddress)] : [],
             ),
         ];
     }

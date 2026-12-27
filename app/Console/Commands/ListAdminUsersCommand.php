@@ -26,6 +26,7 @@ class ListAdminUsersCommand extends Command
             ->map(fn (Member $admin): array => [
                 'id' => (int) $admin->getKey(),
                 'email' => $admin->email,
+                'login_id' => $admin->login_id,
                 'name' => (string) $admin->name,
                 'two_factor' => $admin->holdsSecondFactor(),
                 'passkeys' => (int) $admin->passkeys_count,
@@ -63,10 +64,10 @@ class ListAdminUsersCommand extends Command
             $this->line('No administrators.');
         } else {
             $this->table(
-                ['ID', 'Email', 'Name', 'Two-factor', 'Passkeys', 'Granted'],
+                ['ID', 'Email or login ID', 'Name', 'Two-factor', 'Passkeys', 'Granted'],
                 $admins->map(fn (array $row): array => [
                     $row['id'],
-                    OutputFormatter::escape((string) $row['email']),
+                    OutputFormatter::escape((string) ($row['email'] ?? $row['login_id'])),
                     OutputFormatter::escape($row['name']),
                     $row['two_factor'] ? 'on' : 'off',
                     $row['passkeys'],

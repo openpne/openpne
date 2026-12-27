@@ -3,7 +3,7 @@ import { RegistrationPaused } from '@/components/registration-paused';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
 
-export default function RegistrationPausedPage() {
+export default function RegistrationPausedPage({ mail }: { mail: boolean }) {
     const t = useT();
     const title = t('Register');
 
@@ -11,7 +11,7 @@ export default function RegistrationPausedPage() {
         <AuthLayout title={title}>
             <Head title={title} />
 
-            <RegistrationPaused />
+            <RegistrationPaused mail={mail} />
 
             <p className="text-center text-sm text-muted-foreground">
                 <Link href="/login" className="text-link hover:underline">

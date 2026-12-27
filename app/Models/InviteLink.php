@@ -91,7 +91,8 @@ class InviteLink extends Model
     public function scopeOpen(Builder $query): Builder
     {
         return $query->admitting()->where('expires_at', '>', now())
-            ->when(! SiteMail::optionalForMembers(), static fn (Builder $mailed): Builder => $mailed->where('without_email', false));
+            ->when(! SiteMail::optionalForMembers(), static fn (Builder $mailed): Builder => $mailed->where('without_email', false))
+            ->when(! SiteMail::enabled(), static fn (Builder $unmailed): Builder => $unmailed->where('without_email', true));
     }
 
     /**

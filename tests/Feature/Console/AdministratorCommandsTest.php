@@ -241,9 +241,9 @@ class AdministratorCommandsTest extends TestCase
         $this->assertSame([
             'members' => 5,
             'admins' => [
-                ['id' => $admin->id, 'email' => 'admin@example.com', 'name' => 'Hanako', 'two_factor' => false, 'passkeys' => 0, 'granted_at' => '2026-12-01T09:30:00Z'],
-                ['id' => $secured->id, 'email' => 'secured@example.com', 'name' => 'Jiro', 'two_factor' => true, 'passkeys' => 2, 'granted_at' => '2026-12-01T09:30:00Z'],
-                ['id' => $keyed->id, 'email' => 'keyed@example.com', 'name' => 'Saburo', 'two_factor' => true, 'passkeys' => 1, 'granted_at' => '2026-12-01T09:30:00Z'],
+                ['id' => $admin->id, 'email' => 'admin@example.com', 'login_id' => null, 'name' => 'Hanako', 'two_factor' => false, 'passkeys' => 0, 'granted_at' => '2026-12-01T09:30:00Z'],
+                ['id' => $secured->id, 'email' => 'secured@example.com', 'login_id' => null, 'name' => 'Jiro', 'two_factor' => true, 'passkeys' => 2, 'granted_at' => '2026-12-01T09:30:00Z'],
+                ['id' => $keyed->id, 'email' => 'keyed@example.com', 'login_id' => null, 'name' => 'Saburo', 'two_factor' => true, 'passkeys' => 1, 'granted_at' => '2026-12-01T09:30:00Z'],
             ],
             'invites' => [
                 ['email' => 'kept@example.com', 'expires_at' => '2026-11-24T09:30:00Z', 'expired' => true],

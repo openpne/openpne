@@ -8,6 +8,7 @@ use App\Admin\Settings\SettingField;
 use App\Admin\Settings\SettingSection;
 use App\Admin\Settings\SettingsScreen;
 use App\Support\SettingGroup;
+use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
 
 final class TimelineSettings extends SettingsScreen
@@ -31,8 +32,8 @@ final class TimelineSettings extends SettingsScreen
                 SettingField::toggle(SnsSettingKey::TimelineAllowWebPublic),
                 SettingField::toggle(SnsSettingKey::TimelinePostingEnabled)
                     ->help(__('While off, members cannot post or reply; what is already posted stays.')),
-                SettingField::toggle(SnsSettingKey::TimelineNewPostMailDefault)
-                    ->help(__('A member who chose for themselves keeps their choice. The notification on the site is sent either way.')),
+                ...SiteMail::enabled() ? [SettingField::toggle(SnsSettingKey::TimelineNewPostMailDefault)
+                    ->help(__('A member who chose for themselves keeps their choice. The notification on the site is sent either way.'))] : [],
             ),
             SettingSection::of(
                 SettingField::toggle(SnsSettingKey::DiaryAutoTimelinePost),

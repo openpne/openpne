@@ -35,7 +35,8 @@ class InviteController extends Controller
         $paused = $this->capacity->isFull();
         $links = InviteLink::open()->where('member_id', $this->viewer()->getKey())->orderByDesc('id')->get();
 
-        if (SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC) {
+        // The Classic screen makes mailed invitations only.
+        if (SiteMail::enabled() && SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC) {
             return view('member.invite', ['paused' => $paused, 'links' => $links])
                 ->with('pageId', RouteParityRegistry::bodyId('member.invite'));
         }
@@ -61,6 +62,7 @@ class InviteController extends Controller
 
     public function submit(InviteRequest $request, IssueRegistrationToken $issue): RedirectResponse
     {
+        abort_unless(SiteMail::enabled(), 404);
         $email = $request->validated('email');
 
         $result = $issue(

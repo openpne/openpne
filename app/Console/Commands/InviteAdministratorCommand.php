@@ -9,6 +9,7 @@ use App\Features\Auth\Actions\IssueResult;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Models\AdminRoleInvite;
 use App\Rules\NewEmailAddress;
+use App\Rules\NewLoginId;
 use App\Support\SecurityLog;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
@@ -27,7 +28,7 @@ use Throwable;
 class InviteAdministratorCommand extends Command
 {
     protected $signature = 'openpne:admin:invite
-        {email : The address of the member to be}
+        {email : The address of the member to be, or a login ID for one without an address}
         {--json : Print email, url and expires_at as one line of JSON instead of the bare URL}';
 
     protected $description = 'Print a registration link whose registration makes the new member an administrator';
@@ -54,8 +55,9 @@ class InviteAdministratorCommand extends Command
         $email = Str::lower(Str::trim((string) $this->argument('email')));
         $shown = OutputFormatter::escape($email);
 
-        if (Validator::make(['email' => $email], ['email' => NewEmailAddress::rules()])->fails()) {
-            $stderr->error("[{$shown}] is not an email address.");
+        $signIn = NewLoginId::accepts($email) ? 'login_id' : 'email';
+        if ($signIn === 'email' && Validator::make(['email' => $email], ['email' => NewEmailAddress::rules()])->fails()) {
+            $stderr->error("[{$shown}] is neither an email address nor a login ID (3 to 32 lowercase letters, digits, and . _ -, beginning with a letter).");
 
             return self::FAILURE;
         }
@@ -82,14 +84,14 @@ class InviteAdministratorCommand extends Command
 
         $expires = $expiresAt->toIso8601ZuluString();
         app(RecordAdminOperation::class)(AdminOperationType::InvitationLinkPrinted, null, details: ['administrator' => true]);
-        rescue(fn () => SecurityLog::event('registration.link_printed', ['email' => $email, 'via' => 'cli', 'role' => 'admin', 'expires_at' => $expires]));
+        rescue(fn () => SecurityLog::event('registration.link_printed', [$signIn => $email, 'via' => 'cli', 'role' => 'admin', 'expires_at' => $expires]));
 
         $this->output->writeln($this->option('json')
-            ? json_encode(['email' => $email, 'url' => $link, 'expires_at' => $expires], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
+            ? json_encode([$signIn => $email, 'url' => $link, 'expires_at' => $expires], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
             : $link, OutputInterface::OUTPUT_RAW);
 
         if (! $this->option('json')) {
-            $stderr->writeln("Whoever registers as [{$shown}] until {$expires} becomes an administrator, through this link or a newer one for the address. The link works once and is built from APP_URL.");
+            $stderr->writeln("Whoever registers as [{$shown}] until {$expires} becomes an administrator, through this link or a newer one for the same. The link works once and is built from APP_URL.");
         }
 
         return self::SUCCESS;

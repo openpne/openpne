@@ -7,6 +7,7 @@ use App\Compat\RouteParityRegistry;
 use App\Features\Auth\Actions\CompleteRegistration;
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\Actions\IssueResult;
+use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\Profile\Queries\RegistrationFields;
 use App\Features\Profile\Serializers\ProfileFormSerializer;
 use App\Http\Controllers\Controller;
@@ -20,6 +21,7 @@ use App\Notifications\Auth\MemberCapacityRequestNotification;
 use App\Rules\NewEmailAddress;
 use App\Support\ShellInsertions;
 use App\Support\SiteLocale;
+use App\Support\SiteMail;
 use App\Support\SurfaceResolver;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -120,16 +122,19 @@ class RegistrationController extends Controller
 
     private function openInviteLink(string $token): ?InviteLink
     {
-        return InviteLink::open()->where('token', $token)->with('member')->first(); // a mode closed to members' invitations stops both kinds at their ends
+        // A mode closed to members' invitations stops both kinds at their ends.
+        $link = InviteLink::open()->where('token', $token)->with('member')->first();
+
+        return $link !== null && RegistrationMode::current()->allowsInviteLinkOf($link->member) ? $link : null;
     }
 
     /**
      * 404 outside a full site, and on a closed one, where the operator has nothing to reopen and
-     * the mail would only be a relay.
+     * the mail would only be a relay. Nor where no mail is sent.
      */
     public function capacityRequest(Request $request): RedirectResponse
     {
-        abort_unless($this->capacity->isFull() && RegistrationMode::current() !== RegistrationMode::Closed, 404);
+        abort_unless(SiteMail::enabled() && $this->capacity->isFull() && RegistrationMode::current() !== RegistrationMode::Closed, 404);
 
         Notification::route('mail', sns_admin_mail_address())->notify(
             new MemberCapacityRequestNotification((string) parse_url((string) config('app.url'), PHP_URL_HOST), SiteLocale::default()),
@@ -159,7 +164,7 @@ class RegistrationController extends Controller
         $list = $fields();
 
         if (SurfaceResolver::resolve($request, 'auth') === SurfaceResolver::CLASSIC) {
-            return view('auth.register-complete', ['token' => $token, 'email' => $pending->email, 'fields' => $list, 'lang' => $lang])
+            return view('auth.register-complete', ['token' => $token, 'email' => $pending->email, 'loginId' => $pending->namesLoginId(), 'fields' => $list, 'lang' => $lang])
                 ->with('pageId', RouteParityRegistry::bodyId('register.form'))
                 ->with('pageClass', 'insecure_page');
         }
@@ -167,6 +172,7 @@ class RegistrationController extends Controller
         return Inertia::render('auth/register-complete', [
             'token' => $token,
             'email' => $pending->email,
+            'loginId' => $pending->namesLoginId(),
             'fields' => ProfileFormSerializer::fields($list, $lang),
         ]);
     }
@@ -181,7 +187,7 @@ class RegistrationController extends Controller
         // The address may have been claimed since issuance, and the form has no email field to show a
         // unique failure on, so each layer that catches it consumes the dead token and redirects to
         // sign in.
-        if (Member::whereRaw('lower(email) = ?', [$pending->email])->exists()) {
+        if ($pending->claimed()) {
             return $this->addressClaimed($pending);
         }
 
@@ -194,7 +200,7 @@ class RegistrationController extends Controller
 
             return $this->expired();
         } catch (ValidationException $e) {
-            if ($e->validator->errors()->has('email')) {
+            if ($e->validator->errors()->hasAny(['email', 'login_id'])) {
                 return $this->addressClaimed($pending);
             }
 
@@ -203,7 +209,7 @@ class RegistrationController extends Controller
         } catch (QueryException $e) {
             // Only the unique address is a reason to burn the token; any other failure rolled the member
             // back and leaves the link usable for a retry.
-            if (Member::whereRaw('lower(email) = ?', [$pending->email])->exists()) {
+            if ($pending->claimed()) {
                 return $this->addressClaimed($pending);
             }
 
@@ -217,6 +223,14 @@ class RegistrationController extends Controller
 
         Auth::login($member);
         $request->session()->regenerate();
+
+        // No mail will ever bring them a new password, so the code comes first, administrator or not.
+        if (PasswordHelp::serves($member)) {
+            $request->session()->forget('url.intended');
+            Inertia::flash('passwordCode', PasswordHelp::makeCode($member));
+
+            return redirect()->route('member.config.password-help', ['joined' => 1]);
+        }
 
         if ($member->isAdministrator()) {
             $request->session()->forget('url.intended');
@@ -238,7 +252,7 @@ class RegistrationController extends Controller
 
         // Expired rather than the claimed-address answer, whose "already registered" would be untrue for such a row.
         $pending = $this->pending($token);
-        if ($pending === null || ! NewEmailAddress::accepts($pending->email)) {
+        if ($pending === null || ! (NewEmailAddress::accepts($pending->email) || $pending->namesLoginId())) {
             abort_if($closed, 404);
 
             return $this->expired();
@@ -297,13 +311,13 @@ class RegistrationController extends Controller
         $pending->delete();
 
         return redirect()->route('login')
-            ->with('status', __('This address is already registered. Please sign in.'));
+            ->with('status', $pending->namesLoginId() ? __('This login ID is already in use.') : __('This address is already registered. Please sign in.'));
     }
 
     /** The registration-paused screen with the request button. */
     private function paused(Request $request): View|InertiaResponse
     {
-        return $this->screen($request, 'auth.registration-paused', 'auth/registration-paused');
+        return $this->screen($request, 'auth.registration-paused', 'auth/registration-paused', ['mail' => SiteMail::enabled()]);
     }
 
     private function translationLang(): string

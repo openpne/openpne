@@ -94,6 +94,7 @@ export interface PageProps {
     passwordNotice?:
         | { kind: 'asked'; id: number; helper: string | null; device: string | null; askedAt: string; usableAt: string; usable: boolean }
         | { kind: 'held'; helper: string | null; at: string; until: string }
+        | { kind: 'unprepared' }
         | null;
     snsLogo: SnsLogo;
     /** Dependencies already resolved server-side. Hiding here is presentation only — a switched-off

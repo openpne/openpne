@@ -635,6 +635,37 @@ Mail leaves through the queue, so nothing is sent until the queue of step 6 is i
 Once the site has its administrator (step 9), *Settings → Mail template settings → Send a test mail*
 in the admin panel sends one to your own address, and says why when the mail server does not take it.
 
+### A site that sends no mail
+
+A site can run without sending a single mail, with no mail server and no sender address. It is decided in `.env`, not in
+the admin panel (`php artisan openpne:setup` offers it as "Never"):
+
+```ini
+OPENPNE_MAIL_ENABLED=false
+```
+
+Nothing then leaves the site by mail, whatever the `MAIL_` settings say, and the screens stop offering what needs it.
+Any value other than `true`, `on`, `yes` and `1` counts as off. To decide it for every site on a server at once, set
+the variable in the environment of PHP instead: it wins over each site's `.env`. Give it to every PHP that runs the
+sites: the web's, the command line's, cron's and the queue workers'. `php artisan openpne:check` says what the command
+line reads.
+
+- **Registering**: a member makes an invite link, and the person who opens it chooses a login ID and a password. "Anyone
+  can register" works as "Invite only", since it rests on a mailed link. Under "Admin invite only", administrators make
+  the links.
+- **A forgotten password**: with the password reset code shown at registration, or with the help of another member chosen
+  beforehand. A member with neither needs you: once you are sure who is asking,
+  `php artisan openpne:member:password-page <ID, login ID or address>` prints a page where they set a new one. This goes
+  for administrators too, so whoever runs the server is the last resort.
+- **The first administrator** (step 9) can be invited by a login ID: `php artisan openpne:admin:invite hanako`.
+- **Notices** of a new sign-in or a changed password appear on the notifications page. Push notifications (step 8) are
+  the only ones that reach a member who does not have the site open.
+- **What only mail did, and nothing replaces**: the notice to the administrator when a member withdraws, and the request
+  to raise the member capacity.
+- **A site already in use**: members go on signing in with their address, which is then no more than a name. Each is
+  asked on the front page to make a password reset code or choose a helper, and `php artisan openpne:check` counts those
+  who have not. Links already mailed still work until they expire.
+
 ## 8. Push notifications (optional)
 
 With push notifications, members can have their notifications delivered to a phone or a desktop

@@ -5,7 +5,7 @@ import { DataList, type Column, type ListProps } from '@/admin/components/data-l
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { useSaveKey } from '@/admin/use-save-key';
 import { useConfirm, type ConfirmOptions } from '@/components/confirm-dialog';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
@@ -34,6 +34,9 @@ interface InviteLink {
 
 /** App\Admin\Members\InviteMembers::toProps() */
 interface Props extends ScreenProps {
+    /** Whether the site sends mail; without it an administrator makes a link on the members' side. */
+    mail: boolean;
+    inviteUrl: string;
     full: boolean;
     list: ListProps<PendingLink>;
     maxSelected: number;
@@ -42,15 +45,31 @@ interface Props extends ScreenProps {
     unsent: string[];
 }
 
-export default function InviteMembersPage({ title, url, note, links, full, list, maxSelected, inviteLinks, unsent }: Props) {
+export default function InviteMembersPage({ title, url, note, links, mail, inviteUrl, full, list, maxSelected, inviteLinks, unsent }: Props) {
     return (
         <>
             <ScreenHead title={title} note={note} links={links} />
             {/* The list stays when no one can be invited: revoking a link is one way to free a seat. */}
-            <InviteForm url={url} full={full} unsent={unsent} />
-            <PendingLinks url={url} list={list} maxSelected={maxSelected} />
+            {mail ? <InviteForm url={url} full={full} unsent={unsent} /> : <InviteByLink inviteUrl={inviteUrl} full={full} />}
+            {(mail || list.meta.total > 0) && <PendingLinks url={url} list={list} maxSelected={maxSelected} />}
             {inviteLinks.length > 0 && <InviteLinks url={url} links={inviteLinks} />}
         </>
+    );
+}
+
+function InviteByLink({ inviteUrl, full }: { inviteUrl: string; full: boolean }) {
+    const t = useT();
+    return (
+        <Panel>
+            <div className="max-w-3xl space-y-4 text-sm">
+                {full ? <NoSeatLeft /> : <p>{t('This site sends no mail. Make an invite link and hand it to the person.')}</p>}
+                {!full && (
+                    <a href={inviteUrl} className={buttonVariants()}>
+                        {t('Make an invite link')}
+                    </a>
+                )}
+            </div>
+        </Panel>
     );
 }
 

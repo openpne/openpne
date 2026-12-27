@@ -10,6 +10,7 @@ use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationMode;
 use App\Models\InviteLink;
+use App\Support\SiteMail;
 use Illuminate\Http\Request;
 
 /** OpenPNE 3 pc_backend member/invite. */
@@ -48,6 +49,8 @@ final class InviteMembers extends Screen
     {
         return [
             ...$this->head(),
+            'mail' => SiteMail::enabled(),
+            'inviteUrl' => route('member.invite'),
             'full' => app(MemberCapacity::class)->isFull(),
             'list' => (new PendingRegistrationLinks)->toProps($request),
             'maxSelected' => self::MAX_SELECTED,
@@ -59,11 +62,10 @@ final class InviteMembers extends Screen
     /** @return list<array<string, mixed>> those members have made that still work */
     private function inviteLinks(): array
     {
-        if (! RegistrationMode::current()->allowsMemberInvite()) {
-            return [];
-        }
+        $mode = RegistrationMode::current();
 
-        return InviteLink::open()->with('member:id,name')->latest('id')->get()
+        return InviteLink::open()->with('member')->latest('id')->get()
+            ->filter(static fn (InviteLink $link): bool => $mode->allowsInviteLinkOf($link->member))->values()
             ->map(static fn (InviteLink $link): array => [
                 'id' => (int) $link->getKey(),
                 'member' => (string) $link->member?->name,

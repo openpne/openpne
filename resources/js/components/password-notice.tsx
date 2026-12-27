@@ -1,7 +1,7 @@
-import { router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { CircleAlert } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
@@ -16,6 +16,17 @@ export function PasswordNotice() {
     const [sending, setSending] = useState<string | null>(null);
     if (!notice) {
         return null;
+    }
+    if (notice.kind === 'unprepared') {
+        return (
+            <section aria-label={t('About your password')} className="space-y-3 rounded-md border border-border bg-card px-4 py-3 text-sm text-foreground wrap-anywhere">
+                <Heading as="h2" variant="minor">{t('Prepare for a forgotten password')}</Heading>
+                <p>{t('No mail reaches you from this site. Without a password reset code or a helper, you could not set a new password yourself.')}</p>
+                <Link href="/member/config/password-help" className={buttonVariants({ size: 'sm' })}>
+                    {t('Prepare now')}
+                </Link>
+            </section>
+        );
     }
     const helper = notice.helper ?? '-';
     const answer = (value: 'mine' | 'stop') =>
