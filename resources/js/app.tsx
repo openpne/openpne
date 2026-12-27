@@ -30,7 +30,6 @@ import { installReferrerPolicy } from '@/lib/referrer-policy';
 import { installRefreshOnReturn } from '@/lib/refresh-on-return';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { withUnreadPrefix } from '@/lib/unread-title';
-import { installKeyboardLog } from '@/lib/keyboard-log';
 import { installTapPutsAway } from '@/lib/tap-puts-away';
 import { holdsUnsavedWriting, installUnsavedGuard } from '@/lib/unsaved-guard';
 import { installViewportPan } from '@/lib/viewport-pan';
@@ -94,7 +93,6 @@ void createInertiaApp({
         installSubmitKey();
         installTapPutsAway();
         installFocusFirstError(router);
-        installKeyboardLog();
         installViewportPan();
         // Before the app mounts likewise: a page that revalidates on a restore has to find the
         // record already there when it arrives.

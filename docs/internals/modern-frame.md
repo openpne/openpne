@@ -58,10 +58,7 @@ A conversation holds its chrome still. The composer pins the screen's foot, so a
 scroll frees no space, and the header is what names the room, which matters most mid-scroll. The tabs
 stand while the room is *read*; only focusing the composer takes them away, over the same 200ms the
 composer takes to descend, and the bar stays mounted through that so it slides rather than blinks.
-Both change the composer's height, and the list ends behind it, so a reader at the foot is brought back
-to it (`useFootKept`): without that, the message just sent would lie under the composer. It waits until
-the bar and the pointer are at rest, because the press that leaves the field also brings the tabs back,
-and a list moving under that press would take its click.
+Both change the composer's height, and a reader at the foot is held there through it (below).
 Sending leaves the focus in the field, so the keyboard stays for the next message and the tabs stay away
 until the reader leaves the field.
 
@@ -72,16 +69,22 @@ the utilities `top-screen`, `bottom-screen` and `inset-screen`
 ([`app.css`](../../resources/css/app.css)) take it out: pin to the screen's edge with them, not with
 `top-0`, `bottom-0` or `inset-0`.
 
-iOS may also bring the keyboard up over a conversation's composer without panning to it, so while that
-is written in, the same file measures what the keyboard covers and `bottom-keyboard` holds the composer
-above it. The page grows by as much, since a script cannot count on scrolling into the pan, and where the
-messages end is marked with `data-conversation-end`. No desktop browser imitates that keyboard, so a change there is checked on a real iPhone, in
-the app added to the Home Screen.
+A conversation does not scroll the window. It scrolls in a box laid over the part of the screen that is seen
+(`data-page-box` in [`app-shell.tsx`](../../resources/js/components/app-shell.tsx), `page-box` in `app.css`),
+and what asks for or sets its place goes through [`page-box.ts`](../../resources/js/lib/page-box.ts), not
+`window`. The reason is the phone's keyboard, which lies over the page and shrinks no part of it. On iOS a
+script that scrolls the page out from behind it moves the visual viewport, not the page, and a page made
+longer to allow for that takes the scroll back once it is made shorter again.
 
-A keyboard shrinks neither the page nor, on every phone, `innerHeight`. While one is up, whether a reader is
-at the foot of a conversation is therefore asked of the last message and the composer
-([`composer.ts`](../../resources/js/lib/chat/composer.ts)), and what arrives moves them only as far as the
-composer hides it.
+- While the composer is written in, `viewport-pan.ts` sets `--seen-top` and `--seen-height`, and the box ends
+  at the keyboard. The composer is stuck to the foot of the box and knows of no keyboard.
+- [`use-foot-held.ts`](../../resources/js/lib/chat/use-foot-held.ts) keeps a reader near the foot as far from it
+  as they were, whenever the box or what is in it changes height. It waits while a press is on, whose click
+  would otherwise land on something else.
+- The window has nowhere to scroll, so the scroll keys are passed on to the box.
+
+No desktop browser imitates that keyboard: a change here is checked on a real iPhone, in the browser and in
+the app added to the Home Screen.
 
 ## Under a finger
 
