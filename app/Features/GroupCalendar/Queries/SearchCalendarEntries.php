@@ -21,15 +21,6 @@ use Illuminate\Support\Facades\DB;
  */
 class SearchCalendarEntries
 {
-    /** The day an entry is listed by: a repeat that goes on, today, so that it stands neither at the day it once began nor above every plan. */
-    private const string PLACE = <<<'SQL'
-        case
-            when repeats is null or start_date > ? then start_date
-            when repeats_until < ? then repeats_until
-            else ?
-        end as place_day
-        SQL;
-
     /**
      * @param  non-empty-list<string>  $terms  as SearchDiaries::terms() splits them
      * @param  int  $window  how many entries one request reads, found or not
@@ -41,7 +32,8 @@ class SearchCalendarEntries
         $entries = GroupCalendarEntry::query()->fromSub(
             GroupCalendarEntry::query()->toBase()
                 ->whereIn('group_id', DB::table('group_members')->where('member_id', $viewer->getKey())->pluck('group_id'))
-                ->select('*')->selectRaw(self::PLACE, [$today, $today, $today]),
+                // The day an entry is listed by: a repeat that goes on, today, so that it stands neither at the day it once began nor above every plan.
+                ->select('*')->selectRaw('case when repeats is null or start_date > ? then start_date when repeats_until < ? then repeats_until else ? end as place_day', [$today, $today, $today]),
             'group_calendar_entries',
         )
             ->when($before !== null, fn (Builder $q) => $this->beyond($q, $before, '<'))

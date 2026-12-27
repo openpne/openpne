@@ -25,6 +25,7 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /** One shape for every kind, quoted around the term: the kind's own tool reads the rest (docs/internals/mcp.md, "Search"). */
 class McpSearchSerializer
@@ -62,7 +63,7 @@ class McpSearchSerializer
             $row instanceof Diary => [DiaryTitle::own($row), BodyRenderer::plainText($row->body, $row->format), $row->member, null],
             $row instanceof TimelinePost => [null, $row->body, $row->member, null],
             $row instanceof GroupTopic, $row instanceof GroupEvent => [$row->name, BodyRenderer::plainText($row->body, $row->format), $row->member, $row->group],
-            $row instanceof GroupCalendarEntry => [$row->title, trim($row->place.' '.$row->note), $row->member, $row->group],
+            $row instanceof GroupCalendarEntry => [$row->title, Str::trim($row->place.' '.$row->note), $row->member, $row->group],
             $row instanceof Group => [$row->name, (string) $row->description, null, $row],
             $row instanceof GroupMessage => [null, $row->body, $row->author, $row->group],
             // The term may stand in either, and the conversation shows both.
