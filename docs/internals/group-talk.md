@@ -251,6 +251,14 @@ The control that opens this one stands in the bar that names the group (`find` i
 because a talk opens at its foot and the top of its page may be far away. It is Modern's alone: OpenPNE 3's
 community timeline had no search, and a Classic reader who opens the URL is sent to the talk.
 
+## Opening at a day
+
+`?day=2027-06-12` opens the Modern talk as a `?m=` link does, on the first message of that day on the site's clock, or on the next
+one after it, or on the newest where nothing was said since; the page then says that the day itself was silent. A talk already open asks
+for it by the same name at `messages` and is told the message in `opensOn`, so that what is being written stays. The control stands above the oldest
+message loaded, where whoever goes back page by page meets it, and on the search. An AI client has `day` of `read-talk-messages`.
+Classic, which shows the newest first and had no such thing in OpenPNE 3, passes it over.
+
 ## Mentions
 
 Talk has `@mentions` and no hashtags: a chat has no tag culture. The range storage, the resolver and

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import GroupTalkIndex from './index';
@@ -179,4 +179,61 @@ test('a staged reply shows its message as edited since, and as last seen once it
     world.stream = { ...world.stream, messages: [message(8)] };
     rerender(<GroupTalkIndex />);
     expect(screen.getByText('answering reworded')).toBeTruthy();
+});
+
+test('older messages can be reached by their day, and a day on which nothing was said is told so', async () => {
+    const openDay = vi.fn(async (_day: string, onMessage: (id: number) => void) => {
+        onMessage(2);
+
+        return true;
+    });
+    world.stream = { ...world.stream, hasOlder: true, openDay };
+    renderWithProviders(<GroupTalkIndex />);
+    const open = async (day: string) => {
+        fireEvent.click(screen.getByRole('button', { name: 'Open the talk at a day' }));
+        fireEvent.change(screen.getByLabelText('Date'), { target: { value: day } });
+        fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(openDay).toHaveBeenLastCalledWith(day, expect.anything());
+    };
+
+    await open('2026-08-16');
+    expect(screen.queryByText(/Nothing was said/)).toBeNull();
+    await open('2026-08-10');
+    expect(screen.getByText(/This is what came next/)).toBeTruthy();
+    await open('2026-08-20');
+    // Message 2 is not the newest any more.
+    expect(screen.queryByText(/Nothing was said/)).toBeNull();
+
+    openDay.mockImplementation(async (_day, onMessage) => {
+        onMessage(3);
+
+        return true;
+    });
+    await open('2026-08-21');
+    expect(screen.getByText(/This is the newest message/)).toBeTruthy();
+});
+
+test('a late answer for a day leaves the dialog opened since alone', async () => {
+    let answer = () => {};
+    const openDay = vi.fn(
+        (_day: string, onMessage: (id: number) => void) =>
+            new Promise<boolean>((resolve) => {
+                answer = () => {
+                    onMessage(2);
+                    resolve(true);
+                };
+            }),
+    );
+    world.stream = { ...world.stream, hasOlder: true, openDay };
+    renderWithProviders(<GroupTalkIndex />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open the talk at a day' }));
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-08-16' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Open the talk at a day' }));
+
+    await act(async () => answer());
+    expect(screen.getByRole('dialog')).toBeTruthy();
 });
