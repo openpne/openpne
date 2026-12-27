@@ -36,7 +36,7 @@ final class DiaryCommentThread
         $page = max(1, min((int) ($page ?: 1), $lastPage));
 
         $direction = $ascending ? 'asc' : 'desc';
-        $comments = $diary->comments()->with(['member.avatar.file', 'images.file', 'linkCard.image'])
+        $comments = $diary->comments()->with(['member.avatar.file', 'images.file', 'linkCard.image', 'pictureSticker.file'])
             ->orderBy('number', $direction)
             ->orderBy('id', $direction)
             ->forPage($page, $size)

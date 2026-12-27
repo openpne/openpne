@@ -38,6 +38,10 @@ class ReauthController extends Controller
         $subject = is_string($raw) ? $raw : null;
         abort_unless($purpose->hasCheckPage(), 404);
         if (! $purpose->admits($viewer, $subject)) {
+            $why = $purpose->refusedBecause($viewer);
+            if ($why !== null) {
+                return redirect()->to($purpose->classicReturnUrl($subject))->with('error', $why);
+            }
             throw $purpose->runsOnCheck() && $purpose->takesSubject() ? new ReauthTargetGone : new NotFoundHttpException;
         }
 
@@ -56,8 +60,10 @@ class ReauthController extends Controller
         return view('member.reauth', [
             'purpose' => $purpose,
             'subject' => $subject,
-            'email' => $viewer->email,
-            'lead' => $purpose->confirmLead($subject),
+            'loginName' => $viewer->email ?? $viewer->login_id,
+            'lead' => $purpose === ReauthPurpose::EmailChange && $viewer->email === null
+                ? __('Before you add an email address, we will confirm it is you.')
+                : $purpose->confirmLead($subject),
             'method' => $method,
             'pausedNote' => ReauthMethods::pausedNote($state, $purpose),
             'layout' => $purpose->configCategory() !== null ? RouteParityRegistry::layout('member.config') : null,

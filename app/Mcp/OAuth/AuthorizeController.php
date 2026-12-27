@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Laravel\Passport\Client;
 use Laravel\Passport\Contracts\AuthorizationViewResponse;
 use Laravel\Passport\Http\Controllers\AuthorizationController;
+use League\OAuth2\Server\Exception\OAuthServerException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -35,6 +36,12 @@ class AuthorizeController extends AuthorizationController
         // As the `auth` middleware would, before Passport reads the request: a guest meets no OAuth error and no redirect to a client.
         if (! Auth::guard()->check()) {
             throw new AuthenticationException('Unauthenticated.', [], GuestLoginRedirect::target());
+        }
+
+        $query = $psrRequest->getQueryParams();
+        if (isset($query['code_challenge']) && ($query['code_challenge_method'] ?? null) !== 'S256') {
+            // The metadata offers S256 alone.
+            $this->withErrorHandling(fn () => throw OAuthServerException::invalidRequest('code_challenge_method', 'The code challenge method must be S256.'));
         }
 
         // With that screen never skipped, `prompt` could only end the session from a link (`login`, which

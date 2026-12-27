@@ -5,13 +5,19 @@ declare(strict_types=1);
 namespace Tests\Feature\Mcp\OAuth;
 
 use App\Models\Member;
+use Defuse\Crypto\Key;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Testing\TestResponse;
+use League\OAuth2\Server\AuthorizationServer;
 use Tests\Feature\Mcp\McpTestCase;
 
 abstract class OAuthTestCase extends McpTestCase
 {
     protected const REDIRECT = 'https://client.example/callback';
+
+    protected bool $siteKey = false;
+
+    private static ?Key $readyKey = null;
 
     protected function setUp(): void
     {
@@ -21,6 +27,22 @@ abstract class OAuthTestCase extends McpTestCase
         config(['openpne.throttle.oauth_register_ip' => 0]);
         // The consent screen follows the viewer's surface; these flows read its Modern props (ClassicConsentTest reads the Classic form).
         config(['openpne.surface_mode' => 'modern_default']);
+        $this->app->afterResolving(AuthorizationServer::class, fn (AuthorizationServer $server) => $this->siteKey || $this->useAReadyKey($server));
+    }
+
+    /**
+     * Codes and refresh tokens are encrypted with the site's key as a password, which is stretched for 100 ms every
+     * time. A ready key skips that; a test of the site's own sets $siteKey first.
+     */
+    private function useAReadyKey(AuthorizationServer $server): void
+    {
+        $key = self::$readyKey ??= Key::createNewRandomKey();
+        (function () use ($key): void {
+            $this->encryptionKey = $key;
+            foreach ($this->enabledGrantTypes as $grant) {
+                $grant->setEncryptionKey($key);
+            }
+        })->call($server);
     }
 
     /** @return array<string, mixed> the registration response */

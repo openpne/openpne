@@ -6,14 +6,19 @@
      .password_query through the class. The frame this once added read as a foreign box next to
      every other OpenPNE 3 screen, so the bare div is what renders — id included, since it is the
      seam a site's own CSS reaches. --}}
+{{-- A site's own page may include this without them. --}}
+@php
+    $mail ??= \App\Support\SiteMail::enabled();
+    $loginId ??= false;
+@endphp
 <div id="MailAddressLogin" class="loginForm">
         <form method="POST" action="{{ route('login') }}">
             @csrf
             <table>
                 <tr>
-                    <th><label for="authMailAddress_mail_address">{{ __('Mail Address') }}</label></th>
-                    <td><input type="email" id="authMailAddress_mail_address" name="email" value="{{ old('email') }}"
-                               autocomplete="email" autofocus required></td>
+                    <th><label for="authMailAddress_mail_address">{{ $loginId ? __('Email or login ID') : __('Mail Address') }}</label></th>
+                    <td><input type="{{ $loginId ? 'text' : 'email' }}" id="authMailAddress_mail_address" name="email" value="{{ old('email') }}"
+                               autocomplete="{{ $loginId ? 'username' : 'email' }}" @if ($loginId) autocapitalize="none" spellcheck="false" @endif autofocus required></td>
                 </tr>
                 <tr>
                     <th><label for="authMailAddress_password">{{ __('Password') }}</label></th>
@@ -30,7 +35,7 @@
                             @error('altcha')<p class="error" role="alert">{{ $message }}</p>@enderror
                         @endif
                         <p class="password_query">
-                            <a href="{{ route('password.request') }}">{{ __('Can not access your account?') }}</a>
+                            <a href="{{ $mail ? route('password.request') : route('password_help') }}">{{ __('Can not access your account?') }}</a>
                         </p>
                         <input type="submit" class="input_submit" value="{{ __('Login') }}">
                         {{-- Hidden until the lane below confirms WebAuthn support. --}}

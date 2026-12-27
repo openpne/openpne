@@ -2,9 +2,11 @@
 
 namespace App\Features\GroupTalk;
 
+use App\Casts\CivilDate;
 use App\Features\Group\GroupMembership;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
+use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTalk\Actions\MarkTalkRead;
@@ -18,6 +20,8 @@ use App\Features\GroupTalk\Queries\TalkAbsenceDigest;
 use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTalk\Queries\TouchedGroupMessages;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
+use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
@@ -30,16 +34,21 @@ use App\Http\Requests\GroupTalk\MarkTalkReadRequest;
 use App\Http\Requests\GroupTalk\StoreGroupMessageRequest;
 use App\Http\Requests\GroupTalk\UpdateGroupMessageRequest;
 use App\LinkCard\LinkCardSync;
+use App\Live\LiveHub;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
 use App\Models\Group;
 use App\Models\GroupMessage;
+use App\Models\GroupMessageSend;
 use App\Models\Member;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
+use App\Support\Feature;
+use App\Support\ReadOnlySite;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -70,7 +79,7 @@ class GroupTalkController extends Controller
 
         return $this->respondWith($request, 'group', [
             SurfaceResolver::CLASSIC => fn (): View => $this->classicScreen($request, $group, $viewer, $permissions, $anchor, $query, $reactions, $replies, $linkCards, $markRead, $friendReactors),
-            SurfaceResolver::MODERN => fn (): InertiaResponse => $this->modernScreen($group, $viewer, $permissions, $anchor, $query, $unread, $reactions, $digest, $replies, $linkCards),
+            SurfaceResolver::MODERN => fn (): InertiaResponse => $this->modernScreen($group, $viewer, $permissions, $anchor, $anchor === null ? CivilDate::named($request->query('day')) : null, $query, $unread, $reactions, $digest, $replies, $linkCards),
         ]);
     }
 
@@ -95,7 +104,7 @@ class GroupTalkController extends Controller
         $isHead = $before === null && ! $page->hasNewer;
         if ($isHead && $permissions->canPost && $messages->isNotEmpty()) {
             try {
-                $markRead($viewer, $group, (int) $messages->first()->getKey());
+                ReadOnlySite::skip(fn () => $markRead($viewer, $group, (int) $messages->first()->getKey()));
             } catch (GroupTalkActionException) {
                 // A membership that ended between the gate and here: nothing to mark.
             }
@@ -123,9 +132,22 @@ class GroupTalkController extends Controller
         ]);
     }
 
-    private function modernScreen(Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards): InertiaResponse
+    /** 204 for one deleted since, or of a group the author may no longer read: written, and nothing to show. */
+    private function alreadyWritten(GroupMessageSend $send, Member $viewer, ReplyReferences $replies): JsonResponse|Response
+    {
+        $message = $send->message;
+        if ($message === null || ! GroupTalkAccess::canView($message->group, $viewer)) {
+            return response()->noContent();
+        }
+        $reactions = app(ReactionAggregates::class)($viewer, GroupMessage::class, [$message->getKey()]);
+
+        return response()->json(GroupMessageSerializer::message($message, GroupTalkPermissions::for($message->group, $viewer), $reactions[$message->getKey()] ?? [], $replies->of($message->group, $message)));
+    }
+
+    private function modernScreen(Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, ?string $day, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards): InertiaResponse
     {
         $reactionsVersion = TalkReactionVersion::of($group);
+        $anchor ??= $day === null ? null : $query->firstFrom($group, $day);
         $page = $anchor === null ? $query->latest($group) : $query->around($group, GroupTalkCursor::of($anchor));
         // Talk has no detail page, so its reads are where a card is asked for, and only for the rows
         // they render (docs/internals/link-cards.md, "The conversation page is talk's detail page").
@@ -135,8 +157,12 @@ class GroupTalkController extends Controller
         $props = [
             'group' => GroupSerializer::summary($group),
             'page' => GroupMessageSerializer::page($page, $permissions, $reactions($viewer, GroupMessage::class, $page->messages->map(fn (GroupMessage $message): int => (int) $message->getKey())->all()), $replies($group, $page->messages)),
-            'anchor' => $anchor === null ? null : ['messageId' => $anchor->getKey()],
+            'anchor' => $anchor === null ? null : ['messageId' => $anchor->getKey(), 'day' => $day],
             'canPost' => $permissions->canPost,
+            'canAddToCalendar' => Feature::GroupCalendar->enabled() && GroupCalendarAccess::canWrite($group, $viewer),
+            'canPostTopic' => Feature::GroupTopic->enabled() && GroupTopicAccess::canPostTopic($group, $viewer),
+            // Whether what is said here is read by fewer people than a diary may be.
+            'membersOnly' => $group->topic_read_access === TopicReadAccess::MembersOnly,
             // Only a member holds a cursor or a notification choice, so only a member is offered either.
             'isMember' => $permissions->canPost,
             'joinPending' => ! $permissions->canPost && GroupMembership::isPending($group, $viewer),
@@ -147,10 +173,11 @@ class GroupTalkController extends Controller
             'talkUnreadSnapshot' => GroupMessageSerializer::unreadSnapshot($snapshot),
             // The set travels with the page so that nothing in the bundle holds a copy of it.
             'reactionVocabulary' => ReactionVocabulary::offered(),
-            'stickers' => WordSticker::offered($group, $permissions->canManage ? route('group.stickers.index', $group, absolute: false) : null),
+            'stickers' => WordSticker::offeredIn($group, $viewer),
             'openSections' => GroupPlace::openSections($group, $viewer),
             // Sent whether or not reactions are on: a late link card is reported through it too.
             'reactionsVersion' => $reactionsVersion,
+            'live' => LiveHub::ticket(LiveHub::room((int) $group->getKey()), $viewer),
         ];
 
         // Absent rather than null below the threshold, where no digest query runs at all.
@@ -248,11 +275,16 @@ class GroupTalkController extends Controller
         $context = GroupTalkCursor::tryParse($request->query('context'));
         $after = GroupTalkCursor::tryParse($request->query('after'));
         $before = GroupTalkCursor::tryParse($request->query('before'));
+        $only = $request->query('only');
+        $day = CivilDate::named($request->query('day'));
+        $opensOn = $day === null ? null : $query->firstFrom($group, $day);
         $reactionsAfter = $this->reactionsAfter($request->query('reactionsAfter'));
 
         $snapshot = $reactionsAfter === null ? null : TalkReactionVersion::of($group);
 
         $page = match (true) {
+            is_string($only) => $query->only($group, array_map(intval(...), explode(',', $only))),
+            $opensOn !== null => $query->around($group, GroupTalkCursor::of($opensOn)),
             $context !== null => $query->around($group, $context),
             $after !== null => $query->after($group, $after),
             $before !== null => $query->before($group, $before),
@@ -264,8 +296,14 @@ class GroupTalkController extends Controller
         $permissions = GroupTalkPermissions::for($group, $viewer);
         $payload = GroupMessageSerializer::page($page, $permissions, $reactions($viewer, GroupMessage::class, $page->messages->map(fn (GroupMessage $message): int => (int) $message->getKey())->all()), $replies($group, $page->messages));
 
+        if ($opensOn !== null) {
+            $payload['opensOn'] = $opensOn->getKey();
+        }
         if ($reactionsAfter !== null) {
             $payload += $this->touched($touched($group, $reactionsAfter), $group, $permissions, $snapshot ?? 0, $reactions, $replies);
+        }
+        if ($request->boolean('live')) {
+            $payload['live'] = LiveHub::ticket(LiveHub::room((int) $group->getKey()), $viewer);
         }
 
         return response()->json($payload);
@@ -316,9 +354,14 @@ class GroupTalkController extends Controller
         ]);
     }
 
-    public function store(StoreGroupMessageRequest $request, Group $group, CreateGroupMessage $action, ReplyReferences $replies): JsonResponse|RedirectResponse
+    public function store(StoreGroupMessageRequest $request, Group $group, CreateGroupMessage $action, ReplyReferences $replies): JsonResponse|RedirectResponse|Response
     {
         $viewer = $this->viewer();
+        $sendKey = $request->validated('send_key');
+        // Ahead of the gate: whether it was written is answered to its author wherever they stand now.
+        if ($sendKey !== null && ($written = GroupMessageSend::named($viewer, $sendKey)) !== null) {
+            return $this->alreadyWritten($written, $viewer, $replies);
+        }
         // Gated before the reply id is resolved: the resolve's 422 would otherwise be an existence
         // oracle over a group the viewer may not post to.
         abort_unless(GroupTalkAccess::canPost($group, $viewer), 404);
@@ -328,10 +371,15 @@ class GroupTalkController extends Controller
 
         try {
             $message = $picture === null
-                ? $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->pollDraft() === null ? $request->sticker() : null, poll: $request->pollDraft())
-                : $action($viewer, $group, $picture->name, inReplyTo: $inReplyTo, sticker: $picture);
+                ? $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->pollDraft() === null ? $request->sticker() : null, poll: $request->pollDraft(), sendKey: $sendKey)
+                : $action($viewer, $group, $picture->name, inReplyTo: $inReplyTo, sticker: $picture, sendKey: $sendKey);
         } catch (GroupTalkActionException) {
             abort(404);
+        } catch (UniqueConstraintViolationException $e) {
+            // The same message, sent twice at once: the other request wrote it.
+            $written = $sendKey === null ? null : GroupMessageSend::named($viewer, $sendKey);
+
+            return $written === null ? throw $e : $this->alreadyWritten($written, $viewer, $replies);
         }
 
         // The Classic form: back to the head of the conversation, where the message now leads.
@@ -408,7 +456,7 @@ class GroupTalkController extends Controller
     private static function newMessagesNotified(Member $viewer): bool
     {
         return $viewer->wantsNotification(NotificationKind::GroupTalkNewMessage, NotificationChannel::Web)
-            || ($viewer->wantsNotification(NotificationKind::GroupTalkNewMessage, NotificationChannel::Mail)
+            || ($viewer->isReachedByMail() && $viewer->wantsNotification(NotificationKind::GroupTalkNewMessage, NotificationChannel::Mail)
                 && app(MailTemplateService::class)->isEnabled(MailTemplate::GroupTalkMessageNotified));
     }
 

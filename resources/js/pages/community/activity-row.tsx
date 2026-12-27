@@ -1,6 +1,7 @@
 import { EntryRow } from '@/components/entry-row';
 import { CivilDate } from '@/components/timestamp';
 import { BoardStamp, EventBoardStamp } from './board-stamp';
+import type { OwnPart } from './types';
 import { useT } from '@/lib/i18n';
 
 export interface CommunityActivityEntry {
@@ -13,6 +14,7 @@ export interface CommunityActivityEntry {
     openTime: string | null; // H:i, on an event that has one
     group: { id: number; name: string; imageUrl: string | null };
     bumpedAt: string;
+    part?: OwnPart | null; // in the lists of events alone
 }
 
 /** The group, not a member, is the byline subject: bumped_at is the last commenter's instant when
@@ -39,6 +41,7 @@ export function ActivityRow({ entry }: { entry: CommunityActivityEntry }) {
             }
             commentCount={entry.commentCount}
             participantCount={entry.participantCount ?? 0}
+            part={entry.part}
             metaBelowOnPhone
         />
     );

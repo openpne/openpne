@@ -60,10 +60,11 @@ class GroupMemberUpgrade extends UpgradeStep
     /**
      * The talk columns have no OpenPNE 3 source: the read cursor is written by TalkReadCursorBackfill
      * once the messages have landed, and no room starts with a notification choice (docs/internals/group-talk.md, "The cursor is snapshotted, not defaulted").
+     * No migrated member is an AI account that could hear its owner.
      */
     public function targetDefaults(): array
     {
-        return ['talk_read_at', 'talk_read_message_id', 'talk_notify_level'];
+        return ['talk_read_at', 'talk_read_message_id', 'talk_notify_level', 'hears_owner'];
     }
 
     /**

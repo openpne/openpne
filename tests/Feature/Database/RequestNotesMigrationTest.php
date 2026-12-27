@@ -4,13 +4,13 @@ namespace Tests\Feature\Database;
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 class RequestNotesMigrationTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     private const COLUMNS = ['friend_requests' => 'note', 'group_join_requests' => 'note', 'groups' => 'pending_admin_note'];
 

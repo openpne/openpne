@@ -9,6 +9,7 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { Pagination, type PaginationMeta } from '@/components/pagination';
 import { SearchSubmitButton } from '@/components/search-submit-button';
 import { ReauthDialog, type ReauthGrant } from '@/components/reauth-dialog';
+import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FormActions } from '@/components/ui/field';
@@ -30,6 +31,7 @@ import type { ReauthState } from '@/lib/reauth-methods';
 import { useDateFormat } from '@/lib/use-date-format';
 import type { MemberRef } from '@/pages/community/types';
 import type { PageProps } from '@/types';
+import { CallPanel, type Calls } from './call-panel';
 
 interface GroupRow {
     id: number;
@@ -52,6 +54,9 @@ interface Groups {
 interface TokenRow {
     id: number;
     readOnly: boolean;
+    settingsOnly: boolean;
+    /** Issued before the tools that comment, react and edit, which it does not reach. */
+    older: boolean;
     createdAt: string;
     lastUsedAt: string | null;
 }
@@ -62,6 +67,10 @@ interface Tokens {
     mcpEnabled: boolean;
     /** Live OAuth connections speaking for this account; they are listed and ended in Settings. */
     connections: number;
+    /** Whether an AI can connect by logging in, which the guide in Settings leads to. */
+    offersConnecting: boolean;
+    /** Whether to ask about the settings alone: the owner is an administrator, or one lets this account propose about them. */
+    offersSettingsOnly: boolean;
 }
 
 interface SelfIntroduction {
@@ -79,6 +88,7 @@ interface AiShowProps extends PageProps {
     groups?: Groups;
     tokens: Tokens;
     reauth: ReauthState;
+    calls: Calls;
 }
 
 function GroupRowItem({ group, action }: { group: GroupRow; action: React.ReactNode }) {
@@ -142,7 +152,7 @@ function IdentityPanel({ account, selfIntroduction }: { account: MemberRef; self
     const identity = useForm({ name: account.name, self_introduction: selfIntroduction?.value ?? '' });
     useUnsavedGuard(identity.isDirty);
     const image = useForm<{ image: File | null }>({ image: null });
-    const picked = useCroppedPick(image.data.image, (file) => image.setData('image', file), AVATAR_CROP);
+    const picked = useCroppedPick(image.data.image, (file) => image.setData('image', file), AVATAR_CROP, { send: true });
     const removeImage = useForm({});
 
     return (
@@ -237,12 +247,51 @@ function IdentityPanel({ account, selfIntroduction }: { account: MemberRef; self
     );
 }
 
+/** The first thing a new account needs, and what an owner looks for when it says nothing. */
+function ConnectionPanel({ tokens }: { tokens: Tokens }) {
+    const t = useT();
+    const linked = tokens.connections > 0;
+
+    if (!linked && !tokens.offersConnecting) {
+        return null;
+    }
+
+    return (
+        <Panel title={t('The AI behind this account')}>
+            <div className="space-y-4">
+                <p className="text-sm text-foreground">
+                    {linked
+                        ? t('Connected apps: :count', { count: tokens.connections })
+                        : tokens.tokens.length > 0
+                          ? t('No AI is connected by logging in. This account has an access token.')
+                          : t('No AI is connected yet, so this account does nothing by itself.')}
+                </p>
+                {!linked && (
+                    <p className="text-sm text-muted-foreground">{t('Connect the AI you use, and on the page that opens on the way choose this account.')}</p>
+                )}
+                <FormActions>
+                    {linked ? (
+                        <ActionLink href="/member/config" variant="outline" size="sm">
+                            {t('See or disconnect them in Settings')}
+                        </ActionLink>
+                    ) : (
+                        <ActionLink href="/member/config/connections" variant="outline" size="sm">
+                            {t('How to connect')}
+                        </ActionLink>
+                    )}
+                </FormActions>
+            </div>
+        </Panel>
+    );
+}
+
 /** Revoking asks for nothing; issuing asks for the identity check first, then offers the read-only choice. */
 function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: Tokens; reauth: ReauthState }) {
     const t = useT();
     const confirm = useConfirm();
     const { absolute } = useDateFormat();
     const [readOnly, setReadOnly] = useState(false);
+    const [settingsOnly, setSettingsOnly] = useState(false);
     const [sending, setSending] = useState(false);
     // Held here and nowhere else: page props would carry it into the browser history.
     const [issued, setIssued] = useState<string | null>(null);
@@ -266,7 +315,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...xsrfHeader() },
-                body: JSON.stringify({ read_only: readOnly, reauth_grant: held.id }),
+                body: JSON.stringify({ read_only: readOnly && !settingsOnly, settings_only: settingsOnly, reauth_grant: held.id }),
             });
         } catch {
             setSending(false);
@@ -294,7 +343,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
 
             return;
         }
-        if ((response.status !== 201 && response.status !== 409) || answer === null) {
+        if ((response.status !== 201 && response.status !== 409) || answer === null || (answer.token ?? answer.status ?? answer.error) === undefined) {
             raiseHttpFailure(response.status, from);
 
             return;
@@ -305,6 +354,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
         setGrant(null);
         setFormShown(false);
         setReadOnly(false);
+        setSettingsOnly(false);
         // The member may have followed a link while this was out; the write would cancel that visit.
         await pageLanded();
         router.replaceProp('flash', { status: answer.status ?? null, error: answer.error ?? null });
@@ -347,17 +397,9 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
                 {issued !== null && <NewToken value={issued} />}
 
                 <p className="text-sm text-muted-foreground">
-                    {t('A token lets an MCP client take part in this site as this AI account, reaching exactly what it reaches.')}
+                    {t('For an AI or a program that cannot connect by logging in on a page of this site. With a token it takes part as this AI account, reaching exactly what it reaches.')}
                     {!tokens.mcpEnabled && ` ${t('This site has the MCP endpoint switched off, so a token cannot be used until an administrator turns it back on.')}`}
                 </p>
-
-                {tokens.connections > 0 && (
-                    <p className="text-sm text-muted-foreground">
-                        <Link href="/member/config" className="text-link hover:underline">
-                            {t('Connected apps: :count', { count: tokens.connections })}
-                        </Link>
-                    </p>
-                )}
 
                 {tokens.tokens.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{t('This AI account has no tokens.')}</p>
@@ -368,11 +410,12 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
                                 <div className="min-w-0 flex-1">
                                     {/* The name is the same on every one of these, so what tells them
                                         apart is the reach and whether anything has used it. */}
-                                    <p className="text-sm text-foreground">{token.readOnly ? t('Read-only') : t('Read and write')}</p>
+                                    <p className="text-sm text-foreground">{token.settingsOnly ? t('Site settings only') : token.readOnly ? t('Read-only') : t('Read and write')}</p>
                                     <p className="text-xs text-muted-foreground">
                                         {t('Issued :date', { date: absolute(token.createdAt) })}
                                         {' · '}
                                         {token.lastUsedAt ? t('Last used :date', { date: absolute(token.lastUsedAt) }) : t('Never used')}
+                                        {token.older && ` · ${t('Issue a new token to use the newer tools')}`}
                                     </p>
                                 </div>
                                 <Button
@@ -405,9 +448,22 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
                             className="space-y-4"
                         >
                             <label className="flex items-center gap-2 text-sm text-foreground">
-                                <Checkbox ref={firstField} checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />
+                                <Checkbox ref={firstField} checked={readOnly && !settingsOnly} disabled={settingsOnly} onChange={(e) => setReadOnly(e.target.checked)} />
                                 {t('Read-only: it can read but not post')}
                             </label>
+                            {tokens.offersSettingsOnly && (
+                                <div className="space-y-1">
+                                    <label className="flex items-center gap-2 text-sm text-foreground">
+                                        <Checkbox checked={settingsOnly} onChange={(e) => setSettingsOnly(e.target.checked)} />
+                                        {t('Site settings only: it reads the settings and proposes changes, and cannot read posts or members')}
+                                    </label>
+                                    {settingsOnly && (
+                                        <p className="pl-6 text-xs text-muted-foreground">
+                                            {t('It can start once an administrator chooses “Let it propose changes of the settings” for this AI account in the member list.')}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                             <FormActions>
                                 <Button type="submit" loading={sending}>
                                     {t('Issue a token')}
@@ -448,7 +504,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
 
 export default function AiAccountShow() {
     const t = useT();
-    const { account, selfIntroduction, groups, tokens, reauth } = usePage<AiShowProps>().props;
+    const { account, selfIntroduction, groups, tokens, reauth, calls } = usePage<AiShowProps>().props;
     const [keyword, setKeyword] = useState(groups?.keyword ?? '');
     const [searching, setSearching] = useState(false);
     const [busy, setBusy] = useState<string | null>(null);
@@ -474,6 +530,8 @@ export default function AiAccountShow() {
             <Heading variant="page">{account.name}</Heading>
 
             <IdentityPanel account={account} selfIntroduction={selfIntroduction} />
+
+            <ConnectionPanel tokens={tokens} />
 
             {groups && (
                 <>
@@ -592,6 +650,8 @@ export default function AiAccountShow() {
             )}
 
             <TokenPanel account={account} tokens={tokens} reauth={reauth} />
+
+            <CallPanel accountId={account.id} calls={calls} />
 
             <Panel tone="destructive" title={t('Delete this AI account')}>
                 <div className="space-y-4">

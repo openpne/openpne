@@ -105,7 +105,7 @@ class GroupManagementRoutesTest extends TestCase
         ]);
 
         $group = Group::where('name', 'Modern Group')->firstOrFail();
-        $response->assertRedirect(route('group.show', $group));
+        $response->assertRedirect(route('group.show', $group))->assertSessionHas('status', 'Group created.');
         // The creator is seeded as admin.
         $this->assertDatabaseHas('group_members', [
             'group_id' => $group->getKey(),

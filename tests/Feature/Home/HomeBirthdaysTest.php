@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature\Home;
 
 use App\Features\Home\Data\HomeIssueDay;
+use App\Features\Member\Actions\AllowMemberLogin;
+use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Profile\Queries\BirthdaysOn;
 use App\Models\HomeIssue;
 use App\Models\Member;
@@ -122,6 +124,22 @@ class HomeBirthdaysTest extends TestCase
         $this->assertSame([$blocker->getKey()], $this->named(Member::factory()->create()));
     }
 
+    public function test_a_member_whose_login_is_stopped_is_not_named_until_it_is_allowed_again(): void
+    {
+        $viewer = Member::factory()->create();
+        $banned = $this->born('1990-08-28', Visibility::Members);
+        $other = $this->born('1990-08-28', Visibility::Members);
+
+        app(RejectMemberLogin::class)($banned, $viewer);
+        $this->actingAs($viewer)->get('/')->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('birthdays.people', 1)
+            ->where('birthdays.people.0.id', $other->getKey())
+            ->where('birthdays.more', 0));
+
+        app(AllowMemberLogin::class)($banned->refresh(), $viewer);
+        $this->actingAs($viewer)->get('/')->assertInertia(fn (AssertableInertia $page) => $page->has('birthdays.people', 2));
+    }
+
     public function test_february_29_is_kept_on_march_1_in_a_common_year_only(): void
     {
         $leapling = $this->born('2000-02-29', Visibility::Members);
@@ -148,6 +166,21 @@ class HomeBirthdaysTest extends TestCase
         $this->assertSame(1, $birthdays->more);
     }
 
+    /** Rows brought from OpenPNE 3; the profile page reads the first. */
+    public function test_the_first_of_several_rows_decides_whether_and_when_a_member_is_named(): void
+    {
+        $viewer = Member::factory()->create();
+        $hidden = $this->born('1990-08-28', Visibility::Private);
+        $this->addRow($hidden, '1990-08-28', Visibility::Members);
+        $moved = $this->born('1990-08-29', Visibility::Members);
+        $this->addRow($moved, '1990-08-28', Visibility::Members);
+        $shown = $this->born('1990-08-28', Visibility::Members);
+        $this->addRow($shown, '1990-08-28', Visibility::Private);
+
+        $this->assertSame([$shown->getKey()], $this->named($viewer));
+        $this->assertSame([$moved->getKey()], $this->named($viewer, '2026-08-29'));
+    }
+
     /** @return list<int> */
     private function named(Member $viewer, string $day = '2026-08-28'): array
     {
@@ -168,14 +201,19 @@ class HomeBirthdaysTest extends TestCase
     private function born(string $date, ?Visibility $visibility): Member
     {
         $member = Member::factory()->create();
+        $this->addRow($member, $date, $visibility);
+
+        return $member;
+    }
+
+    private function addRow(Member $member, string $date, ?Visibility $visibility): void
+    {
         MemberProfile::factory()->create([
             'member_id' => $member->getKey(),
             'profile_id' => $this->field()->getKey(),
             'value_datetime' => $date,
             'visibility' => $visibility,
         ]);
-
-        return $member;
     }
 
     private function makeFriends(Member $a, Member $b): void

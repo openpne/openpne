@@ -48,7 +48,7 @@ final class SiteStickers extends ItemsScreen
 
     public function note(): string
     {
-        return __('Members send these in talks and direct messages, chosen in this order. One that is switched off can no longer be chosen, but stays in the messages already sent.');
+        return __('Members send these in talks, direct messages, comments and %activity% replies, chosen in this order. One that is switched off can no longer be chosen, but stays where it was already sent.');
     }
 
     /** The site's own: a group's are its administrators' to manage, on the member pages. */

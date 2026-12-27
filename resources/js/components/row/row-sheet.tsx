@@ -1,4 +1,4 @@
-import { Copy, Pencil, Reply, TextSelect, Trash2, Users } from 'lucide-react';
+import { CalendarPlus, Copy, NotebookPen, Pencil, Reply, TextSelect, Trash2, Users } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 import { ActionSheet, SHEET_GROUP, SHEET_ITEM } from './action-sheet';
 import { CopyLinkButton } from './copy-link-item';
@@ -49,6 +49,10 @@ export interface RowSheetProps {
     onShowReactors?: (returnFocusTo: HTMLElement | null) => void;
     /** Absent where the row cannot be answered in place. */
     onReply?: () => void;
+    /** Absent where the row cannot be put in a calendar. */
+    onAddToCalendar?: () => void;
+    /** Absent where the row cannot be made into a topic or a diary. */
+    keep?: { label: string; onKeep: () => void };
     /** Absent where the reader may not edit the row; called with the row for the dialog to return focus to. */
     onEdit?: (returnFocusTo: HTMLElement | null) => void;
     /** Absent where the reader may not delete the row; called with the row for the confirmation to return focus to. */
@@ -83,7 +87,7 @@ export function rowSheetOpens(props: { body: string; chips: ReactionChip[]; canR
  * suppresses the selection lens. Every choice that opens something closes the sheet before that
  * arrives: two modals over each other would fight over the focus. A copied link is answered in the sheet.
  */
-export function RowSheet({ body, author, createdAt, images, files, chips, vocabulary, canReact, onToggle, onShowReactors, onReply, onEdit, onDelete, link, returnFocusTo, onSelectText, onClose, title, deleteLabel }: RowSheetProps) {
+export function RowSheet({ body, author, createdAt, images, files, chips, vocabulary, canReact, onToggle, onShowReactors, onReply, onAddToCalendar, keep, onEdit, onDelete, link, returnFocusTo, onSelectText, onClose, title, deleteLabel }: RowSheetProps) {
     const t = useT();
     const canCopy = canCopyText(body);
     const canLink = link !== undefined && canCopyLink();
@@ -142,6 +146,36 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
                         >
                             <Reply className="size-5 shrink-0" aria-hidden />
                             {t('Reply')}
+                        </button>
+                    )}
+
+                    {onAddToCalendar !== undefined && (
+                        <button
+                            type="button"
+                            className={SHEET_ITEM}
+                            onClick={() => {
+                                back.current = null;
+                                onClose();
+                                onAddToCalendar();
+                            }}
+                        >
+                            <CalendarPlus className="size-5 shrink-0" aria-hidden />
+                            {t('Add to the calendar')}
+                        </button>
+                    )}
+
+                    {keep !== undefined && (
+                        <button
+                            type="button"
+                            className={SHEET_ITEM}
+                            onClick={() => {
+                                back.current = null;
+                                onClose();
+                                keep.onKeep();
+                            }}
+                        >
+                            <NotebookPen className="size-5 shrink-0" aria-hidden />
+                            {keep.label}
                         </button>
                     )}
 

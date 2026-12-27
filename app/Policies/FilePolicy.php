@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Features\Diary\DiaryAccess;
+use App\Features\Diary\DiaryVisibility;
 use App\Features\DirectMessage\DirectMessageAccess;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
@@ -84,8 +85,9 @@ class FilePolicy extends BasePolicy
             // No per-message gate: talk shows every surviving message to whoever may read the group,
             // and its attachments follow.
             $owner instanceof GroupMessage => $viewer !== null && GroupTalkAccess::canView($this->groupOf($owner), $viewer),
-            // A group's sticker is seen only in its talk; the site's own in any talk or direct message.
-            $owner instanceof Sticker => $viewer !== null && ($owner->group_id === null || GroupTalkAccess::canView($this->groupOf($owner), $viewer)),
+            // The site's own is shown to guests in the comments of a web-public diary, and nowhere else. A group's is
+            // seen in its talk and on its board, whose read gates are one.
+            $owner instanceof Sticker => $owner->group_id === null ? ($viewer !== null || (Feature::Diary->enabled() && DiaryVisibility::allowsWebPublic())) : ($viewer !== null && GroupTalkAccess::canView($this->groupOf($owner), $viewer)),
             default => false,
         };
     }
@@ -106,7 +108,7 @@ class FilePolicy extends BasePolicy
             $owner instanceof GroupTopic, $owner instanceof GroupTopicComment => Feature::GroupTopic,
             $owner instanceof GroupEvent, $owner instanceof GroupEventComment => Feature::GroupEvent,
             $owner instanceof GroupMessage => Feature::GroupTalk,
-            $owner instanceof Sticker => $owner->group_id === null ? null : Feature::GroupTalk,
+            $owner instanceof Sticker => $owner->group_id === null ? null : Feature::Group,
             default => null,
         };
     }

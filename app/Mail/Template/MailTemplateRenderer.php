@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mail\Template;
 
 use App\Support\Utf8;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Twig\Environment;
 use Twig\Error\Error as TwigError;
@@ -99,6 +100,6 @@ class MailTemplateRenderer
         // Scrubbed first: on malformed UTF-8 a `/u` pattern matches nothing and would leave the line breaks in.
         $text = (string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', Utf8::scrub($text));
 
-        return trim((string) preg_replace('/\s+/u', ' ', $text));
+        return Str::trim((string) preg_replace('/\s+/u', ' ', $text));
     }
 }

@@ -5,6 +5,11 @@ import { nextReport, type ReportOutcome, settleReport } from './mark-read';
 
 /** A poll burst merges several messages at once; one call covers them all. */
 const DEBOUNCE_MS = 700;
+/**
+ * The least between two re-reads of the badges while the hub tells of each message: a reader at the foot of a lively
+ * room reports every few seconds, and what they read there leaves the badges as they were.
+ */
+const LIVE_REFRESH_MS = 30_000;
 
 /**
  * How a response settles (mark-read.ts owns what each outcome means). 5xx and the two transient
@@ -27,10 +32,13 @@ const RETRY_MS = 5_000;
  * not patched here — the shell's own refresh owns them — and an accepted report only asks it to
  * re-read now (lib/unread-refresh.ts).
  */
-export function useMarkRead(readUrl: string, newestRenderedId: number | undefined, active: boolean) {
+export function useMarkRead(readUrl: string, newestRenderedId: number | undefined, active: boolean, isLive?: () => boolean) {
     const acked = useRef(0);
     const pending = useRef<number | null>(null);
     const inFlight = useRef(false);
+    const refreshedAt = useRef(-Infinity);
+    const refreshing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    useEffect(() => () => clearTimeout(refreshing.current), []);
 
     useEffect(() => {
         pending.current = active ? nextReport(newestRenderedId, acked.current) : null;
@@ -79,7 +87,17 @@ export function useMarkRead(readUrl: string, newestRenderedId: number | undefine
             // Only an accepted report: a terminal 4xx moved no cursor, so the badge has nothing new
             // to say and asking would just be a wasted round trip on a screen that is already stuck.
             if (outcome === 'ok') {
-                requestUnreadRefresh();
+                const wait = isLive?.() ? refreshedAt.current + LIVE_REFRESH_MS - Date.now() : 0;
+                clearTimeout(refreshing.current);
+                const refresh = () => {
+                    refreshedAt.current = Date.now();
+                    requestUnreadRefresh();
+                };
+                if (wait > 0) {
+                    refreshing.current = setTimeout(refresh, wait);
+                } else {
+                    refresh();
+                }
             }
 
             const settled = settleReport({ acked: acked.current, pending: pending.current }, id, outcome);
@@ -102,5 +120,5 @@ export function useMarkRead(readUrl: string, newestRenderedId: number | undefine
             }
             document.removeEventListener('visibilitychange', flush);
         };
-    }, [active, readUrl, newestRenderedId]);
+    }, [active, readUrl, newestRenderedId, isLive]);
 }

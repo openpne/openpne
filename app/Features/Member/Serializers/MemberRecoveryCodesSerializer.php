@@ -9,7 +9,7 @@ use Illuminate\Contracts\Session\Session;
 
 class MemberRecoveryCodesSerializer
 {
-    /** @return array{hasTotp: bool, hasPasskey: bool, count: int, arrivedFrom: 'passkey'|'mfa'|null, reauth: array<string, bool>} */
+    /** @return array{hasTotp: bool, hasPasskey: bool, count: int, arrivedFrom: 'passkey'|'mfa'|null, panelUrl: string|null, reauth: array<string, bool>} */
     public static function state(Member $member, Session $session): array
     {
         return [
@@ -17,6 +17,7 @@ class MemberRecoveryCodesSerializer
             'hasPasskey' => $member->passkeys()->exists(),
             'count' => count($member->recoveryCodes()),
             'arrivedFrom' => RecoveryCodesPage::arrivedFrom($session),
+            'panelUrl' => RecoveryCodesPage::panelUrl($session),
             'reauth' => ReauthMethods::of($member),
         ];
     }

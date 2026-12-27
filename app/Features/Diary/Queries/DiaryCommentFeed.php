@@ -24,7 +24,7 @@ class DiaryCommentFeed
         return SettledFeed::page(
             DiaryComment::query()->where($diary, '=', 1),
             $after,
-            with: ['member', 'diary'],
+            with: ['member', 'diary', 'pictureSticker.file'],
             withCount: ['pictures', 'nonPictures'],
         );
     }

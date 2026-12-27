@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
+import type { CommentStickers } from '@/lib/stickers/use-comment-stickers';
 import type { CommentForm as CommentFormState } from '@/lib/use-comment-form';
 import { CommentForm } from './comment-form';
 
@@ -20,11 +21,14 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-function renderForm(data: Partial<CommentFormState['form']['data']> = {}, errors: Record<string, string> = {}, over: { sending?: boolean; held?: boolean } = {}) {
+const offered = { words: ['Thanks'], looks: ['pop'], maxLength: 12, pictures: { site: [], group: [] }, manageUrl: null };
+
+function renderForm(data: Partial<CommentFormState['form']['data']> = {}, errors: Record<string, string> = {}, over: { sending?: boolean; held?: boolean; stickers?: Partial<CommentStickers> } = {}) {
     const setData = vi.fn();
     const of = {
         form: { data: { body: '', images: [], poll: null, ...data }, errors, processing: false, setData },
         rows: { current: null },
+        stickers: over.stickers === undefined ? null : { offered, words: 'Thanks', typedTooLong: false, sending: false, error: null, ...over.stickers },
         sending: over.sending ?? false,
         setShrinking: () => {},
         submit: vi.fn(),
@@ -141,4 +145,39 @@ test('the keyboard coming up shows the send button, and a window made smaller le
     resize(800, 800);
     resize(800, 400);
     expect(scrollBy).toHaveBeenCalledOnce();
+});
+
+test('the sticker panel closes once one is sent, and stays with the reason when it is refused', async () => {
+    const sendLook = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    renderForm({}, {}, { stickers: { sendLook, error: 'Could not send. Try again.' } });
+    const button = screen.getByRole('button', { name: 'Stickers' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(button);
+    const look = screen.getByRole('button', { name: /^Send "Thanks" as a sticker/ });
+    fireEvent.click(look);
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not send. Try again.');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.click(look);
+    await waitFor(() => expect(button.getAttribute('aria-expanded')).toBe('false'));
+    expect(sendLook.mock.calls).toEqual([['pop'], ['pop']]);
+});
+
+test('Escape in the sticker panel closes it and goes back to its button', () => {
+    renderForm({}, {}, { stickers: {} });
+    const button = screen.getByRole('button', { name: 'Stickers' });
+    fireEvent.click(button);
+
+    fireEvent.keyDown(screen.getByRole('button', { name: /^Send "Thanks" as a sticker/ }), { key: 'Escape' });
+
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(button);
+});
+
+test('no sticker is sent while another comment is on its way', () => {
+    renderForm({}, {}, { sending: true, stickers: {} });
+    fireEvent.click(screen.getByRole('button', { name: 'Stickers' }));
+
+    expect((screen.getByRole('button', { name: /^Send "Thanks" as a sticker/ }) as HTMLButtonElement).disabled).toBe(true);
 });

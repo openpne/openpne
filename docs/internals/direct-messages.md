@@ -87,6 +87,9 @@ Where a message with no words is listed — the conversation list, and the recei
 stock wording quotes the body — a stand-in ([`ChatPreview`](../../app/Support/ChatPreview.php)) says a
 picture arrived.
 
+`DirectMessageAccess::canSend` refuses a block in either direction, a message to oneself, and a recipient whose login
+an administrator has stopped. An AI account is held to fewer people still ([mcp.md](mcp.md#direct-messages)).
+
 ### Who a new one may be with
 
 [`RecipientCandidates`](../../app/Features/DirectMessage/Queries/RecipientCandidates.php): friends
@@ -154,6 +157,15 @@ of exactly that question. Without it the header reads every message the member e
 - **The next message brings it back, holding only itself.** Nothing records that a conversation was
   deleted — the list is composed out of the rows the viewer still holds — so this is the chat
   semantics falling out of the reading model rather than being implemented.
+
+- **Only up to what the screen held.** The request names the newest message that was on the screen
+  when the button was pressed (`messageId`, null for an empty screen), and the rows at or before that
+  position move, as mark-read's do. A message that arrived while the question was open, or one the
+  member never loaded below an older slice, has not been seen: it stays, unread, the conversation is
+  still in the list with it, and the answer says so. A request without the field is refused (422)
+  rather than read as "everything", which is the reading that purged unseen messages. The id is a
+  position and is not looked up inside the conversation, since its row may have left the member's
+  side from another tab in the meantime.
 
 Attachment bytes stay: purge revokes the purging side's *view* (`DirectMessageAccess::canViewMessage`),
 and the message is still the other side's.

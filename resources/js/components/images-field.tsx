@@ -5,6 +5,7 @@ import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import { acceptPicks, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import { shrink } from '@/lib/image-shrink';
+import { focusAfterRemoval, pressOnce } from '@/lib/return-focus';
 import { useDropTarget } from '@/lib/use-drop-target';
 import { useSubmitHold } from '@/lib/use-submit-hold';
 import { cn } from '@/lib/utils';
@@ -86,6 +87,8 @@ interface ImagesFieldProps {
     onBusy?: (busy: boolean) => void;
     /** Draws only what was picked: the form has a button of its own that opens the input. */
     bare?: boolean;
+    /** A file the form shows and takes away in another place of its own. */
+    shownElsewhere?: (file: File) => boolean;
 }
 
 /**
@@ -94,7 +97,7 @@ interface ImagesFieldProps {
  * value is cleared on every pick (nothing stale survives a reset after posting), oversized photos
  * are shrunk client-side with a submit waiting for it, and server errors keyed `images` and `images.N` are both surfaced.
  */
-export function ImagesField({ id, label, files, onChange, errors, name = 'images', max = MAX_POST_IMAGES, onBusy, bare = false }: ImagesFieldProps) {
+export function ImagesField({ id, label, files, onChange, errors, name = 'images', max = MAX_POST_IMAGES, onBusy, bare = false, shownElsewhere }: ImagesFieldProps) {
     const t = useT();
     const upload = useImageUpload();
     const [busy, setBusy] = useState(false);
@@ -168,6 +171,11 @@ export function ImagesField({ id, label, files, onChange, errors, name = 'images
         setClientError(null);
         places.current = places.current.filter((_, i) => i !== index);
         onChange(files.filter((_, i) => i !== index));
+        focusAfterRemoval(
+            () => root.current?.querySelectorAll<HTMLElement>('li button'),
+            index,
+            () => (bare ? root.current?.closest('form')?.querySelector<HTMLElement>('textarea') : document.getElementById(id)),
+        );
     }
 
     const atLimit = !busy && !error && files.length >= max;
@@ -182,12 +190,13 @@ export function ImagesField({ id, label, files, onChange, errors, name = 'images
                     {files.map((file, index) => (
                         <li
                             key={`${file.name}-${index}`}
-                            className="flex items-center gap-2 rounded-md bg-secondary px-3 py-1.5 text-sm text-secondary-foreground"
+                            className={cn('flex items-center gap-2 rounded-md bg-secondary px-3 py-1.5 text-sm text-secondary-foreground', shownElsewhere?.(file) && 'hidden')}
                         >
                             <span className="min-w-0 flex-1 truncate">{file.name}</span>
                             <Tip label={t('Remove :name', { name: file.name })}>
                                 <button
                                     type="button"
+                                    onKeyDown={pressOnce}
                                     onClick={() => remove(index)}
                                     className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >

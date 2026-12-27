@@ -37,7 +37,11 @@ final class BirthdaysOn
             ->where('profile_id', $field->getKey())
             ->where(fn (Builder $q) => $this->fallsOn($q, $day));
         $this->shownToEveryMember($query, $field);
+        FieldRows::firstOnly($query);
         BlockLookup::excludeOwnersBlockingViewer($query, $viewer, 'member_profiles.member_id');
+        $query->whereNotExists(DB::table('members')
+            ->whereColumn('members.id', 'member_profiles.member_id')
+            ->where('members.is_login_rejected', true));
 
         // Friends first, so that a cut falls on the members the viewer is least likely to know.
         $ids = $query
@@ -46,9 +50,7 @@ final class BirthdaysOn
                 ->whereColumn('friendships.member_id', 'member_profiles.member_id')
                 ->where('friendships.friend_id', $viewer->getKey()))
             ->orderBy('member_id')
-            ->pluck('member_id')
-            ->unique()
-            ->values();
+            ->pluck('member_id');
 
         $shown = $ids->take($limit);
         $members = $shown->isEmpty()

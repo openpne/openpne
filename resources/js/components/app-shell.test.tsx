@@ -82,7 +82,7 @@ function room() {
         </AppShell>,
     );
 
-    return container.firstElementChild as HTMLElement;
+    return container.querySelector('[data-page-box], .contents')!.firstElementChild as HTMLElement;
 }
 
 const bar = () => document.querySelector('nav[aria-label="Navigation"]');
@@ -96,7 +96,7 @@ test('the shell paints the one ground, the color line and the offsets that clear
 
     expect(document.documentElement.classList.contains('member-ground')).toBe(true);
     expect(screen.queryByTestId('site-color-line')).not.toBeNull();
-    const shell = container.firstElementChild as HTMLElement;
+    const shell = container.querySelector('[data-page-box], .contents')!.firstElementChild as HTMLElement;
     expect(shell.className).toContain('[--modern-top-offset:calc(3rem+4px+env(safe-area-inset-top))]');
     expect(/lg:\[--modern-top-offset:[^\]]+\]/.exec(shell.className)?.[0] ?? null).toBe('lg:[--modern-top-offset:4px]');
     expect(/lg:\[--modern-place-bar:[^\]]+\]/.exec(shell.className)?.[0] ?? null).toBe(null);
@@ -119,7 +119,7 @@ test.each([
     const chrome = arrive(component, url, { group: cyclists, profile: { id: 9, name: 'Owner', imageUrl: null, avatarColor: null, isAi: false } });
     const { container } = renderWithProviders(<AppShell chrome={chrome}>page</AppShell>);
 
-    const shell = container.firstElementChild as HTMLElement;
+    const shell = container.querySelector('[data-page-box], .contents')!.firstElementChild as HTMLElement;
     expect(/lg:\[--modern-place-bar:[^\]]+\]/.exec(shell.className)?.[0] ?? null).toBe(expected);
 });
 
@@ -132,7 +132,7 @@ test('the shell reserves the length the tab row stands at', () => {
     const chrome = arrive('dashboard', '/dashboard');
     const { container } = renderWithProviders(<AppShell chrome={chrome}>page</AppShell>);
 
-    const shell = container.firstElementChild as HTMLElement;
+    const shell = container.querySelector('[data-page-box], .contents')!.firstElementChild as HTMLElement;
     const reserved = /\[--modern-bottom-offset:calc\(([^+]+)\+1px/.exec(shell.className)?.[1];
     const row = bar()?.querySelector('ul');
 

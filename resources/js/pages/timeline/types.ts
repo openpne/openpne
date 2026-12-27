@@ -1,12 +1,13 @@
 import type { PollData } from '@/lib/polls/types';
 import type { GridImage } from '@/components/image-grid';
 import type { LinkCardControl, LinkCardData } from '@/components/link-card';
+import type { MaybeSticker } from '@/components/stickers/sent-sticker';
 import type { VideoData } from '@/components/youtube-videos';
 import type { MentionEntity, TagEntity } from '@/lib/entity-split';
 import type { ReactionChip } from '@/lib/reactions/types';
 import type { AttachmentFile } from '@/types';
 
-export type TimelinePostVisibility = 'open' | 'members' | 'friends' | 'private';
+export type TimelinePostVisibility = 'members' | 'friends' | 'private';
 
 export interface TimelinePostAuthor {
     id: number;
@@ -25,7 +26,7 @@ export interface TimelinePostSummary {
     createdAt: string;
 }
 
-export interface TimelinePostEntry extends TimelinePostSummary {
+export interface TimelinePostEntry extends TimelinePostSummary, MaybeSticker {
     visibility: TimelinePostVisibility;
     hasImages: boolean;
     images: GridImage[];
@@ -43,8 +44,10 @@ export interface TimelinePostEntry extends TimelinePostSummary {
     reactions: ReactionChip[];
     /** The viewer's own, while the site takes posts. */
     canEdit: boolean;
-    /** The viewer's own, or any post an administrator is shown. */
+    /** The viewer's own or their AI account's, or any post an administrator is shown. */
     canDelete: boolean;
+    /** Whether it is the role that lets the viewer delete it. */
+    deletesAsAdministrator: boolean;
 }
 
 /** The rows of one feed page; the older cursor travels in Inertia's scroll metadata, not here. */

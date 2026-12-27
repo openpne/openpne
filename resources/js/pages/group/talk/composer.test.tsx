@@ -46,6 +46,7 @@ const parent = (over: Partial<TalkMessage> = {}): TalkMessage => ({
     files: [],
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,
     reactions: [],
+    calendarEntry: null, keptTopics: [],
     inReplyTo: null,
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: false,
@@ -54,7 +55,7 @@ const parent = (over: Partial<TalkMessage> = {}): TalkMessage => ({
 });
 
 function mount(over: Partial<Parameters<typeof TalkComposer>[0]> = {}) {
-    const props = { groupId: 1, groupName: 'Rope crew', replyTo: null, onCancelReply: vi.fn(), onSend: vi.fn(), ...over };
+    const props = { groupId: 1, replyTo: null, onCancelReply: vi.fn(), onSend: vi.fn(), ...over };
     renderWithProviders(<TalkComposer {...props} />);
 
     return props;
@@ -77,7 +78,7 @@ test('a staged reply names who and what is answered, and can be taken back', () 
 });
 
 test('a change to the message answered is shown, and leaves the focus where it is', () => {
-    const props = { groupId: 1, groupName: 'Rope crew', onCancelReply: vi.fn(), onSend: vi.fn() };
+    const props = { groupId: 1, onCancelReply: vi.fn(), onSend: vi.fn() };
     const { rerender } = renderWithProviders(<TalkComposer {...props} replyPress={1} replyTo={parent()} />);
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }));
 

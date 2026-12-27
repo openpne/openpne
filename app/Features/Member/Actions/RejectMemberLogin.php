@@ -7,7 +7,9 @@ use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Models\Member;
+use App\Models\PasswordHelpRequest;
 use App\Support\SecurityLog;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -19,10 +21,11 @@ class RejectMemberLogin
 
     /**
      * @param  Member  $actor  the administrator acting from the admin panel
+     * @param  array<string, mixed>  $by  what led to it, for the record's details
      *
      * @throws AdministratorRoleHeld
      */
-    public function __invoke(Member $member, Member $actor): void
+    public function __invoke(Member $member, Member $actor, array $by = []): void
     {
         // Defensive: the admin UI hides the action for id 1, so reaching here is a programming error.
         if ((int) $member->getKey() === 1) {
@@ -53,6 +56,8 @@ class RejectMemberLogin
             // Only the AI account's tokens: it has no session to end, and banning the account itself
             // would need a symmetric un-ban.
             AiAccountTokens::revokeOwnedBy($member);
+            PasswordHelpRequest::where('member_id', $locked->getKey())->whereNull('used_at')->whereNull('stopped_at')->update(['stopped_at' => now()]);
+            PasswordHelpers::takeBackGiven((int) $locked->getKey());
 
             return true;
         });
@@ -61,10 +66,10 @@ class RejectMemberLogin
             return;
         }
 
-        app(RecordAdminOperation::class)(AdminOperationType::MemberBanned, $actor, (int) $member->getKey());
-        rescue(fn () => SecurityLog::event('member.banned', [
+        app(RecordAdminOperation::class)(AdminOperationType::MemberBanned, $actor, (int) $member->getKey(), details: $by);
+        SecurityLog::event('member.banned', [
             'member_id' => $member->getKey(),
             'admin_member_id' => $actor->getKey(),
-        ]));
+        ]);
     }
 }

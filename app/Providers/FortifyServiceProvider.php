@@ -20,11 +20,13 @@ use App\Features\Auth\PasskeyLoginController;
 use App\Http\Requests\Auth\PasskeyLoginRequest;
 use App\Http\Requests\Auth\SendPasswordResetLinkRequest;
 use App\Models\Member;
+use App\Rules\NewLoginId;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
 use App\Support\Database\IdentifierCollation;
 use App\Support\MarkdownText;
 use App\Support\SecurityLog;
+use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
 use App\Support\ThrottleAddress;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -111,15 +113,22 @@ class FortifyServiceProvider extends ServiceProvider
             return AuthScreen::render($request, 'login', 'auth.login',
                 // The message is a Modern-only slot; Classic carries the same kind of copy in its
                 // login gadgets, so the settings tier is never read on the Classic path.
-                fn () => Inertia::render('auth/login', $props + ['loginMessage' => $this->loginMessage()]),
+                function () use ($props) {
+                    // Whoever signed in here before, however that ended, leaves the browser's history unreadable.
+                    Inertia::clearHistory();
+
+                    return Inertia::render('auth/login', $props + ['loginMessage' => $this->loginMessage()]);
+                },
                 $props + [
                     'zones' => $gadgets->zones('login', viewer: $request->user()),
                     'layout' => $gadgets->layoutLetter('login'),
                 ]);
         });
-        Fortify::requestPasswordResetLinkView(fn (Request $request) => AuthScreen::render(
+        // OpenPNE 3's addresses and a bookmark lead here on a site that mails no link.
+        Fortify::requestPasswordResetLinkView(fn (Request $request) => ! SiteMail::enabled() ? redirect()->route('password_help') : AuthScreen::render(
             $request, 'password.request', 'auth.forgot-password',
-            fn () => Inertia::render('auth/forgot-password'),
+            fn () => Inertia::render('auth/forgot-password', ['loginId' => LoginFormData::for($request)['loginId']]),
+            ['loginId' => LoginFormData::for($request)['loginId']],
         ));
         Fortify::resetPasswordView(function (Request $request) {
             $props = ['email' => self::emailOf($request), 'token' => $request->route('token')];
@@ -134,12 +143,10 @@ class FortifyServiceProvider extends ServiceProvider
 
         // Auth-flow rate limiters (content/social write limiters live in AppServiceProvider).
         RateLimiter::for('login', function (Request $request) {
-            // A solved challenge lifts the cap: the proof of work is the throttle then, and a 429 on
-            // the solved retry would defeat the escalation. Also when the failures have expired since the
-            // form asked for it.
-            if ($request->filled('altcha') && app(Captcha::class)->enabled() && $this->loginCaptchaSolved($request)) {
-                return Limit::none();
-            }
+            // A solved challenge has a count of its own, so that a member past the first one gets through.
+            // Also when the failures have expired since the form asked for it.
+            $solved = $request->filled('altcha') && app(Captcha::class)->enabled() && $this->loginCaptchaSolved($request);
+            [$perMinute, $prefix] = $solved ? [20, 'solved|'] : [5, ''];
 
             $username = Str::lower(self::emailOf($request));
             $address = ThrottleAddress::of($request);
@@ -147,10 +154,12 @@ class FortifyServiceProvider extends ServiceProvider
             // By what the column takes for one address, not by the member found, which would tell who has
             // an account; and by the letters, since a column in another DB_COLLATION may fold accents too.
             return [
-                Limit::perMinute(5)->by(IdentifierCollation::key(DB::connection(), $username).'|'.$address),
-                Limit::perMinute(5)->by(Str::transliterate($username.'|'.$address)),
+                Limit::perMinute($perMinute)->by($prefix.IdentifierCollation::key(DB::connection(), $username).'|'.$address),
+                Limit::perMinute($perMinute)->by($prefix.Str::transliterate($username.'|'.$address)),
             ];
         });
+
+        RateLimiter::for('captcha-challenge', fn (Request $request) => Limit::perMinute(60)->by('captcha-challenge|'.ThrottleAddress::of($request)));
 
         // Keyed by the challenged member alone, since the adversary already holds the password and an
         // IP component would hand a distributed attacker 5/min per IP; a stray with no login.id shares
@@ -222,6 +231,9 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by('ai-manage|'.($request->user()?->getKey() ?? ThrottleAddress::of($request)));
         });
 
+        // Setting a receiver up takes three, and a slip in its address one more each. Two of them make the site dial out.
+        RateLimiter::for('ai-calls', fn (Request $request) => Limit::perMinute(15)->by('ai-calls|'.($request->user()?->getKey() ?? ThrottleAddress::of($request))));
+
         // Apart from ai-manage, so screens opened in a row leave the answer its budget (docs/internals/mcp.md, "Signing in from a client").
         RateLimiter::for('oauth-authorize', function (Request $request) {
             $member = $request->user('member');
@@ -249,6 +261,13 @@ class FortifyServiceProvider extends ServiceProvider
             Limit::perMinute(3)->by('capacity-request|'.ThrottleAddress::of($request)),
             Limit::perHour(20)->by('capacity-request|site'),
         ]);
+
+        // Per name as well as per address: a code cannot be guessed, but a login ID can be asked for by anyone.
+        RateLimiter::for('password-help', fn (Request $request) => [
+            Limit::perMinute(10)->by('password-help|'.ThrottleAddress::of($request)),
+            Limit::perHour(20)->by('password-help-name|'.IdentifierCollation::key(DB::connection(), (string) NewLoginId::normalized($request->input('login'))).'|'.ThrottleAddress::of($request)),
+        ]);
+        RateLimiter::for('password-page', fn (Request $request) => Limit::perMinute(10)->by('password-page|'.ThrottleAddress::of($request)));
 
         // The 40-char token is the real gate; this bounds blind guessing against it.
         RateLimiter::for('register-complete', fn (Request $request) => Limit::perMinute(10)->by('register-complete|'.ThrottleAddress::of($request)));
@@ -300,7 +319,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         $body = (string) app(SnsSettingService::class)->get(SnsSettingKey::LoginMessage);
 
-        if (trim($body) === '') {
+        if (Str::trim($body) === '') {
             return null;
         }
 

@@ -3,6 +3,8 @@
 namespace App\Features\Auth;
 
 use App\Captcha\Captcha;
+use App\Models\Member;
+use App\Support\SiteMail;
 use App\Support\ThrottleAddress;
 use Illuminate\Http\Request;
 
@@ -13,12 +15,14 @@ use Illuminate\Http\Request;
  */
 class LoginFormData
 {
-    /** @return array{registrationOpen: bool, captchaRequired: bool, challengeUrl: string} */
+    /** @return array{mail: bool, loginId: bool, registrationOpen: bool, captchaRequired: bool, challengeUrl: string} */
     public static function for(Request $request): array
     {
         $captcha = app(Captcha::class);
 
         return [
+            'mail' => SiteMail::enabled(),
+            'loginId' => self::takesLoginId(),
             // Show the "register" link only when open entry actually exists, so it is never a 404.
             'registrationOpen' => RegistrationMode::current()->allowsOpenRegistration(),
             // Surface the challenge once this IP has tripped the failure threshold, so the widget is
@@ -26,5 +30,11 @@ class LoginFormData
             'captchaRequired' => $captcha->enabled() && app(LoginThrottle::class)->challengeRequired(ThrottleAddress::of($request)),
             'challengeUrl' => route('altcha.challenge'),
         ];
+    }
+
+    /** Kept while anyone signs in with an ID, whatever the setting says by now. */
+    public static function takesLoginId(): bool
+    {
+        return SiteMail::optionalForMembers() || Member::where('login_id', '>', '')->exists();
     }
 }

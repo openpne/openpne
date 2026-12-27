@@ -56,12 +56,12 @@ class MemberCsvExportTest extends TestCase
         $this->assertStringStartsWith("\u{FEFF}", $body);
 
         $rows = $this->rows($body);
-        $this->assertSame(['ID', 'Name', 'Email', 'Created At', 'Last login', 'Login rejected', 'Administrator', 'Two-factor authentication'], $rows[0]);
+        $this->assertSame(['ID', 'Name', 'Email', 'Created At', 'Last login', 'Login rejected', 'Administrator', 'Two-factor authentication', 'Login ID'], $rows[0]);
         $this->assertSame(
             [$this->admin->id, ...$members->pluck('id')->all()],
             array_map(intval(...), array_column(array_slice($rows, 1), 0)),
         );
-        $this->assertSame([(string) $members[0]->id, $members[0]->name, $members[0]->email, $members[0]->created_at->format('Y-m-d H:i:s'), '', '0', '0', '0'], $rows[2]);
+        $this->assertSame([(string) $members[0]->id, $members[0]->name, $members[0]->email, $members[0]->created_at->format('Y-m-d H:i:s'), '', '0', '0', '0', ''], $rows[2]);
         $this->assertSame(['0', '1'], [$rows[1][5], $rows[1][6]]);
         $this->assertSame('1', $rows[3][5]);
     }
@@ -151,10 +151,10 @@ class MemberCsvExportTest extends TestCase
 
         $rows = $this->rows($this->export(['scope' => 'all'])->streamedContent());
 
-        $this->assertSame("'+caption", end($rows[0]));
+        $this->assertSame("'+caption", $rows[0][8]);
         $guarded = ["'=SUM(1)", "'－3", "'@x", "'\nline", "'\tx", "'\rx", "'-3", '1-2'];
         $this->assertSame($guarded, array_column(array_slice($rows, 2), 1));
-        $this->assertSame($guarded, array_map(fn (array $row) => end($row), array_slice($rows, 2)));
+        $this->assertSame($guarded, array_map(fn (array $row) => $row[8], array_slice($rows, 2)));
     }
 
     public function test_the_birthday_carries_its_year_whatever_the_member_shows(): void
@@ -169,7 +169,7 @@ class MemberCsvExportTest extends TestCase
 
         $rows = $this->rows($this->export(['scope' => 'all'])->streamedContent());
 
-        $this->assertSame(array_values($values), array_map(fn (array $row) => end($row), array_slice($rows, 2)));
+        $this->assertSame(array_values($values), array_map(fn (array $row) => $row[8], array_slice($rows, 2)));
     }
 
     public function test_profile_values_read_as_on_the_profile_page_private_ones_included(): void
@@ -177,7 +177,7 @@ class MemberCsvExportTest extends TestCase
         $text = $this->profile('Hobby', default: Visibility::Private);
         $checkbox = $this->profile('Pets', formType: 'checkbox');
         [$cat, $dog] = [$this->option($checkbox, 'Cat'), $this->option($checkbox, 'Dog')];
-        $member = Member::factory()->create();
+        $member = Member::factory()->create(['login_id' => 'taro']);
         MemberProfile::factory()->create(['member_id' => $member->id, 'profile_id' => $text->id, 'value' => 'chess', 'visibility' => Visibility::Private]);
         foreach ([$cat, $dog] as $option) {
             MemberProfile::factory()->create(['member_id' => $member->id, 'profile_id' => $checkbox->id, 'profile_option_id' => $option->id]);
@@ -185,8 +185,8 @@ class MemberCsvExportTest extends TestCase
 
         $rows = $this->rows($this->export(['scope' => 'selected', 'ids' => (string) $member->id])->streamedContent());
 
-        $this->assertSame(['Hobby', 'Pets'], array_slice($rows[0], 8));
-        $this->assertSame(['chess', 'Cat, Dog'], array_slice($rows[1], 8));
+        $this->assertSame(['Hobby', 'Pets', 'Login ID'], array_slice($rows[0], 8));
+        $this->assertSame(['chess', 'Cat, Dog', 'taro'], array_slice($rows[1], 8));
     }
 
     public function test_the_two_factor_column_reads_as_the_list_does(): void

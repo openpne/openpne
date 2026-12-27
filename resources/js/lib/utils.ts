@@ -8,7 +8,7 @@ const isInsetUtility = (value: string): boolean => /^(screen|keyboard|(safe|offs
 
 const twMerge = extendTailwindMerge({
     extend: {
-        theme: { radius: ['field', 'card', 'tile'] },
+        theme: { radius: ['field', 'card'] },
         classGroups: {
             inset: [{ inset: [isInsetUtility] }],
             pt: [{ pt: [isInsetUtility] }],

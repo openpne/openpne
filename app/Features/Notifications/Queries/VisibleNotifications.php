@@ -18,11 +18,12 @@ final class VisibleNotifications
 {
     /**
      * @param  MorphMany<DatabaseNotification, *>  $query
+     * @param  list<class-string>  $without  left out as well
      * @return MorphMany<DatabaseNotification, *>
      */
-    public static function apply(MorphMany $query): MorphMany
+    public static function apply(MorphMany $query, array $without = []): MorphMany
     {
-        $disabled = FeatureNotificationMap::disabledTypes();
+        $disabled = [...FeatureNotificationMap::disabledTypes(), ...$without];
 
         return $disabled === [] ? $query : $query->whereNotIn('type', $disabled);
     }

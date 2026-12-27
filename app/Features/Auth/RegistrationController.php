@@ -7,6 +7,8 @@ use App\Compat\RouteParityRegistry;
 use App\Features\Auth\Actions\CompleteRegistration;
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\Actions\IssueResult;
+use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\Profile\AdministratorEdits;
 use App\Features\Profile\Queries\RegistrationFields;
 use App\Features\Profile\Serializers\ProfileFormSerializer;
 use App\Http\Controllers\Controller;
@@ -17,9 +19,11 @@ use App\Models\Member;
 use App\Models\Profile;
 use App\Models\RegistrationToken;
 use App\Notifications\Auth\MemberCapacityRequestNotification;
+use App\Notifications\Member\AdministratorNoticeNotification;
 use App\Rules\NewEmailAddress;
 use App\Support\ShellInsertions;
 use App\Support\SiteLocale;
+use App\Support\SiteMail;
 use App\Support\SurfaceResolver;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -33,6 +37,8 @@ use Inertia\Response as InertiaResponse;
 
 class RegistrationController extends Controller
 {
+    private const string SENT_TO = 'registration.sent_to';
+
     public function __construct(private readonly MemberCapacity $capacity) {}
 
     public function requestForm(Request $request, SpamTrap $trap, Captcha $captcha): View|InertiaResponse
@@ -70,7 +76,7 @@ class RegistrationController extends Controller
             return redirect()->route('register');
         }
 
-        return redirect()->route('register.sent');
+        return redirect()->route('register.sent')->with(self::SENT_TO, $request->validated()['email']);
     }
 
     /** The invite link itself. Whose link it is stays unsaid: whoever finds it posted somewhere can open it. */
@@ -80,8 +86,13 @@ class RegistrationController extends Controller
             return redirect()->route('home')->with('status', __('You are already a member. Send this link to the person you want to invite.'));
         }
 
-        if ($this->openInviteLink($token) === null) {
+        $link = $this->openInviteLink($token);
+        if ($link === null) {
             return $this->expired();
+        }
+
+        if ($link->without_email) {
+            return $this->capacity->isFull() ? $this->paused($request) : JoinWithoutEmailController::form($request, $link, $captcha);
         }
 
         return $this->emailForm($request, $trap, $captcha, route('invite_link.request', ['token' => $token]));
@@ -91,7 +102,7 @@ class RegistrationController extends Controller
     public function inviteRequest(RegisterEmailRequest $request, string $token, IssueRegistrationToken $issue, SpamTrap $trap): RedirectResponse
     {
         $link = $this->openInviteLink($token);
-        if ($link === null) {
+        if ($link === null || $link->without_email) {
             return $this->expired();
         }
 
@@ -108,12 +119,15 @@ class RegistrationController extends Controller
             return $this->expired(); // stopped since it was read above
         }
 
-        return redirect()->route('invite_link.sent');
+        return redirect()->route('invite_link.sent')->with(self::SENT_TO, $request->validated()['email']);
     }
 
     private function openInviteLink(string $token): ?InviteLink
     {
-        return InviteLink::open()->where('token', $token)->with('member')->first();
+        // A mode closed to members' invitations stops both kinds at their ends.
+        $link = InviteLink::open()->where('token', $token)->with('member')->first();
+
+        return $link !== null && RegistrationMode::current()->allowsInviteLinkOf($link->member) ? $link : null;
     }
 
     /**
@@ -124,9 +138,13 @@ class RegistrationController extends Controller
     {
         abort_unless($this->capacity->isFull() && RegistrationMode::current() !== RegistrationMode::Closed, 404);
 
-        Notification::route('mail', sns_admin_mail_address())->notify(
-            new MemberCapacityRequestNotification((string) parse_url((string) config('app.url'), PHP_URL_HOST), SiteLocale::default()),
-        );
+        if (SiteMail::enabled()) {
+            Notification::route('mail', sns_admin_mail_address())->notify(
+                new MemberCapacityRequestNotification((string) parse_url((string) config('app.url'), PHP_URL_HOST), SiteLocale::default()),
+            );
+        } else {
+            AdministratorNoticeNotification::seatsRequested();
+        }
 
         return redirect()->route(Auth::check() ? 'home' : 'login')
             ->with('status', __('Your request has been sent to the administrator.'));
@@ -134,7 +152,7 @@ class RegistrationController extends Controller
 
     public function sent(Request $request): View|InertiaResponse
     {
-        return $this->screen($request, 'auth.register-sent', 'auth/register-sent');
+        return $this->screen($request, 'auth.register-sent', 'auth/register-sent', ['email' => $request->session()->get(self::SENT_TO)]);
     }
 
     public function form(Request $request, string $token, RegistrationFields $fields): View|InertiaResponse|RedirectResponse
@@ -152,7 +170,7 @@ class RegistrationController extends Controller
         $list = $fields();
 
         if (SurfaceResolver::resolve($request, 'auth') === SurfaceResolver::CLASSIC) {
-            return view('auth.register-complete', ['token' => $token, 'email' => $pending->email, 'fields' => $list, 'lang' => $lang])
+            return view('auth.register-complete', ['token' => $token, 'email' => $pending->email, 'loginId' => $pending->namesLoginId(), 'fields' => $list, 'lang' => $lang])
                 ->with('pageId', RouteParityRegistry::bodyId('register.form'))
                 ->with('pageClass', 'insecure_page');
         }
@@ -160,7 +178,9 @@ class RegistrationController extends Controller
         return Inertia::render('auth/register-complete', [
             'token' => $token,
             'email' => $pending->email,
+            'loginId' => $pending->namesLoginId(),
             'fields' => ProfileFormSerializer::fields($list, $lang),
+            'administratorsEdit' => AdministratorEdits::allowed(),
         ]);
     }
 
@@ -174,7 +194,7 @@ class RegistrationController extends Controller
         // The address may have been claimed since issuance, and the form has no email field to show a
         // unique failure on, so each layer that catches it consumes the dead token and redirects to
         // sign in.
-        if (Member::whereRaw('lower(email) = ?', [$pending->email])->exists()) {
+        if ($pending->claimed()) {
             return $this->addressClaimed($pending);
         }
 
@@ -187,7 +207,7 @@ class RegistrationController extends Controller
 
             return $this->expired();
         } catch (ValidationException $e) {
-            if ($e->validator->errors()->has('email')) {
+            if ($e->validator->errors()->hasAny(['email', 'login_id'])) {
                 return $this->addressClaimed($pending);
             }
 
@@ -196,7 +216,7 @@ class RegistrationController extends Controller
         } catch (QueryException $e) {
             // Only the unique address is a reason to burn the token; any other failure rolled the member
             // back and leaves the link usable for a retry.
-            if (Member::whereRaw('lower(email) = ?', [$pending->email])->exists()) {
+            if ($pending->claimed()) {
                 return $this->addressClaimed($pending);
             }
 
@@ -210,6 +230,14 @@ class RegistrationController extends Controller
 
         Auth::login($member);
         $request->session()->regenerate();
+
+        // No mail will ever bring them a new password, so the code comes first, administrator or not.
+        if (PasswordHelp::unprepared($member)) {
+            $request->session()->forget('url.intended');
+            PasswordHelp::showNext(PasswordHelp::makeCode($member));
+
+            return redirect()->to(PasswordHelp::settingsUrl(joined: true));
+        }
 
         if ($member->isAdministrator()) {
             $request->session()->forget('url.intended');
@@ -231,7 +259,7 @@ class RegistrationController extends Controller
 
         // Expired rather than the claimed-address answer, whose "already registered" would be untrue for such a row.
         $pending = $this->pending($token);
-        if ($pending === null || ! NewEmailAddress::accepts($pending->email)) {
+        if ($pending === null || ! (NewEmailAddress::accepts($pending->email) || $pending->namesLoginId())) {
             abort_if($closed, 404);
 
             return $this->expired();
@@ -290,7 +318,7 @@ class RegistrationController extends Controller
         $pending->delete();
 
         return redirect()->route('login')
-            ->with('status', __('This address is already registered. Please sign in.'));
+            ->with('status', $pending->namesLoginId() ? __('This login ID is already in use.') : __('This address is already registered. Please sign in.'));
     }
 
     /** The registration-paused screen with the request button. */

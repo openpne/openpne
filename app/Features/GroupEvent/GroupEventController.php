@@ -21,6 +21,7 @@ use App\Features\Polls\Serializers\PollSerializer;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
+use App\Features\Stickers\WordSticker;
 use App\Files\AttachmentShape;
 use App\Files\ImageEdit;
 use App\Files\PostAttachments;
@@ -32,15 +33,20 @@ use App\LinkCard\LinkCardSync;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
+use App\Models\GroupEventSlot;
+use App\Models\GroupEventWait;
+use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\Database\CountAfterCut;
 use App\Support\SnsSettingKey;
 use App\Support\Stream\StreamProps;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Inertia\Inertia;
@@ -62,9 +68,9 @@ class GroupEventController extends Controller
             SurfaceResolver::CLASSIC => fn () => view('group-event.recent', ['events' => $events]),
             SurfaceResolver::MODERN => function () use ($events) {
                 // Loaded here, not in the shared query: the Classic list draws neither.
-                CountAfterCut::load($events->getCollection()->load('group.image'), 'participants');
+                CountAfterCut::load($events->getCollection()->load('group.image'), ...GroupEvent::HEADS);
 
-                return Inertia::render('group/event/recent', ['events' => HomeSerializer::activityPaginator($events)]);
+                return Inertia::render('group/event/recent', ['events' => HomeSerializer::activityPaginator($events, OwnEventParts::of($this->viewer(), $events->items()))]);
             },
         ]);
     }
@@ -88,14 +94,14 @@ class GroupEventController extends Controller
             },
             SurfaceResolver::MODERN => fn () => Inertia::render('group/event/index', [
                 'group' => GroupSerializer::summary($group),
-                'events' => GroupEventSerializer::paginator($events),
+                'events' => GroupEventSerializer::paginator($events, OwnEventParts::of($viewer, $events->items())),
                 'canPost' => $canPost,
                 'openSections' => GroupPlace::openSections($group, $viewer),
             ]),
         ]);
     }
 
-    public function show(Request $request, int $event, ShowEvent $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions, FriendReactors $friendReactors): View|InertiaResponse
+    public function show(Request $request, int $event, ShowEvent $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions, FriendReactors $friendReactors, EventWaitingList $waiting): View|InertiaResponse
     {
         $found = $query($event);
         abort_if($found === null, 404);
@@ -104,6 +110,10 @@ class GroupEventController extends Controller
         abort_unless(GroupEventAccess::canViewEvent($found, $viewer), 404);
         $linkCards->ensure($found);
         $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::event((int) $found->getKey()));
+        // After the notices are marked read, so that a place given here is still news to whoever got it.
+        if ($waiting->fillLeftFree($found)) {
+            $found = $query($event) ?? abort(404);
+        }
 
         return $this->respondWith($request, 'group', [
             SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $linkCards, $reactions, $friendReactors) {
@@ -133,6 +143,10 @@ class GroupEventController extends Controller
                     'isClosed' => $found->isClosed(),
                     'isExpired' => $found->isExpired(),
                     'isFull' => $found->isFull(),
+                    'acceptsWaiting' => $found->accepts_waiting,
+                    'waitingCount' => EventWaitingList::countOf($found),
+                    'waitingPosition' => EventWaitingList::positionOf($found, $viewer),
+                    ...$this->slots($found, $viewer),
                 ]);
             },
             SurfaceResolver::MODERN => function () use ($request, $found, $viewer, $linkCards, $reactions) {
@@ -146,6 +160,7 @@ class GroupEventController extends Controller
                     'event' => GroupEventSerializer::detail($found, $viewer, $reactions->of($viewer, $found)),
                     'thread' => GroupEventSerializer::thread($thread, $viewer, $reactions($viewer, GroupEventComment::class, $thread->comments->modelKeys())),
                     'canComment' => $canComment,
+                    'stickers' => $canComment ? WordSticker::offeredIn($found->group, $viewer) : null,
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                     'canEdit' => GroupEventAccess::canEditEvent($found, $viewer),
@@ -159,6 +174,10 @@ class GroupEventController extends Controller
                         default => 'open',
                     },
                     'isFull' => $found->isFull(),
+                    'acceptsWaiting' => $found->accepts_waiting,
+                    'waitingCount' => EventWaitingList::countOf($found),
+                    'waitingPosition' => EventWaitingList::positionOf($found, $viewer),
+                    ...$this->slots($found, $viewer),
                     'openSections' => GroupPlace::openSections($found->group, $viewer),
                 ]);
             },
@@ -184,7 +203,9 @@ class GroupEventController extends Controller
                 'copyOf' => $source === null ? null : [
                     ...$this->formValues($source),
                     'openDate' => '',
+                    'slots' => $source->slots->map(static fn (GroupEventSlot $slot): array => ['id' => null, 'name' => $slot->name, 'capacity' => $slot->capacity])->all(),
                     'applicationDeadline' => null,
+                    'participantCount' => 0,
                     'hasPoll' => false,
                 ],
                 'composeEditor' => $this->viewer()->composeEditor()->value,
@@ -273,6 +294,10 @@ class GroupEventController extends Controller
                 return view('group-event.member-list', [
                     'event' => $event,
                     'participants' => $participants,
+                    'waiting' => $this->waiting($event),
+                    'waitingCount' => EventWaitingList::countOf($event),
+                    'slots' => EventSlots::overview($event),
+                    'nonMembers' => EventNonMembers::shownTo($event, $this->viewer()),
                 ]);
             },
             SurfaceResolver::MODERN => function () use ($event, $participants, $viewer) {
@@ -282,10 +307,41 @@ class GroupEventController extends Controller
                     'group' => GroupSerializer::summary($event->group),
                     'event' => GroupEventSerializer::detail($event, $viewer, []),
                     'participants' => GroupEventSerializer::participantPaginator($participants),
+                    'waiting' => $this->waiting($event)->map(static fn (GroupEventWait $wait): array => [...GroupEventSerializer::participant($wait->member), 'slotId' => $wait->group_event_slot_id])->values()->all(),
+                    'waitingCount' => EventWaitingList::countOf($event),
+                    'slots' => EventSlots::overview($event),
+                    'nonMembers' => EventNonMembers::shownTo($event, $viewer),
                     'openSections' => GroupPlace::openSections($event->group, $viewer),
                 ]);
             },
         ]);
+    }
+
+    /** @return array{slots: list<array<string, mixed>>, slotId: int|null, waitingSlotId: int|null} the reader's own beside them all */
+    private function slots(GroupEvent $event, Member $viewer): array
+    {
+        $slots = EventSlots::overview($event);
+
+        return [
+            'slots' => $slots,
+            'slotId' => $slots === [] ? null : EventSlots::of($event, $viewer)?->getKey(),
+            'waitingSlotId' => $slots === [] ? null : EventWaitingList::everyoneOf($event)->where('member_id', $viewer->getKey())->first()?->group_event_slot_id,
+        ];
+    }
+
+    /** @return Collection<int, GroupEventWait> in turn, at most EventWaitingList::NAMES in all */
+    private function waiting(GroupEvent $event): Collection
+    {
+        $split = $event->slots->isNotEmpty();
+        if (! $split && $event->capacity === null) {
+            return new Collection;
+        }
+
+        return EventWaitingList::everyoneOf($event)
+            ->when($split, static fn (Builder $query) => $query->whereIntegerInRaw('group_event_slot_id', $event->slots->whereNotNull('capacity')->modelKeys()), static fn (Builder $query) => $query->whereNull('group_event_slot_id'))
+            ->with('member.avatar.file')
+            ->limit(EventWaitingList::NAMES)
+            ->get();
     }
 
     /** One answer for both surfaces, though only Modern has a button for it. */
@@ -324,6 +380,9 @@ class GroupEventController extends Controller
             'area' => $event->area ?? '',
             'applicationDeadline' => $event->application_deadline?->format('Y-m-d'),
             'capacity' => $event->capacity,
+            'acceptsWaiting' => $event->accepts_waiting,
+            'slots' => $event->slots->map(static fn (GroupEventSlot $slot): array => ['id' => $slot->getKey(), 'name' => $slot->name, 'capacity' => $slot->capacity])->all(),
+            'participantCount' => $event->participantCount(),
             'hasPoll' => PollSerializer::of($event, $this->viewer()) !== null,
             'images' => $images->map([GroupEventSerializer::class, 'image'])->all(),
             'files' => $files->map([AttachmentShape::class, 'of'])->all(),

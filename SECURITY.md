@@ -2,9 +2,9 @@
 
 ## Supported versions
 
-The newest [release](https://github.com/openpne/openpne/releases) only. A fix is published as a new
-release (`vYYYY.MM.DD`); an earlier one is not patched, and `main` between releases is the development
-line.
+Security fixes go into the newest [release](https://github.com/openpne/openpne/releases) only. A fix
+is published as a new release; earlier ones are not patched, and `main` between releases is the
+development line.
 
 ## Reporting a vulnerability
 
@@ -22,6 +22,13 @@ Do not open a public issue or pull request for it. A report is easiest to act on
 Reports are read and answered on a best-effort basis; the project does not commit to a response
 time. Please keep a report private until a release that fixes it is published. There is no bug
 bounty.
+
+## Vulnerable dependencies
+
+The locked PHP and JavaScript packages are checked against the known advisories every four hours, on
+every pull request, and again before a release, which is not published while one is open unless it is
+found not to affect OpenPNE. Like a report, an advisory is acted on at best effort, with no committed
+time; a fix reaches a site as a new release.
 
 ## Scope
 

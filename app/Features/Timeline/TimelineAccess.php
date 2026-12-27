@@ -5,7 +5,6 @@ namespace App\Features\Timeline;
 use App\Features\Block\BlockLookup;
 use App\Models\Member;
 use App\Models\TimelinePost;
-use App\Support\Visibility;
 
 /**
  * The row-level counterpart of {@see TimelineVisibilityScope}, which has to answer the same rule
@@ -15,14 +14,12 @@ final class TimelineAccess
 {
     public static function canView(?Member $viewer, TimelinePost $post): bool
     {
-        $owner = $post->member;
-
+        // A guest asks through FilePolicy, for a post's picture.
         if ($viewer === null) {
-            // The web-public setting is checked here, not only where a page is routed: a post's
-            // images are fetched by URL through FilePolicy, which no timeline page mediates.
-            return TimelineVisibility::allowsWebPublic()
-                && $post->visibility->value <= Visibility::Open->value;
+            return false;
         }
+
+        $owner = $post->member;
 
         if ($viewer->is($owner)) {
             return true;
@@ -49,13 +46,13 @@ final class TimelineAccess
         return self::offersEdit($viewer, $post) && self::canViewThread($viewer, $post);
     }
 
-    /** {@see canEdit()} for a row already drawn to the viewer, without asking its audience again per row. */
+    /** {@see canEdit()} for a row already drawn to the viewer, without asking its audience again per row. A picture sticker's body is the picture's name, which its sender never wrote. */
     public static function offersEdit(?Member $viewer, TimelinePost $post): bool
     {
-        return $viewer !== null && $viewer->is($post->member) && TimelinePosting::enabled();
+        return $viewer !== null && $viewer->is($post->member) && $post->sticker_id === null && TimelinePosting::enabled();
     }
 
-    /** An administrator deletes only what they can read, so the role opens no post its author closed to them. */
+    /** An administrator, or the owner of the AI account that wrote it, deletes only what they can read, so neither opens a post closed to them. */
     public static function canDelete(Member $viewer, TimelinePost $post): bool
     {
         return $viewer->is($post->member)
@@ -66,6 +63,12 @@ final class TimelineAccess
     public static function offersDelete(?Member $viewer, TimelinePost $post): bool
     {
         return $viewer !== null
-            && ($viewer->is($post->member) || $viewer->canAccessAdmin());
+            && ($viewer->is($post->member) || $viewer->isOwnerOf($post->member) || $viewer->canAccessAdmin());
+    }
+
+    /** Whether it is the role that lets a viewer who may delete the post do so: the question then says it, and the operation is recorded. */
+    public static function deletesAsAdministrator(Member $viewer, TimelinePost $post): bool
+    {
+        return ! $viewer->is($post->member) && ! $viewer->isOwnerOf($post->member);
     }
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # What a release has to be before it is drafted, and what a published one has to match
-# (RELEASE.md).
+# (docs/releasing.md).
 #
 #   check <version> <sha>   refuse anything but the tip of release/<version>, made of main up to
 #                           where the branch left it plus copies of fixes main also has; prints
@@ -110,7 +110,7 @@ remedy="Delete the release and the tag, and draft it again."
 marker_of() { # marker_of <tag>
   local marker
   marker=$(printf '%s' "${BODY:-}" | grep -oE '<!-- release: tag=[^ ]+ commit=[0-9a-f]{40} baseline=[^ ]+ baseline_commit=[^ ]+ sums=(none|[0-9a-f]{64}) -->' | head -n 1 || true)
-  [ -n "$marker" ] || die "the body of $1 does not have the line its draft carries (RELEASE.md, \"By hand\"): nothing says which commit was checked, or which archives. $remedy"
+  [ -n "$marker" ] || die "the body of $1 does not have the line its draft carries (docs/releasing.md, \"By hand\"): nothing says which commit was checked, or which archives. $remedy"
   printf '%s' "$marker"
 }
 
@@ -135,7 +135,7 @@ archives() { # archives <tag> <dir>
   found=""
   [ ! -d "$dir" ] || found=$(find "$dir" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | tr '\n' ' ')
   if [ "$sums" = none ]; then
-    [ -z "$found" ] || die "$tag was drafted without archives (sums=none) and has [ $found] attached: a release carries the three files the Release workflow gave its draft, or none (RELEASE.md). $remedy"
+    [ -z "$found" ] || die "$tag was drafted without archives (sums=none) and has [ $found] attached: a release carries the three files the Release workflow gave its draft, or none (docs/releasing.md). $remedy"
     echo none
     return
   fi
@@ -187,7 +187,7 @@ case "${1:-}" in
   attached) [ $# = 3 ] || die "usage: release-validate.sh attached <tag> <dir>"; attached "$2" "$3" ;;
   archives)
     [ $# = 3 ] || die "usage: release-validate.sh archives <tag> <dir>"
-    remedy="$2 is published and sites run it: put back what was changed after it was published (RELEASE.md, \"After publishing\")."
+    remedy="$2 is published and sites run it: put back what was changed after it was published (docs/releasing.md, \"After publishing\")."
     archives "$2" "$3" ;;
   *) die "usage: release-validate.sh check <version> <sha> | published <tag> | attached <tag> <dir> | archives <tag> <dir>" ;;
 esac

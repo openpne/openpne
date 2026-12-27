@@ -24,7 +24,7 @@ export function AddToCalendar({ eventId, unsaved }: AddToCalendarProps) {
                 className={buttonVariants({ variant: 'outline' })}
             >
                 <CalendarPlus aria-hidden="true" className="size-4 shrink-0" />
-                {t('Add to calendar')}
+                {t('Add to your own calendar app')}
             </a>
             <p id="add-to-calendar-hint" className="text-xs text-muted-foreground">
                 {t('Opens a file of this event for the calendar you use. If the event changes later, your calendar will not.')}

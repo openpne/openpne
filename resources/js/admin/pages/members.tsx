@@ -1,59 +1,73 @@
-import { router } from '@inertiajs/react';
-import { Download, Ellipsis } from 'lucide-react';
+import { Link, router } from '@inertiajs/react';
+import { Download, Ellipsis, Pencil } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { csrfToken } from '@/admin/admin-layout';
+import { afterProof } from '@/admin/after-proof';
+import { BulkEditDialog } from '@/admin/components/bulk-edit-dialog';
 import { DataList, type Column, type ListProps } from '@/admin/components/data-list';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { useT } from '@/lib/i18n';
+import type { ProfileFormField } from '@/pages/member/types';
 
 /** App\Admin\Members\MemberOperation */
-type Operation = 'grant-administrator' | 'revoke-administrator' | 'reject-login' | 'allow-login' | 'remove-second-factor' | 'withdraw';
+type Operation = 'grant-administrator' | 'revoke-administrator' | 'reject-login' | 'allow-login' | 'let-propose' | 'stop-proposing' | 'let-propose-settings' | 'stop-proposing-settings' | 'remove-second-factor' | 'withdraw';
 
 interface MemberRow {
     id: number;
     name: string;
     email: string | null;
+    loginId: string | null;
+    isMailed: boolean;
     isAdministrator: boolean;
     isLoginRejected: boolean;
     /** Null for a person. */
     aiOwner: string | null;
+    /** An AI account that may propose to the administrators. */
+    proposes: boolean;
+    proposesSettings: boolean;
     hasTwoFactor: boolean;
     createdAt: string | null;
     lastLoginAt: string | null;
     inviter: string | null;
+    /** On the member pages; null where the member blocks this administrator, whom that page then refuses. */
+    profileUrl: string | null;
+    /** What the member wrote, in the panel. */
+    postsUrl: string;
+    /** Null while the site does not let administrators edit what members entered. */
+    editUrl: string | null;
     operations: Operation[];
 }
 
 /** App\Admin\Members\MemberListScreen::toProps() */
 interface Props extends ScreenProps {
     list: ListProps<MemberRow>;
+    /** The items one value can be given to several members in. */
+    sameValueFields: ProfileFormField[];
     export: { url: string; maxSelected: number };
 }
 
 const NEEDS_PROOF: Operation[] = ['grant-administrator', 'remove-second-factor'];
 
-/** Asks the server, as this page may have been open for long: either goes on, or to the entry, which comes back here. The operation itself is checked again. */
-const afterProof = (goOn: () => void) => router.post('/admin/members/proof', {}, { preserveState: true, preserveScroll: true, onSuccess: goOn });
-
-export default function MembersPage({ title, note, links, list, export: exporter }: Props) {
+export default function MembersPage({ title, note, links, list, sameValueFields, export: exporter }: Props) {
     const t = useT();
     const [exporting, setExporting] = useState<number[] | 'all' | null>(null);
+    const [editing, setEditing] = useState<number[] | null>(null);
     const openExport = (which: number[] | 'all') => afterProof(() => setExporting(which));
 
     const columns: Column<MemberRow>[] = [
         { key: 'id', label: 'ID', sortable: true, cell: (row) => row.id },
-        { key: 'name', label: t('Name'), sortable: true, phone: 'title', cell: (row) => row.name },
-        { key: 'email', label: t('Email'), phone: 'plain', cell: (row) => row.email },
+        { key: 'name', label: t('Name'), sortable: true, isName: true, phone: 'title', cell: (row) => row.name },
+        { key: 'email', label: t('Email or login ID'), phone: 'plain', cell: (row) => row.email ?? row.loginId },
         { key: 'state', label: t('Status'), phone: 'plain', cell: (row) => <States row={row} /> },
         { key: 'created_at', label: t('Registered at'), sortable: true, nowrap: true, cell: (row) => row.createdAt },
         { key: 'last_login_at', label: t('Last login'), sortable: true, nowrap: true, cell: (row) => row.lastLoginAt },
-        { key: 'inviter', label: t('Invited by'), optional: true, cell: (row) => row.inviter },
+        { key: 'inviter', label: t('Invited by'), optional: true, isName: true, cell: (row) => row.inviter },
     ];
 
     return (
@@ -74,12 +88,21 @@ export default function MembersPage({ title, note, links, list, export: exporter
                 rowActions={(row) => <RowMenu row={row} />}
                 maxChosen={exporter.maxSelected}
                 bulkActions={(ids) => (
-                    <Button variant="secondary" size="sm" onClick={() => openExport(ids)}>
-                        <Download className="size-4" aria-hidden />
-                        {t('Export selected members as CSV')}
-                    </Button>
+                    <>
+                        {sameValueFields.length > 0 && (
+                            <Button variant="secondary" size="sm" onClick={() => setEditing(ids)}>
+                                <Pencil className="size-4" aria-hidden />
+                                {t('Change an item of the selected members')}
+                            </Button>
+                        )}
+                        <Button variant="secondary" size="sm" onClick={() => openExport(ids)}>
+                            <Download className="size-4" aria-hidden />
+                            {t('Export selected members as CSV')}
+                        </Button>
+                    </>
                 )}
             />
+            {editing !== null && sameValueFields.length > 0 && <BulkEditDialog ids={editing} fields={sameValueFields} onClose={() => setEditing(null)} />}
             <ExportDialog which={exporting} url={exporter.url} onClose={() => setExporting(null)} />
         </>
     );
@@ -90,6 +113,8 @@ function States({ row }: { row: MemberRow }) {
     const states = [
         row.isAdministrator && { label: t('Administrator'), className: 'bg-primary/15' },
         row.aiOwner !== null && { label: t('AI account'), className: 'bg-muted' },
+        row.proposes && { label: t('Proposes about posts and logins'), className: 'bg-primary/15' },
+        row.proposesSettings && { label: t('Proposes changes of settings'), className: 'bg-primary/15' },
         row.isLoginRejected && { label: t('Login rejected'), className: 'bg-destructive/15' },
         row.hasTwoFactor && { label: t('Two-factor authentication'), className: 'bg-success/15' },
     ].filter((state) => state !== false);
@@ -101,7 +126,7 @@ function States({ row }: { row: MemberRow }) {
                     {state.label}
                 </span>
             ))}
-            {row.aiOwner !== null && <span className="w-full text-xs text-muted-foreground">{t('Owner: :name', { name: row.aiOwner })}</span>}
+            {row.aiOwner !== null && <span className="w-full max-w-28 break-keep wrap-break-word text-xs text-muted-foreground">{t('Owner: :name', { name: row.aiOwner })}</span>}
         </span>
     );
 }
@@ -112,13 +137,9 @@ function RowMenu({ row }: { row: MemberRow }) {
     const trigger = useRef<HTMLButtonElement>(null);
     const copy = useOperationCopy(row);
 
-    if (row.operations.length === 0) {
-        return null;
-    }
-
     const run = async (operation: Operation) => {
-        const { label, description, danger } = copy[operation];
-        if (await confirm({ title: `${label}: ${row.name}`, description, confirmLabel: label, danger, whole: true, opener: trigger.current })) {
+        const { label, description, danger, confirmLabel = label } = copy[operation];
+        if (await confirm({ title: `${label}: ${row.name}`, description, confirmLabel, danger, whole: true, opener: trigger.current })) {
             router.post(`/admin/members/${row.id}/${operation}`, {}, { preserveScroll: true });
         }
     };
@@ -131,6 +152,20 @@ function RowMenu({ row }: { row: MemberRow }) {
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+                {row.profileUrl !== null && (
+                    <DropdownMenuItem asChild>
+                        <a href={row.profileUrl}>{t('Open the profile')}</a>
+                    </DropdownMenuItem>
+                )}
+                <DropdownMenuItem asChild>
+                    <Link href={row.postsUrl}>{t('See what they wrote')}</Link>
+                </DropdownMenuItem>
+                {row.editUrl !== null && (
+                    <DropdownMenuItem asChild>
+                        <Link href={row.editUrl + window.location.search}>{t('Edit what they entered')}</Link>
+                    </DropdownMenuItem>
+                )}
+                {row.operations.length > 0 && <DropdownMenuSeparator />}
                 {row.operations.map((operation) => (
                     <DropdownMenuItem
                         key={operation}
@@ -145,7 +180,7 @@ function RowMenu({ row }: { row: MemberRow }) {
     );
 }
 
-function useOperationCopy(row: MemberRow): Record<Operation, { label: string; description: string; danger: boolean }> {
+function useOperationCopy(row: MemberRow): Record<Operation, { label: string; description: string; danger: boolean; confirmLabel?: string }> {
     const t = useT();
     const { name } = row;
 
@@ -160,8 +195,49 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
             description: t(':name will no longer be able to open this admin panel. Their member account stays as it is.', { name }),
             danger: true,
         },
-        'reject-login': { label: t('Reject login'), description: t('Anyone signed in as the member is signed out.'), danger: true },
-        'allow-login': { label: t('Allow login'), description: t('The member will be able to log in again.'), danger: false },
+        'reject-login': { label: t('Reject login'), description: t('The member is signed out everywhere and cannot log in until an administrator allows it again. The posts stay.'), danger: true },
+        'allow-login': {
+            label: t('Allow login'),
+            description: [
+                t('The member will be able to log in again.'),
+                row.aiOwner === null &&
+                    (row.isMailed
+                        ? t(
+                              'The password is still the one from before. If somebody else got into the account, first make sure that the email address is the member\'s own, and have the member set a new password by the reset mail from the login page.',
+                          )
+                        : t('The password is still the one from before. If somebody else got into the account, have the member set a new one right away.')),
+                row.aiOwner === null && row.hasTwoFactor && t('The two-factor authentication is as it was too, passkeys included. In that case remove it before you allow the login.'),
+            ]
+                .filter((line) => line !== false)
+                .join('\n'),
+            danger: false,
+        },
+        'let-propose': {
+            label: t('Let it propose about posts and logins'),
+            description: t(
+                'This AI account can then propose deleting a post it can read, or stopping a login. Nothing happens until an administrator approves it under “Proposals by AI”. What it reads stays as it is now.',
+            ),
+            danger: false,
+            confirmLabel: t('Allow this'),
+        },
+        'stop-proposing': {
+            label: t('Stop it proposing about posts and logins'),
+            description: t('What it has proposed already stays until an administrator answers it.'),
+            danger: false,
+        },
+        'let-propose-settings': {
+            label: t('Let it propose changes of the settings'),
+            description: t(
+                'This AI account can then read the settings of the site, except those of security, AI, design, HTML and limits, and propose changes of them. Nothing changes until an administrator approves it under “Proposals by AI”.',
+            ),
+            danger: false,
+            confirmLabel: t('Allow this'),
+        },
+        'stop-proposing-settings': {
+            label: t('Stop it proposing changes of the settings'),
+            description: t('What it has proposed already stays until an administrator answers it.'),
+            danger: false,
+        },
         'remove-second-factor': {
             label: t('Remove two-factor authentication'),
             description: [
@@ -170,7 +246,7 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
                     { name },
                 ),
                 t('Anyone signed in as the member is signed out.'),
-                row.email ? t('The member is told by email.') : t('The member has no email address, so no email tells them.'),
+                row.isMailed ? t('The member is told by email.') : t('No mail reaches the member, so a notification on the site tells them.'),
             ].join('\n'),
             danger: true,
         },

@@ -45,6 +45,26 @@ final class DiaryVisibilityScope
         BlockLookup::excludeOwnersBlockingViewer($query, $viewer, 'diaries.member_id');
     }
 
+    /**
+     * Every author's entries the viewer may open, their own and those for friends only included, for a list of what hangs
+     * on a diary rather than of diaries.
+     *
+     * @param  Builder<Diary>  $query
+     */
+    public static function applyReadable(Builder $query, Member $viewer): void
+    {
+        $query->where(fn (Builder $audience) => $audience
+            ->where('diaries.member_id', $viewer->getKey())
+            ->orWhere('diaries.visibility', '<=', Visibility::Members->value)
+            ->orWhere(fn (Builder $friends) => $friends
+                ->where('diaries.visibility', Visibility::Friends->value)
+                ->whereExists(fn ($sub) => $sub->selectRaw('1')->from('friendships')
+                    ->where('friendships.member_id', $viewer->getKey())
+                    ->whereColumn('friendships.friend_id', 'diaries.member_id'))));
+
+        BlockLookup::excludeOwnersBlockingViewer($query, $viewer, 'diaries.member_id');
+    }
+
     /** @param  Builder<Diary>  $query */
     private static function guestTier(Builder $query): void
     {

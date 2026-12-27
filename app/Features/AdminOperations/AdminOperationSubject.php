@@ -13,6 +13,7 @@ use App\Models\Group;
 use App\Models\GroupCategory;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
+use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Navigation;
@@ -35,6 +36,7 @@ enum AdminOperationSubject: string
     case GroupTopicComment = 'group_topic_comment';
     case GroupEvent = 'group_event';
     case GroupEventComment = 'group_event_comment';
+    case GroupMessage = 'group_message';
     case File = 'file';
     case GroupCategory = 'group_category';
     case Profile = 'profile';
@@ -64,6 +66,7 @@ enum AdminOperationSubject: string
             GroupTopicComment::class => self::GroupTopicComment,
             GroupEvent::class => self::GroupEvent,
             GroupEventComment::class => self::GroupEventComment,
+            GroupMessage::class => self::GroupMessage,
             File::class => self::File,
             GroupCategory::class => self::GroupCategory,
             Profile::class => self::Profile,
@@ -98,6 +101,7 @@ enum AdminOperationSubject: string
             self::GroupTopicComment => __('%Topic% comment'),
             self::GroupEvent => __('Event'),
             self::GroupEventComment => __('Event comment'),
+            self::GroupMessage => __('Talk message'),
             self::File => __('File'),
             self::GroupCategory => __('%Community% Category'),
             self::Profile => __('Profile Item'),

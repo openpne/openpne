@@ -51,7 +51,7 @@ class Profile extends Model
     /** @return HasMany<ProfileOption, $this> */
     public function options(): HasMany
     {
-        return $this->hasMany(ProfileOption::class, 'profile_id')->orderBy('sort_order');
+        return $this->hasMany(ProfileOption::class, 'profile_id')->orderBy('sort_order')->orderBy('id');
     }
 
     public function isPreset(): bool

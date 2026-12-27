@@ -5,7 +5,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
-import { ProfileFieldInput } from '@/pages/member/profile-field-input';
+import { ProfileFieldInput, profileFieldError } from '@/pages/member/profile-field-input';
 import type { ProfileFormField } from '@/pages/member/types';
 import { VisibilitySelect } from '@/pages/member/visibility-select';
 import type { PageProps } from '@/types';
@@ -15,12 +15,16 @@ interface RegisterCompleteProps extends PageProps {
     token: string;
     /** Address fixed by the token — shown, never entered. */
     email: string;
+    /** Whether that is a login ID, for an administrator invited without an address. */
+    loginId?: boolean;
     fields: ProfileFormField[];
+    /** The site lets administrators change the nickname and the profile items. */
+    administratorsEdit: boolean;
 }
 
 export default function RegisterComplete() {
     const t = useT();
-    const { token, email, fields } = usePage<RegisterCompleteProps>().props;
+    const { token, email, loginId = false, fields, administratorsEdit } = usePage<RegisterCompleteProps>().props;
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
         password: '',
@@ -48,14 +52,17 @@ export default function RegisterComplete() {
             <Head title={title} />
 
             <form onSubmit={submit} className="space-y-5">
+                {administratorsEdit && (
+                    <p className="text-sm text-muted-foreground">{t('Administrators can change your %nickname% and profile items. You are told in your notifications when they do.')}</p>
+                )}
                 {/* Hairline between blocks, as in the profile editor: on this column width the fields
                     need a boundary of their own, and it ties each caption-row visibility control to the
                     field it sits above (not the one below it). */}
                 <div className="divide-y divide-border">
                     <div className="pb-5 last:pb-0">
                         {/* Read-only, and the username a password manager saves the new password under. */}
-                        <Field label={t('Email address')} htmlFor="email">
-                            <Input id="email" type="email" autoComplete="username" readOnly value={email} />
+                        <Field label={loginId ? t('Login ID') : t('Email address')} htmlFor="email">
+                            <Input id="email" type={loginId ? 'text' : 'email'} autoComplete="username" readOnly variant="readonly" value={email} />
                         </Field>
                     </div>
 
@@ -83,7 +90,7 @@ export default function RegisterComplete() {
                                 field={field}
                                 value={data.profile[field.id] ?? ''}
                                 onChange={(next) => setProfile(field.id, next)}
-                                error={(errors as Record<string, string>)[`profile.${field.id}`]}
+                                error={profileFieldError(errors, `profile.${field.id}`)}
                                 labelRight={
                                     field.is_edit_public_flag ? (
                                         // On the caption row, as in the profile editor: stacked on a full-width

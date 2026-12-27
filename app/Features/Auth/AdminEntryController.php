@@ -56,7 +56,7 @@ class AdminEntryController extends Controller
                 'again' => $again,
                 'purpose' => ReauthPurpose::AdminEntry,
                 'subject' => null,
-                'email' => $member->email,
+                'loginName' => $member->email ?? $member->login_id,
                 'method' => $method,
                 'pausedNote' => ReauthMethods::pausedNote($state, ReauthPurpose::AdminEntry),
                 'alternatives' => array_map(

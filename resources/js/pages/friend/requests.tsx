@@ -47,7 +47,7 @@ export default function FriendRequests() {
     return (
         <>
             <Head title={headTitle} />
-            <div className="space-y-6">
+            <div className="space-y-4">
                 <section className="space-y-2">
                     <Panel flush title={t('Requests received')}>
                         {received.data.length === 0 ? (

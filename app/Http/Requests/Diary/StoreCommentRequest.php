@@ -5,11 +5,14 @@ namespace App\Http\Requests\Diary;
 use App\Features\Polls\PollDraft;
 use App\Http\Requests\Concerns\PollRules;
 use App\Http\Requests\Concerns\PostImageRules;
+use App\Http\Requests\Concerns\SendsSticker;
 use App\Rules\MaxBytes;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreCommentRequest extends FormRequest
 {
+    use SendsSticker;
+
     // Bytes, not characters, equal to the TEXT column MySQL enforces at insert.
     private const BODY_MAX_BYTES = 65535;
 

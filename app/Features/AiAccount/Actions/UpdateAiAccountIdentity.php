@@ -14,6 +14,7 @@ use App\Models\Profile;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 /**
  * The caller has already established that the account is the owner's.
@@ -29,7 +30,7 @@ class UpdateAiAccountIdentity
 
     public function __invoke(Member $aiAccount, string $name, ?string $selfIntroduction): void
     {
-        $name = trim($name);
+        $name = Str::trim($name);
 
         // Held to the same rule an ordinary member's name is, here and not only in the form, so no
         // caller can rename an account to nothing.

@@ -279,12 +279,13 @@ class MemberProfileUpgrade extends UpgradeStep
      * rolls 2020-02-31 forward to 2020-03-02, and concatenating the parts would migrate a date that
      * does not exist. Offsetting from January 1st avoids MySQL's clamp on a month addition, and the
      * zero-padded year literal avoids MAKEDATE reading a year below 100 as two-digit (OpenPNE 3
-     * renders 20 as 0020).
+     * renders 20 as 0020). The cast keeps the value a bare date: from 9.7, MySQL writes nested date
+     * additions on a string out with a time (https://bugs.mysql.com/bug.php?id=120780).
      */
     private function composedDate(string $y, string $m, string $d): string
     {
         return sprintf(
-            "DATE_ADD(DATE_ADD(CONCAT(LPAD(%s, 4, '0'), '-01-01'), INTERVAL %s - 1 MONTH), INTERVAL %s - 1 DAY)",
+            "CAST(DATE_ADD(DATE_ADD(CONCAT(LPAD(%s, 4, '0'), '-01-01'), INTERVAL %s - 1 MONTH), INTERVAL %s - 1 DAY) AS DATE)",
             $y,
             $m,
             $d,

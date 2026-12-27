@@ -85,7 +85,7 @@ class InstallSeederTest extends TestCase
 
         foreach (NotificationKind::wiredCases() as $kind) {
             $newPost = in_array($kind, [NotificationKind::TimelineNewPost, NotificationKind::TimelineNewPostOnlyFriends, NotificationKind::DiaryNewPost, NotificationKind::DiaryNewPostOnlyFriends], true);
-            $this->assertSame(! $newPost && ! in_array($kind, [NotificationKind::GroupTalkNewMessage, NotificationKind::GroupEventParticipation], true), $member->wantsNotification($kind, NotificationChannel::Mail), $kind->value);
+            $this->assertSame(! $newPost && ! in_array($kind, [NotificationKind::GroupTalkNewMessage, NotificationKind::GroupTalkReply, NotificationKind::GroupEventParticipation], true), $member->wantsNotification($kind, NotificationChannel::Mail), $kind->value);
         }
         $this->assertTrue($member->wantsNotification(NotificationKind::TimelineNewPost, NotificationChannel::Web));
     }

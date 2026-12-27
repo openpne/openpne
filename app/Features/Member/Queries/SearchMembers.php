@@ -4,6 +4,7 @@ namespace App\Features\Member\Queries;
 
 use App\Features\Block\BlockLookup;
 use App\Features\Profile\AgeVisibility;
+use App\Features\Profile\Queries\FieldRows;
 use App\Models\Member;
 use App\Models\Profile;
 use App\Services\PresetProfileService;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** See docs/internals/member-profile.md, "Member search". */
 class SearchMembers
@@ -75,7 +77,7 @@ class SearchMembers
     {
         $query = Member::query()->with('avatar.file');
 
-        $name = trim($name);
+        $name = Str::trim($name);
         SearchInput::ensureLength($name);
         SearchInput::ensureVaried([$name, ...$this->profileTerms($profileFilters)]);
         if ($name !== '') {
@@ -111,7 +113,7 @@ class SearchMembers
         foreach ($this->searchableProfiles() as $profile) {
             $value = $profileFilters[$profile->getKey()] ?? null;
             if (is_string($value) && in_array($profile->form_type, ['input', 'textarea'], true)) {
-                $text = trim($value);
+                $text = Str::trim($value);
                 SearchInput::ensureLength($text);
                 $terms[] = $text;
             }
@@ -142,7 +144,7 @@ class SearchMembers
         switch ($profile->form_type) {
             case 'input':
             case 'textarea':
-                $text = is_string($value) ? trim($value) : '';
+                $text = is_string($value) ? Str::trim($value) : '';
                 SearchInput::ensureLength($text);
 
                 return $text === '' ? null : fn ($q) => SearchCollation::whereContains($q, 'member_profiles.value', $text);
@@ -199,10 +201,7 @@ class SearchMembers
     private function applyVisibility(QueryBuilder $sub, Profile $profile, Member $viewer): void
     {
         $viewerId = $viewer->getKey();
-        $default = $profile->default_visibility->value;
-        $effVis = $profile->is_edit_public_flag
-            ? "COALESCE(member_profiles.visibility, {$default})"
-            : (string) $default;
+        $effVis = FieldRows::audience($profile);
 
         $sub->whereRaw("{$effVis} <= {$this->clearanceCase()}", [$viewerId, $viewerId]);
     }
@@ -317,6 +316,7 @@ class SearchMembers
             if ($lower !== null) {
                 $sub->where('member_profiles.value_datetime', '>=', $lower->toDateTimeString());
             }
+            FieldRows::firstOnly($sub);
         });
 
         $this->applyAgeVisibility($query, $viewer);

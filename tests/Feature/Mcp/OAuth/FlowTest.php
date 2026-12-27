@@ -5,15 +5,23 @@ declare(strict_types=1);
 namespace Tests\Feature\Mcp\OAuth;
 
 use App\Auth\Reauth\ReauthPurpose;
+use App\Features\AiAccount\Calls\CallCredential;
+use App\Features\AiAccount\Calls\CallSender;
+use App\Features\AiAccount\Calls\DestinationKind;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Http\Requests\OAuth\ConsentRequest;
 use App\Mcp\McpAbilities;
+use App\Models\AiCallDestination;
 use App\Models\Member;
 use App\Models\OAuthConsentRequest;
 use App\Support\SnsSettingKey;
+use Defuse\Crypto\Crypto;
+use Illuminate\Contracts\Encryption\Encrypter;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Concerns\CapturesSecurityLog;
 
 class FlowTest extends OAuthTestCase
@@ -182,7 +190,7 @@ class FlowTest extends OAuthTestCase
 
         $this->rpc($tokens['access_token'], 'tools/list')->assertOk()->assertSee('list-talk-rooms');
         $row = Passport::token()->newQuery()->where('user_id', $aiAccount->getKey())->sole();
-        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::READ, McpAbilities::WRITE], $row->scopes);
+        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::READ, McpAbilities::WRITE, McpAbilities::MEMBER, McpAbilities::MESSAGES], $row->scopes);
         // Past the ability gate: the refusal is the room's, not the token's.
         $this->callTool($tokens['access_token'], 'mark-talk-read', ['group_id' => 999999, 'message_id' => 1])
             ->assertOk()->assertDontSee(self::MISSING_WRITE);
@@ -210,13 +218,101 @@ class FlowTest extends OAuthTestCase
         $this->rpc($tokens['access_token'], 'tools/list')->assertOk();
     }
 
+    #[TestWith([[], []])]
+    #[TestWith([['messages' => '0'], []])]
+    #[TestWith([['messages' => '1'], ['list-conversations', 'mark-direct-messages-read', 'read-direct-message-images', 'read-direct-messages', 'send-direct-message']])]
+    public function test_the_persons_messages_are_reached_only_when_they_say_so(array $choice, array $tools): void
+    {
+        $tokens = $this->connect(Member::factory()->create(), ['actor' => 'self', ...$choice]);
+
+        $offered = collect($this->rpc($tokens['access_token'], 'tools/list')->json('result.tools'))->pluck('name');
+        $this->assertContains('list-talk-rooms', $offered);
+        $this->assertEqualsCanonicalizing($tools, $offered->filter(fn (string $name): bool => str_contains($name, 'direct-message') || str_contains($name, 'conversation'))->values()->all());
+    }
+
+    public function test_an_ai_account_can_be_connected_for_the_settings_alone(): void
+    {
+        $viewer = $this->createAdmin();
+        $aiAccount = Member::factory()->aiAccount($viewer)->create();
+
+        // read_only from a form without scripts, where both boxes are there to tick.
+        $tokens = $this->connect($viewer, ['actor' => 'ai:'.$aiAccount->getKey(), 'settings_only' => '1', 'read_only' => '1']);
+        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::SETTINGS, McpAbilities::WRITE], Passport::token()->newQuery()->sole()->scopes);
+
+        $renewed = $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $tokens['client_id'], 'refresh_token' => $tokens['refresh_token'], 'scope' => 'mcp:use mcp:read'])->assertOk()->json();
+        $this->rpc($renewed['access_token'], 'tools/list')->assertSee('"name":"list-settings"', false)->assertDontSee('"name":"list-diaries"', false);
+
+        $this->freshRequestState();
+        $this->actingAs($viewer, 'member')->get('/member/config')->assertInertia(fn ($page) => $page
+            ->where('form.connections.items.0.settingsOnly', true)->where('form.connections.items.0.older', false)->where('form.connections.items.0.readOnly', false));
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->get('/member/config?category=ai')->assertSee('Site settings only');
+    }
+
+    public function test_connecting_again_for_the_settings_alone_ends_what_the_app_subscribed_to(): void
+    {
+        $viewer = Member::factory()->create();
+        [$ai, $other] = Member::factory()->aiAccount($viewer)->count(2)->create()->all();
+        $client = $this->connect($viewer, ['actor' => 'ai:'.$ai->getKey()])['client_id'];
+        foreach ([[$ai, $client], [$ai, 'another-app'], [$other, $client]] as $i => [$member, $app]) {
+            AiCallDestination::create(['member_id' => $member->getKey(), 'kind' => DestinationKind::Subscription, 'url' => "https://bot.example.net/{$i}", 'secret' => CallSender::newSecret()])
+                ->forceFill(['credential' => CallCredential::ofClient($app), 'expires_at' => now()->addDays(7)])->save();
+        }
+        $again = function (array $choice) use ($viewer, $ai, $client): void {
+            $this->freshRequestState();
+            Auth::shouldUse('member');
+            $this->logInMember($viewer);
+            $this->consent($viewer, $this->authorizeUrl($client, $this->pkce()[1]), ['actor' => 'ai:'.$ai->getKey(), ...$choice]);
+        };
+
+        $again([]);
+        $this->assertDatabaseCount('ai_call_destinations', 3);
+        $again(['settings_only' => '1']);
+        $this->assertSame(['https://bot.example.net/1', 'https://bot.example.net/2'], AiCallDestination::query()->orderBy('id')->get()->pluck('url')->all());
+    }
+
+    public function test_a_person_is_not_connected_for_the_settings_alone(): void
+    {
+        $viewer = $this->createAdmin();
+        $client = $this->registerClient();
+        [, $challenge] = $this->pkce();
+
+        $this->consent($viewer, $this->authorizeUrl($client['client_id'], $challenge), ['actor' => 'self', 'settings_only' => '1'])->assertSessionHasErrors('settings_only');
+        $this->assertSame(0, Passport::authCode()->newQuery()->count());
+    }
+
+    public function test_the_settings_alone_are_offered_to_whom_they_concern(): void
+    {
+        $offered = function (Member $viewer): bool {
+            $client = $this->registerClient();
+            [, $challenge] = $this->pkce();
+
+            return $this->logInMember($viewer)->get($this->authorizeUrl($client['client_id'], $challenge))->assertOk()->inertiaPage()['props']['offersSettingsOnly'];
+        };
+        $member = Member::factory()->create();
+        $this->assertFalse($offered($member));
+        Member::factory()->aiAccount($member)->create()->forceFill(['proposes_settings_since' => now()])->save();
+        $this->assertTrue($offered($member));
+        $this->assertTrue($offered($this->createAdmin()));
+    }
+
+    public function test_an_ai_account_has_its_own_messages_without_being_asked(): void
+    {
+        $viewer = Member::factory()->create();
+        $aiAccount = Member::factory()->aiAccount($viewer)->create();
+
+        $this->connect($viewer, ['actor' => 'ai:'.$aiAccount->getKey()]);
+
+        $this->assertContains(McpAbilities::MESSAGES, Passport::token()->newQuery()->sole()->scopes);
+    }
+
     public function test_read_only_drops_the_write_scope_whatever_the_client_asked_for(): void
     {
         $viewer = Member::factory()->create();
 
         $tokens = $this->connect($viewer, ['actor' => 'self', 'read_only' => '1'], scope: 'mcp:use mcp:write');
 
-        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::READ], Passport::token()->newQuery()->sole()->scopes);
+        $this->assertEqualsCanonicalizing(['mcp:use', McpAbilities::READ, McpAbilities::MEMBER], Passport::token()->newQuery()->sole()->scopes);
         $this->callTool($tokens['access_token'], 'mark-talk-read', ['group_id' => 1, 'message_id' => 1])
             ->assertOk()->assertSee(self::MISSING_WRITE);
     }
@@ -332,6 +428,17 @@ class FlowTest extends OAuthTestCase
             ->assertInertia(fn ($page) => $page->component('auth/oauth-authorize'));
     }
 
+    #[TestWith(['&code_challenge_method=plain'])]
+    #[TestWith([''])]
+    public function test_a_challenge_by_another_method_than_s256_is_refused(string $method): void
+    {
+        $client = $this->registerClient();
+        $url = str_replace('&code_challenge_method=S256', $method, $this->authorizeUrl($client['client_id'], $this->pkce()[1]));
+
+        $this->logInMember(Member::factory()->create())->get($url)
+            ->assertStatus(400)->assertJsonPath('error', 'invalid_request');
+    }
+
     public function test_a_refresh_rotates_the_pair_and_the_old_one_is_spent(): void
     {
         $viewer = Member::factory()->create();
@@ -347,6 +454,40 @@ class FlowTest extends OAuthTestCase
         $this->freshRequestState();
         $this->refresh($tokens['client_id'], $tokens['refresh_token'])->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
         $this->assertSame(1, Passport::token()->newQuery()->where('revoked', false)->count());
+    }
+
+    public function test_a_refresh_hands_out_the_grant_whatever_scope_it_names(): void
+    {
+        $tokens = $this->connect(Member::factory()->create(), ['actor' => 'self']);
+        $granted = Passport::token()->newQuery()->sole()->scopes;
+        $refreshToken = $tokens['refresh_token'];
+
+        foreach (['mcp:use', 'mcp:use mcp:read mcp:write', 'mcp:read', 'mcp:use mcp:read mcp:write mcp:member mcp:messages'] as $scope) {
+            foreach (['post', 'postJson'] as $send) {
+                $this->freshRequestState();
+                $renewed = $this->{$send}('/oauth/token?scope=mcp:read', ['grant_type' => 'refresh_token', 'refresh_token' => $refreshToken, 'client_id' => $tokens['client_id'], 'scope' => $scope])
+                    ->assertOk()->json();
+                $refreshToken = $renewed['refresh_token'];
+
+                $this->assertEqualsCanonicalizing($granted, Passport::token()->newQuery()->where('revoked', false)->sole()->scopes);
+                $this->rpc($renewed['access_token'], 'tools/list')->assertSee('"name":"post-comment"', false)->assertDontSee('"name":"read-direct-messages"', false);
+            }
+        }
+    }
+
+    public function test_an_older_grant_stays_one_and_keeps_the_messages_it_had(): void
+    {
+        $this->siteKey = true;
+        $tokens = $this->connect(Member::factory()->create(), ['actor' => 'self']);
+        // As it was granted before the abilities: the refresh token carries its scopes under the site's key.
+        $key = (string) app(Encrypter::class)->getKey();
+        $payload = json_decode(Crypto::decryptWithPassword($tokens['refresh_token'], $key), true);
+        $payload['scopes'] = ['mcp:use', McpAbilities::READ, McpAbilities::WRITE];
+        $older = Crypto::encryptWithPassword(json_encode($payload), $key);
+
+        $this->freshRequestState();
+        $renewed = $this->refresh($tokens['client_id'], $older)->assertOk()->json();
+        $this->rpc($renewed['access_token'], 'tools/list')->assertOk()->assertSee('add-talk-reaction')->assertSee('read-direct-messages')->assertDontSee('post-comment');
     }
 
     public function test_registration_is_capped_per_address_before_anything_is_stored(): void

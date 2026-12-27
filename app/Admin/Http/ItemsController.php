@@ -67,7 +67,7 @@ final class ItemsController extends Controller
         abort_unless($screen->deletable($item), 403);
 
         $list = $screen->listUrl($item);
-        $this->recorder->deleting($item, fn () => $screen->delete($item));
+        $this->recorder->deleting($item, fn () => $screen->delete($item), screen: $screen);
         $screen->clearCaches();
 
         return redirect($list, 303)->with('status', __('Deleted.'));
@@ -79,7 +79,7 @@ final class ItemsController extends Controller
         abort_unless($screen::ORDERED, 404);
         $ids = array_map(intval(...), $request->validate(['ids' => ['required', 'array', 'max:1000'], 'ids.*' => ['integer', 'distinct']])['ids']);
 
-        $this->recorder->reordering($screen::model(), fn () => $screen->reorder(array_values($ids)));
+        $this->recorder->reordering($screen::model(), fn () => $screen->reorder(array_values($ids)), $screen);
         $screen->clearCaches();
 
         return redirect(SameOriginReferer::or($request, $screen->listUrl()), 303);
@@ -94,7 +94,7 @@ final class ItemsController extends Controller
 
         $this->recorder->editing($item);
         $item->update(['is_enabled' => $enabled]);
-        $this->recorder->saved($item, created: false);
+        $this->recorder->saved($item, created: false, screen: $screen);
         $screen->clearCaches();
 
         return redirect(SameOriginReferer::or($request, $screen->listUrl()), 303);
@@ -117,7 +117,7 @@ final class ItemsController extends Controller
             throw ValidationException::withMessages(['image' => $e::userMessage()]);
         }
         $screen->clearCaches();
-        $this->recorder->saved($item, $created);
+        $this->recorder->saved($item, $created, $screen);
 
         return redirect($screen->afterSaveUrl($item), 303)->with('status', __('Saved'));
     }

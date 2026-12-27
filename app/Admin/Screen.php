@@ -41,6 +41,12 @@ abstract class Screen
         return true;
     }
 
+    /** How many things wait here for an administrator, beside the row in the sidebar. */
+    public static function badge(): int
+    {
+        return 0;
+    }
+
     /** Whether the address under /admin, without the slash before it, is this screen or one of its pages. */
     public static function serves(string $path): bool
     {

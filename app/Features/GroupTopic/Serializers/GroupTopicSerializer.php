@@ -5,6 +5,7 @@ namespace App\Features\GroupTopic\Serializers;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
 use App\Files\PostAttachments;
@@ -16,6 +17,7 @@ use App\Models\GroupTopicImage;
 use App\Models\Member;
 use App\Support\BodyFormat;
 use App\Support\BodyRenderer;
+use App\Support\Feature;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -63,7 +65,20 @@ class GroupTopicSerializer
             'createdAt' => $topic->created_at->toIso8601String(),
             'editedAt' => $topic->edited_at?->toIso8601String(),
             'reactions' => $reactions,
+            'talk' => self::talk($topic),
         ];
+    }
+
+    /**
+     * Who reads the topic reads the talk, as both follow the group's one setting.
+     *
+     * @return array{messageId: int, at: string}|null
+     */
+    private static function talk(GroupTopic $topic): ?array
+    {
+        $from = $topic->talk_from_id === null || ! Feature::GroupTalk->enabled() ? null : $topic->talkFrom;
+
+        return $from === null ? null : ['messageId' => (int) $from->getKey(), 'at' => $from->created_at->toIso8601String()];
     }
 
     /**
@@ -76,6 +91,7 @@ class GroupTopicSerializer
             'id' => $comment->getKey(),
             'number' => $comment->number,
             'body' => $comment->body,
+            ...SentSticker::of($comment),
             'images' => PostAttachments::partition($comment->images)['images']->map([self::class, 'image'])->all(),
             'files' => PostAttachments::partition($comment->images)['files']->map([AttachmentShape::class, 'of'])->all(),
             ...BodyAttachments::for($comment, $viewer),

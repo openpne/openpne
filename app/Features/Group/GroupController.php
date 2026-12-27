@@ -20,11 +20,15 @@ use App\Features\Group\Queries\SearchGroups;
 use App\Features\Group\Queries\ShowGroup;
 use App\Features\Group\Serializers\GroupPageSerializer;
 use App\Features\Group\Serializers\GroupSerializer;
+use App\Features\GroupCalendar\CalendarWindow;
+use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\GroupEvent\OwnEventParts;
 use App\Features\GroupEvent\Queries\RecentGroupEvents;
 use App\Features\GroupTalk\Queries\JoinedTalkRooms;
 use App\Features\GroupTalk\Queries\LatestGroupMessage;
 use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
+use App\Features\GroupTalk\Queries\UnreadTalkCounts;
 use App\Features\GroupTalk\Serializers\TalkRoomSerializer;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\Queries\RecentGroupTopics;
@@ -63,7 +67,12 @@ class GroupController extends Controller
 
     public function __construct(private readonly ListPendingMembers $pendingList) {}
 
-    public function show(Request $request, int $group, ShowGroup $query, RecentGroupTopics $recentTopics, RecentGroupEvents $recentEvents, LatestGroupMessage $latestMessage, TalkUnreadSnapshot $talkUnread, ConsumeNotificationRows $feedRows): View|InertiaResponse
+    /** What the group page names of its calendar, and how far ahead it looks. */
+    private const UPCOMING = 3;
+
+    private const UPCOMING_DAYS = 60;
+
+    public function show(Request $request, int $group, ShowGroup $query, RecentGroupTopics $recentTopics, RecentGroupEvents $recentEvents, LatestGroupMessage $latestMessage, TalkUnreadSnapshot $talkUnread, ConsumeNotificationRows $feedRows, CalendarItems $calendar): View|InertiaResponse
     {
         $found = $query($group);
         abort_if($found === null, 404);
@@ -96,7 +105,7 @@ class GroupController extends Controller
         $talkPreview = $canViewTalk ? $latestMessage($found) : null;
         // A non-member reading an Everyone group has no membership row and so no cursor: zero,
         // rather than everything.
-        $talkUnreadCount = $canViewTalk ? ($talkUnread($found, $viewer)['count'] ?? 0) : 0;
+        $talkUnreadCount = $canViewTalk ? ($talkUnread($found, $viewer, UnreadTalkCounts::FOR_A_PILL)['count'] ?? 0) : 0;
         // The group's own rows only: the room's talk row is the conversation's, and reading it is
         // what the talk read cursor does.
         $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::group((int) $found->getKey()));
@@ -126,16 +135,18 @@ class GroupController extends Controller
                     'canViewTalk' => $canViewTalk,
                 ]);
             },
-            SurfaceResolver::MODERN => function () use ($found, $viewer, $role, $isPending, $isTransferNominee, $transferNote, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk, $talkPreview, $talkUnreadCount) {
+            SurfaceResolver::MODERN => function () use ($found, $viewer, $role, $isPending, $isTransferNominee, $transferNote, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk, $talkPreview, $talkUnreadCount, $openSections, $calendar) {
                 $canManage = $role?->canManage() ?? false;
                 $canJoin = $role === null && ! $isPending;
                 $canLeave = $role !== null && $role !== GroupRole::Admin;
                 $preview = $talkPreview === null ? null : [
                     // The room list's own line, so the card and the list read the same.
                     'body' => ChatPreview::lineOrImages([$talkPreview->body], (bool) $talkPreview->pictures_exists, (bool) $talkPreview->images_exists),
-                    'authorName' => $talkPreview->author?->name,
+                    'author' => $talkPreview->author === null ? null : MemberRefSerializer::ref($talkPreview->author),
                     'createdAt' => $talkPreview->created_at->toIso8601String(),
                 ];
+
+                $upcoming = $openSections['calendar'] ? $calendar->next((int) $found->getKey(), CalendarWindow::ahead(self::UPCOMING_DAYS), self::UPCOMING) : null;
 
                 return Inertia::render('group/show', GroupPageSerializer::page(
                     viewer: $viewer,
@@ -147,6 +158,7 @@ class GroupController extends Controller
                     canManage: $canManage,
                     canJoin: $canJoin,
                     canLeave: $canLeave,
+                    leavingAiAccounts: $canLeave ? $this->leavingAiAccounts($found, $viewer) : [],
                     members: $sidebarMembers,
                     recentTopics: $topics,
                     canPostTopic: $canPostTopic,
@@ -156,6 +168,8 @@ class GroupController extends Controller
                     talkPreview: $preview,
                     talkUnread: $talkUnreadCount,
                     about: GroupSerializer::about($found, $staff),
+                    upcoming: $upcoming,
+                    eventParts: OwnEventParts::of($viewer, [...$events ?? [], ...$upcoming['events'] ?? []]),
                 ));
             },
         ]);
@@ -331,6 +345,8 @@ class GroupController extends Controller
     public function save(GroupRequest $request, CreateGroup $create, UpdateGroup $update): RedirectResponse
     {
         $group = $this->optionalGroupFrom($request);
+        $created = $group === null;
+        $readBefore = $group?->topic_read_access;
 
         try {
             if ($group === null) {
@@ -344,8 +360,10 @@ class GroupController extends Controller
                 ->withInput()->with('error', $this->messageFor($e->reason));
         }
 
+        $note = $readBefore === null ? null : SeatRemoval::noteOnClosing($group->refresh(), $readBefore);
+
         return $this->redirectToShow($group)
-            ->with('status', __('%Community% settings saved.'));
+            ->with('status', $created ? __('%Community% created.') : implode(' ', array_filter([__('%Community% settings saved.'), $note])));
     }
 
     public function showJoin(Request $request): View|RedirectResponse
@@ -428,7 +446,13 @@ class GroupController extends Controller
             return redirect()->route('group.show', $group);
         }
 
-        return $this->classic('group.quit', ['group' => $group]);
+        return $this->classic('group.quit', ['group' => $group, 'leavingAiAccounts' => $this->leavingAiAccounts($group, $viewer)]);
+    }
+
+    /** @return list<string> */
+    private function leavingAiAccounts(Group $group, Member $viewer): array
+    {
+        return SeatRemoval::aiAccountsLeavingWith($group, [(int) $viewer->getKey()])->pluck('name')->all();
     }
 
     public function quit(Request $request, QuitGroup $action): RedirectResponse

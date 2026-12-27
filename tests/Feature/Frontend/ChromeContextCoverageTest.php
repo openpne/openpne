@@ -60,13 +60,15 @@ class ChromeContextCoverageTest extends TestCase
     private function routedComponents(): array
     {
         $components = [];
+        $adminComponents = $this->adminComponents();
         foreach ($this->phpFiles() as $file) {
             if (str_starts_with($file, app_path('Admin/'))) {
                 continue; // the admin app's own pages (resources/js/admin.tsx)
             }
             $contents = (string) file_get_contents($file);
             if (preg_match_all("/Inertia::render\(\s*'([^']+)'/", $contents, $m)) {
-                foreach ($m[1] as $component) {
+                // A site's own admin screens may be drawn from anywhere in app/, on the panel's classes.
+                foreach (array_diff($m[1], str_contains($contents, 'App\\Admin\\') ? $adminComponents : []) as $component) {
                     $components[$component] = true;
                 }
             }
@@ -83,6 +85,16 @@ class ChromeContextCoverageTest extends TestCase
         }
 
         return array_keys($components);
+    }
+
+    /** @return list<string> the names in the `pages` of admin.tsx that are no member page's */
+    private function adminComponents(): array
+    {
+        $this->assertSame(1, preg_match('/^const pages = \{\n(.*?)^\};/ms', (string) file_get_contents(resource_path('js/admin.tsx')), $pages));
+        preg_match_all("/^\s+'?([\w\/-]+)'?:/m", $pages[1], $names);
+        $this->assertContains('group-form', $names[1]);
+
+        return array_values(array_filter($names[1], static fn (string $name): bool => ! is_file(resource_path("js/pages/{$name}.tsx"))));
     }
 
     /** @return list<string> */

@@ -2,6 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import type { ComponentProps } from 'react';
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 import { headingVariants } from '@/components/ui/heading';
+import { ClosesOnBack } from '@/components/ui/closes-on-back';
 import { cn } from '@/lib/utils';
 
 export const DropdownMenu = DropdownMenuPrimitive.Root;
@@ -9,6 +10,7 @@ export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 
 export function DropdownMenuContent({
     className,
+    children,
     sideOffset = 6,
     ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.Content>) {
@@ -21,7 +23,10 @@ export function DropdownMenuContent({
                     className,
                 )}
                 {...props}
-            />
+            >
+                <ClosesOnBack />
+                {children}
+            </DropdownMenuPrimitive.Content>
         </DropdownMenuPrimitive.Portal>
     );
 }
@@ -32,7 +37,7 @@ export const dropdownMenuItemVariants = cva(
         variants: {
             variant: {
                 default: 'text-foreground focus:bg-accent focus:text-accent-foreground',
-                destructive: 'text-destructive focus:bg-destructive/10 focus:text-destructive',
+                destructive: 'text-destructive focus:bg-destructive-tint/10 focus:text-destructive',
             },
         },
         defaultVariants: { variant: 'default' },

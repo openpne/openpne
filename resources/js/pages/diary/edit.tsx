@@ -6,11 +6,13 @@ import { CurrentImagesField } from '@/components/current-images-field';
 import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
 import { Button } from '@/components/ui/button';
+import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
+import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
@@ -62,6 +64,7 @@ export default function DiaryEdit() {
             <Panel overflow="visible" variant="sheet">
                 <form
                     id={COMPOSE_FORM_ID}
+                    onKeyDown={enterGoesOn}
                     onSubmit={(e) => {
                         e.preventDefault();
                         // No forceFormData — a fileless save posts JSON, keeping LF byte-stable
@@ -106,9 +109,11 @@ export default function DiaryEdit() {
                     {diary.poll === null && <PollField draft={data.poll} onChange={(poll) => setData('poll', poll)} errors={errors} />}
 
                     {/* The sheet header carries this action below lg (ComposeSheetAction above). */}
-                    <Button type="submit" className="max-lg:hidden" loading={processing} disabled={data.poll === null && data.body.trim() === ''}>
-                        {t('Save')}
-                    </Button>
+                    <SubmitKeyTip>
+                        <Button type="submit" className="max-lg:hidden" loading={processing} disabled={data.poll === null && data.body.trim() === ''}>
+                            {t('Save')}
+                        </Button>
+                    </SubmitKeyTip>
                 </form>
             </Panel>
         </>

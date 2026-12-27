@@ -31,9 +31,6 @@ class EventArrangementsChangedNotification extends Notification implements Featu
 
     public const KIND = 'group_event_arrangements_changed';
 
-    /** An event deleted before delivery takes the notification with it. */
-    public bool $deleteWhenMissingModels = true;
-
     /** @param list<string> $channels */
     public function __construct(
         public readonly GroupEvent $event,

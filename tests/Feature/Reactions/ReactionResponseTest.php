@@ -119,18 +119,36 @@ class ReactionResponseTest extends TestCase
     }
 
     #[DataProvider('surfaces')]
-    public function test_a_page_form_adds_and_removes_and_lands_back_on_the_item(string $surface): void
+    public function test_the_answer_is_json_or_the_page_the_form_was_on(string $surface): void
     {
-        ['reactor' => $reactor, 'target' => $target, 'path' => $path] = $this->fixture($surface);
-        $page = url('/some/page?x=1');
-        $anchor = '#'.ReactionResponse::anchor($target);
+        ['reactor' => $reactor, 'target' => $target, 'path' => $path, 'screen' => $screen] = $this->fixture($surface);
+        $this->actingAs($reactor);
+        $chips = ['reactions' => [['emoji' => self::HEART, 'count' => 1, 'mine' => true]]];
 
-        $this->actingAs($reactor)->withHeader('Referer', $page)
+        // No Accept header, form-encoded, no respond: what a caller that never sent Accept always had.
+        $this->post($path, ['emoji' => self::HEART])->assertOk()->assertExactJson($chips);
+        // Modern: Accept JSON, and a respond=page alongside it still gets JSON.
+        $this->postJson($path, ['emoji' => self::HEART, 'respond' => 'page'])->assertOk()->assertExactJson($chips);
+        $this->post($path, ['emoji' => self::HEART, 'respond' => 'other'])->assertOk()->assertExactJson($chips);
+        $this->post($path, ['emoji' => self::HEART, 'respond' => ['page']])->assertOk()->assertExactJson($chips);
+        $this->postJson("{$path}/delete", ['emoji' => self::HEART])->assertOk()->assertExactJson(['reactions' => []]);
+
+        // A page without a usable Referer is the item's own screen.
+        $anchor = '#'.ReactionResponse::anchor($target);
+        $this->post($path, ['emoji' => $this->like(), 'respond' => 'page'])->assertRedirect($screen.$anchor);
+        $this->assertSame([$this->like()], $this->emojiOn($target));
+        foreach (['https://elsewhere.example/diary/1', url('/').'.elsewhere.example/', 'javascript:alert(1)'] as $foreign) {
+            $this->withHeader('Referer', $foreign)
+                ->post("{$path}/delete", ['emoji' => $this->like(), 'respond' => 'page'])
+                ->assertRedirect($screen.$anchor);
+        }
+
+        $page = url('/some/page?x=1');
+        $this->withHeader('Referer', $page)
             ->post($path, ['emoji' => self::HEART, 'respond' => 'page'])
             ->assertRedirect($page.$anchor);
         $this->assertSame([self::HEART], $this->emojiOn($target));
-
-        $this->actingAs($reactor)->withHeader('Referer', $page.'#like-elsewhere')
+        $this->withHeader('Referer', $page.'#like-elsewhere')
             ->post("{$path}/delete", ['emoji' => self::HEART, 'respond' => 'page'])
             ->assertRedirect($page.$anchor);
         $this->assertSame([], $this->emojiOn($target));
@@ -149,56 +167,12 @@ class ReactionResponseTest extends TestCase
             ->assertRedirect($page.'#'.ReactionResponse::anchor($target));
     }
 
+    /** One who may not react finds nothing there; an emoji not offered lands back on the item without a word. */
     #[DataProvider('surfaces')]
-    public function test_a_page_answer_without_a_usable_referer_goes_to_the_items_screen(string $surface): void
-    {
-        ['reactor' => $reactor, 'target' => $target, 'path' => $path, 'screen' => $screen] = $this->fixture($surface);
-        $anchor = '#'.ReactionResponse::anchor($target);
-
-        $this->actingAs($reactor)
-            ->post($path, ['emoji' => $this->like(), 'respond' => 'page'])
-            ->assertRedirect($screen.$anchor);
-        foreach (['https://elsewhere.example/diary/1', url('/').'.elsewhere.example/', 'javascript:alert(1)'] as $foreign) {
-            $this->actingAs($reactor)->withHeader('Referer', $foreign)
-                ->post("{$path}/delete", ['emoji' => $this->like(), 'respond' => 'page'])
-                ->assertRedirect($screen.$anchor);
-        }
-    }
-
-    #[DataProvider('surfaces')]
-    public function test_json_is_the_answer_unless_a_page_is_asked_for_by_name(string $surface): void
-    {
-        ['reactor' => $reactor, 'target' => $target, 'path' => $path] = $this->fixture($surface);
-        $chips = ['reactions' => [['emoji' => self::HEART, 'count' => 1, 'mine' => true]]];
-
-        // No Accept header, form-encoded, no respond: what a caller that never sent Accept always had.
-        $this->actingAs($reactor)->post($path, ['emoji' => self::HEART])->assertOk()->assertExactJson($chips);
-        // Modern: Accept JSON, and a respond=page alongside it still gets JSON.
-        $this->actingAs($reactor)->postJson($path, ['emoji' => self::HEART, 'respond' => 'page'])->assertOk()->assertExactJson($chips);
-        $this->actingAs($reactor)->post($path, ['emoji' => self::HEART, 'respond' => 'other'])->assertOk()->assertExactJson($chips);
-        $this->actingAs($reactor)->post($path, ['emoji' => self::HEART, 'respond' => ['page']])->assertOk()->assertExactJson($chips);
-        $this->actingAs($reactor)->postJson("{$path}/delete", ['emoji' => self::HEART])->assertOk()->assertExactJson(['reactions' => []]);
-    }
-
-    #[DataProvider('surfaces')]
-    public function test_a_refused_page_form_is_the_same_not_found_and_writes_nothing(string $surface): void
+    public function test_a_refused_page_form_writes_nothing(string $surface): void
     {
         ['reactor' => $reactor, 'outsider' => $outsider, 'target' => $target, 'path' => $path] = $this->fixture($surface);
-        $this->actingAs($reactor)->postJson($path, ['emoji' => $this->like()])->assertOk();
-
-        $this->actingAs($outsider)->post($path, ['emoji' => self::HEART, 'respond' => 'page'])->assertNotFound();
-        $this->actingAs($outsider)->post("{$path}/delete", ['emoji' => $this->like(), 'respond' => 'page'])->assertNotFound();
-        $this->actingAs($outsider)->post($path, ['emoji' => 'not offered', 'respond' => 'page'])->assertNotFound();
-
-        $this->assertSame([$this->like()], $this->emojiOn($target));
-    }
-
-    #[DataProvider('surfaces')]
-    public function test_an_invalid_page_form_lands_back_on_the_item_and_writes_nothing(string $surface): void
-    {
-        ['reactor' => $reactor, 'target' => $target, 'path' => $path] = $this->fixture($surface);
         $page = url('/somewhere');
-
         $this->actingAs($reactor)->withHeader('Referer', $page)
             ->post($path, ['emoji' => 'not offered', 'respond' => 'page'])
             ->assertRedirect($page.'#'.ReactionResponse::anchor($target))
@@ -208,8 +182,30 @@ class ReactionResponseTest extends TestCase
             ->assertRedirect($page.'#'.ReactionResponse::anchor($target))
             ->assertSessionHasNoErrors();
         $this->actingAs($reactor)->postJson($path, ['emoji' => 'not offered', 'respond' => 'page'])->assertUnprocessable();
-
         $this->assertSame([], $this->emojiOn($target));
+
+        $this->actingAs($reactor)->postJson($path, ['emoji' => $this->like()])->assertOk();
+
+        $this->actingAs($outsider)->post($path, ['emoji' => self::HEART, 'respond' => 'page'])->assertNotFound();
+        $this->actingAs($outsider)->post("{$path}/delete", ['emoji' => $this->like(), 'respond' => 'page'])->assertNotFound();
+        $this->actingAs($outsider)->post($path, ['emoji' => 'not offered', 'respond' => 'page'])->assertNotFound();
+
+        $this->assertSame([$this->like()], $this->emojiOn($target));
+    }
+
+    public function test_removing_takes_the_one_emoji_of_the_one_member(): void
+    {
+        ['reactor' => $reactor, 'target' => $target, 'path' => $path] = $this->fixture('diary');
+        $this->actingAs($target->member)->postJson($path, ['emoji' => self::HEART])->assertOk();
+        $this->actingAs($reactor)->postJson($path, ['emoji' => self::HEART])->assertOk();
+        $this->postJson($path, ['emoji' => $this->like()])->assertOk();
+
+        $this->postJson("{$path}/delete", ['emoji' => self::HEART])->assertOk();
+
+        $this->assertEqualsCanonicalizing(
+            [[$target->member_id, self::HEART], [$reactor->getKey(), $this->like()]],
+            DB::table('reactions')->get()->map(fn (object $row): array => [$row->member_id, $row->emoji])->all(),
+        );
     }
 
     private function like(): string

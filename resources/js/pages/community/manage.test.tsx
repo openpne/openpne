@@ -6,7 +6,8 @@ import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
-vi.mock('@/components/confirm-dialog', () => ({ useConfirm: () => () => Promise.resolve(true) }));
+const confirm = vi.hoisted(() => vi.fn<(question: object) => Promise<boolean>>(() => Promise.resolve(true)));
+vi.mock('@/components/confirm-dialog', () => ({ useConfirm: () => confirm }));
 
 const inertia = vi.hoisted(() => ({ page: {} as { url: string; props: Record<string, unknown> }, post: vi.fn() }));
 
@@ -52,8 +53,8 @@ const row = { imageUrl: null, avatarColor: null, isAi: false };
 
 test.each([
     ['Drop this member', 'drop', 7],
-    ['Appoint', 'appoint', 7],
-    ['Demote', 'demote', 8],
+    ['Make sub-admin', 'appoint', 7],
+    ['Remove as sub-admin', 'demote', 8],
 ])('%s sends the page the member was listed on', async (label, path, memberId) => {
     inertia.page = {
         url: '/groups/2/members/manage?page=2',
@@ -68,6 +69,7 @@ test.each([
             },
             viewerRole: 'admin',
             pendingAdminId: null,
+            leavingAiAccounts: [],
         },
     };
     renderWithProviders(<CommunityManage />);
@@ -88,14 +90,15 @@ test('Transfer asks in a dialog and sends the note with the page the member was 
             },
             viewerRole: 'admin',
             pendingAdminId: null,
+            leavingAiAccounts: [],
         },
     };
     renderWithProviders(<CommunityManage />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Transfer admin role' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Please\nthanks' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Transfer' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Transfer admin role' }));
 
     await waitFor(() =>
         expect(inertia.post).toHaveBeenCalledWith('/groups/2/members/transfer', { member_id: 7, page: 2, note: 'Please\nthanks' }, expect.anything()),
@@ -116,15 +119,34 @@ test('a note drafted for one nominee is not carried to the next', async () => {
             },
             viewerRole: 'admin',
             pendingAdminId: null,
+            leavingAiAccounts: [],
         },
     };
     renderWithProviders(<CommunityManage />);
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Transfer' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Transfer admin role' })[0]!);
     fireEvent.change(within(await screen.findByRole('dialog')).getByRole('textbox'), { target: { value: 'only for Aoi' } });
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    fireEvent.click(screen.getAllByRole('button', { name: 'Transfer' })[1]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Transfer admin role' })[1]!);
 
     expect((within(await screen.findByRole('dialog')).getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+});
+
+test('Dropping a member says which AI accounts go with them', async () => {
+    inertia.page = {
+        url: '/groups/2/members/manage',
+        props: {
+            group: { id: 2, name: 'A group', description: '', memberCount: 2, imageUrl: null, category: null },
+            members: { data: [{ ...row, id: 7, name: 'Aoi', role: 'member' }], meta: { currentPage: 1, lastPage: 1, perPage: 20, total: 1 } },
+            viewerRole: 'admin',
+            pendingAdminId: null,
+            leavingAiAccounts: { 7: ['Helper', 'Scribe'] },
+        },
+    };
+    renderWithProviders(<CommunityManage />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Drop this member' }));
+
+    expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ description: 'Their AI accounts are dropped too: Helper, Scribe' }));
 });

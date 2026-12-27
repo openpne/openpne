@@ -8,7 +8,10 @@ use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Member\Actions\ForceChangeMemberEmail;
 use App\Features\Member\Actions\UndoSecondFactor;
 use App\Features\Member\UndoableRegistrations;
+use App\Features\PasswordHelp\PasswordHelp;
 use App\Models\Member;
+use App\Models\PasswordHelper;
+use App\Models\PasswordHelpRequest;
 use App\Models\SecondFactorUndo;
 use App\Models\Vendor\Passkey;
 use App\Notifications\Member\MfaEnabledNotification;
@@ -147,6 +150,11 @@ class SecondFactorUndoTest extends TestCase
         $authenticator = FakeAuthenticator::forApp();
         [$passkey, $token] = $this->registerPasskey($authenticator);
         $generation = $this->member->fresh()->session_generation;
+        PasswordHelp::makeCode($this->member); // by whoever added the passkey
+        PasswordHelp::openPage($this->member);
+        PasswordHelper::insert(['member_id' => $this->member->id, 'helper_id' => Member::factory()->create()->id, 'created_at' => now(), 'accepted_at' => now()]);
+        PasswordHelpRequest::insert(['member_id' => $this->member->id, 'token_hash' => 'x', 'digits' => '123456', 'created_at' => now()]);
+        PasswordHelpRequest::insert(['member_id' => Member::factory()->create()->id, 'helper_id' => $this->member->id, 'token_hash' => 'y', 'digits' => '123457', 'created_at' => now(), 'approved_at' => now(), 'usable_at' => now()]);
         $this->get('/member/config')->assertOk();
 
         // Pressed in the browser that is signed in as the member.
@@ -156,6 +164,10 @@ class SecondFactorUndoTest extends TestCase
         $fresh = $this->member->fresh();
         $this->assertFalse($fresh->holdsSecondFactor());
         $this->assertSame([], $fresh->recoveryCodes());
+        $this->assertDatabaseCount('password_codes', 0);
+        $this->assertDatabaseCount('password_helpers', 0);
+        $this->assertDatabaseMissing('password_help_requests', ['stopped_at' => null]);
+        $this->assertDatabaseCount('password_pages', 0);
         $this->assertGreaterThan($generation, $fresh->session_generation);
         Notification::assertSentTo($this->member, SecondFactorUndoneNotification::class, fn ($n): bool => str_contains(
             $this->renderMailText($n->toMail($this->member)), route('password.request')));
@@ -330,7 +342,7 @@ class SecondFactorUndoTest extends TestCase
     public function test_an_earlier_registration_still_open_to_undo_is_named_as_staying(): void
     {
         $stays = __('These were registered earlier and will stay. If you do not recognize them either, use the link in the mail about the oldest one you do not recognize instead of this page.');
-        $this->freezeSecond();
+        $start = $this->freezeSecond();
         [, $firstToken] = $this->registerPasskey();
         $this->travel(1)->day();
         [, $token] = $this->registerPasskey();
@@ -341,7 +353,7 @@ class SecondFactorUndoTest extends TestCase
         $this->travel(6)->days();
         $this->travel(1)->second();
         $this->get($this->url($token))->assertOk()->assertDontSee($stays);
-        $this->travelBack();
+        $this->travelTo($start);
 
         $this->post($this->url($token))->assertSessionHas('status', __('The registration has been cancelled and every device logged out. An earlier registration is still there: if you do not recognize it either, cancel it from its own mail first. The previous password no longer works, so please set a new one.'));
         $this->post($this->url($firstToken))->assertRedirect(route('password.request'));

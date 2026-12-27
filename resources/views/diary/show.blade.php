@@ -53,6 +53,14 @@
                     </ul>
                 </form>
             </div>
+        @elseif (auth()->user() !== null && \App\Features\Diary\DiaryAccess::canDelete(auth()->user(), $diary))
+            <div class="operation">
+                <form action="{{ route('diary.delete.show', $diary) }}">
+                    <ul class="moreInfo button">
+                        <li><input type="submit" class="input_submit" value="{{ __('Delete') }}"></li>
+                    </ul>
+                </form>
+            </div>
         @endif
     </x-classic.parts>
 
@@ -99,7 +107,7 @@
                                 @else
                                     {{ __('%Withdrawn_member%') }}
                                 @endif
-                                @if ($comment->isDeletableBy(auth()->user()))
+                                @if ($comment->offersDeleteTo(auth()->user()))
                                     <a href="{{ route('diary.comment.delete.show', $comment) }}">{{ __('Delete') }}</a>
                                 @endif
                             </p>
@@ -108,7 +116,7 @@
                         <div class="body">
                             @include('group-topic._images', ['images' => $comment->images])
                             @include('group-topic._files', ['images' => $comment->images])
-                            <p class="text"><x-user-text :value="$comment->body" /></p>
+                            <p class="text">@if ($comment->pictureSticker?->file)<x-classic.picture-sticker :message="$comment" />@else<x-user-text :value="$comment->body" />@endif</p>
                             <x-link-card :record="$comment" />
                         </div>
                         <x-classic.reactions :item="$comment" :chips="$commentReactions[$comment->getKey()] ?? []" :friends="$commentFriendReactors[$comment->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="diary.comment.reactions" :params="$comment" :can-react="true" :can-list="true" />

@@ -335,7 +335,8 @@ class TalkAnswerToolTest extends TalkToolsTestCase
 
         $this->assertSame(1, GroupMessage::query()->where('member_id', $bot->getKey())->count());
         $this->assertSame(0, DB::table('group_message_mentions')->count());
-        Notification::assertNothingSent();
+        // Named by nobody, the asker still hears of the reply.
+        Notification::assertSentTo($asker, GroupTalkMentionedNotification::class, static fn (GroupTalkMentionedNotification $sent): bool => $sent->isReply);
     }
 
     /**
@@ -352,13 +353,13 @@ class TalkAnswerToolTest extends TalkToolsTestCase
                 parent::__construct($images, $mentions, $rows);
             }
 
-            public function __invoke(Member $author, Group $group, string $body, array $mentions = [], array $images = [], bool $mentionsRequired = false, ?GroupMessage $inReplyTo = null, StickerLook|Sticker|null $sticker = null, ?PollDraft $poll = null): GroupMessage
+            public function __invoke(Member $author, Group $group, string $body, array $mentions = [], array $images = [], bool $mentionsRequired = false, ?GroupMessage $inReplyTo = null, StickerLook|Sticker|null $sticker = null, ?PollDraft $poll = null, ?string $sendKey = null): GroupMessage
             {
                 if ($this->times-- > 0) {
                     ($this->race)();
                 }
 
-                return parent::__invoke($author, $group, $body, $mentions, $images, $mentionsRequired, $inReplyTo, $sticker, $poll);
+                return parent::__invoke($author, $group, $body, $mentions, $images, $mentionsRequired, $inReplyTo, $sticker, $poll, $sendKey);
             }
         });
     }

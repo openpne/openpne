@@ -66,7 +66,7 @@ class PasswordBlocklistTest extends TestCase
 
     private function contextMessage(): string
     {
-        return __('The password must not contain your name, your email address, or the name of this site.');
+        return __('The password must not contain your name, your login ID, your email address, or the name of this site.');
     }
 
     public function test_a_common_password_is_rejected(): void

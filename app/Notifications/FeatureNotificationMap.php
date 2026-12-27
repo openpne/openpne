@@ -13,11 +13,13 @@ use App\Notifications\Friend\FriendRequestedNotification;
 use App\Notifications\Group\AdminTransferRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
 use App\Notifications\Group\GroupJoinRequestedNotification;
+use App\Notifications\Group\JoinRequestApprovedNotification;
 use App\Notifications\Group\SubAdminAppointedNotification;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use App\Notifications\GroupEvent\EventCommentedNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
+use App\Notifications\GroupEvent\EventPlaceGivenNotification;
 use App\Notifications\GroupEvent\EventPostedNotification;
 use App\Notifications\GroupEvent\EventReactedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
@@ -45,11 +47,13 @@ final class FeatureNotificationMap
         AdminTransferRequestedNotification::class,
         GroupJoinedNotification::class,
         GroupJoinRequestedNotification::class,
+        JoinRequestApprovedNotification::class,
         SubAdminAppointedNotification::class,
         EventArrangementsChangedNotification::class,
         EventCommentBroadcastNotification::class,
         EventCommentedNotification::class,
         EventParticipationNotification::class,
+        EventPlaceGivenNotification::class,
         EventPostedNotification::class,
         EventReactedNotification::class,
         GroupTalkMentionedNotification::class,

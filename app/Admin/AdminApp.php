@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\AiProposals\ProposalsScreen;
 use App\Admin\Content\ContentScreen;
 use App\Admin\Dashboard\Dashboard;
 use App\Admin\Files\FileListScreen;
@@ -17,6 +18,7 @@ use App\Admin\Operations\OperationHistoryScreen;
 use App\Admin\Settings\FormScreen;
 use App\Admin\Settings\Screens;
 use App\Admin\System\CacheTools;
+use App\Admin\System\SiteReportScreen;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -36,12 +38,14 @@ final class AdminApp
         ContentScreen::class,
         FileListScreen::class,
         GroupListScreen::class,
+        ProposalsScreen::class,
         OperationHistoryScreen::class,
         ...self::ITEMS,
         LookScreen::class,
         ...self::SETTINGS,
         MailTemplateSettings::class,
         CacheTools::class,
+        SiteReportScreen::class,
     ];
 
     /** @var list<class-string<ItemsScreen>> */
@@ -116,9 +120,9 @@ final class AdminApp
     }
 
     /**
-     * The sidebar: the way back to the site, the screens above the groups, and the groups in their order.
+     * The sidebar: the way back to the site, the screens above the groups, and the groups in their order, a package's own among them.
      *
-     * @return list<array{label: string|null, items: list<array{label: string, url: string, inApp: bool}>}>
+     * @return list<array{label: string|null, items: list<array{label: string, url: string, inApp: bool, badge?: int}>}>
      */
     public static function navigation(): array
     {
@@ -127,12 +131,14 @@ final class AdminApp
             ->sortBy(static fn (string $screen): int => $screen::getNavigationSort())
             ->groupBy(static fn (string $screen): string => (string) $screen::getNavigationGroup());
         $added = app(AdminRows::class)->byGroup();
+        $own = array_map(__(...), self::GROUPS);
+        $ahead = array_diff(array_keys(array_filter($added, static fn (array $group): bool => $group['ahead'])), $own);
 
         $groups = [['label' => null, 'items' => [['label' => __('Back to the site'), 'url' => url('/'), 'inApp' => false]]]];
-        foreach (array_unique(['', ...array_map(__(...), self::GROUPS), ...array_keys($added)]) as $label) {
+        foreach (array_unique(['', ...$ahead, ...$own, ...array_keys($added)]) as $label) {
             $groups[] = [
                 'label' => $label === '' ? null : $label,
-                'items' => [...$screens->get($label, collect())->map(self::link(...))->values()->all(), ...($added[$label] ?? [])],
+                'items' => [...$screens->get($label, collect())->map(self::row(...))->values()->all(), ...($added[$label]['items'] ?? [])],
             ];
         }
 
@@ -146,6 +152,17 @@ final class AdminApp
     public static function link(string $screen): array
     {
         return ['label' => $screen::getNavigationLabel(), 'url' => $screen::getUrl(), 'inApp' => true];
+    }
+
+    /**
+     * @param  class-string<Screen>  $screen
+     * @return array{label: string, url: string, inApp: bool, badge?: int}
+     */
+    private static function row(string $screen): array
+    {
+        $badge = $screen::badge();
+
+        return [...self::link($screen), ...($badge === 0 ? [] : ['badge' => $badge])];
     }
 
     /** @param  string  $path  what follows /admin */

@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Features\Auth\RegistrationMode;
+use App\Models\Member;
+use App\Support\SiteMail;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -15,7 +17,12 @@ class EnsureMemberInviteAllowed
 {
     public function handle(Request $request, Closure $next): Response
     {
-        abort_unless(RegistrationMode::current()->allowsMemberInvite(), 404);
+        $mode = RegistrationMode::current();
+        $viewer = $request->user('member');
+        // A guest opens somebody's link, whose maker the controller then judges.
+        abort_unless($viewer instanceof Member
+            ? $mode->allowsInviteLinkOf($viewer)
+            : $mode->allowsMemberInvite() || ($mode === RegistrationMode::AdminOnly && ! SiteMail::enabled()), 404);
 
         return $next($request);
     }

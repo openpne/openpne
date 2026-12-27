@@ -80,11 +80,13 @@ class I18nTermLiteralTest extends TestCase
         $ja = json_decode((string) file_get_contents(base_path('lang/ja.json')), true, flags: JSON_THROW_ON_ERROR);
         $strings = [...array_keys($ja), ...array_values($ja), ...array_keys(Cmd::dynamicSourceStrings())];
 
-        foreach ($strings as $string) {
-            if (stripos($string, 'post_activity') !== false) {
-                $this->assertSame('%Post_activity%', $string, "`{$string}` spends post_activity in a noun slot; say \"%activity% post\" (a code reference without a ja entry is i18n:check's to catch)");
-            }
-        }
+        // A code reference without a ja entry is i18n:check's to catch.
+        $nounSlots = array_values(array_filter(
+            $strings,
+            static fn (string $string): bool => stripos($string, 'post_activity') !== false && $string !== '%Post_activity%',
+        ));
+
+        $this->assertSame([], $nounSlots, 'post_activity is spent in a noun slot; say "%activity% post"');
     }
 
     /**

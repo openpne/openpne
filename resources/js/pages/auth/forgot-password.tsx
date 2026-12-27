@@ -8,7 +8,7 @@ import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
 
-export default function ForgotPassword() {
+export default function ForgotPassword({ loginId = false }: { loginId?: boolean }) {
     const t = useT();
     const status = usePage<PageProps>().props.flash.status;
     const { data, setData, post, processing, errors } = useForm({
@@ -31,6 +31,14 @@ export default function ForgotPassword() {
             </p>
 
             {status && <FlashMessage>{status}</FlashMessage>}
+
+            {loginId && (
+                <p className="text-sm">
+                    <Link href="/password-help" className="text-link hover:underline">
+                        {t('If you sign in with a login ID')}
+                    </Link>
+                </p>
+            )}
 
             <form onSubmit={submit} className="space-y-4">
                 <Field label={t('Email')} htmlFor="email" error={errors.email}>

@@ -26,7 +26,7 @@ export function withoutReply<P extends object>(props: P, id: number): P {
  * edit counts neither the replies nor the reactions.
  */
 export function withEditedPost<P extends object>(props: P, edited: TimelinePostEntry): P {
-    const { body, mentions, tags, videos, editedAt } = edited;
+    const { body, sticker, stickerPicture, mentions, tags, videos, editedAt } = edited;
     const put = <R extends { id: number; linkCard?: LinkCardData | null; linkCardControl?: LinkCardControl | null }>(row: R): R => {
         if (row.id !== edited.id) {
             return row;
@@ -34,7 +34,7 @@ export function withEditedPost<P extends object>(props: P, edited: TimelinePostE
         // A card its author took off has only the control left, which says what link it is about.
         const from = edited.linkCard == null && edited.linkCardControl == null && isStillFor(body, row.linkCard?.url ?? row.linkCardControl?.link) ? row : edited;
 
-        return { ...row, body, mentions, tags, videos, editedAt, linkCard: from.linkCard ?? null, linkCardControl: from.linkCardControl ?? null };
+        return { ...row, body, sticker, stickerPicture, mentions, tags, videos, editedAt, linkCard: from.linkCard ?? null, linkCardControl: from.linkCardControl ?? null };
     };
     const held = props as PostProps;
 

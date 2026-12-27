@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 const PASSKEY_ONLY = { password: true, totp: false, totpPaused: false, passkey: true, recoveryCodes: true };
-const props = { hasTotp: false, hasPasskey: true, count: 8, arrivedFrom: null, reauth: PASSKEY_ONLY } as const;
+const props = { hasTotp: false, hasPasskey: true, count: 8, arrivedFrom: null, panelUrl: null, reauth: PASSKEY_ONLY } as const;
 
 function transition(type: 'pageshow' | 'pagehide', persisted: boolean): Event {
     return Object.assign(new Event(type), { persisted });
@@ -52,6 +52,14 @@ test('codes handed over as page flash are listed with the way back', () => {
     expect(screen.getByText(CODES[0]!)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to passkeys' }).getAttribute('href')).toBe('/member/config/passkeys');
     expect(screen.queryByRole('button', { name: 'Create new codes' })).toBeNull();
+});
+
+test('an administrator sent to set up a factor goes on to the panel from the codes', () => {
+    page.flash = { recoveryCodes: CODES };
+    renderWithProviders(<ConfigRecoveryCodes {...props} arrivedFrom="passkey" panelUrl="https://sns.example/admin/members" />);
+
+    expect(screen.getByRole('link', { name: 'Open the admin panel' }).getAttribute('href')).toBe('https://sns.example/admin/members');
+    expect(screen.getByRole('link', { name: 'Back to passkeys' })).toBeTruthy();
 });
 
 test('the back/forward cache storing or restoring the page wipes the codes', () => {
@@ -84,7 +92,7 @@ test('the form reads create with no codes left and create new with some', () => 
 });
 
 test('a member holding no second factor gets no form', () => {
-    renderWithProviders(<ConfigRecoveryCodes hasTotp={false} hasPasskey={false} count={0} arrivedFrom={null} reauth={{ ...PASSKEY_ONLY, passkey: false }} />);
+    renderWithProviders(<ConfigRecoveryCodes hasTotp={false} hasPasskey={false} count={0} arrivedFrom={null} panelUrl={null} reauth={{ ...PASSKEY_ONLY, passkey: false }} />);
 
     expect(screen.queryByRole('button', { name: 'Create codes' })).toBeNull();
     expect(screen.getByText('Recovery codes come with two-factor authentication. Set it up first.')).toBeTruthy();
@@ -129,7 +137,7 @@ test('a flash-less update to this same page keeps the shown set', () => {
 });
 
 test('a totp holder is asked for the password and the next code after a confirm', () => {
-    renderWithProviders(<ConfigRecoveryCodes hasTotp hasPasskey={false} count={0} arrivedFrom="mfa" reauth={{ ...PASSKEY_ONLY, totp: true, passkey: false }} />);
+    renderWithProviders(<ConfigRecoveryCodes hasTotp hasPasskey={false} count={0} arrivedFrom="mfa" panelUrl={null} reauth={{ ...PASSKEY_ONLY, totp: true, passkey: false }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Create codes' }));
 
     expect(screen.getByLabelText('Password')).toBeTruthy();

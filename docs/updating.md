@@ -19,7 +19,8 @@ does anyone whose site changed the source: it says how to bring the changes onto
 The site is down from the first of the numbered steps to the last. A release can carry a migration that
 neither version of the code can run across
 ([runtime.md](internals/runtime.md#migrations-and-maintenance-mode)), and these steps do not ask
-whether this one does: every update is done in maintenance mode.
+whether this one does: every update is done in maintenance mode. From an archive,
+[another way](#keeping-the-site-open-for-reading) leaves the site open for reading meanwhile.
 
 ## Before you start
 
@@ -251,7 +252,8 @@ on to the [steps](#steps).
    ```
 
 8. **Load the new code.** Reload PHP-FPM (or whatever serves PHP) so OPcache drops the old files, with
-   `mod_php` by `sudo systemctl reload apache2`, and start the worker again, or put its line back into
+   `mod_php` by `sudo systemctl reload apache2`. A server started inside the site's directory (`php -S`, `php artisan serve`) goes on
+   serving the old one after step 6: stop it and start it again. Then start the worker again, or put its line back into
    cron. `php artisan optimize`, before the reload, makes every page cheaper
    ([installing.md](installing.md#when-many-people-use-the-site-at-once)); a site that ran it before the update
    needs it again.
@@ -276,6 +278,75 @@ on to the [steps](#steps).
 Keep `/srv/openpne/openpne-OLD` and the copy of the database until you are sure of the new release:
 they are the way back, and they hold the site's keys and its members' data. Then remove them, with
 `pristine`, the archive and the other files the update left in `/srv/openpne`.
+
+### Keeping the site open for reading
+
+Members can go on reading during the update, and nobody can write or sign in, from step 1 to step 6 below. The old
+release goes on serving the old database, and the new one migrates a copy of it. So a failure costs nothing: the
+site was never changed. It needs all of these; otherwise take the site down, as above:
+
+- `php artisan list openpne`, in the site's directory, names `openpne:read-only`. 4.0.0-alpha.5 and older do
+  not have it.
+- `storage/` is inside the site's directory.
+- On MySQL or MariaDB, a second, empty database with the same user and the same rights. On any database, disk
+  space for a whole second one.
+
+[Get the release ready](#get-the-release-ready) first. Then:
+
+1. **Stop writing**, then stop the queue worker and take the site's lines out of cron as in step 1 above. From here
+   on, a page that would send something says that nothing can be written just now, and keeps what was typed. Scheduled
+   tasks wait. Other commands still write, so run none but these.
+
+   ```bash
+   cd /srv/openpne/site
+   php artisan openpne:read-only on
+   sleep 30      # for the requests already under way
+   ```
+
+2. **Back up**, as in [step 2 above](#steps).
+3. **Copy `storage/`**, as in step 4 above, and remove the old release's compiled pages from the copy. The mark that
+   the site can only be read comes along with it.
+
+   ```bash
+   cd /srv/openpne
+   rm -rf openpne-NEW/storage
+   cp -a site/storage openpne-NEW/storage
+   (cd openpne-NEW && php artisan view:clear)
+   ```
+
+4. **Give the new release the copy of the database**, never the one the site is reading.
+   - SQLite at the default place, with no `DB_DATABASE` in `.env`: step 5 above, as it is.
+   - SQLite at a path that `DB_DATABASE` names: `mv before-NEW.sqlite database-NEW.sqlite`, and that path as `DB_DATABASE` in
+     `openpne-NEW/.env`. The old file stays as the way back.
+   - MySQL: load the copy into the second database, here `openpne_new`, and write its name as `DB_DATABASE` in
+     `openpne-NEW/.env`. After an earlier try that failed, empty that database first, as
+     [step 3 below](#if-a-step-fails) does, but with its name.
+
+     ```bash
+     mysql -h 127.0.0.1 -u openpne -p openpne_new < /srv/openpne/before-NEW.sql
+     ```
+
+   See that the new release names the copy, then migrate it:
+
+   ```bash
+   cd /srv/openpne/openpne-NEW
+   php artisan db:show | grep Database
+   php artisan migrate --force
+   ```
+
+5. **Put the release at the site's path** and load the new code, as in steps 6 and 8 above, but leave the worker and
+   cron stopped. Then `php artisan openpne:check`, and look at the site in a browser: it can still only be read.
+6. **Let members write**, then start the worker and put cron's lines back:
+
+   ```bash
+   php artisan openpne:read-only off
+   ```
+
+If anything fails before step 6, move the directories back if step 5 had moved them, reload as in step 8 above, and
+run `php artisan openpne:read-only off` in the old one. Its database is as it was. After step 6 the way back is
+[the one below](#if-a-step-fails), and loses what was written since.
+
+The checkout's way cannot do this, as it changes the code the site is running.
 
 ### If a step fails
 

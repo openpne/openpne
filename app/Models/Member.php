@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Features\AiProposals\ProposalLeave;
 use App\Files\FileOwners;
 use App\Models\Concerns\ClearsPasswordScheme;
 use App\Models\Concerns\StoresTimesInUtc;
@@ -9,23 +10,29 @@ use App\Models\Vendor\DatabaseNotification;
 use App\Models\Vendor\Passkey;
 use App\Notifications\Auth\ResetPasswordNotification;
 use App\Notifications\HeldAddress;
+use App\Notifications\Push\PushPatience;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Rules\NewEmailAddress;
+use App\Rules\NewLoginId;
+use App\Rules\PushEndpoint;
 use App\Support\Autoplay;
 use App\Support\AvatarColor;
 use App\Support\ClassicAdminBar;
 use App\Support\ComposeEditor;
 use App\Support\FirstStepsCard;
+use App\Support\LookBackPosts;
 use App\Support\PreferenceKey;
 use App\Support\PushDelivery;
 use App\Support\RowActionsHint;
+use App\Support\SiteMail;
 use App\Support\Surface;
 use App\Support\ViewerRelations;
 use App\Support\Visibility;
 use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -38,6 +45,7 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Events\RecoveryCodeReplaced;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -45,6 +53,7 @@ use Laravel\Passkeys\Contracts\PasskeyUser;
 use Laravel\Passkeys\PasskeyAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use NotificationChannels\WebPush\HasPushSubscriptions;
+use NotificationChannels\WebPush\PushSubscription;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'password_scheme', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'last_login_at', 'tokens', 'inviter_id'])]
@@ -68,6 +77,9 @@ class Member extends Authenticatable implements PasskeyUser
         static::saving(function (Member $member): void {
             if ($member->isDirty('email') && $member->email !== null && ! NewEmailAddress::accepts((string) $member->email)) {
                 throw new InvalidArgumentException('members.email only takes an address NewEmailAddress accepts.');
+            }
+            if ($member->isDirty('login_id') && $member->login_id !== null && ! NewLoginId::accepts((string) $member->login_id)) {
+                throw new InvalidArgumentException('members.login_id only takes an ID NewLoginId accepts.');
             }
         });
     }
@@ -104,7 +116,7 @@ class Member extends Authenticatable implements PasskeyUser
 
     public function getPasskeyUsername(): string
     {
-        return $this->email ?? $this->name;
+        return $this->email ?? $this->login_id ?? $this->name;
     }
 
     public function getPasskeyDisplayName(): string
@@ -187,8 +199,25 @@ class Member extends Authenticatable implements PasskeyUser
             'session_generation' => 'integer',
             'mfa_setup_version' => 'integer',
             'withdrawal_started_at' => 'datetime',
+            'proposes_since' => 'datetime',
+            'proposes_settings_since' => 'datetime',
             'inviter_id' => 'integer',
+            'is_callable_by_ai' => 'boolean',
         ];
+    }
+
+    /** Fortify's own names the entry of the authenticator app by the address alone. */
+    public function twoFactorQrCodeUrl(): string
+    {
+        return app(TwoFactorAuthenticationProvider::class)->qrCodeUrl(
+            config('app.name'), (string) ($this->email ?? $this->login_id), Fortify::currentEncrypter()->decrypt($this->two_factor_secret),
+        );
+    }
+
+    /** False for a member registered without an address, and for every member of a site that sends no mail. */
+    public function isReachedByMail(): bool
+    {
+        return $this->email !== null && SiteMail::enabled();
     }
 
     public function routeNotificationForMail(?Notification $notification = null): ?string
@@ -336,6 +365,20 @@ class Member extends Authenticatable implements PasskeyUser
         return $value;
     }
 
+    /**
+     * The devices a push goes to: a row stored under an earlier, looser rule is passed over, and one whose
+     * push service keeps the site waiting rests.
+     *
+     * @return EloquentCollection<array-key, PushSubscription>
+     */
+    public function routeNotificationForWebPush(): EloquentCollection
+    {
+        return app(PushPatience::class)->reachable(
+            $this,
+            $this->pushSubscriptions->filter(static fn (PushSubscription $device): bool => PushEndpoint::accepts($device->endpoint)),
+        );
+    }
+
     public function setComposeEditor(ComposeEditor $editor): void
     {
         $this->writePreference(PreferenceKey::ComposeEditor, $editor);
@@ -365,6 +408,19 @@ class Member extends Authenticatable implements PasskeyUser
     public function setAutoplayAnimations(Autoplay $autoplay): void
     {
         $this->writePreference(PreferenceKey::AutoplayAnimations, $autoplay);
+    }
+
+    public function lookBackPosts(): LookBackPosts
+    {
+        $value = PreferenceKey::LookBack->decode($this->storedPreference(PreferenceKey::LookBack));
+        assert($value instanceof LookBackPosts);
+
+        return $value;
+    }
+
+    public function setLookBackPosts(LookBackPosts $posts): void
+    {
+        $this->writePreference(PreferenceKey::LookBack, $posts);
     }
 
     public function rowActionsHint(): RowActionsHint
@@ -411,7 +467,7 @@ class Member extends Authenticatable implements PasskeyUser
         return $this->preferences->firstWhere('key', $key->value)?->value;
     }
 
-    private function writePreference(PreferenceKey $key, Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|ClassicAdminBar $value): void
+    private function writePreference(PreferenceKey $key, Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|LookBackPosts|ClassicAdminBar $value): void
     {
         $this->preferences()->updateOrCreate(
             ['key' => $key->value],
@@ -534,6 +590,18 @@ class Member extends Authenticatable implements PasskeyUser
     public function isAiAccount(): bool
     {
         return $this->owner_member_id !== null;
+    }
+
+    /** What the account wrote, its owner may delete where they can see it (docs/internals/mcp.md, "Running a bot member"). */
+    public function isOwnerOf(?self $account): bool
+    {
+        return $account?->owner_member_id !== null && (int) $account->owner_member_id === (int) $this->getKey();
+    }
+
+    /** Whether an administrator lets this AI account propose to them (docs/internals/ai-proposals.md, "Who proposes"). */
+    public function mayPropose(ProposalLeave $about): bool
+    {
+        return $this->isAiAccount() && $this->getAttribute($about->value) !== null;
     }
 
     /** Written only under this row's lock (docs/internals/administrators.md, "Locks"). */

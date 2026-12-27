@@ -10,6 +10,7 @@ use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
+use App\Features\Stickers\WordSticker;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
@@ -31,6 +32,7 @@ use App\Http\Requests\Timeline\StoreTimelinePostRequest;
 use App\Http\Requests\Timeline\UpdateTimelinePostRequest;
 use App\LinkCard\LinkCardSync;
 use App\Models\Member;
+use App\Models\Sticker;
 use App\Models\TimelinePost;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
@@ -63,7 +65,7 @@ class TimelineController extends Controller
         }
         $viewer = $this->viewer();
         $before = StreamRequest::before($request);
-        $page = $query($viewer, $before);
+        $page = $query($viewer, $before, StreamRequest::rows($request, RowsPage::DEFAULT));
         $pollUrl = $this->pollUrl($page, $before, 'timeline.index.rows');
 
         return $this->feed($request, 'all', $page, $before, $pollUrl, $pollUrl, $recentReplies, $reactions, $rowReactions);
@@ -81,7 +83,7 @@ class TimelineController extends Controller
         $viewer = $this->viewer();
         $before = StreamRequest::before($request);
         $floor = FriendFeed::pollFloor();
-        $page = $query($viewer, $before);
+        $page = $query($viewer, $before, StreamRequest::rows($request, RowsPage::DEFAULT));
         $classicPollUrl = $before === null ? route('timeline.friend.rows', ['after' => (string) FriendFeed::pollStart($page, RowsPage::DEFAULT, $floor)]) : null;
 
         return $this->feed($request, 'friends', $page, $before, $classicPollUrl, $this->pollUrl($page, $before, 'timeline.friend.rows'), $recentReplies, $reactions, $rowReactions);
@@ -106,7 +108,6 @@ class TimelineController extends Controller
                 'pollUrl' => $classicPollUrl,
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('timeline/index', [
-                'viewerId' => $viewer->getKey(),
                 'variant' => $variant,
                 'posts' => $this->stream($page, $before, $viewer, $reactions),
                 'reactionVocabulary' => ReactionVocabulary::offered(),
@@ -127,7 +128,7 @@ class TimelineController extends Controller
             return $redirect;
         }
         $before = StreamRequest::before($request);
-        $page = $query($viewer, $owner, $before);
+        $page = $query($viewer, $owner, $before, StreamRequest::rows($request, RowsPage::DEFAULT));
 
         return $this->respondWith($request, 'timeline', [
             SurfaceResolver::CLASSIC => fn () => view('timeline.member', [
@@ -145,7 +146,6 @@ class TimelineController extends Controller
                     'owner' => MemberRefSerializer::ref($owner),
                     'isOwner' => $viewer->is($owner),
                     'canPost' => TimelinePosting::enabled(),
-                    'viewerId' => $viewer->getKey(),
                     'posts' => $this->stream($page, $before, $viewer, $reactions),
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'streamGeneration' => StreamProps::generation(),
@@ -169,7 +169,7 @@ class TimelineController extends Controller
         $viewer = $this->viewer();
         $normalized = HashtagParser::normalize($tag);
         $before = StreamRequest::before($request);
-        $page = $query($viewer, $tag, $before);
+        $page = $query($viewer, $tag, $before, StreamRequest::rows($request, RowsPage::DEFAULT));
 
         return $this->respondWith($request, 'timeline', [
             SurfaceResolver::CLASSIC => fn () => view('timeline.tag', [
@@ -181,7 +181,6 @@ class TimelineController extends Controller
                 'pollUrl' => $this->pollUrl($page, $before, 'timeline.tag.rows', ['tag' => $normalized]),
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('timeline/tag', [
-                'viewerId' => $viewer->getKey(),
                 'tag' => $normalized,
                 'posts' => $this->stream($page, $before, $viewer, $reactions),
                 'reactionVocabulary' => ReactionVocabulary::offered(),
@@ -237,8 +236,8 @@ class TimelineController extends Controller
                         metadata: new ScrollMetadata(ReplyWindow::PARAM, $window->earlier, $window->later, $window->at),
                     ),
                     'landedOn' => ReplyWindow::requested($request),
-                    'viewerId' => $viewer->getKey(),
                     'canPost' => TimelinePosting::enabled(),
+                    'stickers' => TimelinePosting::enabled() ? WordSticker::offered() : null,
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                 ]);
@@ -300,7 +299,8 @@ class TimelineController extends Controller
         // the same clearance/block gate, so a reply always attaches to a viewable top-level post.
         $root = $query($viewer, $timelinePost);
         abort_if($root === null, 404);
-        $reply = $action($viewer, $root, $request->validated('body'), $request->toMentions(), $request->pollDraft());
+        $sticker = $request->sticker();
+        $reply = $action($viewer, $root, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->toMentions(), $request->pollDraft(), $sticker);
 
         // The Classic row's inline form: the answer is the row to put where the form is, so the
         // page never has to guess what the server made of what was typed.
@@ -482,7 +482,7 @@ class TimelineController extends Controller
         $authorId = $timelinePost->member_id;
         $action($timelinePost);
 
-        if (! $this->viewer()->is($timelinePost->member)) {
+        if (TimelineAccess::deletesAsAdministrator($this->viewer(), $timelinePost)) {
             app(RecordAdminOperation::class)(
                 AdminOperationType::ContentDeleted,
                 $this->viewer(),

@@ -4,6 +4,7 @@ namespace Tests\Unit\Support;
 
 use App\Support\BodyText;
 use App\Support\Op3Text;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Tests\TestCase;
 
 /**
@@ -182,5 +183,23 @@ class Op3TextTest extends TestCase
         foreach (range($taken - 5, $taken + 10) as $length) {
             $this->assertStringContainsString('x', $this->render('<op:font '.str_repeat('a', $length).'>x</op:font>'));
         }
+    }
+
+    // PHP keeps the expressions it has compiled, so one that an earlier test used would still have its JIT.
+    #[RunInSeparateProcess]
+    public function test_a_long_run_without_an_attribute_is_passed_over(): void
+    {
+        // Some builds of PHP have no JIT for PCRE, and only there did the run take long.
+        $jit = ini_set('pcre.jit', '0');
+        try {
+            $started = microtime(true);
+            $html = $this->render('<op:font '.str_repeat('a', 15000).'= size="3">x</op:font>');
+            $took = microtime(true) - $started;
+        } finally {
+            ini_set('pcre.jit', (string) $jit);
+        }
+
+        $this->assertStringContainsString('font-size:', $html);
+        $this->assertLessThan(0.5, $took);
     }
 }

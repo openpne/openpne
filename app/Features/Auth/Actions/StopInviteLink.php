@@ -27,11 +27,11 @@ class StopInviteLink
         }, attempts: 3);
 
         if ($stopped) {
-            rescue(fn () => SecurityLog::event('invite_link.stopped', [
+            SecurityLog::event('invite_link.stopped', [
                 'invite_link_id' => (int) $link->getKey(),
                 'member_id' => (int) $link->member_id,
                 'actor' => (int) $actor->getKey(),
-            ]));
+            ]);
         }
 
         return $stopped;

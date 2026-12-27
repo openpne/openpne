@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Tests\Feature\Database;
 
 use Illuminate\Database\Connection;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 use Throwable;
 
@@ -127,18 +130,18 @@ class SQLiteHighWaterMarkTest extends TestCase
         $this->assertSame(101, (int) $this->probe()->insertGetId(['label' => 'after']));
     }
 
-    /** @return array<string, array{string, string, string}> Blueprint body after the rebuild, expected failure, table it leaves */
+    /** @return array<string, array{string, string}> Blueprint body after the rebuild, expected failure */
     public static function failedRenames(): array
     {
         return [
-            'a statement before the rename fails' => ["\$t->unique('label'); \$t->rename('renamed');", 'UNIQUE', 'probe'],
-            'the rename itself fails' => ["\$t->rename('existing');", 'existing', 'probe'],
-            'a second rename fails' => ["\$t->rename('middle'); \$t->rename('last');", 'no such table', 'middle'],
+            'a statement before the rename fails' => ["\$t->unique('label'); \$t->rename('renamed');", 'UNIQUE'],
+            'the rename itself fails' => ["\$t->rename('existing');", 'existing'],
+            'a second rename fails' => ["\$t->rename('middle'); \$t->rename('last');", 'no such table'],
         ];
     }
 
     #[DataProvider('failedRenames')]
-    public function test_a_failed_blueprint_restores_the_table_under_the_name_it_left(string $rest, string $failure, string $table): void
+    public function test_a_failed_blueprint_leaves_the_table_under_its_old_name(string $rest, string $failure): void
     {
         $this->probe()->insert([['id' => 3, 'label' => 'dup'], ['id' => 4, 'label' => 'dup']]);
         Schema::connection('rowids')->create('existing', fn (Blueprint $table) => $table->id());
@@ -151,8 +154,44 @@ class SQLiteHighWaterMarkTest extends TestCase
             $this->assertStringContainsString($failure, $e->getMessage());
         }
 
-        $this->assertSame(101, (int) $this->db()->table($table)->insertGetId(['label' => 'after']));
+        $this->assertSame(101, (int) $this->probe()->insertGetId(['label' => 'after']));
         $this->assertSame(6, (int) $this->db()->table('existing')->insertGetId([]));
+    }
+
+    /** @return array<string, array{string}> the start of the statement the migration is cut off after */
+    public static function cuts(): array
+    {
+        return ['the copy is made' => ['create table'], 'the table is gone' => ['drop table'], 'the copy has its name' => ['alter table']];
+    }
+
+    #[DataProvider('cuts')]
+    public function test_a_rebuild_cut_off_midway_is_taken_back_and_can_be_run_again(string $statement): void
+    {
+        $this->db()->statement('create table "children" ("id" integer primary key, "probe_id" integer not null references "probe" ("id") on delete cascade)');
+        $this->db()->table('children')->insert(['id' => 1, 'probe_id' => 1]);
+        $cut = false;
+        Event::listen(QueryExecuted::class, function (QueryExecuted $query) use ($statement, &$cut): void {
+            if (! $cut && str_starts_with($query->sql, $statement) && str_contains($query->sql, 'probe')) {
+                $cut = true;
+                throw new RuntimeException('cut off');
+            }
+        });
+
+        try {
+            $this->migrate(self::CHANGE);
+            $this->fail('expected the rebuild to be cut off');
+        } catch (RuntimeException $e) {
+            $this->assertSame('cut off', $e->getMessage());
+        }
+        $this->assertSame(['kept'], $this->probe()->pluck('label')->all());
+        $this->assertSame(1, $this->db()->scalar('PRAGMA foreign_keys'));
+
+        $this->migrate(self::CHANGE);
+
+        $this->assertTrue(collect(Schema::connection('rowids')->getColumns('probe'))->firstWhere('name', 'label')['nullable']);
+        $this->assertSame(1, $this->db()->table('children')->count());
+        $this->assertSame(1, $this->db()->scalar('PRAGMA foreign_keys'));
+        $this->assertSame(101, (int) $this->probe()->insertGetId(['label' => 'after']));
     }
 
     public function test_pretending_reads_nothing(): void

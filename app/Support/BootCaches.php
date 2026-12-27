@@ -24,6 +24,19 @@ final class BootCaches
     /** Called while the application is being made, so nothing of the framework can be used but its paths. */
     public static function dropStale(Application $app): void
     {
+        // One cut short, by a full disk or a copy that broke off, stops every page and every command, `optimize` itself included.
+        if (array_filter(self::paths($app), self::cutShort(...)) !== []) {
+            self::drop($app);
+
+            return;
+        }
+        // These two the framework makes again by itself.
+        foreach ([$app->getCachedPackagesPath(), $app->getCachedServicesPath()] as $path) {
+            if (self::cutShort($path)) {
+                @unlink($path);
+            }
+        }
+
         $stamp = @file_get_contents(self::stampPath($app));
 
         // Caches without a stamp are for whoever made them to renew. Without a .env to read, where it was left out on
@@ -32,6 +45,11 @@ final class BootCaches
             return;
         }
 
+        self::drop($app);
+    }
+
+    private static function drop(Application $app): void
+    {
         foreach (self::paths($app) as $path) {
             @unlink($path);
         }
@@ -40,6 +58,14 @@ final class BootCaches
         if (array_filter(self::paths($app), is_file(...)) === []) {
             @unlink(self::stampPath($app));
         }
+    }
+
+    /** Each of them ends with a statement. One made within the last seconds may be being written. */
+    private static function cutShort(string $path): bool
+    {
+        $size = @filesize($path);
+
+        return $size !== false && (int) @filemtime($path) < time() - 10 && ! str_ends_with(rtrim((string) @file_get_contents($path, offset: max(0, $size - 16))), ';') && is_readable($path);
     }
 
     public static function listen(Dispatcher $events, Application $app): void
@@ -103,8 +129,12 @@ final class BootCaches
         return $app->environmentPath().'/.env';
     }
 
+    /** Beside the settings, wherever APP_CONFIG_CACHE puts them, so that sites that share this code keep one each. */
     private static function stampPath(Application $app): string
     {
-        return $app->bootstrapPath('cache/openpne-stamp');
+        $config = $app->getCachedConfigPath();
+        $name = basename($config, '.php');
+
+        return dirname($config).'/openpne-stamp'.($name === 'config' ? '' : '-'.$name);
     }
 }

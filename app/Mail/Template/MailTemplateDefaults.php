@@ -63,6 +63,10 @@ final class MailTemplateDefaults
             'en' => '{{ member_name }} mentioned you in {{ community_name }}',
             'ja' => '【{{ op_config.sns_name }}】{{ community_name }}で{{ member_name }}さんからのメンション',
         ],
+        'group-talk-reply' => [
+            'en' => '{{ member_name }} replied to you in {{ community_name }}',
+            'ja' => '【{{ op_config.sns_name }}】{{ community_name }}で{{ member_name }}さんからの返信',
+        ],
         'group-talk-message' => [
             'en' => '{{ member_name }} posted in {{ community_name }}',
             'ja' => '【{{ op_config.sns_name }}】{{ community_name }}のトークに{{ member_name }}さんが投稿',
@@ -84,6 +88,10 @@ final class MailTemplateDefaults
             'en' => '[{{ op_config.sns_name }}] Participants changed: {{ event_name }}',
             'ja' => '【{{ op_config.sns_name }}】イベントの参加者の変更「{{ event_name }}」',
         ],
+        'group-event-place-given' => [
+            'en' => '[{{ op_config.sns_name }}] You are taking part: {{ event_name }}',
+            'ja' => '【{{ op_config.sns_name }}】キャンセル待ちから参加になりました「{{ event_name }}」',
+        ],
         'group-join' => [
             'en' => '{{ new_member.name }} registered your {{ op_term.community }}, {{ community.name }}',
             'ja' => '{{ new_member.name }}さんがあなたの{{ op_term.community }}に参加しました',
@@ -91,6 +99,10 @@ final class MailTemplateDefaults
         'group-join-request' => [
             'en' => '{{ member.name }} asked to join your {{ op_term.community }}, {{ community.name }}',
             'ja' => '{{ member.name }}さんからあなたの{{ op_term.community }}に参加申請が届きました',
+        ],
+        'group-join-approved' => [
+            'en' => 'You are now a member of {{ community.name }}',
+            'ja' => '{{ community.name }}{{ op_term.community }}への参加が承認されました',
         ],
         'registration-complete' => [
             'en' => 'Information of the completion of registration',

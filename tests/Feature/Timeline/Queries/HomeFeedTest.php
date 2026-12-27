@@ -8,115 +8,35 @@ use App\Models\TimelinePost;
 use App\Support\Feature;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
+use Tests\Concerns\PostsOnTimelines;
 use Tests\TestCase;
 
 class HomeFeedTest extends TestCase
 {
+    use PostsOnTimelines;
     use RefreshDatabase;
 
-    // Audience composition (self + friends + all members) -----------------------
-
-    public function test_viewer_sees_their_own_posts_at_every_visibility(): void
+    public function test_it_holds_the_viewers_posts_what_friends_show_them_and_what_all_members_may_read(): void
     {
-        $viewer = Member::factory()->create();
-        $private = $this->postFor($viewer, Visibility::Private);
-        $friends = $this->postFor($viewer, Visibility::Friends);
-        $members = $this->postFor($viewer, Visibility::Members);
-        $open = $this->postFor($viewer, Visibility::Open);
-
-        $this->assertEqualsCanonicalizing(
-            [$private->getKey(), $friends->getKey(), $members->getKey(), $open->getKey()],
-            $this->feedIds($viewer),
-        );
-    }
-
-    public function test_viewer_sees_a_friends_friends_only_post_but_not_a_strangers(): void
-    {
-        [$viewer, $friend, $stranger] = Member::factory()->count(3)->create()->all();
+        [$viewer, $friend, $stranger, $blocker] = Member::factory()->count(4)->create()->all();
         $this->makeFriends($viewer, $friend);
-        $friendPost = $this->postFor($friend, Visibility::Friends);
-        $strangerPost = $this->postFor($stranger, Visibility::Friends);
+        $this->makeFriends($viewer, $blocker);
+        $this->block($blocker, $viewer);
+        [$own, $friends, $strangers] = array_map($this->postsOf(...), [$viewer, $friend, $stranger]);
+        $this->postsOf($blocker);
+        $ofAll = [$friends['Members'], $friends['Open'], $strangers['Members'], $strangers['Open']];
+        unset($own['reply']);
 
-        $ids = $this->feedIds($viewer);
-        $this->assertContains($friendPost->getKey(), $ids);
-        $this->assertNotContains($strangerPost->getKey(), $ids);
-    }
+        $this->assertEqualsCanonicalizing([...array_values($own), $friends['Friends'], ...$ofAll], $this->feedIds($viewer));
 
-    public function test_viewer_sees_anyones_members_and_open_posts(): void
-    {
-        [$viewer, $stranger] = Member::factory()->count(2)->create()->all();
-        $members = $this->postFor($stranger, Visibility::Members);
-        $open = $this->postFor($stranger, Visibility::Open);
-
-        $ids = $this->feedIds($viewer);
-        $this->assertContains($members->getKey(), $ids);
-        $this->assertContains($open->getKey(), $ids);
-    }
-
-    public function test_viewer_never_sees_a_strangers_private_post(): void
-    {
-        [$viewer, $stranger] = Member::factory()->count(2)->create()->all();
-        $private = $this->postFor($stranger, Visibility::Private);
-
-        $this->assertNotContains($private->getKey(), $this->feedIds($viewer));
-    }
-
-    public function test_a_friend_private_post_stays_hidden(): void
-    {
-        [$viewer, $friend] = Member::factory()->count(2)->create()->all();
-        $this->makeFriends($viewer, $friend);
-        $private = $this->postFor($friend, Visibility::Private);
-
-        $this->assertNotContains($private->getKey(), $this->feedIds($viewer));
-    }
-
-    // Friends switched off -------------------------------------------------------
-
-    public function test_a_friends_friends_only_post_leaves_the_feed_while_friends_are_off(): void
-    {
-        [$viewer, $friend] = Member::factory()->count(2)->create()->all();
-        $this->makeFriends($viewer, $friend);
-        $friendPost = $this->postFor($friend, Visibility::Friends);
-        $ownPrivate = $this->postFor($viewer, Visibility::Private);
-        $ownFriends = $this->postFor($viewer, Visibility::Friends);
-        $members = $this->postFor($friend, Visibility::Members);
-        $open = $this->postFor($friend, Visibility::Open);
+        // Who has no friends reads what all members may, but for whoever blocks them.
+        $alone = Member::factory()->create();
+        $this->block($blocker, $alone);
+        $this->assertEqualsCanonicalizing([$own['Members'], $own['Open'], ...$ofAll], $this->feedIds($alone));
 
         $this->setSnsSetting(Feature::Friend->settingKey(), false);
-
-        $this->assertEqualsCanonicalizing(
-            [$ownPrivate->getKey(), $ownFriends->getKey(), $members->getKey(), $open->getKey()],
-            $this->feedIds($viewer),
-        );
-        $this->assertNotContains($friendPost->getKey(), $this->feedIds($viewer));
+        $this->assertEqualsCanonicalizing([...array_values($own), ...$ofAll], $this->feedIds($viewer));
     }
-
-    // Block ---------------------------------------------------------------------
-
-    public function test_a_post_by_an_author_who_blocks_the_viewer_is_excluded(): void
-    {
-        [$viewer, $blocker] = Member::factory()->count(2)->create()->all();
-        $post = $this->postFor($blocker, Visibility::Members);
-        $this->block($blocker, $viewer);
-
-        $this->assertNotContains($post->getKey(), $this->feedIds($viewer));
-    }
-
-    // Top-level only ------------------------------------------------------------
-
-    public function test_replies_are_excluded_from_the_feed(): void
-    {
-        $member = Member::factory()->create();
-        $parent = $this->postFor($member, Visibility::Members);
-        $reply = TimelinePost::factory()->replyTo($parent)->create(['member_id' => $member->getKey()]);
-
-        $ids = $this->feedIds($member);
-        $this->assertContains($parent->getKey(), $ids);
-        $this->assertNotContains($reply->getKey(), $ids);
-    }
-
-    // Ordering + pagination -----------------------------------------------------
 
     public function test_feed_is_ordered_newest_first_with_id_tiebreaker(): void
     {
@@ -142,38 +62,9 @@ class HomeFeedTest extends TestCase
         $this->assertTrue($result->hasOlder);
     }
 
-    // Helpers -------------------------------------------------------------------
-
     /** @return list<int> */
     private function feedIds(Member $viewer): array
     {
         return (new HomeFeed)($viewer)->rows->modelKeys();
-    }
-
-    private function postFor(Member $member, Visibility $visibility, ?string $createdAt = null): TimelinePost
-    {
-        $attrs = ['member_id' => $member->getKey(), 'visibility' => $visibility];
-        if ($createdAt !== null) {
-            $attrs['created_at'] = $createdAt;
-        }
-
-        return TimelinePost::factory()->create($attrs);
-    }
-
-    private function makeFriends(Member $a, Member $b): void
-    {
-        DB::table('friendships')->insert([
-            ['member_id' => $a->getKey(), 'friend_id' => $b->getKey(), 'created_at' => now()],
-            ['member_id' => $b->getKey(), 'friend_id' => $a->getKey(), 'created_at' => now()],
-        ]);
-    }
-
-    private function block(Member $blocker, Member $blocked): void
-    {
-        DB::table('member_blocks')->insert([
-            'blocker_id' => $blocker->getKey(),
-            'blocked_id' => $blocked->getKey(),
-            'created_at' => now(),
-        ]);
     }
 }

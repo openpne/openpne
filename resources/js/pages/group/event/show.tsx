@@ -15,13 +15,17 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { CivilDate } from '@/components/timestamp';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
+import { headcountPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
+import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { PageProps } from '@/types';
 import { AddToCalendar } from '@/pages/group/event/add-to-calendar';
-import { Participation, type RosterState } from '@/pages/group/event/participation';
+import type { SlotChoice } from '@/pages/group/event/slot-list';
+import { Participation, TakingPart, type RosterState } from '@/pages/group/event/participation';
 import { BoardComments } from '@/pages/group/board-comments';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { eventCommentReactionEndpoints, eventReactionEndpoints } from '@/pages/group/reactions';
@@ -29,7 +33,7 @@ import type { CommunitySummary, EventDetail, EventThread } from '@/pages/communi
 import type { ReactionOption } from '@/lib/reactions/types';
 import { PostHere, postComment } from '@/lib/polls/post-here';
 
-interface ShowProps extends PageProps {
+interface ShowProps extends PageProps, SlotChoice {
     group: CommunitySummary;
     event: EventDetail;
     thread: EventThread;
@@ -41,6 +45,11 @@ interface ShowProps extends PageProps {
     isParticipant: boolean;
     roster: RosterState;
     isFull: boolean;
+    acceptsWaiting: boolean;
+    waitingCount: number;
+    waitingPosition: number | null;
+    /** What a comment may be sent as; null while the site has stickers switched off, and for who cannot comment. */
+    stickers: OfferedStickers | null;
     reactionVocabulary: ReactionOption[];
     /** Fresh per render: a comment posted or deleted re-renders the page under the same URL. */
     renderGeneration: string;
@@ -49,20 +58,20 @@ interface ShowProps extends PageProps {
 export default function GroupEventShow() {
     const t = useT();
     const confirm = useConfirm();
-    const { group, event, thread, canComment, canEdit, canCopy, canDelete, joinPending, isParticipant, roster, isFull, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { group, event, thread, canComment, canEdit, canCopy, canDelete, joinPending, isParticipant, roster, isFull, acceptsWaiting, waitingCount, waitingPosition, slots, slotId, waitingSlotId, stickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const eventReactions = useReactions(eventReactionEndpoints, renderGeneration);
     const bodyReactions = rowReactions(event.id, event.reactions, reactionVocabulary, canComment ? eventReactions : null);
 
     const commentUrl = `/events/${event.id}/comments`;
     // Without it the endpoint takes the post for Classic's participate button (GroupEventCommentController).
     const commentExtra = { comment: '1' };
-    const commentForm = useCommentForm(commentUrl, commentExtra);
+    const commentForm = useCommentForm(commentUrl, stickers, commentExtra);
     const { rows, sending: commentSending } = commentForm;
     const [rsvpSending, setRsvpSending] = useState(false);
 
     const deleteEvent = async () => {
         if (await confirm({ title: t('Delete this event?'), description: event.name, confirmLabel: t('Delete'), danger: true })) {
-            router.post(`/events/${event.id}/delete`);
+            router.post(`/events/${event.id}/delete`, {}, spent());
         }
     };
 
@@ -74,6 +83,8 @@ export default function GroupEventShow() {
 
             <Panel bodyClassName="space-y-3">
                 <PostByline author={event.author} at={event.createdAt} edited={Boolean(event.editedAt)} menu={<RowMenu link={`/events/${event.id}`} items={[...(canEdit ? [{ label: t('Edit'), icon: Pencil, href: `/events/${event.id}/edit` }] : []), ...(canCopy ? [{ label: t('Create from this event'), icon: Copy, href: `/groups/${group.id}/events/new?copy_of=${event.id}` }] : []), ...(canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteEvent() }] : [])]} />} />
+
+                {isParticipant && (slots.length === 0 || slotId === null) && <TakingPart />}
 
                 <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
                     <dt className="text-muted-foreground">{t('Open date')}</dt>
@@ -103,15 +114,25 @@ export default function GroupEventShow() {
                     )}
                     <dt className="text-muted-foreground">{t('Number of participants')}</dt>
                     <dd>
-                        {event.capacity != null ? `${event.participantCount} / ${event.capacity}` : event.participantCount}
-                        {' '}
-                        <Link href={`/events/${event.id}/members`} className="text-link hover:underline">
+                        {event.capacity != null ? headcountPhrase(t, event.participantCount, event.capacity) : event.participantCount}
+                        <Link href={`/events/${event.id}/members`} className="block text-link hover:underline">
                             {t('See Member List')}
                         </Link>
+                        {canEdit && (
+                            <Link href={`/events/${event.id}/members#add-non-member`} className="block text-link hover:underline">
+                                {t('Add someone without an account')}
+                            </Link>
+                        )}
                     </dd>
+                    {waitingCount > 0 && (
+                        <>
+                            <dt className="text-muted-foreground">{t('Waiting list')}</dt>
+                            <dd>{waitingCount}</dd>
+                        </>
+                    )}
                 </dl>
 
-                <Participation eventId={event.id} groupId={group.id} isMember={canComment} joinPending={joinPending} isParticipant={isParticipant} roster={roster} isFull={isFull} sending={rsvpSending} onSending={setRsvpSending} commentSending={commentSending} />
+                <Participation eventId={event.id} groupId={group.id} isMember={canComment} joinPending={joinPending} isParticipant={isParticipant} roster={roster} isFull={isFull} acceptsWaiting={acceptsWaiting} waitingCount={waitingCount} waitingPosition={waitingPosition} slots={slots} slotId={slotId} waitingSlotId={waitingSlotId} sending={rsvpSending} onSending={setRsvpSending} commentSending={commentSending} />
 
                 {roster !== 'closed' && <AddToCalendar eventId={event.id} unsaved={commentForm.form.isDirty} />}
 

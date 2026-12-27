@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { AxeResults, RunOptions } from 'axe-core';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -95,10 +95,20 @@ export async function coveredStops(page: Page, presses: number, key: 'Tab' | 'Sh
     return reached ? covered : ['nothing in the main part of the page takes the focus', ...covered];
 }
 
-/** Puts the focus on the last thing on the page that takes it, to walk back from. */
+/**
+ * Puts the focus on the last thing on the page that takes it, to walk back from. A phone's bottom bar goes as the page is
+ * scrolled down and drops the focus it holds, so one that was still on its way out is tried past.
+ */
 export async function goToTheEnd(page: Page): Promise<void> {
-    await page.evaluate(() => {
-        const stops = [...document.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [contenteditable=true]')];
-        stops.filter((stop) => stop.checkVisibility() && !stop.matches(':disabled')).at(-1)?.focus();
-    });
+    await expect(async () => {
+        const last = await page.evaluateHandle(() => {
+            const stops = [...document.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [contenteditable=true]')];
+            const end = stops.filter((stop) => stop.checkVisibility() && !stop.matches(':disabled') && !stop.closest('[inert]')).at(-1);
+            end?.focus();
+
+            return end;
+        });
+        await page.waitForTimeout(300);
+        expect(await last.evaluate((end) => end !== undefined && end === document.activeElement)).toBe(true);
+    }).toPass({ timeout: 5_000 });
 }

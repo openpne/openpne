@@ -41,7 +41,7 @@ class McpTokenCommandTest extends TestCase
         $this->assertSame(0, $exitCode);
         $token = PersonalAccessToken::sole();
         $this->assertSame(McpAbilities::TOKEN_NAME, $token->name);
-        $this->assertSame(['mcp:read', 'mcp:write'], $token->abilities);
+        $this->assertSame(['mcp:read', 'mcp:write', 'mcp:member', 'mcp:messages'], $token->abilities);
         $this->assertTrue($token->tokenable->is($member));
 
         $this->assertTrue(PersonalAccessToken::findToken($this->plainTextTokenIn($output))?->is($token));
@@ -54,7 +54,29 @@ class McpTokenCommandTest extends TestCase
         [$exitCode] = $this->runCommand(['email' => 'pilot@example.com', '--read-only' => true]);
 
         $this->assertSame(0, $exitCode);
-        $this->assertSame(['mcp:read'], PersonalAccessToken::sole()->abilities);
+        $this->assertSame(['mcp:read', 'mcp:member', 'mcp:messages'], PersonalAccessToken::sole()->abilities);
+    }
+
+    public function test_a_token_may_be_kept_from_the_direct_messages(): void
+    {
+        Member::factory()->create(['email' => 'pilot@example.com']);
+
+        $this->runCommand(['email' => 'pilot@example.com', '--without-messages' => true]);
+
+        $this->assertSame(['mcp:read', 'mcp:write', 'mcp:member'], PersonalAccessToken::sole()->abilities);
+    }
+
+    public function test_a_token_for_the_settings_alone_is_an_ai_accounts(): void
+    {
+        $aiAccount = Member::factory()->aiAccount()->create();
+        Member::factory()->create(['email' => 'pilot@example.com']);
+
+        $this->assertSame(1, $this->runCommand(['email' => 'pilot@example.com', '--settings-only' => true])[0]);
+        $this->assertSame(1, $this->runCommand(['--id' => $aiAccount->getKey(), '--settings-only' => true, '--read-only' => true])[0]);
+        $this->assertSame(0, PersonalAccessToken::count());
+
+        $this->assertSame(0, $this->runCommand(['--id' => $aiAccount->getKey(), '--settings-only' => true])[0]);
+        $this->assertSame(['mcp:settings', 'mcp:write'], PersonalAccessToken::sole()->abilities);
     }
 
     public function test_the_email_lookup_ignores_case_and_surrounding_space(): void
@@ -240,7 +262,7 @@ class McpTokenCommandTest extends TestCase
 
         $issued = $this->assertOneSecurityEvent('token.issued');
         $this->assertSame((string) $member->getKey(), $issued['member_id']);
-        $this->assertSame('mcp:read mcp:write', $issued['abilities']);
+        $this->assertSame('mcp:read mcp:write mcp:member mcp:messages', $issued['abilities']);
         $this->assertSame('1', $this->assertOneSecurityEvent('token.revoked')['count']);
 
         $this->assertStringNotContainsString(

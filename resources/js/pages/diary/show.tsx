@@ -18,10 +18,12 @@ import { Heading } from '@/components/ui/heading';
 import { List, Panel } from '@/components/ui/surface';
 import { commentsPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { useCommentForm } from '@/lib/use-comment-form';
 import { useLandedRow } from '@/lib/use-landed-row';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
+import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { PageProps } from '@/types';
 import { DiaryCommentRow } from './comment-row';
 import { diaryCommentReactionEndpoints, diaryReactionEndpoints } from './reactions';
@@ -35,6 +37,8 @@ interface ShowProps extends PageProps {
     thread: DiaryThread;
     older: DiaryNeighbor | null; // older entry by the same author
     newer: DiaryNeighbor | null; // newer entry by the same author
+    /** What a comment may be sent as; null while the site has stickers switched off, and for who cannot comment. */
+    stickers: OfferedStickers | null;
     reactionVocabulary: ReactionOption[];
     /** Fresh per render: a comment posted or deleted re-renders the page under the same URL. */
     renderGeneration: string;
@@ -43,7 +47,7 @@ interface ShowProps extends PageProps {
 export default function DiaryShow() {
     const t = useT();
     const confirm = useConfirm();
-    const { diary, thread, older, newer, auth, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { diary, thread, older, newer, auth, stickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const isOwner = auth.user?.id === diary.author.id;
     // Two rows of state, one per endpoint set: the entry and its comments are reacted to on different URLs.
     const sheet = useRowSheet();
@@ -55,12 +59,12 @@ export default function DiaryShow() {
     const threadLink = (page: number, ascending: boolean) => diaryThreadLink(diary.id, thread.size, page, ascending);
 
     const commentUrl = `/diary/${diary.id}/comment/create`;
-    const commentForm = useCommentForm(commentUrl);
+    const commentForm = useCommentForm(commentUrl, stickers);
     const { rows, sending: commentSending } = commentForm;
 
     const deleteDiary = async () => {
         if (await confirm({ title: t('Delete this %diary%?'), description: diary.label, confirmLabel: t('Delete'), danger: true })) {
-            router.post(`/diary/delete/${diary.id}`);
+            router.post(`/diary/delete/${diary.id}`, {}, spent());
         }
     };
 
@@ -78,7 +82,7 @@ export default function DiaryShow() {
 
             <Panel bodyClassName="space-y-4">
                 {/* A guest's way to the author is the author's entries, open to them whenever this one is (docs/internals/modern-frame.md, "Signed-out visitors"). */}
-                <PostByline author={diary.author} href={auth.user ? undefined : `/diary/listMember/${diary.author.id}`} at={diary.createdAt} menu={<RowMenu link={`/diary/${diary.id}`} items={isOwner ? [{ label: t('Edit'), icon: Pencil, href: `/diary/edit/${diary.id}` }, { label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteDiary() }] : []} />} />
+                <PostByline author={diary.author} href={auth.user ? undefined : `/diary/listMember/${diary.author.id}`} at={diary.createdAt} menu={<RowMenu link={`/diary/${diary.id}`} items={[...(isOwner ? [{ label: t('Edit'), icon: Pencil, href: `/diary/edit/${diary.id}` }] : []), ...(diary.canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteDiary() }] : [])]} />} />
 
                 <BodyWithCards of={diary} />
 

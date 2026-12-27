@@ -14,6 +14,7 @@ use App\Models\Diary;
 use App\Models\GroupEvent;
 use App\Models\GroupEventMember;
 use App\Models\GroupTopic;
+use App\Models\TimelinePost;
 use App\Support\BodyText;
 use App\Support\Database\SearchCollation;
 use App\Support\Visibility;
@@ -36,19 +37,36 @@ final class ContentList extends AdminList
 
     public const string PARENT_FILTER = 'of';
 
+    public const string MEMBER_FILTER = 'member';
+
     /** In display width, where a full-width character counts as two. */
     private const int NAME_WIDTH = 120;
 
     public function __construct(private readonly ContentKind $kind) {}
 
+    /** How many of this kind the member wrote. */
+    public function countBy(string $memberId): int
+    {
+        return self::byMember($this->kind->query(), $memberId)->count();
+    }
+
+    /**
+     * @param  Builder<*>  $query
+     * @return Builder<*>
+     */
+    private static function byMember(Builder $query, string $id): Builder
+    {
+        return $query->whereHas('member', static fn (Builder $of) => IdSearch::exact()($of, $id));
+    }
+
     /** @return list<string> the columns this kind has, in the order they stand */
     public function columns(): array
     {
         return match ($this->kind) {
-            ContentKind::Diaries => ['id', 'text', 'member', 'visibility', 'comments', 'created_at'],
+            ContentKind::Diaries, ContentKind::Timeline => ['id', 'text', 'member', 'visibility', 'comments', 'created_at'],
             ContentKind::Topics => ['id', 'text', 'group', 'member', 'comments', 'created_at'],
             ContentKind::Events => ['id', 'text', 'group', 'member', 'open_date', 'participants', 'comments', 'created_at'],
-            ContentKind::DiaryComments => ['id', 'text', 'parent', 'member', 'created_at'],
+            ContentKind::DiaryComments, ContentKind::TimelineReplies => ['id', 'text', 'parent', 'member', 'created_at'],
             ContentKind::TopicComments, ContentKind::EventComments => ['id', 'text', 'parent', 'group', 'member', 'created_at'],
             ContentKind::Participants => ['id', 'member', 'parent', 'group', 'created_at'],
         };
@@ -56,13 +74,15 @@ final class ContentList extends AdminList
 
     protected function query(): Builder
     {
-        $query = $this->kind->model()::query()->with('member:id,name');
+        $query = $this->kind->query()->with('member:id,name');
 
         return match ($this->kind) {
             ContentKind::Diaries => $query->withCount('comments'),
             ContentKind::Topics => $query->with('group:id,name')->withCount('comments'),
             ContentKind::Events => $query->with('group:id,name')->withCount(['comments', 'eventMembers']),
+            ContentKind::Timeline => $query->withCount('replies as comments_count'),
             ContentKind::DiaryComments => $query->with('diary'),
+            ContentKind::TimelineReplies => $query->with('parent'),
             ContentKind::TopicComments => $query->with(['topic:id,name,group_id', 'topic.group:id,name']),
             ContentKind::EventComments, ContentKind::Participants => $query->with(['event:id,name,group_id', 'event.group:id,name']),
         };
@@ -71,9 +91,11 @@ final class ContentList extends AdminList
     protected function searches(): array
     {
         return [IdSearch::exact(), CollatedSearch::on('member.name'), ...match ($this->kind) {
-            ContentKind::Diaries => [CollatedSearch::on('title'), self::whereReadable('id', CollatedSearch::on('body'))],
+            ContentKind::Diaries => [CollatedSearch::on('title'), self::whereReadable(Diary::class, 'id', CollatedSearch::on('body'))],
+            ContentKind::Timeline => [self::whereReadable(TimelinePost::class, 'id', CollatedSearch::on('body'))],
             ContentKind::Topics, ContentKind::Events => [CollatedSearch::onEither('name', 'body'), CollatedSearch::on('group.name')],
-            ContentKind::DiaryComments => [CollatedSearch::on('diary.title'), self::whereReadable('diary_id', CollatedSearch::onEither('body', 'diary.body'))],
+            ContentKind::DiaryComments => [CollatedSearch::on('diary.title'), self::whereReadable(Diary::class, 'diary_id', CollatedSearch::onEither('body', 'diary.body'))],
+            ContentKind::TimelineReplies => [self::whereReadable(TimelinePost::class, 'in_reply_to_id', CollatedSearch::onEither('body', 'parent.body'))],
             ContentKind::TopicComments => [CollatedSearch::on('body'), CollatedSearch::on('topic.name'), CollatedSearch::on('topic.group.name')],
             ContentKind::EventComments => [CollatedSearch::on('body'), CollatedSearch::on('event.name'), CollatedSearch::on('event.group.name')],
             ContentKind::Participants => [CollatedSearch::on('event.name'), CollatedSearch::on('event.group.name')],
@@ -83,13 +105,15 @@ final class ContentList extends AdminList
     /**
      * As PostReading::allows() has it: a search must not tell what is in a post that cannot be read here.
      *
+     * @param  class-string<Diary|TimelinePost>  $of  what the visibility is held by
+     * @param  string  $key  the column that names it
      * @param  Closure(Builder<*>, string): Builder<*>  $matches
      * @return Closure(Builder<*>, string): Builder<*>
      */
-    private static function whereReadable(string $diaryKey, Closure $matches): Closure
+    private static function whereReadable(string $of, string $key, Closure $matches): Closure
     {
         return static fn (Builder $query, string $search): Builder => $query
-            ->whereNotIn($query->qualifyColumn($diaryKey), Diary::query()->select('id')->where('visibility', Visibility::Private))
+            ->whereNotIn($query->qualifyColumn($key), $of::query()->select('id')->where('visibility', Visibility::Private))
             ->where(static fn (Builder $either) => $matches($either, $search));
     }
 
@@ -108,7 +132,7 @@ final class ContentList extends AdminList
             'created_at' => $by('created_at'),
             'member' => $byName('members', 'member_id'),
             ...match ($this->kind) {
-                ContentKind::Diaries => ['comments' => $by('comments_count')],
+                ContentKind::Diaries, ContentKind::Timeline => ['comments' => $by('comments_count')],
                 ContentKind::Topics => ['comments' => $by('comments_count'), 'group' => $byName('groups', 'group_id')],
                 ContentKind::Events => [
                     'comments' => $by('comments_count'), 'group' => $byName('groups', 'group_id'),
@@ -127,7 +151,10 @@ final class ContentList extends AdminList
 
     protected function filters(): array
     {
-        $filters = [ListFilter::fromLink(self::ID_FILTER, 'ID', IdSearch::exact())];
+        $filters = [
+            ListFilter::fromLink(self::ID_FILTER, 'ID', IdSearch::exact()),
+            ListFilter::fromLink(self::MEMBER_FILTER, __('Member ID'), self::byMember(...)),
+        ];
         $parent = $this->kind->parent();
         if ($parent !== null) {
             $filters[] = ListFilter::fromLink(
@@ -136,12 +163,16 @@ final class ContentList extends AdminList
                 fn (Builder $query, string $id) => $query->whereHas($this->relation(), fn (Builder $of) => IdSearch::exact()($of, $id)),
             );
         }
-        if ($this->kind === ContentKind::Diaries) {
+        if (in_array($this->kind, [ContentKind::Diaries, ContentKind::Timeline], true)) {
+            $timeline = $this->kind === ContentKind::Timeline;
+            $tiers = array_filter(Visibility::cases(), static fn (Visibility $case): bool => ! $timeline || $case !== Visibility::Open);
             $filters[] = ListFilter::choice(
                 'visibility',
                 __('Visibility'),
-                array_column(array_map(static fn (Visibility $case): array => [$case->value, __($case->label())], Visibility::cases()), 1, 0),
-                fn (Builder $query, string $value) => $query->where('visibility', $value),
+                array_column(array_map(static fn (Visibility $case): array => [$case->value, __($case->label())], $tiers), 1, 0),
+                fn (Builder $query, string $value) => $timeline && (int) $value === Visibility::Members->value
+                    ? $query->where('visibility', '<=', $value) // TimelinePost::audience()
+                    : $query->where('visibility', $value),
             );
         }
 
@@ -151,7 +182,8 @@ final class ContentList extends AdminList
     protected function row(Model $record): array
     {
         $parent = $this->kind->parent() === null ? null : $record->getRelation($this->relation());
-        $group = $this->kind === ContentKind::Diaries || $parent instanceof Diary ? null : ($parent ?? $record)->group;
+        $post = $parent ?? $record;
+        $group = $post instanceof Diary || $post instanceof TimelinePost ? null : $post->group;
 
         return [
             'id' => (int) $record->getKey(),
@@ -166,10 +198,15 @@ final class ContentList extends AdminList
                 'name' => self::name($parent),
                 'url' => ContentScreen::urlFor($this->kind->parent(), [self::ID_FILTER => $parent->getKey()]),
             ],
-            'visibility' => $record instanceof Diary ? __($record->visibility->label()) : null,
+            'visibility' => match (true) {
+                $record instanceof Diary => __($record->visibility->label()),
+                $this->kind === ContentKind::Timeline => __($record->audience()->label()),
+                default => null,
+            },
             'openDate' => $record instanceof GroupEvent ? $record->open_date?->format('Y-m-d') : null,
             'comments' => $this->hanging($record, 'comments_count', match ($this->kind) {
                 ContentKind::Diaries => ContentKind::DiaryComments,
+                ContentKind::Timeline => ContentKind::TimelineReplies,
                 ContentKind::Topics => ContentKind::TopicComments,
                 default => ContentKind::EventComments,
             }),
@@ -190,6 +227,7 @@ final class ContentList extends AdminList
     {
         return match ($this->kind) {
             ContentKind::DiaryComments => 'diary',
+            ContentKind::TimelineReplies => 'parent',
             ContentKind::TopicComments => 'topic',
             default => 'event',
         };
@@ -203,10 +241,17 @@ final class ContentList extends AdminList
             $record instanceof Diary => PostReading::allows($record) ? DiaryTitle::label($record) : DiaryTitle::own($record),
             $record instanceof GroupTopic, $record instanceof GroupEvent => (string) $record->name,
             $record instanceof GroupEventMember => (string) $record->member?->name,
-            ! PostReading::allows($record) => __('Comment'),
+            ! PostReading::allows($record) => $record instanceof TimelinePost ? '' : __('Comment'),
             default => BodyText::excerpt(Str::trim((string) $record->getAttribute('body')), self::NAME_WIDTH),
         });
 
-        return $name === '' ? __('Untitled') : mb_strimwidth($name, 0, self::NAME_WIDTH, '…');
+        // A timeline post may be a picture alone, and has no title to be without.
+        $blank = match (true) {
+            ! $record instanceof TimelinePost => __('Untitled'),
+            $record->in_reply_to_id === null => __('%Activity% post'),
+            default => __('%Activity% reply'),
+        };
+
+        return $name === '' ? $blank : mb_strimwidth($name, 0, self::NAME_WIDTH, '…');
     }
 }

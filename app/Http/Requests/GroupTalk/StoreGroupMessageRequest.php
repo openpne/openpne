@@ -49,6 +49,8 @@ class StoreGroupMessageRequest extends FormRequest
             // `sometimes` still validates a key holding null (what ConvertEmptyStringsToNull makes of an
             // empty field), so a present-but-empty value 422s and the composer omits the key when not replying.
             'reply_to_message_id' => ['sometimes', 'integer', 'min:1'],
+            // docs/internals/group-talk.md, "Sent once".
+            'send_key' => ['sometimes', 'string', 'regex:/\A[0-9a-f]{32}\z/'],
             ...MentionRules::rules(TalkBody::MAX),
         ];
     }

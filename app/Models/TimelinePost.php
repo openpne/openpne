@@ -6,6 +6,7 @@ use App\Files\PostAttachments;
 use App\Models\Concerns\HasLinkCard;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
+use App\Models\Concerns\HasSticker;
 use App\Models\Concerns\StoresTimesInUtc;
 use App\Support\Visibility;
 use Database\Factories\TimelinePostFactory;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['member_id', 'in_reply_to_id', 'body', 'visibility'])]
+#[Fillable(['member_id', 'in_reply_to_id', 'body', 'visibility', 'sticker', 'sticker_id'])]
 class TimelinePost extends Model
 {
     use StoresTimesInUtc;
@@ -33,6 +34,7 @@ class TimelinePost extends Model
     use HasLinkCard;
     use HasPoll;
     use HasReactions;
+    use HasSticker;
 
     protected function casts(): array
     {
@@ -41,6 +43,12 @@ class TimelinePost extends Model
             'edited_at' => 'datetime',
             'visibility' => Visibility::class,
         ];
+    }
+
+    /** Who really reads it: one stored as open to the web, by OpenPNE 3 or an earlier release, is open to the members. */
+    public function audience(): Visibility
+    {
+        return $this->visibility === Visibility::Open ? Visibility::Members : $this->visibility;
     }
 
     /** @return BelongsTo<Member, $this> */

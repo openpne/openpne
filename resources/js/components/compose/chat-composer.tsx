@@ -12,7 +12,6 @@ import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
-import { useFootKept } from '@/lib/chat/use-foot-kept';
 import { useComposerHeight } from '@/lib/chat/use-composer-height';
 import { raiseHttpFailure } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
@@ -21,6 +20,8 @@ import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import type { PollDraft } from '@/lib/polls/types';
 import { pollErrorIn } from '@/lib/polls/votes';
+import { submitKeyName } from '@/lib/submit-key';
+import { focusAfterRemoval, pressOnce } from '@/lib/return-focus';
 import { safeUrl } from '@/lib/safe-url';
 import { fitsSticker, type OfferedPicture, type OfferedStickers, pictureToken } from '@/lib/stickers/layout';
 import { useDropTarget } from '@/lib/use-drop-target';
@@ -67,7 +68,9 @@ export function ChatComposer({
     stickers = null,
     takesPoll = false,
     onPutBack,
+    onStartOver,
     above,
+    initialBody = '',
     field,
 }: {
     /** `sticker` is the look the body is sent in, or names a picture (pictureToken); without one it is ordinary words. */
@@ -82,16 +85,19 @@ export function ChatComposer({
     takesPoll?: boolean;
     /** The refused text is back in the field, and what was typed since stands `offset` further on. */
     onPutBack?: (offset: number) => void;
+    /** Pressing send again there is no longer the refused message tried once more: the field was written in, or the panel closed. */
+    onStartOver?: (from: 'field' | 'stickers') => void;
     /** Between the refusal and the attachments. */
     above?: ReactNode;
+    /** What the field holds at first. */
+    initialBody?: string;
     /** With no HTML maxlength: it counts UTF-16 units while the server's cap counts code points, so it would cut astral-heavy text off early. */
     field: (body: string, setBody: (body: string) => void) => ReactNode;
 }) {
     const t = useT();
     const upload = useImageUpload();
     const form = useComposerEngaged();
-    useFootKept(form);
-    const [body, setBody] = useState('');
+    const [body, setBody] = useState(initialBody);
     const [images, setImages] = useState<File[]>([]);
     const [previews, setPreviews] = useState<string[]>([]);
     const [poll, setPoll] = useState<PollDraft | null>(null);
@@ -106,13 +112,14 @@ export function ChatComposer({
     // Stands until the field is written in: whichever was touched last, a word or the field, is what the looks show.
     const [picked, setPicked] = useState<string | null>(null);
     // What was used last: the field, or the buttons before it.
-    const [writing, setWriting] = useState(false);
+    const [writing, setWriting] = useState(initialBody !== '');
     const [inField, setInField] = useState(false);
     const panelId = useId();
     const panelButton = useRef<HTMLButtonElement>(null);
     const unfolder = useRef<HTMLButtonElement>(null);
     const tools = useRef<HTMLDivElement>(null);
     const unfoldedAt = useRef(-Infinity);
+    const picks = useRef<HTMLUListElement>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const converting = useRef(false);
     useComposerHeight(form);
@@ -133,6 +140,12 @@ export function ChatComposer({
 
         return () => urls.forEach((url) => url !== '' && URL.revokeObjectURL(url));
     }, [images, upload.accept]);
+
+    useEffect(() => {
+        if (!panelOpen) {
+            onStartOver?.('stickers');
+        }
+    }, [panelOpen, onStartOver]);
 
     const attach = (event: ChangeEvent<HTMLInputElement>) => {
         const picked = Array.from(event.target.files ?? []);
@@ -183,6 +196,11 @@ export function ChatComposer({
     const remove = (index: number) => {
         setCapNote(null);
         select(held.current.filter((_, i) => i !== index));
+        focusAfterRemoval(
+            () => picks.current?.querySelectorAll<HTMLElement>('button'),
+            index,
+            () => form.current?.querySelector('textarea'),
+        );
     };
 
     // A drop on the bar or a file-only paste into it attaches the way the button does, and is
@@ -190,7 +208,8 @@ export function ChatComposer({
     const dragging = useDropTarget(form, { onFiles: add, enabled: !sending && images.length < MAX_POST_IMAGES, paste: true });
 
     const nothingToSend = body.trim() === '' && images.length === 0 && poll === null;
-    useUnsavedGuard(sending || !nothingToSend);
+    const untouched = body === initialBody && images.length === 0 && poll === null;
+    useUnsavedGuard(sending || !(nothingToSend || untouched));
 
     const putBack = (unsent: string) => {
         const field = form.current?.querySelector('textarea');
@@ -287,10 +306,11 @@ export function ChatComposer({
                 return false;
             }
             const tooLarge = failure instanceof SendFailed && failure.status === 413;
+            const resting = failure instanceof SendFailed && failure.status === 503;
             setFieldErrors(errors);
             // The attachments render their own message; anything else — a refused reply id included —
             // surfaces here, and the staging stays for the member to resend or take back.
-            setError(errors.body ?? errors.sticker ?? errors.reply_to_message_id ?? (imageErrorIn(errors) === '' && pollErrorIn(errors) === null ? t(tooLarge ? 'Too large to send. Shorten the text or reduce the attachments.' : 'Could not send. Try again.') : null));
+            setError(errors.body ?? errors.sticker ?? errors.reply_to_message_id ?? (imageErrorIn(errors) === '' && pollErrorIn(errors) === null ? t(tooLarge ? 'Too large to send. Shorten the text or reduce the attachments.' : resting ? 'Nothing can be written just now. Send it again in a while.' : 'Could not send. Try again.') : null));
 
             return false;
         } finally {
@@ -361,7 +381,7 @@ export function ChatComposer({
                 BLEED_EDGES,
                 // The transition is for the bottom bar leaving when someone writes: the var
                 // jumps, but the length it computes to is what animates.
-                'sticky bottom-keyboard z-10 border-t border-border bg-background px-3 pt-2 pb-offset-2 transition-[padding-bottom] duration-200 motion-reduce:transition-none sm:px-4',
+                'sticky bottom-0 z-10 border-t border-border bg-background px-3 pt-2 pb-offset-2 transition-[padding-bottom] duration-200 motion-reduce:transition-none sm:px-4',
                 dragging && 'ring-2 ring-ring ring-inset',
             )}
         >
@@ -376,13 +396,14 @@ export function ChatComposer({
             {(images.length > 0 || attachmentNote !== null) && (
                 <div className="pb-2">
                     {images.length > 0 && (
-                        <ul className="flex gap-2">
+                        <ul ref={picks} className="flex gap-2">
                             {images.map((image, index) => (
                                 <li key={`${image.name}-${index}`} className="relative w-16">
                                     <AttachmentPreview src={previews[index]} name={image.name} />
                                     <Tip label={t('Remove attachment :number', { number: index + 1 })}>
                                         <button
                                             type="button"
+                                            onKeyDown={pressOnce}
                                             onClick={() => remove(index)}
                                             disabled={sending}
                                             className="absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
@@ -407,6 +428,7 @@ export function ChatComposer({
             {panelOpen && stickers !== null && (
                 <StickerPanel
                     id={panelId}
+                    className="mb-2"
                     offered={stickers}
                     tab={tab}
                     onTab={setTab}
@@ -502,13 +524,14 @@ export function ChatComposer({
                 >
                     {field(body, (next) => {
                         setBody(next);
+                        onStartOver?.('field');
                         setPicked(null);
                         setWriting(true);
                     })}
                 </div>
                 {/* A disabled button hears no press, so what stands around it does. */}
                 <span onMouseDown={stayInField} className="flex shrink-0">
-                    <Tip label={t('Send')}>
+                    <Tip label={t('Send')} keys={submitKeyName()}>
                         <Button type="submit" size="icon" disabled={sending || nothingToSend} aria-busy={sending} className="shrink-0">
                             {sending ? <Spinner size={5} /> : <SendHorizontal className="size-5" aria-hidden />}
                         </Button>

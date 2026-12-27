@@ -13,6 +13,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // MySQL finishes the index of a run that was cut off.
+        if (Schema::hasIndex('direct_message_recipients', 'direct_message_recipients_unread_index')) {
+            return;
+        }
         Schema::table('direct_message_recipients', function (Blueprint $table): void {
             $table->index(['recipient_id', 'read_at', 'recipient_deleted_at', 'recipient_purged_at'], 'direct_message_recipients_unread_index');
         });

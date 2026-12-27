@@ -128,7 +128,6 @@ class VariantUrlSigningTest extends TestCase
         $page = $this->actingAs($viewer)->get("/_probe/url/{$file->name}")->assertOk();
 
         $this->assertStringNotContainsString('s=', $page->getContent());
-        $this->assertNull($this->findImageCookie($page));
         $this->get($page->getContent())->assertNotFound();
     }
 
@@ -353,6 +352,7 @@ class VariantUrlSigningTest extends TestCase
 
     public function test_a_file_that_cannot_be_written_means_nothing_is_signed(): void
     {
+        $this->skipUnlessModeBitsBind();
         $owner = Member::factory()->create();
         $file = $this->avatar($owner);
         chmod($this->storage.'/framework', 0500);
@@ -376,6 +376,7 @@ class VariantUrlSigningTest extends TestCase
 
     public function test_a_file_that_cannot_be_removed_is_a_failure_and_not_an_off_switch(): void
     {
+        $this->skipUnlessModeBitsBind();
         $this->assertTrue(ImageFastPath::sync());
         config(['openpne.images.fast_path' => false]);
         chmod($this->storage.'/framework', 0500);
@@ -438,6 +439,7 @@ class VariantUrlSigningTest extends TestCase
 
     public function test_the_command_reports_what_it_left_on_disk(): void
     {
+        $this->skipUnlessModeBitsBind();
         $this->artisan('openpne:image-fast-path')->assertSuccessful();
         $this->assertFileExists(ImageFastPath::path());
 

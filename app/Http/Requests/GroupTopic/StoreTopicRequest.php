@@ -51,7 +51,7 @@ class StoreTopicRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return [...$this->textRules(), ...PostImageRules::rules(), ...PollRules::rules()];
+        return ['talk_from' => ['nullable', 'integer'], 'talk_to' => ['nullable', 'integer'], ...$this->textRules(), ...PostImageRules::rules(), ...PollRules::rules()];
     }
 
     // Bytes, not characters, equal to the TEXT column MySQL enforces at insert, so no migrated value
@@ -81,6 +81,8 @@ class StoreTopicRequest extends FormRequest
             name: $validated['name'],
             body: $validated['body'],
             format: isset($validated['format']) ? BodyFormat::from($validated['format']) : null,
+            talkFromId: isset($validated['talk_from']) ? (int) $validated['talk_from'] : null,
+            talkToId: isset($validated['talk_to']) ? (int) $validated['talk_to'] : null,
         );
     }
 

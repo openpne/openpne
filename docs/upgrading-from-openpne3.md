@@ -98,7 +98,7 @@ administrator either: OpenPNE 3's administrators do not come with the data, and 
 a migrated member after the run ([stage 4](#4-run-the-upgrade)).
 
 On a server set up by [installing.md](installing.md), that makes its step 3
-`php artisan key:generate` and `php artisan migrate --force` (and `passport:keys`, if wanted), and
+`php artisan key:generate`, `php artisan migrate --force` and `php artisan passport:keys`, and
 leaves out its step 9: the members arrive with the data as well, and the role comes after the run. Its steps 4 to 7 (the web server, HTTPS, background work,
 mail) are as written there, and have to be in place before the site is opened to members; so is its
 optional step 8, push notifications, if you take it.

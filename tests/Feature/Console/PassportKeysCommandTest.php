@@ -93,6 +93,19 @@ class PassportKeysCommandTest extends TestCase
         $this->assertStringEqualsFile($private, 'the old key');
     }
 
+    public function test_a_full_disk_leaves_no_empty_keys(): void
+    {
+        if (! is_writable('/dev/full')) {
+            $this->markTestSkipped('This system has no /dev/full.');
+        }
+        symlink('/dev/full', $this->dir.'/oauth-public.key');
+
+        $this->artisan('passport:keys', ['--length' => 2048, '--force' => true])
+            ->expectsOutputToContain('oauth-public.key could not be written')
+            ->assertFailed();
+        $this->assertFileDoesNotExist($this->dir.'/oauth-private.key');
+    }
+
     /** PHP reads OPENSSL_CONF as it starts, so this takes a process of its own. */
     public function test_a_host_without_a_config_of_openssl_can_make_keys(): void
     {

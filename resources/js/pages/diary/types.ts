@@ -3,6 +3,7 @@ import type { PollData } from '@/lib/polls/types';
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
 import type { LinkCardControl, LinkCardData } from '@/components/link-card';
+import type { MaybeSticker } from '@/components/stickers/sent-sticker';
 import type { VideoData } from '@/components/youtube-videos';
 import type { ReactionChip } from '@/lib/reactions/types';
 
@@ -42,6 +43,7 @@ export interface DiaryDetail extends DiarySummary, CarriesCards {
     format: string; // BodyFormat: 'plain' | 'op3' | 'markdown'
     images: GridImage[];
     files: AttachmentFile[];
+    canDelete: boolean; // viewer-specific, computed server-side
     reactions: ReactionChip[];
 }
 
@@ -52,10 +54,9 @@ export interface DiaryNeighbor {
     createdAt: string;
 }
 
-export interface DiaryComment {
+export interface DiaryComment extends MaybeSticker {
     id: number;
     number: number;
-    body: string;
     images: GridImage[];
     files: AttachmentFile[];
     /** First URL in the body, previewed; null when there is none, or while it is still being fetched. */

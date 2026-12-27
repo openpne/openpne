@@ -6,6 +6,7 @@ use App\Features\Block\Exceptions\BlockActionException;
 use App\Features\Block\Exceptions\BlockActionFailure;
 use App\Features\Friend\FriendRequestLock;
 use App\Models\Member;
+use App\Models\PasswordHelper;
 use App\Support\ViewerRelations;
 use Illuminate\Support\Facades\DB;
 
@@ -22,10 +23,14 @@ class BlockMember
             // Send/Accept take the same lock and re-check block state after acquiring
             // it, so the cleanup below cannot interleave with them. (Does not lock
             // member_blocks itself; the PK + insertOrIgnore handles duplicate blocks.)
-            // The block reaches the target's AI accounts too (BlockLookup), so their pairs are severed
-            // with it, and every pair is locked ahead of the first write.
+            // The block reaches the target's AI accounts too, and counts as made by the blocker's
+            // (BlockLookup), so their pairs are severed with it, and every pair is locked ahead of the
+            // first write.
             $reached = [$target, ...$target->aiAccounts()->orderBy('id')->get()];
-            FriendRequestLock::acquire($blocker, ...$reached);
+            $blocking = $target->owner_member_id === $blocker->getKey()
+                ? [$blocker]
+                : [$blocker, ...$blocker->aiAccounts()->orderBy('id')->get()];
+            FriendRequestLock::acquire(...$blocking, ...$reached);
 
             $inserted = DB::table('member_blocks')->insertOrIgnore([
                 'blocker_id' => $blocker->getKey(),
@@ -37,8 +42,10 @@ class BlockMember
                 throw new BlockActionException(BlockActionFailure::AlreadyBlocked);
             }
 
-            foreach ($reached as $member) {
-                $this->severFriendGraph($blocker, $member);
+            foreach ($blocking as $by) {
+                foreach ($reached as $member) {
+                    $this->severFriendGraph($by, $member);
+                }
             }
         }, attempts: FriendRequestLock::ATTEMPTS);
 
@@ -49,6 +56,8 @@ class BlockMember
     {
         $aId = $blocker->getKey();
         $bId = $target->getKey();
+
+        PasswordHelper::sever((int) $aId, (int) $bId);
 
         DB::table('friendships')
             ->where(function ($q) use ($aId, $bId) {

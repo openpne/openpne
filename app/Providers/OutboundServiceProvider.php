@@ -10,6 +10,7 @@ use App\Outbound\HostResolver;
 use App\Outbound\OutboundLimit;
 use App\Outbound\PublicIpGuard;
 use App\Outbound\SafeHttpFetcher;
+use App\Outbound\WaitAllowance;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -35,6 +36,7 @@ class OutboundServiceProvider extends ServiceProvider
                 requestTimeout: OutboundLimit::of('request_timeout', 8),
                 fetchTimeout: OutboundLimit::of('fetch_timeout', 10),
                 maxRedirects: max(0, (int) config('openpne.outbound.max_redirects')),
+                restsSlowHosts: WaitAllowance::holdsUpMails(),
             );
         });
     }

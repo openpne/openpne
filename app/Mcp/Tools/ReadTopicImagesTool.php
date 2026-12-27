@@ -7,6 +7,7 @@ namespace App\Mcp\Tools;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\Queries\ShowTopic;
 use App\Files\ImageCache;
+use App\Mcp\Attributes\AsMember;
 use App\Mcp\Tools\Concerns\AnswersWithImages;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -22,6 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('Read the pictures on a topic')]
 #[Description('The pictures attached to a topic, or to one of its comments, as image data. read-topic says how many the topic and each of its comments carry, in imageCount.')]
 #[IsReadOnly]
+#[AsMember]
 class ReadTopicImagesTool extends GroupTopicTool
 {
     use AnswersWithImages;
@@ -59,9 +61,9 @@ class ReadTopicImagesTool extends GroupTopicTool
                 ->description('A comment of that topic, as read-topic reports it in comments[].id: its pictures rather than the topic\'s own. Omit it for the topic\'s.'),
             'size' => $this->sizeArgument($schema),
             'number' => $schema->integer()->min(1)
-                ->description('The pictures in one slot, by the slot number the answer reports; an edit can leave a slot empty or fill it again, so it is not the order they were attached in, and nothing keeps a slot to one picture. Omit it for every picture, which is also the way to learn the numbers and ids.'),
+                ->description('Only the pictures with this number in the answer. Omit it for all of them.'),
             'image_id' => $schema->integer()->min(1)
-                ->description('One picture exactly, by the id the answer reports beside its number; pass the same comment_id as the call that reported it.'),
+                ->description('Only the picture with this id in the answer, with the same comment_id.'),
         ];
     }
 }

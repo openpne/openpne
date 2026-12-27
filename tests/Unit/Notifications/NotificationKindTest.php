@@ -97,7 +97,9 @@ class NotificationKindTest extends TestCase
                 NotificationKind::GroupEventRelatedNewPost,
                 NotificationKind::GroupEventArrangementsChanged,
                 NotificationKind::GroupEventParticipation,
+                NotificationKind::GroupEventPlaceGiven,
                 NotificationKind::GroupTalkMention,
+                NotificationKind::GroupTalkReply,
                 NotificationKind::GroupTalkNewMessage,
                 NotificationKind::FriendLinkConfirm,
                 NotificationKind::FriendLinkComplete,
@@ -111,13 +113,13 @@ class NotificationKindTest extends TestCase
 
     public function test_every_kind_defaults_enabled_unless_its_arm_declares_otherwise(): void
     {
-        // The kinds a site setting decides, the talk broadcast and the mail of an event's participation are the declared exceptions, so what this
+        // The kinds a site setting decides, the talk broadcast and the mails of an event's participation and of a talk reply are the declared exceptions, so what this
         // guards is a kind going off without declaring it.
         foreach (NotificationKind::cases() as $kind) {
             foreach (NotificationChannel::cases() as $channel) {
                 if ($kind === NotificationKind::GroupTalkNewMessage
                     || $kind->hasSiteDefault($channel)
-                    || ($kind === NotificationKind::GroupEventParticipation && $channel === NotificationChannel::Mail)) {
+                    || (in_array($kind, [NotificationKind::GroupEventParticipation, NotificationKind::GroupTalkReply], true) && $channel === NotificationChannel::Mail)) {
                     continue;
                 }
 

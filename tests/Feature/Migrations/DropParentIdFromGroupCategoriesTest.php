@@ -8,9 +8,9 @@ use App\Models\Group;
 use App\Models\GroupCategory;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\MigratesFromACopy;
 use Tests\TestCase;
 
 /**
@@ -19,7 +19,7 @@ use Tests\TestCase;
  */
 class DropParentIdFromGroupCategoriesTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesFromACopy;
 
     /** SQLite rebuilds the table, whose drop would otherwise clear the category of every group. */
     public function test_the_column_goes_and_every_category_and_its_groups_stay(): void

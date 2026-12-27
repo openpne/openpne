@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
+import { ClosesOnBack } from '@/components/ui/closes-on-back';
 import { Heading } from '@/components/ui/heading';
 import { setConfirmedFrom } from '@/lib/http-exception';
 import { focused, returnFocus } from '@/lib/return-focus';
@@ -101,6 +102,7 @@ export function ConfirmDialogHost() {
                 >
                     {opts && (
                         <>
+                            <ClosesOnBack />
                             <div className="min-h-0 space-y-2 overflow-y-auto break-words px-5 pb-4 pt-5">
                                 <AlertDialog.Title asChild>
                                     <Heading as="h2" variant="section">

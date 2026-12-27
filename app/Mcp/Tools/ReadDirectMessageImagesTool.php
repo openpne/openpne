@@ -6,6 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\DirectMessage\ConversationScope;
 use App\Files\ImageCache;
+use App\Mcp\Attributes\AsMember;
 use App\Mcp\Tools\Concerns\AnswersWithImages;
 use App\Models\DirectMessage;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -22,6 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Title('Read the pictures on a direct message')]
 #[Description('The pictures attached to one message of your direct-message conversation with a member, as image data. read-direct-messages says which messages have any, in imageCount.')]
 #[IsReadOnly]
+#[AsMember]
 class ReadDirectMessageImagesTool extends DirectMessageTool
 {
     use AnswersWithImages;
@@ -35,7 +37,7 @@ class ReadDirectMessageImagesTool extends DirectMessageTool
         ]);
 
         $viewer = $this->member($request);
-        $counterpart = $this->counterpart($viewer, (int) $validated['member_id']);
+        $counterpart = self::counterpart($viewer, (int) $validated['member_id']);
 
         // The conversation read-direct-messages pages through: a message trashed on the caller's side,
         // a draft and one of another conversation refuse as an id that names nothing does.
@@ -58,9 +60,9 @@ class ReadDirectMessageImagesTool extends DirectMessageTool
                 ->description('The message to look at, as read-direct-messages reports it in id.'),
             'size' => $this->sizeArgument($schema),
             'number' => $schema->integer()->min(1)
-                ->description('The pictures in one slot, by the slot number the answer reports; nothing keeps a slot to one picture. Omit it for every picture, which is also the way to learn the numbers and ids.'),
+                ->description('Only the pictures with this number in the answer. Omit it for all of them.'),
             'image_id' => $schema->integer()->min(1)
-                ->description('One picture exactly, by the id the answer reports beside its number.'),
+                ->description('Only the picture with this id in the answer.'),
         ];
     }
 }

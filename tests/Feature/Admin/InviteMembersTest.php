@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class InviteMembersTest extends TestCase
@@ -72,6 +73,41 @@ class InviteMembersTest extends TestCase
         $this->assertStringContainsString(__('No invitation was sent.'), session('error'));
     }
 
+    public function test_a_list_pasted_from_a_mail_program_is_read_and_what_is_no_address_is_named(): void
+    {
+        Notification::fake();
+
+        $this->post(InviteMembers::getUrl(), ['emails' => "花子 <hanako@example.com>, \"Yamada, Taro\" <Taro@example.com>; ken@example.com\n<mio@example.com>\n'rei@example.com' <Rei@example.com>\nemi@example.com、jun@example.com\nSato <sato at example>, 高橋"]);
+
+        $this->assertSame(
+            ['emi@example.com', 'hanako@example.com', 'jun@example.com', 'ken@example.com', 'mio@example.com', 'rei@example.com', 'taro@example.com'],
+            DB::table('registration_tokens')->orderBy('email')->pluck('email')->all(),
+        );
+        $this->withoutVite()->get(InviteMembers::getUrl())->assertInertia(fn (AssertableInertia $page) => $page->where('unsent', ['Sato <sato at example>', '高橋']));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function linesWithMoreThanAName(): array
+    {
+        return [
+            'a stray quote before the last entry' => ['a@example.com, b@example.com, 5" Ken <ken@example.com>'],
+            'no comma between two entries' => ['Hanako <hanako@example.com> Taro <taro@example.com>'],
+            'no comma after an address' => ['hanako@example.com Taro <taro@example.com>'],
+            'a quote left open' => ['jiro@example.com, "Yamada <yamada@example.com>'],
+        ];
+    }
+
+    #[DataProvider('linesWithMoreThanAName')]
+    public function test_an_address_that_cannot_be_told_apart_is_named_and_not_dropped(string $line): void
+    {
+        Notification::fake();
+
+        $this->post(InviteMembers::getUrl(), ['emails' => $line]);
+
+        $this->assertSame(0, DB::table('registration_tokens')->count());
+        $this->withoutVite()->get(InviteMembers::getUrl())->assertInertia(fn (AssertableInertia $page) => $page->where('unsent', [$line]));
+    }
+
     public function test_duplicate_lines_issue_a_single_token(): void
     {
         Notification::fake();
@@ -99,6 +135,15 @@ class InviteMembersTest extends TestCase
         $this->get(InviteMembers::getUrl())->assertForbidden();
         $this->post(InviteMembers::getUrl(), ['emails' => 'late@example.com'])->assertForbidden();
         $this->assertDatabaseCount('registration_tokens', 0);
+    }
+
+    public function test_it_tells_whether_mail_leaves_the_server_and_how_long_a_link_works(): void
+    {
+        config(['openpne.registration.token_ttl_minutes' => 2880]);
+        foreach (['log' => false, 'smtp' => true] as $mailer => $sent) {
+            config(['mail.default' => $mailer]);
+            $this->withoutVite()->get(InviteMembers::getUrl())->assertInertia(fn (AssertableInertia $page) => $page->where('mailIsSent', $sent)->where('linkHours', 48)->etc());
+        }
     }
 
     public function test_an_empty_form_is_refused(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin\Dashboard;
 
 use App\Admin\AdminApp;
+use App\Admin\AiProposals\ProposalsScreen;
 use App\Admin\Content\ContentKind;
 use App\Admin\Content\ContentScreen;
 use App\Admin\Groups\GroupListScreen;
@@ -17,6 +18,7 @@ use App\Features\Auth\RegistrationMode;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
@@ -35,6 +37,7 @@ final class Statistics
     public function toProps(): array
     {
         return array_values(array_filter([
+            self::proposals(),
             $this->memberCount(),
             $this->aiAccountCount(),
             self::thisMonth(__('New members this month'), Member::query()->whereNull('owner_member_id'), MemberListScreen::class),
@@ -43,21 +46,32 @@ final class Statistics
             self::statistic(
                 __('Active %communities% (last 30 days)'),
                 number_format(self::activeGroupCount(now()->subDays(30))),
-                __('%Topics%, events, or comments in the last 30 days'),
+                __('%Topics%, events, comments, or talk in the last 30 days'),
             ),
             $this->registrationMode(),
         ]));
     }
 
     /**
-     * Keyed on bumped_at, so a fresh comment on an old thread counts as activity and an edit does not.
+     * Topics and events by bumped_at, so a fresh comment on an old thread counts as activity and an edit does
+     * not. Talk by each group's newest message, which MySQL finds with one step into an index per group; an EXISTS
+     * or a LIMIT 1 for each group made it read every message there is.
      */
     public static function activeGroupCount(CarbonInterface $since): int
     {
         return GroupTopic::query()->where('bumped_at', '>=', $since)->distinct()->pluck('group_id')
             ->merge(GroupEvent::query()->where('bumped_at', '>=', $since)->distinct()->pluck('group_id'))
+            ->merge(GroupMessage::query()->groupBy('group_id')->havingRaw('max(created_at) >= ?', [$since])->pluck('group_id'))
             ->unique()
             ->count();
+    }
+
+    /** @return array<string, mixed>|null only while some wait: the site tells administrators of them nowhere else */
+    private static function proposals(): ?array
+    {
+        $waiting = ProposalsScreen::badge();
+
+        return $waiting === 0 ? null : self::statistic(__('Proposals by AI'), number_format($waiting), __('Waiting for an answer'), 'low', ProposalsScreen::class);
     }
 
     /** @return array<string, mixed> */

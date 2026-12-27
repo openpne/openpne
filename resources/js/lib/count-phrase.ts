@@ -14,6 +14,11 @@ export function unreadMessagesPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 unread message') : t(':count unread messages', { count });
 }
 
+/** For a talk listed beside others, whose count stops at 100: the pill says 99+ from there. */
+export function unreadTalkPhrase(t: Translate, count: number): string {
+    return count > 99 ? t(':count+ unread messages', { count: 99 }) : unreadMessagesPhrase(t, count);
+}
+
 export function newMessagesPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 new message') : t(':count new messages', { count });
 }
@@ -77,4 +82,13 @@ export function newPostsPhrase(t: Translate, count: number, more: boolean): stri
     }
 
     return count === 1 ? t('1 new post') : t(':count new posts', { count });
+}
+
+export function takingPartPhrase(t: Translate, count: number): string {
+    return count === 1 ? t('1 taking part') : t(':count taking part', { count });
+}
+
+/** How many take part in an event or a slot of it, and out of how many where it has a capacity. */
+export function headcountPhrase(t: Translate, taken: number, capacity: number | null): string {
+    return capacity === null ? takingPartPhrase(t, taken) : t(':taken of :capacity places taken', { taken, capacity });
 }

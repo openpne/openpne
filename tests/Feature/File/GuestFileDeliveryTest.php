@@ -15,7 +15,6 @@ use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\MemberImage;
 use App\Models\TimelinePost;
-use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -70,11 +69,8 @@ class GuestFileDeliveryTest extends TestCase
         $this->get($file->thumbnailUrl(120, 120, square: true))->assertStatus($readable ? 200 : 404);
     }
 
-    public function test_a_web_public_timeline_image_follows_the_sns_setting(): void
+    public function test_the_image_of_a_timeline_post_stored_as_open_is_closed_to_a_guest(): void
     {
-        // Opening file delivery to guests activates the FilePolicy timeline branch, so the branch
-        // has to honour the admin switch — otherwise turning web-public posting off still serves
-        // the bytes of every Open post.
         $post = TimelinePost::factory()->create([
             'member_id' => Member::factory()->create()->getKey(),
             'visibility' => Visibility::Open,
@@ -82,9 +78,7 @@ class GuestFileDeliveryTest extends TestCase
         $file = $this->file('timelinePost', (int) $post->getKey());
 
         $this->get($file->url())->assertNotFound();
-
-        $this->setSnsSetting(SnsSettingKey::TimelineAllowWebPublic, true);
-        $this->get($file->url())->assertOk();
+        $this->actingAs(Member::factory()->create())->get($file->url())->assertOk();
     }
 
     private function fileOwnedBy(string $owner): File

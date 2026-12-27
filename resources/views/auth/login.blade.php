@@ -13,3 +13,13 @@
         @include('partials.login-form')
     @endsection
 @endif
+
+{{-- As Modern's login screen does: what Modern kept in this tab's history for whoever was signed in here becomes unreadable. --}}
+@push('scripts')
+    <script>
+        try {
+            sessionStorage.removeItem('historyKey');
+            sessionStorage.removeItem('historyIv');
+        } catch (e) {}
+    </script>
+@endpush

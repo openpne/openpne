@@ -74,7 +74,7 @@ class AnnounceOnTimelineTest extends TestCase
         $this->assertSame(0, TimelinePost::count());
     }
 
-    public function test_an_open_diary_is_announced_to_members_while_the_timeline_cannot_be_web_public(): void
+    public function test_an_open_diary_is_announced_to_members(): void
     {
         $this->setSnsSetting(SnsSettingKey::DiaryAutoTimelinePost, true);
         $author = Member::factory()->create();
@@ -82,11 +82,6 @@ class AnnounceOnTimelineTest extends TestCase
 
         app(AnnounceOnTimeline::class)->handleDiaryPosted(new DiaryPosted($diary, $author));
         $this->assertSame(Visibility::Members, TimelinePost::sole()->visibility);
-
-        TimelinePost::query()->delete();
-        $this->setSnsSetting(SnsSettingKey::TimelineAllowWebPublic, true);
-        app(AnnounceOnTimeline::class)->handleDiaryPosted(new DiaryPosted($diary, $author));
-        $this->assertSame(Visibility::Open, TimelinePost::sole()->visibility);
     }
 
     public function test_a_topic_and_an_event_in_an_open_group_are_announced_to_members(): void

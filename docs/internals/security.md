@@ -1,5 +1,8 @@
 # Security
 
+The secrets a site holds and the algorithms in use are in [keys.md](keys.md); what is held about members,
+and for how long, in [personal-data.md](personal-data.md).
+
 ## Administrators
 
 An administrator is a member holding the role ([administrators.md](administrators.md)) and signs
@@ -95,7 +98,8 @@ member's second factors in the panel (`DisableMemberMfaByAdministrator`); and, f
 with nobody else to ask, `openpne:member:disable-mfa`, with server access as the trust boundary. The
 panel is the delegable path: member support is the administrator's job, and the command line is not
 offered to administrators. The self-service password reset removes no second factor; a
-member who lost the password too has the factors removed first, then resets it.
+member who lost the password too has the factors removed first, then resets it. Nor does
+[a reset without mail](#a-forgotten-password-without-mail).
 
 **A lost mailbox** is the command line's alone. The password reset goes to the registered address, so
 a member who can use neither it nor the password is let back in by `openpne:member:change-email`, which
@@ -444,6 +448,8 @@ change, which signs every other device out and makes each of their browsers unkn
 - **Nothing here stops a sign-in** ([`RecordKnownBrowser`](../../app/Listeners/Auth/RecordKnownBrowser.php)).
   When the record cannot be read the member is told, and when the mail cannot be handed over, or fails for good later, the browser
   is unknown again, so the next sign-in from it is told.
+- **A member no mail reaches** is told by a row in the notifications instead, which asks for the same
+  ([notifications.md](notifications.md#gating-flow)).
 - **At most ten mails a day** go to a member about new browsers, or whoever holds the password could fill
   their mailbox; a new password starts the count anew. A browser past the limit stays unknown and so still owed; the security log has every sign-in.
 - **The mails go to the address held at the time**, not the one a queue would read later, as does the one
@@ -526,6 +532,82 @@ link still goes by mail to the address given.
   member. Asking for a mail uses nothing up, so more people than the limit may be mailed, and the
   later ones are told the link is no longer valid.
 
+### Registering without an address
+
+An invite link of a second kind (`invite_links.without_email`) registers whoever opens it with a login ID
+and a password, on the page of the link itself. Members may make one where `register_without_email` is on, and wherever
+the site sends no mail ([`SiteMail::optionalForMembers()`](../../app/Support/SiteMail.php)). It is never open registration:
+an address is what the filters against mass registration rest on, so here someone inside vouches for the person.
+
+- **It lasts a day and serves one person unless the maker chooses more**, up to a limit: unlike the other kind, there is no
+  mailbox between the link and the account. A link for one names its maker and makes the two friends, as a mailed invitation does,
+  and the maker is told in the notifications who came. Making a link takes no identity check, so any change of the password ends those that wait,
+  and so does an administrator who stops the maker's login.
+- **The login ID** ([`NewLoginId`](../../app/Rules/NewLoginId.php)) holds no `@`, so that a login ID and an address are told apart by
+  what was typed. It may not be one a stored address without `@` or a live administrator invite uses. Only the member, their
+  [helpers](#a-helper) and administrators see it. The registration page does tell whether one is taken, to someone who holds a live link.
+- **The seat is taken under the capacity lock** with the live registration links counted
+  ([capacity.md](capacity.md#where-a-seat-is-taken)).
+- **An administrator invited by a login ID** (`openpne:admin:invite hanako`) gets a registration link as for an address. The
+  ID takes the address's place in `registration_tokens` and `admin_role_invites`, and no mail is sent to it.
+
+### A forgotten password without mail
+
+A member is reached by mail when they have an address and the site sends mail. The others have three ways
+to a new password ([`PasswordHelp`](../../app/Features/PasswordHelp/PasswordHelp.php)):
+
+- **Their password reset code**, 80 random bits shown once: at registration, and when they make a new one in the settings after an
+  identity check. It is stored as a hash, works once, and the reset shows the next one. It goes on working after
+  an address is added. Any other change of the password ends it, since whoever knew the old password may have made it; the settings say
+  so before the change and then lead anyone no mail reaches to a new one. [Taking back a registration](#taking-back-a-registration) ends it as well. A new code takes the place of the old and is told in the notifications.
+- **A helper**, a friend they chose before ([below](#a-helper)).
+- **A page the operator prints** with `openpne:member:password-page`, once, for 24 hours. A newer page and any change of the password
+  end it (`password_pages`). The command says whose account it is, and the history of operations keeps that it ran.
+
+All change the password through `ChangeMemberPassword`, as a [reset link](#password-reset-links) does, so every session ends, and
+all leave the second factors. An address or login ID that does not exist gets the answer a wrong code gets.
+
+The panel names the command to no administrator and has no counterpart: whoever holds the page can sign in as the member, and an
+administrator must not be able to.
+
+A member with neither a code nor a helper is asked on the home page to prepare one, and `openpne:check` counts them.
+
+### A helper
+
+A member no mail reaches can choose friends who may let them set a new password
+([`PasswordHelpers`](../../app/Features/PasswordHelp/PasswordHelpers.php), `password_helpers`). An administrator cannot, since their
+helper would hold the site too. A person who registers by a link for one person can ask its maker on the same page.
+Asking and removing take an [identity check](#member-re-authentication), and the helper has to agree. Each is
+told in the notifications what the other did. The help ends with the friendship and with a block, of which nobody is told, and
+with any change of the password that is not a helper's, since whoever knew the old password may have chosen them. It is asked for
+again when a password is set. A helper sees the login ID of the member, or the address without one.
+
+1. The person who cannot sign in gives their login ID, and their page shows six digits for 15 minutes (`password_help_requests`). A
+   name nobody has, or one without a helper, gets the same page, and nothing is stored for it. The page repeats the name, since nobody else
+   can say that it was mistyped.
+2. They read the digits to the helper, who enters them after an identity check of their own. The proof is bound to that member and those digits.
+3. With no device signed in, the new password can be set at once, on the page that showed the digits, for 24 hours. While one is, every
+   page there asks and it takes 24 hours, or "It is me" pressed there. This is asked again when the page is opened and when the password is set, as a device may have signed in since; the 24 hours then begin at that moment. "Not me, stop it" ends every request that waits. Where the session driver cannot
+   list devices, it always takes the 24 hours.
+
+A helper could do all this for themselves, so for seven days after it the ways into the account **hold**: no second factor or
+passkey added, no address change, no new code, no new or removed helper, no help given to
+others, no deletion of an AI account, no administrator's role and no withdrawal (`ReauthPurpose::admits()`, `GrantAdministrator`). The code the member had goes on
+working for those seven days and no longer, so with it they take the account back. Using the code, or the operator's page, ends the hold
+and the help. A password changed from inside ends neither the hold nor the code during it.
+
+Any change of the password stops the requests that wait, both the member's own and those they confirmed as a helper. So does an administrator
+who stops the login of either, and lifting that brings none back.
+
+What this does not cover:
+
+- Someone in a hold can still end a friendship, and the help with it, as the member does to be rid of a helper.
+- Whoever is signed in as the member on a device can press "Stop" as well. The way left is the code or the operator's page.
+- A helper who misuses it when no device is signed in is not stopped, only undone: by the code within seven days, or by the operator's page.
+- The code that goes on working may be one that somebody who knew the old password had made. The member is shown when it was made, and
+  the operator's page ends it.
+- A second factor that an intruder added before stays, as after every reset.
+
 ## Password reset links
 
 `password_reset_tokens` holds one link per address, as a hash. `ChangeMemberPassword` takes either the
@@ -572,7 +654,9 @@ wrap cost (`PasswordWrap`, lower than the default). Fortify pads every failed pa
 `auth.timebox_duration` (200 ms by default), which hides the difference wherever a default-cost
 bcrypt fits inside it; on a slower host a fast wrong-password answer still identifies a
 still-wrapped imported account, revealing that it exists and has not signed in since the upgrade.
-A slow answer stays ambiguous, and the signal disappears on the account's first sign-in.
+A slow answer stays ambiguous, and the signal disappears on the account's first sign-in. A request for
+a password reset hashes whether or not the address has an account
+([`EvenPasswordBroker`](../../app/Auth/EvenPasswordBroker.php)).
 
 ## Rate limits on member requests
 
@@ -594,8 +678,44 @@ Friend, join and admin-transfer requests to the same member, group or nominee ar
 24 hours (`OPENPNE_THROTTLE_REQUEST_REPEAT`), counted when a request is created rather than per route;
 a refusal there is not a `throttle.hit`.
 
-The MCP `send-direct-message` tool is not a route, so it counts its sends itself, in a bucket of its
-own with the `direct-message-send` per-member figure ([mcp.md](mcp.md#rate-limits)).
+The MCP tools are not routes of their own, so each counts its call itself, in the per-member limb of the screens' limiter
+([mcp.md](mcp.md#rate-limits)).
+
+## A page drawn for another member
+
+A browser holds one session and any number of tabs. A tab left open by one member still shows that
+member's screen after they sign out and another member signs in, and the browser sends the new
+session with whatever is pressed there: the CSRF check passes, as the request is the site's own, and
+what was written on the first member's screen would be stored as the second member's.
+
+So a page names the member it was drawn for in every request that changes something, and
+[`RefusePageOfAnotherMember`](../../app/Http/Middleware/RefusePageOfAnotherMember.php), on every
+`POST`, `PUT`, `PATCH` and `DELETE` of the `web` group, answers 409 when that is not the member signed
+in. Nothing is stored and nobody is signed out.
+
+- **Modern and the admin panel** take the name from the shared prop `pageMember` of the page on
+  screen, not from the document: signing out and in loads no new document, and a page taken back out
+  of the history is the one drawn then ([`lib/page-member.ts`](../../resources/js/lib/page-member.ts)).
+  It goes out as the `X-Page-Member` header in two places: a handler on Inertia's HTTP client, for
+  every visit and form, and `xsrfHeader()`, which every `fetch` that writes already calls. The 409
+  comes back as no Inertia page, so the screen stays with what was written on it and the dialog of
+  [`http-error-dialog.tsx`](../../resources/js/components/http-error-dialog.tsx) says to reload. An answer that
+  redraws the page in place for another member loads the document again, as what was typed would stay on it.
+- **A Blade page** names it in each form: `@csrf` prints a hidden `_page_member` beside the token
+  (`AppServiceProvider`), which also covers a script that sends a form's own fields. The Classic
+  layout carries `<meta name="page-member">` for the scripts that build their own request. The
+  middleware takes the field out of the input, so no action meets it. The answer is the Classic error
+  page, or JSON with the message for a script.
+- **Only a mismatch is refused.** A request that names nobody is served as it always was: a page
+  loaded before an update that brought this, a guest's page (the login form names nobody, and with
+  nobody signed in a named request is a guest's), a form the browser sends by itself from a React
+  page (the panel's entry, the member CSV, an identity check and the consent screen, each bound to the
+  sign-in by its own proof or token; the panel's logout names its member in a hidden field), a form
+  in a package's page or an administrator's HTML, `/mcp` and any other client. The name is not a
+  credential and the check is not a defence against a forged request; it keeps a member from acting
+  by accident.
+- **Reading is not refused.** A stale tab still asks for news with the new session and draws what it
+  gets; its next page is drawn for the member signed in.
 
 ## Request body length
 
@@ -611,6 +731,10 @@ pass validation, such as fields of characters JSON escapes, still go over it.
   JSON.
 - The declared `Content-Length` is checked first, then at most one byte past the limit is read, so a
   chunked body or a short declared length is measured by what arrives.
+- The names in a JSON body are counted before it is decoded, and more than `OPENPNE_MAX_BODY_KEYS` get the same 413.
+  PHP hashes names without a secret, so 65,000 chosen to collide, which fit in the length, took five
+  seconds to decode, before the route and its throttle are known and for a guest too. List items do not
+  collide and are not counted.
 - `/mcp` decodes its body whatever the type, so `RefuseLongMcpBody` holds every type there to the
   same limit, right after the per-IP throttle ([mcp.md](mcp.md#rate-limits)); a multipart body PHP
   has parsed leaves nothing to read.

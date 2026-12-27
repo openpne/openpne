@@ -7,6 +7,7 @@ use App\Auth\Reauth\ReauthPurpose;
 use App\Models\Member;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The password method of an identity check that issues a grant: a member holding a second factor
@@ -23,6 +24,11 @@ class ReauthConfirmRequest extends FormRequest
     public function authorize(): bool
     {
         $purpose = $this->purpose();
+        $why = $purpose->grantSeconds() !== null && ! $purpose->admits($this->viewer(), $this->subject()) ? $purpose->refusedBecause($this->viewer()) : null;
+        if ($why !== null) {
+            // Under whichever field the check shows.
+            throw ValidationException::withMessages(['current_password' => $why, 'code' => $why, 'recovery_code' => $why]);
+        }
         abort_unless($purpose->grantSeconds() !== null && $purpose->admits($this->viewer(), $this->subject()), 404);
 
         return true;

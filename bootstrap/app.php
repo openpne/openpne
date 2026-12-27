@@ -15,20 +15,25 @@ use App\Http\Middleware\NoStore;
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Http\Middleware\PreventRequestForgery as AppPreventRequestForgery;
 use App\Http\Middleware\RefuseOversizedIds;
+use App\Http\Middleware\RefusePageOfAnotherMember;
+use App\Http\Middleware\RefuseWritesWhileReadOnly;
 use App\Http\Middleware\RemoveCookiesFromPublicFileResponses;
 use App\Http\Middleware\ScrubMalformedInput;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TickHousekeeping;
+use App\Http\Middleware\WaitForTimesInUtc;
 use App\Models\Member;
 use App\Support\BootCaches;
 use App\Support\ClassicErrorPage;
 use App\Support\GuestLoginRedirect;
+use App\Support\ReadOnlySite;
 use App\Support\SecurityLog;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Session\Middleware\AuthenticatesSessions;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -86,6 +91,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(PrefixSessionCookie::class);
         // Outermost, so every answer carries them, one refused before a route is found included.
         $middleware->prepend(SecurityHeaders::class);
+        // Before anything that writes.
+        $middleware->append(WaitForTimesInUtc::class);
+        $middleware->append(RefuseWritesWhileReadOnly::class);
         $middleware->append(LoadAdminRealmInFull::class);
         $middleware->append(ScrubMalformedInput::class);
 
@@ -106,6 +114,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             EnsureAdministrator::class,
             RefuseOversizedIds::class,
+            RefusePageOfAnotherMember::class,
         ], replace: [
             PreventRequestForgery::class => AppPreventRequestForgery::class,
         ]);
@@ -118,11 +127,18 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // Around auth, whose redirect it changes.
         $middleware->prependToPriorityList(AuthenticatesRequests::class, LandOnDownloadPage::class);
 
+        // Before the binding, so that a write from another member's page is refused whether or not the record exists.
+        $middleware->appendToPriorityList(AuthenticatesSessions::class, RefusePageOfAnotherMember::class);
+
         // The feature gate runs after auth, so a guest at a signed-in route never learns the toggle state, and before
         // ThrottleRequests and SubstituteBindings, so a disabled unit consumes no limiter and reads no
         // bound record.
         $middleware->appendToPriorityList(AuthenticatesRequests::class, EnsureFeatureEnabled::class);
         $middleware->appendToPriorityList(EnsureFeatureEnabled::class, EnsureTimelinePostingEnabled::class);
+
+        // Around the binding, so a record that does not exist is answered with the same headers (`Vary`)
+        // as one the visitor may not see.
+        $middleware->appendToPriorityList(AuthenticatesSessions::class, HandleInertiaRequests::class);
 
         // After the session's credential check and before route-model binding, so a refused visitor
         // learns nothing of whether the bound record exists.
@@ -169,15 +185,28 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $exceptions->map(CanonicalUnavailableException::class, fn (CanonicalUnavailableException $e) => new NotFoundHttpException('', $e));
         $exceptions->map(ImageProcessorUnavailableException::class, fn (ImageProcessorUnavailableException $e) => new HttpException(503, '', $e, ['Retry-After' => '30']));
 
-        // A 405 from the router or a body over PHP's limit comes before the session, so before SetLocale.
+        // Its message names the model and the id, which would set a record that does not exist apart from
+        // one the visitor may not see.
+        $exceptions->map(ModelNotFoundException::class, fn (ModelNotFoundException $e) => new NotFoundHttpException('', $e));
+
+        // The database takes no write (a full disk, a server made read-only): what was sent is still on the page. A commit
+        // fails without a query.
+        $exceptions->map(PDOException::class, fn (PDOException $e) => ReadOnlySite::refusal($e) ?? $e);
+
+        // A 405 from the router or a body over PHP's limit comes before the session, so before SetLocale, and so does what a read-only site refuses.
         $exceptions->render(function (HttpExceptionInterface $e, Request $request): void {
-            if ($e->getStatusCode() < 500 && ! $request->hasSession()) {
+            if (! $request->hasSession() && ($e->getStatusCode() < 500 || isset($e->getHeaders()[ReadOnlySite::HEADER]))) {
                 App::setLocale(SetLocale::browserLocale($request));
             }
         });
 
         // A render callback rather than a view per status, which would apply to every realm and surface.
         $exceptions->render(fn (HttpExceptionInterface $e, Request $request) => ClassicErrorPage::render($request, $e));
+
+        // An AI client shows its model the body alone, so the wait is in it.
+        $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->is('mcp')
+            ? response()->json(['message' => 'Too many calls: this one did nothing. Wait '.($e->getHeaders()['Retry-After'] ?? 60).' seconds, then make it again; '.($e->getHeaders()['X-RateLimit-Limit'] ?? 60).' are taken in a minute.'], 429, $e->getHeaders())
+            : null);
 
         // Following the redirect to the login page would take what was written with it, so a form sent after the login
         // ended is answered with the status alone, and the page says so over the text (http-error-dialog.tsx).

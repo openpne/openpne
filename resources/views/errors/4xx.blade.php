@@ -2,9 +2,10 @@
 @extends('errors.plain')
 
 @php($tooLarge = $exception->getStatusCode() === 413)
+@php($anotherMember = $exception instanceof \App\Support\PageOfAnotherMember)
 
 @section('code', $exception->getStatusCode())
 @section('title', $tooLarge ? __('Too large to send') : __('This request could not be handled'))
 @section('message', $tooLarge
     ? __('Go back to the previous page, shorten the text or reduce the attachments, then send it again.')
-    : __('Go back to the previous page and try again.'))
+    : ($anotherMember ? $exception->getMessage() : __('Go back to the previous page and try again.')))

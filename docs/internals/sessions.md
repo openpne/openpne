@@ -105,6 +105,23 @@ characters) and as much of the error messages, leaving out a value that does not
 error bag whose name is over 100 bytes. A signed-in member's input is kept whole, since a long diary
 entry has to come back.
 
+## What is flashed for the next page
+
+The framework drops what was flashed (the errors of a refused form and its input, a status such as "Saved") at the end
+of the first request after the one that flashed it, whichever that is. A page also asks for things in the background:
+the count of unread items, a picture, the text of a preview. One of those between a form's answer and the page it
+leads to would take the errors, and the page would then show a refused save as one that went through.
+[`StartSession`](../../app/Http/Middleware/StartSession.php) therefore keeps the flash past a request that asks for
+JSON, that says it is an XHR without being an Inertia visit, or that is for a picture, a script or a frame. A fetch of
+HTML that says neither still uses it up, as it cannot be told from a page where the browser sends no Fetch Metadata.
+Over plain HTTP, where none is sent, so do a script and a frame; a picture is known there by its `Accept`.
+
+That covers a request that read the session after the flash was stored. One that read it before is harmless only while it
+changes nothing ("A request that changed nothing does not store the session", above), so a request in the background should
+leave the session's values as they are. On another driver, and with `SESSION_ENCRYPT`, every request stores the session: there such
+a request stores what it finds at its end and not what it read at its start, or a flash that the page has used up
+meanwhile would come back.
+
 ## A 404 for a new visitor
 
 A scanner asks for one missing URL after another and keeps no cookie, so each request would insert a
@@ -135,7 +152,7 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   as 0, the column's default, so adding the column signs no one out.
 - **Revoking raises it.** `SessionRevocation::revokeMember()` raises the value on the row its caller
   holds locked, which ends every session signed in before it on any driver; lifting a ban brings none
-  back. A caller that keeps the current device passes its session, which is handed the new value once
+  back. A ban leaves the password and the second factors as they are, and the panel says so where it is lifted. A caller that keeps the current device passes its session, which is handed the new value once
   the transaction commits, so a rollback leaves it unchanged. Deleting the member's `database` rows
   is housekeeping, done inside that transaction; a `session.connection` other than the caller's keeps
   its rows until they expire, since a delete there after the commit would also take a sign-in made
@@ -146,6 +163,14 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   it was requested at is the member's (`EmailChangeRequest::isLiveFor()`), so the revocation writes
   nothing for it: on InnoDB a delete there would lock gaps in the pending rows' unique index against
   other members' requests.
+- **A logout holds against a request still under way.** Such a request saves the session it read after the
+  logout dropped it, signed in, and hands the browser its cookie back. The `database` handler updates its
+  row and never inserts one, but an identity check moves the session to a new id, whose row is inserted;
+  the other drivers store it again in any case. So the guard also asks whether the login has been ended
+  (`reauth_endings`, [security.md](security.md), "Grants"): one query by key for each request of a
+  signed-in member. **Accepted:** a login from before logins carried an identifier is not asked about, and a
+  logout that arrives after a check moved the id, and before its answer reached the browser, comes with the
+  old id, finds nobody signed in and ends nothing, except on `cookie`.
 - **It ends the pushes too.** A push subscription carries the key of the sign-in it was registered
   from (`push_subscriptions.login_key`, the key the device list uses), and a revocation deletes the member's subscriptions but the
   kept login's ([notifications.md](notifications.md), "Web push").
@@ -161,6 +186,18 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   ([images.md](images.md#the-fast-path)).
 - **Accepted:** a request from the kept device already in flight when the value is raised writes its
   session back with the old value as it ends, and that device signs out too.
+
+## What the browser keeps
+
+Inertia keeps the props of each page in the browser's history, and Back draws them before the server is
+asked. Over HTTPS they are encrypted with a key the tab holds, and the login screen of either surface drops
+the key. A page that was loaded as a document comes back from the browser's cache in the same way, so the
+answer to any request that signs the member out has the browser clear that cache (`Clear-Site-Data`, HTTPS
+only too). A login ended from another device leaves no session to sign out of: the first page such a browser
+asks for is told by the image cookie it still holds (`StartSession`, which renews it with each page of a
+member), and answered the same way. One that ran
+out by lying idle has no such cookie left either, so its cached pages stay until the browser drops them. After either, Back asks the server and draws nothing of the member's. The page data in the first document is taken out
+once it is read, as a logout loads no new one. A site served over plain HTTP has neither.
 
 ## The device list
 
@@ -234,7 +271,11 @@ session's URL only for a page the visitor is on. Its check of the response is wh
 without Fetch Metadata from recording an image, a stylesheet, the manifest or a JSON poll. What it
 cannot tell apart is an HTML fragment (the Classic timeline's rows and replies): those are 2xx
 `text/html`, and stay out only because their scripts send `X-Requested-With`; a fragment endpoint
-fetched without it would be recorded for such a client.
+fetched without it would be recorded for such a client. A page the Modern menu fetches on a press is not
+recorded, since the visit may never follow, and when it does it sends nothing: the session then holds an older
+page. The `Referer` is what names the right one, so
+[`referrer-policy.ts`](../../resources/js/lib/referrer-policy.ts) lifts the login screen's `no-referrer`, which a
+client-side visit would otherwise carry into every page until a full load.
 
 It is swapped in by container binding (`AppServiceProvider`), not by replacing the class in the `web`
 group, so the middleware priority list still finds the session middleware under the framework's name.

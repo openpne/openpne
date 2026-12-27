@@ -30,9 +30,6 @@ class DiaryPostedNotification extends Notification implements FeatureNotificatio
     use Queueable;
     use RendersMailTemplate;
 
-    /** A diary deleted with its author while queued cannot be restored, and there is nothing left to announce. */
-    public bool $deleteWhenMissingModels = true;
-
     /** @param list<string> $channels */
     public function __construct(
         public readonly Diary $diary,

@@ -9,9 +9,11 @@ use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthMethods;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Features\AiAccount\AiAccountSettings;
+use App\Features\AiProposals\ProposalLeave;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Models\Member;
 use App\Models\OAuthConsentRequest;
+use App\Support\Feature;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -116,8 +118,13 @@ final class ConsentPage
             'choice' => [
                 'actor' => is_string($actor = $request->old('actor')) ? $actor : null,
                 'name' => is_string($name = $request->old('name')) ? $name : '',
-                'readOnly' => (bool) $request->old('read_only'),
+                'readOnly' => $request->old('read_only') === '1',
+                'messages' => $request->old('messages') === '1',
+                'settingsOnly' => $request->old('settings_only') === '1',
             ],
+            // An offer, not a gate: anyone may connect an AI for less than it could have.
+            'offersSettingsOnly' => $viewer->isAdministrator() || $accounts->contains(static fn (Member $account): bool => $account->mayPropose(ProposalLeave::Settings)),
+            'offersMessages' => Feature::DirectMessage->enabled(),
             // A plain form, not an Inertia visit: the approval answers with a redirect to the client,
             // which an XHR could not follow.
             'csrfToken' => csrf_token(),

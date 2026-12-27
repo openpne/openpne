@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Mcp;
 
+use App\Features\AiProposals\ProposalLeave;
 use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\Concerns\AnswersWithImages;
 use App\Mcp\Tools\McpTool;
 use App\Support\Feature;
+use App\Support\MemberBudget;
 use App\Support\ThrottleDefaults;
 use Illuminate\JsonSchema\JsonSchema;
 use LogicException;
@@ -22,7 +24,7 @@ final class ToolReference
 
     public const COMMAND = 'php artisan openpne:mcp:tool-reference';
 
-    private const KNOWN_KEYWORDS = ['type', 'properties', 'required', 'items', 'anyOf', 'enum', 'description', 'default', 'minimum', 'maximum', 'maxLength'];
+    private const KNOWN_KEYWORDS = ['type', 'properties', 'required', 'items', 'anyOf', 'enum', 'description', 'default', 'minimum', 'maximum', 'maxLength', 'minItems', 'maxItems'];
 
     public function render(): string
     {
@@ -37,8 +39,11 @@ final class ToolReference
             '',
             '## Access',
             '',
-            '- Every call needs a token with the `'.McpAbilities::READ.'` ability. A tool that writes also needs `'.McpAbilities::WRITE.'`, and refuses a token without it before reading any argument.',
-            '- The whole endpoint is behind the `'.Feature::Mcp->value.'` feature switch. A tool is offered only while every switch listed for it is on as well.',
+            '- Every call needs a token with the `'.McpAbilities::READ.'` ability, or one for the settings alone (below). A tool that writes also needs `'.McpAbilities::WRITE.'`, and refuses a token without it before reading any argument, unless the next line has it left out.',
+            '- A tool that lists `'.McpAbilities::MEMBER.'` is offered only to a token that carries it, and one of them that writes only to a token that carries `'.McpAbilities::WRITE.'` too. Every token and connection made since this version has that ability, but for those for the settings alone; an older one goes on with the tools it had, and gains the others by being made again.',
+            '- A tool that lists `'.McpAbilities::MESSAGES.'` is left out for a connection whose person did not let it use their direct messages. An AI account has its own, and so does a token without `'.McpAbilities::MEMBER.'`, which is from before that choice.',
+            '- A token for the settings alone carries `'.McpAbilities::SETTINGS.'` in place of `'.McpAbilities::READ.'`, and is offered only the tools that list it. They answer once an administrator lets the AI account propose changes of the settings.',
+            '- The whole endpoint is behind the `'.Feature::Mcp->value.'` feature switch. A tool is offered only while every switch listed for it is on as well, or one of them where it says "any of".',
             '- Objects in an answer may gain keys in later versions.',
             '',
             '## Rate limits',
@@ -46,8 +51,9 @@ final class ToolReference
             'These are the defaults; a site can change each one.',
             '',
             '- '.ThrottleDefaults::MCP.' HTTP requests to `/mcp` a minute per token, counting `initialize`, `tools/list` and notifications as well as tool calls (`OPENPNE_THROTTLE_MCP`).',
-            '- '.ThrottleDefaults::MCP_IP.' HTTP requests to `/mcp` a minute per IP address, counted before the token is read and shared by everyone calling from that address, such as every user of a hosted client (`OPENPNE_THROTTLE_MCP_IP`).',
-            '- `send-direct-message` also allows '.ThrottleDefaults::DIRECT_MESSAGE.' calls a minute per member, counting from the ability check on, so a call refused for its arguments or recipient counts too: the same setting as direct messages on the web (`OPENPNE_THROTTLE_DIRECT_MESSAGE`), counted separately from them.',
+            '- '.ThrottleDefaults::MCP_IP.' HTTP requests to `/mcp` a minute per IP address that are refused before the limit per token counts them: without a valid token or its `mcp:read` or `mcp:settings`, with a body too long, or while the endpoint is switched off. Other requests do not count here, but once an address has spent these, all its requests are refused until the minute is over (`OPENPNE_THROTTLE_MCP_IP`).',
+            ...array_map(self::budget(...), MemberBudget::cases()),
+            '- A call of a tool that writes counts too when it is refused for its arguments or for what it names.',
             '',
             '## Tools',
             '',
@@ -61,8 +67,20 @@ final class ToolReference
 
         foreach ($tools as $name => $tool) {
             array_push($lines, '', '## `'.$name.'`', '', '**'.$tool->title().'**', '', $tool->description(), '');
-            $lines[] = '- Abilities: `'.McpAbilities::READ.'`'.($tool->writes() ? ', `'.McpAbilities::WRITE.'`' : '');
+            $lines[] = '- Abilities: `'.McpAbilities::READ.'`'.($tool->writes() ? ', `'.McpAbilities::WRITE.'`' : '').($tool->asMember() ? ', `'.McpAbilities::MEMBER.'`' : '').($tool->readsMessages() ? ', `'.McpAbilities::MESSAGES.'`' : '')
+                .($tool->withSettingsOnly() ? '; or `'.McpAbilities::SETTINGS.'`'.($tool->writes() ? ', `'.McpAbilities::WRITE.'`' : '').' alone' : '');
             $lines[] = '- Feature switches: '.($this->switches($tool) ?: 'none beyond `'.Feature::Mcp->value.'`');
+
+            if ($tool->onlyAsThePerson()) {
+                $lines[] = '- Offered only to a token that speaks for a person, not to an AI account\'s';
+            }
+
+            if ($tool->leaves() !== []) {
+                $lines[] = '- Offered only to an AI account that an administrator lets propose '.implode(' or ', array_map(static fn (ProposalLeave $about): string => match ($about) {
+                    ProposalLeave::Posts => 'about posts and members',
+                    ProposalLeave::Settings => 'changes of the settings',
+                }, $tool->leaves()));
+            }
 
             $hints = array_diff_key($tool->annotations(), ['title' => true]);
             ksort($hints);
@@ -73,6 +91,7 @@ final class ToolReference
 
             array_push($lines, '', '### Arguments', '');
             $input = JsonSchema::object($tool->referenceSchema(...))->toArray();
+            $input['properties'] = [...$input['properties'] ?? [], ...$tool->sharedArguments()];
             array_push($lines, ...(isset($input['properties']) && $input['properties'] !== [] ? $this->fields($input, true, 0) : ['None.']));
 
             array_push($lines, '', '### Answer', '');
@@ -97,6 +116,17 @@ final class ToolReference
         }
 
         return implode("\n", $lines)."\n";
+    }
+
+    private static function budget(MemberBudget $budget): string
+    {
+        $names = array_values(array_map(
+            fn (string $class): string => '`'.app($class)->name().'`',
+            array_filter(OpenPneServer::TOOLS, fn (string $class): bool => in_array($budget, app($class)->budgets(), true)),
+        ));
+        sort($names);
+
+        return '- '.$budget->default().' calls a minute per member, whichever token they come by and together with what the member does on the site\'s own screens (`'.$budget->envName().'`): '.implode(', ', $names).'.';
     }
 
     /** @return array<string, McpTool> */
@@ -133,7 +163,11 @@ final class ToolReference
         $units = array_keys($units);
         sort($units);
 
-        return implode(', ', array_map(fn (string $unit): string => '`'.$unit.'`', $units));
+        $any = array_map(fn (Feature $feature): string => $feature->value, $tool->anyOfFeatures());
+        sort($any);
+        $quoted = fn (array $names): string => implode(', ', array_map(fn (string $unit): string => '`'.$unit.'`', $names));
+
+        return implode('; ', array_filter([$quoted($units), $any === [] ? '' : 'any of '.$quoted($any)]));
     }
 
     /**
@@ -170,6 +204,8 @@ final class ToolReference
             array_key_exists('default', $schema) ? 'default `'.$this->json($schema['default']).'`' : null,
             isset($schema['minimum']) ? 'at least '.$schema['minimum'] : null,
             isset($schema['maximum']) ? 'at most '.$schema['maximum'] : null,
+            isset($schema['minItems']) ? 'at least '.$schema['minItems'].' of them' : null,
+            isset($schema['maxItems']) ? 'at most '.$schema['maxItems'].' of them' : null,
             isset($schema['maxLength']) ? 'at most '.$schema['maxLength'].' characters' : null,
         ]));
 

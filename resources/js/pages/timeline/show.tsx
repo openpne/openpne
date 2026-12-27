@@ -19,6 +19,7 @@ import { useRowSheet } from '@/components/row/use-row-sheet';
 import { useRowActionsHint } from '@/lib/use-row-actions-hint';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { Button } from '@/components/ui/button';
+import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
 import { Field } from '@/components/ui/field';
 import { LoadBothWays } from '@/components/load-older';
 import { List, Panel } from '@/components/ui/surface';
@@ -30,6 +31,8 @@ import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
 import { toPayload, type DraftMention } from '@/lib/mention-draft';
+import type { OfferedStickers } from '@/lib/stickers/layout';
+import { useCommentStickers } from '@/lib/stickers/use-comment-stickers';
 import type { PageProps } from '@/types';
 import { BodyCounter, overBodyLimit } from './body-counter';
 import { useDeleteTimelinePost } from './post-card';
@@ -48,8 +51,9 @@ interface ShowProps extends PageProps {
     replies: { data: TimelinePostEntry[] };
     /** The reply the address asked for, which may be gone. */
     landedOn: number | null;
-    viewerId: number;
     canPost: boolean;
+    /** What a reply may be sent as; null while the site has stickers switched off, and while replies are not taken. */
+    stickers: OfferedStickers | null;
     reactionVocabulary: ReactionOption[];
     /** Fresh on every server render, so a reply posted or deleted resets what a write was answered with. */
     renderGeneration: string;
@@ -57,7 +61,7 @@ interface ShowProps extends PageProps {
 
 export default function TimelineShow() {
     const t = useT();
-    const { post, replies: thread, landedOn, viewerId, canPost, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { post, replies: thread, landedOn, canPost, stickers: offeredStickers, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const { scrollProps } = usePage();
     const replies = thread.data;
     const rows = useRef<HTMLUListElement>(null);
@@ -66,7 +70,7 @@ export default function TimelineShow() {
     useReadingPlace(rows, post.id, replies, landedOn, renderGeneration);
     // A window whose replies are all gone still has a way on.
     const drawsReplies = replies.length > 0 || Boolean(scrollProps?.replies?.previousPage) || Boolean(scrollProps?.replies?.nextPage);
-    const remove = useDeleteTimelinePost(viewerId);
+    const remove = useDeleteTimelinePost();
     const { edit, dialog: editDialog } = useEditTimelinePost();
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
@@ -81,24 +85,42 @@ export default function TimelineShow() {
     const form = useForm({ body: '', mentions: [] as DraftMention[], poll: null as PollDraft | null });
     useUnsavedGuard(form.isDirty);
 
+    const sent = () => {
+        focusAfterSend(document.getElementById('reply_body'));
+        toOwnReply();
+    };
+    const replyUrl = `/timeline/${post.id}/reply`;
+    const stickers = useCommentStickers(offeredStickers, {
+        url: replyUrl,
+        body: form.data.body,
+        extra: (fromField) => (fromField ? { mentions: toPayload(form.data.mentions, form.data.body) } : {}),
+        replace: true,
+        onSent: (fromField) => {
+            if (fromField) {
+                form.reset('body', 'mentions');
+            }
+            sent();
+        },
+    });
+    const sending = form.processing || (stickers?.sending ?? false);
+
     const submitReply = (e: FormEvent) => {
         e.preventDefault();
         // See timeline/new.tsx: the draft is UTF-16 offsets, the request is code-point ranges.
         form.transform((data) => ({ ...data, mentions: toPayload(data.mentions, data.body) }));
-        form.post(`/timeline/${post.id}/reply`, {
+        form.post(replyUrl, {
             // The address may name the reply that was being read; it is the same page, and no step for Back.
             replace: true,
             preserveScroll: true,
             onSuccess: () => {
                 form.reset('body', 'mentions', 'poll');
-                focusAfterSend(document.getElementById('reply_body'));
-                toOwnReply();
+                sent();
             },
         });
     };
 
     return (
-        <PostHere value={canPost && !form.processing ? postComment(`/timeline/${post.id}/reply`) : null}>
+        <PostHere value={canPost && !sending ? postComment(replyUrl) : null}>
             <Head title={headTitle} />
             <Heading variant="page">{t('Post detail')}</Heading>
 
@@ -167,11 +189,13 @@ export default function TimelineShow() {
                             onMentionsChange={(mentions) => form.setData('mentions', mentions)}
                         />
                     </Field>
-                    <CommentTools poll={form.data.poll} onPoll={(poll) => form.setData('poll', poll)} errors={form.errors}>
+                    <CommentTools poll={form.data.poll} onPoll={(poll) => form.setData('poll', poll)} errors={form.errors} stickers={stickers} held={form.processing}>
                         <BodyCounter id={counterId} body={form.data.body} />
-                        <Button type="submit" loading={form.processing} disabled={(form.data.poll === null && form.data.body.trim() === '') || overBodyLimit(form.data.body)}>
-                            {t('Reply')}
-                        </Button>
+                        <SubmitKeyTip>
+                            <Button type="submit" loading={form.processing} disabled={stickers?.sending || (form.data.poll === null && form.data.body.trim() === '') || overBodyLimit(form.data.body)}>
+                                {t('Reply')}
+                            </Button>
+                        </SubmitKeyTip>
                     </CommentTools>
                 </form>
             </Panel>

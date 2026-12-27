@@ -18,8 +18,10 @@ use App\Features\DirectMessage\Serializers\DirectMessageSerializer;
 use App\Features\Stickers\PictureSticker;
 use App\Features\Stickers\WordSticker;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\DirectMessage\DeleteConversationRequest;
 use App\Http\Requests\DirectMessage\MarkConversationReadRequest;
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
+use App\Live\LiveHub;
 use App\Models\DirectMessage;
 use App\Models\Member;
 use Illuminate\Http\JsonResponse;
@@ -120,14 +122,14 @@ class ConversationController extends Controller
     }
 
     /** An empty conversation is not a 404: the member asked for it to be gone, and it is. */
-    public function delete(Member $member, DeleteConversation $action): RedirectResponse
+    public function delete(DeleteConversationRequest $request, Member $member, DeleteConversation $action): RedirectResponse
     {
-        return $this->deleteConversation($this->counterpart($member), $action);
+        return $this->deleteConversation($request, $this->counterpart($member), $action);
     }
 
-    public function deleteWithdrawn(DeleteConversation $action): RedirectResponse
+    public function deleteWithdrawn(DeleteConversationRequest $request, DeleteConversation $action): RedirectResponse
     {
-        return $this->deleteConversation(null, $action);
+        return $this->deleteConversation($request, null, $action);
     }
 
     /**
@@ -174,14 +176,28 @@ class ConversationController extends Controller
             // Independent of the slice `?m=` opened: a link names a message, the boundary names what
             // has not been read.
             'unreadSnapshot' => ConversationMessageSerializer::unreadSnapshot($unread($viewer, $counterpart)),
+            'live' => $this->live($viewer, $counterpart),
         ]);
     }
 
-    private function deleteConversation(?Member $counterpart, DeleteConversation $action): RedirectResponse
+    private function deleteConversation(DeleteConversationRequest $request, ?Member $counterpart, DeleteConversation $action): RedirectResponse
     {
-        $action($this->viewer(), $counterpart);
+        $viewer = $this->viewer();
+        $shown = $request->validated('messageId');
 
-        return redirect()->route('message.chat.index')->with('status', __('Deleted the conversation.'));
+        // A screen that held no message deletes none: what has come since was not on it.
+        if ($shown !== null) {
+            // Not looked up inside the conversation: the id is read as a position, and its row may have
+            // left the member's side since the screen was drawn (trashed in the mailbox, or deleted from
+            // another tab).
+            $action($viewer, $counterpart, ConversationCursor::of(DirectMessage::query()->findOrFail((int) $shown, ['id', 'created_at'])));
+        }
+
+        $left = ConversationScope::apply(DirectMessage::query(), $viewer, $counterpart)->exists();
+
+        return redirect()->route('message.chat.index')->with('status', $left
+            ? __('Deleted the conversation up to the last message on your screen. Newer messages are still there.')
+            : __('Deleted the conversation.'));
     }
 
     private function markRead(MarkConversationReadRequest $request, ?Member $counterpart, MarkConversationRead $action, DirectMessageNotificationRows $feedRows): Response
@@ -214,7 +230,16 @@ class ConversationController extends Controller
             default => $query->latest($viewer, $counterpart),
         };
 
-        return response()->json(ConversationMessageSerializer::page($page, $viewer));
+        return response()->json([
+            ...ConversationMessageSerializer::page($page, $viewer),
+            ...($request->boolean('live') ? ['live' => $this->live($viewer, $counterpart)] : []),
+        ]);
+    }
+
+    /** @return array{topic: string, token: string, seconds: int}|null null for the withdrawn too, who write nothing more */
+    private function live(Member $viewer, ?Member $counterpart): ?array
+    {
+        return $counterpart === null ? null : LiveHub::ticket(LiveHub::conversation((int) $viewer->getKey(), (int) $counterpart->getKey()), $viewer);
     }
 
     /**

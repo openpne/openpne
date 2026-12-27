@@ -54,6 +54,20 @@ final readonly class TimesToUtc
         StoredTime::inZone($times->zone());
     }
 
+    /**
+     * Whether a request may write. Asked of the database each time: a file that remembered the answer
+     * would outlive the database it was true of. A database that cannot answer, one not installed yet
+     * included, has no times to keep here.
+     */
+    public static function movedForRequests(): bool
+    {
+        try {
+            return new self(DB::connection(), [])->isMoved();
+        } catch (Throwable) {
+            return true;
+        }
+    }
+
     /** The zone the site has written its times in so far: its own, unless the operator names another. */
     public static function readAs(): string
     {
@@ -173,8 +187,13 @@ final readonly class TimesToUtc
 
     private function conversion(): StoredTimeConversion
     {
-        return new StoredTimeConversion($this->db, new DateTimeZone($this->zone()), function (string $table, int $rows): void {
-            $this->say("{$table}: ".number_format($rows).' rows');
+        // A new site has only the rows its migrations put in: nothing to tell whoever installs it.
+        $tells = $this->hasMembers();
+
+        return new StoredTimeConversion($this->db, new DateTimeZone($this->zone()), function (string $table, int $rows) use ($tells): void {
+            if ($tells) {
+                $this->say("{$table}: ".number_format($rows).' rows');
+            }
         });
     }
 

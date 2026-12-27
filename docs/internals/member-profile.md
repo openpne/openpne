@@ -31,7 +31,10 @@ freshly edited data read back differently:
 | custom date | the composed `Y-m-d` string in `value` |
 
 Every type but checkbox expects one row per member and field: `ProfileFieldValue` joins the rows and
-reads the first one's visibility.
+reads the first one's visibility. Rows brought from OpenPNE 3 can be more than one until the member
+saves the field, so every reader takes the audience from the first by id. An age, and the birthday in
+the birthday box and in today's birthdays, come from that row alone; a search looks at every row's
+value. A query asks through [`FieldRows`](../../app/Features/Profile/Queries/FieldRows.php).
 
 A member who saves an `is_edit_public_flag` field empty from the profile editor or registration
 keeps one row with no value (no option, `value` and `value_datetime` null) that carries only the
@@ -41,7 +44,9 @@ upgrade moves a checkbox root with no choice on such a field as such a row; an e
 root it moves keeps `value` `''`. Deleting a custom option
 ([`DeleteProfileOption`](../../app/Features/Profile/Actions/DeleteProfileOption.php)) leaves such a
 row on such a field where the option was a member's only choice there and its row carries a
-visibility; OpenPNE 3's foreign key cascade dropped a select or radio row with its public_flag.
+visibility, or where it was the first of several rows whose visibilities differ (the editor then offers
+the next row's choice); OpenPNE 3's foreign key cascade dropped a select or radio row with its
+public_flag.
 
 OpenPNE 3.8.14 and later clear a birthday by emptying `value` and keeping the old datetime; the
 upgrade drops that datetime, so every reader of `value_datetime` sees only a birthday the member left
@@ -96,7 +101,8 @@ gates the file, not which listed size a viewer asks for.
 A screen that names a member beside what they wrote, sent or joined marks an AI account there. Modern
 draws `AiChip` beside the name and a tag on the face, from the `isAi` the serializers carry; Classic
 puts `<x-classic.ai-mark>` right after the name, which prints nothing for a human so that OpenPNE 3's
-markup is unchanged. A sentence that takes the name as a string uses
+markup is unchanged. The types ask for `isAi` on Modern, and `ClassicAiMarkTest` finds a name without the mark in the
+views. A sentence that takes the name as a string uses
 [`MemberDisplayName`](../../app/Features/Member/MemberDisplayName.php).
 
 An AI account takes no friend requests: nothing signs in as it to answer one. Its profile offers no
@@ -111,10 +117,10 @@ knows whose AI it is: under the name on Modern, as the row after the nickname in
 box, and as `owner` in the MCP `read-member-profile` tool.
 [`OwnerDisclosure`](../../app/Features/AiAccount/OwnerDisclosure.php) answers it for all of them.
 
-- **A block changes nothing.** A viewer the owner has blocked still reads the name, as they read it
-  on what the owner writes in someone else's space, and the link answers 404 like every page about
-  the owner ([feature-modules.md](feature-modules.md#authorization-and-visibility)). A name left out
-  for that viewer would tell them of the block.
+- **A block hides no name.** A viewer the owner has blocked never reaches the question: the owner's
+  block closes the AI account's page as it closes the owner's
+  ([feature-modules.md](feature-modules.md#authorization-and-visibility)). A viewer who has blocked
+  the owner opens the page and reads the name like anyone.
 - **A suspended owner, or one whose withdrawal has started, is still named**: they are a member until
   the row is deleted, and their AI accounts are deleted before it.
 - **A guest** is told the owner only where the owner's own page is open to guests.
@@ -151,6 +157,25 @@ they cannot drift. Each caller passes its own field set, edit `is_disp_config` a
 `is_disp_regist` ([`CreateNewMember`](../../app/Actions/Fortify/CreateNewMember.php)), and only that
 set is saved. Registration offers the same per-value visibility selector as edit, as OpenPNE 3's
 `MemberProfileForm` built both from one widget builder.
+
+## Edits by an administrator
+
+Off until a site turns on `SnsSettingKey::AdministratorsEditMembers` in the member privacy settings. Administrators then change
+the nickname and every profile item from the member list, one member at a time or one item to the same value for several
+([`EditMemberByAdministrator`](../../app/Features/Profile/Actions/EditMemberByAdministrator.php)). What holds:
+
+- **Never the email address, the login ID or the password.** An address or a password would let an administrator into any account
+  ([security.md](security.md), "Lockout recovery").
+- **The member knows.** The forms for editing a profile and for registering say that administrators can change what is entered,
+  and each edit writes a feed row in its own transaction, so none stands untold. The row names the items and no administrator, is
+  no kind of the catalog, so nothing turns it off, and is never mailed. For an AI account its owner gets it.
+- **The audience of a value is the member's.** An edit writes back the stored one, null included. The administrator is shown it.
+  While the site fixes the audience of an item, the choice made before stays stored, on the member's own save too.
+- **Only what was changed in the form is sent and saved**, so a page left open does not undo what the member has changed since.
+- **The member may change it back.** Nothing locks a value.
+- **A unique item and the nickname are for one member at a time.**
+
+The operation history keeps the names of the items and never what they held. AI has no tool for this and may not propose the setting.
 
 ## Member search
 

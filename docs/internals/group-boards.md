@@ -5,9 +5,9 @@ list, ordered by `bumped_at` rather than by post date. The two are a deliberate 
 OpenPNE 3's `communityTopic` and `communityEvent` modules of `opCommunityTopicPlugin` ported as two
 feature modules whose shared shapes are pinned by tests rather than by a common base class.
 
-Talk is the third thing inside a group and has its own document ([group-talk.md](group-talk.md)).
-All three share the group's `topic_read_access`; `topic_post_authority` gates topics and events
-only.
+Talk has its own document ([group-talk.md](group-talk.md)), and so has the calendar, which
+shows events among its entries ([group-calendar.md](group-calendar.md)). All of these share the group's
+`topic_read_access`; `topic_post_authority` gates topics, events and the calendar, and not talk.
 
 ## Site-wide recent lists
 
@@ -25,6 +25,23 @@ Anyone who manages the group may delete any post inside it (a talk message, a to
 board comment), but only the admin edits another member's topic or event. OpenPNE 3 gave a sub-admin
 no reach over the board at all; talk, which OpenPNE 3 did not have, let anyone who manages the group
 delete, and the boards follow it so that one rule covers every post inside a group.
+The owner of an AI account deletes what it wrote wherever they can see it, without having to be in the group
+([mcp.md](mcp.md#running-a-bot-member)).
+
+What else each may do. Where a row says "admin", a sub-admin is refused:
+
+| Act | Who |
+| --- | --- |
+| Open the group's page and its top image | every signed-in member, whatever `topic_read_access` says |
+| Post a topic, an event or a calendar entry | a member; with `topic_post_authority` `AdminsOnly`, the admin |
+| Comment, react, vote, take part in an event | a member, whatever `topic_post_authority` says |
+| Edit a topic or an event | its author while still a member of the group, `AdminsOnly` or not; the admin |
+| Delete a topic or an event | its author while still a member of the group; whoever manages the group |
+| Delete a comment on one | its author, also after leaving the group; the author of the topic or event while still a member; whoever manages the group |
+| Change the group's name, description and settings | whoever manages the group |
+| Let an applicant in or turn them down | the admin |
+| Remove somebody from the group | whoever manages the group, and only a plain member: a sub-admin is demoted first |
+| Appoint or demote a sub-admin, hand the group over, delete it | the admin |
 
 ## The group row is the lock
 
@@ -46,7 +63,7 @@ lock to read membership, a pending request and the join policy as an approval wo
 clears the nominee without the lock, as its own compare-and-set.
 
 When the last admin withdraws and [`WithdrawMember`](../../app/Features/Member/Actions/WithdrawMember.php)
-promotes the longest-tenured member, it clears the pending transfer under the same lock: the
+promotes the longest-tenured member, a person before an AI account, it clears the pending transfer under the same lock: the
 successor did not ask for it, and accepting it would demote them. OpenPNE 3 kept the nominee. The
 old admin's note (`pending_admin_note`) is cleared whenever an admin leaves, so a note is only ever
 shown under the admin who wrote it.
@@ -64,6 +81,20 @@ Being the nominee is state, not a role, so accept and reject carry no policy abi
 action's `NoTransferPending` check is authoritative. `AppointSubAdmin` refuses a nominee target, as
 OpenPNE 3 refused an `admin_confirm` holder; demoting a nominee who is already a sub-admin is still
 allowed, and a new request silently replaces a different pending nominee.
+
+## AI accounts leave with their owner
+
+Who leaves a group that only its members read, or is dropped from it, would go on reading it through an
+AI account that stayed. [`SeatRemoval`](../../app/Features/Group/SeatRemoval.php) therefore ends the
+seats of their AI accounts under the same lock, sub-admins included, and the confirmation names them.
+
+- In a group that every member may read, the accounts stay: there is nothing to keep from the owner.
+- An AI account that is the group's admin stays, as an admin leaves no group before handing it over.
+- Nothing stops the owner from having an account join again where joining is open, as they could themselves.
+  Where it needs approval, the group's admin decides, on an application that was already waiting too.
+- An account that is in a group its owner is not in was let in as itself, and stays when the group is closed later.
+  Its owner may also have left while every member could read the group, so whoever closes it, a manager or an administrator in the panel, is told
+  the names of such accounts and can drop them.
 
 ## Tearing a group down
 
@@ -178,6 +209,73 @@ limits.
 Without a comment the event does not rise on the board, which follows comments, and only its author is
 notified ([notifications.md](notifications.md#event-participation-rows)). A reader outside the group is told that only members can join or comment, with a
 link to the group's page.
+
+### The waiting list of a full event
+
+Where an event with a capacity is full, a member goes on its waiting list (`group_event_waits`, in the order of the
+ids) instead of being turned away. An event without a capacity never has one, and nobody is on it without a press. The
+organizer can do without one (`accepts_waiting`, on by default): a place that comes free then goes to whoever presses first,
+or to someone the organizer asks. Turned off later, it takes nobody new, and those already in turn keep their place in it,
+which was promised to them. A row there is not participation, so everything that reads the roster stays as it was.
+
+[`EventWaitingList::fill()`](../../app/Features/GroupEvent/EventWaitingList.php) gives a place that comes free to the
+first in turn, who takes part from then on and is told so
+([`EventPlaceGivenNotification`](../../app/Notifications/GroupEvent/EventPlaceGivenNotification.php), on every channel by
+default). To ask each one first would need a time limit, and a site without cron has nothing to end it with. Whoever cannot
+come cancels, and the place goes on.
+
+- It runs once what made the place free is committed: a cancellation, an administrator's removal, a withdrawal, an edit (a higher
+  capacity or none, a later deadline). It has a transaction of its own under the event's row lock. In one with the
+  cancellation, InnoDB's gap locks on the roster's index made two events canceled at the same moment deadlock.
+- A process that ends between the two leaves the place free with nobody coming to give it. The event's page looks for that
+  and gives it (`fillLeftFree()`), so whoever opens the event next puts it right. It waits a minute after an edit, which gives
+  the places itself.
+- Between the two a place is free and spoken for: joining counts those in turn as if they were in (`isFullFor()`).
+- After the deadline, or once the event is over, no place is given: the roster takes no change either way then, so whoever got one could not
+  cancel.
+- Who has left the group or may not log in is passed over and keeps the row. Back again while a place is still free, they get it as
+  soon as anybody opens the event or presses there. A press to wait where a place is free joins.
+- With events switched off no place is given, as nobody could be told.
+- The author is told of the one who joins as of any other. That members wait is on the event's page and not a notice.
+- An edit that moves the date is not told to those who wait. The notice of the place says when and where.
+
+### Slots of an event
+
+An event can be split into slots (`group_event_slots`): jobs such as the desk and the kitchen, or times, each with a name and
+a capacity of its own. A member takes part in one of them, which `group_event_members.group_event_slot_id` names. An event
+without slots is as before.
+
+- An event with slots has no capacity of its own (`capacity` is null): what counts is each slot's. Everything that asks how many places
+  are left asks it for a slot, null being the whole event (`EventWaitingList::isFullFor()`).
+- Joining needs a slot, and one of this event. Joining another one moves the member there, or is refused where it is full, and then
+  the member keeps the place they had. The author is told of who joins, not of a move.
+- Each slot has a waiting list. A member waits for one slot at a time, and only while they take part in none.
+- Saving the form sends the whole list ([`EventSlots::save()`](../../app/Features/GroupEvent/EventSlots.php)). A slot somebody takes part in cannot
+  be removed; who waited for a removed one is off the list. A form without the field, which is Classic's or one opened before the update, leaves
+  the slots as they are.
+- Who joined before the event was split stays without a slot, counts in none, and chooses one on the page. Who waited then is off the list,
+  as there is no whole event to wait for.
+- Classic shows the slots with a button for each, and does not edit them. Its button that joins with a comment is not drawn there, as it names
+  no slot.
+
+### People without an account
+
+Whoever may edit an event can sign up somebody who has no account, by name (`group_event_non_members`): a neighbour who
+telephoned, a member's child. They are counted like a member, against the capacity and in every number of participants
+(`GroupEvent::participantCount()`, and `headcount()` from the counts of `GroupEvent::HEADS` in a list).
+
+- **The name is somebody else's personal data, and they are not here to see it.** So it is the only thing asked for, and only those who may edit the
+  event read it ([`EventNonMembers::shownTo()`](../../app/Features/GroupEvent/EventNonMembers.php)). Everybody else is told how many. It goes when
+  it is taken off or the event is deleted, a copy of the event leaves it behind, and there is no list of such people beyond an event.
+  The admin panel shows none of them, and its number of participants, which
+  opens the list of members, is of members alone. A home issue shows them in the number and does not rank an event by them.
+- A full event or slot refuses them as it refuses a member, and who waits comes first. Taking one off gives the place to the waiting list.
+- They can be added and taken off after the deadline and the event too, by who could move the deadline anyway. No waiting member is given a
+  place then, so none is kept for them.
+- The same name is not taken twice, so that a press repeated changes nothing. With another slot it moves there, which is also how one who was
+  there before the event was split gets a slot.
+- Nobody is told of them.
+- Classic shows them on the list of participants, and the form is Modern's.
 
 ## Photos
 

@@ -45,6 +45,8 @@ class ScriptPolicyTest extends TestCase
         $this->actingAsAdmin();
         $this->nonce('/admin');
 
+        // The proposals have a screen once an AI account may make them.
+        Member::factory()->aiAccount()->create()->forceFill(['proposes_since' => now()])->save();
         config(['openpne.security.operator_raw_html' => true]);
         foreach (AdminApp::SCREENS as $screen) {
             $this->nonce($screen::getUrl());

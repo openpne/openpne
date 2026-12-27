@@ -144,7 +144,7 @@ class MemberDevicesTest extends TestCase
         $lost = $this->signIn($member, self::IPHONE);
         $kept = $this->signIn($member);
         $login = json_decode(base64_decode(DB::table('sessions')->where('id', $this->sessionId($lost))->value('payload')), true)[$this->guard()->loginKeyName()];
-        $grant = ReauthGrant::create(['id' => 'g', 'member_id' => $member->getKey(), 'purpose' => 'withdrawal', 'factors' => 'f', 'login_key' => ReauthLogin::digest($login), 'expires_at' => time() + 60]);
+        $grant = ReauthGrant::create(['id' => 'g', 'member_id' => $member->getKey(), 'purpose' => 'withdrawal', 'factors' => 'f', 'login_key' => ReauthLogin::digest($login), 'expires_at' => now()->getTimestamp() + 60]);
 
         $this->send($here, 'POST', '/member/config/devices/'.ReauthLogin::digest($login).'/delete')
             ->assertRedirect('/member/config/devices')->assertSessionHas('status', __('The device has been logged out.'));

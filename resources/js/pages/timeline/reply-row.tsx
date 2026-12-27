@@ -1,6 +1,8 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { EditedMark } from '@/components/edited-mark';
+import { AiChip } from '@/components/ai-chip';
+import { speakerName } from '@/components/speaker-name';
 import { EntityText } from '@/components/entity-text';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
@@ -8,6 +10,7 @@ import { Polls } from '@/components/polls/poll';
 import { ICON_BUTTON, ReactionAdd, RowReactionChips, type RowReactions } from '@/components/reactions/reaction-bar';
 import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
 import { rowSheetOpens } from '@/components/row/row-sheet';
+import { isSticker, SentSticker } from '@/components/stickers/sent-sticker';
 import { Timestamp } from '@/components/timestamp';
 import { yieldingName } from '@/components/ui/surface';
 import { Tip } from '@/components/ui/tooltip';
@@ -46,7 +49,7 @@ export function TimelineReplyRow({
     });
 
     return (
-        <li ref={row} id={`timeline-${reply.id}`} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'scroll-mt-below-place-2 space-y-1 px-4 py-3 outline-none transition-colors duration-1000 motion-reduce:transition-none sm:px-5', highlighted && 'bg-selected/8 duration-0')}>
+        <li ref={row} id={`timeline-${reply.id}`} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'scroll-mt-below-place-2 space-y-1 px-4 py-3 outline-none transition-colors duration-1000 motion-reduce:transition-none sm:px-5', highlighted && 'bg-tint/8 duration-0')}>
             {((reactions.onToggle !== undefined && reactions.chips.length === 0) || reply.canDelete) && (
                 <RevealBar>
                     {/* With chips the add button stands at their end; two of the same name on one row would be one too many. */}
@@ -60,7 +63,7 @@ export function TimelineReplyRow({
                     )}
                     {reply.canDelete && (
                         <Tip label={t('Delete')}>
-                            <button type="button" onClick={() => onDelete()} className={cn(ICON_BUTTON, 'hover:bg-destructive/10 hover:text-destructive')}>
+                            <button type="button" onClick={() => onDelete()} className={cn(ICON_BUTTON, 'hover:bg-destructive-tint/10 hover:text-destructive')}>
                                 <Trash2 className="size-4" aria-hidden />
                             </button>
                         </Tip>
@@ -68,17 +71,24 @@ export function TimelineReplyRow({
                 </RevealBar>
             )}
             <div className="flex flex-wrap items-center gap-x-2 text-sm">
-                <Link href={`/member/${reply.author.id}/timeline`} className={cn(yieldingName, 'wrap-anywhere text-link hover:underline')}>
-                    {reply.author.name}
-                </Link>
+                <span className={cn(yieldingName, 'flex items-center gap-2')}>
+                    <Link href={`/member/${reply.author.id}/timeline`} className={cn(speakerName, 'min-w-0 wrap-anywhere hover:underline')}>
+                        {reply.author.name}
+                    </Link>
+                    <AiChip isAi={reply.author.isAi} />
+                </span>
                 <span className="ml-auto flex shrink-0 items-center gap-2 text-muted-foreground">
                     <Timestamp at={reply.createdAt} preset="relative" />
                     <EditedMark at={reply.editedAt} />
                 </span>
             </div>
-            <p className="whitespace-pre-wrap break-words">
-                <EntityText text={reply.body} mentions={reply.mentions} tags={reply.tags} />
-            </p>
+            {isSticker(reply) ? (
+                <SentSticker of={reply} />
+            ) : (
+                <p className="whitespace-pre-wrap break-words">
+                    <EntityText text={reply.body} mentions={reply.mentions} tags={reply.tags} />
+                </p>
+            )}
             <LinkCard card={reply.linkCard} control={reply.linkCardControl} />
             <YoutubeVideos videos={reply.videos} />
             <Polls of={reply} />

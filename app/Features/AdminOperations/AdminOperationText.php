@@ -6,6 +6,7 @@ namespace App\Features\AdminOperations;
 
 use App\Admin\AdminApp;
 use App\Admin\Look\LookScreen;
+use App\Features\Profile\AdministratorEdits;
 use App\Mail\Template\MailTemplate;
 use App\Models\AdminOperation;
 use App\Models\Member;
@@ -16,6 +17,9 @@ use Illuminate\Support\Carbon;
 /** A recorded operation in the reader's language; plain text, for the caller to escape. */
 final class AdminOperationText
 {
+    /** Of a bulk edit; the row in the database holds them all. */
+    private const int IDS_SHOWN = 50;
+
     public static function actor(AdminOperation $operation): string
     {
         return $operation->actor_id === null
@@ -38,9 +42,16 @@ final class AdminOperationText
         return match ($operation->operation) {
             AdminOperationType::MemberBanned => __('Rejected the login of :member', ['member' => $member]),
             AdminOperationType::MemberUnbanned => __('Allowed the login of :member again', ['member' => $member]),
+            AdminOperationType::ProposingAllowed => __('Let :member propose to the administrators', ['member' => $member]),
+            AdminOperationType::ProposingStopped => __('Stopped :member from proposing to the administrators', ['member' => $member]),
+            AdminOperationType::ProposingSettingsAllowed => __('Let :member propose changes of the settings', ['member' => $member]),
+            AdminOperationType::ProposingSettingsStopped => __('Stopped :member from proposing changes of the settings', ['member' => $member]),
             AdminOperationType::MemberWithdrawn => __('Withdrew :member', ['member' => $member]),
+            AdminOperationType::PasswordPagePrinted => __('Printed a page where :member sets a new password', ['member' => $member]),
             AdminOperationType::MemberMfaDisabled => __('Removed the two-factor authentication of :member', ['member' => $member]),
             AdminOperationType::MemberEmailChanged => __('Changed the email address of :member', ['member' => $member]),
+            AdminOperationType::MemberEdited => __('Edited what :member entered', ['member' => $member]),
+            AdminOperationType::MembersEdited => __('Edited what members entered (members: :count)', ['count' => $count]),
             AdminOperationType::AdministratorGranted => __('Made :member an administrator', ['member' => $member]),
             AdminOperationType::AdministratorRevoked => __('Removed the administrator role from :member', ['member' => $member]),
             AdminOperationType::TokenIssued => __('Issued an access token for :member', ['member' => $member]),
@@ -94,11 +105,24 @@ final class AdminOperationText
                 $details['items'],
             ))));
         }
+        if (isset($details['fields'])) {
+            $parts[] = AdministratorEdits::names($details);
+        }
+        if (isset($details['member_ids'])) {
+            $ids = $details['member_ids'];
+            $parts[] = 'ID: '.implode(', ', array_slice($ids, 0, self::IDS_SHOWN)).(count($ids) > self::IDS_SHOWN ? ' …' : '');
+        }
         if (isset($details['group'])) {
             $parts[] = __('%Community%: :name', ['name' => $details['group']]);
         }
         if (isset($details['posted_at'])) {
             $parts[] = __('Posted: :time', ['time' => Carbon::createFromTimestamp($details['posted_at'], config('app.timezone'))->format('Y-m-d H:i')]);
+        }
+
+        if (isset($details['proposal'], $details['ai'])) {
+            // By id, as members are named everywhere here, so that one who withdraws leaves no name.
+            $ai = (int) $details['ai'];
+            $parts[] = __('Approved a proposal by an AI account: :name', ['name' => self::member(Member::query()->find($ai), $ai)]);
         }
 
         if ($operation->subject === AdminOperationSubject::File && $operation->subject_id !== null) {

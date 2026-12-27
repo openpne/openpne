@@ -58,6 +58,7 @@ class OperatorContentSinkTest extends TestCase
         $this->assertSame([
             'Admin/Settings/Screens/HtmlInsertionSettings.php',
             'Console/Commands/ClearHtmlCommand.php',
+            'Features/AiProposals/ProposableSetting.php', // names them as out of an AI's reach
             'Services/SnsSettingService.php',
             'Support/OperatorContent.php',
             'Support/SnsSettingKey.php',

@@ -15,6 +15,7 @@ interface ManageProps extends PageProps {
     group: CommunitySummary;
     members: PaginatedCommunityMembers;
     viewerRole: 'admin' | 'sub_admin'; // a plain member cannot reach this screen
+    leavingAiAccounts: Record<number, string[]>; // names by the owner's id: they are dropped with the owner
     pendingAdminId: number | null; // a pending transfer nominee cannot be appointed sub-admin
 }
 
@@ -30,23 +31,25 @@ function RoleBadge({ role }: { role: CommunityRoleSlug }) {
 export default function CommunityManage() {
     const t = useT();
     const confirm = useConfirm();
-    const { members, group, viewerRole, pendingAdminId } = usePage<ManageProps>().props;
+    const { members, group, viewerRole, pendingAdminId, leavingAiAccounts } = usePage<ManageProps>().props;
 
     const post = (path: 'appoint' | 'demote' | 'drop' | 'transfer' | 'transfer/cancel', memberId: number) =>
         router.post(`/groups/${group.id}/members/${path}`, { member_id: memberId, page: members.meta.currentPage }, { preserveScroll: true });
 
     const appoint = async (member: CommunityMemberRow) => {
-        if (await confirm({ title: t('Appoint :name as a sub-administrator of this %community%?', { name: member.name }), confirmLabel: t('Appoint') })) {
+        if (await confirm({ title: t('Make :name a sub-administrator of this %community%?', { name: member.name }), confirmLabel: t('Make sub-admin') })) {
             post('appoint', member.id);
         }
     };
     const demote = async (member: CommunityMemberRow) => {
-        if (await confirm({ title: t("Demote :name from this %community%'s sub-administrator?", { name: member.name }), confirmLabel: t('Demote') })) {
+        if (await confirm({ title: t("Remove :name as this %community%'s sub-administrator?", { name: member.name }), confirmLabel: t('Remove as sub-admin') })) {
             post('demote', member.id);
         }
     };
     const drop = async (member: CommunityMemberRow) => {
-        if (await confirm({ title: t('Drop :name from this %community%?', { name: member.name }), confirmLabel: t('Drop this member'), danger: true })) {
+        const names = leavingAiAccounts[member.id];
+        const description = names ? t('Their AI accounts are dropped too: :names', { names: names.join(t(', ')) }) : undefined;
+        if (await confirm({ title: t('Drop :name from this %community%?', { name: member.name }), description, confirmLabel: t('Drop this member'), danger: true })) {
             post('drop', member.id);
         }
     };
@@ -81,13 +84,13 @@ export default function CommunityManage() {
                                         </Button>
                                     )}
                                     {viewerRole === 'admin' && isMember && member.id !== pendingAdminId && (
-                                        <Button type="button" size="sm" onClick={() => appoint(member)}>
-                                            {t('Appoint')}
+                                        <Button type="button" size="sm" variant="secondary" onClick={() => appoint(member)}>
+                                            {t('Make sub-admin')}
                                         </Button>
                                     )}
                                     {viewerRole === 'admin' && member.role === 'sub_admin' && (
                                         <Button type="button" size="sm" variant="secondary" onClick={() => demote(member)}>
-                                            {t('Demote')}
+                                            {t('Remove as sub-admin')}
                                         </Button>
                                     )}
                                     {viewerRole === 'admin' && member.id === pendingAdminId && (
@@ -100,7 +103,7 @@ export default function CommunityManage() {
                                     )}
                                     {viewerRole === 'admin' && member.role !== 'admin' && member.id !== pendingAdminId && (
                                         <Button type="button" size="sm" variant="secondary" onClick={() => setNominee(member)}>
-                                            {t('Transfer')}
+                                            {t('Transfer admin role')}
                                         </Button>
                                     )}
                                 </div>
@@ -115,7 +118,7 @@ export default function CommunityManage() {
                 open={nominee !== null}
                 onOpenChange={(open) => !open && setNominee(null)}
                 title={nominee ? t("Ask :name to take over this %community%'s administration?", { name: nominee.name }) : ''}
-                submitLabel={t('Transfer')}
+                submitLabel={t('Transfer admin role')}
                 url={`/groups/${group.id}/members/transfer`}
                 data={nominee ? { member_id: nominee.id, page: members.meta.currentPage } : {}}
                 focusAfter={pending}

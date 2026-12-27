@@ -6,6 +6,7 @@ namespace App\Listeners\Mail;
 
 use App\Support\MailFromAddress;
 use App\Support\MisplacedDots;
+use App\Support\SiteMail;
 use Illuminate\Mail\Events\MessageSending;
 use Symfony\Component\Mime\Address;
 
@@ -15,12 +16,17 @@ use Symfony\Component\Mime\Address;
  */
 final class ApplyAdminMailAddress
 {
-    public function handle(MessageSending $event): void
+    /** @return false|null false keeps the mail from being sent */
+    public function handle(MessageSending $event): ?bool
     {
+        if (! SiteMail::enabled()) {
+            return false;
+        }
+
         $email = $event->message;
         $admin = MisplacedDots::quoted(sns_admin_mail_address());
         if ($admin === '') {
-            return;
+            return null;
         }
 
         $from = $email->getFrom();
@@ -28,19 +34,21 @@ final class ApplyAdminMailAddress
         if (! MailFromAddress::isConfigured($first?->getAddress() ?? '')) {
             $email->from(new Address($admin, $first?->getName() ?: sns_name()));
 
-            return;
+            return null;
         }
 
         if ($email->getReplyTo() !== [] || ! MailFromAddress::isConfigured($admin)) {
-            return;
+            return null;
         }
 
         foreach ($from as $address) {
             if (strcasecmp($address->getAddress(), $admin) === 0) {
-                return;
+                return null;
             }
         }
 
         $email->replyTo(new Address($admin, sns_name()));
+
+        return null;
     }
 }

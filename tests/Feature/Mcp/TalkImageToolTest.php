@@ -42,7 +42,7 @@ class TalkImageToolTest extends McpTestCase
         return Sanctum::actingAs($member, [McpAbilities::READ]);
     }
 
-    private function attach(GroupMessage $message, int $number, int $width = 800, int $height = 400): File
+    private function attach(GroupMessage $message, int $number, int $width = 80, int $height = 40): File
     {
         return $this->link(
             $message,
@@ -97,81 +97,7 @@ class TalkImageToolTest extends McpTestCase
         return base64_encode($bytes);
     }
 
-    public function test_a_picture_comes_back_as_thumbnail_bytes_with_the_shape_it_was_returned_at(): void
-    {
-        $group = $this->group();
-        $member = $this->memberOf($group);
-        $message = $this->say($group, $member, 'look at this');
-        $file = $this->attach($message, 1, 800, 400);
-        $thumbnail = $this->thumbnail($file);
-
-        $this->acting($member);
-
-        $this->read(['group_id' => $group->getKey(), 'message_id' => $message->getKey()])
-            ->assertOk()
-            ->assertSee($this->wire($thumbnail))
-            // Fitted into the 640 box, so the reported size is the thumbnail's and not the source's.
-            ->assertStructuredContent(['images' => [[
-                'number' => 1,
-                'id' => $this->slotId($file),
-                'width' => 640,
-                'height' => 320,
-                'mimeType' => 'image/png',
-                'byteSize' => strlen($thumbnail),
-            ]]]);
-    }
-
-    public function test_the_original_size_answers_with_the_canonical(): void
-    {
-        $group = $this->group();
-        $member = $this->memberOf($group);
-        $message = $this->say($group, $member, 'full size please');
-        $file = $this->attach($message, 1, 800, 400);
-        $stored = $this->original($file);
-
-        $this->acting($member);
-
-        $this->read(['group_id' => $group->getKey(), 'message_id' => $message->getKey(), 'size' => 'original'])
-            ->assertOk()
-            ->assertSee($this->wire($stored))
-            ->assertStructuredContent(['images' => [[
-                'number' => 1,
-                'id' => $this->slotId($file),
-                'width' => 800,
-                'height' => 400,
-                'mimeType' => 'image/png',
-                'byteSize' => strlen($stored),
-            ]]]);
-
-    }
-
-    public function test_naming_a_slot_answers_with_that_picture_alone(): void
-    {
-        $group = $this->group();
-        $member = $this->memberOf($group);
-        $message = $this->say($group, $member, 'two of them');
-        $first = $this->attach($message, 1, 800, 400);
-        $second = $this->attach($message, 2, 400, 800);
-
-        $this->acting($member);
-
-        $this->read([
-            'group_id' => $group->getKey(),
-            'message_id' => $message->getKey(),
-            'size' => 'original',
-            'number' => 2,
-        ])
-            ->assertOk()
-            ->assertSee($this->wire($this->original($second)))
-            ->assertDontSee($this->wire($this->original($first)))
-            ->assertStructuredContent(fn ($json) => $json
-                ->count('images', 1)
-                ->where('images.0.number', 2)
-                ->where('images.0.width', 400)
-                ->etc());
-    }
-
-    public function test_every_picture_comes_back_in_slot_order(): void
+    public function test_every_picture_comes_back_in_slot_order_as_a_thumbnail_or_whole_together_or_one_by_number(): void
     {
         $group = $this->group();
         $member = $this->memberOf($group);
@@ -181,21 +107,71 @@ class TalkImageToolTest extends McpTestCase
             $this->attach($message, 2, 400, 800),
             $this->attach($message, 3, 200, 100),
         ];
+        $where = ['group_id' => $group->getKey(), 'message_id' => $message->getKey()];
+        $shape = fn (int $at, int $width, int $height, string $bytes): array => ['number' => $at + 1, 'id' => $this->slotId($files[$at]), 'width' => $width, 'height' => $height, 'mimeType' => 'image/png', 'byteSize' => strlen($bytes)];
 
         $this->acting($member);
 
-        $response = $this->read(['group_id' => $group->getKey(), 'message_id' => $message->getKey()])->assertOk();
-
+        // Fitted into the 640 box, so the reported size is the thumbnail's; the smallest one is not upscaled into it.
+        $response = $this->read($where)->assertOk()->assertStructuredContent(['images' => [
+            $shape(0, 640, 320, $this->thumbnail($files[0])),
+            $shape(1, 320, 640, $this->thumbnail($files[1])),
+            $shape(2, 200, 100, $this->thumbnail($files[2])),
+        ]]);
         foreach ($files as $file) {
             $response->assertSee($this->wire($this->thumbnail($file)));
         }
 
-        // Slot order, and the smallest one is not upscaled into the box.
-        $response->assertStructuredContent(['images' => [
-            ['number' => 1, 'id' => $this->slotId($files[0]), 'width' => 640, 'height' => 320, 'mimeType' => 'image/png', 'byteSize' => strlen($this->thumbnail($files[0]))],
-            ['number' => 2, 'id' => $this->slotId($files[1]), 'width' => 320, 'height' => 640, 'mimeType' => 'image/png', 'byteSize' => strlen($this->thumbnail($files[1]))],
-            ['number' => 3, 'id' => $this->slotId($files[2]), 'width' => 200, 'height' => 100, 'mimeType' => 'image/png', 'byteSize' => strlen($this->thumbnail($files[2]))],
+        $response = $this->read([...$where, 'size' => 'original'])->assertOk()->assertStructuredContent(['images' => [
+            $shape(0, 800, 400, $this->original($files[0])),
+            $shape(1, 400, 800, $this->original($files[1])),
+            $shape(2, 200, 100, $this->original($files[2])),
         ]]);
+        foreach ($files as $file) {
+            $response->assertSee($this->wire($this->original($file)));
+        }
+
+        $this->read([...$where, 'size' => 'original', 'number' => 2])
+            ->assertOk()
+            ->assertSee($this->wire($this->original($files[1])))
+            ->assertDontSee($this->wire($this->original($files[0])))
+            ->assertStructuredContent(['images' => [$shape(1, 400, 800, $this->original($files[1]))]]);
+
+        // Recorded sizes only: the stored bytes stay small, so the refusal of more than a call may return can only
+        // come from the preflight, as nothing here is big enough to trip the check on what was actually read.
+        $files[0]->update(['byte_size' => intdiv(self::CAP, 2) + 1]);
+        $files[1]->update(['byte_size' => intdiv(self::CAP, 2) + 1]);
+        $this->read([...$where, 'size' => 'original'])
+            ->assertHasErrors(['8 MB'])
+            ->assertDontSee($this->wire($this->original($files[0])));
+        // The thumbnails are small whatever they are drawn from, and drawn here anew.
+        app(ImageCache::class)->purge($files[0]);
+        app(ImageCache::class)->purge($files[1]);
+        $this->read($where)->assertOk();
+        // One at a time fits, which is what the refusal tells the caller to do.
+        $this->read([...$where, 'size' => 'original', 'number' => 1])
+            ->assertOk()
+            ->assertSee($this->wire($this->original($files[0])));
+    }
+
+    public function test_the_only_picture_of_a_message_is_a_thumbnail_unless_the_original_is_asked_for(): void
+    {
+        $group = $this->group();
+        $member = $this->memberOf($group);
+        $message = $this->say($group, $member, 'look at this');
+        $file = $this->attach($message, 1, 800, 400);
+        $where = ['group_id' => $group->getKey(), 'message_id' => $message->getKey()];
+
+        $this->acting($member);
+
+        foreach ([[[], 640, $this->thumbnail($file)], [['size' => 'original'], 800, $this->original($file)]] as [$size, $width, $bytes]) {
+            $this->read([...$where, ...$size])
+                ->assertOk()
+                ->assertSee($this->wire($bytes))
+                ->assertStructuredContent(['images' => [[
+                    'number' => 1, 'id' => $this->slotId($file), 'width' => $width, 'height' => $width / 2, 'mimeType' => 'image/png', 'byteSize' => strlen($bytes),
+                ]]]);
+        }
     }
 
     public function test_two_pictures_in_one_slot_are_told_apart_by_id_and_image_id_names_one(): void
@@ -348,39 +324,6 @@ class TalkImageToolTest extends McpTestCase
                 'number' => $number,
             ])->assertHasErrors(['No such talk room']);
         }
-    }
-
-    public function test_more_bytes_than_a_call_may_return_is_refused_before_any_are_read(): void
-    {
-        $group = $this->group();
-        $member = $this->memberOf($group);
-        $message = $this->say($group, $member, 'two big ones');
-        $first = $this->attach($message, 1, 800, 400);
-        $second = $this->attach($message, 2, 400, 800);
-
-        // Recorded sizes only: the stored bytes stay small, so the refusal can only come from the
-        // preflight — nothing here is big enough to trip the check on what was actually read.
-        $first->update(['byte_size' => intdiv(self::CAP, 2) + 1]);
-        $second->update(['byte_size' => intdiv(self::CAP, 2) + 1]);
-
-        $this->acting($member);
-
-        $this->read(['group_id' => $group->getKey(), 'message_id' => $message->getKey(), 'size' => 'original'])
-            ->assertHasErrors(['8 MB'])
-            ->assertDontSee($this->wire($this->original($first)));
-
-        // The thumbnails are small whatever they are drawn from.
-        $this->read(['group_id' => $group->getKey(), 'message_id' => $message->getKey()])->assertOk();
-
-        // One at a time fits, which is what the refusal tells the caller to do.
-        $this->read([
-            'group_id' => $group->getKey(),
-            'message_id' => $message->getKey(),
-            'size' => 'original',
-            'number' => 1,
-        ])
-            ->assertOk()
-            ->assertSee($this->wire($this->original($first)));
     }
 
     public function test_bytes_that_outgrow_their_recorded_size_are_refused_before_they_are_all_read(): void

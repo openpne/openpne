@@ -7,6 +7,7 @@ use App\Models\Member;
 use App\Session\MemberSessionLifetime;
 use App\Support\AdminRealm;
 use App\Support\ViewerRelations;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Gate;
@@ -98,6 +99,21 @@ class VariantUrlSigner
         }
     }
 
+    /** Whether the browser still holds the cookie, which every sign-in gives it and every sign-out it asks for takes back. */
+    public static function isHeldBy(Request $request): bool
+    {
+        // Under the name in use alone: where that is the `__Host-` one, a sibling host can plant the other and forget() cannot take it back.
+        return $request->cookies->has(ImageFastPath::cookieName());
+    }
+
+    /** Has the cookie last as long as the login on pages that sign nothing, too. */
+    public function renew(): void
+    {
+        if (request()->hasSession()) {
+            $this->binding();
+        }
+    }
+
     private function viewer(): ?Member
     {
         // The realm is the request's and cannot change under it; the member can, at a login or a logout.
@@ -143,7 +159,7 @@ class VariantUrlSigner
         return $this->binding;
     }
 
-    /** Sent with every response that signed something, so the cookie's expiry slides as the session cookie's does. */
+    /** Sent with every page a member asks for and every response that signed something, so the cookie's expiry slides as the session cookie's does. */
     private function queue(): void
     {
         if ($this->queued || $this->binding === null) {

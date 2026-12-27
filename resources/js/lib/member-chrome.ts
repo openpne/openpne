@@ -2,7 +2,8 @@ import type { ComponentType } from 'react';
 import { FolderOpen, House, Pencil, Plus, Rss, Search, Settings, UserPlus } from 'lucide-react';
 import { CONTENT_KINDS } from './content-kinds.ts';
 import type { GroupOpenSections, GroupSection, MemberSection } from './place-sections.ts';
-import type { FeatureKey, ModernHomeId, UnreadCounts } from '@/types';
+import { MENU_ICONS } from './menu-icons.ts';
+import type { FeatureKey, ModernHomeId, SiteMenu, UnreadCounts } from '@/types';
 
 /**
  * Builders run outside React, so everything here is data (label keys, hrefs, icon references) and
@@ -67,8 +68,10 @@ export interface Chrome {
     action?: ChromeAction;
     /** The search of what this screen lists or holds, a control in the bar at every width: a conversation opens at its foot, away from its heading. */
     find?: ChromeAction;
+    /** The choice of the room's notifications beside it, for a member of the room. */
+    roomNotify?: boolean;
     width: 'standard' | 'narrow';
-    gap: '4' | '6' | '8';
+    gap: '4' | '8';
     foreground?: boolean;
     context?: { href: string; label: string | ChromeLabel }[];
     /**
@@ -104,11 +107,15 @@ export function chromeRecedes(chrome: Chrome): boolean {
 }
 
 export interface NavSection {
+    /** App\Support\ModernMenu names it so. */
+    id: string;
     href: string;
     match: string[];
     icon: Icon;
     label: ChromeLabel;
     badge?: CountBadge;
+    /** A link of the site's own: its name as the administrator wrote it, which no translation may touch. */
+    text?: string;
     /** The unit that owns this section; absent for the ones an administrator cannot switch off. */
     feature?: FeatureKey;
 }
@@ -137,6 +144,7 @@ export const POLICY_TITLES: Record<PolicyKind, ChromeLabel> = {
 // The href is the joined list rather than the browse tab: only the joined rows show which group is
 // waiting.
 const GROUPS_SECTION: NavSection & { badge: CountBadge } = {
+    id: 'groups',
     href: '/groups/mine',
     match: ['/groups', '/topics', '/events'],
     icon: CONTENT_KINDS.group.icon,
@@ -151,6 +159,7 @@ const GROUPS_SECTION: NavSection & { badge: CountBadge } = {
 
 /** Named because the bottom bar marks this tab alone: one entry, one phrase for the count. */
 export const NOTIFICATIONS_SECTION: NavSection & { badge: CountBadge } = {
+    id: 'notifications',
     href: '/notifications',
     match: ['/notifications'],
     icon: CONTENT_KINDS.notification.icon,
@@ -160,24 +169,29 @@ export const NOTIFICATIONS_SECTION: NavSection & { badge: CountBadge } = {
 
 // One entry for every search: members are a tab of it, on a page and URL of their own.
 const SEARCH_SECTION: NavSection = {
+    id: 'search',
     href: '/search',
     match: ['/search', '/member/search'],
     icon: Search,
     label: SEARCH,
 };
 
+const CALENDAR = t('Calendar');
+
 // No unit owns either: with every unit switched off each still renders.
-const WHATS_NEW_SECTION: NavSection = { href: '/dashboard', match: ['/dashboard'], icon: Rss, label: WHATS_NEW };
-const HAPPENINGS_SECTION: NavSection = { href: '/home/latest', match: ['/home/'], icon: CONTENT_KINDS.issue.icon, label: HAPPENINGS };
+const WHATS_NEW_SECTION: NavSection = { id: 'otherHome', href: '/dashboard', match: ['/dashboard'], icon: Rss, label: WHATS_NEW };
+const HAPPENINGS_SECTION: NavSection = { id: 'otherHome', href: '/home/latest', match: ['/home/'], icon: CONTENT_KINDS.issue.icon, label: HAPPENINGS };
 
 /** Home is the brand row, so the nav leads with whichever of the two home pages `/` does not serve. */
 const navSections = (home: ModernHomeId): NavSection[] => [home === 'whats_new' ? HAPPENINGS_SECTION : WHATS_NEW_SECTION, ...UNIT_SECTIONS];
 
 const UNIT_SECTIONS: NavSection[] = [
-    { href: '/diary/list', match: ['/diary'], icon: CONTENT_KINDS.diary.icon, label: DIARIES, feature: 'diary' },
+    { id: 'diary', href: '/diary/list', match: ['/diary'], icon: CONTENT_KINDS.diary.icon, label: DIARIES, feature: 'diary' },
     GROUPS_SECTION,
-    { href: '/timeline', match: ['/timeline'], icon: CONTENT_KINDS.timeline.icon, label: ACTIVITY, feature: 'timeline' },
+    { id: 'calendar', href: '/calendar', match: ['/calendar'], icon: CONTENT_KINDS.calendar.icon, label: CALENDAR, feature: 'groupCalendar' },
+    { id: 'timeline', href: '/timeline', match: ['/timeline'], icon: CONTENT_KINDS.timeline.icon, label: ACTIVITY, feature: 'timeline' },
     {
+        id: 'friends',
         href: '/friend/list',
         match: ['/friend'],
         icon: CONTENT_KINDS.member.icon,
@@ -188,6 +202,7 @@ const UNIT_SECTIONS: NavSection[] = [
     // The match is the bare `/message` prefix, which covers the conversation list and the mailbox
     // URLs alike.
     {
+        id: 'messages',
         href: '/messages',
         match: ['/message'],
         icon: CONTENT_KINDS.directMessage.icon,
@@ -201,8 +216,8 @@ const UNIT_SECTIONS: NavSection[] = [
     },
     NOTIFICATIONS_SECTION,
     SEARCH_SECTION,
-    { href: '/files', match: ['/files'], icon: FolderOpen, label: FILES, feature: 'uploadFile' },
-    { href: '/member/config', match: ['/member/config'], icon: Settings, label: SETTINGS },
+    { id: 'files', href: '/files', match: ['/files'], icon: FolderOpen, label: FILES, feature: 'uploadFile' },
+    { id: 'settings', href: '/member/config', match: ['/member/config'], icon: Settings, label: SETTINGS },
 ];
 
 export const NAV_SECTIONS: NavSection[] = navSections('issue');
@@ -216,13 +231,36 @@ export function isSectionActive(section: NavSection, path: string): boolean {
 /** Talk has no section of its own, so the rooms hang under the entry whose badge they explain. */
 export const TALK_ROOMS_HREF = '/groups/mine';
 
-/** The nav an administrator's current toggles leave: a section whose unit is off answers 404. */
-export function visibleNavSections(enabled: Record<FeatureKey, boolean>, home: ModernHomeId): NavSection[] {
-    return navSections(home).filter((section) => section.feature === undefined || enabled[section.feature]);
+/** Every entry the menu may hold, in the site's order: a section whose unit is off answers 404, so it is not among them. */
+function reachable(enabled: Record<FeatureKey, boolean>, home: ModernHomeId, menu?: SiteMenu | null): (NavSection & { shown: boolean })[] {
+    const sections = navSections(home).filter((section) => section.feature === undefined || enabled[section.feature]);
+    if (!menu) {
+        return sections.map((section) => ({ ...section, shown: true }));
+    }
+
+    const arranged = menu.entries.flatMap((entry): (NavSection & { shown: boolean })[] => {
+        if (entry.url !== undefined) {
+            const { icon } = MENU_ICONS[entry.icon ?? ''] ?? MENU_ICONS.link!;
+
+            return [{ id: entry.id, href: entry.url, match: [], icon, label: t(''), text: entry.label, shown: entry.shown }];
+        }
+        const section = sections.find(({ id }) => id === entry.id);
+
+        return section ? [{ ...section, shown: entry.shown }] : [];
+    });
+    // One of a site's own source, which the server does not know.
+    const unnamed = sections.filter(({ id }) => !menu.entries.some((entry) => entry.id === id));
+
+    return [...arranged, ...unnamed.map((section) => ({ ...section, shown: true }))];
+}
+
+/** The nav as the administrator arranged it, or as shipped without `menu`. */
+export function visibleNavSections(enabled: Record<FeatureKey, boolean>, home: ModernHomeId, menu?: SiteMenu | null): NavSection[] {
+    return reachable(enabled, home, menu).filter(({ shown }) => shown);
 }
 
 /** Home is the brand row in the nav lists, so it exists only for the bottom bar, which has no brand. */
-const HOME_SECTION: NavSection = { href: '/', match: ['/', '/home/'], icon: House, label: HOME };
+const HOME_SECTION: NavSection = { id: 'home', href: '/', match: ['/', '/home/'], icon: House, label: HOME };
 
 /** The Home tab covers the page `/` serves under its other URL too, and leaves the nav's page alone. */
 const homeSection = (home: ModernHomeId): NavSection => (home === 'whats_new' ? { ...HOME_SECTION, match: ['/', '/dashboard'] } : HOME_SECTION);
@@ -235,20 +273,16 @@ export function isHomeComponent(component: string, home: ModernHomeId): boolean 
     return component === 'home/issue' || (home === 'whats_new' && component === 'dashboard');
 }
 
-/**
- * A deliberately fixed list rather than something an administrator picks, though a unit switched off
- * still drops its tab through visibleNavSections. Three plus Home, because a word under each icon is
- * what a phone seats without truncating the longest of them.
- */
-const BOTTOM_NAV_HREFS = ['/groups/mine', '/diary/list', '/notifications'];
+/** The tabs as shipped. Four, because a word under each icon is what a phone seats without truncating the longest of them. */
+const BOTTOM_NAV_IDS = ['home', 'groups', 'diary', 'notifications'];
 
-export function bottomNavSections(enabled: Record<FeatureKey, boolean>, home: ModernHomeId): NavSection[] {
-    const visible = visibleNavSections(enabled, home);
+/** A tab need not be in the menu: an administrator may have taken it out there because it is here. */
+export function bottomNavSections(enabled: Record<FeatureKey, boolean>, home: ModernHomeId, menu?: SiteMenu | null): NavSection[] {
+    const all = [homeSection(home), ...reachable(enabled, home, menu)];
+    const tabs = (menu?.bar ?? BOTTOM_NAV_IDS).flatMap((id) => all.filter((section) => section.id === id));
 
-    return [
-        homeSection(home),
-        ...BOTTOM_NAV_HREFS.map((href) => visible.find((section) => section.href === href)).filter((section) => section !== undefined),
-    ];
+    // Every tab chosen may be of a unit that is off.
+    return tabs.length > 0 ? tabs : [homeSection(home)];
 }
 
 const WRITE_DIARY: ChromeAction = { href: '/diary/new', label: t('Write a %diary%'), icon: Pencil };
@@ -300,13 +334,14 @@ const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events', units:
 
 const boardUnits = (props: Record<string, unknown>) => ({ topic: enabled(props, 'groupTopic'), event: enabled(props, 'groupEvent') });
 
-export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'group' | 'talk' | 'message';
+export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'calendar' | 'group' | 'talk' | 'message';
 
-const SEARCH_KIND_LABELS: Record<SearchKind, ChromeLabel> = {
+export const SEARCH_KIND_LABELS: Record<SearchKind, ChromeLabel> = {
     diary: DIARIES,
     timeline: ACTIVITY,
     topic: t('%Topics%'),
     event: t('Events'),
+    calendar: CALENDAR,
     group: COMMUNITIES,
     talk: t('Talk'),
     message: MESSAGES,
@@ -346,7 +381,7 @@ const communityContext = (group: CommunityRef): Chrome['context'] => [
     { href: `/groups/${group.id}`, label: group.name },
 ];
 
-const CLOSED_BOARDS: GroupOpenSections = { talk: false, topic: false, event: false };
+const CLOSED_BOARDS: GroupOpenSections = { talk: false, calendar: false, topic: false, event: false };
 
 /** A page that does not say which boards are open offers none of them. */
 const groupScope = (props: Record<string, unknown>, section: GroupSection): ChromeScope => {
@@ -408,8 +443,9 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         return isHomeComponent('dashboard', homeOf(props)) ? { mode: 'embedded', action } : { mode: 'section', title: WHATS_NEW, action };
     },
     'home/issues': () => ({ mode: 'section', title: HAPPENINGS }),
+    'home/year': () => ({ mode: 'section', title: HAPPENINGS }),
     'home/archive': () => ({ mode: 'section', title: HAPPENINGS }),
-    'policy/show': (props) => ({ mode: 'contextual', title: POLICY_TITLES[(props as { kind: PolicyKind }).kind], gap: '6' }),
+    'policy/show': (props) => ({ mode: 'contextual', title: POLICY_TITLES[(props as { kind: PolicyKind }).kind] }),
     'diary/feed': (props) => ({
         mode: 'section',
         title: DIARIES,
@@ -492,6 +528,11 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
                 : undefined,
         };
     },
+    // One screen, of a group or of every group the member is in.
+    'group/calendar/index': (props) =>
+        props.group === null
+            ? { mode: 'section', title: CALENDAR }
+            : { mode: 'contextual', title: CALENDAR, scope: groupScope(props, 'calendar') },
     'group/event/index': (props) => {
         const { group, canPost } = props as unknown as { group: CommunityRef; canPost: boolean };
         return {
@@ -510,6 +551,7 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         scope: groupScope(props, 'talk'),
         conversation: true,
         find: { href: `/groups/${(props as unknown as { group: CommunityRef }).group.id}/talk/search`, label: t('Search the talk'), icon: Search },
+        roomNotify: props.isMember === true,
     }),
     'group/talk/search': (props) => ({ mode: 'contextual', title: t('Search the talk'), scope: groupScope(props, 'talk') }),
     'group/topic/show': (props) => ({ scope: groupScope(props, 'topic') }),
@@ -599,11 +641,10 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
     },
     'member/search': (props) => ({
         ...searchTabs(props, 'member', (props as { criteria?: { name?: string } }).criteria?.name ?? ''),
-        gap: '6',
         ...((props as { canInvite?: boolean }).canInvite ? { action: INVITE_MEMBER } : {}),
     }),
     'member/config': () => ({ mode: 'section', title: SETTINGS, gap: '8' }),
-    'upload-file/index': () => ({ mode: 'section', title: FILES, gap: '6' }),
+    'upload-file/index': () => ({ mode: 'section', title: FILES }),
     'notifications/index': () => ({ mode: 'section', title: NOTIFICATIONS }),
 };
 
@@ -612,23 +653,24 @@ const STATIC_CHROME: Record<string, Partial<Chrome>> = {
     'block/remove': { width: 'narrow', form: true },
     'friend/link': { width: 'narrow', form: true },
     'member/invite': { width: 'narrow', form: true, context: [{ href: '/member/search', label: MEMBER_SEARCH }] },
-    'block/list': { gap: '6', context: CONFIG_CONTEXT },
-    'member/avatar': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/edit-profile': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/show': { gap: '6' },
-    'message/edit': { gap: '6', form: true, compose: true, context: MESSAGES_HUB },
+    'block/list': { context: CONFIG_CONTEXT },
+    'member/avatar': { form: true, context: CONFIG_CONTEXT },
+    'member/edit-profile': { form: true, context: CONFIG_CONTEXT },
+    'message/edit': { form: true, compose: true, context: MESSAGES_HUB },
     // Compose although it submits nothing: choosing who to write to is one screen with one job.
-    'message/new': { gap: '6', form: true, compose: true, context: MESSAGES_HUB },
-    'member/config/email': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/password': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/mfa': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/passkeys': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/recovery-codes': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/devices': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/notifications': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/withdrawal': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/ai/index': { gap: '6', form: true, context: CONFIG_CONTEXT },
-    'member/config/ai/show': { gap: '6', form: true, context: CONFIG_CONTEXT },
+    'message/new': { form: true, compose: true, context: MESSAGES_HUB },
+    'member/config/email': { form: true, context: CONFIG_CONTEXT },
+    'member/config/password': { form: true, context: CONFIG_CONTEXT },
+    'member/config/mfa': { form: true, context: CONFIG_CONTEXT },
+    'member/config/password-help': { form: true, context: CONFIG_CONTEXT },
+    'member/config/passkeys': { form: true, context: CONFIG_CONTEXT },
+    'member/config/recovery-codes': { form: true, context: CONFIG_CONTEXT },
+    'member/config/connect-ai': { form: true, context: CONFIG_CONTEXT },
+    'member/config/devices': { form: true, context: CONFIG_CONTEXT },
+    'member/config/notifications': { form: true, context: CONFIG_CONTEXT },
+    'member/config/withdrawal': { form: true, context: CONFIG_CONTEXT },
+    'member/config/ai/index': { form: true, context: CONFIG_CONTEXT },
+    'member/config/ai/show': { form: true, context: CONFIG_CONTEXT },
     'group/show': { foreground: true },
     'group/topic/show': { foreground: true },
     'group/event/show': { foreground: true },
@@ -648,6 +690,7 @@ export const NO_CONTEXT_COMPONENTS: readonly string[] = [
     'home/issue',
     'home/archive',
     'home/issues',
+    'home/year',
     'diary/feed',
     'community/search',
     'group/topic/recent',

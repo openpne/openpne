@@ -1,44 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { isIos } from '../ios.ts';
+import { pageScroll, PUT_BACK_EVENT } from '../page-box.ts';
 import { arrivalsAfter, type ChatSeenMark } from './arrivals.ts';
-import { COMPOSER, outOfSightWhileTyping } from './composer.ts';
 import type { ChatStreamRow } from './types';
 import type { useChatStream } from './use-chat-stream.ts';
-
-const NEAR_BOTTOM_PX = 96;
-
-/** Longer than a keyboard takes to come or go, with the browser panning to the field. */
-const KEYBOARD_MS = 400;
+import { NEAR_FOOT_PX, useFootHeld } from './use-foot-held.ts';
 
 const HIGHLIGHT_MS = 2_000;
 
 const rowOf = (attribute: string, id: number): Element | null => document.querySelector(`[${attribute}="${id}"]`);
 
-/**
- * While the keyboard is up the foot is where the last message meets the composer. The page's own height
- * and the window's do not tell it: the keyboard shrinks neither, so a reader as far up as the keyboard is
- * high would still count as at the foot, and the page's end can lie below a short conversation.
- */
-export const atFoot = (): boolean => {
-    const hidden = outOfSightWhileTyping();
-
-    return hidden === null
-        ? window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - NEAR_BOTTOM_PX
-        : hidden <= NEAR_BOTTOM_PX;
-};
+export const atFoot = (): boolean => pageScroll().below() <= NEAR_FOOT_PX;
 
 const toFoot = (): void => {
-    const hidden = outOfSightWhileTyping();
-    if (hidden === null) {
-        window.scrollTo({ top: document.documentElement.scrollHeight });
-    } else if (hidden > 0) {
-        window.scrollBy({ top: hidden });
-        // Chromium moves only the page, and a short one has nowhere to go: this pans what is seen of it.
-        // Not on iOS, where the scroll has panned and the composer takes its place above the keyboard only after it.
-        if (!isIos() && (outOfSightWhileTyping() ?? 0) > 1) {
-            document.activeElement?.closest(COMPOSER)?.scrollIntoView({ block: 'end' });
-        }
-    }
+    const page = pageScroll();
+    page.to(page.top() + page.below());
 };
 
 type Move = { target: 'unread' | 'bottom'; from: number } | { target: 'row'; id: number; from: number };
@@ -55,6 +30,9 @@ type Move = { target: 'unread' | 'bottom'; from: number } | { target: 'row'; id:
 export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<typeof useChatStream<M>>, rowAttribute: string, opensOn: number | null) {
     const { messages, generation } = stream;
     const atLatest = stream.window.kind === 'latest';
+    const live = useRef(atLatest);
+    live.current = atLatest;
+    useFootHeld(live);
 
     const [atBottom, setAtBottom] = useState(true);
     const [seen, setSeen] = useState<ChatSeenMark | null>(null);
@@ -79,7 +57,7 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
 
     const pinned = useRef(true);
     // The message the reader has just written. Apart from the pin, which any scroll before the answer
-    // rewrites: the phone's tabs coming back under the composer make one.
+    // rewrites.
     const [written, setWritten] = useState<number | null>(null);
     const landedOn = useRef<number | null>(null);
     const heldRow = useRef<{ id: number; top: number; generation: number } | null>(null);
@@ -87,43 +65,26 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
     // it was asked from (docs/internals/group-talk.md, "Two windows, never mixed").
     const goTo = useRef<Move | null>(null);
     // The pin follows new content, not new array identity: a scrollTo re-issued for a merge that
-    // moved nothing shoves the sticky composer around under iOS's keyboard pan.
+    // moved nothing would take the page from under a reader's finger.
     const tail = useRef<number | undefined>(undefined);
     // The foot also moves with the tail unchanged: a row can grow where it stands (a link card, a chip
     // row), and what someone wrote just before the reader's own message lands above it.
     const height = useRef(0);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const onScroll = () => {
             pinned.current = atFoot();
             // Mirrored into state because the pill and the mark-read follow it; the ref stays because
             // the scroll-pinning layout effect needs the value without a re-render.
             setAtBottom(pinned.current);
         };
-        window.addEventListener('scroll', onScroll, { passive: true });
-
-        // The keyboard, and Chromium's pan over the page, move what is seen without a scroll of the window.
-        // Not at the foot is believed only once they stand still: the keyboard comes before the pan to the field.
-        // A mere change of height takes nobody from the foot: they have not moved, and are brought back by what arrives.
-        const viewport = window.visualViewport;
-        let settling: ReturnType<typeof setTimeout> | undefined;
-        const onViewport = ({ type }: Event) => {
-            if (atFoot()) {
-                clearTimeout(settling);
-                onScroll();
-            } else if (type === 'scroll') {
-                clearTimeout(settling);
-                settling = setTimeout(onScroll, KEYBOARD_MS);
-            }
-        };
-        viewport?.addEventListener('scroll', onViewport);
-        viewport?.addEventListener('resize', onViewport);
+        const { source } = pageScroll();
+        source.addEventListener('scroll', onScroll, { passive: true });
+        source.addEventListener(PUT_BACK_EVENT, onScroll);
 
         return () => {
-            window.removeEventListener('scroll', onScroll);
-            viewport?.removeEventListener('scroll', onViewport);
-            viewport?.removeEventListener('resize', onViewport);
-            clearTimeout(settling);
+            source.removeEventListener('scroll', onScroll);
+            source.removeEventListener(PUT_BACK_EVENT, onScroll);
         };
     }, []);
 
@@ -160,8 +121,10 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
         const newest = messages[messages.length - 1]?.id;
         const arrived = newest !== tail.current;
         tail.current = newest;
-        const grew = document.documentElement.scrollHeight > height.current;
-        height.current = document.documentElement.scrollHeight;
+        const page = pageScroll();
+        const foot = page.top() + page.below();
+        const grew = foot > height.current;
+        height.current = foot;
 
         if (written !== landedOn.current) {
             landedOn.current = written;
@@ -207,7 +170,8 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
             // grows upward instead of jumping.
             const element = rowOf(rowAttribute, held.id);
             if (element !== null) {
-                window.scrollBy({ top: element.getBoundingClientRect().top - held.top });
+                const page = pageScroll();
+                page.to(page.top() + element.getBoundingClientRect().top - held.top);
 
                 return;
             }
@@ -222,13 +186,14 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
 
     // The move is claimed before the read, since what it lands on may be committed before the read
     // resolves; a read that brings nothing back gives it up again, if it is still the one asked for.
-    const move = (asked: Move, read: () => Promise<boolean>) => {
+    const move = async (asked: Move, read: () => Promise<boolean>): Promise<boolean> => {
         goTo.current = asked;
-        void read().then((moved) => {
-            if (!moved && goTo.current === asked) {
-                goTo.current = null;
-            }
-        });
+        const moved = await read();
+        if (!moved && goTo.current === asked) {
+            goTo.current = null;
+        }
+
+        return moved;
     };
 
     return {
@@ -252,7 +217,18 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
         },
         /** To the unread line, or to one message, in the window the cursor opens. */
         jumpToContext: (cursor: string, id?: number) => {
-            move(id === undefined ? { target: 'unread', from: generation } : { target: 'row', id, from: generation }, () => stream.openContext(cursor));
+            void move(id === undefined ? { target: 'unread', from: generation } : { target: 'row', id, from: generation }, () => stream.openContext(cursor));
+        },
+        /** To what was said on a day; answers with the message it opened on, or null when it did not come to it. */
+        jumpToDay: async (day: string): Promise<number | null> => {
+            const asked = { target: 'row' as const, id: 0, from: generation };
+            const moved = await move(asked, () =>
+                stream.openDay(day, (id) => {
+                    asked.id = id;
+                }),
+            );
+
+            return moved ? asked.id : null;
         },
         /** False when the message is not among the loaded ones. */
         jumpToRow: (id: number): boolean => {
@@ -276,7 +252,7 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
                 return;
             }
 
-            move({ target: 'bottom', from: generation }, stream.returnToLatest);
+            void move({ target: 'bottom', from: generation }, stream.returnToLatest);
         },
     };
 }

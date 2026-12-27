@@ -7,6 +7,7 @@ use App\Features\DirectMessage\Exceptions\DirectMessageActionException;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionFailure;
 use App\Files\ImageEdit;
 use App\Files\PostImages;
+use App\Live\LiveHub;
 use App\Models\DirectMessage;
 use App\Models\Member;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
@@ -37,6 +38,8 @@ class UpdateDraft
             $fresh = DirectMessage::whereKey($draft->getKey())->lockForUpdate()->first();
             abort_unless($fresh !== null && (int) $fresh->sender_id === (int) $sender->getKey()
                 && $fresh->is_draft && $fresh->sender_deleted_at === null && $fresh->sender_purged_at === null, 404);
+            // A save writes only what differs from the model, and the one loaded before the lock can be older than another save.
+            $draft->setRawAttributes($fresh->getAttributes(), sync: true);
 
             $draft->subject = $subject;
             $draft->body = $body;
@@ -73,6 +76,8 @@ class UpdateDraft
         }
 
         if (! $asDraft && $recipient !== null) {
+            LiveHub::changed(LiveHub::conversation((int) $sender->getKey(), (int) $recipient->getKey()));
+
             // After the transaction commits, so the queued notification sees the receipt.
             $recipient->notify(
                 (new DirectMessageReceivedNotification($sender, $draft))

@@ -2,8 +2,8 @@
      DOM client-side (timelineTemplate); the Classic adapter renders the same shape server-side.
      The first control div always renders (OpenPNE 3 emits it empty for a public post); its visibility
      span shows OpenPNE 3's friend/private callouts plus Open, an audience OpenPNE 3 lacks and a
-     member should see named. The delete control shows on the viewer's own posts, and on
-     every row for an administrator.
+     member should see named. The delete control follows
+     TimelineAccess::offersDelete().
 
      $thread marks the one row that *is* the thread page: it carries the replies of its $window and
      no way to add one, because the page's own reply form below it is that. Everywhere else the row
@@ -34,8 +34,8 @@
         @endforeach
         @include('group-topic._files', ['images' => $post->images])
         <div class="timeline-post-control">
-            @if ($post->visibility !== \App\Support\Visibility::Members)
-                <span class="public-flag">{{ __('Visibility') }}:{{ __($post->visibility->label()) }}</span>
+            @if ($post->audience() !== \App\Support\Visibility::Members)
+                <span class="public-flag">{{ __('Visibility') }}:{{ __($post->audience()->label()) }}</span>
             @endif
         </div>
         <div class="timeline-post-control">

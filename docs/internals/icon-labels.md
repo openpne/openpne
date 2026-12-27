@@ -7,7 +7,8 @@ one argument.
 The rule is per state, not per component: a control that is icon-only in one state and carries its
 word in another takes a `Tip` in the wordless state alone. Where a word is already on screen, nothing
 is added — a floated copy of what the reader can see, or an `aria-label` spelling something else over
-it, both say something the visible label does not.
+it, both say something the visible label does not. The key that sends a form is no copy of
+the word: `SubmitKeyTip` raises it beside the button, and `keys` adds it to a `Tip`.
 
 `silent` is the exception that proves it. A control that collapses in place — the floating action
 button, whose label animates its own width — cannot have the wrapper swapped in and out around it:

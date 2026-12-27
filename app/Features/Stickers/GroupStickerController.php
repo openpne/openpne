@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
-/** The pictures one group's talk offers, kept by those who may edit the group. Only Modern sends stickers, so it alone has the screen. */
+/** The pictures one group's talk and board offer, kept by those who may edit the group. Only Modern sends stickers, so it alone has the screen. */
 class GroupStickerController extends Controller
 {
     public function index(Request $request, Group $group): InertiaResponse|RedirectResponse

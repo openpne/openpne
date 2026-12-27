@@ -1,5 +1,5 @@
 import type { PollData } from '@/lib/polls/types';
-import type { StickerPicture } from '@/components/stickers/picture-sticker';
+import type { MaybeSticker } from '@/components/stickers/sent-sticker';
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
 import type { LinkCardControl, LinkCardData } from '@/components/link-card';
@@ -13,12 +13,7 @@ export type TalkReplyReference =
     | { deleted: false; id: number; cursor: string; author: MemberRef | null; excerpt: string; thumbnailUrl: string | null }
     | { deleted: true };
 
-export interface TalkMessage extends ChatStreamRow {
-    body: string;
-    /** The look the body is drawn in as a sticker; null for ordinary words. */
-    sticker: string | null;
-    /** The registered picture it was sent as, whose name the body is. */
-    stickerPicture: StickerPicture | null;
+export interface TalkMessage extends ChatStreamRow, MaybeSticker {
     author: MemberRef | null; // null → the author has withdrawn from the SNS
     /** @mention ranges over the body, ascending and non-overlapping. Talk parses no hashtags. */
     mentions: MentionEntity[];
@@ -33,6 +28,10 @@ export interface TalkMessage extends ChatStreamRow {
     linkedPoll: PollData | null;
     /** The emoji on this message, in the order they first appeared. Always sent, empty for none. */
     reactions: ChatReactionChip[];
+    /** The entry of the group's calendar made from it. */
+    calendarEntry: { title: string; day: string } | null;
+    /** The topics made from what was said up to this message. */
+    keptTopics: { id: number; name: string }[];
     /** The answered message, or null. A reply always starts a fresh turn (lib/chat/message-grouping). */
     inReplyTo: TalkReplyReference | null;
     isOwn: boolean;

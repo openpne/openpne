@@ -40,6 +40,8 @@ final class SafeHttpFetcher
         private readonly int $requestTimeout,
         private readonly int $fetchTimeout,
         private readonly int $maxRedirects,
+        /** Whether a host that has used up its time is passed over (WaitAllowance::holdsUpMails()). */
+        private readonly bool $restsSlowHosts,
     ) {}
 
     /**
@@ -57,8 +59,19 @@ final class SafeHttpFetcher
         $current = $url;
 
         for ($hop = 0; $hop <= $this->maxRedirects; $hop++) {
-            $target = $this->validate($current);
-            [$response, $capped] = $this->send($target, $maxBytes, $deadline);
+            // At every hop and for every picture: the slow host is not always the one the member's URL names.
+            $allowance = WaitAllowance::linkCardsOf($current);
+            if ($this->restsSlowHosts && $allowance->isSpent()) {
+                throw OutboundException::resting('Host of ['.self::describe($current).'] has used up its time.', $allowance->secondsUntilRenewed());
+            }
+
+            $begun = microtime(true);
+            try {
+                $target = $this->validate($current);
+                [$response, $capped] = $this->send($target, $maxBytes, $deadline);
+            } finally {
+                $allowance->spendIfSlow(microtime(true) - $begun);
+            }
 
             $location = $this->redirectTarget($response, $target);
 
@@ -76,6 +89,33 @@ final class SafeHttpFetcher
         }
 
         throw OutboundException::blocked(sprintf('More than %d redirects from [%s].', $this->maxRedirects, self::describe($url)));
+    }
+
+    /**
+     * POST $body to $url, over https alone, and read at most $maxBytes of the answer. A redirect is an answer like any
+     * other here: following one would hand the body and the headers to an address nobody chose.
+     *
+     * @param  array<string, string>  $headers
+     *
+     * @throws OutboundException
+     */
+    public function post(string $url, string $body, #[\SensitiveParameter] array $headers, int $maxBytes, ?float $deadline = null): FetchedResponse
+    {
+        if (strtolower((string) parse_url($url, PHP_URL_SCHEME)) !== 'https') {
+            throw OutboundException::blocked('Refused to post without https.');
+        }
+
+        $deadline = min($deadline ?? PHP_FLOAT_MAX, microtime(true) + $this->fetchTimeout);
+        $target = $this->validate($url);
+        [$response, $capped] = $this->send($target, $maxBytes, $deadline, 'POST', [RequestOptions::BODY => $body], $headers);
+
+        return new FetchedResponse(
+            url: $target->url,
+            status: $response->getStatusCode(),
+            contentType: $response->getHeaderLine('Content-Type'),
+            body: (string) $response->getBody(),
+            truncated: $capped,
+        );
     }
 
     /**
@@ -265,11 +305,13 @@ final class SafeHttpFetcher
     }
 
     /**
+     * @param  array<string, mixed>  $options
+     * @param  array<string, string>  $headers
      * @return array{ResponseInterface, bool} the response and whether the body hit the read cap
      *
      * @throws OutboundException
      */
-    private function send(ValidatedUrl $target, int $maxBytes, float $deadline): array
+    private function send(ValidatedUrl $target, int $maxBytes, float $deadline, string $method = 'GET', array $options = [], array $headers = []): array
     {
         $remaining = $deadline - microtime(true);
 
@@ -284,7 +326,8 @@ final class SafeHttpFetcher
         $errno = null;
 
         try {
-            $response = $this->client->request('GET', $target->url, [
+            $response = $this->client->request($method, $target->url, [
+                ...$options,
                 RequestOptions::ALLOW_REDIRECTS => false,
                 RequestOptions::HTTP_ERRORS => false,
                 RequestOptions::COOKIES => false,
@@ -305,6 +348,7 @@ final class SafeHttpFetcher
                 RequestOptions::HEADERS => [
                     'User-Agent' => $this->userAgent,
                     'Accept' => 'text/html,application/xhtml+xml,application/json;q=0.9,image/*;q=0.8,*/*;q=0.5',
+                    ...$headers,
                 ],
                 // The pin, and nothing else: Guzzle 8's curl handler refuses the proxy, redirect,
                 // sink and timeout options from this array, so those are first-class options above

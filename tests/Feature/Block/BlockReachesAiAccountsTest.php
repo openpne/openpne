@@ -12,6 +12,7 @@ use App\Features\Member\Queries\VisibleSelfIntroductions;
 use App\Models\Member;
 use App\Models\MemberProfile;
 use App\Models\Profile;
+use App\Support\SnsSettingKey;
 use App\Support\ViewerRelations;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,6 +59,8 @@ class BlockReachesAiAccountsTest extends TestCase
         // An account made after the block is covered like the one before it.
         $this->everyone["blocked's later AI"] = Member::factory()->aiAccount($this->blocked)->create();
         $covered = ['blocked', "blocked's AI", "blocked's later AI"];
+        $this->everyone["blocker's later AI"] = Member::factory()->aiAccount($this->blocker)->create();
+        $blocking = ['blocker', "blocker's AI", "blocker's later AI"];
 
         foreach ($this->everyone as $ownerName => $owner) {
             foreach ($this->everyone as $viewerName => $viewer) {
@@ -66,8 +69,9 @@ class BlockReachesAiAccountsTest extends TestCase
                 }
 
                 $pair = "{$ownerName} / {$viewerName}";
-                $blocks = $ownerName === 'blocker' && in_array($viewerName, $covered, true);
-                $between = $blocks || ($viewerName === 'blocker' && in_array($ownerName, $covered, true));
+                // The blocker's AI account blocks whoever the blocker does.
+                $blocks = in_array($ownerName, $blocking, true) && in_array($viewerName, $covered, true);
+                $between = $blocks || (in_array($viewerName, $blocking, true) && in_array($ownerName, $covered, true));
 
                 ViewerRelations::flush();
                 $this->assertSame($blocks, BlockLookup::ownerBlocksViewer($owner, $viewer), "row: {$pair}");
@@ -85,6 +89,38 @@ class BlockReachesAiAccountsTest extends TestCase
                 $reached = Member::query()->whereKey($owner->getKey());
                 BlockLookup::excludeBlockedBetween($reached->getQuery(), $viewer, 'members.id');
                 $this->assertSame(! $between, $reached->exists(), "audience filter: {$pair}");
+            }
+        }
+    }
+
+    public function test_an_owner_who_blocks_one_of_their_ai_accounts_blocks_it_alone(): void
+    {
+        $account = $this->everyone["blocker's AI"];
+        $sibling = Member::factory()->aiAccount($this->blocker)->create();
+        (new BlockMember)($this->blocker, $account);
+        $members = [$this->blocker, $account, $sibling];
+
+        foreach ($members as $owner) {
+            foreach ($members as $viewer) {
+                $blocks = $owner->is($this->blocker) && $viewer->is($account);
+                $between = $blocks || ($viewer->is($this->blocker) && $owner->is($account));
+
+                ViewerRelations::flush();
+                $this->assertSame($blocks, BlockLookup::ownerBlocksViewer($owner, $viewer));
+                app(ViewerRelations::class)->warmBlocks($viewer, [$owner->getKey()]);
+                $this->assertSame($blocks, BlockLookup::ownerBlocksViewer($owner, $viewer));
+                ViewerRelations::flush();
+                app(ViewerRelations::class)->warmEveryBlockOf($viewer);
+                $this->assertSame($blocks, BlockLookup::ownerBlocksViewer($owner, $viewer));
+
+                $listed = Member::query()->whereKey($owner->getKey());
+                BlockLookup::excludeOwnersBlockingViewer($listed->getQuery(), $viewer, 'members.id');
+                $this->assertSame(! $blocks, $listed->exists());
+
+                $this->assertSame($between, BlockLookup::hasAnyBlockBetween($owner, $viewer));
+                $reached = Member::query()->whereKey($owner->getKey());
+                BlockLookup::excludeBlockedBetween($reached->getQuery(), $viewer, 'members.id');
+                $this->assertSame(! $between, $reached->exists());
             }
         }
     }
@@ -108,6 +144,36 @@ class BlockReachesAiAccountsTest extends TestCase
         $this->assertFalse(BlockLookup::ownerBlocksViewer($this->blocker, $this->blocked));
         $this->assertFalse(BlockLookup::ownerBlocksViewer($this->blocker, $sibling));
         $this->assertFalse(BlockLookup::hasAnyBlockBetween($this->blocker, $sibling));
+    }
+
+    public function test_a_block_made_by_an_ai_account_is_not_its_owners(): void
+    {
+        $blockersAi = $this->everyone["blocker's AI"];
+        $sibling = Member::factory()->aiAccount($this->blocker)->create();
+        (new BlockMember)($blockersAi, $this->blocked);
+
+        $this->assertTrue(BlockLookup::ownerBlocksViewer($blockersAi, $this->blockedAi));
+        $this->assertFalse(BlockLookup::ownerBlocksViewer($this->blocker, $this->blocked));
+        $this->assertFalse(BlockLookup::ownerBlocksViewer($sibling, $this->blocked));
+        $this->assertFalse(BlockLookup::hasAnyBlockBetween($this->blocked, $sibling));
+    }
+
+    public function test_the_member_an_owner_blocked_neither_writes_to_the_owners_ai_account_nor_opens_its_page(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::FeatureDirectMessageEnabled, true);
+        $blockersAi = $this->everyone["blocker's AI"];
+        $this->actingAs($this->blocked, 'member');
+
+        $this->postJson('/messages/'.$blockersAi->getKey(), ['body' => 'hello'])->assertCreated();
+        $this->get('/member/'.$blockersAi->getKey())->assertOk();
+
+        (new BlockMember)($this->blocker, $this->blocked);
+        ViewerRelations::flush();
+
+        $this->postJson('/messages/'.$blockersAi->getKey(), ['body' => 'hello again'])->assertUnprocessable();
+        $this->postJson('/messages/'.$this->blocker->getKey(), ['body' => 'hello again'])->assertUnprocessable();
+        $this->get('/member/'.$blockersAi->getKey())->assertNotFound();
+        $this->assertSame(1, DB::table('direct_messages')->count());
     }
 
     public function test_each_of_two_rows_holds_until_it_is_lifted_itself(): void
@@ -176,6 +242,27 @@ class BlockReachesAiAccountsTest extends TestCase
 
         $this->assertSame([$stranger->getKey()], DB::table('friend_requests')->pluck('target_id')->all());
         $this->assertSame(0, DB::table('friendships')->where('member_id', $this->blockedAi->getKey())->orWhere('friend_id', $this->blockedAi->getKey())->count());
+        $this->assertSame(2, DB::table('friendships')->count());
+    }
+
+    public function test_blocking_severs_the_friend_graph_of_the_blockers_ai_accounts_with_the_blocked(): void
+    {
+        $blockersAi = $this->everyone["blocker's AI"];
+        $stranger = $this->everyone['stranger'];
+        foreach ([$this->blocked, $stranger] as $friend) {
+            DB::table('friendships')->insert([
+                ['member_id' => $blockersAi->getKey(), 'friend_id' => $friend->getKey(), 'created_at' => now()],
+                ['member_id' => $friend->getKey(), 'friend_id' => $blockersAi->getKey(), 'created_at' => now()],
+            ]);
+        }
+        DB::table('friend_requests')->insert([
+            'requester_id' => $this->blockedAi->getKey(), 'target_id' => $blockersAi->getKey(), 'created_at' => now(),
+        ]);
+
+        (new BlockMember)($this->blocker, $this->blocked);
+
+        $this->assertSame(0, DB::table('friend_requests')->count());
+        $this->assertSame([$stranger->getKey()], DB::table('friendships')->where('member_id', $blockersAi->getKey())->pluck('friend_id')->all());
         $this->assertSame(2, DB::table('friendships')->count());
     }
 

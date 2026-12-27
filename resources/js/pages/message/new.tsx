@@ -6,6 +6,7 @@ import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { List, ListRow, Panel, stretchedLink } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import type { MessageMember } from './types';
 
 /** Long enough that typing a name is one search, short enough that the list feels like it is following. */
@@ -56,12 +57,13 @@ export default function MessageNew() {
             {/* Card-less pill, the shape member search opens with — but no submit control: the list
                 follows the field, so a magnifier would offer to do what has already happened. A form all the
                 same, whose submit puts the phone's keyboard away. */}
-            <form role="search" onSubmit={(e) => e.preventDefault()}>
+            <form role="search" className="py-2" onSubmit={(e) => e.preventDefault()}>
                 <label htmlFor="recipient_search" className="sr-only">
                     {t('%nickname%')}
                 </label>
                 <Input
                     id="recipient_search"
+                    autoFocus={!hasCoarsePointer()}
                     type="search"
                     enterKeyHint="search"
                     autoComplete="off"

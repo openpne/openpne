@@ -409,6 +409,8 @@ class DeferredQueueTest extends TestCase
 
     public function test_the_mail_templates_are_read_once_for_a_whole_broadcast(): void
     {
+        // The jobs of a post are told by the second they were stored in, and a broadcast over two of them reads twice.
+        $this->freezeSecond();
         config(['cache.default' => 'database']);
         [$author] = Member::factory()->count(4)->create()->all();
         app(MailTemplateService::class)->isEnabled(MailTemplate::TimelinePostingNotified);
@@ -423,13 +425,63 @@ class DeferredQueueTest extends TestCase
         $this->assertSame(1, $reads);
     }
 
+    /** Under Apache's mod_fcgid the member gets the answer only once the process is done (docs/internals/runtime.md, "Queue"). */
+    public function test_an_answer_that_waits_for_the_process_is_not_held_back_for_every_mail(): void
+    {
+        $sent = $this->recordMails(secondsEach: 4);
+        [$author, $reader] = Member::factory()->count(8)->create()->all();
+        $this->withServerVariables(['FCGI_ROLE' => 'RESPONDER']);
+
+        $this->publish($author);
+        $this->assertCount(4, $sent());
+
+        $this->actingAs($reader)->get(route('timeline.index'))->assertOk();
+        $this->assertCount(5, $sent(), 'one of what others left goes with each request, however slow');
+
+        $this->get(route('timeline.index'))->assertOk();
+        $this->get(route('timeline.index'))->assertOk();
+        $this->assertCount(7, $sent());
+        $this->assertSame([], $this->waiting());
+    }
+
+    public function test_a_mail_to_one_member_goes_even_when_the_time_for_broadcasts_is_up(): void
+    {
+        [$author, $reader] = $this->requested(others: 6);
+        $sent = $this->recordMails(secondsEach: 4, during: function (int $sentSoFar) use ($author, $reader): void {
+            // Another process, which finds the lock taken and leaves it to this one.
+            if ($sentSoFar === 4) {
+                foreach (range(1, 2) as $_) {
+                    app(StoredDeliveries::class)->storeSingle(new SendQueuedNotifications($reader, new FriendRequestedNotification($author), ['mail']));
+                }
+            }
+        });
+        $this->withServerVariables(['FCGI_ROLE' => 'RESPONDER']);
+
+        $this->publish($author);
+
+        $this->assertCount(5, $sent(), 'one, as such mails can be many too');
+        $this->assertSame($reader->getKey(), $sent()[4]);
+    }
+
+    public function test_an_answer_that_is_out_before_the_mails_leaves_none(): void
+    {
+        $sent = $this->recordMails(secondsEach: 30);
+        [$author] = Member::factory()->count(4)->create()->all();
+
+        $this->publish($author);
+
+        $this->assertCount(3, $sent());
+    }
+
     /** @return Closure(): list<int> the members mailed so far */
-    private function recordMails(): Closure
+    private function recordMails(int $secondsEach = 0, ?Closure $during = null): Closure
     {
         $mailed = [];
-        Event::listen(function (NotificationSent $event) use (&$mailed): void {
+        Event::listen(function (NotificationSent $event) use (&$mailed, $secondsEach, $during): void {
             if ($event->channel === 'mail') {
                 $mailed[] = $event->notifiable->getKey();
+                $this->travel($secondsEach)->seconds();
+                $during?->__invoke(count($mailed));
             }
         });
 

@@ -8,6 +8,7 @@ use App\Features\DirectMessage\DirectMessageView;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Member;
+use App\Support\ReadOnlySite;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
@@ -61,7 +62,7 @@ class ShowDirectMessage
             && $r->recipient_purged_at === null);
 
         if ($receipt !== null && $receipt->read_at === null) {
-            $receipt->forceFill(['read_at' => now()])->save();
+            ReadOnlySite::skip(fn () => $receipt->forceFill(['read_at' => now()])->save());
         }
 
         $this->feedRows->markReadFor($viewer);

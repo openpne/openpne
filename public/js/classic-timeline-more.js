@@ -255,6 +255,8 @@
             }
             var id = unread;
             var meta = document.querySelector('meta[name="csrf-token"]');
+            // Who the page was drawn for: refused when someone else has signed in since.
+            var member = document.querySelector('meta[name="page-member"]');
             reporting = true;
             window.fetch(readUrl, {
                 method: 'POST',
@@ -262,6 +264,7 @@
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
                     'X-CSRF-TOKEN': meta ? meta.getAttribute('content') : '',
+                    'X-Page-Member': member ? member.getAttribute('content') : '',
                     'Content-Type': 'application/json',
                     'Accept': 'application/json'
                 },

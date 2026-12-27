@@ -21,6 +21,7 @@ use App\Features\Notifications\NotificationTarget;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
+use App\Features\Stickers\WordSticker;
 use App\Files\ImageEdit;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
@@ -145,7 +146,7 @@ class DiaryController extends Controller
         }
         $before = StreamRequest::before($request);
 
-        return $this->stream($request, 'recent', $query($this->viewerOrGuest(), $before), $before, 'diary.list');
+        return $this->stream($request, 'recent', $query($this->viewerOrGuest(), $before, StreamRequest::rows($request, ListRecentDiaries::PER_PAGE)), $before, 'diary.list');
     }
 
     public function listFriend(Request $request, ListFriendDiaries $query): View|InertiaResponse|RedirectResponse
@@ -155,7 +156,7 @@ class DiaryController extends Controller
         }
         $before = StreamRequest::before($request);
 
-        return $this->stream($request, 'friends', $query($this->viewer(), $before), $before, 'diary.list_friend');
+        return $this->stream($request, 'friends', $query($this->viewer(), $before, StreamRequest::rows($request, ListFriendDiaries::PER_PAGE)), $before, 'diary.list_friend');
     }
 
     public function search(Request $request, SearchDiaries $query, ListRecentDiaries $recent): View|InertiaResponse|RedirectResponse
@@ -173,7 +174,7 @@ class DiaryController extends Controller
             }
             $before = StreamRequest::before($request);
 
-            return $this->stream($request, 'recent', $recent($viewer, $before), $before, 'diary.list', bodyIdRoute: 'diary.list');
+            return $this->stream($request, 'recent', $recent($viewer, $before, StreamRequest::rows($request, ListRecentDiaries::PER_PAGE)), $before, 'diary.list', bodyIdRoute: 'diary.list');
         }
 
         return $this->feed(
@@ -283,7 +284,7 @@ class DiaryController extends Controller
                 $thread = DiaryCommentThread::paginate(
                     $found, $request->query('size'), $request->query('order'), $request->query('page'),
                 );
-                // Share the already-loaded diary so isDeletableBy() needs no per-comment query.
+                // Share the already-loaded diary so offersDeleteTo() needs no per-comment query.
                 $thread->comments->each->setRelation('diary', $found);
                 // The comments too: a comment is a body of its own, and this is the page it is read on.
                 $linkCards->ensureAll($thread->comments);
@@ -314,6 +315,7 @@ class DiaryController extends Controller
                     'thread' => DiarySerializer::thread($thread, $viewer, $reactions($viewer, DiaryComment::class, $thread->comments->modelKeys())),
                     'older' => DiarySerializer::neighbor($older),
                     'newer' => DiarySerializer::neighbor($newer),
+                    'stickers' => $viewer === null ? null : WordSticker::offered(),
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                     // Asked for a guest whoever is reading: the tag it fills leaves the site with the link.
@@ -396,8 +398,7 @@ class DiaryController extends Controller
 
     public function showDelete(Request $request, Diary $diary): View|RedirectResponse
     {
-        $viewer = $this->viewer();
-        abort_unless($viewer->is($diary->member), 404);
+        abort_unless(DiaryAccess::canDelete($this->viewer(), $diary), 404);
 
         // Modern confirms delete inline (Radix AlertDialog) — send a Modern viewer back to the diary.
         if (SurfaceResolver::resolve($request, 'diary') === SurfaceResolver::MODERN) {
@@ -415,7 +416,9 @@ class DiaryController extends Controller
             abort(404);
         }
 
-        return $this->redirectAfterSubmit('diary.list_member', status: __('%Diary% deleted.'));
+        return ($this->viewer()->is($diary->member)
+            ? redirect()->route('diary.list_member')
+            : redirect()->route('diary.list_member', ['member' => $diary->member_id]))->with('status', __('%Diary% deleted.'));
     }
 
     /**

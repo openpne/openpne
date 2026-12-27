@@ -25,8 +25,8 @@ redirects to `/admin`.
 - **Logging out of the panel** logs the member out and lands on the member login. So it does for a member
   whose role was taken while the panel was open; every other address of the panel gives them 403.
 - **Authorization is the gate.** No screen of the panel asks the member policies, which would judge the
-  administrator as the content's reader or author. One thing is kept back: the body of a diary whose
-  visibility is the author only, and the comments on it, cannot be read there (`PostReading`), while its row can be
+  administrator as the content's reader or author. One thing is kept back: the body of a diary or a timeline post whose
+  visibility is the author only, and what hangs on it, cannot be read there (`PostReading`), while its row can be
   found by its title or author and deleted; the search does not look into what cannot be read. No code names an `admin` guard, which an
   architecture test holds.
 - **The panel's language** is a session toggle (`/admin/locale/session`) under a key of its own,
@@ -47,7 +47,8 @@ in the phone menu's nav list (`AdminPanelRow`, from the shared `auth.user.canAcc
 in a bar above every page drawn for a GET and in the settings side menu (read in Blade). The administrator may hide the
 bar for themselves (the `ClassicAdminBar` preference); the side menu then also offers to show it again.
 Another member's profile also links to that member's row, the panel's member list narrowed to them
-(`MemberListScreen::urlFor()`), and offers no operation itself.
+(`MemberListScreen::urlFor()`), and offers no operation itself. That row's menu leads the other way, to
+the profile, and to what the member wrote (`ContentList::MEMBER_FILTER`).
 All of them ask `Member::canAccessAdmin()` of the viewer, so no member page tells one member that
 another is an administrator. The panel's sidebar opens with the way back to the site
 ([Admin navigation](admin-navigation.md)). The links are display only: the panel's gate and entry
@@ -58,7 +59,9 @@ decide on arrival as for any URL.
 A member session alone does not open the panel: it must also hold the entry mark
 (`App\Auth\AdminEntry`), which lasts `SESSION_LIFETIME` minutes (120 by default) from the last
 admin-realm request. `EnsureAdministrator` checks it after the role on every
-route it gates, and each request it lets through starts the period again.
+route it gates, and each request it lets through starts the period again. One made beside the page, such as the look
+editor's `render`, does so only once a tenth of the period has passed, so that it stores no session while a save is running
+([sessions.md](sessions.md), "What is flashed for the next page").
 
 - **A proof stamps it.** The entry screen (`/member/admin-entry`, Classic and Modern) asks for a
   member re-authentication proof under the purpose `admin-entry` ([security.md](security.md),
@@ -87,7 +90,8 @@ route it gates, and each request it lets through starts the period again.
   request the gate sees, whatever draws the screen, and removing the last factor closes the panel
   at once. The entry screen then shows, in place of the form, the way to set either up in the member settings.
   Completing that set-up on the way to the panel stamps the mark: it has just taken the member's
-  re-authentication and the new factor, and an authenticator app's code is refused a second time. A login or proof
+  re-authentication and the new factor, and an authenticator app's code is refused a second time. The page showing the new recovery codes then links to the
+  panel's page that was asked for. A login or proof
   given before that stamps nothing. The member pages, and what the role allows there, stay open.
 - **A lapsed mark** sends a page visit to the entry screen, a visit within the panel with the whole
   window. The entry returns to the page visited, or else to the
@@ -150,7 +154,8 @@ invite for the address, in the transaction that writes the link and under the ca
 has (grant that member the role instead). The address is asked again at the end of the transaction,
 so a registration that commits first leaves the command failing with neither a link nor an invite
 written. Stdout carries only the URL, or one line of JSON
-`{"email","url","expires_at"}`; every failure and the note go to stderr.
+`{"email","url","expires_at"}`; every failure and the note go to stderr. A login ID can stand in the place of the
+address ([security.md](security.md#registering-without-an-address)), and the line then has `login_id` instead of `email`.
 
 - **The invite belongs to the address, not to the link.** `admin_role_invites` holds one row per
   address with its expiry, the link's lifetime from the moment it was issued
@@ -216,8 +221,8 @@ rest of the [scheduled cleanup](runtime.md#scheduled-tasks).
 ## Command line
 
 `openpne:admin:list --json` prints one line, a contract hosting automation reads:
-`{"members":N,"admins":[{"id","email","name","two_factor","passkeys","granted_at"}],"invites":[{"email","expires_at","expired"}]}`.
-`members` counts every row of `members`, AI accounts included. `two_factor` is
+`{"members":N,"admins":[{"id","email","login_id","name","two_factor","passkeys","granted_at"}],"invites":[{"email","login_id","expires_at","expired"}]}`.
+`members` counts every row of `members`, AI accounts included. `email` and `login_id` are null where there is none; an invite has one of the two. `two_factor` is
 `Member::holdsSecondFactor()` and `passkeys` the member's count of them. Times are ISO 8601 in UTC. `invites` holds the
 administrator invites with their expiry, an expired one with `expired: true` until it is swept
 seven days later, whether or not housekeeping has run.
@@ -225,6 +230,7 @@ seven days later, whether or not housekeeping has run.
 A locked-out administrator recovers as a member does, with a password reset by mail, a recovery
 code, another administrator removing their second factors in the panel, or
 `openpne:member:disable-mfa` (where a second factor is required, they then sign in with the password
-and set up a new one; the requirement can stay on); one who lost the mailbox needs `openpne:member:change-email`. When no member who can open the panel is left,
+and set up a new one; the requirement can stay on); one who lost the mailbox needs `openpne:member:change-email`, and one no mail
+reaches, without a password reset code, `openpne:member:password-page`. When no member who can open the panel is left,
 `openpne:admin:grant` gives the role to one, and `openpne:admin:invite` to an address that is not
 a member yet.

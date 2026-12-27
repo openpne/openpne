@@ -73,6 +73,30 @@ class RegistrationRequestTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_the_form_is_not_kept_by_a_browser_whose_back_would_send_it_unarmed(): void
+    {
+        $this->assertStringContainsString('no-store', (string) $this->get('/register')->headers->get('Cache-Control'));
+    }
+
+    public function test_the_page_after_a_request_names_the_address_whether_it_is_a_members_or_not(): void
+    {
+        Notification::fake();
+        Member::factory()->create(['email' => 'taken@example.com']);
+        $this->armForm();
+        $this->followingRedirects()->post('/register', ['email' => 'someone@example.com'])->assertSee('someone@example.com');
+
+        config()->set('openpne.surface_mode', 'modern_default');
+
+        foreach (['newcomer@example.com', 'taken@example.com'] as $email) {
+            $this->armForm();
+            $this->followingRedirects()->post('/register', ['email' => $email])
+                ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/register-sent')->where('email', $email));
+        }
+
+        $this->get(route('register.sent'))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('email', null));
+    }
+
     public function test_the_email_is_normalized_before_issuing_and_matching(): void
     {
         Notification::fake();

@@ -22,14 +22,20 @@ class I18nCountPhraseTest extends TestCase
         ':names and :count more' => null,
         'Invitations sent: :count' => null,
         ':count in use' => null,
+        'People without an account (:count)' => null,
         'Connected apps: :count' => null,
         ':count selected' => null,
         'Digit :number of :count' => null,
         'Exported the member list (members: :count)' => null,
+        'Change (members: :count)' => null,
+        'Changed (members: :count)' => null,
+        'Edited what members entered (members: :count)' => null,
         'Sent invitations (addresses: :count)' => null,
         'Revoked registration links (links: :count)' => null,
         'Deleted files (files: :count)' => null,
         'Added every member to %community% ":name" (added: :count)' => null,
+        // Said only of what runs for two days or more.
+        'Day :n of :count' => null,
         // Read by the framework, not the app: the reset mail's expiry is config (60), and the validation
         // summary carries its own singular.
         'This password reset link will expire in :count minutes.' => null,
@@ -47,6 +53,8 @@ class I18nCountPhraseTest extends TestCase
         ':count messages while you were away' => null,
         // Never one: the count stopped at TimelineController::NEWER_COUNT_CAP.
         ':count+ new posts' => null,
+        // Never one: the count stopped at UnreadTalkCounts::FOR_A_PILL.
+        ':count+ unread messages' => null,
         // Never one: said only above the most a poll takes.
         'A poll can have up to :max choices. There are :count now.' => null,
         // Classic keeps its OpenPNE 3 wording.
