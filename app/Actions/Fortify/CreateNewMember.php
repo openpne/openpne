@@ -15,7 +15,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
@@ -82,13 +81,13 @@ class CreateNewMember implements CreatesNewUsers
      */
     private static function lowerLoginId(array $input): array
     {
-        return ['login_id' => is_string($input['login_id'] ?? null) ? Str::lower(Str::trim($input['login_id'])) : null] + $input;
+        return ['login_id' => NewLoginId::normalized($input['login_id'] ?? null)] + $input;
     }
 
     /** @return list<mixed> */
     private static function loginIdRules(): array
     {
-        return [...NewLoginId::rules(), Rule::unique(Member::class)];
+        return [...NewLoginId::rules(), Rule::unique(Member::class), Rule::unique(Member::class, 'email')];
     }
 
     /**

@@ -12,9 +12,10 @@ use App\Features\Auth\RegistrationLinkUnusable;
 use App\Features\Auth\RegistrationMode;
 use App\Features\Group\Actions\JoinDefaultGroups;
 use App\Features\PasswordHelp\PasswordHelp;
+use App\Models\AdminRoleInvite;
 use App\Models\InviteLink;
 use App\Models\Member;
-use App\Models\PasswordHelper;
+use App\Rules\NewLoginId;
 use App\Support\Feature;
 use App\Support\ViewerRelations;
 use Illuminate\Support\Facades\DB;
@@ -33,11 +34,11 @@ class RegisterWithoutEmail
      * @throws MemberCapacityReached
      * @throws RegistrationLinkUnusable
      */
-    public function __invoke(InviteLink $opened, array $input, bool $takesHelp): array
+    public function __invoke(InviteLink $opened, array $input): array
     {
         $hash = $this->create->hashPassword($input);
 
-        [$member, $code] = $this->capacity->reserveMember(fn (): array => DB::transaction(function () use ($opened, $input, $takesHelp, $hash): array {
+        [$member, $code] = $this->capacity->reserveUninvited(fn (): array => DB::transaction(function () use ($opened, $input, $hash): array {
             $link = InviteLink::whereKey($opened->getKey())->where('without_email', true)->open()->lockForUpdate()->first();
             if ($link === null) {
                 throw new RegistrationLinkUnusable(refused: false);
@@ -53,16 +54,14 @@ class RegisterWithoutEmail
             // One person the maker chose, as with a mailed invitation; a link for several can be passed on to anyone.
             if ($link->max_uses === 1) {
                 $this->befriend((int) $link->member_id, $member);
-                if ($link->offers_help && $takesHelp) {
-                    PasswordHelper::create(['member_id' => $member->getKey(), 'helper_id' => $link->member_id, 'accepted_at' => now(), 'created_at' => now()]);
-                }
             }
             ($this->joinDefaultGroups)($member);
 
             return [$member, PasswordHelp::makeCode($member)];
         }));
 
-        MemberRegistered::dispatch($member);
+        // The code is nowhere else, so nothing after the commit may keep it from the member.
+        rescue(fn () => MemberRegistered::dispatch($member));
 
         return [$member, $code];
     }
@@ -77,6 +76,12 @@ class RegisterWithoutEmail
     public function validate(array $input): void
     {
         $this->create->validateWithLoginId($input);
+
+        // Held for the administrator the operator invited by it.
+        $loginId = NewLoginId::normalized($input['login_id'] ?? null);
+        if (AdminRoleInvite::liveFor((string) $loginId)) {
+            throw ValidationException::withMessages(['login_id' => __('validation.unique', ['attribute' => __('Login ID')])]);
+        }
     }
 
     private function befriend(int $makerId, Member $member): void

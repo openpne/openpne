@@ -12,6 +12,7 @@ use App\Features\Notifications\NotificationPreview;
 use App\Features\Notifications\Queries\CountUnreadNotifications;
 use App\Models\Member;
 use App\Notifications\GroupEvent\EventParticipationNotification;
+use App\Notifications\Member\AdministratorNoticeNotification;
 use App\Support\PushDelivery;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -97,6 +98,7 @@ final class WebPushNudge extends Notification implements ShouldQueue
         return match ($kind) {
             EventParticipationNotification::KIND => NotificationKindLabel::eventParticipation(EventParticipationNews::fromRow($this->data), $actorName, $groupName),
             'account_security' => NotificationKindLabel::accountSecurity($this->data),
+            AdministratorNoticeNotification::KIND => NotificationKindLabel::administratorNotice($this->data),
             default => NotificationKindLabel::for($kind, $reason, $actorName, $groupName),
         };
     }

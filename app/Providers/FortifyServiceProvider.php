@@ -25,6 +25,7 @@ use App\Services\SnsSettingService;
 use App\Support\Database\IdentifierCollation;
 use App\Support\MarkdownText;
 use App\Support\SecurityLog;
+use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
 use App\Support\ThrottleAddress;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -117,7 +118,8 @@ class FortifyServiceProvider extends ServiceProvider
                     'layout' => $gadgets->layoutLetter('login'),
                 ]);
         });
-        Fortify::requestPasswordResetLinkView(fn (Request $request) => AuthScreen::render(
+        // OpenPNE 3's addresses and a bookmark lead here on a site that mails no link.
+        Fortify::requestPasswordResetLinkView(fn (Request $request) => ! SiteMail::enabled() ? redirect()->route('password_help') : AuthScreen::render(
             $request, 'password.request', 'auth.forgot-password',
             fn () => Inertia::render('auth/forgot-password', ['loginId' => LoginFormData::for($request)['loginId']]),
             ['loginId' => LoginFormData::for($request)['loginId']],
@@ -254,13 +256,13 @@ class FortifyServiceProvider extends ServiceProvider
             Limit::perHour(20)->by('capacity-request|site'),
         ]);
 
-        // The 40-char token is the real gate; this bounds blind guessing against it.
         // Per name as well as per address: a code cannot be guessed, but a login ID can be asked for by anyone.
         RateLimiter::for('password-help', fn (Request $request) => [
             Limit::perMinute(10)->by('password-help|'.ThrottleAddress::of($request)),
             Limit::perHour(20)->by('password-help-name|'.Str::lower(is_string($request->input('login')) ? $request->input('login') : '').'|'.ThrottleAddress::of($request)),
         ]);
 
+        // The 40-char token is the real gate; this bounds blind guessing against it.
         RateLimiter::for('register-complete', fn (Request $request) => Limit::perMinute(10)->by('register-complete|'.ThrottleAddress::of($request)));
 
         // Member invitation send, keyed by the inviting (authenticated) member, not the IP: per-(member,

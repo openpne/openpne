@@ -7,7 +7,7 @@ use App\Admin\Look\LookScreen;
 use App\Auth\MemberSessions;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
-use App\Features\PasswordHelp\PasswordNotice;
+use App\Features\PasswordHelp\PasswordHelp;
 use App\Files\GeneratedIcon;
 use App\Files\ImageUploadPolicy;
 use App\Models\Member;
@@ -130,7 +130,8 @@ class HandleInertiaRequests extends Middleware
                     'canAccessAdmin' => $user->canAccessAdmin(),
                 ] : null,
             ],
-            'passwordNotice' => fn () => $user ? PasswordNotice::for($user) : null,
+            // On the first page alone, as it stays until they do something.
+            'passwordUnprepared' => fn () => $user !== null && $request->routeIs('home') && PasswordHelp::unprepared($user),
             // A guest gets a constant all-false map in the same shape, so this prop discloses no toggle
             // state and the client type stays non-nullable.
             'enabledFeatures' => fn () => $user

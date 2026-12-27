@@ -43,6 +43,7 @@ final class AdminOperationText
             AdminOperationType::ProposingSettingsAllowed => __('Let :member propose changes of the settings', ['member' => $member]),
             AdminOperationType::ProposingSettingsStopped => __('Stopped :member from proposing changes of the settings', ['member' => $member]),
             AdminOperationType::MemberWithdrawn => __('Withdrew :member', ['member' => $member]),
+            AdminOperationType::PasswordPagePrinted => __('Printed a page where :member sets a new password', ['member' => $member]),
             AdminOperationType::MemberMfaDisabled => __('Removed the two-factor authentication of :member', ['member' => $member]),
             AdminOperationType::MemberEmailChanged => __('Changed the email address of :member', ['member' => $member]),
             AdminOperationType::AdministratorGranted => __('Made :member an administrator', ['member' => $member]),

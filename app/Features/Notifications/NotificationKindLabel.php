@@ -163,7 +163,20 @@ final class NotificationKindLabel
             'app_removed' => __('The authenticator app was removed from your account.'),
             'passkey_added' => __('A passkey was added to your account. If it was not you, change your password.'),
             'passkey_removed' => __('A passkey was removed from your account.'),
+            'code_made' => __('A password reset code was made on :device. Any made before no longer works. If it was not you, change your password and make a new code.', ['device' => $device]),
+            'address_asked' => __('A confirmation link was sent to add an email address to your account. If it was not you, change your password.'),
+            'address_added' => __('An email address was added to your account. If it was not you, please ask whoever runs this site.'),
             'codes_paused' => __('Authenticator app codes are paused after too many wrong ones. If it was not you, change your password.'),
+            default => __('New notification'),
+        };
+    }
+
+    /** @param array<string, mixed> $data */
+    public static function administratorNotice(array $data): string
+    {
+        return match ($data['reason'] ?? null) {
+            'member_withdrew' => __(':name (ID :id) withdrew from the site.', ['name' => (string) ($data['name'] ?? ''), 'id' => (string) ($data['member_id'] ?? '')]),
+            'seats_requested' => __('Someone could not register because no seat is left, and asks for more.'),
             default => __('New notification'),
         };
     }

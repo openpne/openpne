@@ -18,7 +18,6 @@ class CreateInviteLinkRequest extends FormRequest
             return [
                 'days' => ['required', 'integer', Rule::in(InviteLink::DAYS_WITHOUT_EMAIL)],
                 'max_uses' => ['required', 'integer', Rule::in(InviteLink::MAX_USES_WITHOUT_EMAIL)],
-                'offers_help' => ['boolean'],
             ];
         }
 
@@ -36,12 +35,6 @@ class CreateInviteLinkRequest extends FormRequest
     public function withoutEmail(): bool
     {
         return $this->boolean('without_email');
-    }
-
-    /** Only to the one person the maker chose. */
-    public function offersHelp(): bool
-    {
-        return $this->withoutEmail() && $this->maxUses() === 1 && $this->boolean('offers_help');
     }
 
     public function days(): int

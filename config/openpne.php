@@ -164,8 +164,8 @@ return [
     |
     */
 
-    // Off, nothing is mailed, and members register and recover without it. Off for every value that does not clearly
-    // say on, since a mail sent by mistake cannot be taken back. config/mail.php reads it too.
+    // Off, nothing is mailed, and members register and recover without it. Every value that
+    // does not clearly say on is off (App\Support\SiteMail). config/mail.php reads it too.
     'mail_enabled' => filter_var(env('OPENPNE_MAIL_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
 
     'registration' => [

@@ -5,7 +5,7 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { canCopyLink } from '@/components/row/row-sheet';
 import { Button } from '@/components/ui/button';
 import { dangerActionClass } from '@/components/ui/danger-link';
-import { CheckboxField, Field } from '@/components/ui/field';
+import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useT } from '@/lib/i18n';
@@ -20,7 +20,6 @@ export interface InviteLink {
     maxUses: number | null;
     /** Registers whoever opens it, with a login ID. */
     withoutEmail: boolean;
-    offersHelp: boolean;
     /** A picture to scan with the other person's phone; null for a link that asks for an address. */
     qr: string | null;
     expiresAt: string;
@@ -71,7 +70,7 @@ export function InviteLinkForm({ dayOptions, maxUsesOptions }: { dayOptions: num
 /** The link that asks for no address (docs/internals/security.md, "Registering without an address"). */
 export function DirectLinkForm({ dayOptions, maxUsesOptions }: { dayOptions: number[]; maxUsesOptions: number[] }) {
     const t = useT();
-    const { data, setData, post, processing, errors } = useForm({ without_email: true, days: dayOptions[0], max_uses: maxUsesOptions[0], offers_help: true });
+    const { data, setData, post, processing, errors } = useForm({ without_email: true, days: dayOptions[0], max_uses: maxUsesOptions[0] });
 
     return (
         <form
@@ -101,13 +100,6 @@ export function DirectLinkForm({ dayOptions, maxUsesOptions }: { dayOptions: num
                     </Select>
                 </Field>
             </div>
-            {data.max_uses === 1 && (
-                <CheckboxField
-                    label={t('I will help if they forget their password')}
-                    checked={data.offers_help}
-                    onChange={(e) => setData('offers_help', e.target.checked)}
-                />
-            )}
             <Button type="submit" loading={processing} className="w-full">
                 {t('Make an invite link')}
             </Button>

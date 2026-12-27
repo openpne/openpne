@@ -10,6 +10,7 @@ use App\Features\PasswordHelp\PasswordHelp;
 use App\Models\Member;
 use App\Models\Vendor\Passkey;
 use App\Support\Feature;
+use App\Support\SiteMail;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -26,8 +27,7 @@ enum ReauthPurpose: string
     case PasswordChange = 'password-change';
     case EmailChange = 'email-change';
     case Withdrawal = 'withdrawal';
-    case PasswordHelpSetup = 'password-help-setup';
-    case PasswordHelpGive = 'password-help-give';
+    case PasswordCode = 'password-code';
     case AiAccountDelete = 'ai-account-delete';
     case AiToken = 'ai-token';
     case OAuthConsent = 'oauth-consent';
@@ -47,7 +47,7 @@ enum ReauthPurpose: string
     {
         return match ($this) {
             self::EmailChange, self::PasswordChange, self::MfaSetup => 600,
-            self::Withdrawal, self::AiToken, self::OAuthConsent, self::PasswordHelpSetup, self::PasswordHelpGive => 300,
+            self::Withdrawal, self::AiToken, self::OAuthConsent => 300,
             self::PasskeyAdd => 120,
             default => null,
         };
@@ -61,7 +61,7 @@ enum ReauthPurpose: string
     /** True where submitting the check is the operation itself (docs/internals/security.md, "Member re-authentication"). */
     public function runsOnCheck(): bool
     {
-        return in_array($this, [self::MfaDisable, self::MfaRecoveryCodes, self::PasskeyRemove, self::AiAccountDelete], true);
+        return in_array($this, [self::MfaDisable, self::MfaRecoveryCodes, self::PasskeyRemove, self::AiAccountDelete, self::PasswordCode], true);
     }
 
     /** True where a proof is bound to one target, which a proof for another never stands in for. */
@@ -76,16 +76,11 @@ enum ReauthPurpose: string
      */
     public function admits(Member $member, ?string $subject): bool
     {
-        // docs: nobody adds a way in, or takes one away, while a helper's reset can still be undone.
-        if (in_array($this, [self::EmailChange, self::MfaSetup, self::PasskeyAdd, self::PasskeyRemove, self::MfaDisable, self::MfaRecoveryCodes, self::Withdrawal, self::PasswordHelpSetup], true)
-            && PasswordHelp::serves($member) && PasswordHelp::hold($member) !== null) {
-            return false;
-        }
-
         return match ($this) {
-            self::PasswordHelpSetup => $subject === null && PasswordHelp::serves($member),
-            self::PasswordHelpGive => $subject === null,
-            self::EmailChange, self::PasswordChange => $subject === null,
+            self::PasswordCode => $subject === null && PasswordHelp::offeredTo($member),
+            // Only a mailed link confirms an address.
+            self::EmailChange => $subject === null && SiteMail::enabled(),
+            self::PasswordChange => $subject === null,
             self::MfaDisable => $subject === null && $member->hasEnabledTwoFactorAuthentication(),
             self::MfaRecoveryCodes => $subject === null && $member->holdsSecondFactor(),
             self::PasskeyRemove => self::canonicalId($subject) !== null && $member->passkeys()->whereKey(self::canonicalId($subject))->exists(),
@@ -112,6 +107,7 @@ enum ReauthPurpose: string
             self::MfaSetup, self::MfaDisable => route('member.config', ['category' => 'mfa']),
             self::MfaRecoveryCodes => route('member.config', ['category' => 'recoveryCodes']),
             self::PasskeyAdd, self::PasskeyRemove => route('member.config', ['category' => 'passkey']),
+            self::PasswordCode => route('member.config', ['category' => 'passwordHelp']),
             self::AiToken, self::AiAccountDelete => route('member.config.ai.show', ['member' => $subject]),
             self::OAuthConsent => route('mcp.oauth.consent.show', ['request' => (string) $subject]),
             default => route('member.config'),
@@ -128,6 +124,7 @@ enum ReauthPurpose: string
             self::MfaSetup, self::MfaDisable => MemberConfigCategory::Mfa,
             self::MfaRecoveryCodes => MemberConfigCategory::RecoveryCodes,
             self::PasskeyAdd, self::PasskeyRemove => MemberConfigCategory::Passkey,
+            self::PasswordCode => MemberConfigCategory::PasswordHelp,
             self::AiToken, self::AiAccountDelete => MemberConfigCategory::Ai,
             default => null,
         };
@@ -137,7 +134,7 @@ enum ReauthPurpose: string
     public function modernUrl(?string $subject = null): string
     {
         return match ($this) {
-            self::PasswordHelpSetup, self::PasswordHelpGive => route('member.config.password-help'),
+            self::PasswordCode => route('member.config.password-help'),
             self::EmailChange => route('member.config.email.edit'),
             self::PasswordChange => route('member.config.password.edit'),
             self::Withdrawal => route('member.config.withdrawal.edit'),
@@ -160,6 +157,7 @@ enum ReauthPurpose: string
         return match ($this) {
             self::MfaDisable => ['url' => route('member.config.mfa.disable'), 'method' => 'post'],
             self::MfaRecoveryCodes => ['url' => route('member.config.mfa.recovery'), 'method' => 'post'],
+            self::PasswordCode => ['url' => route('member.config.password-help.code'), 'method' => 'post'],
             self::PasskeyRemove => ['url' => route('member.config.passkeys.destroy', ['id' => $subject]), 'method' => 'delete'],
             self::AiAccountDelete => ['url' => route('member.config.ai.destroy', ['member' => $subject]), 'method' => 'post'],
             default => null,
@@ -178,6 +176,7 @@ enum ReauthPurpose: string
             self::AiToken => __('Before you issue an access token for :name, we will confirm it is you.', ['name' => (string) self::aiAccount($subject)?->name]),
             self::MfaDisable => __('You are removing the authenticator app.'),
             self::MfaRecoveryCodes => __('You are creating recovery codes.'),
+            self::PasswordCode => __('You are making a password reset code.'),
             self::PasskeyRemove => self::passkeyLead($subject),
             self::AiAccountDelete => __('You are deleting :name. This cannot be undone.', ['name' => (string) self::aiAccount($subject)?->name]),
             default => __('Please confirm it is you.'),

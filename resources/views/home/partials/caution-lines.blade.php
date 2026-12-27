@@ -8,6 +8,14 @@
     $friendRequests = $unread['friendRequests'] ?? 0;
     $unreadMessages = $unreadMessages ?? 0;
 @endphp
+{{-- Not of OpenPNE 3, where a mail always reached the member. --}}
+@if ($passwordUnprepared ?? false)
+    <p class="caution">
+        {{ __('No mail reaches you from this site. Without a password reset code you could not set a new password by yourself.') }}
+        <a href="{{ route('member.config', ['category' => 'passwordHelp']) }}">{{ __('Make a code') }}</a>
+    </p>
+@endif
+
 {{-- One line per community awaiting the viewer's admin-transfer decision, each linking
      to that community's home where the accept/reject banner lives (OpenPNE 3
      _cautionAboutChangeAdminRequest, which pointed at the removed confirmation center). --}}

@@ -12,7 +12,6 @@ use App\Files\ImageProcessor;
 use App\Mcp\OAuth\ConnectGuide;
 use App\Mcp\OAuth\Connections;
 use App\Models\Member;
-use App\Models\PasswordHelper;
 use App\Support\Autoplay;
 use App\Support\Feature;
 use App\Support\LookBackPosts;
@@ -38,7 +37,7 @@ class MemberConfigSerializer
                 'changeable' => SiteMail::enabled(),
             ],
             'loginId' => $member->login_id,
-            'passwordHelp' => PasswordHelp::serves($member) || PasswordHelper::where('helper_id', $member->getKey())->exists(),
+            'passwordHelp' => PasswordHelp::offeredTo($member),
             // Status only; secret material stays on the MFA detail page's own serializer.
             'mfa' => [
                 'enabled' => $member->hasEnabledTwoFactorAuthentication(),

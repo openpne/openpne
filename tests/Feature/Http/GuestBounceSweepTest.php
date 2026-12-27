@@ -34,7 +34,7 @@ class GuestBounceSweepTest extends TestCase
         'passkey.login', 'passkey.login-options',
         'register', 'register.request', 'register.sent', 'register.form', 'register.complete', 'register.capacity-request', 'register.legacy_compat',
         'invite_link.show', 'invite_link.request', 'invite_link.sent', 'invite_link.join',
-        'password_help', 'password_help.code', 'password_help.ask', 'password_help.done', 'password_help.show', 'password_help.set',
+        'password_help', 'password_help.code', 'password_help.done', 'password_help.show', 'password_help.set',
         'member.config.email.confirm', 'member.config.email.confirm.submit',
         'member.config.email.cancel', 'member.config.email.cancel.submit',
         'member.second-factor.undo', 'member.second-factor.undo.submit',

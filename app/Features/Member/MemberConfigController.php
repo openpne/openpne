@@ -42,6 +42,7 @@ use App\Http\Requests\Member\UpdateProfileVisibilityRequest;
 use App\Http\Requests\Member\WithdrawalRequest;
 use App\Mcp\OAuth\ConnectGuide;
 use App\Mcp\OAuth\Connections;
+use App\Models\PasswordCode;
 use App\Notifications\Member\PasswordChangedNotification;
 use App\Notifications\Push\WebPushConfig;
 use App\Support\Feature;
@@ -49,6 +50,7 @@ use App\Support\PreferenceKey;
 use App\Support\PushDelivery;
 use App\Support\SecurityLog;
 use App\Support\SiteLocale;
+use App\Support\SiteMail;
 use App\Support\Surface;
 use App\Support\SurfaceResolver;
 use App\Support\UserAgentLabel;
@@ -140,6 +142,10 @@ class MemberConfigController extends Controller
                     $category = null;
                 }
 
+                if ($category === MemberConfigCategory::PasswordHelp && ! PasswordHelp::offeredTo($viewer)) {
+                    $category = null;
+                }
+
                 $aiAvailable = ConnectGuide::categoryOfferedTo($viewer);
                 if ($category === MemberConfigCategory::Ai && ! $aiAvailable) {
                     $category = null;
@@ -175,7 +181,9 @@ class MemberConfigController extends Controller
                     'lookBack' => YearReview::offered() ? $viewer->lookBackPosts() : null,
                     'email' => $viewer->email,
                     'loginId' => $viewer->login_id,
-                    'passwordHelp' => PasswordHelp::serves($viewer) && SurfaceResolver::modernAvailable(),
+                    'passwordCode' => $category === MemberConfigCategory::PasswordHelp
+                        ? ['madeAt' => PasswordCode::find($viewer->getKey())?->created_at, 'shown' => PasswordHelp::shown(), 'joined' => $request->boolean('joined')]
+                        : null,
                     'emailGrant' => $category === MemberConfigCategory::Email
                         ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::EmailChange)?->id
                         : null,
@@ -221,7 +229,7 @@ class MemberConfigController extends Controller
         ]);
 
         // Only the render that shows codes is kept out of every cache, not the rest of the settings.
-        if ($response instanceof View && ($response->getData()['recoveryCodes']['codes'] ?? null) !== null) {
+        if ($response instanceof View && (($response->getData()['recoveryCodes']['codes'] ?? null) !== null || ($response->getData()['passwordCode']['shown'] ?? null) !== null)) {
             return response($response)->header('Cache-Control', NoStore::HEADER);
         }
 
@@ -235,8 +243,12 @@ class MemberConfigController extends Controller
         return Inertia::render('member/config/connect-ai', ConnectGuide::toArray());
     }
 
-    public function editEmail(): InertiaResponse
+    public function editEmail(): InertiaResponse|RedirectResponse
     {
+        // Only a mailed link confirms an address.
+        if (! SiteMail::enabled()) {
+            return redirect()->route('member.config');
+        }
         $viewer = $this->viewer();
 
         return Inertia::render('member/config/email', ['email' => $viewer->email, 'reauth' => ReauthMethods::of($viewer)]);
@@ -367,7 +379,9 @@ class MemberConfigController extends Controller
             : [];
 
         return redirect()->route('member.config', $params)
-            ->with('status', __('We sent a confirmation link to your new email address. Open it to finish the change.'));
+            ->with('status', filled($viewer->email)
+                ? __('We sent a confirmation link to your new email address. Open it to finish the change.')
+                : __('We sent a confirmation link to that email address. It is added once you open the link.'));
     }
 
     public function withdraw(WithdrawalRequest $request, WithdrawMember $withdraw): Response

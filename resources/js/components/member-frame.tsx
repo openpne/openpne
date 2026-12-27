@@ -1,7 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { FlashMessage } from '@/components/flash-message';
-import { PasswordNotice } from '@/components/password-notice';
+import { PasswordUnprepared } from '@/components/password-unprepared';
 import { LayoutHook } from '@/components/layout-hook';
 import { PageHeading } from '@/components/page-heading';
 import { PageTabs } from '@/components/page-tabs';
@@ -116,7 +116,7 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
                     })}
                 />
             )}
-            <PasswordNotice />
+            <PasswordUnprepared />
             {props.flash.status && <FlashMessage>{props.flash.status}</FlashMessage>}
             {props.flash.error && <FlashMessage variant="error">{props.flash.error}</FlashMessage>}
             {/* Keyed on the URL because the frame itself persists across visits. */}

@@ -69,6 +69,7 @@ final class MemberList extends AdminList
             'name' => (string) $record->name,
             'email' => $record->email,
             'loginId' => $record->login_id,
+            'isMailed' => $record->isReachedByMail(),
             'isAdministrator' => $record->isAdministrator(),
             'isLoginRejected' => (bool) $record->is_login_rejected,
             'aiOwner' => $record->isAiAccount() ? AdminOperationText::member($record->owner, (int) $record->owner_member_id) : null,

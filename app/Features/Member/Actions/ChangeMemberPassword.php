@@ -12,6 +12,7 @@ use App\Auth\SessionRevocation;
 use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
 use App\Models\Member;
+use App\Models\PasswordPage;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
@@ -49,6 +50,7 @@ class ChangeMemberPassword
                 ReauthGrants::claim($authority, $locked, ReauthPurpose::PasswordChange, null, $grant);
             }
             $locked->forceFill(['password' => $hash])->save();
+            PasswordPage::whereKey($locked->getKey())->delete();
 
             SessionRevocation::revokeMember($locked, $keep);
 

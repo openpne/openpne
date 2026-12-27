@@ -14,7 +14,7 @@ on them.
 
 ### Where a seat is taken
 
-`IssueRegistrationToken`, which every new registration link goes through, and `CompleteRegistration`
+`IssueRegistrationToken`, which every new registration link goes through, `CompleteRegistration` and `RegisterWithoutEmail`
 are the gates; `RegistrationTokenWritersTest` fails on a static `RegistrationToken` write outside the
 first. The entry screens check before rendering so a visitor sees a notice rather than a form that
 will refuse.
@@ -29,6 +29,12 @@ A link is a seat whoever asked for it: on an open site, addresses that never com
 until their links expire or an administrator revokes them, bounded by the `register-email` limiter
 and the TTL. A member's [invite link](security.md#invite-links) opens the same way in on a site where
 only members invite, and stopping it frees the seats it holds. That is accepted: the host's cap is the business lever, not a defence.
+
+A person who registers [without an address](security.md#registering-without-an-address) held no seat until then, so live links count
+against them (`reserveUninvited()`), and the seat of someone invited by mail stays theirs.
+
+A visitor who finds the site full can ask for more seats. The administrators' address is mailed, and on a site that sends no mail
+each administrator gets a row in the notifications, one until they read it.
 
 ### Reservation
 

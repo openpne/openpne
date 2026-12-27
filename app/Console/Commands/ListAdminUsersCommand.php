@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\AdminRoleInvite;
 use App\Models\Member;
+use App\Rules\NewLoginId;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -40,7 +41,8 @@ class ListAdminUsersCommand extends Command
             ->orderBy('expires_at')
             ->get()
             ->map(fn (AdminRoleInvite $invite): array => [
-                'email' => $invite->email,
+                'email' => NewLoginId::accepts($invite->email) ? null : $invite->email,
+                'login_id' => NewLoginId::accepts($invite->email) ? $invite->email : null,
                 'expires_at' => Carbon::createFromTimestampUTC($invite->expires_at)->toIso8601ZuluString(),
                 'expired' => $invite->expires_at <= $now,
             ]);

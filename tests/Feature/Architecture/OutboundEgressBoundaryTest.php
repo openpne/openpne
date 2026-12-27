@@ -67,6 +67,7 @@ class OutboundEgressBoundaryTest extends TestCase
         'Files/ImageSourceLimit.php',
         'Files/PreparedUpload.php',
         'Http/Controllers/Admin/MemberExportController.php',
+        'SiteCheck/WebCheck.php',
         'Mail/Template/MailTemplateDefaults.php',
         'Setup/PrivateFile.php',
         'Setup/SetupLock.php',

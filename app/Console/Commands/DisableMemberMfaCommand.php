@@ -2,31 +2,31 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\FindsMemberArgument;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Actions\ForceDisableMemberMfa;
-use App\Models\Member;
 use App\Notifications\Member\MfaDisabledNotification;
 use App\Support\SecurityLog;
 use Illuminate\Console\Command;
-use Illuminate\Support\Str;
 
 /**
  * See docs/internals/security.md, "Member two-factor authentication".
  */
 class DisableMemberMfaCommand extends Command
 {
-    protected $signature = 'openpne:member:disable-mfa {email : The member email address}';
+    use FindsMemberArgument;
+
+    protected $signature = 'openpne:member:disable-mfa {member : The member\'s id, login ID or email address}';
 
     protected $description = 'Remove every second factor of a member, recovery codes included (lockout recovery)';
 
     public function handle(ForceDisableMemberMfa $forceDisable): int
     {
-        $email = mb_strtolower(Str::trim((string) $this->argument('email')));
-
-        $member = Member::where('email', $email)->first();
+        $given = $this->shownMemberArgument();
+        $member = $this->memberArgument();
         if ($member === null) {
-            $this->error("Member [{$email}] not found.");
+            $this->error("Member [{$given}] not found.");
 
             return self::FAILURE;
         }
@@ -39,7 +39,7 @@ class DisableMemberMfaCommand extends Command
             rescue(fn () => $member->notify(new MfaDisabledNotification($member->locale ?? config('app.locale'))));
         }
 
-        $this->info("Every second factor of member [{$email}] has been removed and their sessions revoked.");
+        $this->info("Every second factor of member [{$given}] has been removed and their sessions revoked.");
 
         return self::SUCCESS;
     }

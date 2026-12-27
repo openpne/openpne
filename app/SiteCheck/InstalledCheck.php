@@ -177,7 +177,7 @@ final class InstalledCheck
                 : Finding::fail('db.initial', 'db_initial_missing', ['php' => $this->php->word()]);
             // The tables these read are whole only then.
             if ($seeded && $pending === 0) {
-                $findings = [...$findings, $this->settings->siteName(), $this->settings->administratorAddress(), $this->administrator(), ...$this->signInKeys(), ...SiteMail::enabled() ? [] : [$this->unprepared()]];
+                $findings = [...$findings, $this->settings->siteName(), $this->settings->administratorAddress(), $this->administrator(), ...$this->signInKeys(), ...array_filter([$this->unprepared()])];
             }
         } catch (Throwable $e) {
             $findings[] = Finding::unknown('db.migrations', 'db_unreadable', ['reason' => self::reason($e)]);
@@ -187,9 +187,12 @@ final class InstalledCheck
     }
 
     /** Never a warning, as nobody but those members can prepare. */
-    private function unprepared(): Finding
+    private function unprepared(): ?Finding
     {
         $count = PasswordHelp::unpreparedMembers();
+        if (SiteMail::enabled() && $count === 0) {
+            return null;
+        }
 
         return $count === 0
             ? Finding::ok('site.unprepared', 'site_prepared')

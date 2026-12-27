@@ -2,6 +2,7 @@
 
 @use('App\Features\GroupTalk\TalkNotifyLevel')
 @use('App\Support\LookBackPosts')
+@use('App\Support\SiteMail')
 @use('App\Support\Surface')
 @use('App\Features\Member\MemberConfigCategory')
 @use('App\Support\LocalizedDate')
@@ -433,11 +434,6 @@
             @break
 
         @case(MemberConfigCategory::Password)
-            @if ($passwordHelp)
-                <x-classic.parts id="member_config_password_help" name="box" :title="__('If you forget your password')">
-                    <div class="body"><p><a href="{{ route('member.config.password-help') }}">{{ __('If you forget your password') }}</a></p></div>
-                </x-classic.parts>
-            @endif
             <x-classic.parts id="passwordForm" name="form" :title="__('Password')">
                 @if ($passwordGrant !== null)
                     <form method="POST" action="{{ route('member.config.password') }}">
@@ -534,6 +530,39 @@
                         </div>
                     </form>
                 </x-classic.parts>
+            @endif
+            @break
+
+        @case(MemberConfigCategory::PasswordHelp)
+            <x-classic.parts id="member_config_password_help" name="box" :title="$passwordCode['joined'] && $passwordCode['shown'] !== null ? __('Your account is ready.') : __('If you forget your password')">
+                <div class="body">
+                    @if ($passwordCode['shown'] !== null)
+                        @include('partials.password-code', ['code' => $passwordCode['shown'], 'loginId' => $loginId])
+                        <ul>
+                            <li><a href="{{ route('home') }}">{{ __('I have written it down. Go to the home page') }}</a></li>
+                        </ul>
+                    @else
+                        @if ($loginId !== null)
+                            <p>{{ __('Login ID') }}: <strong>{{ $loginId }}</strong></p>
+                        @endif
+                        <p>{{ __('Password reset code') }}: {{ $passwordCode['madeAt'] === null ? __('Not made yet') : __('Made on :time', ['time' => LocalizedDate::dateTime($passwordCode['madeAt'])]) }}</p>
+                        <p>{{ __('A code you keep on paper. With it you can set a new password by yourself.') }}</p>
+                    @endif
+                </div>
+            </x-classic.parts>
+            @if ($passwordCode['shown'] === null)
+            <x-classic.parts id="member_config_password_help_create" name="form" :title="$passwordCode['madeAt'] === null ? __('Make a code') : __('Make a new code')">
+                @if ($passwordCode['madeAt'] !== null)
+                    <p>{{ __('When you make a new code, the one you have now stops working.') }}</p>
+                @endif
+                <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'password-code']) }}">
+                    <div class="operation">
+                        <ul class="moreInfo button">
+                            <li><input type="submit" class="input_submit" value="{{ $passwordCode['madeAt'] === null ? __('Make a code') : __('Make a new code') }}"></li>
+                        </ul>
+                    </div>
+                </form>
+            </x-classic.parts>
             @endif
             @break
 
@@ -649,7 +678,7 @@
 
         @case(MemberConfigCategory::Email)
             <x-classic.parts id="member_config_email" name="form" :title="__('Email address')">
-                @if ($emailGrant !== null)
+                @if ($emailGrant !== null && SiteMail::enabled())
                     <form method="POST" action="{{ route('member.config.email') }}">
                         @csrf
                         <input type="hidden" name="reauth_grant" value="{{ $emailGrant }}">
@@ -680,6 +709,9 @@
                             <td>{{ $email ?? __('Not set up') }}</td>
                         </tr>
                     </table>
+                    @if (! SiteMail::enabled())
+                    <p>{{ __('This site sends no mail, so an address cannot be added or changed here.') }}</p>
+                    @else
                     <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'email-change']) }}">
                         <div class="operation">
                             <ul class="moreInfo button">
@@ -687,6 +719,7 @@
                             </ul>
                         </div>
                     </form>
+                    @endif
                 @endif
             </x-classic.parts>
             @break

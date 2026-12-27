@@ -80,8 +80,8 @@ use App\Features\Notifications\NotificationCenterController;
 use App\Features\Notifications\NotificationFeedController;
 use App\Features\Notifications\NotificationSettingsController;
 use App\Features\Notifications\PushSubscriptionController;
+use App\Features\PasswordHelp\PasswordCodeController;
 use App\Features\PasswordHelp\PasswordHelpController;
-use App\Features\PasswordHelp\PasswordHelpSettingsController;
 use App\Features\Polls\PollController;
 use App\Features\Profile\ProfileController;
 use App\Features\Search\SearchController;
@@ -340,11 +340,10 @@ Route::middleware([NoReferrer::class, 'throttle:password-reset'])->group(functio
         ->middleware(['guest:member', 'throttle:passkey-login'])->name('passkey.login');
 });
 
-// For members no mail reaches (PasswordHelp::serves()).
+// For members no mail reaches.
 Route::middleware([NoReferrer::class, NoStore::class, 'guest:member'])->prefix('/password-help')->controller(PasswordHelpController::class)->group(function () {
     Route::get('/', 'start')->name('password_help');
     Route::post('/code', 'useCode')->middleware('throttle:password-help')->name('password_help.code');
-    Route::post('/ask', 'ask')->middleware('throttle:password-help')->name('password_help.ask');
     Route::get('/done', 'done')->name('password_help.done');
     Route::get('/{token}', 'show')->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('password_help.show');
     Route::post('/{token}', 'setPassword')->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:password-help')->name('password_help.set');
@@ -410,7 +409,7 @@ Route::middleware([NoReferrer::class, EnsureMemberInviteAllowed::class])->contro
         ->middleware(['guest', 'throttle:register-email'])->name('invite_link.request');
 });
 Route::post('/invite/{token}/join', [JoinWithoutEmailController::class, 'store'])->where('token', '[A-Za-z0-9]{24}')
-    ->middleware([NoReferrer::class, NoStore::class, 'guest', 'throttle:register-complete'])->name('invite_link.join');
+    ->middleware([NoReferrer::class, NoStore::class, 'guest', 'throttle:invite-link'])->name('invite_link.join');
 // Outside both the guest and the open-registration gates: a member on the invite screen sends it too.
 Route::post('/register/capacity-request', [RegistrationController::class, 'capacityRequest'])
     ->middleware([NoReferrer::class, 'throttle:capacity-request'])->name('register.capacity-request');
@@ -867,17 +866,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/member/config/email', [MemberConfigController::class, 'updateEmail'])
         ->middleware('throttle:email-change')->name('member.config.email');
 
-    Route::controller(PasswordHelpSettingsController::class)->prefix('/member/config/password-help')->group(function () {
-        Route::get('/', 'edit')->middleware(NoStore::class.':recorded')->name('member.config.password-help');
-        Route::middleware('throttle:member-credential-write')->group(function () {
-            Route::post('/code', 'newCode')->name('member.config.password-help.code');
-            Route::post('/helpers', 'askHelper')->name('member.config.password-help.helpers');
-            Route::post('/give', 'give')->name('member.config.password-help.give');
-        });
-        Route::post('/helpers/{row}/delete', 'removeHelper')->whereNumber('row')->name('member.config.password-help.remove');
-        Route::post('/helpers/{row}/accept', 'acceptHelping')->whereNumber('row')->name('member.config.password-help.accept');
-        Route::post('/requests/{id}', 'answer')->whereNumber('id')->name('member.config.password-help.answer');
-    });
+    Route::get('/member/config/password-help', [PasswordCodeController::class, 'edit'])
+        ->middleware(NoStore::class.':recorded')->name('member.config.password-help');
+    Route::post('/member/config/password-help/code', [PasswordCodeController::class, 'newCode'])
+        ->middleware('throttle:member-credential-write')->name('member.config.password-help.code');
 
     // Modern-only detail pages with no Classic twin, so no surface default and no `.modern.` name.
     Route::get('/member/config/connections', [MemberConfigController::class, 'connectAi'])->name('member.config.connections.guide');

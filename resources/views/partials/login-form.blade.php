@@ -6,6 +6,11 @@
      .password_query through the class. The frame this once added read as a foreign box next to
      every other OpenPNE 3 screen, so the bare div is what renders — id included, since it is the
      seam a site's own CSS reaches. --}}
+{{-- A site's own page may include this without them. --}}
+@php
+    $mail ??= \App\Support\SiteMail::enabled();
+    $loginId ??= false;
+@endphp
 <div id="MailAddressLogin" class="loginForm">
         <form method="POST" action="{{ route('login') }}">
             @csrf

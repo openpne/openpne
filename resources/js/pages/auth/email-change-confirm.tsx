@@ -5,13 +5,13 @@ import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
 
-type Props = PageProps & { token: string; newEmail: string };
+type Props = PageProps & { token: string; newEmail: string; adding: boolean };
 
 // Token landing reachable logged-in or out; the change is the POST below, not this GET render, so a
 // mail scanner cannot consume the token.
 export default function EmailChangeConfirm() {
     const t = useT();
-    const { token, newEmail } = usePage<Props>().props;
+    const { token, newEmail, adding } = usePage<Props>().props;
     const { post, processing } = useForm({});
 
     function submit(e: FormEvent<HTMLFormElement>) {
@@ -19,14 +19,16 @@ export default function EmailChangeConfirm() {
         post(`/member/config/email/confirm/${token}`);
     }
 
-    const title = t('Confirm email change');
+    const title = adding ? t('Add an email address') : t('Confirm email change');
 
     return (
         <AuthLayout title={title}>
             <Head title={title} />
 
             <p className="text-sm text-muted-foreground">
-                {t('Confirm changing your email address to :email.', { email: newEmail })}
+                {adding
+                    ? t('Add :email as your email address?', { email: newEmail })
+                    : t('Confirm changing your email address to :email.', { email: newEmail })}
             </p>
 
             <form onSubmit={submit} className="space-y-4">

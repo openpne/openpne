@@ -90,12 +90,8 @@ export interface PageProps {
     auth: {
         user: AuthUser | null;
     };
-    /** About a new password being set through a helper; null for a guest and nearly always. */
-    passwordNotice?:
-        | { kind: 'asked'; id: number; helper: string | null; device: string | null; askedAt: string; usableAt: string; usable: boolean }
-        | { kind: 'held'; helper: string | null; at: string; until: string }
-        | { kind: 'unprepared' }
-        | null;
+    /** On the first page alone: a forgotten password would leave this member to whoever runs the server. */
+    passwordUnprepared?: boolean;
     snsLogo: SnsLogo;
     /** Dependencies already resolved server-side. Hiding here is presentation only — a switched-off
      *  unit's rows never reach the payload. */

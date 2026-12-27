@@ -20,15 +20,12 @@ return new class extends Migration
             Schema::table('members', fn (Blueprint $table) => $table->unique('login_id'));
         }
 
-        foreach (['without_email', 'offers_help'] as $column) {
-            if (! Schema::hasColumn('invite_links', $column)) {
-                Schema::table('invite_links', fn (Blueprint $table) => $table->boolean($column)->default(false));
-            }
+        if (! Schema::hasColumn('invite_links', 'without_email')) {
+            Schema::table('invite_links', fn (Blueprint $table) => $table->boolean('without_email')->default(false));
         }
 
-        // Nothing is written to these three before the migration is through, so one left half made is made anew.
-        Schema::dropIfExists('password_help_requests');
-        Schema::dropIfExists('password_helpers');
+        // Nothing is written to these two before the migration is through, so one left half made is made anew.
+        Schema::dropIfExists('password_pages');
         Schema::dropIfExists('password_codes');
 
         Schema::create('password_codes', function (Blueprint $table) {
@@ -37,40 +34,19 @@ return new class extends Migration
             $table->dateTime('created_at');
         });
 
-        Schema::create('password_helpers', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('member_id')->constrained('members')->cascadeOnDelete();
-            $table->foreignId('helper_id')->index()->constrained('members')->cascadeOnDelete();
-            $table->dateTime('accepted_at')->nullable();
-            $table->dateTime('created_at');
-            $table->unique(['member_id', 'helper_id']);
-        });
-
-        Schema::create('password_help_requests', function (Blueprint $table) {
-            $table->id();
-            // Null for a login name nobody has, whose page looks the same.
-            $table->foreignId('member_id')->nullable()->index()->constrained('members')->cascadeOnDelete();
+        Schema::create('password_pages', function (Blueprint $table) {
+            $table->foreignId('member_id')->primary()->constrained('members')->cascadeOnDelete();
             $table->string('token_hash', 64)->unique();
-            $table->string('digits', 6);
-            $table->string('device')->nullable();
             $table->dateTime('created_at')->index();
-            $table->foreignId('helper_id')->nullable()->index()->constrained('members')->nullOnDelete();
-            $table->boolean('by_operator')->default(false);
-            $table->dateTime('approved_at')->nullable();
-            $table->dateTime('usable_at')->nullable();
-            $table->dateTime('stopped_at')->nullable();
-            $table->dateTime('used_at')->nullable();
-            $table->dateTime('hold_ended_at')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('password_help_requests');
-        Schema::dropIfExists('password_helpers');
+        Schema::dropIfExists('password_pages');
         Schema::dropIfExists('password_codes');
         DB::table('invite_links')->where('without_email', true)->delete();
-        Schema::table('invite_links', fn (Blueprint $table) => $table->dropColumn(['without_email', 'offers_help']));
+        Schema::table('invite_links', fn (Blueprint $table) => $table->dropColumn('without_email'));
         Schema::table('members', function (Blueprint $table) {
             $table->dropUnique(['login_id']);
             $table->dropColumn('login_id');

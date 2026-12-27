@@ -21,6 +21,7 @@ interface MemberRow {
     name: string;
     email: string | null;
     loginId: string | null;
+    isMailed: boolean;
     isAdministrator: boolean;
     isLoginRejected: boolean;
     /** Null for a person. */
@@ -209,7 +210,7 @@ function useOperationCopy(row: MemberRow): Record<Operation, { label: string; de
                     { name },
                 ),
                 t('Anyone signed in as the member is signed out.'),
-                row.email ? t('The member is told by email.') : t('The member has no email address, so a notification on the site tells them.'),
+                row.isMailed ? t('The member is told by email.') : t('No mail reaches the member, so a notification on the site tells them.'),
             ].join('\n'),
             danger: true,
         },

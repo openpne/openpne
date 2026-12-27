@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace Tests\Feature\Member;
 
 use App\Features\Auth\RegistrationMode;
+use App\Features\Member\Events\MemberWithdrawn;
 use App\Features\PasswordHelp\PasswordHelp;
 use App\Models\InviteLink;
 use App\Models\Member;
 use App\SiteCheck\SettingsCheck;
 use App\SiteCheck\Verdict;
+use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\ActsAsAdmin;
@@ -40,7 +44,7 @@ class SiteWithoutMailTest extends TestCase
     private function link(Member $maker, bool $withoutEmail = true): InviteLink
     {
         return InviteLink::forceCreate(['member_id' => $maker->id, 'token' => str_repeat('a', 24), 'max_uses' => 1, 'without_email' => $withoutEmail,
-            'offers_help' => false, 'expires_at' => now()->addDay(), 'created_at' => now()]);
+            'expires_at' => now()->addDay(), 'created_at' => now()]);
     }
 
     /** @return array<string, array{string, bool}> */
@@ -131,7 +135,7 @@ class SiteWithoutMailTest extends TestCase
         $member = Member::where('login_id', 'hanako')->sole();
         $this->assertNull($member->email);
         $this->assertTrue($member->isAdministrator());
-        $this->assertTrue(PasswordHelp::prepared($member));
+        $this->assertTrue(PasswordHelp::hasCode($member));
         $this->get('/admin')->assertOk();
         $this->assertSame(1, Artisan::call('openpne:admin:invite', ['email' => 'hanako']));
     }
@@ -152,10 +156,10 @@ class SiteWithoutMailTest extends TestCase
         $member = Member::factory()->create(['email' => 'old@example.com']);
         $this->assertSame(1, PasswordHelp::unpreparedMembers());
 
-        $this->actingAs($member, 'member')->get('/')->assertInertia(fn (Assert $page) => $page->where('passwordNotice.kind', 'unprepared'));
-        $this->get('/member/config')->assertInertia(fn (Assert $page) => $page->where('passwordNotice', null));
+        $this->actingAs($member, 'member')->get('/')->assertInertia(fn (Assert $page) => $page->where('passwordUnprepared', true));
+        $this->get('/member/config')->assertInertia(fn (Assert $page) => $page->where('passwordUnprepared', false));
         PasswordHelp::makeCode($member);
-        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('passwordNotice', null));
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('passwordUnprepared', false));
         $this->assertSame(0, PasswordHelp::unpreparedMembers());
     }
 
@@ -169,8 +173,70 @@ class SiteWithoutMailTest extends TestCase
         $this->assertDatabaseCount('registration_tokens', 0);
     }
 
-    public function test_a_full_site_offers_no_request_to_the_administrator(): void
+    public function test_a_member_from_before_is_asked_on_classic_too(): void
     {
-        $this->post('/register/capacity-request')->assertNotFound();
+        config(['openpne.surface_mode' => 'classic_only']);
+        $member = Member::factory()->create();
+        $settings = e(route('member.config', ['category' => 'passwordHelp']));
+
+        $this->actingAs($member, 'member')->get('/')->assertOk()->assertSee($settings, false);
+        PasswordHelp::makeCode($member);
+        $this->get('/')->assertOk()->assertDontSee($settings, false);
+    }
+
+    public function test_a_person_who_finds_no_seat_is_told_to_the_administrators_once_until_read(): void
+    {
+        $this->mode(RegistrationMode::Invite);
+        $admin = Member::factory()->administrator()->create();
+        Member::factory()->administrator()->create(['is_login_rejected' => true]);
+        $this->setSnsSetting(SnsSettingKey::MemberCapacity, 2);
+
+        $this->post('/register/capacity-request')->assertRedirect('/login');
+        $this->post('/register/capacity-request')->assertRedirect('/login');
+        $this->assertDatabaseCount('notifications', 1);
+        $admin->unreadNotifications()->update(['read_at' => now()]);
+        $this->post('/register/capacity-request');
+        $this->assertSame(2, $admin->notifications()->count());
+
+        $this->actingAs($admin, 'member')->get('/notifications')->assertOk();
+        $this->post('/notifications/'.$admin->notifications()->firstOrFail()->id.'/open')->assertRedirect('/admin/registration-settings');
+    }
+
+    public function test_a_withdrawal_is_told_to_the_administrators(): void
+    {
+        $admin = Member::factory()->administrator()->create();
+
+        event(new MemberWithdrawn(41, 'Taro', '', 'ja', false));
+
+        $this->assertSame(['member_withdrew', 41, 'Taro'], array_values(Arr::only($admin->notifications()->sole()->data, ['reason', 'member_id', 'name'])));
+        $this->actingAs($admin, 'member')->get('/notifications')->assertOk()->assertSee('Taro');
+    }
+
+    public function test_the_page_that_would_mail_a_reset_leads_to_the_code(): void
+    {
+        $this->get('/forgot-password')->assertRedirect('/password-help');
+    }
+
+    public function test_an_address_is_neither_asked_for_nor_taken(): void
+    {
+        $member = Member::factory()->create(['password' => Hash::make(self::PASSWORD)]);
+        $this->post('/login', ['email' => $member->email, 'password' => self::PASSWORD]);
+        $this->get('/member/config/email')->assertRedirect('/member/config');
+        $this->postJson('/member/reauth/email-change', ['current_password' => self::PASSWORD])->assertNotFound();
+        $this->assertDatabaseCount('email_change_requests', 0);
+    }
+
+    public function test_the_environment_wins_over_settings_kept_from_before(): void
+    {
+        config(['openpne.mail_enabled' => true, 'mail.default' => 'smtp']);
+        $_SERVER[SiteMail::ENV] = 'false';
+        try {
+            SiteMail::obeyServer();
+        } finally {
+            unset($_SERVER[SiteMail::ENV]);
+        }
+
+        $this->assertFalse(SiteMail::enabled());
+        $this->assertSame('array', config('mail.default'));
     }
 }

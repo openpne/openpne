@@ -42,6 +42,7 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Events\RecoveryCodeReplaced;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -199,6 +200,14 @@ class Member extends Authenticatable implements PasskeyUser
             'inviter_id' => 'integer',
             'is_callable_by_ai' => 'boolean',
         ];
+    }
+
+    /** Fortify's own names the entry of the authenticator app by the address alone. */
+    public function twoFactorQrCodeUrl(): string
+    {
+        return app(TwoFactorAuthenticationProvider::class)->qrCodeUrl(
+            config('app.name'), (string) ($this->email ?? $this->login_id), Fortify::currentEncrypter()->decrypt($this->two_factor_secret),
+        );
     }
 
     /** False for a member registered without an address, and for every member of a site that sends no mail. */

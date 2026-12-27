@@ -246,8 +246,8 @@ class AdministratorCommandsTest extends TestCase
                 ['id' => $keyed->id, 'email' => 'keyed@example.com', 'login_id' => null, 'name' => 'Saburo', 'two_factor' => true, 'passkeys' => 1, 'granted_at' => '2026-12-01T09:30:00Z'],
             ],
             'invites' => [
-                ['email' => 'kept@example.com', 'expires_at' => '2026-11-24T09:30:00Z', 'expired' => true],
-                ['email' => 'live@example.com', 'expires_at' => '2026-12-02T09:30:00Z', 'expired' => false],
+                ['email' => 'kept@example.com', 'login_id' => null, 'expires_at' => '2026-11-24T09:30:00Z', 'expired' => true],
+                ['email' => 'live@example.com', 'login_id' => null, 'expires_at' => '2026-12-02T09:30:00Z', 'expired' => false],
             ],
         ], json_decode($stdout, true, flags: JSON_THROW_ON_ERROR));
     }

@@ -67,7 +67,7 @@ final class Dashboard extends Screen
             ->map(static fn (Member $member): array => [
                 'id' => (int) $member->getKey(),
                 'name' => (string) $member->name,
-                'email' => $member->email,
+                'email' => $member->email ?? $member->login_id,
                 'isLoginRejected' => (bool) $member->is_login_rejected,
                 'createdAt' => $member->created_at?->format('Y-m-d H:i'),
                 'url' => MemberListScreen::urlFor($member),

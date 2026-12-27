@@ -11,7 +11,6 @@ import { Input } from '@/components/ui/input';
 import { OtpInput } from '@/components/ui/otp-input';
 import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
-import { useDateFormat } from '@/lib/use-date-format';
 import { wipeOnPageCache } from '@/lib/page-cache-wipe';
 import { PASSKEY_ROUTES, passkeyErrorKey, withConsentToken } from '@/lib/passkeys';
 import { noMethodReason, usableMethods, type ReauthMethod, type ReauthPurpose, type ReauthState } from '@/lib/reauth-methods';
@@ -79,14 +78,10 @@ const EMPTY: Record<FieldName, string> = { current_password: '', code: '', recov
 /** The server's own 401 for a login that has to sign in again, which it has already ended. */
 const RELOGIN_URL = '/login';
 
-/** What ReauthPurpose::admits() refuses for a while after a helper's reset. */
-const HELD_AFTER_HELP = new Set<string>(['email-change', 'mfa-setup', 'passkey-add', 'passkey-remove', 'mfa-disable', 'mfa-recovery-codes', 'withdrawal', 'password-help-setup']);
-
 /** One method at a time, the strongest this device can use first (docs/internals/security.md, "Grants"). */
 export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed, onStale, action, codeHelp, opening, onGone, onClose, initialMethod, initialErrors }: PanelProps) {
     const t = useT();
-    const { passwordNotice, auth: { user } } = usePage<PageProps>().props;
-    const { absolute } = useDateFormat();
+    const { user } = usePage<PageProps>().props.auth;
     const supported = useMemo(() => Passkeys.isSupported(), []);
     const usable = usableMethods(state, supported, purpose);
     // New recovery codes take an authenticator code whichever way the member proves themselves.
@@ -495,14 +490,6 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
                 </Button>
                 {switcher}
             </form>
-        );
-    }
-
-    if (passwordNotice?.kind === 'held' && HELD_AFTER_HELP.has(purpose)) {
-        body = (
-            <p className="text-sm text-foreground">
-                {t('Until :time you cannot change your email address, passkeys or the ways to set a new password, or withdraw.', { time: absolute(passwordNotice.until) })}
-            </p>
         );
     }
 

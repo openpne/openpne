@@ -18,6 +18,7 @@ use App\Models\Member;
 use App\Models\Profile;
 use App\Models\RegistrationToken;
 use App\Notifications\Auth\MemberCapacityRequestNotification;
+use App\Notifications\Member\AdministratorNoticeNotification;
 use App\Rules\NewEmailAddress;
 use App\Support\ShellInsertions;
 use App\Support\SiteLocale;
@@ -90,7 +91,7 @@ class RegistrationController extends Controller
         }
 
         if ($link->without_email) {
-            return $this->capacity->isFullForCompletion() ? $this->paused($request) : JoinWithoutEmailController::form($link, $captcha);
+            return $this->capacity->isFull() ? $this->paused($request) : JoinWithoutEmailController::form($request, $link, $captcha);
         }
 
         return $this->emailForm($request, $trap, $captcha, route('invite_link.request', ['token' => $token]));
@@ -130,15 +131,19 @@ class RegistrationController extends Controller
 
     /**
      * 404 outside a full site, and on a closed one, where the operator has nothing to reopen and
-     * the mail would only be a relay. Nor where no mail is sent.
+     * the mail would only be a relay.
      */
     public function capacityRequest(Request $request): RedirectResponse
     {
-        abort_unless(SiteMail::enabled() && $this->capacity->isFull() && RegistrationMode::current() !== RegistrationMode::Closed, 404);
+        abort_unless($this->capacity->isFull() && RegistrationMode::current() !== RegistrationMode::Closed, 404);
 
-        Notification::route('mail', sns_admin_mail_address())->notify(
-            new MemberCapacityRequestNotification((string) parse_url((string) config('app.url'), PHP_URL_HOST), SiteLocale::default()),
-        );
+        if (SiteMail::enabled()) {
+            Notification::route('mail', sns_admin_mail_address())->notify(
+                new MemberCapacityRequestNotification((string) parse_url((string) config('app.url'), PHP_URL_HOST), SiteLocale::default()),
+            );
+        } else {
+            AdministratorNoticeNotification::seatsRequested();
+        }
 
         return redirect()->route(Auth::check() ? 'home' : 'login')
             ->with('status', __('Your request has been sent to the administrator.'));
@@ -225,11 +230,11 @@ class RegistrationController extends Controller
         $request->session()->regenerate();
 
         // No mail will ever bring them a new password, so the code comes first, administrator or not.
-        if (PasswordHelp::serves($member)) {
+        if (PasswordHelp::unprepared($member)) {
             $request->session()->forget('url.intended');
-            Inertia::flash('passwordCode', PasswordHelp::makeCode($member));
+            PasswordHelp::showNext(PasswordHelp::makeCode($member));
 
-            return redirect()->route('member.config.password-help', ['joined' => 1]);
+            return redirect()->to(PasswordHelp::settingsUrl(joined: true));
         }
 
         if ($member->isAdministrator()) {
@@ -317,7 +322,7 @@ class RegistrationController extends Controller
     /** The registration-paused screen with the request button. */
     private function paused(Request $request): View|InertiaResponse
     {
-        return $this->screen($request, 'auth.registration-paused', 'auth/registration-paused', ['mail' => SiteMail::enabled()]);
+        return $this->screen($request, 'auth.registration-paused', 'auth/registration-paused');
     }
 
     private function translationLang(): string

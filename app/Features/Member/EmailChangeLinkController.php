@@ -7,6 +7,7 @@ use App\Features\Member\Actions\ConfirmEmailChange;
 use App\Http\Controllers\Controller;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
+use App\Notifications\Member\AccountSecurityNotification;
 use App\Rules\NewEmailAddress;
 use App\Support\SecurityLog;
 use App\Support\SurfaceResolver;
@@ -33,14 +34,16 @@ class EmailChangeLinkController extends Controller
             return $wrongMember;
         }
 
+        $shown = ['token' => $token, 'newEmail' => $pending->new_email, 'adding' => blank(Member::whereKey($pending->member_id)->value('email'))];
+
         // The Modern page is the auth shell, since this landing must be guest-safe.
         if (SurfaceResolver::resolve($request, 'member') === SurfaceResolver::MODERN) {
-            return Inertia::render('auth/email-change-confirm', ['token' => $token, 'newEmail' => $pending->new_email]);
+            return Inertia::render('auth/email-change-confirm', $shown);
         }
 
         // The body class tracks the actual auth state, so the OpenPNE 3 skin styles a page the shell's
         // nav matches.
-        return view('member.email-change-confirm', ['token' => $token, 'newEmail' => $pending->new_email])
+        return view('member.email-change-confirm', $shown)
             ->with('pageId', 'page_member_emailChangeConfirm')
             ->with('pageClass', auth()->check() ? 'secure_page' : 'insecure_page');
     }
@@ -89,6 +92,11 @@ class EmailChangeLinkController extends Controller
             'new_email' => $member->email,
         ]);
 
+        $first = blank($oldEmail);
+        if ($first) {
+            rescue(fn () => $member->notify(new AccountSecurityNotification('address_added')));
+        }
+
         // The confirmation already revoked this session; logging out drops the stale guard state and cookie.
         if (Auth::guard('member')->id() === $member->getKey()) {
             Auth::guard('member')->logout();
@@ -97,7 +105,7 @@ class EmailChangeLinkController extends Controller
         }
 
         return redirect()->route('login')
-            ->with('status', __('Your email address has been changed. Please sign in with your new address.'));
+            ->with('status', $first ? __('Your email address has been added. You can sign in with it, or with your login ID.') : __('Your email address has been changed. Please sign in with your new address.'));
     }
 
     /**

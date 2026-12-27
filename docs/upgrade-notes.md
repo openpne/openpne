@@ -245,6 +245,14 @@ the rest. Class names leave out the leading `App\`.
   guest. A post stored that way is read by all members, and `TimelinePost::audience()` says so where a site's own view printed `$post->visibility`.
 - **AI accounts leave a members-only group with their owner** (`Features\Group\SeatRemoval`). A `group/quit.blade.php` or `group/member-action.blade.php` of the site's own
   can say so with `$leavingAiAccounts` and `$detail`, as the shipped ones do. A site's own code that ends a membership calls `SeatRemoval::of()` under the group row's lock.
+- **More members have no email address**: a person can register with a login ID (`members.login_id`) and leave `members.email` null. Code that
+  mails or names a member by the address has to allow for it; `Member::isReachedByMail()` says whether a mail reaches them. With
+  `OPENPNE_MAIL_ENABLED=false` it is false for everyone, and `Support\SiteMail::enabled()` says so for the site.
+- **`openpne:member:disable-mfa` takes a member**: its argument is `member` (an id, a login ID or an address) and no longer `email`, which
+  matters to code that calls it with `Artisan::call()`. The command line is typed as before.
+- **Classic views**: `member/partials/reauth-method` takes `$loginName` in place of `$email`; `member/invite` is made of
+  `member/partials/invite-links` and `member/partials/invite-link-form`; `partials/login-form` can be given `$loginId`, which makes its
+  field take a login ID as well as an address.
 
 ## 4.0.0-alpha.5
 

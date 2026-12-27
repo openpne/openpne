@@ -43,7 +43,7 @@ final class RegistrationSettings extends SettingsScreen
                     ->help(__('Puts a bot challenge on the registration form, and on login after repeated failures.')),
                 // Without mail there is no other way, whatever the setting says.
                 ...SiteMail::enabled() ? [SettingField::toggle(SnsSettingKey::RegisterWithoutEmail)
-                    ->help(__('Members can make an invite link that registers a person without an email address, with a login ID. Such a person gets a new password with a code they keep, or through a member they choose.'))] : [],
+                    ->help(__('Members can make an invite link that registers a person without an email address, with a login ID. Such a person sets a new password with a code they keep on paper, or asks whoever runs the server.'))] : [],
             ),
         ];
     }

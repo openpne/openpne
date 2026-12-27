@@ -23,7 +23,7 @@ class LoginFormData
         return [
             'mail' => SiteMail::enabled(),
             // Kept while anyone signs in with an ID, whatever the setting says by now.
-            'loginId' => SiteMail::optionalForMembers() || Member::whereNotNull('login_id')->exists(),
+            'loginId' => SiteMail::optionalForMembers() || Member::where('login_id', '>', '')->exists(),
             // Show the "register" link only when open entry actually exists, so it is never a 404.
             'registrationOpen' => RegistrationMode::current()->allowsOpenRegistration(),
             // Surface the challenge once this IP has tripped the failure threshold, so the widget is

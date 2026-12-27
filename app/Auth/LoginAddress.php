@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Auth;
 
 use App\Models\Member;
+use App\Rules\NewLoginId;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -18,7 +19,11 @@ final class LoginAddress
     public static function member(Builder $members, string $typed): ?Member
     {
         if (! str_contains($typed, '@')) {
-            return $members->where('login_id', $typed)->first();
+            $holder = (clone $members)->where('login_id', NewLoginId::normalized($typed))->first();
+            // An address OpenPNE 3 stored may have no "@".
+            $addressed = $members->where('email', $typed)->first();
+
+            return $holder ?? $addressed;
         }
 
         $other = self::otherSpelling($typed);

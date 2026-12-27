@@ -60,9 +60,10 @@ export default function MemberInvite({ paused, dayOptions, maxUsesOptions, links
                 <Head title={title} />
                 <Heading variant="page">{title}</Heading>
                 <Panel>
-                    <RegistrationPaused mail={mail} />
+                    <RegistrationPaused />
                 </Panel>
-                {linkList && <Panel title={t('Invite link')}>{linkList}</Panel>}
+                {registeringList && <Panel title={mail ? t('Invite someone without an email address') : t('Invite link')}>{registeringList}</Panel>}
+                {mail && linkList && <Panel title={t('Invite link')}>{linkList}</Panel>}
             </>
         );
     }

@@ -73,6 +73,7 @@ class McpNotificationSerializer
             NotificationTargetType::TimelinePost => 'timeline-post',
             NotificationTargetType::AiAccounts => 'ai-accounts',
             NotificationTargetType::Settings => 'settings',
+            NotificationTargetType::AdminPanel => 'admin-panel',
             null => 'none',
         };
     }

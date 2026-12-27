@@ -36,6 +36,7 @@ use App\Models\TimelinePost;
 use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
+use App\Notifications\Member\AdministratorNoticeNotification;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
@@ -152,7 +153,7 @@ class NotificationFeedSerializer
             EventArrangementsChangedNotification::KIND => $data['editor_id'] ?? null,
             EventParticipationNotification::KIND => EventParticipationNews::fromRow($data)->newestId(),
             // About the reader's own accounts, so the row wears the reader's own face.
-            OwnerDisclosure::NOTIFICATION, 'account_security' => (int) $row->notifiable_id,
+            OwnerDisclosure::NOTIFICATION, 'account_security', AdministratorNoticeNotification::KIND => (int) $row->notifiable_id,
             default => null,
         };
     }
@@ -187,6 +188,7 @@ class NotificationFeedSerializer
             NotificationTargetType::TimelinePost => self::timelineUrl($row, $target->id),
             NotificationTargetType::AiAccounts => '/member/config/ai',
             NotificationTargetType::Settings => '/member/config',
+            NotificationTargetType::AdminPanel => ($row->data['reason'] ?? null) === 'seats_requested' ? '/admin/registration-settings' : '/admin/members',
             null => null,
         };
     }
@@ -241,7 +243,7 @@ class NotificationFeedSerializer
     private static function contentKindOf(DatabaseNotification $row): ?string
     {
         return match (NotificationTarget::of($row)?->type) {
-            NotificationTargetType::FriendRequests, NotificationTargetType::Member, NotificationTargetType::AiAccounts, NotificationTargetType::Settings => 'member',
+            NotificationTargetType::FriendRequests, NotificationTargetType::Member, NotificationTargetType::AiAccounts, NotificationTargetType::Settings, NotificationTargetType::AdminPanel => 'member',
             NotificationTargetType::DirectMessage => 'directMessage',
             NotificationTargetType::Diary => 'diary',
             NotificationTargetType::Topic => 'topic',
@@ -277,6 +279,10 @@ class NotificationFeedSerializer
 
         if (($data['kind'] ?? null) === 'account_security') {
             return NotificationKindLabel::accountSecurity($data);
+        }
+
+        if (($data['kind'] ?? null) === AdministratorNoticeNotification::KIND) {
+            return NotificationKindLabel::administratorNotice($data);
         }
 
         if (($data['kind'] ?? null) === EventParticipationNotification::KIND) {

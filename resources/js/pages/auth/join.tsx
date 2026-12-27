@@ -2,7 +2,6 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '@/altcha';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { AuthLayout } from '@/layouts/auth-layout';
@@ -15,7 +14,6 @@ import type { PageProps } from '@/types';
 interface Props extends PageProps {
     action: string;
     inviter: string | null;
-    offersHelp: boolean;
     fields: ProfileFormField[];
     honeypot: string;
     captcha: boolean;
@@ -24,14 +22,13 @@ interface Props extends PageProps {
 
 export default function Join() {
     const t = useT();
-    const { action, inviter, offersHelp, fields, honeypot, captcha, challengeUrl } = usePage<Props>().props;
+    const { action, inviter, fields, honeypot, captcha, challengeUrl } = usePage<Props>().props;
     const [trap, setTrap] = useState('');
     const { data, setData, transform, post, processing, errors, reset } = useForm({
         name: '',
         login_id: '',
         password: '',
         password_confirmation: '',
-        takes_help: offersHelp,
         altcha: '',
         profile: Object.fromEntries(fields.map((f) => [f.id, f.value])),
         visibility: Object.fromEntries(fields.filter((f) => f.is_edit_public_flag).map((f) => [f.id, f.visibility])),
@@ -77,7 +74,7 @@ export default function Join() {
                         </Field>
                     </div>
                     <div className="py-5">
-                        <Field label={t('Login ID')} htmlFor="login_id" error={errorOf.login_id} help={t('You sign in with it. 3 to 32 lowercase letters, digits, and . _ -. Other members do not see it.')} required>
+                        <Field label={t('Login ID')} htmlFor="login_id" error={errorOf.login_id} help={t('You sign in with it. 3 to 32 lowercase letters, digits, and . _ -, beginning with a letter. Other members do not see it.')} required>
                             <Input id="login_id" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={32} required value={data.login_id} onChange={(e) => setData('login_id', e.target.value)} />
                         </Field>
                     </div>
@@ -111,19 +108,6 @@ export default function Join() {
                             />
                         </div>
                     ))}
-                    {offersHelp && (
-                        <div className="py-5">
-                            <label className="flex items-start gap-2 text-sm">
-                                <Checkbox className="mt-0.5" checked={data.takes_help} onChange={(e) => setData('takes_help', e.target.checked)} />
-                                <span className="space-y-1">
-                                    <span className="block text-foreground">{t('Let :name help if I forget my password', { name: inviter ?? '' })}</span>
-                                    <span className="block text-muted-foreground">
-                                        {t('Only choose someone you trust completely: helping you means they could also sign in as you. You can change this later in the settings.')}
-                                    </span>
-                                </span>
-                            </label>
-                        </div>
-                    )}
                 </div>
                 {captcha && (
                     <div className="space-y-1">
