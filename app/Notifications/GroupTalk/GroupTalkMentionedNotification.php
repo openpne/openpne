@@ -37,12 +37,6 @@ class GroupTalkMentionedNotification extends Notification implements FeatureNoti
     use Queueable;
     use RendersMailTemplate;
 
-    /**
-     * An author who withdrew between the mention and its delivery takes the notification with them: the
-     * queued job cannot restore the serialized Member.
-     */
-    public bool $deleteWhenMissingModels = true;
-
     /** Not readonly and not in the constructor: a job queued before an update has no value for it, and reads the default. */
     public bool $isReply = false;
 

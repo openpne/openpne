@@ -13,6 +13,9 @@ use App\Notifications\FeatureNotificationMap;
  */
 trait GatedByFeature
 {
+    /** What it tells of, or who did it, may be gone before a worker sends it. There is then nothing to tell, and no failed job to leave. */
+    public bool $deleteWhenMissingModels = true;
+
     public function shouldSend(object $notifiable, string $channel): bool
     {
         return FeatureNotificationMap::enabled(static::class);

@@ -244,7 +244,7 @@ per query. Such a list also pins its `order by` clause through the query log
 engines.
 
 [`TimeOrderTiebreakTest`](../../tests/Feature/Architecture/TimeOrderTiebreakTest.php) requires a
-unique-key tiebreak after every literal time-column order in `app/`, except one on a column unique in
-its own query, which it lists per line with its reason. The guard sees the width of the code base and no
+unique-key tiebreak after every literal order in `app/` by a time column, `sort_order` or `number`, except
+one on a column unique in its own query, which it lists per file with its reason. The guard sees the width of the code base and no
 deeper than one chain: an order built from a variable, spread across statements, or written inside a raw
 select's window clause, is invisible to it, and every stream and paged list also pins its SQL as above.

@@ -34,9 +34,6 @@ class EventParticipationNotification extends Notification implements FeatureNoti
 
     public const KIND = 'group_event_participation';
 
-    /** A recipient who withdrew before delivery takes the notification with them: the queued job cannot restore the serialized Member. */
-    public bool $deleteWhenMissingModels = true;
-
     public function __construct(
         public readonly int $eventId,
         public readonly int $memberId,

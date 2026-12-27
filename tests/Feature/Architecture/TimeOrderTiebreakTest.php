@@ -8,13 +8,15 @@ use RecursiveIteratorIterator;
 use Tests\TestCase;
 
 /**
- * A literal time-column order in app/ is followed, before the call that executes or caps it, by a
- * unique-key tiebreak (docs/internals/ordering.md, "Guards"). Queries that order by a variable, and
- * orders assembled across statements, are outside its sight and rely on their SQL pins.
+ * A literal order in app/ by a time, or by the place someone gave a row, is followed, before the call
+ * that executes or caps it, by a unique-key tiebreak (docs/internals/ordering.md, "Guards"). Queries that
+ * order by a variable, and orders assembled across statements, are outside its sight and rely on their
+ * SQL pins.
  */
 class TimeOrderTiebreakTest extends TestCase
 {
-    private const TIME_COLUMNS = 'created_at|updated_at|sort_at|bumped_at|last_comment_time|published_at|open_date|latest_message_at|latest_at|last_said|window_start|ym';
+    /** Two rows may have the same value in each: OpenPNE 3 gave many items one place, or none. */
+    private const COLUMNS = 'created_at|updated_at|sort_at|bumped_at|last_comment_time|published_at|open_date|latest_message_at|latest_at|last_said|window_start|ym|sort_order|number';
 
     /** A primary key, bare or table-qualified, is the one tiebreak unique on any table; `min(id)` is its aggregate over a group. */
     private const PRIMARY_KEY = '/->(?:orderBy|orderByDesc)\(\'(?:[a-z_]+\.)?id\'|->orderByRaw\(\'min\(id\)\'\)/';
@@ -46,12 +48,14 @@ class TimeOrderTiebreakTest extends TestCase
         'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php' => ['ym', 'ym is the group key'],
         'app/Console/Commands/PublishHomeIssueCommand.php' => ['window_start', 'windows do not overlap (windowIsClear), so one issue per window_start'],
         'app/Console/Commands/RebuildHomeIssuesCommand.php' => ['window_start', 'windows do not overlap (windowIsClear), so one issue per window_start'],
+        'app/Models/Poll.php' => ['number', 'unique within a poll'],
+        'app/Admin/Items/ItemsScreen.php' => ['sort_order', 'the next statement adds the id'],
     ];
 
     public function test_every_literal_time_order_ends_on_a_unique_key(): void
     {
         $root = base_path();
-        $time = '(?:[a-z_]+\.)?(?:'.self::TIME_COLUMNS.')';
+        $time = '(?:[a-z_]+\.)?(?:'.self::COLUMNS.')';
         $pattern = '/->(?:orderBy|orderByDesc|orderByPivot|reorder)\(\''.$time.'\'|->orderByRaw\(\'[^\']*\b'.$time.'\b[^\']*\'|->(?:latest|oldest)\((?:\)|\''.$time.'\'\))/';
         $matches = 0;
         $untied = [];

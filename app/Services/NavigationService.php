@@ -146,6 +146,7 @@ class NavigationService
 
             return DB::table('navigations')
                 ->orderByRaw('sort_order IS NULL, sort_order')
+                ->orderBy('id')
                 ->get()
                 ->groupBy('type')
                 ->map(fn ($rows) => $rows->map(fn ($row) => [
