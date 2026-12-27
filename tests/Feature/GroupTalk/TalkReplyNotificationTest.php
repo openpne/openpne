@@ -6,6 +6,8 @@ namespace Tests\Feature\GroupTalk;
 
 use App\Features\GroupTalk\Actions\MarkTalkRead;
 use App\Features\GroupTalk\GroupTalkNotifyMode;
+use App\Mail\Template\MailTemplate;
+use App\Mail\Template\MailTemplateService;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -14,6 +16,8 @@ use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\SnsSettingKey;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -179,15 +183,58 @@ class TalkReplyNotificationTest extends TalkTestCase
         $this->assertFalse($waiting->shouldSend($this->asker->fresh(), 'mail'));
     }
 
-    public function test_it_is_dropped_when_the_message_replied_to_is_gone(): void
+    public function test_it_stands_when_the_message_replied_to_is_gone(): void
     {
         $reply = $this->say($this->replier, 'Yes', $this->question);
-        $waiting = GroupTalkMentionedNotification::ofReply($this->replier, $reply);
-        $this->assertTrue($waiting->shouldSend($this->asker, 'mail'));
-
         $this->question->delete();
 
-        $this->assertFalse($waiting->shouldSend($this->asker, 'mail'));
+        // The notice of every message left them out, so dropping this one would leave them with none.
+        $this->assertTrue(GroupTalkMentionedNotification::ofReply($this->replier, $reply)->shouldSend($this->asker, 'mail'));
+    }
+
+    /** @return array<string, array{MailTemplate, string}> */
+    public static function templates(): array
+    {
+        return [
+            'the reply template off' => [MailTemplate::GroupTalkReplyNotified, 'posted in'],
+            'the template of every message off' => [MailTemplate::GroupTalkMessageNotified, ''],
+        ];
+    }
+
+    #[DataProvider('templates')]
+    public function test_who_is_mailed_every_message_only_is_mailed_by_that_template(MailTemplate $off, string $subject): void
+    {
+        $this->asker->setNotificationSetting(NotificationKind::GroupTalkMention, NotificationChannel::Mail, false);
+        $this->asker->setNotificationSetting(NotificationKind::GroupTalkNewMessage, NotificationChannel::Mail, true);
+        DB::table('mail_templates')->insert(['key' => $off->value, 'is_enabled' => false]);
+        app(MailTemplateService::class)->clearCache();
+
+        $this->say($this->replier, 'Yes', $this->question);
+
+        $this->assertSame($subject === '' ? 0 : 1, $this->mails());
+        if ($subject !== '') {
+            $this->assertStringContainsString($subject, Mail::mailer()->getSymfonyTransport()->messages()->sole()->getOriginalMessage()->getSubject());
+        }
+    }
+
+    public function test_a_reply_of_a_picture_alone_says_so_in_the_mail(): void
+    {
+        $this->actingAs($this->replier)->post("/groups/{$this->group->getKey()}/talk", [
+            'images' => [UploadedFile::fake()->image('a.png', 20, 20)], 'reply_to_message_id' => $this->question->getKey(),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $this->assertStringContainsString("\n\nImage\n\n", str_replace("\r", '', Mail::mailer()->getSymfonyTransport()->messages()->sole()->getOriginalMessage()->getTextBody()));
+    }
+
+    public function test_without_a_worker_the_mail_does_not_wait_for_another_request(): void
+    {
+        config(['queue.default' => 'deferred']);
+
+        $this->say($this->replier, 'Yes', $this->question);
+        $this->app->make(DeferredCallbackCollection::class)->invoke();
+
+        $this->assertSame(1, $this->mails());
+        $this->assertDatabaseCount('jobs', 0);
     }
 
     public function test_a_mention_queued_before_replies_were_told_is_still_a_mention(): void
