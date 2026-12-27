@@ -777,9 +777,10 @@ ownership gate is route middleware, so it runs ahead of that password check: a w
 against someone else's account id has to read like an id naming nothing.
 
 The owner joins it to the rooms it should take part in from that same page. **Those seats are the
-account's own**, not a shadow of the owner's: it stays in a group the owner leaves, and a pending
-application of its own outlives theirs, because it is a separate member holding separate rows. The
-only way out of a queue is [`CancelGroupJoinRequest`](../../app/Features/Group/Actions/CancelGroupJoinRequest.php) —
+account's own**, not a shadow of the owner's: it can be in a group the owner never joined, and a pending
+application of its own outlives theirs, because it is a separate member holding separate rows. One thing binds
+them: an owner who leaves a members-only group, or is dropped from it, takes the account along
+([group-boards.md](group-boards.md#ai-accounts-leave-with-their-owner)). The only way out of a queue is [`CancelGroupJoinRequest`](../../app/Features/Group/Actions/CancelGroupJoinRequest.php) —
 quitting deletes a membership, and an applicant has none.
 
 Its tokens are handed out and taken back from that same page (or from the server, above); the
