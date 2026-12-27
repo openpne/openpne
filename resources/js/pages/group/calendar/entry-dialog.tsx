@@ -2,7 +2,9 @@ import { router, useForm } from '@inertiajs/react';
 import { Lock, MapPin, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { ColorSwatch } from '@/components/color-swatch';
 import { useConfirm } from '@/components/confirm-dialog';
+import { derivedIdentityColorName, IDENTITY_COLOR_NAMES, IDENTITY_COLORS, type IdentityColor } from '@/components/sections/identity-visual';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, focusDialogOnTouch } from '@/components/ui/dialog';
 import { CheckboxField, Field } from '@/components/ui/field';
@@ -26,6 +28,7 @@ export type Shown = { kind: 'entry'; entry: Entry; day: string } | { kind: 'new'
 /** A talk message being put in the calendar: `onSave` rejects with SendFailed when the server refuses. */
 interface FromMessage {
     kind: 'message';
+    groupId: number;
     draft: EntryDraft;
     quote: string;
     onSave: (sent: Record<string, string>) => Promise<void>;
@@ -50,6 +53,8 @@ export function EntryDialog({ shown, groupName, canWrite, onMoved, onClose }: Pr
     const t = useT();
     const [editing, setEditing] = useState<Editing | null>(null);
     const [unsaved, setUnsaved] = useState(false);
+    const place = shown === null ? null : shown.kind === 'entry' ? shown.entry.groupId : shown.groupId;
+    const placeColor = place === null ? null : derivedIdentityColorName(groupName(place));
     const close = () => {
         setEditing(null);
         onClose();
@@ -67,7 +72,7 @@ export function EntryDialog({ shown, groupName, canWrite, onMoved, onClose }: Pr
             >
                 {shown !== null &&
                     (shown.kind !== 'entry' || editing?.id === shown.entry.id ? (
-                        <EntryForm shown={shown} onlyDay={editing?.day ?? null} onUnsaved={setUnsaved} onMoved={onMoved} onDone={close} />
+                        <EntryForm shown={shown} placeColor={placeColor} onlyDay={editing?.day ?? null} onUnsaved={setUnsaved} onMoved={onMoved} onDone={close} />
                     ) : (
                         <EntryFacts entry={shown.entry} day={shown.day} groupName={shown.entry.groupId === null ? null : groupName(shown.entry.groupId)} canWrite={canWrite(shown.entry.groupId)} onEdit={(day) => setEditing({ id: shown.entry.id, day })} onDone={close} />
                     ))}
@@ -154,12 +159,14 @@ function EntryFacts({ entry, day, groupName, canWrite, onEdit, onDone }: { entry
 }
 
 /** What an entry may do without: each is a button until it is asked for. */
-const PARTS = ['repeats', 'place', 'note'] as const;
+const PARTS = ['repeats', 'place', 'note', 'color'] as const;
 type Part = (typeof PARTS)[number];
+
+const COLOR_LABELS: Record<IdentityColor, string> = { red: 'Red', orange: 'Orange', amber: 'Amber', green: 'Green', teal: 'Teal', blue: 'Blue', violet: 'Violet', pink: 'Pink' };
 
 const RHYTHMS: Repeat[] = ['week', 'two_weeks', 'month_day', 'month_weekday', 'year'];
 
-function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Shown; onlyDay: string | null; onUnsaved: (unsaved: boolean) => void; onMoved?: (entry: Moved | undefined, start: string) => void; onDone: () => void }) {
+function EntryForm({ shown, placeColor, onlyDay, onUnsaved, onMoved, onDone }: { shown: Shown; /** What it is drawn in with none picked; null where that is none of those to pick from. */ placeColor: IdentityColor | null; onlyDay: string | null; onUnsaved: (unsaved: boolean) => void; onMoved?: (entry: Moved | undefined, start: string) => void; onDone: () => void }) {
     const t = useT();
     const when = useWhen();
     const entry = shown.kind === 'entry' ? shown.entry : shown.draft;
@@ -174,6 +181,7 @@ function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Show
         note: from.note ?? '',
         repeats: from.repeats ?? (''),
         until: from.until ?? '',
+        color: from.color ?? '',
     });
 
     const { isDirty } = form;
@@ -223,10 +231,11 @@ function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Show
                 form.setData('repeats', 'week');
             }
         });
-        parts.current?.querySelector<HTMLElement>(`[data-part="${part}"] :is(input, select, textarea)`)?.focus();
+        const fields = [...(parts.current?.querySelectorAll<HTMLElement>(`[data-part="${part}"] :is(input, select, textarea)`) ?? [])];
+        (fields.find((field) => field.matches(':checked')) ?? fields[0])?.focus();
     };
     const remove = (part: Part) => {
-        const emptied: Partial<typeof form.data> = { repeats: { repeats: '' as const, until: '' }, place: { place: '' }, note: { note: '' } }[part];
+        const emptied: Partial<typeof form.data> = { repeats: { repeats: '' as const, until: '' }, place: { place: '' }, note: { note: '' }, color: { color: '' as const } }[part];
         flushSync(() => {
             setOpened((now) => now.filter((one) => one !== part));
             form.setData((now) => ({ ...now, ...emptied }));
@@ -235,7 +244,7 @@ function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Show
         parts.current?.querySelector<HTMLElement>(`[data-add="${part}"]`)?.focus();
     };
     const has = (part: Part) => opened.includes(part);
-    const names: Record<Part, string> = { repeats: t('Repeats'), place: t('Place'), note: t('Note') };
+    const names: Record<Part, string> = { repeats: t('Repeats'), place: t('Place'), note: t('Note'), color: t('Color') };
     const offered = PARTS.filter((part) => !has(part) && !(part === 'repeats' && onlyDay !== null));
     useUnsavedGuard(isDirty);
     useEffect(() => {
@@ -391,6 +400,28 @@ function EntryForm({ shown, onlyDay, onUnsaved, onMoved, onDone }: { shown: Show
                         <Field label={t('Note')} error={form.errors.note}>
                             <Textarea rows={3} value={form.data.note} maxLength={2000} onChange={(e) => form.setData('note', e.target.value)} />
                         </Field>
+                    </Removable>
+                )}
+                {has('color') && (
+                    <Removable part="color" name={names.color} onRemove={remove}>
+                        <fieldset>
+                            <legend className="text-sm text-foreground">{names.color}</legend>
+                            <div className="mt-2 grid max-w-52 grid-cols-4 gap-2 sm:max-w-sm sm:grid-cols-8">
+                                {IDENTITY_COLOR_NAMES.map((name) => (
+                                    <ColorSwatch
+                                        key={name}
+                                        name="color"
+                                        className="aspect-square w-full"
+                                        checked={(form.data.color || placeColor) === name}
+                                        // That of its place goes on following the place.
+                                        onSelect={() => form.setData('color', name === placeColor ? '' : name)}
+                                        ariaLabel={t(COLOR_LABELS[name])}
+                                        hex={IDENTITY_COLORS[name]}
+                                    />
+                                ))}
+                            </div>
+                            {form.errors.color && <p className="mt-1 text-xs text-destructive">{form.errors.color}</p>}
+                        </fieldset>
                     </Removable>
                 )}
                 {offered.length > 0 && (

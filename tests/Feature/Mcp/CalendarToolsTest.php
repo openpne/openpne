@@ -247,6 +247,15 @@ class CalendarToolsTest extends McpTestCase
         yield 'no note' => [['note' => null], ['note' => null]];
     }
 
+    public function test_a_color_is_picked_kept_and_taken_away(): void
+    {
+        $made = $this->answer($this->calling(AddCalendarEntryTool::class, ['group_id' => $this->group->getKey(), 'title' => 'Dentist', 'date' => '2027-01-05', 'color' => 'teal']))['entry'];
+        $edit = fn (array $sent): ?string => $this->answer($this->calling(EditCalendarEntryTool::class, ['entry_id' => $made['entryId'], ...$sent]))['entry']['color'];
+
+        $this->assertSame(['teal', 'teal', 'red', null], [$made['color'], $edit(['title' => 'Doctor']), $edit(['color' => 'red']), $edit(['color' => null])]);
+        $this->calling(EditCalendarEntryTool::class, ['entry_id' => $made['entryId'], 'color' => 'black'])->assertHasErrors();
+    }
+
     public function test_an_edit_that_leaves_something_impossible_changes_nothing(): void
     {
         $entry = $this->entry(['start_time' => '09:00', 'end_time' => '10:00']);

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addMonths, comingUp, itemsOf, lanes, onDay, realDay, weeksBetween } from './days.ts';
+import { addMonths, comingUp, itemsOf, lanes, onDay, OWN_COLOR, realDay, weeksBetween } from './days.ts';
 import type { Entry, Item } from './types.ts';
 
 const WEEK = weeksBetween('2026-12-27', '2027-01-02')[0]!;
 
-const entry = (id: number, start: string, end = start, time: string | null = null): Entry => ({ id, groupId: 1, title: `e${id}`, start, end, time, endTime: null, place: null, note: null, repeats: null, until: null, days: [start], author: null, editor: null });
+const entry = (id: number, start: string, end = start, time: string | null = null): Entry => ({ id, groupId: 1, title: `e${id}`, start, end, time, endTime: null, place: null, note: null, repeats: null, until: null, color: null, days: [start], author: null, editor: null });
+const blue = () => 'blue';
 const drawn = (items: Item[]) => lanes(WEEK, items).map((row) => row.map((item) => item?.title ?? '-').join(' '));
 
 test('weeks run on over the end of a month and of a year', () => {
@@ -26,25 +27,33 @@ test('a day is read from what lasts all of it to what comes last', () => {
     const items = itemsOf(
         [entry(1, '2026-12-30', '2026-12-30', '19:00'), entry(2, '2026-12-30')],
         [{ id: 3, groupId: 1, title: 'event', start: '2026-12-30', time: '09:00', place: null, part: null }],
+        blue,
     );
 
     assert.deepEqual(onDay(items, '2026-12-30').map((item) => item.title), ['e2', 'event', 'e1']);
 });
 
+test('an entry has the color picked for it, or that of its group, or as nobody else\'s its own', () => {
+    const party = { id: 9, groupId: 1, title: 'party', start: '2027-01-05', time: null, place: null, part: null };
+    const items = itemsOf([entry(1, '2027-01-01'), { ...entry(2, '2027-01-02'), color: 'green' }, { ...entry(3, '2027-01-03'), groupId: null }, { ...entry(4, '2027-01-04'), groupId: null, color: 'green' }], [party], blue);
+
+    assert.deepEqual(items.map((item) => item.color), ['blue', '#15803d', OWN_COLOR, '#15803d', 'blue']);
+});
+
 test('a run of days keeps one line of its week, and what does not meet it shares the line', () => {
-    const items = itemsOf([entry(1, '2026-12-27'), entry(2, '2026-12-28', '2026-12-30'), entry(3, '2026-12-29'), entry(4, '2026-12-31')], []);
+    const items = itemsOf([entry(1, '2026-12-27'), entry(2, '2026-12-28', '2026-12-30'), entry(3, '2026-12-29'), entry(4, '2026-12-31')], [], blue);
 
     assert.deepEqual(drawn(items), ['e1 e2 e2 e2 e4 - -', '- - e3 - - - -']);
 });
 
 test('a run from the week before to the one after fills its line', () => {
-    assert.deepEqual(drawn(itemsOf([entry(1, '2026-12-01', '2027-02-01'), entry(2, '2027-01-03')], [])), ['e1 e1 e1 e1 e1 e1 e1']);
+    assert.deepEqual(drawn(itemsOf([entry(1, '2026-12-01', '2027-02-01'), entry(2, '2027-01-03')], [], blue)), ['e1 e1 e1 e1 e1 e1 e1']);
 });
 
 test('what happens once soon is named beside the next three, whatever repeats before it', () => {
     const weekly = (id: number, ...days: string[]): Entry => ({ ...entry(id, '2026-01-01'), repeats: 'week', days });
     const party = { id: 9, groupId: 1, title: 'party', start: '2027-01-05', time: null, place: null, part: null };
-    const names = (entries: Entry[]) => comingUp(itemsOf(entries, [party]), '2026-12-27').map((item) => item.title);
+    const names = (entries: Entry[]) => comingUp(itemsOf(entries, [party], blue), '2026-12-27').map((item) => item.title);
 
     const busy = [weekly(1, '2026-12-28', '2027-01-04'), weekly(2, '2026-12-29', '2027-01-05'), weekly(3, '2026-12-30')];
     assert.deepEqual(names(busy), ['e1', 'e2', 'e3', 'party']);

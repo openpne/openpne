@@ -6,6 +6,7 @@ namespace App\Http\Requests\GroupCalendar;
 
 use App\Features\GroupCalendar\CalendarWindow;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
+use App\Features\GroupCalendar\EntryColor;
 use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Features\GroupCalendar\Repeat;
 use App\Models\Group;
@@ -48,6 +49,7 @@ class CalendarEntryRequest extends FormRequest
             'repeats' => ['nullable', Rule::enum(Repeat::class)],
             // The form keeps a last day it no longer shows.
             'until' => ['exclude_without:repeats', 'bail', 'nullable', 'date_format:Y-m-d', new FourDigitYear, 'after_or_equal:start', 'before_or_equal:'.CalendarWindow::LAST_DAY],
+            'color' => ['nullable', Rule::enum(EntryColor::class)],
         ];
     }
 
@@ -103,16 +105,17 @@ class CalendarEntryRequest extends FormRequest
             'note' => __('Note (optional)'),
             'repeats' => __('Repeats'),
             'until' => __('Repeats until (optional)'),
+            'color' => __('Color'),
         ];
     }
 
     public function entry(): CalendarEntryData
     {
-        return self::entryOf($this->validated(), keepsRepeats: ! $this->has('repeats'));
+        return self::entryOf($this->validated(), keepsRepeats: ! $this->has('repeats'), keepsColor: ! $this->has('color'));
     }
 
     /** @param  array<string, mixed>  $sent  what the rules let through */
-    public static function entryOf(array $sent, bool $keepsRepeats = false): CalendarEntryData
+    public static function entryOf(array $sent, bool $keepsRepeats = false, bool $keepsColor = false): CalendarEntryData
     {
         return new CalendarEntryData(
             title: $sent['title'],
@@ -125,6 +128,8 @@ class CalendarEntryRequest extends FormRequest
             repeats: Repeat::tryFrom($sent['repeats'] ?? ''),
             repeatsUntil: $sent['until'] ?? null,
             keepsRepeats: $keepsRepeats,
+            color: EntryColor::tryFrom($sent['color'] ?? ''),
+            keepsColor: $keepsColor,
         );
     }
 }

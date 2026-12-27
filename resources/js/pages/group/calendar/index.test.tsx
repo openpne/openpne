@@ -19,7 +19,7 @@ vi.mock('@inertiajs/react', async (original) => ({
     Link: ({ href, children }: { href: string; children?: ReactNode }) => <a href={href}>{children}</a>,
 }));
 
-const entry = (id: number, rest: Partial<Entry>): Entry => ({ id, groupId: 7, title: 'Piano', start: '2026-12-30', end: '2026-12-30', time: null, endTime: null, place: null, note: null, repeats: null, until: null, days: [rest.start ?? '2026-12-30'], author: null, editor: null, ...rest });
+const entry = (id: number, rest: Partial<Entry>): Entry => ({ id, groupId: 7, title: 'Piano', start: '2026-12-30', end: '2026-12-30', time: null, endTime: null, place: null, note: null, repeats: null, until: null, color: null, days: [rest.start ?? '2026-12-30'], author: null, editor: null, ...rest });
 
 const open = (props: Record<string, unknown> = {}) => {
     page.props = {
@@ -111,7 +111,7 @@ test('a line stays until its entry is made, and what is typed meanwhile stays to
     open();
     const line = screen.getByRole<HTMLInputElement>('textbox');
     fireEvent.change(line, { target: { value: '19:00 First' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add a place, a note, more days or repeats' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a place, a note, more days, repeats or a color' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
     expect(line.value).toBe('19:00 First');
 
@@ -124,7 +124,7 @@ test('a line stays until its entry is made, and what is typed meanwhile stays to
 
 test('a dialog holding changes is not put away by Escape', () => {
     open();
-    fireEvent.click(screen.getByRole('button', { name: 'Add a place, a note, more days or repeats' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a place, a note, more days, repeats or a color' }));
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Note' }));
     fireEvent.change(within(dialog).getByLabelText('Note'), { target: { value: 'Bring a mat.' } });
@@ -134,7 +134,7 @@ test('a dialog holding changes is not put away by Escape', () => {
 });
 
 test('an entry that repeats stands on each of its days, and one of them is skipped by name', async () => {
-    open({ entries: [entry(1, { start: '2026-12-02', end: '2026-12-02', repeats: 'week', until: '2027-02-03', days: ['2026-12-30', '2027-01-06'] })], events: [] });
+    open({ entries: [entry(1, { start: '2026-12-02', end: '2026-12-02', repeats: 'week', until: '2027-02-03', color: null, days: ['2026-12-30', '2027-01-06'] })], events: [] });
     fireEvent.click(dayButton('2027-01-06'));
     fireEvent.click(within(screen.getByRole('list')).getByRole('button', { name: /Piano/ }));
     const dialog = screen.getByRole('dialog');

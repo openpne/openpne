@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\GroupCalendar\Data;
 
+use App\Features\GroupCalendar\EntryColor;
 use App\Features\GroupCalendar\Repeat;
 
 /** Days are Y-m-d and times H:i, on the site's clock. No start time is a whole day. */
@@ -21,9 +22,12 @@ final readonly class CalendarEntryData
         public ?string $repeatsUntil = null,
         /** Sent by a form that knows nothing of repeats, as one open since before an update: what is there stands. */
         public bool $keepsRepeats = false,
+        public ?EntryColor $color = null,
+        /** As $keepsRepeats, of a form that knows nothing of colors. */
+        public bool $keepsColor = false,
     ) {}
 
-    /** @return array<string, string|Repeat|null> */
+    /** @return array<string, string|Repeat|EntryColor|null> */
     public function columns(): array
     {
         return [
@@ -35,6 +39,7 @@ final readonly class CalendarEntryData
             'place' => $this->place,
             'note' => $this->note,
             ...($this->keepsRepeats ? [] : ['repeats' => $this->repeats, 'repeats_until' => $this->repeatsUntil]),
+            ...($this->keepsColor ? [] : ['color' => $this->color]),
         ];
     }
 }

@@ -1,7 +1,8 @@
-import { Check } from 'lucide-react';
+import { Check, Lock } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useDateFormat } from '@/lib/use-date-format';
 import { useT } from '@/lib/i18n';
+import { pickReadableTextColor } from '@/lib/identity-mark';
 import { cn } from '@/lib/utils';
 import { lanes, onDay } from './days';
 import type { Item } from './types';
@@ -80,7 +81,7 @@ export function WeekTable({ weeks, month, label, items, selected, today, onSelec
                                                 {month === null && day.endsWith('-01') ? `${Number(day.slice(5, 7))}/1` : Number(day.slice(8))}
                                             </span>
                                             {rows.slice(0, LINES).map((row, line) => (
-                                                <Bar key={line} item={row[at] ?? null} week={week} at={at} faded={out} />
+                                                <Bar key={line} item={row[at] ?? null} week={week} at={at} faded={out && day !== selected} />
                                             ))}
                                             {hidden > 0 && <span className="text-2xs leading-4 text-muted-foreground">+{hidden}</span>}
                                         </button>
@@ -101,23 +102,27 @@ function Bar({ item, week, at, faded }: { item: Item | null; week: string[]; at:
         return <span className="mb-0.5 h-4 sm:h-5" />;
     }
 
+    // What fills its days is filled, what has its hour in one is pale. A run is never drawn back: its title goes on over days that are not.
+    const filled = item.end !== item.start || (item.time === null && !faded);
     const first = item.start === week[at] || at === 0;
     const days = week.slice(at).filter((day) => day <= item.end).length;
 
     return (
         <span
+            style={{ '--entry': item.color } as CSSProperties}
             className={cn(
-                'relative mb-0.5 block h-4 text-left text-2xs leading-4 whitespace-nowrap sm:h-5 sm:text-xs sm:leading-5',
-                item.groupId === null ? 'border-y border-muted-foreground/60 leading-3.5 sm:leading-4.5' : item.eventId === null ? 'bg-secondary' : 'bg-tint/20',
-                item.groupId === null && first && 'border-l',
-                item.groupId === null && item.end === week[at] && 'border-r',
-                faded && 'text-muted-foreground',
+                // Without its color it would be one with its neighbors.
+                'relative mb-0.5 block forced-color-adjust-none h-4 text-left text-2xs leading-4 whitespace-nowrap sm:h-5 sm:text-xs sm:leading-5',
+                filled && ['bg-(--entry)', pickReadableTextColor(item.color)],
+                !filled && !faded && 'bg-(--entry)/24 dark:bg-(--entry)/50',
+                !filled && faded && 'bg-(--entry)/12 text-muted-foreground dark:bg-(--entry)/25',
                 first && 'ml-0.5 rounded-l-sm',
                 item.end === week[at] && 'mr-0.5 rounded-r-sm',
             )}
         >
             {first && (
                 <span className="pointer-events-none absolute inset-y-0 left-0.5 z-10 w-[calc(var(--days)*100%-0.125rem)] overflow-hidden" style={{ '--days': days } as CSSProperties}>
+                    {item.groupId === null && <Lock className="mr-0.5 mb-0.5 inline size-2.5 sm:size-3" strokeWidth={2.5} aria-hidden />}
                     {item.part === 'in' && <Check className="mr-px mb-px inline size-2.5 sm:size-3" strokeWidth={3.5} aria-hidden />}
                     {item.title}
                 </span>

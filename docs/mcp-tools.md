@@ -118,6 +118,7 @@ Put something in the calendar of a group you belong to, as you; every member see
 - `note` (string, optional): What else to know; at most 2000 characters.
 - `repeats` (string, optional, one of `week`, `two_weeks`, `month_day`, `month_weekday`, `year`): How it comes back, reckoned from its date: week, two_weeks, month_day (the same day of each month, or its last), month_weekday (such as the third Wednesday; from the 29th on, the last), year. Omitted, it is once.
 - `repeats_until` (string, optional): The last day it may come back on, as YYYY-MM-DD. Omitted, it has no end.
+- `color` (string, optional, one of `red`, `orange`, `amber`, `green`, `teal`, `blue`, `violet`, `pink`): The color it is drawn in, to tell kinds of entries apart; leave it out unless the member or the group uses colors. Omitted, it is that of its group.
 - `talk_message_id` (integer, optional, at least 1): The talk message of that group in which it was agreed, by its id in read-talk-messages. Only while the site has talk.
 
 ### Answer
@@ -136,6 +137,7 @@ Put something in the calendar of a group you belong to, as you; every member see
   - `place` (string or null)
   - `repeats` (string or null): week, two_weeks, month_day, month_weekday or year; null for once.
   - `repeatsUntil` (string or null)
+  - `color` (string or null): The color picked for it; null for that of its group, or gray for an entry of your own.
   - `note` (string or null)
   - `timezone` (string)
   - `skippedDays` (array of strings): The days taken out of an entry that repeats.
@@ -232,6 +234,7 @@ Delete an entry of a group's calendar for everyone, whoever added it, or one of 
   - `place` (string or null)
   - `repeats` (string or null): week, two_weeks, month_day, month_weekday or year; null for once.
   - `repeatsUntil` (string or null)
+  - `color` (string or null): The color picked for it; null for that of its group, or gray for an entry of your own.
   - `note` (string or null)
   - `timezone` (string)
   - `skippedDays` (array of strings): The days taken out of an entry that repeats.
@@ -267,6 +270,7 @@ Change an entry of a group's calendar, whoever added it: the calendar is the gro
 - `note` (string or null, optional): What else to know; at most 2000 characters. Null takes it away.
 - `repeats` (string or null, optional, one of `week`, `two_weeks`, `month_day`, `month_weekday`, `year`, `null`): How it comes back, reckoned from its date: week, two_weeks, month_day (the same day of each month, or its last), month_weekday (such as the third Wednesday; from the 29th on, the last), year. Null makes it once.
 - `repeats_until` (string or null, optional): The last day it may come back on, as YYYY-MM-DD. Null takes the end away.
+- `color` (string or null, optional, one of `red`, `orange`, `amber`, `green`, `teal`, `blue`, `violet`, `pink`, `null`): The color it is drawn in, to tell kinds of entries apart; leave it out unless the member or the group uses colors. Null gives it that of its group.
 
 ### Answer
 
@@ -283,6 +287,7 @@ Change an entry of a group's calendar, whoever added it: the calendar is the gro
   - `place` (string or null)
   - `repeats` (string or null): week, two_weeks, month_day, month_weekday or year; null for once.
   - `repeatsUntil` (string or null)
+  - `color` (string or null): The color picked for it; null for that of its group, or gray for an entry of your own.
   - `note` (string or null)
   - `timezone` (string)
   - `skippedDays` (array of strings): The days taken out of an entry that repeats.
@@ -419,6 +424,7 @@ What is planned on the days from one to another: the entries of the group calend
   - `place` (string or null)
   - `repeats` (string or null): week, two_weeks, month_day, month_weekday or year; null for once.
   - `repeatsUntil` (string or null)
+  - `color` (string or null): The color picked for it; null for that of its group, or gray for an entry of your own.
   - `days` (array of strings): The days it begins on from from to to. One of several days may have begun before from and still be on; it runs as many days as date to endDate.
   - `note` (string or null): Its opening; read-calendar-entry has the whole.
 - `events` (array of objects): The groups' events on these days, which read-event shows. They are changed with edit-event, not here.
@@ -1677,6 +1683,7 @@ One entry of a group's calendar, or of your own, with its whole note, who added 
   - `place` (string or null)
   - `repeats` (string or null): week, two_weeks, month_day, month_weekday or year; null for once.
   - `repeatsUntil` (string or null)
+  - `color` (string or null): The color picked for it; null for that of its group, or gray for an entry of your own.
   - `note` (string or null)
   - `timezone` (string)
   - `skippedDays` (array of strings): The days taken out of an entry that repeats.
@@ -2929,6 +2936,7 @@ Take one day out of an entry that repeats, of a group's calendar or your own, as
   - `place` (string or null)
   - `repeats` (string or null): week, two_weeks, month_day, month_weekday or year; null for once.
   - `repeatsUntil` (string or null)
+  - `color` (string or null): The color picked for it; null for that of its group, or gray for an entry of your own.
   - `note` (string or null)
   - `timezone` (string)
   - `skippedDays` (array of strings): The days taken out of an entry that repeats.

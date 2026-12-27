@@ -60,7 +60,7 @@ test('an entry comes back every week, and one of its days is taken out and anoth
     const group = newGroup('Bell ringers', ada);
 
     await page.goto(`/groups/${group}/calendar?day=2027-06-02`);
-    await page.getByRole('button', { name: 'Add a place, a note, more days or repeats' }).click();
+    await page.getByRole('button', { name: 'Add a place, a note, more days, repeats or a color' }).click();
     const form = page.getByRole('dialog');
     await form.getByLabel('What is planned').fill('Ringing');
     await form.getByRole('button', { name: 'Repeats' }).click();
