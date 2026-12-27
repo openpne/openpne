@@ -130,14 +130,14 @@ final class TalkFirstScreen
             || ($message['linkCardControl']['hidden'] ?? false)
             || array_filter($message['images'], static fn (array $image): bool => count($message['images']) === 1 && ! ($image['width'] && $image['height'])) !== []
             || ($message['stickerPicture'] !== null && ! ($message['stickerPicture']['width'] && $message['stickerPicture']['height']))
-            || ($canAddToCalendar && self::mayNameADay($message['body'], CarbonImmutable::parse($message['createdAt'])->diffInDays()));
+            || ($canAddToCalendar && self::mayNameADay($message['body'], CarbonImmutable::parse($message['createdAt'])->setTimezone(config('app.timezone'))->startOfDay()));
     }
 
     /**
      * Whatever draftFrom() may offer to put in the calendar, with a button under the message, and more: a day still to
      * come, with a time or a month.
      */
-    private static function mayNameADay(string $body, float $daysAgo): bool
+    private static function mayNameADay(string $body, CarbonImmutable $written): bool
     {
         $words = mb_substr((string) preg_replace('~https?://\S+~u', ' ', $body), 0, self::READ);
         $words = Normalizer::normalize($words, Normalizer::NFKC) ?: $words;
@@ -145,14 +145,21 @@ final class TalkFirstScreen
             return false;
         }
 
+        if (preg_match('~\d\s*[月/]\s*\d|[日間]後~u', $words) === 1) {
+            return true;
+        }
+
         // A day without its month is the next one of its name, counted from when it was written.
-        return match (true) {
-            preg_match('~\d\s*[月/]\s*\d|後~u', $words) === 1 => true,
-            preg_match('~\d\s*日~u', $words) === 1 => $daysAgo < 33,
-            preg_match('~週~u', $words) === 1 => $daysAgo < 22,
-            preg_match('~明日|あした|あさって|[日月火水木金土]\s*曜~u', $words) === 1 => $daysAgo < 8,
-            default => false,
-        };
+        preg_match_all('~([日月火水木金土])\s*曜~u', $words, $weekdays);
+        $ahead = max(
+            preg_match('~\d\s*日~u', $words) === 1 ? 32 : 0,
+            str_contains($words, '週') ? 21 : 0,
+            preg_match('~明後日|あさって~u', $words) === 1 ? 2 : 0,
+            preg_match('~明日|あした~u', $words) === 1 ? 1 : 0,
+            ...array_map(static fn (string $day): int => (mb_strpos('日月火水木金土', $day) - $written->dayOfWeek + 7) % 7, $weekdays[1]),
+        );
+
+        return $written->addDays($ahead)->isAfter(CarbonImmutable::now(config('app.timezone')));
     }
 
     /** @param  array<string, mixed>  $message */

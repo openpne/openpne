@@ -158,9 +158,10 @@ class TalkFirstScreenTest extends TalkTestCase
         $this->said('土曜日の3時にどうですか', 1);
         $this->said('the last', 2);
 
-        Carbon::setTestNow('2026-08-20 12:00:00');
+        // Said on a Thursday.
+        Carbon::setTestNow('2026-08-14 12:00:00');
         $this->assertNull($this->firstScreen());
-        Carbon::setTestNow('2026-08-22 12:00:00');
+        Carbon::setTestNow('2026-08-15 12:00:00');
         $this->assertNotNull($this->firstScreen());
     }
 
