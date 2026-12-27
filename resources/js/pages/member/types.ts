@@ -27,6 +27,8 @@ export interface ProfileFormField {
     form_type: ProfileFormType;
     is_required: boolean;
     is_edit_public_flag: boolean;
+    /** An administrator may change what the member entered. */
+    is_admin_editable?: boolean;
     options: ProfileChoice[];
     countries: Array<{ value: string; label: string }> | null;
     regions: RegionGroup[] | null;

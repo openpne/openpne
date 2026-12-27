@@ -114,6 +114,9 @@
                 </div>
             @endif
 
+            @if ($profile->is_admin_editable)
+                <div class="help">{{ __('Administrators can also change this.') }}</div>
+            @endif
             @if ($profile->name === 'op_preset_birthday')
                 {{-- MemberProfileForm put this in place of the field's own help: the date's audience is not the age's. --}}
                 <div class="help">{{ __('You can choose who can see your age on the "Settings" page.') }}</div>

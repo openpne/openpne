@@ -30,6 +30,7 @@ use App\Notifications\GroupTopic\TopicCommentBroadcastNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
 use App\Notifications\GroupTopic\TopicPostedNotification;
 use App\Notifications\GroupTopic\TopicReactedNotification;
+use App\Notifications\Member\ProfileEditedByAdministratorNotification;
 use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Notifications\Timeline\TimelineMentionedNotification;
 use App\Notifications\Timeline\TimelinePostedNotification;
@@ -68,6 +69,7 @@ final class NotificationTarget
             'timeline_mentioned', 'timeline_posted', 'timeline_replied' => self::at(NotificationTargetType::TimelinePost, $data['post_id'] ?? null),
             ReactionReceivedNotification::KIND => self::reacted($data),
             OwnerDisclosure::NOTIFICATION => self::aiAccounts(),
+            ProfileEditedByAdministratorNotification::KIND => new self(NotificationTargetType::OwnFields, 0),
             default => null,
         };
     }
@@ -159,6 +161,7 @@ final class NotificationTarget
             NotificationTargetType::TalkRoom => [GroupTalkMessagePostedNotification::class],
             NotificationTargetType::TimelinePost => [TimelineMentionedNotification::class, TimelinePostedNotification::class, TimelineReactedNotification::class, TimelineRepliedNotification::class],
             NotificationTargetType::AiAccounts => [OwnerDisclosure::NOTIFICATION],
+            NotificationTargetType::OwnFields => [ProfileEditedByAdministratorNotification::class],
         };
     }
 

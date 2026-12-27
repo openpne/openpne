@@ -44,6 +44,7 @@ class ProfileFormSerializer
             'info' => $profile->getInfo($lang),
             'form_type' => $profile->form_type,
             'is_required' => (bool) $profile->is_required,
+            'is_admin_editable' => (bool) $profile->is_admin_editable,
             'is_edit_public_flag' => (bool) $profile->is_edit_public_flag,
             'options' => $profile->choices($lang),
             'countries' => ProfileOptionLists::countries($profile, $lang),

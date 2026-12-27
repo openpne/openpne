@@ -7,6 +7,7 @@ namespace App\Features\Notifications;
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\GroupEvent\EventArrangementChange;
 use App\Features\GroupEvent\Notifications\EventParticipationNews;
+use App\Models\Profile;
 use App\Notifications\CommentReason;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventPlaceGivenNotification;
@@ -149,6 +150,17 @@ final class NotificationKindLabel
     public static function aiOwnerShown(string $shownFrom): string
     {
         return __('From :date, your name is shown as the owner on your AI accounts\' profiles.', ['date' => LocalizedDate::date(OwnerDisclosure::day($shownFrom))]);
+    }
+
+    /** @param  list<int>  $profileIds */
+    public static function profileEdited(array $profileIds): string
+    {
+        $names = Profile::query()->with('translations')->whereKey($profileIds)->orderBy('sort_order')->get()
+            ->map(static fn (Profile $profile): string => $profile->getCaption(Profile::translationLang()));
+
+        return $names->isEmpty()
+            ? __('An administrator changed your profile.')
+            : __('An administrator changed your profile: :items', ['items' => $names->implode(__(', '))]);
     }
 
     /** A hidden reactor (a block between the two) leaves a sentence without a name. */

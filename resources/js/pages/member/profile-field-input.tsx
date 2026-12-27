@@ -14,6 +14,8 @@ interface Props {
     onChange: (next: string | string[]) => void;
     error?: string;
     labelRight?: ReactNode;
+    /** In the admin panel: nothing is filled in from the administrator's own, and the member's notice is left out. */
+    forAdmin?: boolean;
 }
 
 // Native radio matching the Checkbox primitive's token styling (there is no separate Radio primitive).
@@ -31,10 +33,12 @@ const AUTOCOMPLETE: Record<string, string> = {
 };
 
 /** Option ids are strings throughout, so a single string comparison drives selection state. */
-export function ProfileFieldInput({ field, value, onChange, error, labelRight }: Props) {
+export function ProfileFieldInput({ field: given, value, onChange, error, labelRight, forAdmin = false }: Props) {
     const t = useT();
+    const note = given.is_admin_editable && !forAdmin ? t('Administrators can also change this.') : null;
+    const field = { ...given, info: [given.info, note].filter(Boolean).join(' ') || null };
     const id = `profile-${field.id}`;
-    const autoComplete = AUTOCOMPLETE[field.name];
+    const autoComplete = forAdmin ? 'off' : AUTOCOMPLETE[field.name];
     const scalar = typeof value === 'string' ? value : '';
     const selected = Array.isArray(value) ? value : [];
 

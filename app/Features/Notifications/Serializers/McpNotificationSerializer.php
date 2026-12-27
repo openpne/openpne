@@ -72,6 +72,7 @@ class McpNotificationSerializer
             NotificationTargetType::TalkRoom => 'talk-room',
             NotificationTargetType::TimelinePost => 'timeline-post',
             NotificationTargetType::AiAccounts => 'ai-accounts',
+            NotificationTargetType::OwnFields => 'own-profile',
             null => 'none',
         };
     }

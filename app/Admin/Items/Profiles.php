@@ -34,7 +34,7 @@ final class Profiles extends ItemsScreen
 
     private const BOUNDED_TYPES = ['input', 'textarea', 'date'];
 
-    private const SWITCHES = ['is_required', 'is_disp_regist', 'is_disp_config', 'is_disp_search', 'is_public_web', 'is_edit_public_flag'];
+    private const SWITCHES = ['is_required', 'is_disp_regist', 'is_disp_config', 'is_disp_search', 'is_public_web', 'is_edit_public_flag', 'is_admin_editable'];
 
     /** What a preset takes from its catalog entry, as OpenPNE 3's opPresetProfileForm did. */
     private const STRUCTURE = ['name', 'form_type', 'value_type', 'value_regexp', 'value_min', 'value_max', 'is_unique'];
@@ -107,6 +107,7 @@ final class Profiles extends ItemsScreen
             'is_disp_config' => true,
             'is_disp_search' => true,
             'is_public_web' => false,
+            'is_admin_editable' => false,
             'sort_order' => $this->lastPlace(),
         ]);
     }
@@ -127,6 +128,7 @@ final class Profiles extends ItemsScreen
                 $item->is_required ? __('Required') : null,
                 $item->is_unique ? __('Unique') : null,
                 $item->is_public_web ? __('Public to Web') : null,
+                $item->is_admin_editable ? __('Administrators may edit') : null,
                 $item->isPreset() ? __('Preset') : null,
             ],
         );

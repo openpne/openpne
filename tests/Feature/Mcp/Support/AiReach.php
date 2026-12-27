@@ -381,6 +381,7 @@ final class AiReach
         'FriendRequests' => WithoutAi::LeftToThePerson,
         'GroupJoinRequests' => WithoutAi::LeftToThePerson,
         'AiAccounts' => WithoutAi::NeverAnAis,
+        'OwnFields' => WithoutAi::NeverAnAis,
     ];
 
     /**

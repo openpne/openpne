@@ -18,6 +18,7 @@ import ItemsPage from '@/admin/pages/items';
 import LookPage from '@/admin/pages/look';
 import MailTemplateFormPage from '@/admin/pages/mail-template-form';
 import MailTemplatesPage from '@/admin/pages/mail-templates';
+import MemberFieldsPage from '@/admin/pages/member-fields';
 import MembersPage from '@/admin/pages/members';
 import NavigationFormPage from '@/admin/pages/navigation-form';
 import OperationsPage from '@/admin/pages/operations';
@@ -58,6 +59,7 @@ const pages = {
     'invite-members': InviteMembersPage,
     operations: OperationsPage,
     members: MembersPage,
+    'member-fields': MemberFieldsPage,
     posts: PostsPage,
     proposals: ProposalsPage,
     settings: SettingsPage,

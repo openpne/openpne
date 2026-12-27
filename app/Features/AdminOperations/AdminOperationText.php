@@ -45,6 +45,8 @@ final class AdminOperationText
             AdminOperationType::MemberWithdrawn => __('Withdrew :member', ['member' => $member]),
             AdminOperationType::MemberMfaDisabled => __('Removed the two-factor authentication of :member', ['member' => $member]),
             AdminOperationType::MemberEmailChanged => __('Changed the email address of :member', ['member' => $member]),
+            AdminOperationType::MemberFieldsEdited => __('Edited what :member entered', ['member' => $member]),
+            AdminOperationType::MembersFieldEdited => __('Edited what members entered (members: :count)', ['count' => $count]),
             AdminOperationType::AdministratorGranted => __('Made :member an administrator', ['member' => $member]),
             AdminOperationType::AdministratorRevoked => __('Removed the administrator role from :member', ['member' => $member]),
             AdminOperationType::TokenIssued => __('Issued an access token for :member', ['member' => $member]),
@@ -97,6 +99,9 @@ final class AdminOperationText
                 static fn (string $item): ?string => self::item($item),
                 $details['items'],
             ))));
+        }
+        if (isset($details['fields'])) {
+            $parts[] = implode(__(', '), $details['fields']);
         }
         if (isset($details['group'])) {
             $parts[] = __('%Community%: :name', ['name' => $details['group']]);

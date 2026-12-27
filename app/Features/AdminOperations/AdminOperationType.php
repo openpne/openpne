@@ -16,6 +16,8 @@ enum AdminOperationType: string
     case MemberWithdrawn = 'member.withdrawn';
     case MemberMfaDisabled = 'member.mfa_disabled';
     case MemberEmailChanged = 'member.email_changed';
+    case MemberFieldsEdited = 'member.fields_edited';
+    case MembersFieldEdited = 'members.field_edited';
     case AdministratorGranted = 'administrator.granted';
     case AdministratorRevoked = 'administrator.revoked';
     case TokenIssued = 'token.issued';
@@ -45,7 +47,7 @@ enum AdminOperationType: string
     {
         return match ($this) {
             self::MemberBanned, self::MemberUnbanned, self::MemberWithdrawn, self::MemberMfaDisabled,
-            self::MemberEmailChanged, self::AdministratorGranted, self::AdministratorRevoked,
+            self::MemberFieldsEdited, self::MembersFieldEdited, self::MemberEmailChanged, self::AdministratorGranted, self::AdministratorRevoked,
             self::TokenIssued, self::TokenRevoked, self::MembersExported, self::ProposingAllowed, self::ProposingStopped,
             self::ProposingSettingsAllowed, self::ProposingSettingsStopped, self::InvitationsSent,
             self::InvitationLinkPrinted, self::InvitationsRevoked, self::InviteLinkStopped => AdminOperationCategory::Members,

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Admin\Http;
 
+use App\Admin\Members\MemberFieldsForm;
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Members\MemberOperation;
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\AiProposals\Actions\LetPropose;
 use App\Features\AiProposals\ProposalLeave;
 use App\Features\Member\Actions\AdministratorMfaResult;
@@ -17,9 +20,13 @@ use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\RevokeAdministrator;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Features\Member\Export\MemberCsv;
+use App\Features\Profile\Actions\EditMemberFields;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
+use App\Models\Profile;
 use App\Support\SameOriginReferer;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -30,6 +37,58 @@ final class MembersController extends Controller
     public function index(Request $request): Response
     {
         return Inertia::render('members', (new MemberListScreen)->toProps($request, $this->actor($request)));
+    }
+
+    public function edit(Request $request, Member $member): Response
+    {
+        return Inertia::render('member-fields', MemberFieldsForm::props($member, (string) $request->getQueryString()));
+    }
+
+    public function update(Request $request, Member $member, EditMemberFields $edit, RecordAdminOperation $record): RedirectResponse
+    {
+        [$values, $rules, $names] = MemberFieldsForm::read($request->post(), $member);
+        $request->validate($rules, attributes: $names);
+
+        $changed = $edit($member, $values);
+        if ($changed->isNotEmpty()) {
+            $record(AdminOperationType::MemberFieldsEdited, $this->actor($request), (int) $member->getKey(), details: ['fields' => self::captions($changed)]);
+        }
+        $query = (string) $request->getQueryString();
+
+        return redirect(MemberListScreen::getUrl().($query === '' ? '' : '?'.$query), 303)->with('status', $changed->isEmpty() ? __('Nothing was changed.') : __('Saved. The member is told in their notifications.'));
+    }
+
+    /** One value for one item of several members. */
+    public function updateSeveral(Request $request, EditMemberFields $edit, RecordAdminOperation $record): RedirectResponse
+    {
+        $ids = $request->validate(['ids' => ['required', 'array', 'max:'.MemberCsv::MAX_SELECTED], 'ids.*' => ['integer', 'distinct']])['ids'];
+        [$values, $rules, $names] = MemberFieldsForm::read($request->post(), null);
+        abort_if(count($values) !== 1 || EditMemberFields::open()->whereKey(array_key_first($values))->value('is_unique'), 422);
+        $request->validate($rules, attributes: $names);
+
+        $count = 0;
+        $items = null;
+        foreach (Member::query()->whereKey($ids)->get() as $member) {
+            $changed = $edit($member, $values);
+            if ($changed->isNotEmpty()) {
+                $count++;
+                $items ??= self::captions($changed);
+            }
+        }
+        if ($count > 0) {
+            $record(AdminOperationType::MembersFieldEdited, $this->actor($request), details: ['fields' => $items, 'count' => $count]);
+        }
+
+        return redirect(self::list($request), 303)->with('status', $count === 0 ? __('Nothing was changed.') : __('Changed, and told in their notifications (members: :count).', ['count' => $count]));
+    }
+
+    /**
+     * @param  Collection<int, Profile>  $items
+     * @return list<string>
+     */
+    private static function captions(Collection $items): array
+    {
+        return $items->map(static fn (Profile $item): string => $item->getCaption('ja_JP') ?: $item->getCaption('en'))->values()->all();
     }
 
     /** Called outside any transaction, which the role changes' own retry needs (docs/internals/administrators.md, "Locks"). */

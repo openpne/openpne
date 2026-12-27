@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * See docs/internals/member-profile.md, "Field definitions vs values".
  */
-#[Fillable(['name', 'is_required', 'is_unique', 'is_edit_public_flag', 'default_visibility', 'form_type', 'value_type', 'is_disp_regist', 'is_disp_config', 'is_disp_search', 'is_public_web', 'value_regexp', 'value_min', 'value_max', 'sort_order'])]
+#[Fillable(['name', 'is_required', 'is_unique', 'is_edit_public_flag', 'default_visibility', 'form_type', 'value_type', 'is_disp_regist', 'is_disp_config', 'is_disp_search', 'is_public_web', 'is_admin_editable', 'value_regexp', 'value_min', 'value_max', 'sort_order'])]
 class Profile extends Model
 {
     /** @use HasFactory<ProfileFactory> */
@@ -38,6 +38,7 @@ class Profile extends Model
             'is_disp_config' => 'boolean',
             'is_disp_search' => 'boolean',
             'is_public_web' => 'boolean',
+            'is_admin_editable' => 'boolean',
             'sort_order' => 'integer',
         ];
     }

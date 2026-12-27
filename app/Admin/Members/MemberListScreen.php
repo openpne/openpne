@@ -38,6 +38,11 @@ final class MemberListScreen extends Screen
         return self::getUrl().'?'.http_build_query([MemberList::MEMBER_FILTER => $member->getKey()]);
     }
 
+    public static function serves(string $path): bool
+    {
+        return preg_match('#\Amembers(/[1-9][0-9]*/edit)?\z#', $path) === 1;
+    }
+
     public function links(): array
     {
         return [RegistrationSettings::class, Profiles::class];
@@ -49,6 +54,7 @@ final class MemberListScreen extends Screen
         return [
             ...$this->head(),
             'list' => (new MemberList($actor))->toProps($request),
+            'bulkFields' => MemberFieldsForm::forSeveral(),
             'export' => ['url' => route('admin.members.export'), 'maxSelected' => MemberCsv::MAX_SELECTED],
         ];
     }

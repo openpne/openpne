@@ -1,8 +1,9 @@
 import { Link, router } from '@inertiajs/react';
-import { Download, Ellipsis } from 'lucide-react';
+import { Download, Ellipsis, Pencil } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { csrfToken } from '@/admin/admin-layout';
 import { afterProof } from '@/admin/after-proof';
+import { BulkEditDialog } from '@/admin/components/bulk-edit-dialog';
 import { DataList, type Column, type ListProps } from '@/admin/components/data-list';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { useConfirm } from '@/components/confirm-dialog';
@@ -12,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { useT } from '@/lib/i18n';
+import type { ProfileFormField } from '@/pages/member/types';
 
 /** App\Admin\Members\MemberOperation */
 type Operation = 'grant-administrator' | 'revoke-administrator' | 'reject-login' | 'allow-login' | 'let-propose' | 'stop-proposing' | 'let-propose-settings' | 'stop-proposing-settings' | 'remove-second-factor' | 'withdraw';
@@ -35,20 +37,25 @@ interface MemberRow {
     profileUrl: string | null;
     /** What the member wrote, in the panel. */
     postsUrl: string;
+    /** Null while the site lets administrators edit no item. */
+    editUrl: string | null;
     operations: Operation[];
 }
 
 /** App\Admin\Members\MemberListScreen::toProps() */
 interface Props extends ScreenProps {
     list: ListProps<MemberRow>;
+    /** The items one value can be given to several members in. */
+    bulkFields: ProfileFormField[];
     export: { url: string; maxSelected: number };
 }
 
 const NEEDS_PROOF: Operation[] = ['grant-administrator', 'remove-second-factor'];
 
-export default function MembersPage({ title, note, links, list, export: exporter }: Props) {
+export default function MembersPage({ title, note, links, list, bulkFields, export: exporter }: Props) {
     const t = useT();
     const [exporting, setExporting] = useState<number[] | 'all' | null>(null);
+    const [editing, setEditing] = useState<number[] | null>(null);
     const openExport = (which: number[] | 'all') => afterProof(() => setExporting(which));
 
     const columns: Column<MemberRow>[] = [
@@ -79,12 +86,21 @@ export default function MembersPage({ title, note, links, list, export: exporter
                 rowActions={(row) => <RowMenu row={row} />}
                 maxChosen={exporter.maxSelected}
                 bulkActions={(ids) => (
-                    <Button variant="secondary" size="sm" onClick={() => openExport(ids)}>
-                        <Download className="size-4" aria-hidden />
-                        {t('Export selected members as CSV')}
-                    </Button>
+                    <>
+                        {bulkFields.length > 0 && (
+                            <Button variant="secondary" size="sm" onClick={() => setEditing(ids)}>
+                                <Pencil className="size-4" aria-hidden />
+                                {t('Change an item of the selected members')}
+                            </Button>
+                        )}
+                        <Button variant="secondary" size="sm" onClick={() => openExport(ids)}>
+                            <Download className="size-4" aria-hidden />
+                            {t('Export selected members as CSV')}
+                        </Button>
+                    </>
                 )}
             />
+            {editing !== null && <BulkEditDialog ids={editing} fields={bulkFields} onClose={() => setEditing(null)} />}
             <ExportDialog which={exporting} url={exporter.url} onClose={() => setExporting(null)} />
         </>
     );
@@ -142,6 +158,11 @@ function RowMenu({ row }: { row: MemberRow }) {
                 <DropdownMenuItem asChild>
                     <Link href={row.postsUrl}>{t('See what they wrote')}</Link>
                 </DropdownMenuItem>
+                {row.editUrl !== null && (
+                    <DropdownMenuItem asChild>
+                        <Link href={row.editUrl + window.location.search}>{t('Edit what they entered')}</Link>
+                    </DropdownMenuItem>
+                )}
                 {row.operations.length > 0 && <DropdownMenuSeparator />}
                 {row.operations.map((operation) => (
                     <DropdownMenuItem
