@@ -9,12 +9,15 @@ use App\Support\MailFromAddress;
 use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 use Throwable;
 
 /** The settings openpne:check and the admin dashboard both judge; reads configuration and the database only. */
 final class SettingsCheck
 {
     public const STALE_JOB_SECONDS = 600;
+
+    private const FAILED_JOB_DAYS = 7;
 
     /** What config/app.php and .env.example name a site nobody has named. */
     private const INITIAL_NAME = 'OpenPNE';
@@ -43,6 +46,89 @@ final class SettingsCheck
         }
 
         return Finding::fail('app.url', InstalledCheck::subpathAppUrl(rtrim($url, '/')) ? 'app_url_subpath' : 'app_url_unusable', ['url' => InstalledCheck::shownUrl($url)]);
+    }
+
+    /** A browser drops a cookie of another domain, and nobody stays signed in. */
+    public function sessionDomain(): ?Finding
+    {
+        $domain = strtolower(ltrim((string) config('session.domain'), '.'));
+        $host = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+
+        return $domain === '' || $host === '' || $host === $domain || str_ends_with($host, '.'.$domain)
+            ? null
+            : Finding::fail('session.domain', 'session_domain_other');
+    }
+
+    /** The framework goes on without a log of that name, and what goes wrong is written elsewhere or nowhere. */
+    public function log(): ?Finding
+    {
+        $unknown = array_filter(self::unknownLogs((string) config('logging.default')), static fn (string $name): bool => $name !== '');
+
+        return $unknown === [] ? null : Finding::warn('log', 'log_unknown', ['value' => implode(', ', $unknown)]);
+    }
+
+    /** @return list<string> */
+    private static function unknownLogs(string $channel, int $depth = 0): array
+    {
+        $config = config("logging.channels.{$channel}");
+        if (! is_array($config)) {
+            return [$channel];
+        }
+        if (($config['driver'] ?? null) !== 'stack' || $depth > 3) {
+            return [];
+        }
+
+        return array_values(array_unique(array_merge(...array_map(
+            static fn (mixed $inner): array => self::unknownLogs(trim((string) $inner), $depth + 1),
+            array_values((array) ($config['channels'] ?? [])),
+        ))));
+    }
+
+    /** Named by the lines of .env that ask for it, as the failure itself comes up wherever a setting is first read. */
+    public function redis(): ?Finding
+    {
+        $cache = (string) config('cache.default');
+        $queue = (string) config('queue.default');
+        $uses = array_filter([
+            'CACHE_STORE' => config("cache.stores.{$cache}.driver") === 'redis' ? config("cache.stores.{$cache}.connection") : null,
+            'QUEUE_CONNECTION' => config("queue.connections.{$queue}.driver") === 'redis' ? config("queue.connections.{$queue}.connection") : null,
+            'SESSION_DRIVER' => config('session.driver') === 'redis' ? (config('session.connection') ?? 'default') : null,
+        ]);
+        if ($uses === []) {
+            return null;
+        }
+        $list = ['list' => implode(', ', array_keys($uses))];
+        if (config('database.redis.client') === 'phpredis' && ! extension_loaded('redis')) {
+            return Finding::fail('redis', 'redis_extension', $list);
+        }
+
+        try {
+            foreach (array_unique($uses) as $connection) {
+                Redis::connection((string) $connection)->ping();
+            }
+        } catch (Throwable $e) {
+            return Finding::fail('redis', 'redis_down', [...$list, 'reason' => InstalledCheck::firstLine($e->getMessage())]);
+        }
+
+        return Finding::ok('redis', 'redis');
+    }
+
+    /** What the worker gave up on, a mail above all, which nobody hears of otherwise. */
+    public function failedJobs(string $php): ?Finding
+    {
+        if (! str_starts_with((string) config('queue.failed.driver'), 'database')) {
+            return null;
+        }
+        try {
+            $count = DB::connection(config('queue.failed.database'))
+                ->table((string) config('queue.failed.table'))
+                ->where('failed_at', '>=', now()->subDays(self::FAILED_JOB_DAYS))
+                ->count();
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $count === 0 ? null : Finding::warn('queue.failed', 'queue_failed', ['count' => $count, 'days' => self::FAILED_JOB_DAYS, 'php' => $php]);
     }
 
     /** A stored name counts as chosen whatever it is, so a site may keep the initial one by saving it. */

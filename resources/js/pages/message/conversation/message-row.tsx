@@ -35,7 +35,8 @@ export function ConversationMessageRow({
 
     return (
         // The id is the scroll anchor "load older" holds while the page grows above it.
-        <li
+        <div
+            role="listitem"
             data-conversation-message-id={message.id}
             className={cn(
                 'group px-4 py-1 sm:px-5',
@@ -108,6 +109,6 @@ export function ConversationMessageRow({
                     <FileChips files={message.files} className="mt-2" />
                 </div>
             </div>
-        </li>
+        </div>
     );
 }

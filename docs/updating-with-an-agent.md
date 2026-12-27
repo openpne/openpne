@@ -82,6 +82,9 @@ update is not blamed for it. Tell the person about it at the end; repair it only
 This needs git, PHP, Composer and Node ([developing.md](developing.md#without-docker) names the
 versions). It can be any machine, and need not be the server.
 
+Merge, rather than write the changes again on `NEW` from their description: what is written again tends to lose
+the limits, checks and orders that nobody wrote down. Write a part again where it stands on something the release took away.
+
 Work in a directory of its own, `work` below, **never in the site's**: a merge there replaces the code
 that is running.
 
@@ -171,7 +174,13 @@ uses a class the release removed merges cleanly and fails when it is opened. Do 
    ```
 
    Search the first list for the class, view, component and route names of the second.
-3. **Compare what PHPStan says before and after.** It is not part of OpenPNE, so install it outside
+3. **Hold each rule of the site against what `NEW` adds.** Where a change keeps something from somebody (a member not yet
+   approved, a memo for administrators), go through the release notes for new ways to the same thing: another way to
+   register or sign in, a new list or count, a tool for AI clients. The site's code knows nothing of them, and neither git nor a test finds them.
+4. **See whether `NEW` has a setting for it now**, as a link in the Modern menu has since 4.0.0-alpha.6. The setting serves
+   the site better than the source: the administrator can change it, and the next update has less to carry. Where it does all the
+   change did, drop the change, and have the setting made at step 6.
+5. **Compare what PHPStan says before and after.** It is not part of OpenPNE, so install it outside
    the tree. It knows nothing of Laravel, so only what is new after the merge matters: a class or a
    method that does not exist, arguments that no longer fit. `PAO_DISABLE=1` keeps a development package
    of OpenPNE from rewriting the output when an agent runs the command. The advice on fixing errors that
@@ -192,7 +201,7 @@ uses a class the release removed merges cleanly and fails when it is opened. Do 
    diff ../work-old.txt ../work.txt
    ```
 
-4. **Check the frontend**, where the site changed anything in `resources/js` or `resources/css`:
+6. **Check the frontend**, where the site changed anything in `resources/js` or `resources/css`:
 
    ```bash
    npm ci
@@ -203,9 +212,9 @@ uses a class the release removed merges cleanly and fails when it is opened. Do 
    Nothing reports a style that no longer fits. Where the site has colors or sizes of its own, read
    `git diff vOLD vNEW -- resources/css`: a variable the release changed is overridden by the site's old value.
 
-5. **Run the tests** as [changing-the-source.md](changing-the-source.md#try-it) says, on `vNEW` as well if one fails that has nothing to do with
+7. **Run the tests** as [changing-the-source.md](changing-the-source.md#try-it) says, on `vNEW` as well if one fails that has nothing to do with
    the site's changes.
-6. **Open every page the site changed.** Run the merged source as a new site with an empty database
+8. **Open every page the site changed.** Run the merged source as a new site with an empty database
    ([developing.md](developing.md#without-docker)), put a row or two in the site's own tables, and sign
    in. A new site is `modern_only`: `php artisan openpne:surface-mode classic_default` opens Classic. Go
    through each entry of `SITE-CHANGES.md` by its "How to check". Reach a page by the link members press,

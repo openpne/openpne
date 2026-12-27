@@ -1434,10 +1434,11 @@ class SetupCommandTest extends TestCase
     {
         $this->root = $root;
         $base = $root.'/'.$site;
-        foreach (['public', 'bootstrap/cache', 'storage/app/private', 'storage/app/public', 'storage/framework/cache/data',
+        foreach (['public/build', 'bootstrap/cache', 'storage/app/private', 'storage/app/public', 'storage/framework/cache/data',
             'storage/framework/sessions', 'storage/framework/views', 'storage/logs', 'tools'] as $directory) {
             mkdir($base.'/'.$directory, 0o755, true);
         }
+        file_put_contents($base.'/public/build/manifest.json', '{}');
         file_put_contents($base.'/.htaccess', SiteLayout::DENY);
         $this->layout = new SiteLayout($base, $base.'/public', $base.'/storage', $base.'/bootstrap/cache', $base.'/.env');
         $this->app->instance(SiteLayout::class, $this->layout);
@@ -1592,8 +1593,11 @@ class SetupCommandTest extends TestCase
             if (str_ends_with($path, '.txt') && ($web['unreachable'])()) {
                 return (Http::failedConnection())($request);
             }
-            if ($path === '/up') {
+            if (in_array($path, ['/up', '/login'], true)) {
                 return Http::response('{}', 200);
+            }
+            if ($request->method() === 'POST') {
+                return Http::response('', 200);
             }
             $file = $layout->public.$path;
             if (! str_ends_with($path, '.php')) {

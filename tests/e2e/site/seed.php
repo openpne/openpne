@@ -7,6 +7,7 @@ declare(strict_types=1);
 //   seed.php admin <name>              one who can also open the admin panel
 //   seed.php group <name> <id> [<id>…]  a group, run by the first member and joined by the others
 //   seed.php thread <id> <count>       a member's timeline post with so many replies: [the post, its replies]
+//   seed.php talk <group> <id> <count>  so many messages of a member in a group's talk, numbered from 1
 //   seed.php link-card <url> <title>  the preview of a page elsewhere, as if it had been fetched
 //   seed.php diary <id>                a member's diary
 //   seed.php how-to                    the steps read-how-to gives on this site, for each look
@@ -95,6 +96,13 @@ if (($argv[1] ?? '') === 'thread') {
     $author = Member::findOrFail($argv[2]);
     $post = $run(CreateTimelinePost::class, $author, new TimelinePostFormData('A long thread', Visibility::Members));
     echo json_encode([$post->id, array_map(static fn (int $n): int => $run(CreateReply::class, $author, $post, "Reply no. $n")->id, range(1, (int) $argv[3]))]);
+    exit(0);
+}
+
+if (($argv[1] ?? '') === 'talk') {
+    $group = Group::findOrFail($argv[2]);
+    $author = Member::findOrFail($argv[3]);
+    echo json_encode(array_map(static fn (int $n): int => $run(CreateGroupMessage::class, $author, $group, "Message no. $n".str_repeat(' and what the harbour looked like', $n % 9))->id, range(1, (int) $argv[4])));
     exit(0);
 }
 

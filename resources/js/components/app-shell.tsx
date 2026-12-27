@@ -10,7 +10,7 @@ import { TopNav } from '@/components/top-nav';
 import { UnreadSync } from '@/components/unread-sync';
 import { carriesFiles, carriesPick, takesText } from '@/lib/file-drop';
 import { type Chrome, chromeRecedes, hasBottomNav, hasPlaceBar, headerOf } from '@/lib/member-chrome';
-import { scrollByKey, tellBoxPlace } from '@/lib/page-box';
+import { keepFromBeingPutBack, scrollByKey, tellBoxPlace } from '@/lib/page-box';
 import { useScrollDirection } from '@/lib/use-scroll-direction';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
@@ -63,12 +63,16 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
         };
     }, []);
 
-    // Set again after each visit, for one that places itself takes it off (lib/chat/opening-scroll.ts).
     const conversation = Boolean(chrome.conversation);
     const box = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
         box.current?.toggleAttribute('scroll-region', conversation);
-    });
+    }, [conversation]);
+    useLayoutEffect(() => {
+        if (box.current !== null) {
+            keepFromBeingPutBack(box.current);
+        }
+    }, []);
     useEffect(() => {
         if (!conversation) {
             return;

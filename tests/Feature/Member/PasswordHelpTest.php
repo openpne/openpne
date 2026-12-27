@@ -270,6 +270,17 @@ class PasswordHelpTest extends TestCase
         $this->assertTrue(Hash::check(self::PASSWORD, $member->fresh()->password));
     }
 
+    public function test_one_login_id_has_one_count_of_tries_however_it_is_written(): void
+    {
+        $this->registered();
+        for ($i = 0; $i < 20; $i++) {
+            $this->travel(1)->minutes();
+            $this->useCode($i % 2 === 0 ? 'taro' : 'ＴＡＲＯ', 'ZZZZ-ZZZZ-ZZZZ-ZZZZ')->assertSessionHasErrors('code');
+        }
+        $this->useCode('Taro', 'ZZZZ-ZZZZ-ZZZZ-ZZZZ')->assertTooManyRequests();
+        $this->useCode('jiro', 'ZZZZ-ZZZZ-ZZZZ-ZZZZ')->assertSessionHasErrors('code');
+    }
+
     public function test_operators_pages_do_not_use_up_one_anothers_tries(): void
     {
         for ($i = 0; $i < 25; $i++) {

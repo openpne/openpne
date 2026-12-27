@@ -165,6 +165,12 @@ class HomeYearReviewTest extends TestCase
         $this->setSnsSetting(Feature::Diary->settingKey(), false);
         $this->freshRequestState();
         $this->assertSame(['diaries' => 0, 'events' => 1, 'talk' => 0, 'newMembers' => 1, 'newGroups' => 1], $counts());
+
+        // Events can be off while the groups are not.
+        $this->setSnsSetting(Feature::Diary->settingKey(), true);
+        $this->setSnsSetting(Feature::GroupEvent->settingKey(), false);
+        $this->freshRequestState();
+        $this->assertSame(['diaries' => 1, 'events' => 0, 'talk' => 0, 'newMembers' => 1, 'newGroups' => 1], $counts());
     }
 
     /** @return array<string, array{callable(self): Model}> */

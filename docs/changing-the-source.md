@@ -148,7 +148,8 @@ said in the reply: which line of which file, and that `php artisan optimize` is 
 
 Keep `SITE-CHANGES.md` in the app root, with one entry for each change, and commit it with the
 change. No release ships a file of that name. Whoever does the next update, you or an agent, reads it
-to know what has to survive and to choose when the release changed the same lines.
+to know what has to survive and to choose when the release changed the same lines. Write down what cannot be seen by looking at
+the page once, above all: limits, orders, what is refused, who is left out.
 
 ```markdown
 # Changes to this site's source
@@ -157,6 +158,7 @@ to know what has to survive and to choose when the release changed the same line
 
 - **What**: `/our-links` lists the links the office keeps. The side menu has a link to it.
 - **Why**: members kept asking the office for them.
+- **Rules**: in the order the office set, not by date. At most 50. Only `https` addresses are taken. Guests are sent to the login page.
 - **Files**: `app/Site/LinksController.php`, `resources/views/site/links.blade.php`,
   a line in `routes/web.php`, an `<li>` with an `<a>` in `resources/js/components/nav-items.tsx`,
   the table `site_links`.

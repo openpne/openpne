@@ -81,6 +81,9 @@ longer to allow for that takes the scroll back once it is made shorter again.
 - [`use-foot-held.ts`](../../resources/js/lib/chat/use-foot-held.ts) keeps a reader near the foot as far from it
   as they were, whenever the box or what is in it changes height. It waits while a press is on, whose click
   would otherwise land on something else.
+- Inertia notes the place of a scroll region and puts it back a frame or more later, after every read in the
+  background too. The box takes that only on a return in the history or a reload; otherwise a reader who moved
+  in between would be taken back.
 - The window has nowhere to scroll, so the scroll keys are passed on to the box.
 
 No desktop browser imitates that keyboard: a change here is checked on a real iPhone, in the browser and in

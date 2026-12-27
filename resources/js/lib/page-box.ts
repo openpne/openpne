@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import type { router as inertiaRouter } from '@inertiajs/react';
 
 /**
  * A conversation scrolls in a box of its own, laid over the part of the screen that is seen (AppShell,
@@ -33,26 +33,6 @@ export function pageScroll(): PageScroll {
         below: () => box.scrollHeight - box.clientHeight - box.scrollTop,
         to: (top) => box.scrollTo({ top }),
         source: box,
-    };
-}
-
-/**
- * Calls back as Inertia has put the page where the reader left it, on a visit in the history. The `scroll` of that
- * is told a frame later, and what is drawn before it would find the reader where the page opened.
- */
-export function onPutBack(callback: () => void): () => void {
-    let frame = 0;
-    // Told of once Inertia has asked for the frame it does it in, so this one comes right behind it.
-    const off = router.on('navigate', ({ detail }) => {
-        if (detail.type === 'history') {
-            cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(callback);
-        }
-    });
-
-    return () => {
-        off();
-        cancelAnimationFrame(frame);
     };
 }
 
@@ -92,6 +72,46 @@ export function scrollByKey(event: KeyboardEvent): void {
         event.preventDefault();
         box.scrollTo({ top: Math.min(Math.max(box.scrollTop + by, 0), box.scrollHeight) });
     }
+}
+
+/** A count, not a flag: a second return may come before the frame of the first. */
+let returning = 0;
+
+/** Told of right after Inertia has asked for the next frame to put a place back, so that this one's comes after it. */
+export function installPlaceReturn(router: Pick<typeof inertiaRouter, 'on'>): void {
+    router.on('navigate', ({ detail: { type } }) => {
+        if (type === 'visit') {
+            return;
+        }
+        returning++;
+        requestAnimationFrame(() => {
+            returning--;
+        });
+    });
+}
+
+/**
+ * Fired on the box as it is put back. The `scroll` of that comes a frame later, and what is drawn before it would
+ * find the reader where the page opened.
+ */
+export const PUT_BACK_EVENT = 'openpne:put-back';
+
+/**
+ * Inertia notes the place of every scroll region as it draws a page and puts it back a frame or more later, not only
+ * on a return in the history but after each read in the background too, such as the unread counts. A reader who
+ * moved in between would be taken back.
+ * It alone scrolls by two numbers.
+ */
+export function keepFromBeingPutBack(box: HTMLElement): void {
+    const scrollTo = box.scrollTo.bind(box) as (...to: unknown[]) => void;
+    box.scrollTo = (...to: [ScrollToOptions?] | [number, number]) => {
+        if (to.length < 2 || returning > 0) {
+            scrollTo(...to);
+        }
+        if (to.length === 2 && returning > 0) {
+            box.dispatchEvent(new Event(PUT_BACK_EVENT));
+        }
+    };
 }
 
 /**
