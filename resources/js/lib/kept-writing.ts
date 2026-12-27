@@ -58,8 +58,9 @@ export function changed(was: Fields, now: Fields, whole = false): Kept | null {
         return { ...kept, fields: Object.fromEntries(Object.entries(now).filter(([, value]) => !isFile(value))), was: {} };
     }
     // The text is read by it.
-    if ('format' in now) {
+    if ('body' in kept.fields && 'format' in now) {
         kept.fields.format = now.format;
+        kept.was.format = was.format ?? null;
     }
 
     return kept;
@@ -108,14 +109,31 @@ const remove = (name: string): void => attempt(() => window.localStorage.removeI
 /** Signed out here or in another tab: what the page still shows is not kept again. */
 let signedOut = false;
 
-/** The page is on its way out, by a send or by the member's word, and what it still shows is done with. */
-let done = false;
+/** What a write took to the site: the address of its form, and the text where it has one. */
+export interface Sent {
+    path: string;
+    body?: unknown;
+}
+
+/** The page is on its way out, by a send or by the member's word, and what was sent, or else all that it still shows, is done with. */
+let done: Sent | 'all' | null = null;
+let stays: ReturnType<typeof setTimeout> | undefined;
 
 /** Whose writing it is and which form it belongs to. */
 export const placeOf = (member: number, form: string): string => `${PREFIX}${member}:${form}#`;
 const placeIn = (name: string): string => name.slice(0, name.lastIndexOf('#') + 1);
 
-const holding = new Map<string, { complete: boolean }>();
+/** A sticker goes to the address of the comments too, and leaves the draft beside it. */
+function isDone(name: string, { fields }: Kept): boolean {
+    if (done === null || done === 'all') {
+        return done === 'all';
+    }
+    const form = placeIn(name).slice(PREFIX.length, -1).replace(/^\d+:/, '');
+
+    return /^($|[?\n])/.test(form.startsWith(done.path) ? form.slice(done.path.length) : 'another') && (typeof done.body !== 'string' || !('body' in fields) || fields.body === done.body);
+}
+
+const holding = new Map<string, Kept>();
 let channel: BroadcastChannel | null = null;
 
 /** Open only while something is held: a page with a channel open may not be kept for the browser's Back. */
@@ -134,7 +152,7 @@ function listen(): void {
 }
 
 export function keep(name: string, kept: Kept): void {
-    if (signedOut || done) {
+    if (signedOut || isDone(name, kept)) {
         return;
     }
     const stored = attempt(() => {
@@ -143,7 +161,7 @@ export function keep(name: string, kept: Kept): void {
         return true;
     }, false);
     if (stored) {
-        holding.set(name, { complete: !kept.files });
+        holding.set(name, kept);
         attempt(() => window.sessionStorage.setItem(placeIn(name), name), undefined);
     } else {
         // An older text must not come back as if it were the last.
@@ -161,15 +179,21 @@ export function letGo(name: string): void {
     }
 }
 
-/** Nothing that the page holds is to come back. */
-export function letAllGo(): void {
-    done = true;
-    [...holding.keys()].forEach(letGo);
+/** Nothing that the page holds is to come back, or nothing that was sent. */
+export function letAllGo(sent: Sent | 'all' = 'all'): void {
+    clearTimeout(stays);
+    done = sent;
+    [...holding].filter(([name, kept]) => isDone(name, kept)).forEach(([name]) => letGo(name));
 }
 
-/** The page stayed after all. */
-export function keepOn(): void {
-    done = false;
+/** The page stays after all, or did if it is still here after `ms`. */
+export function keepOn(ms = 0): void {
+    clearTimeout(stays);
+    if (ms === 0) {
+        done = null;
+    } else {
+        stays = setTimeout(keepOn, ms);
+    }
 }
 
 /** At a sign-out, for every tab of this browser. */
@@ -186,7 +210,7 @@ export function forgetWriting(): void {
 
 /** How many forms of this page would come back whole if it were loaded anew. */
 export function heldWhole(): number {
-    return [...holding.values()].filter((held) => held.complete).length;
+    return [...holding.values()].filter((held) => !held.files).length;
 }
 
 /**

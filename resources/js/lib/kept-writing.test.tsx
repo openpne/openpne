@@ -216,6 +216,36 @@ test('a new entry comes back with the readers and the format it was written for'
     expect(changed(was, was, true)).toBeNull();
 });
 
+test('of what the page holds only what was sent is done with', async () => {
+    renderWithProviders(
+        <>
+            <Form />
+            <Form at="/diary/5/comments" />
+        </>,
+    );
+    await wait(200);
+    screen.getAllByLabelText('Body').forEach((field, i) => fireEvent.change(field, { target: { value: ['an entry', 'a comment'][i] } }));
+    await wait(450);
+    const left = () => stored().map((name) => JSON.parse(window.localStorage.getItem(name)!).fields.body);
+
+    letAllGo({ path: '/diary/5/comments/9/delete' });
+    letAllGo({ path: '/diary/5/comments', body: 'a sticker' });
+    expect(left().sort()).toEqual(['a comment', 'an entry']);
+    letAllGo({ path: '/diary/5/comments', body: 'a comment' });
+    act(() => void window.dispatchEvent(new Event('pagehide')));
+    expect(left()).toEqual(['an entry']);
+    keepOn();
+});
+
+test('the format goes with the body, and says when it was changed elsewhere', () => {
+    const was = { title: 'a', body: 'b', format: 'plain' };
+    expect(changed(was, { ...was, title: 'c' })?.fields).toEqual({ title: 'c' });
+    const kept = changed(was, { ...was, body: 'c' })!;
+    expect(kept.fields).toEqual({ body: 'c', format: 'plain' });
+    expect(isStale({ ...was, format: 'markdown' }, kept.was)).toBe(true);
+    expect(isStale(was, kept.was)).toBe(false);
+});
+
 test('two forms opened together do not take the same text, and none is lost', async () => {
     const old = JSON.stringify({ fields: { title: '', body: 'One' }, was: {}, files: false, at: Date.now() });
     window.localStorage.setItem('openpne:writing:7:/diary/create#a', old);

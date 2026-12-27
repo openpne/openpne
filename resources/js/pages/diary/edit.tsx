@@ -15,6 +15,7 @@ import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { withOfferedVisibility } from '@/lib/offered-visibility';
 import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
@@ -47,7 +48,7 @@ export default function DiaryEdit() {
     };
     const { data, setData, post, errors, processing, isDirty } = useForm(begun);
     useUnsavedGuard(isDirty);
-    const writing = useKeptWriting(`/diary/update/${diary.id}`, begun, data, isDirty, setData);
+    const writing = useKeptWriting(`/diary/update/${diary.id}`, begun, data, isDirty, (kept) => setData(withOfferedVisibility(kept, visibilityOptions, visibility)));
 
     const toggleRemove = (id: number, remove: boolean) =>
         setData(

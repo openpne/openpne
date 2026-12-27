@@ -13,6 +13,7 @@ import { useShrunkPick } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import { withOfferedVisibility } from '@/lib/offered-visibility';
 import { spent } from '@/lib/spent-page';
 import { quotedBody } from '@/lib/quote';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
@@ -44,7 +45,7 @@ export default function TimelineNew({
     const { data, setData, post, errors, processing, transform } = useForm(begun);
     const unsaved = data.body !== quoted || data.image !== null || data.poll !== null;
     useUnsavedGuard(unsaved);
-    const writing = useKeptWriting(`/timeline/create${quoted}`, begun, data, unsaved, setData, 'new');
+    const writing = useKeptWriting(`/timeline/create${quoted}`, begun, data, unsaved, (kept) => setData(withOfferedVisibility(kept, visibilityOptions, defaultVisibility)), 'new');
     const tooLong = overBodyLimit(data.body);
     const image = useShrunkPick(data.image, (file) => setData('image', file));
 

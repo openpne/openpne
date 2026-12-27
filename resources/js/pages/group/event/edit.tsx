@@ -1,5 +1,5 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { BodyField } from '@/components/compose/body-field';
 import { WritingBack } from '@/components/compose/writing-back';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
@@ -88,7 +88,16 @@ export default function GroupEventEdit() {
     const unsaved = start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && field !== 'accepts_waiting' && !(field === 'open_date' && value === askedDay) && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0));
     useUnsavedGuard(unsaved);
     const url = isEdit ? `/events/${event.id}/edit` : `/groups/${group.id}/events`;
-    const writing = useKeptWriting(copyOf === null ? url : `${url}?copy=${copyOf.id}`, begun, form.data, unsaved, form.setData, isEdit ? 'edited' : 'new');
+    // The day that the address gave is not the member's writing: it follows the day the form is opened for.
+    const written = useMemo(() => (askedDay !== '' && form.data.open_date === askedDay ? { ...form.data, open_date: undefined } : form.data), [form.data, askedDay]);
+    const writing = useKeptWriting<Omit<typeof begun, 'open_date'> & { open_date?: string }>(
+        copyOf === null ? url : `${url}?copy=${copyOf.id}`,
+        begun,
+        written,
+        unsaved,
+        (kept) => form.setData({ ...kept, open_date: kept.open_date ?? form.data.open_date }),
+        isEdit ? 'edited' : 'new',
+    );
 
     const submit = (e: FormEvent) => {
         e.preventDefault();

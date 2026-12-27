@@ -14,6 +14,7 @@ import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { withOfferedVisibility } from '@/lib/offered-visibility';
 import { spent } from '@/lib/spent-page';
 import { quotedBody } from '@/lib/quote';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
@@ -51,7 +52,7 @@ export default function DiaryNew({
     const unsaved = data.title !== '' || data.body !== quoted || data.images.length > 0 || data.poll !== null;
     useUnsavedGuard(unsaved);
     // What was said in a talk is not left behind on a shared computer (keep/kept.ts).
-    const writing = useKeptWriting(kept === null ? `/diary/create${quoted}` : null, begun, data, unsaved, setData, 'new');
+    const writing = useKeptWriting(kept === null ? `/diary/create${quoted}` : null, begun, data, unsaved, (kept) => setData(withOfferedVisibility(kept, visibilityOptions, defaultVisibility)), 'new');
 
     return (
         <>

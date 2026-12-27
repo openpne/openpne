@@ -5,7 +5,7 @@
  * (docs/internals/modern-frame.md, "Unsaved writing").
  */
 
-import { heldWhole, keepOn, letAllGo } from './kept-writing.ts';
+import { heldWhole, keepOn, letAllGo, type Sent } from './kept-writing.ts';
 
 /** What of Inertia's visit the guard reads; the rest is carried to the repeated visit as it is. */
 export interface GuardedVisit {
@@ -13,6 +13,7 @@ export interface GuardedVisit {
     method: string;
     async: boolean;
     prefetch: boolean;
+    data?: unknown;
     preserveState: unknown;
 }
 
@@ -25,6 +26,8 @@ interface GuardRouter {
 
 /** Longer than the unload a finished visit may have started takes to begin. */
 const UNLOAD_GRACE_MS = 1000;
+/** Longer than a slow line takes to bring the document that replaces this one. */
+const LOAD_GRACE_MS = 60_000;
 
 const guards = new Set<() => Promise<boolean>>();
 
@@ -37,8 +40,11 @@ let leaving = false;
 /** Whether a visit that shows a page is under way. */
 let visiting = false;
 
-/** Whether what the page holds is done with once that visit is answered by a full load. */
-let ending = false;
+/** The visit that ends what the page holds, or what it sends, once it is answered by a full load. */
+let ending: GuardedVisit | null = null;
+
+/** Whether a full load has begun, whose document may be long in coming. */
+let loading = false;
 
 function rememberEntry(): void {
     entry = { state: window.history.state, url: window.location.href };
@@ -108,6 +114,10 @@ function losesWriting(visit: GuardedVisit): boolean {
     return visit.method === 'get' ? visit.preserveState !== true : visit.url.pathname === '/logout';
 }
 
+function sentBy({ url, data }: GuardedVisit): Sent {
+    return { path: url.pathname, body: data instanceof FormData ? data.get('body') : (data as { body?: unknown } | undefined)?.body };
+}
+
 let installed = false;
 
 /** Called ahead of Inertia's own setup: the popstate has to reach this listener first. */
@@ -123,8 +133,8 @@ export function installUnsavedGuard(router: GuardRouter): void {
     const stayed = () => {
         setTimeout(() => {
             leaving = false;
-            keepOn();
         }, UNLOAD_GRACE_MS);
+        keepOn(loading ? LOAD_GRACE_MS : UNLOAD_GRACE_MS);
     };
 
     router.on('before', ({ detail: { visit } }) => {
@@ -138,15 +148,21 @@ export function installUnsavedGuard(router: GuardRouter): void {
     });
 
     router.on('start', ({ detail: { visit } }) => {
-        visiting ||= !visit.async;
-        ending ||= !visit.async && (visit.method !== 'get' || losesWriting(visit));
+        if (visit.async) {
+            return;
+        }
+        visiting = true;
+        loading = false;
+        if (visit.method !== 'get' || losesWriting(visit)) {
+            ending ??= visit;
+        }
     });
     router.on('finish', ({ detail: { visit } }) => {
         if (visit.async) {
             return;
         }
         visiting = false;
-        ending = false;
+        ending = null;
         stayed();
     });
     // A visit answered by a prefetch has no finish of its own.
@@ -158,12 +174,14 @@ export function installUnsavedGuard(router: GuardRouter): void {
         if (visiting) {
             leaving = true;
         }
-        if (ending) {
-            letAllGo();
+        loading = true;
+        if (ending !== null) {
+            letAllGo(losesWriting(ending) ? 'all' : sentBy(ending));
         }
     });
     router.on('navigate', () => {
         leaving = false;
+        loading = false;
         keepOn();
         rememberEntry();
     });
@@ -191,6 +209,7 @@ export function installUnsavedGuard(router: GuardRouter): void {
     window.addEventListener('pageshow', (event) => {
         if (event.persisted) {
             leaving = false;
+            loading = false;
             keepOn();
         }
     });

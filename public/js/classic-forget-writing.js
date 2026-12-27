@@ -7,7 +7,9 @@
 
     window.addEventListener('submit', function (event) {
         var form = event.target;
-        if (event.defaultPrevented || ['/logout', '/member/config/withdrawal'].indexOf(new URL(form.getAttribute('action') || '', window.location.href).pathname) < 0 || form.method !== 'post') {
+        if (event.defaultPrevented || ['/logout', '/member/config/withdrawal'].indexOf(new URL(form.getAttribute('action') || '', window.location.href).pathname) < 0 || form.method !== 'post'
+            // Refused by the site.
+            || form.querySelector('[type=checkbox]:not(:checked)') !== null) {
             return;
         }
         try {

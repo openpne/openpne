@@ -226,10 +226,17 @@ export default function GroupTalkIndex() {
     const stageReply = (message: TalkMessage) => setReplyTo((current) => ({ message, press: (current?.press ?? 0) + 1 }));
     // Its author may edit the message while the answer to it is being written. Kept as last seen once it leaves the page.
     const replyBack = (id: number) => {
+        const back = (message: TalkMessage | undefined) => message !== undefined && setReplyTo((current) => current ?? { message, press: 0 });
         const message = messages.find((one) => one.id === id);
         if (message !== undefined) {
-            stageReply(message);
+            back(message);
+
+            return;
         }
+        // Further up than the page reaches, or deleted meanwhile.
+        fetch(endpoints.messages(`?only=${id}`), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+            .then(async (response) => back(response.ok ? ((await response.json()) as TalkPage).messages[0] : undefined))
+            .catch(() => undefined);
     };
     const replyToNow = replyTo === null ? undefined : messages.find((message) => message.id === replyTo.message.id);
     if (replyTo !== null && replyToNow !== undefined && replyToNow !== replyTo.message) {
