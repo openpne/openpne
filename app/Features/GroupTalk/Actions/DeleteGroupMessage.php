@@ -6,8 +6,11 @@ use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
 use App\Features\GroupTalk\GroupTalkPermissions;
 use App\Features\GroupTalk\TalkWriteLock;
+use App\Features\Home\Data\SourceRef;
+use App\Features\Home\LookBackOmissions;
 use App\Features\Polls\PollSweep;
 use App\Models\GroupMessage;
+use App\Models\GroupTopic;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
 
@@ -40,6 +43,9 @@ class DeleteGroupMessage
 
             $message->reactions()->reorder()->delete();
             PollSweep::of($message->getMorphClass(), [(int) $message->getKey()]);
+            // Once it is gone nothing says that a topic was kept from talk, and its author did not want it brought back.
+            GroupTopic::query()->where('talk_from_id', $message->getKey())->orWhere('talk_to_id', $message->getKey())->get(['id'])
+                ->each(static fn (GroupTopic $topic) => LookBackOmissions::add(SourceRef::of($topic)));
             $message->delete();
 
             return $files;

@@ -489,6 +489,24 @@ class PasswordHelpersTest extends TestCase
         $this->assertNull(PasswordHelpRequest::sole()->approved_at);
     }
 
+    /** A whole day from when the device is seen, and an approval that is over stays over. */
+    public function test_a_device_that_signs_in_late_has_its_day_and_wakes_nothing(): void
+    {
+        $this->helped();
+        foreach ([23 => 'waiting', 25 => 'over'] as $hours => $state) {
+            $url = $this->ask('taro');
+            $this->give($this->digits());
+            $this->travel($hours)->hours();
+            $this->signedInElsewhere($this->taro);
+            $this->guest()->get($url)->assertOk();
+            $this->assertSame($state, PasswordHelpRequest::latest('id')->firstOrFail()->state());
+            $this->travel(23)->hours();
+            $this->post($url, $this->newPassword());
+            $this->assertPasswordIs(self::PASSWORD);
+            DB::table('sessions')->delete();
+        }
+    }
+
     /** Of either of the two, and nothing comes back when it is lifted. */
     public function test_a_login_stopped_by_an_administrator_ends_what_was_confirmed(): void
     {
@@ -624,7 +642,7 @@ class PasswordHelpersTest extends TestCase
             $this->as($this->hanako)->post('/invite/links', ['without_email' => true, 'days' => 1, 'max_uses' => $uses])->assertSessionHasNoErrors();
             $link = InviteLink::latest('id')->firstOrFail();
             $this->guest()->get($link->url())->assertOk();
-            $this->post("/invite/{$link->token}/join", ['name' => $login, 'login_id' => $login] + ($ticks ? ['takes_help' => '1'] : []) + $this->newPassword())->assertSessionHasNoErrors();
+            $this->post("/invite/{$link->token}/join", ['name' => 'New', 'login_id' => $login] + ($ticks ? ['takes_help' => '1'] : []) + $this->newPassword())->assertSessionHasNoErrors();
             $new = Member::where('login_id', $login)->sole();
             $this->assertSame($rows, PasswordHelper::where('member_id', $new->id)->whereNull('accepted_at')->count(), $login);
         }
@@ -689,7 +707,7 @@ class PasswordHelpersTest extends TestCase
         $this->ask('taro');
         $this->travel(9)->days();
         $this->ask('taro');
-        $this->travel(2)->days();
+        $this->travel(3)->days();
         app(Housekeeping::class)->run();
         $this->assertDatabaseCount('password_help_requests', 1);
     }

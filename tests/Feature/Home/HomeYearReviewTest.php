@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Home;
 
 use App\Features\GroupTalk\Actions\AddMessageReaction;
+use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Home\Queries\YearReview;
 use App\Features\Member\Actions\RejectMemberLogin;
@@ -408,7 +409,12 @@ class HomeYearReviewTest extends TestCase
     {
         $topic = GroupTopic::factory()->create(['group_id' => $this->group()->getKey(), 'created_at' => '2026-04-01']);
         $this->assertCount(1, $this->told());
-        $topic->forceFill(['talk_from_id' => GroupMessage::factory()->create(['group_id' => $topic->group_id])->getKey()])->save();
+        $message = GroupMessage::factory()->create(['group_id' => $topic->group_id]);
+        $topic->forceFill(['talk_from_id' => $message->getKey(), 'talk_to_id' => $message->getKey()])->save();
+        $this->assertSame([], $this->told());
+
+        app(DeleteGroupMessage::class)->purge($message);
+        $this->assertNull($topic->refresh()->talk_from_id);
         $this->assertSame([], $this->told());
     }
 

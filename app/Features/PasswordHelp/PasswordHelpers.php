@@ -92,7 +92,7 @@ final class PasswordHelpers
             return null;
         }
         // One query, as this is asked on every page.
-        $rows = PasswordHelpRequest::with('helper')->where('member_id', $member->getKey())->where('approved_at', '>', now()->subDays(PasswordHelpRequest::HOLD_DAYS + 3))->latest('id')->get();
+        $rows = PasswordHelpRequest::with('helper')->where('member_id', $member->getKey())->where('approved_at', '>', now()->subDays(PasswordHelpRequest::HOLD_DAYS + 4))->latest('id')->get();
         $asked = self::mayHave($member) ? $rows->first(static fn (PasswordHelpRequest $row): bool => in_array($row->state(), ['waiting', 'ready'], true)) : null;
         if ($asked !== null) {
             self::waitForDevices($asked, $member);
@@ -222,9 +222,9 @@ final class PasswordHelpers
      */
     public static function waitForDevices(PasswordHelpRequest $asked, Member $member): void
     {
-        if ($asked->skippedWait() && MemberSessions::of($member) !== []) {
+        if ($asked->state() === 'ready' && $asked->skippedWait() && MemberSessions::of($member) !== []) {
             PasswordHelpRequest::whereKey($asked->getKey())->whereColumn('usable_at', '<', 'approved_at')->whereNull('used_at')->whereNull('stopped_at')
-                ->update(['usable_at' => $asked->approved_at?->addHours(PasswordHelpRequest::WAIT_HOURS)]);
+                ->update(['usable_at' => now()->addHours(PasswordHelpRequest::WAIT_HOURS)]);
             $asked->refresh();
         }
     }

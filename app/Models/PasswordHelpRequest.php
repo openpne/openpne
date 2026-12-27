@@ -121,6 +121,6 @@ class PasswordHelpRequest extends Model
     /** @return Builder<PasswordHelpRequest> */
     public function prunable(): Builder
     {
-        return static::where('created_at', '<', now()->subDays(self::HOLD_DAYS + 3));
+        return static::where('created_at', '<', now()->subDays(self::HOLD_DAYS + 4));
     }
 }
