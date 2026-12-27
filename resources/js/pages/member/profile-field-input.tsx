@@ -113,7 +113,7 @@ export function ProfileFieldInput({ field, value, onChange, error, labelRight, f
                 );
 
             case 'date':
-                return <Input id={id} type="date" autoComplete={autoComplete} value={scalar} onChange={(e) => onChange(e.target.value)} />;
+                return <Input id={id} type="date" emptiable={field.is_required ? undefined : field.caption} autoComplete={autoComplete} value={scalar} onChange={(e) => onChange(e.target.value)} />;
 
             case 'country_select':
                 return (

@@ -273,9 +273,9 @@ function SearchField({ field, value, range, monthDay, onValue, onRange, onMonthD
                 <fieldset className="space-y-1.5">
                     <legend className="text-sm text-foreground">{field.caption}</legend>
                     <div className="flex flex-wrap items-center gap-2">
-                        <Input type="date" className="w-auto" aria-label={`${field.caption} ${t('Start')}`} value={range?.from ?? ''} onChange={(e) => onRange('from', e.target.value)} />
+                        <Input type="date" className="w-auto" emptiable={`${field.caption} ${t('Start')}`} aria-label={`${field.caption} ${t('Start')}`} value={range?.from ?? ''} onChange={(e) => onRange('from', e.target.value)} />
                         <span className="text-muted-foreground">–</span>
-                        <Input type="date" className="w-auto" aria-label={`${field.caption} ${t('End')}`} value={range?.to ?? ''} onChange={(e) => onRange('to', e.target.value)} />
+                        <Input type="date" className="w-auto" emptiable={`${field.caption} ${t('End')}`} aria-label={`${field.caption} ${t('End')}`} value={range?.to ?? ''} onChange={(e) => onRange('to', e.target.value)} />
                     </div>
                 </fieldset>
             );

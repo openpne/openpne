@@ -1,9 +1,15 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { Input, inputVariants } from '@/components/ui/input';
 import { Select, selectVariants } from '@/components/ui/select';
 import { Textarea, textareaVariants } from '@/components/ui/textarea';
+import { fakeT } from '@/lib/test-i18n';
 import { cn } from '@/lib/utils';
+
+vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
+
+afterEach(cleanup);
 
 // The class set each variant stands for, written as the base with its radius plus what a call site
 // used to add by hand, compared as a set since cn() may reorder.
@@ -70,4 +76,41 @@ describe('Input, Select and Textarea turn the variant into classes rather than a
 test.each(['date', 'time', 'datetime-local', 'month', 'week'])('a %s field leaves its box to the stylesheet and brings its icon on a phone', (type) => {
     const { container } = render(<Input type={type} />);
     expect([...classes(container.querySelector('input')?.className ?? '')]).toEqual(expect.arrayContaining(['appearance-none', 'handheld:picker-icon', 'handheld:pr-10']));
+});
+
+describe('a date that may be left empty', () => {
+    function Until({ initial }: { initial: string }) {
+        const [day, setDay] = useState(initial);
+
+        return (
+            <>
+                <Input type="date" aria-label="Until" emptiable="Until" value={day} onChange={(e) => setDay(e.target.value)} />
+                <output>{day === '' ? 'none' : day}</output>
+            </>
+        );
+    }
+
+    test('is emptied by its button, which an empty field does not have', () => {
+        render(<Until initial="" />);
+        expect(screen.queryByRole('button', { hidden: true })).toBeNull();
+        const field = screen.getByLabelText<HTMLInputElement>('Until');
+        fireEvent.change(field, { target: { value: '2026-12-27' } });
+        expect(screen.getByRole('status').textContent).toBe('2026-12-27');
+
+        fireEvent.click(screen.getByRole('button', { hidden: true }));
+        expect(screen.getByRole('status').textContent).toBe('none');
+        expect(screen.getByLabelText('Until')).toBe(field);
+        expect(field.value).toBe('');
+    });
+
+    // The reset of an iPhone's picker goes back to the attribute.
+    test('never has its day in the value attribute', () => {
+        render(<Until initial="2026-12-01" />);
+        const field = screen.getByLabelText<HTMLInputElement>('Until');
+        expect(field.value).toBe('2026-12-01');
+        expect(field.defaultValue).toBe('');
+        fireEvent.change(field, { target: { value: '2026-12-27' } });
+        expect(field.value).toBe('2026-12-27');
+        expect(field.defaultValue).toBe('');
+    });
 });
