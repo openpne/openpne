@@ -334,14 +334,16 @@ export function ReactionPickerGrid({
 
 /**
  * The first reaction moves the add button from the bar to the end of the chips, and the last one taken back takes its chip
- * away: what had the focus is then gone, and the row's add button gets it.
+ * away: what had the focus is then gone, and the row's add button gets it. `used` is of a control that has handed the
+ * focus to an overlay of its own.
  */
-function useFocusKeptInRow(control: RefObject<HTMLElement | null>): void {
+function useFocusKeptInRow(control: RefObject<HTMLElement | null>, used?: RefObject<boolean>): void {
     useLayoutEffect(() => {
         const element = control.current;
 
         return () => {
-            const row = element === document.activeElement ? element?.closest('li') : null;
+            // eslint-disable-next-line react-hooks/exhaustive-deps -- a flag read as the control goes, not a node
+            const row = element === document.activeElement || used?.current ? element?.closest('li') : null;
             if (row) {
                 requestAnimationFrame(() => {
                     if (focused() === null) {
@@ -350,7 +352,7 @@ function useFocusKeptInRow(control: RefObject<HTMLElement | null>): void {
                 });
             }
         };
-    }, [control]);
+    }, [control, used]);
 }
 
 export function ReactionAdd({
@@ -368,7 +370,8 @@ export function ReactionAdd({
     // so one is open at a time without the page closing it from outside.
     const [open, setOpen] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
-    useFocusKeptInRow(trigger);
+    const picked = useRef(false);
+    useFocusKeptInRow(trigger, picked);
     // An empty set is reactions switched off: nothing to add.
     if (vocabulary.length === 0) {
         return null;
@@ -390,6 +393,7 @@ export function ReactionAdd({
                     chips={chips}
                     vocabulary={vocabulary}
                     onPick={(emoji, mine) => {
+                        picked.current = true;
                         setOpen(false);
                         onPick(emoji, mine);
                     }}
