@@ -398,7 +398,13 @@ class SetupCommand extends Command
         );
 
         $values += $this->askDatabase();
-        $values += $this->askMail();
+        if (SiteMail::enabled()) {
+            $values += $this->askMail();
+        } else {
+            $this->say('mail_off_already');
+            // The web server's PHP may not have the variable this shell has.
+            $values['OPENPNE_MAIL_ENABLED'] = 'false';
+        }
         $values['QUEUE_CONNECTION'] = (string) select($this->text('queue'), [
             'deferred' => $this->text('queue_deferred'),
             'database' => $this->text('queue_database'),

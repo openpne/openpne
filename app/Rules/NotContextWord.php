@@ -42,7 +42,7 @@ class NotContextWord implements DataAwareRule, ValidationRule
         $candidate = mb_strtolower($value);
         foreach ($this->subtokens($this->tokens()) as $subtoken) {
             if (str_contains($candidate, $subtoken)) {
-                $fail(__('The password must not contain your name, your email address, or the name of this site.'));
+                $fail(__('The password must not contain your name, your login ID, your email address, or the name of this site.'));
 
                 return;
             }

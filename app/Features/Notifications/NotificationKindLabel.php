@@ -157,11 +157,11 @@ final class NotificationKindLabel
 
         return match ($data['reason'] ?? null) {
             'new_login' => __('A new device (:device) logged in to your account. If it was not you, change your password.', ['device' => $device]),
-            'password_changed' => __('Your password was changed on :device.', ['device' => $device]),
+            'password_changed' => __('Your password was changed on :device. If it was not you, please ask whoever runs this site.', ['device' => $device]),
             'second_step_failed' => __('Someone entered your password on :device but did not pass the two-factor check. If it was not you, change your password.', ['device' => $device]),
-            'app_added' => __('An authenticator app was added to your account. If it was not you, change your password.'),
+            'app_added' => __('An authenticator app was added to your account. If it was not you, remove it in the settings and change your password.'),
             'app_removed' => __('The authenticator app was removed from your account.'),
-            'passkey_added' => __('A passkey was added to your account. If it was not you, change your password.'),
+            'passkey_added' => __('A passkey was added to your account. If it was not you, remove it in the settings and change your password.'),
             'passkey_removed' => __('A passkey was removed from your account.'),
             'code_made' => __('A password reset code was made on :device. Any made before no longer works. If it was not you, change your password and make a new code.', ['device' => $device]),
             'address_asked' => __('A confirmation link was sent to add an email address to your account. If it was not you, change your password.'),
@@ -176,7 +176,7 @@ final class NotificationKindLabel
     {
         return match ($data['reason'] ?? null) {
             'member_withdrew' => __(':name (ID :id) withdrew from the site.', ['name' => (string) ($data['name'] ?? ''), 'id' => (string) ($data['member_id'] ?? '')]),
-            'seats_requested' => __('Someone could not register because no seat is left, and asks for more.'),
+            'seats_requested' => __('Someone could not register because no seat is left, and asks for more. Whoever runs the server can raise the number.'),
             default => __('New notification'),
         };
     }

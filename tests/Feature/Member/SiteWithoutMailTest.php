@@ -154,6 +154,7 @@ class SiteWithoutMailTest extends TestCase
     public function test_a_member_from_before_is_asked_to_prepare_on_the_first_page(): void
     {
         $member = Member::factory()->create(['email' => 'old@example.com']);
+        Member::factory()->create(['email' => null]); // no name to sign in with
         $this->assertSame(1, PasswordHelp::unpreparedMembers());
 
         $this->actingAs($member, 'member')->get('/')->assertInertia(fn (Assert $page) => $page->where('passwordUnprepared', true));
@@ -199,7 +200,7 @@ class SiteWithoutMailTest extends TestCase
         $this->assertSame(2, $admin->notifications()->count());
 
         $this->actingAs($admin, 'member')->get('/notifications')->assertOk();
-        $this->post('/notifications/'.$admin->notifications()->firstOrFail()->id.'/open')->assertRedirect('/admin/registration-settings');
+        $this->post('/notifications/'.$admin->notifications()->firstOrFail()->id.'/open')->assertRedirect('/admin');
     }
 
     public function test_a_withdrawal_is_told_to_the_administrators(): void

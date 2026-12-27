@@ -435,6 +435,9 @@
 
         @case(MemberConfigCategory::Password)
             <x-classic.parts id="passwordForm" name="form" :title="__('Password')">
+                @if ($codeWillEnd)
+                    <p>{{ __('When you change your password, the password reset code you have stops working. You can make a new one in the settings.') }}</p>
+                @endif
                 @if ($passwordGrant !== null)
                     <form method="POST" action="{{ route('member.config.password') }}">
                         @csrf
@@ -553,7 +556,7 @@
             @if ($passwordCode['shown'] === null)
             <x-classic.parts id="member_config_password_help_create" name="form" :title="$passwordCode['madeAt'] === null ? __('Make a code') : __('Make a new code')">
                 @if ($passwordCode['madeAt'] !== null)
-                    <p>{{ __('When you make a new code, the one you have now stops working.') }}</p>
+                    <p>{{ __('If you did not write it down, make a new one. The one you have now then stops working.') }}</p>
                 @endif
                 <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'password-code']) }}">
                     <div class="operation">

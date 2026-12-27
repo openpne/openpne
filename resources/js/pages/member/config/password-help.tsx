@@ -48,7 +48,7 @@ export default function ConfigPasswordHelp({ offered, loginId, joined, codeMadeA
                 {offered ? (
                     <FormSection title={t('Password reset code')} description={t('A code you keep on paper. With it you can set a new password by yourself.')}>
                         <p className="text-sm text-foreground">{codeMadeAt ? t('Made on :time', { time: absolute(codeMadeAt) }) : t('Not made yet')}</p>
-                        {codeMadeAt && <p className="text-sm text-muted-foreground">{t('When you make a new code, the one you have now stops working.')}</p>}
+                        {codeMadeAt && <p className="text-sm text-muted-foreground">{t('If you did not write it down, make a new one. The one you have now then stops working.')}</p>}
                         <FormActions>
                             <Button type="button" variant={codeMadeAt ? 'outline' : 'default'} onClick={() => setChecking(true)}>
                                 {codeMadeAt ? t('Make a new code') : t('Make a code')}

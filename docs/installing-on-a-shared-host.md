@@ -139,7 +139,8 @@ commands, run again, go on from where it stopped. Where it says that a proxy in 
 `TRUSTED_PROXIES`; answering "Later" leaves the site working. Setup then prints a line that backs
 up the database and a line for cron: keep both. Last, it asks for your email address (a login ID where the site sends no mail) and prints a
 registration link for it. Open the link in a browser and register with it: you are the
-site's first member and its administrator, and land on the admin panel.
+site's first member and its administrator, and land on the admin panel. Where the site sends no mail, your password reset code
+comes first, shown only this once: write it down, then open `/admin`.
 
 ## 4. After setup
 

@@ -20,6 +20,7 @@ use App\Support\SurfaceResolver;
 use App\Support\UserAgentLabel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -33,13 +34,21 @@ class PasswordHelpController extends Controller
 
     public function __construct(private readonly ChangeMemberPassword $change) {}
 
-    public function start(Request $request): View|Response
+    public function start(Request $request): View|Response|RedirectResponse
     {
+        if (Auth::check()) {
+            return $this->signedIn();
+        }
+
         return $this->screen($request, 'auth.password-help', 'auth/password-help', ['mail' => SiteMail::enabled()]);
     }
 
     public function useCode(Request $request): RedirectResponse
     {
+        if (Auth::check()) {
+            return $this->signedIn();
+        }
+
         $input = $request->validate(['login' => ['required', 'string', 'max:255'], 'code' => ['required', 'string', 'max:64']]);
         $member = PasswordHelp::find($input['login']);
         $authority = new CodeAuthority($input['code']);
@@ -62,8 +71,12 @@ class PasswordHelpController extends Controller
         return redirect()->route('password_help.done');
     }
 
-    public function show(Request $request, string $token): View|Response
+    public function show(Request $request, string $token): View|Response|RedirectResponse
     {
+        if (Auth::check()) {
+            return $this->signedIn();
+        }
+
         $member = PasswordPage::usable($token)->first()?->member;
 
         return $this->screen($request, 'auth.password-help-set', 'auth/password-help-set', [
@@ -76,6 +89,10 @@ class PasswordHelpController extends Controller
 
     public function setPassword(Request $request, string $token): RedirectResponse
     {
+        if (Auth::check()) {
+            return $this->signedIn();
+        }
+
         $page = redirect()->route('password_help.show', ['token' => $token]);
         $member = PasswordPage::usable($token)->first()?->member;
         if ($member === null) {
@@ -93,9 +110,19 @@ class PasswordHelpController extends Controller
         return redirect()->route('login')->with('status', __('Your password has been changed. Please sign in with the new one.'));
     }
 
-    public function done(Request $request): View|Response
+    public function done(Request $request): View|Response|RedirectResponse
     {
+        if (Auth::check()) {
+            return $this->signedIn();
+        }
+
         return $this->screen($request, 'auth.password-help-done', 'auth/password-help-done');
+    }
+
+    /** Told rather than sent home in silence: the one signed in here may be somebody else. */
+    private function signedIn(): RedirectResponse
+    {
+        return redirect()->route('home')->with('status', __('You are logged in. To set a new password for a forgotten one, log out first and open the page again.'));
     }
 
     /** @throws ValidationException|PasswordResetLinkUnusable */

@@ -11,6 +11,7 @@ use App\Models\AdminRoleInvite;
 use App\Rules\NewEmailAddress;
 use App\Rules\NewLoginId;
 use App\Support\SecurityLog;
+use App\Support\SiteMail;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -55,9 +56,12 @@ class InviteAdministratorCommand extends Command
         $email = Str::lower(Str::trim((string) $this->argument('email')));
         $shown = OutputFormatter::escape($email);
 
-        $signIn = NewLoginId::accepts($email) ? 'login_id' : 'email';
+        $loginIds = SiteMail::optionalForMembers();
+        $signIn = $loginIds && NewLoginId::accepts($email) ? 'login_id' : 'email';
         if ($signIn === 'email' && Validator::make(['email' => $email], ['email' => NewEmailAddress::rules()])->fails()) {
-            $stderr->error("[{$shown}] is neither an email address nor a login ID (3 to 32 lowercase letters, digits, and . _ -, beginning with a letter).");
+            $stderr->error($loginIds
+                ? "[{$shown}] is neither an email address nor a login ID (3 to 32 lowercase letters, digits, and . _ -, beginning with a letter)."
+                : "[{$shown}] is not an email address. A login ID is taken where the site sends no mail or lets people register without an address.");
 
             return self::FAILURE;
         }

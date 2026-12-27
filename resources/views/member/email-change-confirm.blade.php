@@ -1,6 +1,7 @@
 @extends('layouts.classic')
 
-@php($heading = $adding ? __('Add an email address') : __('Confirm email change'))
+{{-- The mail names the button by this. --}}
+@php($heading = __('Confirm email change'))
 @section('title', $heading)
 
 @section('content')

@@ -80,7 +80,7 @@ class RegisterWithoutEmail
         // Held for the administrator the operator invited by it.
         $loginId = NewLoginId::normalized($input['login_id'] ?? null);
         if (AdminRoleInvite::liveFor((string) $loginId)) {
-            throw ValidationException::withMessages(['login_id' => __('validation.unique', ['attribute' => __('Login ID')])]);
+            throw ValidationException::withMessages(['login_id' => __('This login ID is already in use.')]);
         }
     }
 

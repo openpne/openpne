@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Member;
 
+use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Auth\Actions\RegisterWithoutEmail;
 use App\Features\Auth\Events\MemberRegistered;
 use App\Features\PasswordHelp\PasswordHelp;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -220,6 +222,62 @@ class PasswordHelpTest extends TestCase
         $this->assertContains('code_made', $member->notifications()->get()->pluck('data.reason'));
         $this->useCode('taro', $old)->assertSessionHasErrors('code');
         $this->useCode('taro', $code)->assertRedirect(route('password_help.done'));
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_changed_password_ends_the_code_and_leads_to_a_new_one(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->registered();
+        $code = PasswordHelp::makeCode($member); // by someone else who knew the password
+        $this->actingAs($member, 'member');
+        $grant = $this->grantFor($member, ReauthPurpose::PasswordChange);
+        $surface === 'classic'
+            ? $this->get('/member/config?category=password')->assertSee('the password reset code you have stops working')
+            : $this->get('/member/config/password')->assertInertia(fn (Assert $page) => $page->where('hasCode', true));
+
+        $this->post('/member/config/password', $this->newPassword() + ['reauth_grant' => $grant])
+            ->assertRedirect(self::settings($surface))->assertSessionHas('status');
+        $this->assertTrue(PasswordHelp::unprepared($member));
+        $this->useCode('taro', $code, 'third-long-secret')->assertSessionHasErrors('code');
+        $this->assertTrue(Hash::check(self::NEW, $member->fresh()->password));
+    }
+
+    public function test_the_operators_page_ends_the_code(): void
+    {
+        $member = $this->registered();
+        $code = PasswordHelp::makeCode($member);
+        $this->post($this->guestUrl('taro'), $this->newPassword())->assertRedirect(route('login'));
+
+        $this->useCode('taro', $code, 'third-long-secret')->assertSessionHasErrors('code');
+        $this->assertTrue(Hash::check(self::NEW, $member->fresh()->password));
+        $this->assertTrue(PasswordHelp::unprepared($member));
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_one_who_is_signed_in_is_told_to_log_out_first(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->registered();
+        $url = $this->guestUrl('taro');
+        $this->login((string) $this->maker->email);
+
+        foreach (['/password-help', $url] as $page) {
+            $this->get($page)->assertRedirect(route('home'))->assertSessionHas('status');
+        }
+        $this->post($url, $this->newPassword())->assertRedirect(route('home'));
+        $this->post('/password-help/code', ['login' => 'taro', 'code' => 'x'] + $this->newPassword())->assertRedirect(route('home'));
+        $this->assertTrue(Hash::check(self::PASSWORD, $member->fresh()->password));
+    }
+
+    public function test_operators_pages_do_not_use_up_one_anothers_tries(): void
+    {
+        for ($i = 0; $i < 25; $i++) {
+            $this->travel(1)->minutes();
+            $this->guest()->post('/password-help/'.str_repeat('x', 40), $this->newPassword())->assertRedirect();
+        }
+        $this->registered();
+        $this->post($this->guestUrl('taro'), $this->newPassword())->assertRedirect(route('login'));
     }
 
     #[DataProvider('surfaces')]

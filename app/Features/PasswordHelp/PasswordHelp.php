@@ -46,6 +46,7 @@ final class PasswordHelp
     {
         return Member::query()->whereNull('owner_member_id')
             ->when(SiteMail::enabled(), static fn (Builder $unmailed): Builder => $unmailed->whereNull('email'))
+            ->where(static fn (Builder $named): Builder => $named->whereNotNull('email')->orWhereNotNull('login_id'))
             ->whereNotIn('id', PasswordCode::query()->select('member_id'))
             ->count();
     }

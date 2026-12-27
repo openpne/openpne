@@ -14,9 +14,13 @@ trait FindsMemberArgument
     {
         $given = Str::trim((string) $this->argument('member'));
 
-        return ctype_digit($given)
-            ? Member::find((int) $given)
-            : Member::where(str_contains($given, '@') ? 'email' : 'login_id', Str::lower($given))->first();
+        if (preg_match('/\A[1-9][0-9]*\z/', $given) === 1) {
+            return Member::find($given);
+        }
+        $name = Str::lower($given);
+
+        // An address imported from OpenPNE 3 may have no "@".
+        return (str_contains($name, '@') ? null : Member::where('login_id', $name)->first()) ?? Member::where('email', $name)->first();
     }
 
     private function shownMemberArgument(): string

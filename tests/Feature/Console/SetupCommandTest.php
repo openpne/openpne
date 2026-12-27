@@ -157,6 +157,21 @@ class SetupCommandTest extends TestCase
         $this->assertSame('false', EnvFile::read((string) file_get_contents($this->layout->envFile))['OPENPNE_MAIL_ENABLED']);
     }
 
+    public function test_a_server_that_sends_no_mail_is_not_asked_about_it(): void
+    {
+        $this->sqliteState['extension'] = true;
+        $this->tools('mysqldump');
+        config(['openpne.mail_enabled' => false]);
+
+        $this->answerSite($this->runSetup())
+            ->expectsChoice('Database', 'sqlite', ['sqlite' => 'SQLite (a file in openpne-data/)', 'mysql' => 'MySQL or MariaDB (a database server)'])
+            ->expectsOutputToContain('mail is not asked about')
+            ->expectsChoice('Background work', 'deferred', $this->queueChoices())
+            ->assertSuccessful();
+
+        $this->assertSame('false', EnvFile::read((string) file_get_contents($this->layout->envFile))['OPENPNE_MAIL_ENABLED']);
+    }
+
     public function test_without_a_terminal_it_says_how_to_get_one_and_writes_nothing(): void
     {
         $this->hostState['interactive'] = false;
@@ -1072,7 +1087,7 @@ class SetupCommandTest extends TestCase
         for ($i = 0; $i < 3; $i++) {
             $command->expectsQuestion('The first administrator\'s email address', "admin{$i}@example.com");
         }
-        $command->expectsOutputToContain('php artisan openpne:admin:invite <email> prints one')
+        $command->expectsOutputToContain('php artisan openpne:admin:invite <email or login ID> prints one')
             ->doesntExpectOutputToContain('Done.')
             ->assertFailed();
 

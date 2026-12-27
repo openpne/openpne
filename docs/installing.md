@@ -738,9 +738,10 @@ Any value other than `true`, `on`, `yes` and `1` counts as off.
 | Apache with mod_php | `SetEnv OPENPNE_MAIL_ENABLED false` |
 | A worker of systemd (step 6) | `Environment=OPENPNE_MAIL_ENABLED=false` under `[Service]` |
 | cron | `OPENPNE_MAIL_ENABLED=false` on a line of its own above the jobs |
-| The command line | `export OPENPNE_MAIL_ENABLED=false` in the site user's shell profile |
+| The command line | `export OPENPNE_MAIL_ENABLED=false` in `~/.profile` and `~/.bashrc` of the site user, as each kind of shell reads one of them |
 
-`php artisan openpne:check` fails when the web and the command line disagree. It does not see cron or a worker.
+`php artisan openpne:check`, run in the shell you use for the site, fails when the web and the command line disagree. It does not see
+cron or a worker.
 
 **On a site already in use**, let the queue run empty first, since a worker sends what was queued until it is started again.
 Then change the setting, restart PHP-FPM and the workers, and where the site uses `php artisan optimize`, run it again.
@@ -753,10 +754,12 @@ What is different on such a site:
   can register" works as "Invite only", since it rests on a mailed link. Under "Admin invite only", administrators make
   the links.
 - **A forgotten password**: the member sets a new one with the password reset code, which the site shows once, at
-  registration, and shows anew whenever they make another in the settings. A member without the code needs you: once you
+  registration, and shows anew whenever they make another in the settings. Changing the password ends the code, and the site asks
+  for a new one. A member without the code needs you: once you
   are sure who is asking, `php artisan openpne:member:password-page <ID, login ID or address>` prints a page where they set
   a new one, within 24 hours. This goes for administrators too, so whoever runs the server is the last resort.
-- **The first administrator** (step 9) can be invited by a login ID: `php artisan openpne:admin:invite hanako`.
+- **The first administrator** (step 9) can be invited by a login ID: `php artisan openpne:admin:invite hanako`. The first
+  page after registering shows their password reset code: write it down before going on.
 - **Notices** of a new sign-in or a changed password, and to the administrators of a withdrawal or a request for more
   member seats, appear on the notifications page. Push notifications (step 8) are the only ones that reach someone who does
   not have the site open.
@@ -830,14 +833,15 @@ php artisan openpne:admin:invite you@example.com
 ```
 
 Open the link and choose a name and a password: you are the site's first member and its
-administrator, and the registration lands on the admin panel at `https://sns.example.com/admin`.
+administrator, and the registration lands on the admin panel at `https://sns.example.com/admin`. On a site that sends no
+mail, the password reset code comes first, shown only this once: write it down, then open the admin panel.
 Its dashboard lists what is still to be done, such as the site's name, the administrator's address
 and mail, until each is; `php artisan openpne:check` says the same on the command line and checks
 the server as well.
 From then on members invite others from the site, administrators invite from the admin panel, and
 who may register is a setting there. All of those send mail, except on
 [a site that sends none](#a-site-that-sends-no-mail), where people are invited by a link. Another administrator is a member given
-the role, in the admin panel's member list or with `php artisan openpne:admin:grant <email>`.
+the role, in the admin panel's member list or with `php artisan openpne:admin:grant <email or login ID>`.
 
 ## After the install
 

@@ -252,6 +252,28 @@ class AdministratorCommandsTest extends TestCase
         ], json_decode($stdout, true, flags: JSON_THROW_ON_ERROR));
     }
 
+    public function test_a_login_id_names_a_member_and_an_invited_person(): void
+    {
+        [$exit, , $stderr] = $this->runSeparated('openpne:admin:invite', ['email' => 'example.com']);
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('is not an email address', $stderr);
+
+        config(['openpne.mail_enabled' => false]);
+        $this->runSeparated('openpne:admin:invite', ['email' => 'hanako']);
+        $jiro = Member::factory()->create(['email' => null, 'login_id' => 'jiro']);
+        $imported = Member::factory()->create();
+        DB::table('members')->where('id', $imported->id)->update(['email' => '0123']);
+        foreach (['Jiro' => $jiro, '0123' => $imported] as $named => $member) {
+            $this->assertSame(0, $this->runSeparated('openpne:admin:grant', ['member' => (string) $named])[0]);
+            $this->assertTrue($member->refresh()->isAdministrator());
+        }
+
+        [$exit, $stdout, $stderr] = $this->runSeparated('openpne:admin:list');
+        $this->assertSame(0, $exit, $stderr);
+        $this->assertStringContainsString('hanako', $stdout);
+        $this->assertStringContainsString('jiro', $stdout);
+    }
+
     public function test_list_json_carries_a_name_past_the_console_formatter(): void
     {
         Member::factory()->administrator()->create(['name' => '<comment>Taro</comment>']);

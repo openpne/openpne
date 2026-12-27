@@ -261,6 +261,7 @@ class FortifyServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by('password-help|'.ThrottleAddress::of($request)),
             Limit::perHour(20)->by('password-help-name|'.Str::lower(is_string($request->input('login')) ? $request->input('login') : '').'|'.ThrottleAddress::of($request)),
         ]);
+        RateLimiter::for('password-page', fn (Request $request) => Limit::perMinute(10)->by('password-page|'.ThrottleAddress::of($request)));
 
         // The 40-char token is the real gate; this bounds blind guessing against it.
         RateLimiter::for('register-complete', fn (Request $request) => Limit::perMinute(10)->by('register-complete|'.ThrottleAddress::of($request)));

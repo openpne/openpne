@@ -19,7 +19,8 @@ export default function EmailChangeConfirm() {
         post(`/member/config/email/confirm/${token}`);
     }
 
-    const title = adding ? t('Add an email address') : t('Confirm email change');
+    // The mail names the button by this.
+    const title = t('Confirm email change');
 
     return (
         <AuthLayout title={title}>

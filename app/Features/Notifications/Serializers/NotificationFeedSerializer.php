@@ -188,7 +188,7 @@ class NotificationFeedSerializer
             NotificationTargetType::TimelinePost => self::timelineUrl($row, $target->id),
             NotificationTargetType::AiAccounts => '/member/config/ai',
             NotificationTargetType::Settings => '/member/config',
-            NotificationTargetType::AdminPanel => ($row->data['reason'] ?? null) === 'seats_requested' ? '/admin/registration-settings' : '/admin/members',
+            NotificationTargetType::AdminPanel => ($row->data['reason'] ?? null) === 'seats_requested' ? '/admin' : '/admin/members',
             null => null,
         };
     }

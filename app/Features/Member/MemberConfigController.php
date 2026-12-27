@@ -184,6 +184,7 @@ class MemberConfigController extends Controller
                     'passwordCode' => $category === MemberConfigCategory::PasswordHelp
                         ? ['madeAt' => PasswordCode::find($viewer->getKey())?->created_at, 'shown' => PasswordHelp::shown(), 'joined' => $request->boolean('joined')]
                         : null,
+                    'codeWillEnd' => $category === MemberConfigCategory::Password && PasswordHelp::hasCode($viewer),
                     'emailGrant' => $category === MemberConfigCategory::Email
                         ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::EmailChange)?->id
                         : null,
@@ -258,7 +259,7 @@ class MemberConfigController extends Controller
     {
         $viewer = $this->viewer();
 
-        return Inertia::render('member/config/password', ['loginName' => $viewer->email ?? $viewer->login_id ?? '', 'reauth' => ReauthMethods::of($viewer)]);
+        return Inertia::render('member/config/password', ['loginName' => $viewer->email ?? $viewer->login_id ?? '', 'hasCode' => PasswordHelp::hasCode($viewer), 'reauth' => ReauthMethods::of($viewer)]);
     }
 
     public function editWithdrawal(): InertiaResponse
@@ -328,6 +329,7 @@ class MemberConfigController extends Controller
     public function updatePassword(UpdatePasswordRequest $request, ChangeMemberPassword $change): RedirectResponse
     {
         $viewer = $this->viewer();
+        $hadCode = PasswordHelp::hasCode($viewer);
 
         try {
             // This device keeps its session: auth.session reads the committed hash synced onto $viewer.
@@ -350,6 +352,11 @@ class MemberConfigController extends Controller
         rescue(fn () => $viewer->notify((new PasswordChangedNotification(
             $viewer->locale ?? SiteLocale::default(), now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()),
         ))->sentTo($viewer->email)));
+
+        if ($hadCode && PasswordHelp::unprepared($viewer)) {
+            return redirect()->to(PasswordHelp::settingsUrl())
+                ->with('status', __('Your password was changed. The password reset code you had no longer works, so please make a new one.'));
+        }
 
         return $this->savedRedirect($request, MemberConfigCategory::Password);
     }

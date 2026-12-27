@@ -11,7 +11,9 @@ use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
+use App\Features\PasswordHelp\CodeAuthority;
 use App\Models\Member;
+use App\Models\PasswordCode;
 use App\Models\PasswordPage;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
@@ -51,6 +53,10 @@ class ChangeMemberPassword
             }
             $locked->forceFill(['password' => $hash])->save();
             PasswordPage::whereKey($locked->getKey())->delete();
+            // Whoever knew the old password may have made it. The one just used has made room for its successor.
+            if (! $authority instanceof CodeAuthority) {
+                PasswordCode::whereKey($locked->getKey())->delete();
+            }
 
             SessionRevocation::revokeMember($locked, $keep);
 

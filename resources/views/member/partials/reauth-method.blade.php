@@ -1,5 +1,7 @@
 {{-- One method of an identity check, with links to the others; `$operation` is what submitting it runs, or null for the check that issues a grant. --}}
 @php
+    // A site's own view of the page around it may be older than the name.
+    $loginName ??= $email ?? '';
     $methodLabels = [
         'passkey' => __('Passkey'),
         'totp' => __('Password and authenticator app code'),

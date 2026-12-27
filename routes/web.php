@@ -341,12 +341,12 @@ Route::middleware([NoReferrer::class, 'throttle:password-reset'])->group(functio
 });
 
 // For members no mail reaches.
-Route::middleware([NoReferrer::class, NoStore::class, 'guest:member'])->prefix('/password-help')->controller(PasswordHelpController::class)->group(function () {
+Route::middleware([NoReferrer::class, NoStore::class])->prefix('/password-help')->controller(PasswordHelpController::class)->group(function () {
     Route::get('/', 'start')->name('password_help');
     Route::post('/code', 'useCode')->middleware('throttle:password-help')->name('password_help.code');
     Route::get('/done', 'done')->name('password_help.done');
     Route::get('/{token}', 'show')->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('password_help.show');
-    Route::post('/{token}', 'setPassword')->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:password-help')->name('password_help.set');
+    Route::post('/{token}', 'setPassword')->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:password-page')->name('password_help.set');
 });
 
 // OpenPNE 3 member/login.

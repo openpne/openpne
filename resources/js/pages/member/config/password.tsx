@@ -10,10 +10,11 @@ import type { ReauthState } from '@/lib/reauth-methods';
 
 interface Props {
     loginName: string;
+    hasCode: boolean;
     reauth: ReauthState;
 }
 
-export default function ConfigPassword({ loginName, reauth }: Props) {
+export default function ConfigPassword({ loginName, hasCode, reauth }: Props) {
     const t = useT();
     const form = useForm({ password: '', password_confirmation: '', reauth_grant: '' });
     const [grant, setGrant] = useState<ReauthGrant | null>(null);
@@ -49,6 +50,11 @@ export default function ConfigPassword({ loginName, reauth }: Props) {
 
     return (
         <SettingsSubpage title={t('Change password')}>
+            {hasCode && (
+                <p className="text-sm text-muted-foreground">
+                    {t('When you change your password, the password reset code you have stops working. You can make a new one in the settings.')}
+                </p>
+            )}
             {!formShown ? (
                 <FormActions>
                     <Button onClick={() => setDialog({ open: true, notice: null })}>{t('Change your password')}</Button>

@@ -80,9 +80,9 @@ class ListAdminUsersCommand extends Command
 
         if ($invites->isNotEmpty()) {
             $this->table(
-                ['Invited email', 'Expires', 'Expired'],
+                ['Invited email or login ID', 'Expires', 'Expired'],
                 $invites->map(fn (array $row): array => [
-                    OutputFormatter::escape($row['email']),
+                    OutputFormatter::escape((string) ($row['email'] ?? $row['login_id'])),
                     $row['expires_at'],
                     $row['expired'] ? 'yes' : 'no',
                 ])->all(),
