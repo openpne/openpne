@@ -163,6 +163,7 @@ export default function MessageConversation() {
                         {t('Load newer messages')}
                     </Button>
                 )}
+                <div data-conversation-end />
             </Panel>
 
             {!atBottom && <ChatJumpToLatest arrivals={arrivals} onJump={position.jumpToLatest} className={composer === null ? 'bottom-offset-4' : 'bottom-composer-2'} />}

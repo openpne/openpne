@@ -34,7 +34,8 @@ const NEAR_FOOT_PX = 96;
  *
  * The other way about, iOS may bring its keyboard up and pan nothing, and a conversation's composer, at the
  * foot of the screen, is then behind it. While that is written in, `--viewport-keyboard` is how much of
- * the screen's foot is out of sight, whatever iOS has panned, and the composer stands above it.
+ * the screen's foot is out of sight, whatever iOS has panned, and the composer stands above it. The page is
+ * longer by as much (`body` in app.css): a script may not be able to scroll into the pan, which iOS keeps to itself.
  *
  * iOS only, because the whole screen is taken to be in use again: the height iOS reports beside such a
  * pan may still be the one it had above the keyboard, so it cannot say where the lower edge is, and
@@ -103,6 +104,10 @@ export function installViewportPan(): () => void {
     };
     // A scroll is the browser panning to the keyboard, or the reader's own.
     const onScroll = () => {
+        // The height may be the keyboard's already, with its resize still to come: the composer has moved, not the reader.
+        if (viewport.height < height) {
+            onKeyboard();
+        }
         if (atFoot) {
             settleFoot();
         } else {

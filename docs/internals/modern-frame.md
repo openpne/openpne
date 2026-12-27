@@ -74,7 +74,8 @@ the utilities `top-screen`, `bottom-screen` and `inset-screen`
 
 iOS may also bring the keyboard up over a conversation's composer without panning to it, so while that
 is written in, the same file measures what the keyboard covers and `bottom-keyboard` holds the composer
-above it. No desktop browser imitates that keyboard, so a change there is checked on a real iPhone, in
+above it. The page grows by as much, since a script cannot count on scrolling into the pan, and where the
+messages end is marked with `data-conversation-end`. No desktop browser imitates that keyboard, so a change there is checked on a real iPhone, in
 the app added to the Home Screen.
 
 A keyboard shrinks neither the page nor, on every phone, `innerHeight`. While one is up, whether a reader is
