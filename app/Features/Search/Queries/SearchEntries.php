@@ -9,6 +9,7 @@ use App\Features\Diary\DiaryVisibilityScope;
 use App\Features\Diary\Queries\SearchDiaries;
 use App\Features\DirectMessage\Queries\SearchDirectMessages;
 use App\Features\Group\BoardReadScope;
+use App\Features\GroupCalendar\Queries\SearchCalendarEntries;
 use App\Features\Search\Data\SearchPage;
 use App\Features\Search\SearchKind;
 use App\Features\Timeline\TimelineFeedScope;
@@ -30,7 +31,7 @@ class SearchEntries
 {
     public const PER_PAGE = 20;
 
-    public function __construct(private readonly SearchDirectMessages $messages) {}
+    public function __construct(private readonly SearchDirectMessages $messages, private readonly SearchCalendarEntries $calendar) {}
 
     /**
      * @param  non-empty-list<string>  $terms  as SearchDiaries::terms() splits them; all must match
@@ -41,6 +42,10 @@ class SearchEntries
         $window ??= $kind->window();
         if ($kind === SearchKind::Message) {
             return ($this->messages)($viewer, $terms, $before, $window, $perPage);
+        }
+
+        if ($kind === SearchKind::Calendar) {
+            return ($this->calendar)($viewer, $terms, $before, $window, $perPage);
         }
 
         [$rows, $index] = $this->axis($kind, $viewer);

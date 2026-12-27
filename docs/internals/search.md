@@ -2,7 +2,7 @@
 
 Modern's search screen, `/search/{kind}`: one keyword box, and a tab per kind that searches that kind
 alone. The kinds are the cases of [`SearchKind`](../../app/Features/Search/SearchKind.php): diaries,
-timeline posts, topics, events, groups, talk and direct messages. Members are the last tab, on their own page
+timeline posts, topics, events, calendar entries, groups, talk and direct messages. Members are the last tab, on their own page
 (`/member/search`), whose form has fields no other kind has. No list mixes kinds and no tab carries a
 count, since either would read every kind for each search.
 
@@ -12,7 +12,7 @@ search settings ([diary.md](diary.md#search)): switched off, it has no tab and i
 Bare `/search` leads to the first kind offered. With a query of OpenPNE 3's it is still OpenPNE 3's
 `global_search`, which Classic's search box gadget submits to. Classic keeps the searches OpenPNE 3
 had, one per screen, so a Classic reader who opens `/search/{kind}` is sent to that kind's, and for a
-kind that had none to its own list: the timeline, the joined groups or the mailbox.
+kind that had none to its own list: the timeline, the joined groups (for the calendar and the talk) or the mailbox.
 
 ## What is found
 
@@ -27,6 +27,20 @@ group is readable without joining, and is searched [inside that group](group-tal
 are what the reader's conversations show, so neither their own trash nor a draft is found. Like the two
 screens they lead to, neither hides an author who has blocked the reader. A result of either is quoted
 from just before the term and is a `?m=` link, which opens the conversation on that message.
+
+**Calendar entries** are those of the groups the reader has joined, as on the [calendar of every group](group-calendar.md),
+by title, place or note. They come by the day, the latest first: what is planned, then what goes on repeating, which stands at today, then what is over. A result
+opens the calendar on its day, of one that repeats on its next, or its last once it has ended. A reader still paging at midnight may miss some of
+those that repeat, as they move on with today. A day is compared as written, which is why
+[`SearchCalendarEntries`](../../app/Features/GroupCalendar/Queries/SearchCalendarEntries.php) does not share the window's code.
+
+### Found elsewhere
+
+A search that found nothing, of members too, names the other tabs that do hold the keyword
+([`FoundElsewhere`](../../app/Features/Search/Queries/FoundElsewhere.php)), talk first: the search opens on diaries, and on a small site most of what is looked
+for was said in talk. Each kind is asked for one row out of one window, and none is begun after half a second, so on a
+large site some may go unnamed; the page therefore says where something is and never that a kind has nothing. Members, one short query, are always asked.
+The MCP tool answers the same in `foundIn`, without the members.
 
 ## One window per request
 

@@ -78,6 +78,22 @@ class GroupCalendarEntry extends Model
         return $skipped === 0 ? $this->start_date->format('Y-m-d') : ($this->daysWithin($this->start_date, $this->start_date->copy()->addYears($skipped))[0] ?? null);
     }
 
+    /** The day to open it on: of those it begins on, the one under way or next, or the last once all are gone by. */
+    public function nearestDay(Carbon $today): string
+    {
+        if ($this->repeats === null) {
+            return $this->start_date->format('Y-m-d');
+        }
+        // One year more than were skipped, as in firstDay().
+        $years = count($this->skipped_days ?? []) + 1;
+        $from = $this->start_date->max($today->copy()->subDays($this->daysMore()));
+        $last = $this->repeats_until;
+
+        return $this->daysWithin($from, $from->copy()->addYears($years))[0]
+            ?? ($last === null ? null : array_last($this->daysWithin($last->copy()->subYears($years), $last)))
+            ?? $this->start_date->format('Y-m-d');
+    }
+
     /** After a change of its days. The first day is where somebody has just put it, so that one is back. */
     public function keepSkippedDaysItStillComesTo(): void
     {
