@@ -71,3 +71,11 @@ export function buildMonthRows(
 
     return rows;
 }
+
+/** Every month of the years from one to another, newest year first, with nothing counted. */
+export function everyMonth(firstYear: number, lastYear: number, href: (year: number, month: number) => string): YearRow[] {
+    return Array.from({ length: Math.max(lastYear - firstYear + 1, 0) }, (_, back) => ({
+        year: lastYear - back,
+        months: Array.from({ length: 12 }, (_, i) => ({ month: i + 1, count: 0, href: href(lastYear - back, i + 1) })),
+    }));
+}

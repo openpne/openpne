@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Group;
 
+use App\Features\Group\Queries\GroupPhotoMonths;
 use App\Features\Group\Queries\GroupPhotos;
 use App\Features\Group\Serializers\GroupPhotoSerializer;
 use App\Features\Group\Serializers\GroupSerializer;
@@ -24,7 +25,7 @@ class GroupPhotoController extends Controller
     /** Posts with a picture, each of up to three. */
     private const POSTS = 30;
 
-    public function __invoke(Request $request, Group $group, GroupPhotos $query): Response|RedirectResponse
+    public function __invoke(Request $request, Group $group, GroupPhotos $query, GroupPhotoMonths $months): Response|RedirectResponse
     {
         $viewer = $this->viewer();
         $open = GroupPlace::openSections($group, $viewer);
@@ -34,16 +35,34 @@ class GroupPhotoController extends Controller
         }
 
         $before = GroupPhotoCursor::tryParse($request->query(StreamRequest::PARAM));
-        $page = $query($group, $open, $before, self::POSTS);
+        $read = null;
+        // Not read where the months alone are asked for.
+        $page = function () use (&$read, $query, $group, $open, $before, $request): GroupPhotoPage {
+            return $read ??= $this->read($query, $group, $open, $before, $request->query('month'));
+        };
 
         return Inertia::render('group/photos', [
             'group' => GroupSerializer::summary($group),
             'photos' => Inertia::scroll(
-                fn () => ['data' => GroupPhotoSerializer::tiles($viewer, $page)],
-                metadata: new ScrollMetadata(StreamRequest::PARAM, null, $page->older?->__toString(), $before?->__toString()),
+                fn () => ['data' => GroupPhotoSerializer::tiles($viewer, $page())],
+                metadata: fn () => new ScrollMetadata(StreamRequest::PARAM, null, $page()->older?->__toString(), $before?->__toString()),
             ),
+            'months' => Inertia::optional(fn () => $months($group, $open)),
             'streamGeneration' => StreamProps::generation(),
             'openSections' => $open,
         ]);
+    }
+
+    /**
+     * From the end of the month asked for, and from the newest where nothing is that old.
+     *
+     * @param  array{talk: bool, topic: bool, event: bool}  $open
+     */
+    private function read(GroupPhotos $query, Group $group, array $open, ?GroupPhotoCursor $before, mixed $month): GroupPhotoPage
+    {
+        $from = $before ?? GroupPhotoCursor::endOf($month);
+        $page = $query($group, $open, $from, self::POSTS);
+
+        return $page->posts === [] && $before === null && $from !== null ? $query($group, $open, null, self::POSTS) : $page;
     }
 }

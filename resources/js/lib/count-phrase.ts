@@ -43,6 +43,10 @@ export function participantsPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 participant') : t(':count participants', { count });
 }
 
+export function photosPhrase(t: Translate, count: number): string {
+    return count === 1 ? t('1 photo') : t(':count photos', { count });
+}
+
 export function entriesPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 entry') : t(':count entries', { count });
 }

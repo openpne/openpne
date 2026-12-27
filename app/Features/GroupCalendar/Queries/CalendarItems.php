@@ -51,6 +51,26 @@ class CalendarItems
     }
 
     /**
+     * The year of the first thing planned. What comes back every year is left out: a birthday is often
+     * written down for the day of birth.
+     *
+     * @param  list<int>  $groupIds
+     */
+    public function firstYear(array $groupIds, ?Member $own = null): ?int
+    {
+        $first = fn (Builder $entries): ?string => $entries
+            ->where(fn (Builder $q) => $q->whereNull('repeats')->orWhere('repeats', '!=', Repeat::Year->value))
+            ->toBase()->min('start_date');
+        $days = array_filter([
+            $first(GroupCalendarEntry::query()->whereIntegerInRaw('group_id', $groupIds)),
+            $own === null ? null : $first(GroupCalendarEntry::query()->where('owner_id', $own->getKey())),
+            Feature::GroupEvent->enabled() ? GroupEvent::query()->whereIntegerInRaw('group_id', $groupIds)->toBase()->min('open_date') : null,
+        ]);
+
+        return $days === [] ? null : (int) substr(min($days), 0, 4);
+    }
+
+    /**
      * What the list of the next few is made of, of each kind the soonest: one that is under way takes a single place, as
      * long ones would keep tomorrow off the list for as long as they run, and those of once, or once a year, are there whatever comes back before them.
      *

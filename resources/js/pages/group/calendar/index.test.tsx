@@ -16,7 +16,7 @@ vi.mock('@inertiajs/react', async (original) => ({
     usePage: () => page,
     router: { post, get },
     Head: () => null,
-    Link: ({ href, children }: { href: string; children?: ReactNode }) => <a href={href}>{children}</a>,
+    Link: ({ href, children, 'aria-label': label }: { href: string; children?: ReactNode; 'aria-label'?: string }) => <a href={href} aria-label={label}>{children}</a>,
 }));
 
 const entry = (id: number, rest: Partial<Entry>): Entry => ({ id, groupId: 7, title: 'Piano', start: '2026-12-30', end: '2026-12-30', time: null, endTime: null, place: null, note: null, repeats: null, until: null, color: null, days: [rest.start ?? '2026-12-30'], author: null, editor: null, ...rest });
@@ -30,6 +30,7 @@ const open = (props: Record<string, unknown> = {}) => {
         window: { from: '2026-12-20', to: '2027-01-23', month: null, day: null, today: '2026-12-26' },
         entries: [entry(1, { time: '17:30' }), entry(2, { title: 'Trip', end: '2027-01-02' })],
         events: [{ id: 5, groupId: 7, title: 'Hike', start: '2026-12-30', time: '09:00', place: 'Station' }],
+        firstYear: 2024,
         cut: false,
         added: null,
         enabledFeatures: { groupEvent: true },
@@ -209,4 +210,16 @@ test('an event is begun on the day that is open, where the site has events', () 
     open();
     fireEvent.click(dayButton('2026-12-25'));
     expect(screen.queryByRole('link', { name: /^Create an event/ })).toBeNull();
+});
+
+test('the name of the month opens every month from the first thing planned to the end of next year', () => {
+    open();
+    expect(screen.queryByRole('link', { name: 'December 2026' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Jump to a month/ }));
+
+    expect(screen.getByRole('link', { name: 'December 2027' }).getAttribute('href')).toBe('/groups/7/calendar?month=2027-12');
+    expect(screen.queryByRole('link', { name: 'January 2024' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show earlier years' }));
+    expect(screen.getByRole('link', { name: 'January 2024' }).getAttribute('href')).toBe('/groups/7/calendar?month=2024-01');
+    expect(screen.queryByText('2023')).toBeNull();
 });

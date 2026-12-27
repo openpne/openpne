@@ -1,13 +1,12 @@
-import { ChevronDown } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { MonthGridBody } from '@/components/month-grid';
+import { MonthNameButton } from '@/components/month-name-button';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { daysWorthPhrase, happeningDaysPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { buildMonthRows } from '@/lib/month-grid';
 import { useDateFormat } from '@/lib/use-date-format';
-import { cn } from '@/lib/utils';
 import { issueBucket, listedHref, type IssueMonth } from './issue-months';
 import { Band, BandLink } from './masthead';
 import { useMonthNames } from './month-nav';
@@ -57,17 +56,9 @@ export function MonthBand({ month, prev, next, months, children }: Props) {
             >
                 <Heading as="h2" variant="minor">
                     {elsewhere ? (
-                        <button
-                            type="button"
-                            onClick={() => setOpen((shown) => !shown)}
-                            aria-expanded={open}
-                            aria-controls={grid}
-                            className="inline-flex min-h-11 items-center gap-1 rounded px-1 hover:bg-muted/40"
-                        >
+                        <MonthNameButton open={open} controls={grid} onPress={() => setOpen((shown) => !shown)}>
                             {name}
-                            <span className="sr-only">{t('Jump to a month')}</span>
-                            <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
-                        </button>
+                        </MonthNameButton>
                     ) : (
                         name
                     )}
