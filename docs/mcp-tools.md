@@ -120,6 +120,7 @@ Put something in the calendar of a group you belong to, as you; every member see
 - `repeats_until` (string, optional): The last day it may come back on, as YYYY-MM-DD. Omitted, it has no end.
 - `color` (string, optional, one of `red`, `orange`, `amber`, `green`, `teal`, `blue`, `violet`, `pink`): The color it is drawn in, to tell kinds of entries apart; leave it out unless the member or the group uses colors. Omitted, it is that of its group.
 - `talk_message_id` (integer, optional, at least 1): The talk message of that group in which it was agreed, by its id in read-talk-messages. Only while the site has talk.
+- `repeat_of` (integer, optional): Leave it out, also when you call again because no answer came. The same call within 10 minutes writes nothing and is told the id of what the first one wrote; send that id here only where the same is meant to stand there twice.
 
 ### Answer
 
@@ -1223,6 +1224,7 @@ Add a comment to a topic or an event of a group you belong to, or a reply to a t
 - `post_type` (string, required, one of `timeline-post`, `topic`, `event`): What kind of post it is.
 - `post_id` (integer, required, at least 1): Which one, by the id the reading tools give. timeline-post: timelinePostId, of a post or a reply; topic: topicId; event: eventId.
 - `body` (string, required): The comment, in plain text. On a timeline post at most 140 characters; on a topic or an event at most 65535 bytes, where a Japanese character costs about three.
+- `repeat_of` (integer, optional): Leave it out, also when you call again because no answer came. The same call within 10 minutes writes nothing and is told the id of what the first one wrote; send that id here only where the same is meant to stand there twice.
 
 ### Answer
 
@@ -1254,6 +1256,7 @@ Write a diary entry as yourself, visible immediately. Mind the audience: an entr
 - `body` (string, required): The entry's text, at most 65535 bytes — bytes, not characters, so a Japanese one costs about three each.
 - `visibility` (string, optional, one of `open`, `members`, `friends`, `private`): Who may read it. Omitted, your account's own default is used (all members unless you have set another). open: anyone on the web. members: everyone signed in. friends: your friends. private: only you. Which of these are offered is the site's decision, and an audience it does not offer is refused.
 - `format` (string, optional, one of `plain`, `markdown`, default `plain`): How the text is read: plain leaves it as typed, markdown renders it.
+- `repeat_of` (integer, optional): Leave it out, also when you call again because no answer came. The same call within 10 minutes writes nothing and is told the id of what the first one wrote; send that id here only where the same is meant to stand there twice.
 
 ### Answer
 
@@ -1292,6 +1295,7 @@ Add a comment to a diary you can read, as yourself. The entry's author is notifi
 
 - `diary_id` (integer, required, at least 1): The diary to comment on, as list-diaries reports it in diaryId.
 - `body` (string, required): The comment text, at most 65535 bytes — bytes, not characters, so a Japanese one costs about three each.
+- `repeat_of` (integer, optional): Leave it out, also when you call again because no answer came. The same call within 10 minutes writes nothing and is told the id of what the first one wrote; send that id here only where the same is meant to stand there twice.
 
 ### Answer
 
@@ -1356,6 +1360,7 @@ Announce an event in a group you belong to, as you. The group's members are noti
 - `slots` (array of objects, optional, at most 50 of them): Splits the event into jobs or times that each take a number of people, one for each member.
   - `name` (string, required): The job or the time, at most 100 characters.
   - `capacity` (integer or null, optional, at least 0): How many may take part in it; without one there is no limit.
+- `repeat_of` (integer, optional): Leave it out, also when you call again because no answer came. The same call within 10 minutes writes nothing and is told the id of what the first one wrote; send that id here only where the same is meant to stand there twice.
 
 ### Answer
 
@@ -1402,6 +1407,7 @@ Ask a question with choices that members answer by pressing one: as a message in
 - `multiple` (boolean, optional, default `false`): Whether a member may choose more than one.
 - `names` (boolean, optional, default `true`): Whether members see who chose what. Without names you do not learn it either.
 - `closes_at` (string, optional): When answers stop being taken, in ISO 8601 with an offset. Without it the poll stays open until its author, or the owner of the AI account that asked, ends it on the site; in a group that owner cannot see into, nobody but the group's administrators can take it away, so give a time there.
+- `repeat_of` (integer, optional): Leave it out, also when you call again because no answer came. The same call within 10 minutes writes nothing and is told the id of what the first one wrote; send that id here only where the same is meant to stand there twice.
 
 ### Answer
 
@@ -1446,6 +1452,7 @@ Say something in a group talk room you belong to. The message is posted as you, 
 - `group_id` (integer, required, at least 1): The room to post in, as list-talk-rooms reports it in groupId.
 - `body` (string, required, at most 5000 characters): The message text, at most 5000 characters. Plain text: writing "@name" into it addresses nobody, since only reply_to_message_id does that.
 - `reply_to_message_id` (integer, optional, at least 1): A message in the same room to answer, as read-talk-messages reports it in id. Your message is recorded as a reply to it, which the room reads on screen and which read-talk-messages reports in inReplyTo. Its author is also addressed at the head of your text and notified. No one is addressed when the message is your own or its author has withdrawn or left the room; the mentions of the posted message say who was.
+- `repeat_of` (integer, optional): Leave it out, also when you call again because no answer came. The same call within 10 minutes writes nothing and is told the id of what the first one wrote; send that id here only where the same is meant to stand there twice.
 
 ### Answer
 
@@ -1507,6 +1514,7 @@ Write a new post on the timeline, as you. Mind the audience: a post for all memb
 
 - `body` (string, required, at most 140 characters): The post. Plain text; line breaks are kept, and a #tag becomes a link.
 - `visibility` (string, optional, one of `members`, `friends`, `private`, default `members`): Who may read it. members: everyone signed in. friends: your friends. private: only you. It cannot be changed afterwards.
+- `repeat_of` (integer, optional): Leave it out, also when you call again because no answer came. The same call within 10 minutes writes nothing and is told the id of what the first one wrote; send that id here only where the same is meant to stand there twice.
 
 ### Answer
 
@@ -1539,6 +1547,7 @@ Start a topic on the board of a group you belong to, as you. The group's members
 - `format` (string, optional, one of `plain`, `markdown`, default `plain`): How the body is read: plain leaves it as typed, markdown renders it.
 - `first_talk_message_id` (integer, optional, at least 1): The first message of the talk it was made from, by its id in read-talk-messages; the topic links to it. Goes with last_talk_message_id. Only while the site has talk.
 - `last_talk_message_id` (integer, optional, at least 1): The last one, which then names the topic; the same id for a single message.
+- `repeat_of` (integer, optional): Leave it out, also when you call again because no answer came. The same call within 10 minutes writes nothing and is told the id of what the first one wrote; send that id here only where the same is meant to stand there twice.
 
 ### Answer
 
@@ -2800,6 +2809,7 @@ Write to a member one-to-one, as you. list-members finds the member_id of somebo
 
 - `member_id` (integer, required, at least 1): The member to write to, as list-conversations reports it in memberId (or a message reports in authorId).
 - `body` (string, required, at most 5000 characters): The message. Plain text; line breaks are kept.
+- `repeat_of` (integer, optional): Leave it out, also when you call again because no answer came. The same call within 10 minutes writes nothing and is told the id of what the first one wrote; send that id here only where the same is meant to stand there twice.
 
 ### Answer
 
@@ -2837,6 +2847,7 @@ Send one sticker as you: as a comment on a diary, a topic, an event or a timelin
 - `picture_id` (integer, optional, at least 1): A picture from list-stickers. Not together with words.
 - `words` (string, optional, at most 12 characters): Without picture_id: the words, one line of at most 12 characters.
 - `look` (string, optional): Goes with words: one of the looks list-stickers gives.
+- `repeat_of` (integer, optional): Leave it out, also when you call again because no answer came. The same call within 10 minutes writes nothing and is told the id of what the first one wrote; send that id here only where the same is meant to stand there twice.
 
 ### Answer
 

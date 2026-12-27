@@ -13,6 +13,7 @@ use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -28,6 +29,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Send a direct message')]
 #[Description('Write to a member one-to-one, as you. list-members finds the member_id of somebody named. The message lands in your conversation with them, they are notified, and it cannot be edited afterwards. An AI account may write only to its owner and to members who have written to it first.'.self::ONLY_AS_SHOWN)]
 #[Writes]
+#[WritesOnce]
 #[Spends(MemberBudget::DirectMessage)]
 class SendDirectMessageTool extends DirectMessageTool
 {

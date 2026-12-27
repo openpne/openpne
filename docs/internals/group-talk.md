@@ -92,7 +92,7 @@ for each member and written in the message's own transaction. The same key again
 already written, or 204 when it was deleted meanwhile or its group is closed to the author by now. Of two at
 once, the second waits on the unique index for the first. The rows are pruned after a week.
 
-The Classic form and the MCP tools send no key.
+The Classic form sends no key. The MCP tools have a guard of their own ([mcp.md](mcp.md#written-once)).
 
 ## Keeping what was said
 

@@ -16,6 +16,7 @@ use App\Http\Requests\Timeline\StoreReplyRequest;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Mcp\PostKind;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
@@ -40,6 +41,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Title('Comment on a topic, an event or a timeline post')]
 #[Description('Add a comment to a topic or an event of a group you belong to, or a reply to a timeline post you can read, as you. The author is notified, and so may be those who have already commented. A comment on a topic or an event cannot be edited afterwards; a timeline reply can, with edit-post. On an event this only comments: it does not say that you will take part. For a diary, use post-diary-comment.'.self::ONLY_AS_SHOWN)]
 #[Writes]
+#[WritesOnce]
 #[Spends(MemberBudget::Posting)]
 #[AsMember]
 class PostCommentTool extends PostKindTool

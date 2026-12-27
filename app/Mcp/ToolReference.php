@@ -91,6 +91,7 @@ final class ToolReference
 
             array_push($lines, '', '### Arguments', '');
             $input = JsonSchema::object($tool->referenceSchema(...))->toArray();
+            $input['properties'] = [...$input['properties'] ?? [], ...$tool->sharedArguments()];
             array_push($lines, ...(isset($input['properties']) && $input['properties'] !== [] ? $this->fields($input, true, 0) : ['None.']));
 
             array_push($lines, '', '### Answer', '');

@@ -36,6 +36,7 @@ use App\Mcp\OAuth\ConsentPage;
 use App\Mcp\OAuth\LockedAccessTokenRepository;
 use App\Mcp\OAuth\SingleUseAuthCodeRepository;
 use App\Mcp\OAuth\SingleUseRefreshTokenRepository;
+use App\Mcp\WrittenOnce;
 use App\Models\BannerImage;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -207,6 +208,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(InternalCardResolver::class);
         $this->app->scoped(YearReview::class);
         $this->app->scoped(PollReader::class);
+        // One listener for the process; what it knows of a call ends with the call.
+        $this->app->singleton(WrittenOnce::class);
         $this->app->scoped(ClassicPicker::class);
 
         // Scoped for the same reason as LinkCardSettings.
