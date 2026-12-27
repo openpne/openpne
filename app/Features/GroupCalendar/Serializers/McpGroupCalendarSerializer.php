@@ -94,6 +94,7 @@ final class McpGroupCalendarSerializer
             'place' => $entry->place,
             'repeats' => $entry->repeats?->value,
             'repeatsUntil' => $entry->repeats_until?->format('Y-m-d'),
+            'color' => $entry->color?->value,
         ];
     }
 
@@ -160,6 +161,7 @@ final class McpGroupCalendarSerializer
             'place' => $schema->string()->nullable()->required(),
             'repeats' => $schema->string()->nullable()->required()->description('week, two_weeks, month_day, month_weekday or year; null for once.'),
             'repeatsUntil' => $schema->string()->nullable()->required(),
+            'color' => $schema->string()->nullable()->required()->description('The color picked for it; null for that of its group, or gray for an entry of your own.'),
         ];
     }
 }

@@ -627,6 +627,7 @@ export default function GroupTalkIndex() {
                             ? null
                             : {
                                   kind: 'message',
+                                  groupId: group.id,
                                   draft: draftFrom(arranging.body, date.siteDay(arranging.createdAt) ?? today, today).draft,
                                   quote: arranging.body,
                                   onSave: async (sent) => {

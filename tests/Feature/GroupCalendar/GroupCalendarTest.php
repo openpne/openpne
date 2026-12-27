@@ -6,6 +6,7 @@ namespace Tests\Feature\GroupCalendar;
 
 use App\Features\GroupCalendar\Actions\UpdateCalendarEntry;
 use App\Features\GroupCalendar\Data\CalendarEntryData;
+use App\Features\GroupCalendar\EntryColor;
 use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupCalendar\Repeat;
 use App\Features\GroupEvent\EventWaitingList;
@@ -256,6 +257,8 @@ class GroupCalendarTest extends TestCase
             'an end with no start time' => [['time' => '', 'endTime' => '18:00'], 'endTime'],
             'an end time before the start' => [['endTime' => '17:30'], 'endTime'],
             'a list for a name' => [['title' => ['x']], 'title'],
+            'a color that is none' => [['color' => 'black'], 'color'],
+            'a list for a color' => [['color' => ['red']], 'color'],
             'a long note' => [['note' => str_repeat('あ', 2001)], 'note'],
         ];
     }
@@ -426,6 +429,28 @@ class GroupCalendarTest extends TestCase
 
         $this->post($this->url($bins, 'edit'), ['start' => '2027-02-02', 'end' => '2027-02-02', 'repeats' => '', 'until' => '2027-01-19'] + $sent)->assertSessionHasNoErrors();
         $this->assertSame([null, null], [$bins->refresh()->repeats, $bins->repeats_until]);
+    }
+
+    public function test_an_entry_keeps_the_color_picked_for_it_until_a_form_takes_it_away(): void
+    {
+        $this->add(['title' => 'Plain'])->assertSessionHasNoErrors();
+        $this->assertNull(GroupCalendarEntry::sole()->color);
+        $entry = $this->entry(['title' => 'Practice', 'start_date' => '2027-01-05', 'repeats' => 'week', 'color' => 'green']);
+        $sent = ['title' => 'Practice', 'start' => '2027-01-05', 'end' => '2027-01-05', 'repeats' => 'week'];
+
+        // A form open since before there were colors sends none.
+        $this->actingAs($this->member)->post($this->url($entry, 'edit'), $sent)->assertSessionHasNoErrors();
+        $this->assertSame(EntryColor::Green, $entry->refresh()->color);
+        $this->get($this->url())->assertInertia(fn (AssertableInertia $page) => $page->where('entries', fn ($entries): bool => collect($entries)->pluck('color', 'title')->sortKeys()->all() === ['Plain' => null, 'Practice' => 'green']));
+
+        $day = ['day' => '2027-01-12', 'start' => '2027-01-12', 'end' => '2027-01-12'] + $sent;
+        $this->post($this->url($entry, 'change-day'), ['color' => 'green'] + $day)->assertSessionHasNoErrors();
+        $this->assertNull($entry->refresh()->skipped_days);
+        $this->post($this->url($entry, 'change-day'), ['color' => 'pink'] + $day)->assertSessionHasNoErrors();
+        $this->assertSame([EntryColor::Pink, EntryColor::Green], [GroupCalendarEntry::query()->latest('id')->first()->color, $entry->refresh()->color]);
+
+        $this->post($this->url($entry, 'edit'), ['color' => ''] + $sent)->assertSessionHasNoErrors();
+        $this->assertNull($entry->refresh()->color);
     }
 
     public function test_an_entry_goes_with_the_last_of_its_days_and_its_message_leads_to_the_first_left(): void

@@ -1,3 +1,4 @@
+import type { IdentityColor } from '@/components/sections/identity-visual';
 import type { MemberRef, OwnPart } from '../../community/types';
 
 /** App\Features\GroupCalendar\Repeat: the first day says which weekday, or which day of the month. */
@@ -16,6 +17,8 @@ export interface EntryDraft {
     /** The days above are then those of its first time. */
     repeats: Repeat | null;
     until: string | null;
+    /** App\Features\GroupCalendar\EntryColor; null is that of its place. */
+    color: IdentityColor | null;
 }
 
 /** Where an entry is kept: a group's calendar, or null for the member's own, which nobody else sees. */
@@ -69,6 +72,8 @@ export interface Item {
     time: string | null;
     endTime: string | null;
     place: string | null;
+    /** As CSS takes it. */
+    color: string;
     /** null for an event, which has a page of its own. */
     entry: Entry | null;
     eventId: number | null;

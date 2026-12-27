@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import type { CSSProperties } from 'react';
 import { Lock, MapPin } from 'lucide-react';
 import { DayInWords, DayTile } from '@/components/sections/day-tile';
 import { OwnPartMark } from '@/components/own-part-mark';
@@ -35,7 +36,10 @@ export function ItemRow({ item, day, dated = false, isToday = false, groupName, 
                 <span className={cn('min-w-14 shrink-0 text-sm leading-6 tabular-nums', item.time === null && 'text-muted-foreground')}>{item.time ?? t('All day')}</span>
             )}
             <span className="min-w-0 flex-1">
-                <span className="block leading-6 wrap-anywhere">{item.title}</span>
+                <span className="flex items-start gap-2 leading-6">
+                    <span className="mt-1.75 size-2.5 shrink-0 rounded-full bg-(--entry) forced-color-adjust-none" style={{ '--entry': item.color } as CSSProperties} aria-hidden />
+                    <span className="min-w-0 wrap-anywhere">{item.title}</span>
+                </span>
                 <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground empty:hidden">
                     {dated && <DayInWords value={day} />}
                     {isToday && <span className="text-foreground">{t('Today')}</span>}

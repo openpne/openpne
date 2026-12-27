@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Tools\Concerns;
 
 use App\Features\GroupCalendar\Data\CalendarEntryData;
+use App\Features\GroupCalendar\EntryColor;
 use App\Features\GroupCalendar\Repeat;
 use App\Http\Requests\GroupCalendar\CalendarEntryRequest;
 use App\Models\GroupCalendarEntry;
@@ -21,7 +22,7 @@ trait TakesCalendarEntry
     /** The tool's argument => the form's field. */
     private const FIELDS = [
         'title' => 'title', 'date' => 'start', 'end_date' => 'end', 'start_time' => 'time', 'end_time' => 'endTime',
-        'place' => 'place', 'note' => 'note', 'repeats' => 'repeats', 'repeats_until' => 'until',
+        'place' => 'place', 'note' => 'note', 'repeats' => 'repeats', 'repeats_until' => 'until', 'color' => 'color',
     ];
 
     /**
@@ -78,6 +79,7 @@ trait TakesCalendarEntry
             'note' => $entry->note,
             'repeats' => $entry->repeats?->value,
             'until' => $entry->repeats_until?->format('Y-m-d'),
+            'color' => $entry->color?->value,
             ...$sent,
         ];
         if (array_key_exists('end', $sent)) {
@@ -139,6 +141,8 @@ trait TakesCalendarEntry
             'repeats' => $clearable($schema->string()->enum([...array_column(Repeat::cases(), 'value'), ...($creating ? [] : [null])]))
                 ->description('How it comes back, reckoned from its date: week, two_weeks, month_day (the same day of each month, or its last), month_weekday (such as the third Wednesday; from the 29th on, the last), year.'.($creating ? ' Omitted, it is once.' : ' Null makes it once.')),
             'repeats_until' => $clearable($schema->string())->description('The last day it may come back on, as YYYY-MM-DD.'.($creating ? ' Omitted, it has no end.' : ' Null takes the end away.')),
+            'color' => $clearable($schema->string()->enum([...array_column(EntryColor::cases(), 'value'), ...($creating ? [] : [null])]))
+                ->description('The color it is drawn in, to tell kinds of entries apart; leave it out unless the member or the group uses colors.'.($creating ? ' Omitted, it is that of its group.' : ' Null gives it that of its group.')),
         ];
     }
 }

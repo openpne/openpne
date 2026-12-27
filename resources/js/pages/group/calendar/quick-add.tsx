@@ -46,7 +46,7 @@ export function QuickAdd({ groups, canKeepOwn, day, today, onWrite, onAdded, onD
     const into = places.length === 1 ? places[0]! : places.find((one) => one.value === chosen);
     const read = readLine(line, today);
     const start = read.start ?? day;
-    const draft: EntryDraft = { title: read.title, start, end: read.end ?? (read.overnight ? addDays(start, 1) : start), time: read.time, endTime: read.endTime, place: null, note: null, repeats: read.repeats, until: null };
+    const draft: EntryDraft = { title: read.title, start, end: read.end ?? (read.overnight ? addDays(start, 1) : start), time: read.time, endTime: read.endTime, place: null, note: null, repeats: read.repeats, until: null, color: null };
     const latest = useRef({ line, day });
     useEffect(() => {
         latest.current = { line, day };
@@ -158,7 +158,7 @@ export function QuickAdd({ groups, canKeepOwn, day, today, onWrite, onAdded, onD
                 className="min-h-9 text-sm text-link hover:underline"
                 onClick={() => (into === undefined ? askForPlace() : onDetails(draft, into.place, sent))}
             >
-                {t('Add a place, a note, more days or repeats')}
+                {t('Add a place, a note, more days, repeats or a color')}
             </button>
             {/* Not beside a line half written, which the page would ask about on the way out. */}
             {enabledFeatures.groupEvent && into !== undefined && into.place !== null && line.trim() === '' && day >= today && (

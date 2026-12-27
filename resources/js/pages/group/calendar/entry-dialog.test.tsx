@@ -12,7 +12,8 @@ afterEach(cleanup);
 
 const from = (quote: string, onSave: () => Promise<void>): Shown => ({
     kind: 'message',
-    draft: { title: '', start: '2027-01-20', end: '2027-01-20', time: null, endTime: null, place: null, note: null, repeats: null, until: null },
+    groupId: 7,
+    draft: { title: '', start: '2027-01-20', end: '2027-01-20', time: null, endTime: null, place: null, note: null, repeats: null, until: null, color: null },
     quote,
     onSave,
 });
@@ -33,7 +34,7 @@ test('a save answered after its form was closed leaves the form open by then alo
     expect(onClose).toHaveBeenCalledOnce();
 });
 
-const weekly = { id: 7, groupId: 3, title: 'Camp', start: '2027-01-05', end: '2027-01-06', time: null, endTime: null, place: null, note: null, repeats: 'week' as const, until: '2027-03-30', days: ['2027-01-12'], author: null, editor: null };
+const weekly = { id: 7, groupId: 3, title: 'Camp', start: '2027-01-05', end: '2027-01-06', time: null, endTime: null, place: null, note: null, repeats: 'week' as const, until: '2027-03-30', color: null, days: ['2027-01-12'], author: null, editor: null };
 
 test('one day of a repeat is changed by its own form, which starts from that day', () => {
     renderWithProviders(<EntryDialog shown={{ kind: 'entry', entry: weekly, day: '2027-01-12' }} groupName={() => 'Home'} canWrite={() => true} onClose={vi.fn()} />);
@@ -71,7 +72,7 @@ test('every day of a repeat is changed by the form of its first time', () => {
 });
 
 const added = () => {
-    const draft = { title: 'Hike', start: '2027-01-20', end: '2027-01-20', time: null, endTime: null, place: null, note: null, repeats: null, until: null };
+    const draft = { title: 'Hike', start: '2027-01-20', end: '2027-01-20', time: null, endTime: null, place: null, note: null, repeats: null, until: null, color: null };
     renderWithProviders(<EntryDialog shown={{ kind: 'new', draft, groupId: 3, groupName: null, onAdded: vi.fn() }} groupName={() => 'Home'} canWrite={() => true} onClose={vi.fn()} />);
 
     return vi.spyOn(router, 'post').mockClear().mockImplementation(() => {});
@@ -114,6 +115,29 @@ test('the repeats, a place and a note are asked for once wanted, and what is tak
     }
     press('Add');
     expect(post.mock.calls[1]![1]).toMatchObject({ place: '', repeats: '', until: '' });
+});
+
+test('the color starts as that of the group and goes on following it until another is picked', () => {
+    const post = added();
+    const sent = () => {
+        press('Add');
+
+        return post.mock.calls.at(-1)![1];
+    };
+    press('Color');
+    const checked = screen.getAllByRole<HTMLInputElement>('radio').find((one) => one.checked)!;
+    expect(document.activeElement).toBe(checked);
+    expect(sent()).toMatchObject({ color: '' });
+
+    const other = checked.getAttribute('aria-label') === 'Green' ? 'Blue' : 'Green';
+    fireEvent.click(screen.getByRole('radio', { name: other }));
+    expect(sent()).toMatchObject({ color: other.toLowerCase() });
+    fireEvent.click(checked);
+    expect(sent()).toMatchObject({ color: '' });
+
+    fireEvent.click(screen.getByRole('radio', { name: other }));
+    press('Remove Color');
+    expect(sent()).toMatchObject({ color: '' });
 });
 
 test('the end left without a time gives up the day it had for the night, and takes it back', () => {

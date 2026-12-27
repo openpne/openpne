@@ -2,6 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { PageTabs } from '@/components/page-tabs';
+import { derivedIdentityColor } from '@/components/sections/identity-visual';
 import { Button } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { List, Panel } from '@/components/ui/surface';
@@ -66,10 +67,10 @@ export default function GroupCalendar() {
         setRevealed((n) => n + 1);
     };
 
-    const items = itemsOf(entries, events);
+    const groupName = (id: number) => groups.find((one) => one.id === id)?.name ?? '';
+    const items = itemsOf(entries, events, (id) => derivedIdentityColor(groupName(id)));
     const selected = picked >= from && picked <= to ? picked : (month === null ? today : `${month}-01`);
     const here = onDay(items, selected);
-    const groupName = (id: number) => groups.find((one) => one.id === id)?.name ?? '';
     const writable = groups.filter((one) => one.canWrite);
     const canAdd = canKeepOwn || writable.length > 0;
     const placeName = (place: Place) => (place === null ? t('An entry only you see') : groupName(place));
