@@ -9,10 +9,6 @@ The newest is first. Read every section between the release the site runs and th
 These are the parts a site's own code is likely to use, not a full list: step 4 of the update finds
 the rest. Class names leave out the leading `App\`.
 
-## 2027.01.01
-
-Nothing so far.
-
 ## 4.0.0-alpha.6
 
 - **The admin panel no longer uses Filament.** `app/Filament`, `AdminPanelProvider`, the views in `resources/views/filament`

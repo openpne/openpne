@@ -163,7 +163,7 @@ prints "a branch with a copied fix" "release/2027.01.01 at $(git rev-parse HEAD)
 sha=$(git rev-parse HEAD)
 baseline=v4.0.0-alpha.2
 baseline_sha=$(git rev-parse v4.0.0-alpha.2)" check
-for version in v2027.01.01 4.0.0-alpha.6 2027.1.1 2027.13.01 2027.01.32 2027.01 2027.01.01.0 2027.01.01-beta.1 "2027.01.01 "; do
+for version in v2027.01.01 4.0.0 4.0.0-alpha 4.0.0-alpha.0 4.0.0-beta.1 4.0.1-alpha.1 2027.1.1 2027.13.01 2027.01.32 2027.01 2027.01.01.0 2027.01.01-beta.1 "2027.01.01 "; do
   refuses "\"$version\" is not a version to release" "is not a version like 2027.01.01" validate check "$version" "$(git rev-parse HEAD)"
 done
 git tag v2027.01.01 && git push -q origin v2027.01.01
@@ -228,6 +228,23 @@ fresh; git push -q origin HEAD:refs/heads/release/2027.01.01.1; git fetch -q
 prints "a second release of the day is ahead of the first" origin/release/2027.01.01.1 compat baseline main
 accepts "a second release of the day" "release/2027.01.01.1 at" validate check 2027.01.01.1 "$(git rev-parse HEAD)"
 git push -q --delete origin release/2027.01.01.1
+
+# --- a 4.0.0-alpha while the first date is not out ---------------------------------------------------
+# main has moved on, its workflows too; the fix is cut from the last tag, and copies both.
+fresh; git switch -q main; workflow=$(commit .github/workflows/ci.yml changed "a workflow on main"); commit later.txt x "a feature" > /dev/null; push
+git switch -qc release/4.0.0-alpha.3 v4.0.0-alpha.2; copy "$fix"; push
+alpha() { validate check 4.0.0-alpha.3 "$(git rev-parse HEAD)"; }
+refuses "an alpha without main's change to the workflows" "differ under .github/workflows" alpha
+copy "$workflow"; push
+accepts "an alpha cut from the last tag, with the workflows copied" "release/4.0.0-alpha.3 at $(git rev-parse HEAD): 3 copied fix(es)" alpha
+prints "the date's branch stays the one main is held to" origin/release/2027.01.01 compat baseline main
+git tag v4.0.0-alpha.3; git push -q origin v4.0.0-alpha.3
+git switch -q release/2027.01.01; copy "$workflow"; push
+refuses "a date without the alpha's fix" "v4.0.0-alpha.3 carries a fix (main's $fix) that release/2027.01.01 does not" check
+git switch -qc again v4.0.0-alpha.3; git push -q origin HEAD:refs/heads/release/2027.01.02; git fetch -q
+accepts "a date cut from the alpha's tag" "updating from v4.0.0-alpha.3" validate check 2027.01.02 "$(git rev-parse HEAD)"
+git push -q origin HEAD:refs/heads/release/4.0.0-alpha.4; git tag v2027.01.01; git push -q origin v2027.01.01; git fetch -q
+refuses "an alpha after a date" "4.0.0-alpha.4 is not newer than v2027.01.01" validate check 4.0.0-alpha.4 "$(git rev-parse HEAD)"
 
 # --- release-validate.sh: archives, published ------------------------------------------------------
 tag=v2027.01.01

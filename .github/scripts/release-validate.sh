@@ -46,8 +46,8 @@ check() {
   export LC_ALL=C
 
   [[ "$version" =~ ^$version_re$ ]] \
-    || die "\"$version\" is not a version like 2027.01.01, or 2027.01.01.1 for another release of that day (no leading v)"
-  date -d "${version:0:4}-${version:5:2}-${version:8:2}" >/dev/null 2>&1 || die "\"$version\" is not a day there is"
+    || die "\"$version\" is not a version like 2027.01.01, or 2027.01.01.1 for another release of that day (no leading v), nor 4.0.0-alpha.7, for a fix before the first of those"
+  [[ "$version" == *-* ]] || date -d "${version:0:4}-${version:5:2}-${version:8:2}" >/dev/null 2>&1 || die "\"$version\" is not a day there is"
   last=$("$here/release-compat.sh" last-release)
   ! git rev-parse --verify --quiet "refs/tags/v$version" >/dev/null || die "the tag v$version already exists"
   [ -z "$last" ] || newer "$version" "${last#v}" || die "$version is not newer than $last: cut or rename the branch as a later version"

@@ -9,7 +9,8 @@ import os
 import re
 import sys
 
-PLACEHOLDER = 'YYYY.MM.DD'
+# What the guides write for the version; the second is in those of 4.0.0-alpha.7 and older.
+PLACEHOLDER = re.compile(r'YYYY\.MM\.DD|4\.0\.0-alpha\.N')
 CSH_UNSAFE = re.compile(r'\$\(|`|2>&1|!|#|<<|^\s*[A-Za-z_][A-Za-z0-9_]*=')
 
 
@@ -61,7 +62,7 @@ def main(argv):
         if h not in headings or 'shasum' in body or (arm or db) != db:
             continue
         for line in b:
-            line = re.sub(r'\bDATABASE\b', database, line.replace(PLACEHOLDER, version))
+            line = re.sub(r'\bDATABASE\b', database, PLACEHOLDER.sub(version, line))
             if line.startswith('curl '):
                 line = "cp '%s' ." % os.path.join(files, line.rsplit('/', 1)[1])
             print(line)
