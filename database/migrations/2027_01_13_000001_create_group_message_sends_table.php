@@ -16,7 +16,7 @@ return new class extends Migration
                 $table->unsignedBigInteger('member_id');
                 $table->char('send_key', 32);
                 $table->unsignedBigInteger('group_message_id')->nullable();
-                $table->timestamp('created_at')->nullable();
+                $table->dateTime('created_at')->nullable();
             });
         }
         if (! Schema::hasIndex('group_message_sends', ['member_id', 'send_key'])) {
