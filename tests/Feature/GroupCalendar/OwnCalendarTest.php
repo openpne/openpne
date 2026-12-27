@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\GroupCalendar;
 
+use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Models\Group;
 use App\Models\GroupCalendarEntry;
@@ -127,6 +128,25 @@ class OwnCalendarTest extends TestCase
 
         $this->actingAs($this->member)->post("/calendar/{$entry->getKey()}/delete");
         $this->assertModelMissing($entry);
+    }
+
+    public function test_a_day_changed_twice_does_not_speak_of_anybody_else(): void
+    {
+        $entry = $this->own(['repeats' => 'week']);
+        $sent = ['day' => '2027-01-14', 'title' => 'Dentist, later', 'start' => '2027-01-15', 'end' => '2027-01-15'];
+
+        $this->actingAs($this->member)->post("/calendar/{$entry->getKey()}/change-day", $sent)->assertSessionHasNoErrors();
+        $this->actingAs($this->member)->post("/calendar/{$entry->getKey()}/change-day", $sent)
+            ->assertSessionHasErrors(['title' => 'This day is no longer among the repeats.']);
+    }
+
+    public function test_where_the_page_holds_too_many_repeats_the_latest_are_left_out_and_not_the_own_ones(): void
+    {
+        $this->own(['repeats' => 'week']);
+        $row = GroupCalendarEntry::factory()->make(['group_id' => $this->group->getKey(), 'member_id' => $this->member->getKey(), 'title' => 'Practice', 'start_date' => '2027-01-08', 'end_date' => '2027-01-08', 'repeats' => 'week'])->getAttributes();
+        GroupCalendarEntry::query()->insert(array_fill(0, CalendarItems::MOST, $row));
+
+        $this->assertContains('Dentist', $this->titles($this->member, '/calendar'));
     }
 
     public function test_the_search_finds_it_for_its_member_alone(): void

@@ -33,7 +33,7 @@ class CalendarItems
             // Asked for apart: with "or" between the two no index would serve both.
             $once = $once->concat($this->once($own, $window)->limit(self::MOST + 1)->get());
             $repeating = $repeating->concat($this->repeating($own, $window)->limit(self::MOST + 1)->get());
-            $once = $once->sortBy('start_date')->values();
+            [$once, $repeating] = [$once->sortBy('start_date')->values(), $repeating->sortBy('start_date')->values()];
         }
         $events = $this->events($groupIds, $window, self::MOST + 1);
         $days = [];
