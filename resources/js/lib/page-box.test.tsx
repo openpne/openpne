@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { keyScroll, scrollByKey, tellBoxPlace } from './page-box';
+import { installPlaceReturn, keepFromBeingPutBack, keyScroll, scrollByKey, tellBoxPlace } from './page-box';
 
 let box: HTMLElement;
 
@@ -57,4 +57,46 @@ test('not one with a modifier, nor one pressed on something', () => {
     button.focus();
     press(' ', button);
     expect(box.scrollTo).not.toHaveBeenCalled();
+});
+
+test('the box is put back to a place on a return in the history or a reload, and not after a visit or a read', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
+    let navigate: (type: string) => void = () => {};
+    installPlaceReturn({
+        on: (_name: string, listener: (event: { detail: { type: string } }) => void) => {
+            navigate = (type) => listener({ detail: { type } });
+        },
+    } as unknown as Parameters<typeof installPlaceReturn>[0]);
+    const scrollTo = vi.fn();
+    box.scrollTo = scrollTo;
+    keepFromBeingPutBack(box);
+    // As Inertia does it: the frame is asked for, and then the page is told of.
+    const placed = (type?: string) => {
+        scrollTo.mockClear();
+        frames.push(() => box.scrollTo(0, 300));
+        if (type !== undefined) {
+            navigate(type);
+        }
+        frames.splice(0).forEach((frame) => frame(0));
+
+        return scrollTo.mock.calls.length === 1;
+    };
+
+    expect(placed('history')).toBe(true);
+    expect(placed()).toBe(false);
+    expect(placed('initial')).toBe(true);
+    expect(placed('visit')).toBe(false);
+
+    scrollTo.mockClear();
+    for (const top of [300, 500]) {
+        frames.push(() => box.scrollTo(0, top));
+        navigate('history');
+    }
+    frames.splice(0).forEach((frame) => frame(0));
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 500);
+
+    box.scrollTo({ top: 40 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 40 });
+    vi.unstubAllGlobals();
 });
