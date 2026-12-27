@@ -1,6 +1,7 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 import { BodyField } from '@/components/compose/body-field';
+import { WritingBack } from '@/components/compose/writing-back';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
 import { initialComposeFormat, type ComposeEditorPreference, type RecordFormat } from '@/components/compose/editor-mode';
 import { CurrentImagesField } from '@/components/current-images-field';
@@ -19,6 +20,7 @@ import { SlotsField, type SlotDraft } from '@/pages/group/event/slots-field';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
+import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
 import type { PageProps } from '@/types';
@@ -63,7 +65,7 @@ export default function GroupEventEdit() {
     const recordFormat = start?.format as RecordFormat | undefined;
     const format = initialComposeFormat(composeEditor, recordFormat);
 
-    const form = useForm({
+    const begun = {
         name: start?.name ?? '',
         body: start?.body ?? '',
         open_date: start?.openDate ?? askedDay,
@@ -78,10 +80,14 @@ export default function GroupEventEdit() {
         poll: null as PollDraft | null,
         remove_images: [] as number[],
         ...(format === undefined ? {} : { format }),
-    });
+    };
+    const form = useForm(begun);
     const zoneHint = useSiteZoneHint(form.data.open_date && form.data.open_time ? `${form.data.open_date}T${form.data.open_time}` : '');
     // Picking the input method for a new event is a setting, not writing.
-    useUnsavedGuard(start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && field !== 'accepts_waiting' && !(field === 'open_date' && value === askedDay) && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0)));
+    const unsaved = start !== null ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && field !== 'accepts_waiting' && !(field === 'open_date' && value === askedDay) && value !== null && (typeof value !== 'string' && !Array.isArray(value) ? true : value.length > 0));
+    useUnsavedGuard(unsaved);
+    const url = isEdit ? `/events/${event.id}/edit` : `/groups/${group.id}/events`;
+    const writing = useKeptWriting(copyOf === null ? url : `${url}?copy=${copyOf.id}`, begun, form.data, unsaved, form.setData);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -95,7 +101,7 @@ export default function GroupEventEdit() {
         }
         // No forceFormData — a fileless save posts JSON, keeping LF byte-stable
         // (multipart normalizes LF to CRLF); Inertia auto-switches when a File is attached.
-        form.post(isEdit ? `/events/${event.id}/edit` : `/groups/${group.id}/events`);
+        form.post(url);
     };
 
     const toggleRemove = (imageId: number, remove: boolean) => {
@@ -122,6 +128,7 @@ export default function GroupEventEdit() {
 
             <Panel overflow="visible" variant="sheet">
                 <form id={COMPOSE_FORM_ID} onSubmit={submit} onKeyDown={enterGoesOn} className="space-y-4">
+                    <WritingBack of={writing} />
                     <Field label={t('Title')} htmlFor="name" error={form.errors.name}>
                         <Input id="name" type="text" autoFocus={!isEdit && !hasCoarsePointer()} required value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
                     </Field>
@@ -168,6 +175,7 @@ export default function GroupEventEdit() {
                     )}
 
                     <BodyField
+                        key={writing.replaced}
                         id="body"
                         label={t('Body')}
                         value={form.data.body}

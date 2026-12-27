@@ -142,6 +142,24 @@ settings, an invitation, the friend request page and a group's calendar. A setti
 - Classic asks nothing: its pages are whole documents, so the browser's Back returns to one with
   its text still there.
 
+What nobody was asked about does not cost the writing either: a reload, a tab the phone put away, a
+sign-in that ran out, a browser that crashed. [`useKeptWriting`](../../resources/js/lib/use-kept-writing.ts)
+keeps what the member changed in the browser's `localStorage` while the form holds it, and the form
+opened again has it back ([`kept-writing.ts`](../../resources/js/lib/kept-writing.ts)). The forms of a
+diary, a topic, an event, a comment, a timeline post and its replies, talk, direct messages, the
+profile, a group, an invitation and a friend request do.
+
+- It is gone once it is sent, once the member says to leave the page, at a sign-out, when another
+  member is signed in on the same browser, and after seven days.
+- Two tabs keep apart: a form asks the other tabs over a `BroadcastChannel` before it takes anything
+  up, and what another one still holds is left to it.
+- Files are not kept, and the form says so. Neither is a form filled from a talk, whose words are
+  other members' too.
+- A long form says that the writing is back, as nothing else tells it from what is saved, and can
+  put it away. When the entry was changed in between, it says that as well.
+- A form whose text is read once, at mount, as the body editor's is, takes `replaced` as its key.
+- Classic keeps nothing.
+
 ## The installed app
 
 An app on the Home Screen has no address bar, no reload button and no tabs, and on an iPhone no gesture to

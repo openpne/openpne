@@ -1,5 +1,6 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { BodyField } from '@/components/compose/body-field';
+import { WritingBack } from '@/components/compose/writing-back';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
 import { initialComposeFormat, type ComposeEditorPreference } from '@/components/compose/editor-mode';
 import { ImagesField } from '@/components/images-field';
@@ -15,6 +16,7 @@ import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
 import { quotedBody } from '@/lib/quote';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
+import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
 import { KeptAttachments, useKeptFiles } from '@/pages/group/talk/keep/kept-attachments';
@@ -36,15 +38,19 @@ export default function DiaryNew({
     const format = initialComposeFormat(composeEditor, undefined);
     const { kept, body: keptBody } = useKept('diary', format);
     const keptFiles = useKeptFiles(kept);
-    const { data, setData, post, errors, processing } = useForm({
+    const begun = {
         title: '',
         body: keptBody || quoted,
         visibility: defaultVisibility,
         images: [] as File[],
         poll: null as PollDraft | null,
         ...(format === undefined ? {} : { format }),
-    });
-    useUnsavedGuard(data.title !== '' || data.body !== quoted || data.images.length > 0 || data.poll !== null);
+    };
+    const { data, setData, post, errors, processing } = useForm(begun);
+    const unsaved = data.title !== '' || data.body !== quoted || data.images.length > 0 || data.poll !== null;
+    useUnsavedGuard(unsaved);
+    // What was said in a talk is not left behind on a shared computer (keep/kept.ts).
+    const writing = useKeptWriting(kept === null ? `/diary/create${quoted}` : null, begun, data, unsaved, setData);
 
     return (
         <>
@@ -70,11 +76,13 @@ export default function DiaryNew({
                     className="space-y-4"
                 >
                     {kept !== null && <KeptNote kept={kept} />}
+                    <WritingBack of={writing} />
                     <Field label={t('Title (optional)')} htmlFor="diary_title" error={errors.title}>
                         <Input id="diary_title" type="text" autoFocus={!hasCoarsePointer()} value={data.title} onChange={(e) => setData('title', e.target.value)} />
                     </Field>
 
                     <BodyField
+                        key={writing.replaced}
                         id="diary_body"
                         label={t('Body')}
                         value={data.body}

@@ -1,5 +1,6 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { BodyField } from '@/components/compose/body-field';
+import { WritingBack } from '@/components/compose/writing-back';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
 import { initialComposeFormat, type ComposeEditorPreference, type RecordFormat } from '@/components/compose/editor-mode';
 import { CurrentImagesField } from '@/components/current-images-field';
@@ -14,6 +15,7 @@ import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
 import type { PageProps } from '@/types';
@@ -34,7 +36,7 @@ export default function DiaryEdit() {
     // undefined so `format` is omitted from the form, and the update preserves the stored format.
     const recordFormat = diary.format as RecordFormat;
     const format = initialComposeFormat(composeEditor, recordFormat);
-    const { data, setData, post, errors, processing, isDirty } = useForm({
+    const begun = {
         title: diary.title,
         body: diary.body,
         visibility,
@@ -42,8 +44,10 @@ export default function DiaryEdit() {
         poll: null as PollDraft | null,
         remove_images: [] as number[],
         ...(format === undefined ? {} : { format }),
-    });
+    };
+    const { data, setData, post, errors, processing, isDirty } = useForm(begun);
     useUnsavedGuard(isDirty);
+    const writing = useKeptWriting(`/diary/update/${diary.id}`, begun, data, isDirty, setData);
 
     const toggleRemove = (id: number, remove: boolean) =>
         setData(
@@ -73,11 +77,13 @@ export default function DiaryEdit() {
                     }}
                     className="space-y-4"
                 >
+                    <WritingBack of={writing} />
                     <Field label={t('Title (optional)')} htmlFor="diary_title" error={errors.title}>
                         <Input id="diary_title" type="text" value={data.title} onChange={(e) => setData('title', e.target.value)} />
                     </Field>
 
                     <BodyField
+                        key={writing.replaced}
                         id="diary_body"
                         label={t('Body')}
                         value={data.body}

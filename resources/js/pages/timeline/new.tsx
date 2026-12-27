@@ -1,6 +1,7 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useId } from 'react';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
+import { WritingBack } from '@/components/compose/writing-back';
 import { MentionTextarea } from '@/components/compose/mention-textarea';
 import { Button } from '@/components/ui/button';
 import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
@@ -14,6 +15,7 @@ import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
 import { quotedBody } from '@/lib/quote';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
+import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { toPayload, type DraftMention } from '@/lib/mention-draft';
 import type { PollDraft } from '@/lib/polls/types';
@@ -31,14 +33,17 @@ export default function TimelineNew({
     const t = useT();
     const quoted = quotedBody(usePage().url);
     const counterId = useId();
-    const { data, setData, post, errors, processing, transform } = useForm({
+    const begun = {
         body: quoted,
         visibility: defaultVisibility,
         image: null as File | null,
         mentions: [] as DraftMention[],
         poll: null as PollDraft | null,
-    });
-    useUnsavedGuard(data.body !== quoted || data.image !== null || data.poll !== null);
+    };
+    const { data, setData, post, errors, processing, transform } = useForm(begun);
+    const unsaved = data.body !== quoted || data.image !== null || data.poll !== null;
+    useUnsavedGuard(unsaved);
+    const writing = useKeptWriting(`/timeline/create${quoted}`, begun, data, unsaved, setData);
     const tooLong = overBodyLimit(data.body);
     const image = useShrunkPick(data.image, (file) => setData('image', file));
 
@@ -68,6 +73,7 @@ export default function TimelineNew({
                     }}
                     className="space-y-4"
                 >
+                    <WritingBack of={writing} />
                     <Field
                         label={t('Body')}
                         htmlFor="timeline_body"

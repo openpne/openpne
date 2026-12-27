@@ -5,6 +5,8 @@
  * (docs/internals/modern-frame.md, "Unsaved writing").
  */
 
+import { heldWhole } from './kept-writing.ts';
+
 /** What of Inertia's visit the guard reads; the rest is carried to the repeated visit as it is. */
 export interface GuardedVisit {
     url: URL;
@@ -52,6 +54,16 @@ export function armUnsavedGuard(ask: () => Promise<boolean>): () => void {
 /** Whether the page holds writing that leaving it would lose. */
 export function holdsUnsavedWriting(): boolean {
     return guards.size > 0;
+}
+
+/** For a departure that costs nothing written, as all of it comes back (lib/kept-writing.ts). */
+export function leaveUnasked(): void {
+    leaving = true;
+}
+
+/** Whether all that the page holds comes back when it is loaded anew. */
+export function allIsKept(): boolean {
+    return guards.size > 0 && heldWhole() >= guards.size;
 }
 
 /**

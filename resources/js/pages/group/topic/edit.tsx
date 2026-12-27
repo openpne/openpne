@@ -1,6 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 import { BodyField } from '@/components/compose/body-field';
+import { WritingBack } from '@/components/compose/writing-back';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
 import { initialComposeFormat, type ComposeEditorPreference, type RecordFormat } from '@/components/compose/editor-mode';
 import { CurrentImagesField } from '@/components/current-images-field';
@@ -16,6 +17,7 @@ import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
+import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
 import type { PageProps } from '@/types';
@@ -42,7 +44,7 @@ export default function GroupTopicEdit() {
     const { kept, body: keptBody } = useKept('topic', format, isEdit ? null : group.id);
     const keptFiles = useKeptFiles(kept);
 
-    const form = useForm({
+    const begun = {
         name: topic?.name ?? '',
         body: topic?.body ?? keptBody,
         images: [] as File[],
@@ -50,14 +52,19 @@ export default function GroupTopicEdit() {
         remove_images: [] as number[],
         ...(kept === null ? {} : { talk_from: kept.fromId, talk_to: kept.toId }),
         ...(format === undefined ? {} : { format }),
-    });
-    useUnsavedGuard(isEdit ? form.isDirty : form.data.name !== '' || form.data.body !== '' || form.data.images.length > 0 || form.data.poll !== null);
+    };
+    const form = useForm(begun);
+    const unsaved = isEdit ? form.isDirty : form.data.name !== '' || form.data.body !== '' || form.data.images.length > 0 || form.data.poll !== null;
+    useUnsavedGuard(unsaved);
+    const url = isEdit ? `/topics/${topic.id}/edit` : `/groups/${group.id}/topics`;
+    // What was said in a talk is not left behind on a shared computer (keep/kept.ts).
+    const writing = useKeptWriting(kept === null ? url : null, begun, form.data, unsaved, form.setData);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
         // No forceFormData — a fileless save posts JSON, keeping LF byte-stable
         // (multipart normalizes LF to CRLF); Inertia auto-switches when a File is attached.
-        form.post(isEdit ? `/topics/${topic.id}/edit` : `/groups/${group.id}/topics`);
+        form.post(url);
     };
 
     const toggleRemove = (imageId: number, remove: boolean) => {
@@ -85,6 +92,7 @@ export default function GroupTopicEdit() {
             <Panel overflow="visible" variant="sheet">
                 <form id={COMPOSE_FORM_ID} onSubmit={submit} onKeyDown={enterGoesOn} className="space-y-4">
                     {kept !== null && <KeptNote kept={kept} />}
+                    <WritingBack of={writing} />
                     {!isEdit && kept === null && enabledFeatures.groupTalk && (
                         <Link href={`/groups/${group.id}/talk?keep=1`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
                             <CONTENT_KINDS.talk.icon className="size-4 shrink-0" aria-hidden />
@@ -96,6 +104,7 @@ export default function GroupTopicEdit() {
                     </Field>
 
                     <BodyField
+                        key={writing.replaced}
                         id="body"
                         label={t('Body')}
                         value={form.data.body}

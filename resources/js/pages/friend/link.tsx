@@ -5,6 +5,7 @@ import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
+import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PageProps } from '@/types';
 import type { FriendMember } from './types';
@@ -16,8 +17,10 @@ interface LinkProps extends PageProps {
 export default function FriendLink() {
     const t = useT();
     const { target } = usePage<LinkProps>().props;
-    const form = useForm({ target_id: target.id, note: '' });
+    const begun = { target_id: target.id, note: '' };
+    const form = useForm(begun);
     useUnsavedGuard(form.isDirty);
+    useKeptWriting(`/friend/link?id=${target.id}`, begun, form.data, form.isDirty, form.setData);
 
     function submit() {
         form.post('/friend/link', { preserveState: true });

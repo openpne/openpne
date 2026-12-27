@@ -5,6 +5,7 @@ import type { PollDraft } from '@/lib/polls/types';
 import type { OfferedStickers } from '@/lib/stickers/layout';
 import { type CommentStickers, useCommentStickers } from '@/lib/stickers/use-comment-stickers';
 import { useOwnComment } from '@/lib/use-own-comment';
+import { type KeptWriting, useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 interface CommentFields {
@@ -21,6 +22,7 @@ export interface CommentForm {
     stickers: CommentStickers | null;
     /** A comment is on its way, or will be as soon as its pictures are ready. */
     sending: boolean;
+    writing: KeptWriting;
     setShrinking: (busy: boolean) => void;
     submit: (event: FormEvent) => void;
 }
@@ -30,8 +32,10 @@ export interface CommentForm {
  * `extra` is sent beside what the member wrote.
  */
 export function useCommentForm(url: string, offered: OfferedStickers | null, extra: Record<string, string> = {}): CommentForm {
-    const form = useForm<CommentFields>({ body: '', images: [], poll: null });
+    const begun: CommentFields = { body: '', images: [], poll: null };
+    const form = useForm(begun);
     useUnsavedGuard(form.isDirty);
+    const writing = useKeptWriting(url, begun, form.data, form.isDirty, form.setData);
     const rows = useRef<HTMLUListElement>(null);
     const toOwnComment = useOwnComment(rows);
     const [shrinking, setShrinking] = useState(false);
@@ -50,6 +54,7 @@ export function useCommentForm(url: string, offered: OfferedStickers | null, ext
 
     return {
         form,
+        writing,
         rows,
         stickers,
         // From the pick on: a comment sent during the shrink goes by itself when that ends, a question asked meanwhile still open.

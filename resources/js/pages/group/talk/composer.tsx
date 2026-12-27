@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { Reply, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { ChatComposer } from '@/components/compose/chat-composer';
 import { MentionTextarea } from '@/components/compose/mention-textarea';
@@ -96,11 +96,14 @@ export function TalkComposer({
     // Converted at submit, over the value actually being sent: the draft positions a mention
     // by UTF-16 offset, and the server measures code points.
     const send = (body: string, images: File[], ...as: [sticker?: string, poll?: PollDraft]) => onSend(body, toPayload(sent.current, body), images, ...as);
+    const beside = useMemo(() => ({ mentions }), [mentions]);
     const putBack = (offset: number) => setMentions((since) => [...sent.current, ...since.map((mention) => ({ ...mention, start: mention.start + offset }))]);
 
     return (
         <ChatComposer
             initialBody={quoted}
+            beside={beside}
+            onBeside={(kept) => setMentions((kept as Partial<typeof beside>).mentions ?? [])}
             onSend={send}
             onTake={take}
             onSendOffered={(words, sticker) => onSend(words, [], [], sticker)}
