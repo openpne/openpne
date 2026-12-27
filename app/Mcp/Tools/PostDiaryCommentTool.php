@@ -84,7 +84,7 @@ class PostDiaryCommentTool extends DiaryTool
             'diary_id' => $schema->integer()->min(1)->required()
                 ->description('The diary to comment on, as list-diaries reports it in diaryId.'),
             'body' => $schema->string()->required()
-                ->description('The comment text, at most '.self::BODY_MAX_BYTES.' bytes — bytes, not characters, so a Japanese one costs about three each.'),
+                ->description('The comment, at most '.self::BODY_MAX_BYTES.' bytes.'),
         ];
     }
 

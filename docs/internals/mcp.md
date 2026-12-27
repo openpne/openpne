@@ -720,6 +720,19 @@ The test sees that there is a tool and not that the tool is any use. Ask of a ne
 member's words and without the names of tools, and count the calls: a request that works in thirty is one that fails on a larger site. Asked for a member's own diaries of last month, one tried
 every id there was.
 
+## How much the tools weigh
+
+A client hands its model the instructions, every tool's name and description and the schema of its arguments at the start of each
+conversation (most leave out the schemas of the answers). A hosted model reads that in a moment. A model of a few billion
+parameters on a person's own computer read the 72,000 characters there once were for four and a half minutes before its
+first word. `ToolDeclarationTest` holds a limit, so a new tool is paid for by shortening something.
+
+- **A description says what the model cannot see otherwise**: when to use the tool, what follows for other people, and which tool to
+  use instead. What the arguments or the answer say themselves is not said again, and how a thing works inside belongs in this file.
+- **An argument's description names where its value comes from**, as an id does with the tool that reports it.
+- **An empty answer says what to do next**, in words, as `tryNext` of `search` does. A small model reports an empty list as "there is nothing".
+- **Look before asking.** Without that sentence in the instructions a small model asks the member "Which group do you mean?" and calls nothing.
+
 ## Prompt injection
 
 **Message, diary, timeline, topic and event bodies, poll questions and choices, titles, member names and room and group names are written by other members**, and

@@ -34,9 +34,10 @@ class McpSearchSerializer
      * @param  SearchPage<Model>  $page
      * @param  list<string>  $terms
      * @param  list<SearchKind>  $foundIn
-     * @return array{kind: string, results: list<array<string, mixed>>, foundIn: list<string>, hasMore: bool, cursor: string|null, searchedTo: string|null}
+     * @param  bool  $first  false when reading on, where an empty last page is only the end
+     * @return array{kind: string, results: list<array<string, mixed>>, foundIn: list<string>, tryNext: string|null, hasMore: bool, cursor: string|null, searchedTo: string|null}
      */
-    public static function results(SearchKind $kind, SearchPage $page, Member $viewer, array $terms, array $foundIn): array
+    public static function results(SearchKind $kind, SearchPage $page, Member $viewer, array $terms, array $foundIn, bool $first = true): array
     {
         if ($kind === SearchKind::Topic || $kind === SearchKind::Event || $kind === SearchKind::Calendar) {
             // The screen's rows name the group alone.
@@ -47,10 +48,32 @@ class McpSearchSerializer
             'kind' => $kind->value,
             'results' => $page->rows->map(fn (Model $row): array => self::row($row, $viewer, $terms))->values()->all(),
             'foundIn' => array_column($foundIn, 'value'),
+            'tryNext' => $page->rows->isEmpty() ? self::tryNext($page, $terms, $foundIn, $first) : null,
             'hasMore' => $page->next !== null,
             'cursor' => SearchCursor::seal($page->next),
             'searchedTo' => $page->searchedTo?->toDateString(),
         ];
+    }
+
+    /**
+     * Said in words, as an AI that sees an empty list alone tends to report that there is nothing.
+     *
+     * @param  SearchPage<Model>  $page
+     * @param  list<string>  $terms
+     * @param  list<SearchKind>  $foundIn
+     */
+    private static function tryNext(SearchPage $page, array $terms, array $foundIn, bool $first): ?string
+    {
+        $kinds = implode(' or ', array_column($foundIn, 'value'));
+
+        return match (true) {
+            // Nothing in the part of the posts one call reads, which says nothing of the older ones.
+            $page->next !== null => 'Older posts have not been looked at yet: search again with the same words and this cursor.'.($kinds === '' ? '' : " Or with kind={$kinds}, which has them."),
+            ! $first => null,
+            $foundIn !== [] => "Search again with kind={$kinds}.",
+            count($terms) > 1 => 'Nothing was found that has all of these words. Search again with one of them alone.',
+            default => 'Try a shorter or another word. Comments, replies, polls and the talk of groups you have not joined are not searched.',
+        };
     }
 
     /**
@@ -107,6 +130,7 @@ class McpSearchSerializer
                 'createdAt' => $schema->string()->nullable()->required(),
             ]))->required(),
             'foundIn' => $schema->array()->items($schema->string())->required()->description('Where a first call found nothing: the other kinds that do hold the keyword. One not named may not have been looked at.'),
+            'tryNext' => $schema->string()->nullable()->required()->description('Where nothing was found: what to do next.'),
             'hasMore' => $schema->boolean()->required(),
             'cursor' => $schema->string()->nullable()->required()->description('To read on, with the same kind and keyword.'),
             'searchedTo' => $schema->string()->nullable()->required()->description('A day as YYYY-MM-DD when this call stopped before the end of the site\'s posts: nothing older has been looked at yet, so few or no results here do not mean there are no more.'),

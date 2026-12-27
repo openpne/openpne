@@ -54,9 +54,9 @@ class ReadTimelinePostImagesTool extends TimelineTool
                 ->description('The post or the reply to look at, as list-timeline-posts and read-timeline-post report it in timelinePostId.'),
             'size' => $this->sizeArgument($schema),
             'number' => $schema->integer()->min(1)
-                ->description('The pictures in one slot, numbered from 1 in the order they were attached; nothing keeps a slot to one picture, and the answer tells two apart by id. Omit it for every picture, which is also the way to learn the numbers and ids.'),
+                ->description('Only the pictures with this number in the answer. Omit it for all of them.'),
             'image_id' => $schema->integer()->min(1)
-                ->description('One picture exactly, by the id the answer reports beside its number.'),
+                ->description('Only the picture with this id in the answer.'),
         ];
     }
 }

@@ -90,6 +90,7 @@ use App\Models\TimelinePost;
 use App\Support\Feature;
 use App\Support\Visibility;
 use Closure;
+use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Sanctum\Sanctum;
 use ReflectionClass;
 
@@ -150,6 +151,22 @@ class ToolDeclarationTest extends McpTestCase
 
         $this->assertLessThanOrEqual(min($page['defaultPaginationLength'], $page['maxPaginationLength']), count(OpenPneServer::TOOLS));
         $this->assertSame($page['defaultPaginationLength'], $page['maxPaginationLength']);
+    }
+
+    /**
+     * What an AI reads before its first word, in every conversation: a model on a person's own computer takes minutes over it
+     * (docs/internals/mcp.md, "How much the tools weigh"). Over it, shorten something before you raise it.
+     */
+    private const MOST_CHARACTERS_READ_FIRST = 60_000;
+
+    public function test_what_an_ai_reads_before_its_first_word_stays_short(): void
+    {
+        $tools = array_map(static fn (McpTool $tool): int => mb_strlen($tool->name().$tool->description()
+            .json_encode($tool->toArray()['inputSchema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), array_diff_key($this->tools(), array_flip(self::PROPOSING)));
+        arsort($tools);
+        $instructions = (new ReflectionClass(OpenPneServer::class))->getAttributes(Instructions::class)[0]->newInstance()->value;
+
+        $this->assertLessThanOrEqual(self::MOST_CHARACTERS_READ_FIRST, array_sum($tools) + mb_strlen($instructions), 'The longest: '.json_encode(array_slice($tools, 0, 10)));
     }
 
     /** The tools of 4.0.0-alpha.5, the last release whose tokens lack `mcp:member`, for good: a tool added since then needs that ability. */

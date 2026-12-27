@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-diaries')]
 #[Title('List diaries')]
-#[Description('The site\'s newest diaries, most recently posted first: every member\'s entries open to the membership at large, with a one-line excerpt of each. This is the feed, so friends-only and private entries are not in it — not even your own: list-member-diaries has those, and the diaries of one member or one month. To get only the diaries posted since, hand afterDiaryId back as after_diary_id: they then come in id order, which is roughly oldest first, at most '.SettledFeed::SIZE.' at a time, and you call again at once while hasNewer is true, each time with the afterDiaryId of the answer before. Start from the afterDiaryId of an answer without a position, not from the highest diaryId you saw, so a few of the diaries you saw may come again; it is null while there is nothing to start from, so ask again later. '.SettledFeed::WAIT.' An id beyond the newest answers nothing until ids reach it. Edits are not sent, and a walk never goes back below its position, so an entry there that becomes readable to you only later (its audience widened afterwards) is not sent.')]
+#[Description('The newest diaries open to all members, with a one-line excerpt of each. Diaries for friends only and private ones, your own too, and those of one member or month are in list-member-diaries. To follow what is posted from now on, hand afterDiaryId back as after_diary_id, again at once while hasNewer is true. '.SettledFeed::WAIT)]
 #[IsReadOnly]
 class ListDiariesTool extends DiaryTool
 {
@@ -75,7 +75,7 @@ class ListDiariesTool extends DiaryTool
             'before' => $schema->string()
                 ->description('The olderCursor of an earlier answer, to read the '.ListRecentDiaries::PER_PAGE.' diaries before it; omit for the newest.'),
             'after_diary_id' => $schema->integer()->min(0)
-                ->description('The afterDiaryId of your previous answer, to read the diaries posted after it; not with before.'),
+                ->description('The afterDiaryId of your previous answer, not a diaryId; not with before.'),
         ];
     }
 

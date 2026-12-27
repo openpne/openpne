@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('read-how-to')]
 #[Title('Read how a member does something on the site')]
-#[Description('How a member does on the screens of this site what no tool does: a forgotten password, mails and notifications, their photo, blocking, leaving the site, making a group and so on. It answers for this site as it is set now, with the addresses and the words on the buttons, or says that it cannot be done here and why. Call it before you tell anybody how to do something on the site, and before you say that something can or cannot be done; do not answer from what you know of other sites. Without a topic it lists the topics. Where an address has {id}, find the number with another tool where you can and give the whole address. What is in no topic you do not know: say so, and name an administrator of the site as whom to ask.')]
+#[Description('How a member does on this site\'s screens what no tool does: password, mails and notifications, their photo, blocking, leaving, making a group and so on. Call it before you tell anybody how to do something on the site or that it cannot be done; do not answer from what you know of other sites. It answers for this site as it is set now, with the addresses and the words on the buttons. Without a topic it lists the topics. Where an address has {id}, find the number with another tool and give the whole address. What is in no topic you do not know: say so, and name an administrator of the site as whom to ask.')]
 #[IsReadOnly]
 #[AsMember]
 class ReadHowToTool extends McpTool

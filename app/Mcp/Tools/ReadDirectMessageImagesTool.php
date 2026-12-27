@@ -60,9 +60,9 @@ class ReadDirectMessageImagesTool extends DirectMessageTool
                 ->description('The message to look at, as read-direct-messages reports it in id.'),
             'size' => $this->sizeArgument($schema),
             'number' => $schema->integer()->min(1)
-                ->description('The pictures in one slot, by the slot number the answer reports; nothing keeps a slot to one picture. Omit it for every picture, which is also the way to learn the numbers and ids.'),
+                ->description('Only the pictures with this number in the answer. Omit it for all of them.'),
             'image_id' => $schema->integer()->min(1)
-                ->description('One picture exactly, by the id the answer reports beside its number.'),
+                ->description('Only the picture with this id in the answer.'),
         ];
     }
 }

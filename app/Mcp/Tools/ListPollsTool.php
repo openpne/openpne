@@ -28,7 +28,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-polls')]
 #[Title('List polls')]
-#[Description('The polls you may read that still take answers, the last asked first, each with its question, its choices and their counts, which of them you chose (mine), its deadline, and who asked it where. They come from the talk, topics and events of the groups you have joined, and from diaries and the timeline, comments and replies too. unanswered=true gives only those you have not voted in, asked_by_me=true only those you made, and status=ended gives results. With group_id, one group\'s alone, joined or not, if you may read it; only its members vote there. What a poll is about often stands above it: read its place before you explain or answer it. read-poll says who chose what.')]
+#[Description('The polls you may read that still take answers, the last asked first, with their choices and counts, which you chose (mine), the deadline, and who asked it where: in the talk, topics and events of your groups, in diaries and on the timeline. status=ended gives results. What a poll is about often stands above it: read its place before you explain or answer it. read-poll says who chose what.')]
 #[IsReadOnly]
 #[AsMember]
 #[Spends(MemberBudget::Search)]
@@ -102,9 +102,9 @@ class ListPollsTool extends PollTool
         return [
             'status' => $schema->string()->enum(array_column(PollListStatus::cases(), 'value'))->default(PollListStatus::Open->value)
                 ->description('open: still taking answers. ended: by the deadline or by who asked. all: both.'),
-            'unanswered' => $schema->boolean()->default(false)->description('true to get only the polls you have not voted in. An AI account does not vote, so for one this leaves nothing out.'),
+            'unanswered' => $schema->boolean()->default(false)->description('true to get only the polls you have not voted in.'),
             'asked_by_me' => $schema->boolean()->default(false)->description('true to get only the polls you asked.'),
-            'group_id' => $schema->integer()->min(1)->description('A group whose polls to list, as list-talk-rooms or list-groups reports it in groupId; omit for every group you have joined, the diaries and the timeline.'),
+            'group_id' => $schema->integer()->min(1)->description('Only this group\'s, by its groupId, joined or not; omit for all.'),
             'before' => $schema->integer()->min(1)->description('The olderCursor of an earlier answer with the same arguments, to read on from there.'),
         ];
     }
