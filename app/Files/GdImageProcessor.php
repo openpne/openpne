@@ -48,7 +48,8 @@ final class GdImageProcessor implements ImageProcessor
         }
 
         try {
-            $image = $this->manager->decode($bytes);
+            // Not decode(), which takes bytes that end in `=` for Base64 text and refuses the picture.
+            $image = $this->manager->decodeBinary($bytes);
         } catch (Throwable $e) {
             throw new ImageProcessingException('The image could not be decoded: '.$e->getMessage(), 0, $e);
         }
