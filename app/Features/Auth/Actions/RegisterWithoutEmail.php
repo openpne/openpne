@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\Auth\Actions;
+
+use App\Actions\Fortify\CreateNewMember;
+use App\Features\Auth\Events\MemberRegistered;
+use App\Features\Auth\MemberCapacity;
+use App\Features\Auth\MemberCapacityReached;
+use App\Features\Auth\RegistrationLinkUnusable;
+use App\Features\Auth\RegistrationMode;
+use App\Features\Group\Actions\JoinDefaultGroups;
+use App\Features\PasswordHelp\PasswordHelp;
+use App\Models\InviteLink;
+use App\Models\Member;
+use App\Models\PasswordHelper;
+use App\Support\Feature;
+use App\Support\ViewerRelations;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/** Registers whoever holds an invite link that asks for no address. The link is the whole proof, so its limits are read under its lock. */
+class RegisterWithoutEmail
+{
+    public function __construct(private CreateNewMember $create, private MemberCapacity $capacity, private JoinDefaultGroups $joinDefaultGroups) {}
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{Member, string} the member and their password code, readable only here
+     *
+     * @throws ValidationException
+     * @throws MemberCapacityReached
+     * @throws RegistrationLinkUnusable
+     */
+    public function __invoke(InviteLink $opened, array $input, bool $takesHelp): array
+    {
+        $hash = $this->create->hashPassword($input);
+
+        [$member, $code] = $this->capacity->reserveMember(fn (): array => DB::transaction(function () use ($opened, $input, $takesHelp, $hash): array {
+            $link = InviteLink::whereKey($opened->getKey())->where('without_email', true)->open()->lockForUpdate()->first();
+            if ($link === null) {
+                throw new RegistrationLinkUnusable(refused: false);
+            }
+            if (! RegistrationMode::locked()->allowsMemberInvite()) {
+                throw new RegistrationLinkUnusable(refused: true);
+            }
+
+            $member = $this->create->createWithLoginId($input, $hash);
+            $member->forceFill(['inviter_id' => $link->member_id])->save();
+            $link->increment('uses');
+
+            // One person the maker chose, as with a mailed invitation; a link for several can be passed on to anyone.
+            if ($link->max_uses === 1) {
+                $this->befriend((int) $link->member_id, $member);
+                if ($link->offers_help && $takesHelp) {
+                    PasswordHelper::create(['member_id' => $member->getKey(), 'helper_id' => $link->member_id, 'accepted_at' => now(), 'created_at' => now()]);
+                }
+            }
+            ($this->joinDefaultGroups)($member);
+
+            return [$member, PasswordHelp::makeCode($member)];
+        }));
+
+        MemberRegistered::dispatch($member);
+
+        return [$member, $code];
+    }
+
+    /**
+     * Ahead of the CAPTCHA, whose solution is good for one use.
+     *
+     * @param  array<string, mixed>  $input
+     *
+     * @throws ValidationException
+     */
+    public function validate(array $input): void
+    {
+        $this->create->validateWithLoginId($input);
+    }
+
+    private function befriend(int $makerId, Member $member): void
+    {
+        if (! Feature::Friend->enabled()) {
+            return;
+        }
+        $at = now();
+        DB::table('friendships')->insert([
+            ['member_id' => $makerId, 'friend_id' => $member->getKey(), 'created_at' => $at],
+            ['member_id' => $member->getKey(), 'friend_id' => $makerId, 'created_at' => $at],
+        ]);
+        ViewerRelations::flush();
+    }
+}

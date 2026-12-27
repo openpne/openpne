@@ -408,7 +408,7 @@ class GroupTalkController extends Controller
     private static function newMessagesNotified(Member $viewer): bool
     {
         return $viewer->wantsNotification(NotificationKind::GroupTalkNewMessage, NotificationChannel::Web)
-            || ($viewer->wantsNotification(NotificationKind::GroupTalkNewMessage, NotificationChannel::Mail)
+            || ($viewer->isReachedByMail() && $viewer->wantsNotification(NotificationKind::GroupTalkNewMessage, NotificationChannel::Mail)
                 && app(MailTemplateService::class)->isEnabled(MailTemplate::GroupTalkMessageNotified));
     }
 

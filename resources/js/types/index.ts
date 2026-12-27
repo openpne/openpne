@@ -1,7 +1,9 @@
 export interface AuthUser {
     id: number;
     name: string;
-    email: string;
+    /** Null for a member who signs in with a login ID. */
+    email: string | null;
+    loginId?: string | null;
     imageUrl: string | null;
     avatarColor: string | null;
     /** Always false — an AI account has no credentials — but the shape is a member reference. */
@@ -88,6 +90,11 @@ export interface PageProps {
     auth: {
         user: AuthUser | null;
     };
+    /** About a new password being set through a helper; null for a guest and nearly always. */
+    passwordNotice?:
+        | { kind: 'asked'; id: number; helper: string | null; device: string | null; askedAt: string; usableAt: string; usable: boolean }
+        | { kind: 'held'; helper: string | null; at: string; until: string }
+        | null;
     snsLogo: SnsLogo;
     /** Dependencies already resolved server-side. Hiding here is presentation only — a switched-off
      *  unit's rows never reach the payload. */

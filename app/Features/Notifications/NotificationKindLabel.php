@@ -143,6 +143,24 @@ final class NotificationKindLabel
             : __(':name and :count others canceled their participation in :object.', $names);
     }
 
+    /** @param array<string, mixed> $data */
+    public static function accountSecurity(array $data): string
+    {
+        $device = is_string($data['device'] ?? null) ? $data['device'] : __('Unknown device');
+
+        return match ($data['reason'] ?? null) {
+            'new_login' => __('A new device (:device) logged in to your account. If it was not you, change your password.', ['device' => $device]),
+            'password_changed' => __('Your password was changed on :device.', ['device' => $device]),
+            'second_step_failed' => __('Someone entered your password on :device but did not pass the two-factor check. If it was not you, change your password.', ['device' => $device]),
+            'app_added' => __('An authenticator app was added to your account. If it was not you, change your password.'),
+            'app_removed' => __('The authenticator app was removed from your account.'),
+            'passkey_added' => __('A passkey was added to your account. If it was not you, change your password.'),
+            'passkey_removed' => __('A passkey was removed from your account.'),
+            'codes_paused' => __('Authenticator app codes are paused after too many wrong ones. If it was not you, change your password.'),
+            default => __('New notification'),
+        };
+    }
+
     public static function aiOwnerShown(string $shownFrom): string
     {
         return __('From :date, your name is shown as the owner on your AI accounts\' profiles.', ['date' => LocalizedDate::date(OwnerDisclosure::day($shownFrom))]);

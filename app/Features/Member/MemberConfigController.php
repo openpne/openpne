@@ -23,6 +23,7 @@ use App\Features\Member\Serializers\MemberRecoveryCodesSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\Serializers\NotificationSettingsSerializer;
+use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\Profile\AgeVisibility;
 use App\Features\Profile\ProfilePageVisibility;
 use App\Features\Profile\Queries\BirthdayFieldExists;
@@ -169,6 +170,8 @@ class MemberConfigController extends Controller
                     'locale' => app()->getLocale(),
                     'currentSurface' => $currentSurface,
                     'email' => $viewer->email,
+                    'loginId' => $viewer->login_id,
+                    'passwordHelp' => PasswordHelp::serves($viewer) && SurfaceResolver::modernAvailable(),
                     'emailGrant' => $category === MemberConfigCategory::Email
                         ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::EmailChange)?->id
                         : null,
@@ -232,7 +235,7 @@ class MemberConfigController extends Controller
     {
         $viewer = $this->viewer();
 
-        return Inertia::render('member/config/password', ['email' => $viewer->email, 'reauth' => ReauthMethods::of($viewer)]);
+        return Inertia::render('member/config/password', ['loginName' => $viewer->email ?? $viewer->login_id ?? '', 'reauth' => ReauthMethods::of($viewer)]);
     }
 
     public function editWithdrawal(): InertiaResponse

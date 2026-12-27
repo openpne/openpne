@@ -34,7 +34,9 @@ interface ConfigForm {
     diary?: { value: string; options: Option[] };
     // Absent unless the site policy lets each member choose their profile page's audience.
     profileVisibility?: { value: string; options: Option[] };
-    email: { value: string };
+    email: { value: string; reached: boolean; changeable: boolean };
+    loginId: string | null;
+    passwordHelp: boolean;
     passkeys: { count: number };
     // False while blocking is switched off and this member has no block to lift.
     blockList: boolean;
@@ -374,7 +376,11 @@ export default function MemberConfig() {
                 <GroupItem>
                     <DetailRow
                         title={t('Notifications')}
-                        value={t(push ? 'Choose which notifications you receive, in-app, by email, and by push.' : 'Choose which notifications you receive, in-app and by email.')}
+                        value={
+                            !form.email.reached
+                                ? t('Choose which notifications you receive.')
+                                : t(push ? 'Choose which notifications you receive, in-app, by email, and by push.' : 'Choose which notifications you receive, in-app and by email.')
+                        }
                         action={
                             <ActionLink href="/member/config/notifications" variant="outline" size="sm">
                                 {t('Edit')}
@@ -439,11 +445,13 @@ export default function MemberConfig() {
                 <GroupItem>
                     <DetailRow
                         title={t('Email address')}
-                        value={form.email.value}
+                        value={form.email.value || t('Not set up')}
                         action={
-                            <ActionLink href="/member/config/email" variant="outline" size="sm">
-                                {t('Change')}
-                            </ActionLink>
+                            form.email.changeable && (
+                                <ActionLink href="/member/config/email" variant="outline" size="sm">
+                                    {form.email.value ? t('Change') : t('Add')}
+                                </ActionLink>
+                            )
                         }
                     />
                 </GroupItem>
@@ -468,6 +476,19 @@ export default function MemberConfig() {
                         }
                     />
                 </GroupItem>
+                {form.passwordHelp && (
+                    <GroupItem>
+                        <DetailRow
+                            title={t('If you forget your password')}
+                            value={form.loginId ? t('Login ID: :id', { id: form.loginId }) : undefined}
+                            action={
+                                <ActionLink href="/member/config/password-help" variant="outline" size="sm">
+                                    {t('Manage')}
+                                </ActionLink>
+                            }
+                        />
+                    </GroupItem>
+                )}
                 <GroupItem>
                     <DetailRow
                         title={t('Authenticator app')}

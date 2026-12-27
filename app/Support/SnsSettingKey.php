@@ -27,6 +27,7 @@ enum SnsSettingKey: string
     case RegistrationMode = 'registration_mode';
 
     case CaptchaEnabled = 'captcha_enabled';
+    case RegisterWithoutEmail = 'register_without_email';
 
     case AllowWebPublicAge = 'allow_web_public_age';
 
@@ -247,7 +248,7 @@ enum SnsSettingKey: string
         return match ($this) {
             self::SnsName, self::SnsTitle, self::AdminMailAddress => SettingGroup::Base,
             self::SurfaceMode => SettingGroup::Surface,
-            self::RegistrationMode, self::CaptchaEnabled => SettingGroup::Auth,
+            self::RegistrationMode, self::CaptchaEnabled, self::RegisterWithoutEmail => SettingGroup::Auth,
             self::AllowWebPublicAge, self::ProfileVisibilityPolicy => SettingGroup::Privacy,
             self::TimelineAllowWebPublic, self::TimelinePostingEnabled, self::TimelineNewPostMailDefault,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost => SettingGroup::Timeline,
@@ -301,7 +302,7 @@ enum SnsSettingKey: string
             self::ClassicTheme => null,
             // Written by the host after an upgrade, never copied from a plugin's sns_config row.
             self::MemberCapacity, self::AiAccountCapacity => null,
-            self::RegistrationMode => null,
+            self::RegistrationMode, self::RegisterWithoutEmail => null,
             self::CaptchaEnabled => 'is_use_captcha',
             self::AllowWebPublicAge => 'is_allow_web_public_flag_age',
             self::ProfileVisibilityPolicy => 'is_allow_config_public_flag_profile_page',
@@ -452,6 +453,7 @@ enum SnsSettingKey: string
             // No cap until the host sets one.
             self::MemberCapacity, self::AiAccountCapacity => null,
             self::CaptchaEnabled => true,
+            self::RegisterWithoutEmail => false,
             // Off, matching OpenPNE 3's is_allow_web_public_flag_age default — members may not make
             // their age web-public until an admin opts in.
             self::AllowWebPublicAge => false,
@@ -519,7 +521,7 @@ enum SnsSettingKey: string
         }
 
         return match ($this) {
-            self::CaptchaEnabled, self::AllowWebPublicAge, self::TimelineAllowWebPublic,
+            self::CaptchaEnabled, self::RegisterWithoutEmail, self::AllowWebPublicAge, self::TimelineAllowWebPublic,
             self::DiaryAllowWebPublic, self::GroupTopicCommentReply, self::GroupEventCommentReply,
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
@@ -548,7 +550,7 @@ enum SnsSettingKey: string
     public function encode(mixed $value): string
     {
         return match ($this) {
-            self::CaptchaEnabled, self::AllowWebPublicAge, self::TimelineAllowWebPublic,
+            self::CaptchaEnabled, self::RegisterWithoutEmail, self::AllowWebPublicAge, self::TimelineAllowWebPublic,
             self::DiaryAllowWebPublic, self::GroupTopicCommentReply, self::GroupEventCommentReply,
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
@@ -594,7 +596,7 @@ enum SnsSettingKey: string
             // and an absent row already returned the default above.
             self::AllowWebPublicAge, self::TimelineAllowWebPublic, self::DiaryAllowWebPublic,
             // Fail closed, like the other opt-in switches: only an explicit '1' turns it on.
-            self::LinkCardEnabled, self::AiAccountsEnabled, self::FeatureUploadFileEnabled,
+            self::RegisterWithoutEmail, self::LinkCardEnabled, self::AiAccountsEnabled, self::FeatureUploadFileEnabled,
             self::GroupTopicCommentReply, self::GroupEventCommentReply => $value === '1',
             // A non-numeric stored value is corruption and reads as the shipped cap; a negative one
             // clamps to 0 rather than inverting the comparison it feeds.
@@ -636,6 +638,7 @@ enum SnsSettingKey: string
             self::AiAccountLimit => __('AI accounts per member'),
             self::RegistrationMode => __('Registration mode'),
             self::CaptchaEnabled => __('Require CAPTCHA'),
+            self::RegisterWithoutEmail => __('Let people register without an email address'),
             self::AllowWebPublicAge => __('Allow members to make their age public to the web'),
             self::ProfileVisibilityPolicy => __('Who can see a member\'s profile page'),
             self::TimelineAllowWebPublic => __('Allow members to make %activity% posts public to the web'),
@@ -712,7 +715,7 @@ enum SnsSettingKey: string
     {
         return match ($this) {
             self::SnsName, self::AdminMailAddress, self::ModernHome, self::ModernGroupList => true,
-            self::SnsTitle, self::SurfaceMode, self::RegistrationMode, self::CaptchaEnabled, self::AllowWebPublicAge, self::ProfileVisibilityPolicy,
+            self::SnsTitle, self::SurfaceMode, self::RegistrationMode, self::CaptchaEnabled, self::RegisterWithoutEmail, self::AllowWebPublicAge, self::ProfileVisibilityPolicy,
             self::TimelineAllowWebPublic, self::TimelinePostingEnabled, self::DiaryAllowWebPublic, self::DiarySearchEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::DiarySearchPeriodEnabled, self::DiarySearchPeriodDays, self::LinkCardEnabled, self::YoutubeEmbedEnabled,

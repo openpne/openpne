@@ -65,7 +65,7 @@ async function confirmWithPasskey() {
 }
 
 async function startAndType(password: string) {
-    renderWithProviders(<ConfigPassword email="me@example.com" reauth={STATE} />);
+    renderWithProviders(<ConfigPassword loginName="me@example.com" reauth={STATE} />);
     expect(screen.queryByLabelText('New password')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Change your password' }));
     expect(screen.getByText('Before you change your password, we will confirm it is you.')).toBeTruthy();

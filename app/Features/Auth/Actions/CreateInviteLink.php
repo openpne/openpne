@@ -11,12 +11,14 @@ use Illuminate\Support\Str;
 
 class CreateInviteLink
 {
-    public function __invoke(Member $maker, int $days, ?int $maxUses): InviteLink
+    public function __invoke(Member $maker, int $days, ?int $maxUses, bool $withoutEmail = false, bool $offersHelp = false): InviteLink
     {
         $link = InviteLink::create([
             'member_id' => $maker->getKey(),
             'token' => Str::random(24),
             'max_uses' => $maxUses,
+            'without_email' => $withoutEmail,
+            'offers_help' => $offersHelp,
             'expires_at' => now()->addDays($days),
             'created_at' => now(),
         ]);

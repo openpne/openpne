@@ -103,7 +103,7 @@
             @endforeach
         @endif
         {{-- Not sent: it tells a password manager which account the password belongs to. Without readonly, an address the browser calls invalid would stop the form. --}}
-        <input type="email" id="reauth_username" autocomplete="username" value="{{ $email }}" readonly hidden>
+        <input type="{{ str_contains((string) $loginName, '@') ? 'email' : 'text' }}" id="reauth_username" autocomplete="username" value="{{ $loginName }}" readonly hidden>
         <table>
             <tr data-reauth-once>
                 <th><label for="reauth_password">{{ __('Password') }}</label></th>

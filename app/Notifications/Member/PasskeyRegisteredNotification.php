@@ -4,6 +4,7 @@ namespace App\Notifications\Member;
 
 use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\RendersMailTemplate;
+use App\Notifications\Concerns\TellsOnSiteWithoutMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -15,16 +16,16 @@ class PasskeyRegisteredNotification extends Notification implements ShouldBeEncr
 {
     use Queueable;
     use RendersMailTemplate;
+    use TellsOnSiteWithoutMail;
 
     public function __construct(public readonly string $rawUndoToken, string $locale)
     {
         $this->locale($locale);
     }
 
-    /** @return list<string> */
-    public function via(object $notifiable): array
+    protected function securityEvent(): string
     {
-        return ['mail'];
+        return 'passkey_added';
     }
 
     public function toMail(object $notifiable): MailMessage

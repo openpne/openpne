@@ -119,7 +119,8 @@ class FortifyServiceProvider extends ServiceProvider
         });
         Fortify::requestPasswordResetLinkView(fn (Request $request) => AuthScreen::render(
             $request, 'password.request', 'auth.forgot-password',
-            fn () => Inertia::render('auth/forgot-password'),
+            fn () => Inertia::render('auth/forgot-password', ['loginId' => LoginFormData::for($request)['loginId']]),
+            ['loginId' => LoginFormData::for($request)['loginId']],
         ));
         Fortify::resetPasswordView(function (Request $request) {
             $props = ['email' => self::emailOf($request), 'token' => $request->route('token')];
@@ -251,6 +252,12 @@ class FortifyServiceProvider extends ServiceProvider
         ]);
 
         // The 40-char token is the real gate; this bounds blind guessing against it.
+        // Per name as well as per address: a code cannot be guessed, but a login ID can be asked for by anyone.
+        RateLimiter::for('password-help', fn (Request $request) => [
+            Limit::perMinute(10)->by('password-help|'.ThrottleAddress::of($request)),
+            Limit::perHour(20)->by('password-help-name|'.Str::lower(is_string($request->input('login')) ? $request->input('login') : '').'|'.ThrottleAddress::of($request)),
+        ]);
+
         RateLimiter::for('register-complete', fn (Request $request) => Limit::perMinute(10)->by('register-complete|'.ThrottleAddress::of($request)));
 
         // Member invitation send, keyed by the inviting (authenticated) member, not the IP: per-(member,

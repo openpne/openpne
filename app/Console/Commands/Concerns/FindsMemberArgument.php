@@ -7,7 +7,7 @@ use App\Models\Member;
 use Illuminate\Support\Str;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 
-/** For a command whose `member` argument is a member's id or email address. */
+/** For a command whose `member` argument is a member's id, email address or login ID. */
 trait FindsMemberArgument
 {
     private function memberArgument(): ?Member
@@ -16,7 +16,7 @@ trait FindsMemberArgument
 
         return ctype_digit($given)
             ? Member::find((int) $given)
-            : Member::where('email', Str::lower($given))->first();
+            : Member::where(str_contains($given, '@') ? 'email' : 'login_id', Str::lower($given))->first();
     }
 
     private function shownMemberArgument(): string

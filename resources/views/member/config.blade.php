@@ -382,13 +382,18 @@
             @break
 
         @case(MemberConfigCategory::Password)
+            @if ($passwordHelp)
+                <x-classic.parts id="member_config_password_help" name="box" :title="__('If you forget your password')">
+                    <div class="body"><p><a href="{{ route('member.config.password-help') }}">{{ __('If you forget your password') }}</a></p></div>
+                </x-classic.parts>
+            @endif
             <x-classic.parts id="passwordForm" name="form" :title="__('Password')">
                 @if ($passwordGrant !== null)
                     <form method="POST" action="{{ route('member.config.password') }}">
                         @csrf
                         <input type="hidden" name="reauth_grant" value="{{ $passwordGrant }}">
                         {{-- Not sent: it tells a password manager which saved account the new password updates. Without readonly, an address the browser calls invalid would stop the form. --}}
-                        <input type="email" id="password_change_username" autocomplete="username" value="{{ $email }}" readonly hidden>
+                        <input type="{{ $email === null ? 'text' : 'email' }}" id="password_change_username" autocomplete="username" value="{{ $email ?? $loginId }}" readonly hidden>
                         <table>
                             <tr>
                                 <th><label for="password">{{ __('New password') }}</label></th>
@@ -597,17 +602,17 @@
                         <table>
                             <tr>
                                 <th>{{ __('Current email address') }}</th>
-                                <td>{{ $email }}</td>
+                                <td>{{ $email ?? __('Not set up') }}</td>
                             </tr>
                             <tr>
-                                <th><label for="new_email">{{ __('New email address') }}</label></th>
+                                <th><label for="new_email">{{ $email === null ? __('Email address') : __('New email address') }}</label></th>
                                 <td>
                                     <input type="email" id="new_email" name="new_email" value="{{ old('new_email') }}" autocomplete="email" autofocus>
                                     @error('new_email')<p class="error">{{ $message }}</p>@enderror
                                 </td>
                             </tr>
                         </table>
-                        <p>{{ __('A confirmation link will be sent to the new address. The change takes effect once you open it.') }}</p>
+                        <p>{{ $email === null ? __('A confirmation link will be sent to this address. It is added once you open the link.') : __('A confirmation link will be sent to the new address. The change takes effect once you open it.') }}</p>
                         <div class="operation">
                             <ul class="moreInfo button">
                                 <li><input type="submit" class="input_submit" value="{{ __('Send a confirmation email') }}"></li>
@@ -618,13 +623,13 @@
                     <table>
                         <tr>
                             <th>{{ __('Current email address') }}</th>
-                            <td>{{ $email }}</td>
+                            <td>{{ $email ?? __('Not set up') }}</td>
                         </tr>
                     </table>
                     <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'email-change']) }}">
                         <div class="operation">
                             <ul class="moreInfo button">
-                                <li><input type="submit" class="input_submit" value="{{ __('Change your email address') }}"></li>
+                                <li><input type="submit" class="input_submit" value="{{ $email === null ? __('Add an email address') : __('Change your email address') }}"></li>
                             </ul>
                         </div>
                     </form>

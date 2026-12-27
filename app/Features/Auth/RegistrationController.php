@@ -82,8 +82,13 @@ class RegistrationController extends Controller
             return redirect()->route('home')->with('status', __('You are already a member. Send this link to the person you want to invite.'));
         }
 
-        if ($this->openInviteLink($token) === null) {
+        $link = $this->openInviteLink($token);
+        if ($link === null) {
             return $this->expired();
+        }
+
+        if ($link->without_email) {
+            return $this->capacity->isFullForCompletion() ? $this->paused($request) : JoinWithoutEmailController::form($link, $captcha);
         }
 
         return $this->emailForm($request, $trap, $captcha, route('invite_link.request', ['token' => $token]));
@@ -93,7 +98,7 @@ class RegistrationController extends Controller
     public function inviteRequest(RegisterEmailRequest $request, string $token, IssueRegistrationToken $issue, SpamTrap $trap): RedirectResponse
     {
         $link = $this->openInviteLink($token);
-        if ($link === null) {
+        if ($link === null || $link->without_email) {
             return $this->expired();
         }
 
@@ -115,7 +120,7 @@ class RegistrationController extends Controller
 
     private function openInviteLink(string $token): ?InviteLink
     {
-        return InviteLink::open()->where('token', $token)->with('member')->first();
+        return InviteLink::open()->where('token', $token)->with('member')->first(); // a mode closed to members' invitations stops both kinds at their ends
     }
 
     /**

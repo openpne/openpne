@@ -13,6 +13,7 @@ use App\Notifications\HeldAddress;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Rules\NewEmailAddress;
+use App\Rules\NewLoginId;
 use App\Support\Autoplay;
 use App\Support\AvatarColor;
 use App\Support\ClassicAdminBar;
@@ -21,6 +22,7 @@ use App\Support\FirstStepsCard;
 use App\Support\PreferenceKey;
 use App\Support\PushDelivery;
 use App\Support\RowActionsHint;
+use App\Support\SiteMail;
 use App\Support\Surface;
 use App\Support\ViewerRelations;
 use App\Support\Visibility;
@@ -70,6 +72,9 @@ class Member extends Authenticatable implements PasskeyUser
             if ($member->isDirty('email') && $member->email !== null && ! NewEmailAddress::accepts((string) $member->email)) {
                 throw new InvalidArgumentException('members.email only takes an address NewEmailAddress accepts.');
             }
+            if ($member->isDirty('login_id') && $member->login_id !== null && ! NewLoginId::accepts((string) $member->login_id)) {
+                throw new InvalidArgumentException('members.login_id only takes an ID NewLoginId accepts.');
+            }
         });
     }
 
@@ -105,7 +110,7 @@ class Member extends Authenticatable implements PasskeyUser
 
     public function getPasskeyUsername(): string
     {
-        return $this->email ?? $this->name;
+        return $this->email ?? $this->login_id ?? $this->name;
     }
 
     public function getPasskeyDisplayName(): string
@@ -192,6 +197,12 @@ class Member extends Authenticatable implements PasskeyUser
             'proposes_settings_since' => 'datetime',
             'inviter_id' => 'integer',
         ];
+    }
+
+    /** False for a member registered without an address, and for every member of a site that sends no mail. */
+    public function isReachedByMail(): bool
+    {
+        return $this->email !== null && SiteMail::enabled();
     }
 
     public function routeNotificationForMail(?Notification $notification = null): ?string

@@ -29,6 +29,15 @@ use App\Notifications\GroupTopic\TopicCommentBroadcastNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
 use App\Notifications\GroupTopic\TopicPostedNotification;
 use App\Notifications\GroupTopic\TopicReactedNotification;
+use App\Notifications\Member\MfaCodesPausedNotification;
+use App\Notifications\Member\MfaDisabledNotification;
+use App\Notifications\Member\MfaEnabledNotification;
+use App\Notifications\Member\MfaLoginCodesPausedNotification;
+use App\Notifications\Member\NewBrowserLoginNotification;
+use App\Notifications\Member\PasskeyRegisteredNotification;
+use App\Notifications\Member\PasskeyRemovedNotification;
+use App\Notifications\Member\PasswordChangedNotification;
+use App\Notifications\Member\SecondStepFailedNotification;
 use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Notifications\Timeline\TimelineMentionedNotification;
 use App\Notifications\Timeline\TimelinePostedNotification;
@@ -67,6 +76,7 @@ final class NotificationTarget
             'timeline_mentioned', 'timeline_posted', 'timeline_replied' => self::at(NotificationTargetType::TimelinePost, $data['post_id'] ?? null),
             ReactionReceivedNotification::KIND => self::reacted($data),
             OwnerDisclosure::NOTIFICATION => self::aiAccounts(),
+            'account_security' => new self(NotificationTargetType::Settings, 0),
             default => null,
         };
     }
@@ -158,6 +168,7 @@ final class NotificationTarget
             NotificationTargetType::TalkRoom => [GroupTalkMessagePostedNotification::class],
             NotificationTargetType::TimelinePost => [TimelineMentionedNotification::class, TimelinePostedNotification::class, TimelineReactedNotification::class, TimelineRepliedNotification::class],
             NotificationTargetType::AiAccounts => [OwnerDisclosure::NOTIFICATION],
+            NotificationTargetType::Settings => [MfaCodesPausedNotification::class, MfaDisabledNotification::class, MfaEnabledNotification::class, MfaLoginCodesPausedNotification::class, NewBrowserLoginNotification::class, PasskeyRegisteredNotification::class, PasskeyRemovedNotification::class, PasswordChangedNotification::class, SecondStepFailedNotification::class],
         };
     }
 

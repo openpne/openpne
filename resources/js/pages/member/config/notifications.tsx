@@ -288,7 +288,7 @@ export default function NotificationSettings() {
                             {broad && narrow && (
                                 <div className="space-y-4">
                                     <p aria-hidden className="text-sm text-foreground">{newPosts}</p>
-                                    {CHANNELS.map((channel) => {
+                                    {CHANNELS.filter((channel) => broad.channels.includes(channel)).map((channel) => {
                                         const state: TriState = broad[channel] ? 'all' : narrow[channel] ? 'friends' : 'off';
                                         const options: { value: TriState; label: string }[] = [
                                             { value: 'all', label: t('All members') },

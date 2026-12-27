@@ -7,6 +7,7 @@ use App\Admin\Look\LookScreen;
 use App\Auth\MemberSessions;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
+use App\Features\PasswordHelp\PasswordNotice;
 use App\Files\GeneratedIcon;
 use App\Files\ImageUploadPolicy;
 use App\Models\Member;
@@ -118,6 +119,7 @@ class HandleInertiaRequests extends Middleware
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
+                    'loginId' => $user->login_id,
                     'imageUrl' => $user->avatar?->file?->thumbnailUrl(120, 120, square: true),
                     'avatarColor' => $user->avatar_color?->hex(),
                     // Always false in practice — an AI account cannot sign in — but the shape is a
@@ -128,6 +130,7 @@ class HandleInertiaRequests extends Middleware
                     'canAccessAdmin' => $user->canAccessAdmin(),
                 ] : null,
             ],
+            'passwordNotice' => fn () => $user ? PasswordNotice::for($user) : null,
             // A guest gets a constant all-false map in the same shape, so this prop discloses no toggle
             // state and the client type stays non-nullable.
             'enabledFeatures' => fn () => $user

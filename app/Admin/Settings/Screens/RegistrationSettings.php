@@ -40,6 +40,8 @@ final class RegistrationSettings extends SettingsScreen
                 ]),
                 SettingField::toggle(SnsSettingKey::CaptchaEnabled)
                     ->help(__('Puts a bot challenge on the registration form, and on login after repeated failures.')),
+                SettingField::toggle(SnsSettingKey::RegisterWithoutEmail)
+                    ->help(__('Members can make an invite link that registers a person without an email address, with a login ID. Such a person gets a new password with a code they keep, or through a member they choose.')),
             ),
         ];
     }

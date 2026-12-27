@@ -154,7 +154,7 @@ class SettingsScreensTest extends TestCase
         DB::table('sns_settings')->delete();
         app(SnsSettingService::class)->clearCache();
 
-        $this->assertSame(['registration_mode' => 'invite', 'captcha_enabled' => true], $this->values('registration-settings'));
+        $this->assertSame(['registration_mode' => 'invite', 'captcha_enabled' => true, 'register_without_email' => false], $this->values('registration-settings'));
         $this->assertSame(['allow_web_public_age' => false, 'profile_visibility_policy' => 'members'], $this->values('member-privacy-settings'));
         $this->assertFalse($this->values('timeline-settings')['timeline_allow_web_public']);
         $this->assertFalse($this->values('link-card-settings')['link_card_enabled']);

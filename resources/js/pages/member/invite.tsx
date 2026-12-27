@@ -1,6 +1,6 @@
 import { Head, useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
-import { InviteLinkForm, InviteLinkItem, type InviteLink } from '@/components/invite-links';
+import { DirectLinkForm, InviteLinkForm, InviteLinkItem, type InviteLink } from '@/components/invite-links';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -12,9 +12,9 @@ import { useT } from '@/lib/i18n';
 import { returnFocus } from '@/lib/return-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
-type Props = { paused: boolean; dayOptions: number[]; maxUsesOptions: (number | null)[]; links: InviteLink[] };
+type Props = { paused: boolean; dayOptions: number[]; maxUsesOptions: (number | null)[]; links: InviteLink[]; mail: boolean; withoutEmail: { dayOptions: number[]; maxUsesOptions: number[] } | null };
 
-export default function MemberInvite({ paused, dayOptions, maxUsesOptions, links }: Props) {
+export default function MemberInvite({ paused, dayOptions, maxUsesOptions, links, mail, withoutEmail }: Props) {
     const t = useT();
     // Flashed after a send: "invitation sent" or "already has an account".
     const { data, setData, post, processing, errors, isDirty } = useForm<Record<string, string>>({
@@ -37,9 +37,18 @@ export default function MemberInvite({ paused, dayOptions, maxUsesOptions, links
     }
 
     const title = t('Invite a new member');
-    const linkList = links.length > 0 && (
+    const linkList = links.some((link) => !link.withoutEmail) && (
         <ul className="space-y-5">
-            {links.map((link) => (
+            {links.filter((link) => !link.withoutEmail).map((link) => (
+                <InviteLinkItem key={link.id} link={link} />
+            ))}
+        </ul>
+    );
+
+    const registering = links.filter((link) => link.withoutEmail);
+    const registeringList = registering.length > 0 && (
+        <ul className="space-y-5">
+            {registering.map((link) => (
                 <InviteLinkItem key={link.id} link={link} />
             ))}
         </ul>
@@ -63,13 +72,25 @@ export default function MemberInvite({ paused, dayOptions, maxUsesOptions, links
             <Head title={title} />
             <Heading variant="page">{title}</Heading>
 
-            <Panel title={t('Invite link')} bodyClassName="space-y-5">
+            {withoutEmail && (
+                <Panel title={mail ? t('Invite someone without an email address') : t('Invite link')} bodyClassName="space-y-5">
+                    <p className="text-sm text-muted-foreground">
+                        {mail
+                            ? t('Opening the link registers them at once with a login ID and a password, so give it only to that person.')
+                            : t('Opening the link registers a person at once with a login ID and a password, so give it only to those you invite.')}
+                    </p>
+                    {registeringList}
+                    <DirectLinkForm {...withoutEmail} />
+                </Panel>
+            )}
+
+            {mail && <Panel title={t('Invite link')} bodyClassName="space-y-5">
                 <p className="text-sm text-muted-foreground">{t('Anyone who has the link can register until it expires or you stop it.')}</p>
                 {linkList}
                 <InviteLinkForm dayOptions={dayOptions} maxUsesOptions={maxUsesOptions} />
-            </Panel>
+            </Panel>}
 
-            <Panel title={t('Invite by email')}>
+            {mail && <Panel title={t('Invite by email')}>
                 <form onSubmit={submit} className="space-y-4">
                     <Field label={t('Email')} htmlFor="email" error={errors.email}>
                         <Input
@@ -97,7 +118,7 @@ export default function MemberInvite({ paused, dayOptions, maxUsesOptions, links
                         {t('Send invitation')}
                     </Button>
                 </form>
-            </Panel>
+            </Panel>}
         </>
     );
 }

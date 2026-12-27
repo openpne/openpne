@@ -6,6 +6,7 @@ use App\Auth\AdminEntry;
 use App\Auth\PassportKeys;
 use App\Features\Member\Actions\EnableMemberMfa;
 use App\Features\Member\MemberConfigCategory;
+use App\Features\PasswordHelp\PasswordHelp;
 use App\Models\Member;
 use App\Models\Vendor\Passkey;
 use App\Support\Feature;
@@ -25,6 +26,8 @@ enum ReauthPurpose: string
     case PasswordChange = 'password-change';
     case EmailChange = 'email-change';
     case Withdrawal = 'withdrawal';
+    case PasswordHelpSetup = 'password-help-setup';
+    case PasswordHelpGive = 'password-help-give';
     case AiAccountDelete = 'ai-account-delete';
     case AiToken = 'ai-token';
     case OAuthConsent = 'oauth-consent';
@@ -44,7 +47,7 @@ enum ReauthPurpose: string
     {
         return match ($this) {
             self::EmailChange, self::PasswordChange, self::MfaSetup => 600,
-            self::Withdrawal, self::AiToken, self::OAuthConsent => 300,
+            self::Withdrawal, self::AiToken, self::OAuthConsent, self::PasswordHelpSetup, self::PasswordHelpGive => 300,
             self::PasskeyAdd => 120,
             default => null,
         };
@@ -73,7 +76,15 @@ enum ReauthPurpose: string
      */
     public function admits(Member $member, ?string $subject): bool
     {
+        // docs: nobody adds a way in, or takes one away, while a helper's reset can still be undone.
+        if (in_array($this, [self::EmailChange, self::MfaSetup, self::PasskeyAdd, self::PasskeyRemove, self::MfaDisable, self::MfaRecoveryCodes, self::Withdrawal, self::PasswordHelpSetup], true)
+            && PasswordHelp::serves($member) && PasswordHelp::hold($member) !== null) {
+            return false;
+        }
+
         return match ($this) {
+            self::PasswordHelpSetup => $subject === null && PasswordHelp::serves($member),
+            self::PasswordHelpGive => $subject === null,
             self::EmailChange, self::PasswordChange => $subject === null,
             self::MfaDisable => $subject === null && $member->hasEnabledTwoFactorAuthentication(),
             self::MfaRecoveryCodes => $subject === null && $member->holdsSecondFactor(),
@@ -126,6 +137,7 @@ enum ReauthPurpose: string
     public function modernUrl(?string $subject = null): string
     {
         return match ($this) {
+            self::PasswordHelpSetup, self::PasswordHelpGive => route('member.config.password-help'),
             self::EmailChange => route('member.config.email.edit'),
             self::PasswordChange => route('member.config.password.edit'),
             self::Withdrawal => route('member.config.withdrawal.edit'),

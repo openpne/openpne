@@ -164,6 +164,9 @@ return [
     |
     */
 
+    // False on a site whose host has no way to send mail: nothing is mailed, and members register and recover without it.
+    'mail_enabled' => (bool) env('OPENPNE_MAIL_ENABLED', true),
+
     'registration' => [
         // Who may create an account is the admin `registration_mode` setting (App\Support\SnsSettingKey),
         // not env: 'invite' (the fail-closed default) and 'closed' both 404 the open /register entry;

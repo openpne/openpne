@@ -10,10 +10,12 @@ use App\Http\Middleware\SetLocale;
 use App\Models\Member;
 use App\Models\Profile;
 use App\Rules\NewEmailAddress;
+use App\Rules\NewLoginId;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
@@ -49,11 +51,60 @@ class CreateNewMember implements CreatesNewUsers
      */
     public function create(array $input, ?string $passwordHash = null): Member
     {
-        $profiles = $this->registrationProfiles();
+        return $this->store($input, $passwordHash, 'email', [...NewEmailAddress::rules(), Rule::unique(Member::class)]);
+    }
+
+    /**
+     * For someone who registers without an address.
+     *
+     * @param  array<string, mixed>  $input
+     *
+     * @throws ValidationException
+     */
+    public function createWithLoginId(array $input, ?string $passwordHash = null): Member
+    {
+        return $this->store(self::lowerLoginId($input), $passwordHash, 'login_id', self::loginIdRules());
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     *
+     * @throws ValidationException
+     */
+    public function validateWithLoginId(array $input): void
+    {
+        $this->validated(self::lowerLoginId($input), $this->registrationProfiles(), 'login_id', self::loginIdRules());
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private static function lowerLoginId(array $input): array
+    {
+        return ['login_id' => is_string($input['login_id'] ?? null) ? Str::lower(Str::trim($input['login_id'])) : null] + $input;
+    }
+
+    /** @return list<mixed> */
+    private static function loginIdRules(): array
+    {
+        return [...NewLoginId::rules(), Rule::unique(Member::class)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @param  Collection<int, Profile>  $profiles
+     * @param  list<mixed>  $signInRules
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    private function validated(array $input, Collection $profiles, string $signIn, array $signInRules): array
+    {
 
         $rules = [
             'name' => MemberNameRules::rules(),
-            'email' => [...NewEmailAddress::rules(), Rule::unique(Member::class)],
+            $signIn => $signInRules,
             'password' => $this->passwordRules(),
         ];
         $attributes = MemberNameRules::nicknameAttribute();
@@ -63,14 +114,28 @@ class CreateNewMember implements CreatesNewUsers
             $attributes += $this->fieldRules->attributes($profile);
         }
 
-        $validated = Validator::make($input, $rules, [], $attributes)->validate();
+        $messages = ['login_id.regex' => __('Use 3 to 32 lowercase letters, digits, and . _ -, beginning with a letter.'), 'login_id.unique' => __('This login ID is already in use.')];
 
-        return DB::transaction(function () use ($validated, $profiles, $passwordHash): Member {
-            $member = Member::create([
+        return Validator::make($input, $rules, $messages, $attributes + ['login_id' => __('Login ID')])->validate();
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @param  'email'|'login_id'  $signIn
+     * @param  list<mixed>  $signInRules
+     */
+    private function store(array $input, ?string $passwordHash, string $signIn, array $signInRules): Member
+    {
+        $profiles = $this->registrationProfiles();
+        $validated = $this->validated($input, $profiles, $signIn, $signInRules);
+
+        return DB::transaction(function () use ($validated, $profiles, $passwordHash, $signIn): Member {
+            $member = (new Member)->forceFill([
                 'name' => $validated['name'],
-                'email' => $validated['email'],
+                $signIn => $validated[$signIn],
                 'password' => $passwordHash ?? Hash::make($validated['password']),
             ]);
+            $member->save();
 
             // The session key is the guest's explicit choice written by POST /locale, promoted with
             // forceFill because locale is deliberately not mass-assignable.

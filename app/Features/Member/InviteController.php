@@ -13,6 +13,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\CreateInviteLinkRequest;
 use App\Http\Requests\Member\InviteRequest;
 use App\Models\InviteLink;
+use App\Support\QrImage;
+use App\Support\SiteMail;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,11 +44,16 @@ class InviteController extends Controller
             'paused' => $paused,
             'dayOptions' => InviteLink::DAYS,
             'maxUsesOptions' => InviteLink::MAX_USES,
+            'mail' => SiteMail::enabled(),
+            'withoutEmail' => SiteMail::optionalForMembers() ? ['dayOptions' => InviteLink::DAYS_WITHOUT_EMAIL, 'maxUsesOptions' => InviteLink::MAX_USES_WITHOUT_EMAIL] : null,
             'links' => $links->map(static fn (InviteLink $link): array => [
                 'id' => $link->id,
                 'url' => $link->url(),
                 'uses' => $link->uses,
                 'maxUses' => $link->max_uses,
+                'withoutEmail' => $link->without_email,
+                'offersHelp' => $link->offers_help,
+                'qr' => $link->without_email ? QrImage::dataUri($link->url()) : null,
                 'expiresAt' => $link->expires_at->toIso8601String(),
             ])->all(),
         ]);
@@ -75,7 +82,7 @@ class InviteController extends Controller
     public function createLink(CreateInviteLinkRequest $request, CreateInviteLink $create): RedirectResponse
     {
         if (! $this->capacity->isFull()) {
-            $create($this->viewer(), $request->days(), $request->maxUses());
+            $create($this->viewer(), $request->days(), $request->maxUses(), $request->withoutEmail(), $request->offersHelp());
         }
 
         return redirect()->route('member.invite');

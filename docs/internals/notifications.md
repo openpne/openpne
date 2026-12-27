@@ -205,6 +205,11 @@ One row has no notification class: `ai_owner_shown`, which a migration writes to
 an AI account ([member-profile.md](member-profile.md#the-owner-of-an-ai-account)). It is no catalog
 kind and belongs to no feature unit, so nothing turns it off, and it is never mailed or pushed.
 
+A mail about the security of an account (a login from a new browser, a changed password, an added or
+removed second factor) becomes a feed row of the kind `account_security` for a member no mail reaches
+([`TellsOnSiteWithoutMail`](../../app/Notifications/Concerns/TellsOnSiteWithoutMail.php)). It carries no
+link that takes the change back, since whoever is signed in reads it.
+
 A notification belonging to a feature unit an administrator switched off is dropped by its
 `shouldSend()`, not here — `via()` runs too early for a queued notification to see the change. That
 gate is orthogonal to everything above: template and opt-out channel dropping is unchanged, and the

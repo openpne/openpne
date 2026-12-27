@@ -94,9 +94,11 @@ final class WebPushNudge extends Notification implements ShouldQueue
 
     private function label(?string $kind, ?string $reason, ?string $actorName, ?string $groupName): string
     {
-        return $kind === EventParticipationNotification::KIND
-            ? NotificationKindLabel::eventParticipation(EventParticipationNews::fromRow($this->data), $actorName, $groupName)
-            : NotificationKindLabel::for($kind, $reason, $actorName, $groupName);
+        return match ($kind) {
+            EventParticipationNotification::KIND => NotificationKindLabel::eventParticipation(EventParticipationNews::fromRow($this->data), $actorName, $groupName),
+            'account_security' => NotificationKindLabel::accountSecurity($this->data),
+            default => NotificationKindLabel::for($kind, $reason, $actorName, $groupName),
+        };
     }
 
     private static function shortened(?string $name): ?string
