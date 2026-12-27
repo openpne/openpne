@@ -7,7 +7,6 @@ namespace App\Features\Reactions\Notifications;
 use App\Features\Block\BlockLookup;
 use App\Models\Member;
 use App\Models\Reaction;
-use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\FeatureNotificationMap;
 use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Notifications\Settings\NotificationChannel;
@@ -31,13 +30,8 @@ final class ReactionNotificationChannel
                 return;
             }
 
-            // A locking read, so a mark-read committed after this transaction's snapshot is seen.
-            $current = DatabaseNotification::query()
-                ->where('notifiable_type', $recipient->getMorphClass())
-                ->where('notifiable_id', $recipient->getKey())
-                ->where('aggregate_key', $notification->aggregateKey())
-                ->lockForUpdate()
-                ->first();
+            // Not a locking read: one that finds nothing holds the gap that other recipients' rows go into.
+            $current = $recipient->notifications()->where('aggregate_key', $notification->aggregateKey())->first();
 
             if ($current !== null && (int) ($current->data['reaction_id'] ?? 0) >= $notification->reactionId) {
                 return;

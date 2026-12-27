@@ -36,7 +36,8 @@ one of the colors of [`ReactionColor`](../../app/Features/Reactions/ReactionColo
   switched off first, and the row goes after what was given, so a deletion that breaks off can be asked
   for again; `AddReaction` refuses a token whose row is gone, and a second sweep takes what came before
   that. Deleting its file, as the Files list can, goes the same way through the file's observer. An open
-  talk room draws the chip until it is reloaded. An emoji's row cannot be deleted.
+  talk room draws the chip until it is reloaded. An emoji's row cannot be
+  deleted: `DeleteSiteReaction` does nothing with one, without an error.
 - **A picture is a public File**, since a web-public diary shows its chips to guests, and is drawn from
   its 120-pixel variant, which is still for an animated upload.
 
@@ -104,9 +105,10 @@ when a dialog is opened or a chip's tip has stayed open a moment. That read
 ([`Reactors`](../../app/Features/Reactions/Queries/Reactors.php)) carries an exact count and a capped
 list of names, the viewer's friends first so the cap keeps them; past the cap the dialog has the
 number and no more, since the list is read by a person. The one read with the page is a Classic
-row's line of up to five friends who reacted
+row's line of up to five friends who reacted, the latest first
 ([`FriendReactors`](../../app/Features/Reactions/Queries/FriendReactors.php)), one grouped query per
-content type over the same rows as the chips. The names are offered only to a reader the reactor route admits.
+content type over the same rows as the chips. An AI account gets no such line, nor does anyone while the
+friend unit is off; `Reactors` then puts nobody first. The names are offered only to a reader the reactor route admits.
 
 ## The row
 
