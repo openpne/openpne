@@ -11,6 +11,7 @@ use App\Models\GroupEventSlot;
 use App\Models\GroupEventWait;
 use App\Models\Member;
 use App\Support\Feature;
+use App\Support\ReadOnlySite;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -137,13 +138,41 @@ final class EventWaitingList
         }
 
         // Again after a member withdrew under it: their row is off the list then.
-        $given = rescue(fn (): array => retry(3, fn (): array => DB::transaction(fn (): array => $this->give($eventId), attempts: 3)), []);
+        $given = rescue(fn (): array => ReadOnlySite::skip(fn (): array => retry(3, fn (): array => DB::transaction(fn (): array => $this->give($eventId), attempts: 3)), []), []);
         foreach ($given as $change) {
             // On the sync queue a mail server that is down throws from here: the others are told all the same.
             rescue(fn () => event($change));
         }
 
         return array_map(static fn (EventParticipationChanged $change): int => (int) $change->member->getKey(), $given);
+    }
+
+    /**
+     * fill() where a place is free and somebody waits, for the page that would show both. A process that ended between a
+     * change and its fill() leaves that, and so does somebody in turn who left the group and is back.
+     */
+    public function fillLeftFree(GroupEvent $event): bool
+    {
+        if ($event->isClosed() || $event->isExpired()
+            // An edit under way gives the places itself, and leaves out those who got one when it tells what it changed.
+            || $event->updated_at?->gt(now()->subMinute())
+            || GroupEventWait::query()->where('group_event_id', $event->getKey())->doesntExist()) {
+            return false;
+        }
+
+        $leftFree = $event->slots->isEmpty()
+            ? ($event->capacity === null || $event->participantCount() < $event->capacity) && self::of($event)->exists()
+            : self::freeSlotWaitedFor($event);
+
+        return $leftFree && $this->fill((int) $event->getKey()) !== [];
+    }
+
+    private static function freeSlotWaitedFor(GroupEvent $event): bool
+    {
+        $waiting = self::countsBySlot($event);
+
+        return $waiting !== [] && array_any(EventSlots::overview($event), static fn (array $slot): bool => isset($waiting[$slot['id']])
+            && ($slot['capacity'] === null || $slot['participantCount'] < $slot['capacity']));
     }
 
     /** @return list<EventParticipationChanged> */

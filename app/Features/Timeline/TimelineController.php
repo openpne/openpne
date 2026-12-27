@@ -65,7 +65,7 @@ class TimelineController extends Controller
         }
         $viewer = $this->viewer();
         $before = StreamRequest::before($request);
-        $page = $query($viewer, $before);
+        $page = $query($viewer, $before, StreamRequest::rows($request, RowsPage::DEFAULT));
         $pollUrl = $this->pollUrl($page, $before, 'timeline.index.rows');
 
         return $this->feed($request, 'all', $page, $before, $pollUrl, $pollUrl, $recentReplies, $reactions, $rowReactions);
@@ -83,7 +83,7 @@ class TimelineController extends Controller
         $viewer = $this->viewer();
         $before = StreamRequest::before($request);
         $floor = FriendFeed::pollFloor();
-        $page = $query($viewer, $before);
+        $page = $query($viewer, $before, StreamRequest::rows($request, RowsPage::DEFAULT));
         $classicPollUrl = $before === null ? route('timeline.friend.rows', ['after' => (string) FriendFeed::pollStart($page, RowsPage::DEFAULT, $floor)]) : null;
 
         return $this->feed($request, 'friends', $page, $before, $classicPollUrl, $this->pollUrl($page, $before, 'timeline.friend.rows'), $recentReplies, $reactions, $rowReactions);
@@ -128,7 +128,7 @@ class TimelineController extends Controller
             return $redirect;
         }
         $before = StreamRequest::before($request);
-        $page = $query($viewer, $owner, $before);
+        $page = $query($viewer, $owner, $before, StreamRequest::rows($request, RowsPage::DEFAULT));
 
         return $this->respondWith($request, 'timeline', [
             SurfaceResolver::CLASSIC => fn () => view('timeline.member', [
@@ -169,7 +169,7 @@ class TimelineController extends Controller
         $viewer = $this->viewer();
         $normalized = HashtagParser::normalize($tag);
         $before = StreamRequest::before($request);
-        $page = $query($viewer, $tag, $before);
+        $page = $query($viewer, $tag, $before, StreamRequest::rows($request, RowsPage::DEFAULT));
 
         return $this->respondWith($request, 'timeline', [
             SurfaceResolver::CLASSIC => fn () => view('timeline.tag', [

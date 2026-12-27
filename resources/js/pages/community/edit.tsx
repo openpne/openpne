@@ -15,6 +15,7 @@ import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
@@ -73,7 +74,7 @@ export default function CommunityEdit() {
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        form.post(isEdit ? `/groups/edit?id=${group.id}` : '/groups/edit', { forceFormData: true });
+        form.post(isEdit ? `/groups/edit?id=${group.id}` : '/groups/edit', { ...(isEdit ? {} : spent()), forceFormData: true });
     };
 
     const destroy = async () => {

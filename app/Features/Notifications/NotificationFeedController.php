@@ -38,7 +38,7 @@ class NotificationFeedController extends Controller
         }
         $viewer = $this->viewer();
         $before = StreamRequest::before($request);
-        $page = StreamQuery::older(VisibleNotifications::apply($viewer->notifications()), $before, self::PAGE);
+        $page = StreamQuery::older(VisibleNotifications::apply($viewer->notifications()), $before, StreamRequest::rows($request, self::PAGE));
         $older = $page->olderCursor();
 
         return $this->respondWith($request, 'notifications', [

@@ -42,13 +42,13 @@ class GeneratedIcon
     }
 
     /**
-     * What an administrator's browser draws the raster from (resources/js/admin/draw-icon-raster.ts), or null once it is there.
+     * What an administrator's browser draws the raster from (resources/js/admin/draw-icon-raster.ts), or null once it is there whole.
      *
      * @return array{version: string, color: string, sizes: list<int>, tab: string, tile: string, url: string}|null
      */
     public function wantedRaster(): ?array
     {
-        return $this->hasRaster() ? null : [
+        return $this->hasRaster() && ! $this->raster->lost($this->version()) ? null : [
             'version' => $this->version(),
             'color' => $this->color(),
             'sizes' => GeneratedIconRaster::SIZES,

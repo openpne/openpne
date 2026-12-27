@@ -144,7 +144,7 @@ A page holding writing that is not saved asks before it is left. The form calls
 sign-out, back and forward, and the document's own unload, where the browser asks in its own words.
 A form where a member writes text of their own calls it: the compose sheets, the comment and reply
 boxes, the composers of talk and direct messages, the profile, an AI account's profile, a group's
-settings, an invitation, the friend request page and a group's calendar. A settings form of choices alone does not.
+settings, an invitation, the friend request page, the note sent with a request and a group's calendar. A settings form of choices alone does not.
 
 - A new form counts what was written, not a picker moved. Choosing the input method is a saved
   preference, so on a blank page it is nothing to lose.
@@ -173,6 +173,13 @@ profile, a group, an invitation and a friend request do.
   put it away. When the entry was changed in between, it says that as well.
 - A form whose text is read once, at mount, as the body editor's is, takes `replaced` as its key.
 - Classic keeps nothing.
+
+## Back after a write
+
+A write that ends the page it is sent from, a post made in a form of its own or a post deleted from its page, is sent
+with [`spent()`](../../resources/js/lib/spent-page.ts): what the site answers with takes that page's place in the
+history. Otherwise Back shows the empty form again, or the deleted post with "Not found" over it. An edit is not one,
+as its form can be read again. Nor is a deletion from a list.
 
 ## The installed app
 

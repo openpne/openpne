@@ -95,6 +95,72 @@ test('an empty conversation asks for the newest page instead of a position', asy
     expect(result.current.hasOlder).toBe(true);
 });
 
+test('a poll slower than the interval is not cut off: the next one waits, then goes beside it', async () => {
+    vi.useFakeTimers();
+    const net = wire();
+    const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)])));
+
+    for (let i = 0; i < 2; i++) await tick();
+    expect(net.fetch).toHaveBeenCalledTimes(1);
+    await tick();
+    expect(net.fetch).toHaveBeenCalledTimes(2);
+    expect(net.init(0).signal?.aborted).toBe(false);
+    await net.settle(0, answer(page([row(2, 1)])));
+    expect(bodies(result)).toEqual(['m1', 'm2']);
+    expect(net.init(1).signal?.aborted).toBe(false);
+    await net.settle(1, answer(page([row(2, 1), row(3, 2)])));
+    expect(bodies(result)).toEqual(['m1', 'm2', 'm3']);
+    await tick();
+    expect(net.fetch).toHaveBeenCalledTimes(3);
+});
+
+test('an answer lets go of the polls asked before it, whose own would be older', async () => {
+    vi.useFakeTimers();
+    const net = wire();
+    const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)]), reactions));
+
+    for (let i = 0; i < 3; i++) await tick();
+    const chips = (count: number) => [{ emoji: '\u{1F44D}', count, mine: false }];
+    await net.settle(1, answer({ ...page([]), touched: [{ ...row(1, 0), reactions: chips(2) }], reactionsVersion: 6 }));
+    expect(net.init(0).signal?.aborted).toBe(true);
+    await net.settle(0, answer({ ...page([]), touched: [{ ...row(1, 0), reactions: chips(1) }], reactionsVersion: 5 }));
+    expect(result.current.messages[0]?.reactions).toEqual(chips(2));
+    // The other way round, the server having read the one asked later first.
+    await tick();
+    for (let i = 0; i < 2; i++) await tick();
+    await net.settle(2, answer({ ...page([]), touched: [{ ...row(1, 0), reactions: chips(4) }], reactionsVersion: 8 }));
+    await net.settle(3, answer({ ...page([]), touched: [{ ...row(1, 0), reactions: chips(3) }], reactionsVersion: 7 }));
+    expect(result.current.messages[0]?.reactions).toEqual(chips(4));
+});
+
+test('polls that hang are given up from the oldest, and never more than four are on their way', async () => {
+    vi.useFakeTimers();
+    const net = wire();
+    renderHook(() => useChatStream(endpoints, page([row(1, 0)])));
+
+    for (let i = 0; i < 7; i++) await tick();
+    expect(net.fetch).toHaveBeenCalledTimes(4);
+    expect(net.init(0).signal?.aborted).toBe(false);
+    for (let i = 0; i < 2; i++) await tick();
+    expect(net.fetch).toHaveBeenCalledTimes(5);
+    expect(net.init(0).signal?.aborted).toBe(true);
+    expect(net.init(1).signal?.aborted).toBe(false);
+});
+
+test('a send asks at once for what was written just before it, beside a poll on its way', async () => {
+    vi.useFakeTimers();
+    const net = wire();
+    const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)])));
+
+    await tick();
+    act(() => void result.current.send('mine'));
+    await net.settle(1, answer(row(3, 2), 201));
+    expect(net.fetch).toHaveBeenCalledTimes(3);
+    expect(net.init(0).signal?.aborted).toBe(false);
+    await net.settle(2, answer(page([row(2, 1), row(3, 2)])));
+    expect(bodies(result)).toEqual(['m1', 'm2', 'm3']);
+});
+
 test('a hidden tab is not polled; coming back to it is', async () => {
     vi.useFakeTimers();
     const net = wire();
@@ -659,6 +725,7 @@ test('a poll asks for a ticket only when one is wanted, and hands it on', async 
 
     await tick();
     expect(net.url(0)).toBe('/talk');
+    await net.settle(0, answer(page([])));
     hub.line.wantsTicket.mockReturnValue(true);
     await tick();
     expect(net.url(1)).toBe('/talk?live=1');
@@ -697,12 +764,11 @@ test('being told again does not cut off a poll on its way, which runs once more 
     await net.settle(1, answer(page([])));
     expect(net.fetch).toHaveBeenCalledTimes(2);
 
-    // One that hangs is given up as it is without a hub.
+    // One that hangs does not hold the next back for long, as it does not without a hub.
     told();
     await tick();
     expect(net.fetch).toHaveBeenCalledTimes(3);
     await tick();
-    expect(net.init(2).signal?.aborted).toBe(true);
     expect(net.fetch).toHaveBeenCalledTimes(4);
 });
 
@@ -723,4 +789,34 @@ test('while the hub tells, a poll that failed or filled its page is still follow
     await net.settle(2, answer(page([row(3, 2)])));
     await tick();
     expect(net.fetch).toHaveBeenCalledTimes(3);
+});
+
+test('while the hub tells, an older answer does not stand for a newer poll that failed', async () => {
+    vi.useFakeTimers();
+    hub.start.mockReturnValue(hub.line);
+    hub.line.isOpen.mockReturnValue(true);
+    const net = wire();
+    renderHook(() => useChatStream(endpoints, page([row(1, 0)]), undefined, ticket));
+    const told = () => act(() => hub.start.mock.lastCall?.[1]());
+
+    told();
+    await act(() => vi.advanceTimersByTimeAsync(13_000));
+    told();
+    expect(net.fetch).toHaveBeenCalledTimes(2);
+    await net.settle(1, answer(null, 502));
+    await net.settle(0, answer(page([])));
+    await tick();
+    expect(net.fetch).toHaveBeenCalledTimes(3);
+});
+
+test('hiding the tab lets a poll on its way arrive', async () => {
+    vi.useFakeTimers();
+    const net = wire();
+    const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)])));
+
+    await tick();
+    visibility('hidden');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await net.settle(0, answer(page([row(2, 1)])));
+    expect(bodies(result)).toEqual(['m1', 'm2']);
 });

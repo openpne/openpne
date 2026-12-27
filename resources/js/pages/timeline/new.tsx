@@ -13,6 +13,7 @@ import { useShrunkPick } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { quotedBody } from '@/lib/quote';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useKeptWriting } from '@/lib/use-kept-writing';
@@ -69,7 +70,7 @@ export default function TimelineNew({
                         transform((form) => ({ ...form, mentions: toPayload(form.mentions, form.body) }));
                         // forceFormData: the upload needs a multipart body, which Inertia uses
                         // automatically once a File is present but not for an initially-null field.
-                        post('/timeline/create', { forceFormData: true });
+                        post('/timeline/create', { ...spent(), forceFormData: true });
                     }}
                     className="space-y-4"
                 >
