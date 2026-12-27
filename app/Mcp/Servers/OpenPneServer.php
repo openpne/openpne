@@ -26,6 +26,7 @@ use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\ListGroupsTool;
 use App\Mcp\Tools\ListMemberDiariesTool;
 use App\Mcp\Tools\ListMembersTool;
+use App\Mcp\Tools\ListMiniAppsTool;
 use App\Mcp\Tools\ListNotificationsTool;
 use App\Mcp\Tools\ListPollsTool;
 use App\Mcp\Tools\ListProposalsTool;
@@ -61,6 +62,7 @@ use App\Mcp\Tools\ReadFrontPageTool;
 use App\Mcp\Tools\ReadGroupTool;
 use App\Mcp\Tools\ReadHowToTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
+use App\Mcp\Tools\ReadMiniAppTool;
 use App\Mcp\Tools\ReadPollTool;
 use App\Mcp\Tools\ReadPostSourceTool;
 use App\Mcp\Tools\ReadTalkMessageImagesTool;
@@ -71,6 +73,7 @@ use App\Mcp\Tools\ReadTopicImagesTool;
 use App\Mcp\Tools\ReadTopicTool;
 use App\Mcp\Tools\RemoveReactionTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
+use App\Mcp\Tools\RollDiceTool;
 use App\Mcp\Tools\SearchTool;
 use App\Mcp\Tools\SendDirectMessageTool;
 use App\Mcp\Tools\SendStickerTool;
@@ -78,6 +81,7 @@ use App\Mcp\Tools\SetEventNonMemberTool;
 use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\SkipCalendarDayTool;
 use App\Mcp\Tools\VoteInPollTool;
+use App\Mcp\Tools\WriteMiniAppTool;
 use App\Models\Member;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Mcp\Server;
@@ -186,6 +190,10 @@ class OpenPneServer extends Server
         EditCalendarEntryTool::class,
         SkipCalendarDayTool::class,
         DeleteCalendarEntryTool::class,
+        ListMiniAppsTool::class,
+        ReadMiniAppTool::class,
+        WriteMiniAppTool::class,
+        RollDiceTool::class,
         VoteInPollTool::class,
         PostPollTool::class,
         SearchTool::class,

@@ -19,6 +19,12 @@ final class ToolException extends RuntimeException
         return new self('gone');
     }
 
+    /** Dice stay as they fell. */
+    public static function rolled(): self
+    {
+        return new self('rolled');
+    }
+
     public static function full(): self
     {
         return new self('full');

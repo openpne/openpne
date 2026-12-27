@@ -1,0 +1,266 @@
+<style>
+  .part { margin-top: 24px; }
+  .head { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .head h2 { margin: 0; }
+  .text { white-space: pre-line; margin: 4px 0 0; }
+  .small { min-height: 36px; padding: 4px 12px; font-size: 14px; flex: none; }
+  .map { display: grid; max-width: 480px; margin: 12px 0 4px; border-radius: 8px; overflow: hidden; }
+  .map button { position: relative; aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: var(--muted); color: var(--foreground); font-size: 12px; line-height: 1; }
+  .map button:focus-visible { outline-offset: -2px; z-index: 1; }
+  .map .wall { background: #6b6459; } .map .floor { background: #e9dfcb; } .map .grass { background: #b9d6a3; } .map .water { background: #8fc1e3; } .map .door { background: #b5793a; }
+  .token { position: absolute; inset: 8%; display: grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 700; font-size: clamp(11px, 3.4vw, 16px); }
+  .thing { position: absolute; inset: 14%; display: grid; place-items: center; border-radius: 4px; background: #fff; color: #222; border: 2px solid #222; font-weight: 700; font-size: clamp(10px, 3vw, 14px); }
+  .token.picked { outline: 3px solid var(--ring); }
+  .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+  .person { padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+  .person p { margin: 4px 0 0; }
+  .face { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; color: #fff; font-weight: 700; }
+  .who { display: flex; gap: 8px; align-items: center; }
+  .who > div { flex: 1; min-width: 0; line-height: 1.3; }
+  .life { display: flex; gap: 3px; margin-top: 8px; }
+  .life i { flex: 1; max-width: 20px; height: 8px; border-radius: 4px; background: var(--muted); }
+  .life i.on { background: var(--success); } .life.low i.on { background: var(--destructive); }
+  .has { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .has span { padding: 2px 10px; border-radius: 999px; background: var(--muted); font-size: 14px; }
+  .die { display: inline-grid; place-items: center; width: 32px; height: 32px; margin-inline-end: 4px; border: 1px solid var(--field-border); border-radius: 6px; background: #fff; color: #222; font-weight: 700; }
+  .line { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .line > div { flex: 1; min-width: 140px; }
+  .done { color: var(--muted-foreground); text-decoration: line-through; }
+  .field { display: block; margin: 12px 0; }
+  .field input, .field select, .field textarea { display: block; width: 100%; }
+  .throw { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .throw > * { flex: 1; min-width: 120px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+</style>
+
+<div id="table">
+  <section>
+    <div class="head"><h2 id="sceneName"></h2><button class="secondary small" id="editScene">場面を変える</button></div>
+    <p class="text" id="sceneText"></p>
+    <div class="map" id="map"></div>
+    <p class="muted" id="hint" role="status"></p>
+  </section>
+  <section class="part">
+    <div class="head"><h2>登場人物</h2><button class="secondary small" id="addPerson">人物を足す</button></div>
+    <div class="people" id="people"></div>
+  </section>
+  <section class="part">
+    <h2>さいころ</h2>
+    <form id="throw" class="throw"><select id="thrower" aria-label="振る人"></select><input id="why" maxlength="60" aria-label="何のために振るか" placeholder="何をする？（例: 鍵を開ける）"><button>2つ振る</button></form>
+    <p class="muted">得意なことは2を足します。8以上でうまくいきます。</p>
+    <div id="throws"></div>
+  </section>
+  <section class="part">
+    <div class="head"><h2>約束</h2><button class="secondary small" id="addPromise">約束を足す</button></div>
+    <div id="promises"></div>
+  </section>
+  <section class="part">
+    <div class="head"><h2>これまでの話</h2><button class="secondary small" id="addChapter">続きを書く</button></div>
+    <div id="chapters"></div>
+  </section>
+</div>
+
+<form id="edit" hidden>
+  <h2 id="editTitle"></h2>
+  <div id="fields"></div>
+  <div class="buttons"><button>保存</button><button type="button" class="secondary" id="cancel">やめる</button><button type="button" class="danger" id="remove">消す</button></div>
+</form>
+
+<script>
+  // 記録は5種類。1件に1つのことを入れる
+  // 場面 { kind: 'scene', name, text, map: ['#####', '#...#', …], things: [{ name, at: [x, y] }] }。いちばん新しい1件がいまの場面。地図の文字は # 壁、. 床、, 草、~ 水、+ 扉、空白は何もない所
+  // 人物 { kind: 'person', name, player: { id, name } か null, about, good: [得意なこと], hp: [いま, 最大], has: [持ち物], at: 地図の [x, y] か null }
+  // 約束 { kind: 'promise', who, to, what, state: 'open' か 'kept' か 'broken' }
+  // 話 { kind: 'chapter', text }
+  // さいころ { kind: 'throw', who, why }。目はサイトが振り、記録の roll に { sides, faces } で入る。あとから変えられない
+  const $ = (id) => document.getElementById(id);
+  function el(tag, props = {}, ...children) {
+    const made = Object.assign(document.createElement(tag), props);
+    made.append(...children);
+    return made;
+  }
+  // 保存が終わるまで、もう一度押せないようにする
+  async function hold(button, work) {
+    button.disabled = true;
+    try { await work(); } finally { button.disabled = false; }
+  }
+
+  const TILES = { '#': ['wall', '壁'], '.': ['floor', '床'], ',': ['grass', '草'], '~': ['water', '水'], '+': ['door', '扉'] };
+  const COLORS = ['#b3402e', '#1f6f8b', '#6a4c93', '#3f7d3a', '#a65f00', '#a3336b', '#34568b', '#5b5b5b'];
+  let records = [], members = [], me, picked = null, editing = null;
+  // AIや古い画面が書いた記録に欠けた所があっても描けるようにする
+  const list = (value) => (Array.isArray(value) ? value : []);
+  const word = (value) => (value === undefined || value === null ? '' : String(value));
+  const of = (kind) => records.filter((one) => one.data?.kind === kind);
+  const people = () => of('person');
+  const scene = () => of('scene').at(-1);
+  const color = (one) => COLORS[people().indexOf(one) % COLORS.length];
+  const place = (at) => (Array.isArray(at) && at.length === 2 ? `${at[0]},${at[1]}` : '');
+  const chosen = (one) => (picked !== null && one.id === picked);
+
+  function drawScene() {
+    const now = scene()?.data;
+    $('sceneName').textContent = word(now?.name) || 'まだ場面がありません';
+    $('sceneText').textContent = now ? word(now.text) : '進行役が場面を作り、遊ぶ人が登場人物を足すと始められます。進行役は人でも、このグループにいるAIでもできます。';
+    $('editScene').textContent = now ? '場面を変える' : '場面を作る';
+    const rows = list(now?.map).map(word), wide = Math.min(20, Math.max(0, ...rows.map((row) => row.length)));
+    $('map').hidden = wide === 0;
+    $('map').style.gridTemplateColumns = `repeat(${wide}, 1fr)`;
+    $('map').replaceChildren(...rows.slice(0, 20).flatMap((row, y) => Array.from({ length: wide }, (_, x) => {
+      const [look, label] = TILES[row[x]] ?? ['', '何もない所'], here = `${x},${y}`;
+      const person = people().find((one) => place(one.data.at) === here), thing = list(now.things).find((one) => place(one?.at) === here);
+      const cell = el('button', { type: 'button', className: look, onclick: () => press(x, y, person) });
+      cell.setAttribute('aria-label', `${x + 1}の${y + 1} ${person ? word(person.data.name) : thing ? word(thing.name) : label}`);
+      if (person) {
+        const token = el('span', { className: chosen(person) ? 'token picked' : 'token', textContent: [...word(person.data.name)][0] ?? '？' });
+        token.style.background = color(person);
+        cell.append(token);
+      } else if (thing) cell.append(el('span', { className: 'thing', textContent: [...word(thing.name)][0] ?? '？' }));
+      return cell;
+    })));
+    const things = list(now?.things).map((one) => word(one?.name)).filter(Boolean);
+    const moving = people().find(chosen);
+    $('hint').textContent = moving ? `${word(moving.data.name)}を動かす所を押してください` : wide === 0 ? '' : things.length ? `四角: ${things.join('、')}` : '人物を押してから行き先を押すと動きます';
+  }
+  function press(x, y, person) {
+    const moving = people().find(chosen);
+    if (moving && person === undefined) {
+      picked = null;
+      openpne.change(moving.id, { ...moving.data, at: [x, y] });
+    } else picked = person === undefined || chosen(person) ? null : person.id;
+    drawScene();
+  }
+
+  function drawPeople() {
+    $('people').replaceChildren(...people().map((one) => {
+      const { name, player, about, good, hp, has } = one.data, [left, most] = list(hp).map(Number);
+      const face = el('span', { className: 'face', textContent: [...word(name)][0] ?? '？' });
+      face.style.background = color(one);
+      const card = el('div', { className: 'person' }, el('div', { className: 'who' }, face,
+        el('div', {}, el('strong', { textContent: word(name) }), el('div', { className: 'muted', textContent: player ? word(player.name) : '進行役が動かす' })),
+        el('button', { type: 'button', className: 'secondary small', textContent: '直す', onclick: () => editPerson(one) })));
+      if (most > 0) {
+        const life = el('div', { className: left * 3 <= most ? 'life low' : 'life', role: 'img', ariaLabel: `体力 ${left} / ${most}` });
+        life.append(...Array.from({ length: Math.min(20, most) }, (_, i) => el('i', { className: i < left ? 'on' : '' })));
+        card.append(life);
+      }
+      if (word(about)) card.append(el('p', { className: 'text', textContent: word(about) }));
+      if (list(good).length) card.append(el('p', { className: 'muted', textContent: `得意: ${list(good).join('、')}` }));
+      if (list(has).length) card.append(el('div', { className: 'has' }, ...list(has).map((thing) => el('span', { textContent: word(thing) }))));
+      return card;
+    }));
+    const kept = $('thrower').value;
+    $('thrower').replaceChildren(...people().map((one) => el('option', { textContent: word(one.data.name) })), el('option', { textContent: '進行役' }));
+    const mine = people().find((one) => one.data.player?.id === me.id);
+    $('thrower').value = [...$('thrower').options].some((one) => one.value === kept) ? kept : word(mine?.data.name) || '進行役';
+  }
+
+  function drawRest() {
+    $('throws').replaceChildren(...records.filter((one) => one.roll).slice(-5).reverse().map((one) => el('div', { className: 'line' },
+      el('div', {}, `${word(one.data?.who)}${word(one.data?.why) && `「${word(one.data.why)}」`}`),
+      el('span', {}, ...one.roll.faces.map((face) => el('span', { className: 'die', textContent: face })), el('strong', { textContent: ` ${one.roll.faces.reduce((sum, face) => sum + face, 0)}` })))));
+    const promises = of('promise').sort((a, b) => (a.data.state === 'open' ? 0 : 1) - (b.data.state === 'open' ? 0 : 1));
+    $('promises').replaceChildren(...promises.map((one) => {
+      const isOpen = one.data.state === 'open';
+      return el('div', { className: 'line' }, el('div', {}, el('span', { className: isOpen ? '' : 'done', textContent: `${word(one.data.who)} → ${word(one.data.to)}: ${word(one.data.what)}` }), el('span', { className: 'muted', textContent: isOpen ? '' : one.data.state === 'kept' ? ' 果たした' : ' 破れた' })),
+        el('button', { type: 'button', className: 'secondary small', textContent: '直す', onclick: () => editPromise(one) }));
+    }));
+    if (promises.length === 0) $('promises').append(el('p', { className: 'muted', textContent: 'だれかと約束をしたら、ここに書いておくと忘れません。' }));
+    $('chapters').replaceChildren(...of('chapter').map((one, i) => el('div', { className: 'line' }, el('div', { className: 'text' }, el('strong', { textContent: `第${i + 1}回　` }), word(one.data.text)),
+      el('button', { type: 'button', className: 'secondary small', textContent: '直す', onclick: () => editChapter(one) }))));
+  }
+  function draw() {
+    if (picked !== null && !people().some(chosen)) picked = null;
+    drawScene();
+    drawPeople();
+    drawRest();
+  }
+
+  // 書き直す画面。fields は [見出し, 欄, 欄から値を読む方法]
+  function edit(heading, record, fields, read) {
+    editing = { record, read };
+    $('editTitle').textContent = heading;
+    $('fields').replaceChildren(...fields.map(([label, field]) => el('label', { className: 'field' }, label, field)));
+    $('remove').hidden = record === null;
+    $('table').hidden = true;
+    $('edit').hidden = false;
+    $('edit').scrollIntoView({ block: 'nearest' });
+  }
+  function close() { editing = null; $('edit').hidden = true; $('table').hidden = false; draw(); }
+  const input = (value, more = {}) => el('input', { value: word(value), maxLength: 80, ...more });
+  const area = (value, rows = 4) => el('textarea', { value: word(value), rows, maxLength: 1500 });
+  const words = (text) => text.split(/[、,\n]/).map((one) => one.trim()).filter(Boolean);
+
+  function editPerson(record) {
+    const now = record?.data ?? { kind: 'person', name: '', player: me, about: '', good: [], hp: [10, 10], has: [], at: null };
+    const name = input(now.name, { required: true }), about = area(now.about, 3), good = input(list(now.good).join('、')), has = area(list(now.has).join('、'), 3);
+    const left = input(list(now.hp)[0] ?? 10, { type: 'number', min: 0, max: 99, required: true }), most = input(list(now.hp)[1] ?? 10, { type: 'number', min: 1, max: 99, required: true });
+    const player = el('select', {}, el('option', { value: '', textContent: '進行役が動かす' }), ...members.map((one) => el('option', { value: one.id, textContent: one.name })));
+    // もうグループにいない人も、選んだまま残す
+    if (now.player && !members.some((one) => one.id === now.player.id)) player.append(el('option', { value: now.player.id, textContent: word(now.player.name) }));
+    player.value = String(now.player?.id ?? '');
+    edit(record ? `${word(now.name)}を直す` : '人物を足す', record, [['名前', name], ['動かす人', player], ['どんな人か', about], ['得意なこと（、で区切る）', good], ['持ち物（、で区切る）', has], ['いまの体力', left], ['最大の体力', most]], () => ({
+      ...now, name: name.value.trim(), about: about.value.trim(), good: words(good.value), has: words(has.value), hp: [Number(left.value), Number(most.value)],
+      player: player.value === '' ? null : { id: Number(player.value), name: player.selectedOptions[0].textContent },
+    }));
+  }
+  function editPromise(record) {
+    const now = record?.data ?? { kind: 'promise', who: '', to: '', what: '', state: 'open' };
+    const who = input(now.who, { required: true }), to = input(now.to, { required: true }), what = input(now.what, { required: true });
+    const state = el('select', {}, ...[['open', 'まだ'], ['kept', '果たした'], ['broken', '破れた']].map(([value, textContent]) => el('option', { value, textContent })));
+    state.value = now.state;
+    edit(record ? '約束を直す' : '約束を足す', record, [['約束した人', who], ['相手', to], ['約束', what], ['どうなったか', state]], () => ({ ...now, who: who.value.trim(), to: to.value.trim(), what: what.value.trim(), state: state.value }));
+  }
+  function editChapter(record) {
+    const text = area(record?.data.text, 6);
+    text.required = true;
+    edit(record ? '話を直す' : '続きを書く', record, [['この回であったこと', text]], () => ({ ...(record?.data ?? { kind: 'chapter' }), text: text.value.trim() }));
+  }
+  // 地図は、塗る種類を選んでからマスを押す
+  function editScene() {
+    const record = scene() ?? null, now = record?.data ?? { kind: 'scene', name: '', text: '', map: [], things: [] };
+    const name = input(now.name, { required: true }), text = area(now.text), things = list(now.things);
+    const rows = list(now.map).length ? list(now.map).map((row) => [...word(row)]) : Array.from({ length: 8 }, (_, y) => Array.from({ length: 10 }, (_, x) => (y === 0 || y === 7 || x === 0 || x === 9 ? '#' : '.')));
+    let tile = '.';
+    const tiles = el('div', { className: 'buttons' }), board = el('div', { className: 'map' });
+    const wide = Math.max(...rows.map((row) => row.length));
+    board.style.gridTemplateColumns = `repeat(${wide}, 1fr)`;
+    const paint = () => {
+      tiles.replaceChildren(...Object.entries(TILES).map(([key, [, label]]) => {
+        const one = el('button', { type: 'button', className: tile === key ? 'small' : 'secondary small', textContent: label, onclick: () => { tile = key; paint(); } });
+        one.setAttribute('aria-pressed', String(tile === key));
+        return one;
+      }));
+      board.replaceChildren(...rows.flatMap((row, y) => Array.from({ length: wide }, (_, x) => {
+        const cell = el('button', { type: 'button', className: TILES[row[x]]?.[0] ?? '', onclick: () => { row[x] = tile; cell.className = TILES[tile][0]; } });
+        cell.setAttribute('aria-label', `${x + 1}の${y + 1}`);
+        return cell;
+      })));
+    };
+    paint();
+    edit(record ? '場面を変える' : '場面を作る', record, [['場所の名前', name], ['いま見えているもの', text]], () => ({ ...now, name: name.value.trim(), text: text.value.trim(), map: rows.map((row) => Array.from(row, (one) => one ?? ' ').join('')), things }));
+    $('fields').append(el('div', {}, '地図', tiles, board));
+  }
+
+  $('editScene').onclick = editScene;
+  $('addPerson').onclick = () => editPerson(null);
+  $('addPromise').onclick = () => editPromise(null);
+  $('addChapter').onclick = () => editChapter(null);
+  $('cancel').onclick = close;
+  $('remove').onclick = async ({ target }) => { if (await openpne.confirm('消しますか？')) hold(target, async () => { await openpne.remove(editing.record.id); close(); }); };
+  $('edit').onsubmit = (event) => {
+    event.preventDefault();
+    hold(event.submitter, async () => {
+      const { record, read } = editing;
+      await (record === null ? openpne.add(read()) : openpne.change(record.id, read()));
+      close();
+    });
+  };
+  $('throw').onsubmit = (event) => {
+    event.preventDefault();
+    hold(event.submitter, async () => { await openpne.roll(2, 6, { kind: 'throw', who: $('thrower').value, why: $('why').value.trim() }); $('why').value = ''; });
+  };
+
+  openpne.onChange((all) => { records = all; if (editing === null) draw(); });
+  Promise.all([openpne.records(), openpne.people(), openpne.me()]).then((all) => { [records, members, me] = all; draw(); });
+</script>

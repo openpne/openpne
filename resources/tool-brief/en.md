@@ -12,6 +12,7 @@ The page already has an object called `openpne`. Everything but onChange returns
 - `await openpne.records()`: every record of this mini app, oldest first. One is `{ id, data, by, at }`: `data` is the value as saved, `by` who wrote it last `{ id, name }` (null if they have left the site), `at` when (ISO 8601).
 - `await openpne.add(data)`: adds a record. `data` is any value JSON can hold, up to 8 KB. Returns the record.
 - `await openpne.change(id, data)`: replaces the `data` of a record.
+- `await openpne.roll(2, 6, data)`: the site throws 2 dice of 6 sides. It makes one record that holds `data`, and the faces are in its `roll` as `{ sides, faces }`. Nobody can change or remove it.
 - `await openpne.remove(id)`: deletes a record.
 - `openpne.onChange(records => …)`: called with all the records whenever anyone, this person included, changes one.
 - `await openpne.me()`: the person looking, `{ id, name }`.

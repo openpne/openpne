@@ -12,6 +12,7 @@
 - `await openpne.records()` … このミニアプリの記録をすべて、古い順の配列で返す。1 件は `{ id, data, by, at }`。`data` は保存した値そのもの、`by` は最後に書いた人 `{ id, name }`(退会した人は null)、`at` は書いた日時(ISO 8601)。
 - `await openpne.add(data)` … 記録を 1 件足す。`data` は JSON にできる値(8 KB まで)。足した記録を返す。
 - `await openpne.change(id, data)` … 記録の `data` を置き換える。
+- `await openpne.roll(2, 6, data)` … 6 面のさいころを 2 つ、サイトが振る。`data` を持つ記録が 1 件でき、その `roll` に `{ sides, faces }` で目が入る。あとから変えることも消すこともできない。
 - `await openpne.remove(id)` … 記録を消す。
 - `openpne.onChange(records => …)` … 自分やほかの人が記録を変えるたびに、新しい記録すべてを渡して呼ばれる。
 - `await openpne.me()` … 見ている人 `{ id, name }`。

@@ -1289,6 +1289,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             Route::post('/{tool}/delete', 'delete')->name('delete');
             Route::get('/{tool}/records', 'records')->middleware('throttle:reaction-read')->name('records');
             Route::post('/{tool}/records', 'addRecord')->middleware('throttle:reaction')->name('records.add');
+            Route::post('/{tool}/rolls', 'roll')->middleware('throttle:reaction')->name('rolls.add');
             Route::post('/{tool}/records/{record}', 'changeRecord')->middleware('throttle:reaction')->name('records.change');
             Route::post('/{tool}/records/{record}/delete', 'deleteRecord')->middleware('throttle:reaction')->name('records.delete');
         });

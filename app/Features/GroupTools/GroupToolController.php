@@ -171,6 +171,16 @@ class GroupToolController extends Controller
         return $this->written(fn (GroupTool $found): array => self::record($write->add($this->viewer(), $found, $this->data($request))), $group, $tool);
     }
 
+    public function roll(Request $request, Group $group, int $tool, WriteToolRecord $write): JsonResponse
+    {
+        $asked = $request->validate([
+            'count' => ['required', 'integer', 'min:1', 'max:'.WriteToolRecord::MOST_DICE],
+            'sides' => ['required', 'integer', 'min:2', 'max:'.WriteToolRecord::MOST_SIDES],
+        ]);
+
+        return $this->written(fn (GroupTool $found): array => self::record($write->roll($this->viewer(), $found, (int) $asked['count'], (int) $asked['sides'], $this->data($request))), $group, $tool);
+    }
+
     public function changeRecord(Request $request, Group $group, int $tool, int $record, WriteToolRecord $write): JsonResponse
     {
         $seen = (int) $request->validate(['version' => ['required', 'integer', 'min:1']])['version'];
@@ -266,6 +276,7 @@ class GroupToolController extends Controller
         return [
             'id' => (int) $record->getKey(),
             'data' => $record->data,
+            'roll' => $record->thrown(),
             'by' => $by instanceof Member ? ['id' => (int) $by->getKey(), 'name' => $by->name] : null,
             'at' => $record->updated_at->toIso8601String(),
             'version' => $record->version,

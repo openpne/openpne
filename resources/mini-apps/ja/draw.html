@@ -1,0 +1,304 @@
+<style>
+  .paper { display: block; width: 100%; max-width: 560px; aspect-ratio: 1; margin: 0 auto; background: #fff; border: 1px solid var(--border); border-radius: 8px; }
+  #paper { touch-action: none; cursor: crosshair; -webkit-user-select: none; user-select: none; }
+  .pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px 12px; margin-top: 16px; }
+  .picture { display: block; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; text-align: start; }
+  .picture strong, .picture span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .picture strong { margin-top: 6px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 12px auto 0; max-width: 560px; }
+  .tools button { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; background: none; border: 2px solid transparent; color: var(--foreground); }
+  .tools button[aria-pressed=true] { border-color: var(--foreground); }
+  .dot { display: block; border: 1px solid var(--field-border); border-radius: 50%; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px auto 0; max-width: 560px; }
+  .row input { flex: 1; min-width: 160px; }
+  .drop { background: none; border: 0; padding: 4px 0; min-height: 44px; color: var(--muted-foreground); text-decoration: underline; font-size: 14px; margin-inline-start: auto; }
+  #about { max-width: 560px; margin: 12px auto 0; }
+  #about p { margin: 0; }
+</style>
+
+<div id="list">
+  <button id="begin">絵を描く</button>
+  <div id="pictures" class="pictures"></div>
+</div>
+
+<div id="look" hidden>
+  <canvas id="shown" class="paper" width="800" height="800" role="img"></canvas>
+  <div id="about"></div>
+  <div class="row"><button id="play">描くところを見る</button><button class="secondary" id="goOn">続きを描く</button><button class="secondary" id="back">一覧に戻る</button><button class="drop" id="drop">この絵を消す</button></div>
+  <div id="family"></div>
+</div>
+
+<form id="draw" hidden>
+  <canvas id="paper" class="paper" width="800" height="800" role="img" aria-label="絵を描く紙"></canvas>
+  <div class="tools" id="colors" role="group" aria-label="色"></div>
+  <div class="tools" id="widths" role="group" aria-label="太さ"></div>
+  <div class="row"><input id="title" maxlength="40" aria-label="絵の名前" placeholder="名前（なくてもよい）"><button type="button" class="secondary" id="undo">1本戻す</button></div>
+  <div class="row"><button id="save">できあがり</button><button type="button" class="secondary" id="stop">やめる</button></div>
+</form>
+
+<script>
+  // 記録は2種類。
+  // 絵 { kind: 'picture', title, from: 続きを描いた元の絵の記録の id か null, parts: [線の記録の id], strokes: 線の本数, gone: 消したが続きの絵があるので線だけ残すとき true }
+  // 線 { kind: 'part', s: 線をまとめて短くした文字 }。1枚の絵が1件に入りきらないので分ける
+  // 絵の記録に parts の代わりに lines: [{ color: 色の名前, width: 0から3, points: [[x, y], …] }] を入れてもよい。x と y は0から999で、左上が0
+  const $ = (id) => document.getElementById(id);
+  function el(tag, props = {}, ...children) {
+    const made = Object.assign(document.createElement(tag), props);
+    made.append(...children);
+    return made;
+  }
+  // 保存が終わるまで、もう一度押せないようにする
+  async function hold(button, work) {
+    button.disabled = true;
+    try { await work(); } finally { button.disabled = false; }
+  }
+
+  const COLORS = [['black', '黒', '#222222'], ['gray', '灰色', '#8a8a8a'], ['red', '赤', '#e03131'], ['orange', 'だいだい', '#f08c00'], ['yellow', '黄', '#ffd43b'], ['green', '緑', '#2f9e44'], ['sky', '水色', '#74c0fc'], ['blue', '青', '#1c5fd4'], ['purple', '紫', '#8b45c9'], ['pink', 'ピンク', '#f783ac'], ['brown', '茶色', '#8f5a2b'], ['white', '白（消す）', '#ffffff']];
+  const WIDTHS = [[4, '細い'], [10, 'ふつう'], [26, '太い'], [70, 'とても太い']];
+  const SIDE = 1000, STEP = 4;
+
+  // 線は { color, width, points: [x, y, x, y, …] }。前の点からの差を1バイトずつにすると、とても短くなる
+  function pack(strokes) {
+    const bytes = [];
+    const number = (value) => { while (value > 127) { bytes.push((value & 127) | 128); value >>>= 7; } bytes.push(value); };
+    for (const { color, width, points } of strokes) {
+      bytes.push((color << 2) | width);
+      number(points.length / 2);
+      let x = 0, y = 0;
+      for (let i = 0; i < points.length; i += 2) {
+        for (const move of [points[i] - x, points[i + 1] - y]) number(move < 0 ? -move * 2 - 1 : move * 2);
+        x = points[i]; y = points[i + 1];
+      }
+    }
+    let text = '';
+    for (const byte of bytes) text += String.fromCharCode(byte);
+    return btoa(text);
+  }
+  function unpack(packed) {
+    const strokes = [];
+    try {
+      const text = atob(packed);
+      let at = 0;
+      const number = () => { let value = 0, shift = 0, byte; do { byte = text.charCodeAt(at++); value |= (byte & 127) << shift; shift += 7; } while (byte > 127); return value; };
+      while (at < text.length) {
+        const head = text.charCodeAt(at++), points = [];
+        let x = 0, y = 0;
+        for (let left = number(); left > 0 && at < text.length; left--) {
+          const [a, b] = [number(), number()];
+          points.push(x += a & 1 ? -(a + 1) / 2 : a / 2, y += b & 1 ? -(b + 1) / 2 : b / 2);
+        }
+        strokes.push({ color: Math.min(head >> 2, COLORS.length - 1), width: head & 3, points });
+      }
+    } catch { /* こわれた記録は、読めたところまで */ }
+    return strokes.filter((one) => one.points.length > 1);
+  }
+  const inside = (value) => Math.min(SIDE - 1, Math.max(0, Math.round(Number(value) || 0)));
+  const plain = (lines) => (Array.isArray(lines) ? lines : []).map((one) => ({
+    color: Math.max(0, COLORS.findIndex(([name]) => name === one?.color)),
+    width: Math.min(3, Math.max(0, Math.round(Number(one?.width) || 0))),
+    points: (Array.isArray(one?.points) ? one.points : []).flatMap((point) => [inside(point?.[0]), inside(point?.[1])]),
+  })).filter((one) => one.points.length > 1);
+
+  // from 番目の点から先を描く。点と点のまん中どうしをつなぐと、なめらかになる
+  function ink(canvas, { color, width, points }, from = 0, to = points.length / 2) {
+    const pen = canvas.getContext('2d'), scale = canvas.width / SIDE;
+    pen.strokeStyle = pen.fillStyle = COLORS[color][2];
+    pen.lineCap = pen.lineJoin = 'round';
+    pen.lineWidth = Math.max(1, WIDTHS[width][0] * scale);
+    const x = (i) => points[i * 2] * scale, y = (i) => points[i * 2 + 1] * scale;
+    if (points.length === 2) { pen.beginPath(); pen.arc(x(0), y(0), pen.lineWidth / 2, 0, 7); pen.fill(); return; }
+    pen.beginPath();
+    const start = Math.max(1, from);
+    if (start === 1) pen.moveTo(x(0), y(0)); else pen.moveTo((x(start - 2) + x(start - 1)) / 2, (y(start - 2) + y(start - 1)) / 2);
+    for (let i = start; i < to; i++) pen.quadraticCurveTo(x(i - 1), y(i - 1), (x(i - 1) + x(i)) / 2, (y(i - 1) + y(i)) / 2);
+    if (to === points.length / 2) pen.lineTo(x(to - 1), y(to - 1));
+    pen.stroke();
+  }
+  function clear(canvas) {
+    const pen = canvas.getContext('2d');
+    pen.fillStyle = '#fff';
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  function paint(canvas, strokes) { clear(canvas); strokes.forEach((one) => ink(canvas, one)); }
+
+  let records = [], shown = null, playing = 0;
+  const small = new Map();
+  const pictures = () => records.filter((one) => one.data?.kind === 'picture');
+  const find = (id) => pictures().find((one) => one.id === id);
+  const own = (picture) => picture.data.lines ? plain(picture.data.lines)
+    : unpack((picture.data.parts ?? []).map((id) => records.find((one) => one.id === id)?.data?.s ?? '').join(''));
+  // 最初の絵から順に。元の絵をたどって輪になっている記録があっても止まる
+  function line(picture) {
+    const found = [];
+    for (let one = picture; one && !found.includes(one); one = find(one.data.from)) found.unshift(one);
+    return found;
+  }
+  const strokesOf = (picture) => line(picture).flatMap(own);
+  const name = (picture) => picture.by?.name ?? '退会した人';
+  const title = (picture) => String(picture.data.title || '') || `${name(picture)}の絵`;
+
+  function card(picture) {
+    if (!small.has(picture.id)) {
+      const canvas = el('canvas', { className: 'paper', width: 280, height: 280 });
+      paint(canvas, strokesOf(picture));
+      small.set(picture.id, canvas.toDataURL());
+    }
+    const parent = find(picture.data.from);
+    return el('button', { type: 'button', className: 'picture', onclick: () => show(picture.id) },
+      el('img', { className: 'paper', src: small.get(picture.id), alt: '' }),
+      el('strong', { textContent: title(picture) }),
+      el('span', { className: 'muted', textContent: parent ? `${name(picture)}が続きを描きました` : name(picture) }));
+  }
+  function list() {
+    const all = pictures().filter((one) => !one.data.gone).reverse();
+    $('pictures').replaceChildren(...all.map(card));
+    if (all.length === 0) $('pictures').append(el('p', { className: 'muted', textContent: 'まだ絵がありません。最初の1枚を描いてください。' }));
+  }
+  function open(id) {
+    for (const one of ['list', 'look', 'draw']) $(one).hidden = one !== id;
+    cancelAnimationFrame(playing);
+  }
+  function show(id) {
+    const picture = find(id);
+    if (!picture || picture.data.gone) { shown = null; list(); open('list'); return; }
+    if (shown !== id) { open('look'); paint($('shown'), strokesOf(picture)); }
+    shown = id;
+    $('shown').setAttribute('aria-label', title(picture));
+    say(picture);
+    const others = [...line(picture).filter((one) => one !== picture && !one.data.gone).slice(-1), ...pictures().filter((one) => one.data.from === id && !one.data.gone)];
+    $('family').replaceChildren(...(others.length === 0 ? [] : [el('h2', { textContent: 'つながっている絵' }), el('div', { className: 'pictures' }, ...others.map(card))]));
+  }
+  function say(picture) {
+    const day = new Date(picture.at);
+    $('about').replaceChildren(el('p', {}, el('strong', { textContent: title(picture) })), el('p', { className: 'muted', textContent: `${[...new Set(line(picture).map(name))].join('、')}　${day.getMonth() + 1}月${day.getDate()}日` }));
+  }
+  // 長い絵も短い絵も、3秒から15秒で描き終わる速さにする
+  function play(picture) {
+    cancelAnimationFrame(playing);
+    const canvas = $('shown'), all = line(picture).flatMap((one) => own(one).map((stroke) => ({ stroke, who: name(one) })));
+    const total = all.reduce((sum, { stroke }) => sum + stroke.points.length / 2 + 6, 0);
+    const speed = total / Math.min(15000, Math.max(3000, total * 6));
+    let at = 0, done = 0, last = performance.now(), due = 0;
+    clear(canvas);
+    const frame = (now) => {
+      due += Math.min(100, now - last) * speed;
+      last = now;
+      while (due > 0 && at < all.length) {
+        const { stroke, who } = all[at], length = stroke.points.length / 2;
+        const to = Math.min(length, done + Math.ceil(due));
+        ink(canvas, stroke, done, to);
+        $('about').firstChild.textContent = `${who}が描いています`;
+        due -= to - done;
+        done = to;
+        if (done === length) { at++; done = 0; due -= 6; }
+      }
+      if (at < all.length) playing = requestAnimationFrame(frame); else say(picture);
+    };
+    playing = requestAnimationFrame(frame);
+  }
+
+  // ここから描く画面
+  let strokes = [], now = null, finger = null, hasPen = false, color = 0, width = 1, from = null, kept = [];
+  const under = el('canvas', { width: 800, height: 800 });
+  function begin(id) {
+    from = id;
+    strokes = [];
+    kept = [];
+    now = null;
+    paint(under, id === null ? [] : strokesOf(find(id)));
+    $('title').value = '';
+    again();
+    open('draw');
+  }
+  function again() {
+    $('paper').getContext('2d').drawImage(under, 0, 0);
+    strokes.forEach((one) => ink($('paper'), one));
+    $('undo').disabled = $('save').disabled = strokes.length === 0;
+  }
+  function follow(event) {
+    const box = $('paper').getBoundingClientRect();
+    for (const one of event.getCoalescedEvents?.().length ? event.getCoalescedEvents() : [event]) {
+      const x = inside((one.clientX - box.left) / box.width * SIDE), y = inside((one.clientY - box.top) / box.height * SIDE), end = now.points.length;
+      if (end === 0 || Math.hypot(x - now.points[end - 2], y - now.points[end - 1]) >= STEP) now.points.push(x, y);
+    }
+  }
+  $('paper').onpointerdown = (event) => {
+    if (event.pointerType === 'pen') hasPen = true;
+    // ペンで描いているあいだ、紙に置いた手は線にしない
+    if (now || event.button > 0 || (hasPen && event.pointerType === 'touch')) return;
+    finger = event.pointerId;
+    try { $('paper').setPointerCapture(finger); } catch { /* もう離れている */ }
+    now = { color, width, points: [] };
+    follow(event);
+    ink($('paper'), { ...now });
+  };
+  $('paper').onpointermove = (event) => {
+    if (!now || event.pointerId !== finger) return;
+    const before = now.points.length / 2;
+    follow(event);
+    if (now.points.length / 2 > before) ink($('paper'), now, before);
+  };
+  $('paper').onpointerup = $('paper').onpointercancel = (event) => {
+    if (!now || event.pointerId !== finger) return;
+    strokes.push(now);
+    now = null;
+    kept = [];
+    $('undo').disabled = $('save').disabled = false;
+  };
+  $('undo').onclick = () => { strokes.pop(); kept = []; again(); };
+  $('stop').onclick = async () => { if (strokes.length === 0 || await openpne.confirm('描いた絵を残さずにやめますか？')) { from === null ? (list(), open('list')) : (shown = null, show(from)); } };
+  $('draw').onsubmit = (event) => {
+    event.preventDefault();
+    if (now) return;
+    hold($('save'), async () => {
+      // 途中で失敗しても絵は紙に残り、もう一度押すと続きから送る
+      const packed = pack(strokes), size = 7600;
+      for (let i = kept.length; i * size < packed.length; i++) kept.push((await openpne.add({ kind: 'part', s: packed.slice(i * size, (i + 1) * size) })).id);
+      const made = await openpne.add({ kind: 'picture', title: $('title').value.trim(), from, parts: kept, strokes: strokes.length });
+      records = await openpne.records();
+      shown = null;
+      show(made.id);
+      await sweep();
+    });
+  };
+  // 送る途中で画面を閉じると、どの絵のものでもない線が残る。1日たったものを片付ける
+  async function sweep() {
+    const used = new Set(pictures().flatMap((one) => one.data.parts ?? []));
+    for (const one of records.filter((one) => one.data?.kind === 'part' && !used.has(one.id) && Date.now() - new Date(one.at) > 86400000).slice(0, 10)) await openpne.remove(one.id);
+  }
+  function choice(into, items, chosen, pick) {
+    $(into).replaceChildren(...items.map(([label, look], i) => {
+      const one = el('button', { type: 'button', title: label, onclick: () => { pick(i); [...$(into).children].forEach((other) => other.setAttribute('aria-pressed', String(other === one))); } }, look);
+      one.setAttribute('aria-label', label);
+      one.setAttribute('aria-pressed', String(i === chosen));
+      return one;
+    }));
+  }
+  const dot = (size, fill) => { const made = el('span', { className: 'dot' }); Object.assign(made.style, { width: `${size}px`, height: `${size}px`, background: fill }); return made; };
+  choice('colors', COLORS.map(([, label, look]) => [label, dot(28, look)]), color, (i) => { color = i; });
+  choice('widths', WIDTHS.map(([, label], i) => [label, dot([4, 9, 17, 30][i], 'var(--foreground)')]), width, (i) => { width = i; });
+
+  $('begin').onclick = () => begin(null);
+  $('goOn').onclick = () => begin(shown);
+  $('play').onclick = () => play(find(shown));
+  $('back').onclick = () => { shown = null; list(); open('list'); };
+  $('drop').onclick = async ({ target }) => {
+    const picture = find(shown);
+    const isGoneOn = pictures().some((one) => one.data.from === shown);
+    if (!await openpne.confirm(isGoneOn ? 'この絵を消しますか？続きの絵は残ります。' : 'この絵を消しますか？')) return;
+    hold(target, async () => {
+      if (isGoneOn) await openpne.change(picture.id, { ...picture.data, gone: true });
+      else { await openpne.remove(picture.id); for (const id of picture.data.parts ?? []) await openpne.remove(id); }
+      shown = null;
+      list();
+      open('list');
+    });
+  };
+
+  openpne.onChange((all) => {
+    records = all;
+    if (!$('list').hidden) list();
+    if (!$('look').hidden && shown !== null) show(shown);
+  });
+  openpne.records().then((all) => { records = all; list(); });
+</script>

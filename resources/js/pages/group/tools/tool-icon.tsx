@@ -1,7 +1,7 @@
-import { Backpack, Calculator, ListChecks, PackageOpen, ShoppingCart, Trophy, type LucideIcon } from 'lucide-react';
+import { Backpack, Calculator, ListChecks, PackageOpen, Paintbrush, Dices, ShoppingCart, Trophy, type LucideIcon } from 'lucide-react';
 import { CONTENT_KINDS } from '@/lib/content-kinds';
 
-const ICONS: Record<string, LucideIcon> = { duty: ListChecks, split: Calculator, shopping: ShoppingCart, bring: Backpack, lending: PackageOpen, league: Trophy };
+const ICONS: Record<string, LucideIcon> = { duty: ListChecks, split: Calculator, shopping: ShoppingCart, bring: Backpack, lending: PackageOpen, league: Trophy, draw: Paintbrush, story: Dices };
 
 /** By the shipped one it began as; one made from nothing has the icon of them all. */
 export function ToolIcon({ sample }: { sample: string | null }) {

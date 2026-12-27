@@ -56,6 +56,14 @@ final class AiReach
         'group.talk.reactions.store' => ['add-talk-reaction'],
         'group.talk.reactions.delete' => ['remove-talk-reaction'],
 
+        'group.tools.index' => ['list-mini-apps'],
+        'group.tools.show' => ['read-mini-app'],
+        'group.tools.records' => ['read-mini-app'],
+        'group.tools.records.add' => ['write-mini-app'],
+        'group.tools.records.change' => ['write-mini-app'],
+        'group.tools.records.delete' => ['write-mini-app'],
+        'group.tools.rolls.add' => ['roll-dice'],
+
         'group.topics.index' => ['list-topics'],
         'group.topics.recent' => ['list-topics'],
         'group.topics.search' => ['search'],
@@ -132,16 +140,10 @@ final class AiReach
      * @var array<string, string> route name => what is missing
      */
     public const MISSING = [
-        'group.tools.index' => 'the tools placed in a group',
-        'group.tools.show' => 'a tool placed in a group',
         'group.tools.store' => 'placing a tool, which a member\'s AI could do itself instead of by copy and paste',
         'group.tools.update' => 'changing a tool',
         'group.tools.restore' => 'taking back the last change of a tool',
         'group.tools.delete' => 'deleting a tool',
-        'group.tools.records' => 'what a tool keeps, such as whose turn it is',
-        'group.tools.records.add' => 'writing in a tool',
-        'group.tools.records.change' => 'changing what a tool keeps',
-        'group.tools.records.delete' => 'deleting from what a tool keeps',
         'home.issues' => 'which days have an issue of the front page: read-front-page goes from one to the one before',
         'home.year' => 'the posts of a year, month by month: each is open to the tool of its kind',
         'home.month' => 'the issues of a month in one list',

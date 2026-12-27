@@ -35,6 +35,7 @@ export function ToolFrame({ name, html, store, me, people, onFault }: { name: st
         cancel: t('Cancel'),
         changed: t('Someone else changed this first. The latest is shown now.'),
         gone: t('Someone has deleted this.'),
+        rolled: t('Dice stay as they fell.'),
         full: t('This mini app cannot keep any more. Delete what is no longer needed.'),
         'too-large': t('This is too long to be kept.'),
         'too-many': t('Too many changes in a short time. Wait a little and try again.'),
@@ -62,7 +63,7 @@ export function ToolFrame({ name, html, store, me, people, onFault }: { name: st
             if (typeof message !== 'object' || message === null) {
                 return;
             }
-            const { id, op, record, data, version, height: asked, text } = message as Record<string, unknown>;
+            const { id, op, record, data, version, count, sides, height: asked, text } = message as Record<string, unknown>;
             if (op === 'height' && typeof asked === 'number' && Number.isFinite(asked)) {
                 // A tool sized by the window grows with the frame that grows with it: after a run of steps with no pause it is left as it is.
                 steps = performance.now() - grownAt < 200 ? steps + 1 : 0;
@@ -78,6 +79,8 @@ export function ToolFrame({ name, html, store, me, people, onFault }: { name: st
                 void answer(id, store.list());
             } else if (op === 'add' && typeof data === 'string') {
                 void answer(id, store.add(data));
+            } else if (op === 'roll' && isId(count) && isId(sides) && typeof data === 'string') {
+                void answer(id, store.roll(count, sides, data));
             } else if (op === 'change' && isId(record) && typeof data === 'string' && typeof version === 'number') {
                 void answer(id, store.change(record, data, version));
             } else if (op === 'remove' && isId(record)) {

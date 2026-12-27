@@ -22,5 +22,10 @@ export function exampleRecords(records: unknown[], people: Person[], today: Date
         return kind === 'monday' ? day(-((today.getDay() + 6) % 7)) : kind === 'day' ? day(Number(number)) : kind === 'id' ? people[Number(number)]!.id : people[Number(number)];
     };
 
-    return records.map((one, i) => ({ id: i + 1, data: JSON.stringify(fill(one)), by: people[1]!, at: today.toISOString(), version: 1 }));
+    // "thrown" is how the dice of a record fell, which the site keeps beside its data.
+    return records.map((one, i) => {
+        const { thrown = null, ...data } = one as Record<string, unknown>;
+
+        return { id: i + 1, data: JSON.stringify(fill(data)), by: people[1 + (i % (people.length - 1))]!, at: today.toISOString(), version: 1, roll: thrown as ToolRecord['roll'] };
+    });
 }

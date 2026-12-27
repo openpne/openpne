@@ -34,6 +34,8 @@ return new class extends Migration
             $table->foreignId('group_tool_id')->index()->constrained('group_tools')->cascadeOnDelete();
             $table->foreignId('member_id')->nullable()->index()->constrained('members')->nullOnDelete();
             $table->text('data');
+            // What the site threw, where the record is a throw of dice: "6:3,5" is two dice of six sides.
+            $table->string('roll', 100)->nullable();
             $table->unsignedInteger('version')->default(1);
             $table->datetimes();
         });

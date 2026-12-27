@@ -17,7 +17,7 @@ final class MiniAppSamples
     }
 
     /**
-     * @return array{key: string, name: string, summary: string, wishes: list<string>, records: list<array<string, mixed>>, people: list<string>, html: string}|null
+     * @return array{key: string, name: string, summary: string, format?: string, wishes: list<string>, records: list<array<string, mixed>>, people: list<string>, html: string}|null
      */
     public static function find(string $key): ?array
     {
@@ -25,6 +25,19 @@ final class MiniAppSamples
         $found = array_find(self::read($locale), static fn (array $one): bool => $one['key'] === $key);
 
         return $found === null ? null : [...$found, 'people' => self::file($locale)['people'], 'html' => self::html($locale, $key)];
+    }
+
+    /** What an AI has to know to write records the sample can show, for those an AI has a part in. */
+    public static function format(?string $key): ?string
+    {
+        foreach (self::locales() as $locale) {
+            $found = array_find(self::read($locale), static fn (array $one): bool => $one['key'] === $key);
+            if (isset($found['format'])) {
+                return $found['format'];
+            }
+        }
+
+        return null;
     }
 
     /** Whether it is word for word what ships, in any language: nobody but the software's makers has put anything in it. */
@@ -54,7 +67,7 @@ final class MiniAppSamples
         return Str::trim(File::get(resource_path("mini-apps/{$locale}/{$key}.html")));
     }
 
-    /** @return list<array{key: string, name: string, summary: string, wishes: list<string>, records: list<array<string, mixed>>}> */
+    /** @return list<array{key: string, name: string, summary: string, format?: string, wishes: list<string>, records: list<array<string, mixed>>}> */
     private static function read(string $locale): array
     {
         return in_array($locale, self::locales(), true) ? self::file($locale)['samples'] : [];

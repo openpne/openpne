@@ -28,7 +28,7 @@
     }
     function open(record) {
         versions.set(record.id, record.version);
-        return { id: record.id, data: JSON.parse(record.data), by: record.by, at: record.at };
+        return { id: record.id, data: JSON.parse(record.data), by: record.by, at: record.at, roll: record.roll || null };
     }
     function failure(why) {
         var error = new Error(words[why] || words.failed || why);
@@ -97,6 +97,7 @@
         people: function () { return started.then(function (start) { return start.people; }); },
         records: function () { return ask('list').then(function (records) { return records.map(open); }); },
         add: function (data) { return ask('add', { data: pack(data) }).then(open); },
+        roll: function (count, sides, data) { return ask('roll', { count: count, sides: sides, data: pack(data === undefined ? null : data) }).then(open); },
         change: function (id, data) { return ask('change', { record: id, data: pack(data), version: versions.get(id) || 0 }).then(open); },
         remove: function (id) { return ask('remove', { record: id }).then(function () {}); },
         onChange: function (listener) { heard.push(listener); },
@@ -172,7 +173,7 @@ table { border-collapse: collapse; width: 100% } th, td { padding: 8px; border-b
     // Hinders, and does not prevent: a page inside the tool's could tell a server of its author's where people come from, by
     // WebRTC or by a bare connection, which no policy covers (docs/internals/group-tools.md, "What is left").
     var quiet = function (html) { return html.replace(/<(\/?)(iframe|frame|frameset|object|embed|link)\b/gi, '<$1x-$2'); };
-    var WRITES = ['add', 'change', 'remove'];
+    var WRITES = ['add', 'roll', 'change', 'remove'];
 
     window.addEventListener('message', function start(event) {
         if (event.source !== host || !event.ports[0]) { return; }
