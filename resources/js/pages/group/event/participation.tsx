@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react';
+import { Check } from 'lucide-react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
@@ -26,6 +27,18 @@ interface ParticipationProps extends SlotChoice {
     commentSending: boolean;
 }
 
+/** Above the day and the place: whether they are in it is what a member opens the event to see. */
+export function TakingPart() {
+    const t = useT();
+
+    return (
+        <p className="flex items-center gap-2 rounded-lg border border-selected/40 bg-tint/10 px-3 py-2 text-base text-foreground">
+            <Check className="size-5 shrink-0" strokeWidth={2.5} aria-hidden />
+            {t('You are taking part in this event.')}
+        </p>
+    );
+}
+
 export function Participation({ eventId, groupId, isMember, joinPending, isParticipant, roster, isFull, acceptsWaiting, waitingCount, waitingPosition, slots, slotId, waitingSlotId, sending, onSending, commentSending }: ParticipationProps) {
     const t = useT();
     const confirm = useConfirm();
@@ -48,12 +61,7 @@ export function Participation({ eventId, groupId, isMember, joinPending, isParti
 
     return (
         <div className="space-y-2 text-sm">
-            {isParticipant && (slots.length === 0 || slotId === null) && (
-                <p>
-                    {t('You are taking part in this event.')}
-                    {slots.length > 0 && isMember && refusal === null && ` ${t('Choose a slot.')}`}
-                </p>
-            )}
+            {isParticipant && slots.length > 0 && slotId === null && isMember && refusal === null && <p>{t('Choose a slot.')}</p>}
             {slots.length > 0 && (
                 <SlotList slots={slots} slotId={slotId} waitingSlotId={waitingSlotId} isParticipant={isParticipant} waitingPosition={waitingPosition} acceptsWaiting={acceptsWaiting} canChoose={isMember && refusal === null} sending={sending} disabled={commentSending} onJoin={join} onWait={wait} onStopWaiting={stopWaiting} />
             )}
