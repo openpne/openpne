@@ -32,7 +32,7 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
     const atLatest = stream.window.kind === 'latest';
     const live = useRef(atLatest);
     live.current = atLatest;
-    useFootHeld(live);
+    const putFurtherUp = useFootHeld(live);
 
     const [atBottom, setAtBottom] = useState(true);
     const [seen, setSeen] = useState<ChatSeenMark | null>(null);
@@ -175,10 +175,10 @@ export function useChatPosition<M extends ChatStreamRow>(stream: ReturnType<type
 
         // Only the live window follows new arrivals: "load newer" appends a page the reader is about
         // to read, and scrolling past it would be the page taking their place away.
-        if ((arrived || grew) && pinned.current && atLatest) {
+        if ((arrived || grew) && pinned.current && atLatest && !putFurtherUp.current()) {
             toFoot();
         }
-    }, [messages, atLatest, generation, rowAttribute, written]);
+    }, [messages, atLatest, generation, rowAttribute, written, putFurtherUp]);
 
     // The move is claimed before the read, since what it lands on may be committed before the read
     // resolves; a read that brings nothing back gives it up again, if it is still the one asked for.

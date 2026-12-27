@@ -83,6 +83,20 @@ test('what arrives is counted for a reader who left the foot, and followed for o
     expect(moved).toHaveBeenLastCalledWith(foot());
 });
 
+test('what arrives between Back putting the reader where they were and its scroll event leaves them there', () => {
+    height = 5000;
+    const { rerender } = position(stream());
+    fireEvent.scroll(box);
+    box.scrollTop = 900;
+    moved.mockClear();
+
+    height = 5100;
+    rerender({ on: stream({ messages: [message(1), message(2), message(3), message(4)] }) });
+    fireEvent.scroll(box);
+    expect(moved).not.toHaveBeenCalled();
+    expect(box.scrollTop).toBe(900);
+});
+
 test('a jump lands once the window it asked for is drawn: on the unread line, or on a message, which it marks', () => {
     const openContext = vi.fn(async () => true);
     const { result, rerender } = position(stream({ openContext }));

@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect } from 'react';
+import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { PAGE_BOX, pageScroll } from '../page-box.ts';
 
 /** Within this of its foot a conversation still follows what is said. */
@@ -19,8 +19,11 @@ const THEIRS_MS = 500;
  * Not under a press, whose click would land on something else.
  *
  * @param live whether the page ends in the newest message; below any other end, more has been asked for
+ * @return whether the reader has been put further up with the scroll still to be told of, as Back does a frame ahead
  */
-export function useFootHeld(live: RefObject<boolean>): void {
+export function useFootHeld(live: RefObject<boolean>): RefObject<() => boolean> {
+    const putFurtherUp = useRef<() => boolean>(() => false);
+
     useLayoutEffect(() => {
         const box = document.querySelector<HTMLElement>(PAGE_BOX);
         if (box === null || typeof ResizeObserver === 'undefined') {
@@ -29,6 +32,7 @@ export function useFootHeld(live: RefObject<boolean>): void {
 
         const page = pageScroll();
         let below = page.below();
+        let top = page.top();
         let height = box.clientHeight;
         let length = box.scrollHeight;
         let pressed = false;
@@ -36,10 +40,19 @@ export function useFootHeld(live: RefObject<boolean>): void {
         let taken = -Infinity;
         let release: ReturnType<typeof setTimeout> | undefined;
 
+        // Further than the browser itself takes the page up as the heights change.
+        const movedUp = () =>
+            page.top() < Math.min(top, Math.min(length, box.scrollHeight) - Math.max(height, box.clientHeight)) - ROUNDING_PX;
+        putFurtherUp.current = movedUp;
+
         const hold = () => {
             // An observer speaks once as it starts, which may be just after a restored place was taken up.
             if (box.clientHeight === height && box.scrollHeight === length) {
                 return;
+            }
+            if (movedUp()) {
+                below = page.below();
+                top = page.top();
             }
             const resized = box.clientHeight !== height;
             height = box.clientHeight;
@@ -66,6 +79,7 @@ export function useFootHeld(live: RefObject<boolean>): void {
             if (!owed) {
                 below = page.below();
             }
+            top = page.top();
         };
         const onPress = () => {
             clearTimeout(release);
@@ -119,4 +133,6 @@ export function useFootHeld(live: RefObject<boolean>): void {
             window.removeEventListener('pointercancel', onTaken, true);
         };
     }, [live]);
+
+    return putFurtherUp;
 }
