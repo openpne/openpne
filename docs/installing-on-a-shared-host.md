@@ -388,10 +388,15 @@ php artisan up
 To ask an AI, or anyone else, give them the output of `php artisan openpne:report`, which leaves out what members wrote
 ([ai-help-without-members-data.md](ai-help-without-members-data.md)). The log and `openpne:check` do not.
 
+What can happen on any server, such as a full disk or mail that does not arrive, is in
+[installing.md](installing.md#when-something-goes-wrong).
+
 - **`Composer detected issues in your platform`**: the command ran on a PHP older than 8.5. Use 8.5 or
   8.6, as [step 1](#1-check-the-php-of-the-command-line) says.
 - **Every page answers 403**: the document root is `site`, not `site/public`, or the web server does
   not follow a [link in its place](#where-the-host-fixes-the-document-root).
+- **Only the front page opens, and the others answer 404**: `site/public/.htaccess` is missing. Some FTP programs leave out files whose
+  name starts with a dot. Copy it from the release archive.
 - **Every page answers 500**: `php artisan openpne:check` says why where it can, and
   `site/storage/logs/` holds the error. A web PHP older than 8.5 is one cause: choose 8.5 or 8.6 in
   the control panel.

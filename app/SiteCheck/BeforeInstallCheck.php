@@ -37,7 +37,7 @@ final class BeforeInstallCheck
         return [
             Finding::ok('cli.php', 'cli_php', ['version' => PHP_VERSION, 'path' => $this->php->path()]),
             $this->extensions(),
-            $this->writable($installed),
+            ...$this->writable($installed),
             ...$this->databases($installed),
             function_exists('proc_open')
                 ? Finding::ok('cli.proc_open', 'cli_proc_open')
@@ -61,7 +61,8 @@ final class BeforeInstallCheck
             : Finding::fail('cli.extensions', 'cli_extensions_missing', ['list' => implode(', ', $missing)]);
     }
 
-    private function writable(bool $installed): Finding
+    /** @return list<Finding> */
+    private function writable(bool $installed): array
     {
         $storage = $this->layout->storage;
         $paths = [];
@@ -74,11 +75,26 @@ final class BeforeInstallCheck
             $paths[$this->layout->parent()] = $this->layout->parent();
         }
 
-        $refused = array_keys(array_filter($paths, fn (string $path): bool => ! is_dir($path) || ! is_writable($path)));
+        // One that cannot be looked for, in a directory closed to this account, is not taken for missing.
+        $missing = array_keys(array_filter($paths, fn (string $path): bool => ! file_exists($path) && is_executable(self::nearest($path))));
+        $refused = array_diff(array_keys(array_filter($paths, fn (string $path): bool => ! is_dir($path) || ! is_writable($path))), $missing);
 
-        return $refused === []
-            ? Finding::ok('cli.writable', 'cli_writable')
-            : Finding::fail('cli.writable', 'cli_writable_refused', ['list' => implode(', ', $refused)]);
+        return match (true) {
+            $missing === [] && $refused === [] => [Finding::ok('cli.writable', 'cli_writable')],
+            default => array_values(array_filter([
+                $missing === [] ? null : Finding::fail('cli.writable', 'cli_writable_missing', ['list' => implode(', ', $missing), 'base' => $this->layout->base]),
+                $refused === [] ? null : Finding::fail('cli.writable', 'cli_writable_refused', ['list' => implode(', ', $refused)]),
+            ])),
+        };
+    }
+
+    private static function nearest(string $path): string
+    {
+        do {
+            $path = dirname($path);
+        } while (! file_exists($path) && $path !== dirname($path));
+
+        return $path;
     }
 
     /** @return list<Finding> */
